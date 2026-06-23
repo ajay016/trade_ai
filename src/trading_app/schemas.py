@@ -1,0 +1,190 @@
+"""Typed point-in-time records shared by the initial project modules."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any, Mapping
+
+
+class CanonicalSymbol(StrEnum):
+    XAUUSD = "XAUUSD"
+    BTCUSD = "BTCUSD"
+    ETHUSD = "ETHUSD"
+
+
+class DataQualityState(StrEnum):
+    OK = "OK"
+    DEGRADED = "DEGRADED"
+    BLOCKED = "BLOCKED"
+
+
+class DecisionAction(StrEnum):
+    NO_TRADE = "NO_TRADE"
+    WAIT = "WAIT"
+    LONG = "LONG"
+    SHORT = "SHORT"
+    HOLD = "HOLD"
+    REDUCE = "REDUCE"
+    EXIT = "EXIT"
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolSpecification:
+    """Broker-observed contract and trading rules at a point in time."""
+
+    canonical_symbol: CanonicalSymbol
+    broker_symbol: str
+    observed_at: datetime
+    digits: int
+    point: Decimal
+    tick_size: Decimal
+    tick_value: Decimal
+    contract_size: Decimal
+    volume_min: Decimal
+    volume_max: Decimal
+    volume_step: Decimal
+    stops_level_points: int
+    freeze_level_points: int
+    trade_enabled: bool
+    filling_modes: tuple[str, ...] = ()
+    currency_base: str | None = None
+    currency_profit: str | None = None
+    raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        _require_aware(self.observed_at, "observed_at")
+        if not self.broker_symbol.strip():
+            raise ValueError("broker_symbol must not be empty")
+        if self.digits < 0:
+            raise ValueError("digits must be non-negative")
+        for name in (
+            "point",
+            "tick_size",
+            "contract_size",
+            "volume_min",
+            "volume_max",
+            "volume_step",
+        ):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be positive")
+        if self.tick_value < 0:
+            raise ValueError("tick_value must be non-negative")
+        if self.volume_min > self.volume_max:
+            raise ValueError("volume_min must not exceed volume_max")
+        if self.stops_level_points < 0 or self.freeze_level_points < 0:
+            raise ValueError("stop and freeze levels must be non-negative")
+
+
+@dataclass(frozen=True, slots=True)
+class MarketTick:
+    """Executable broker quote with event and local arrival timestamps."""
+
+    canonical_symbol: CanonicalSymbol
+    broker_symbol: str
+    event_time: datetime
+    received_at: datetime
+    bid: Decimal
+    ask: Decimal
+    last: Decimal | None = None
+    volume: Decimal | None = None
+    flags: int = 0
+    sequence_or_hash: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_aware(self.event_time, "event_time")
+        _require_aware(self.received_at, "received_at")
+        if not self.broker_symbol.strip():
+            raise ValueError("broker_symbol must not be empty")
+        if self.bid <= 0 or self.ask <= 0:
+            raise ValueError("bid and ask must be positive")
+        if self.ask < self.bid:
+            raise ValueError("ask must be greater than or equal to bid")
+        if self.last is not None and self.last <= 0:
+            raise ValueError("last must be positive when supplied")
+        if self.volume is not None and self.volume < 0:
+            raise ValueError("volume must be non-negative when supplied")
+
+    @property
+    def spread(self) -> Decimal:
+        return self.ask - self.bid
+
+
+@dataclass(frozen=True, slots=True)
+class SpreadObservation:
+    canonical_symbol: CanonicalSymbol
+    broker_symbol: str
+    event_time: datetime
+    received_at: datetime
+    bid: Decimal
+    ask: Decimal
+    spread_price: Decimal
+    spread_points: Decimal
+    tick_age_ms: int
+
+    @classmethod
+    def from_tick(cls, tick: MarketTick, specification: SymbolSpecification) -> SpreadObservation:
+        if tick.broker_symbol != specification.broker_symbol:
+            raise ValueError("tick and specification broker symbols do not match")
+        age_ms = max(0, int((tick.received_at - tick.event_time).total_seconds() * 1000))
+        return cls(
+            canonical_symbol=tick.canonical_symbol,
+            broker_symbol=tick.broker_symbol,
+            event_time=tick.event_time,
+            received_at=tick.received_at,
+            bid=tick.bid,
+            ask=tick.ask,
+            spread_price=tick.spread,
+            spread_points=tick.spread / specification.point,
+            tick_age_ms=age_ms,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class BrokerScorecardRow:
+    """One point-in-time broker measurement suitable for later persistence."""
+
+    broker_name: str
+    account_type: str
+    broker_server: str
+    collected_at: datetime
+    specification: SymbolSpecification
+    spread: SpreadObservation
+    quality_state: DataQualityState = DataQualityState.OK
+    notes: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        _require_aware(self.collected_at, "collected_at")
+        if not self.broker_name.strip() or not self.broker_server.strip():
+            raise ValueError("broker_name and broker_server must not be empty")
+        if self.account_type.lower() != "demo":
+            raise ValueError("initial scorecards are demo-only")
+        if self.specification.broker_symbol != self.spread.broker_symbol:
+            raise ValueError("scorecard specification and spread symbols do not match")
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionLog:
+    """Auditable decision shell; it carries no execution authority."""
+
+    decision_id: str
+    decision_time: datetime
+    canonical_symbol: CanonicalSymbol
+    action: DecisionAction
+    quality_state: DataQualityState
+    model_bundle_version: str
+    feature_snapshot_id: str
+    reason_codes: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        _require_aware(self.decision_time, "decision_time")
+        for name in ("decision_id", "model_bundle_version", "feature_snapshot_id"):
+            if not getattr(self, name).strip():
+                raise ValueError(f"{name} must not be empty")
+
+
+def _require_aware(value: datetime, name: str) -> None:
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{name} must be timezone-aware")

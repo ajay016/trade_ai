@@ -157,6 +157,23 @@ ENV/
 env.bak/
 venv.bak/
 
+# Trading application runtime data
+data/
+logs/
+models/
+artifacts/
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite3
+
+# MetaTrader terminal/runtime files
+mt5/
+MetaTrader*/
+*.set
+*.ex5
+
 # Spyder project settings
 .spyderproject
 .spyproject
