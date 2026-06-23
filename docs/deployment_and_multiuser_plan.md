@@ -1,0 +1,193 @@
+# Deployment, Hardware, VPS, and Multi-User Plan
+
+## Current local hardware
+
+Current machine:
+
+- CPU: Intel Core i5-9600K
+- RAM: 16 GB
+- GPU: NVIDIA RTX 2060
+
+This is enough for the initial project phases:
+
+- Python development;
+- MT5 demo terminal;
+- broker scorecard collection;
+- XAUUSD tick/spread recorder;
+- BTCUSD/ETHUSD recorder later;
+- baseline tabular models;
+- small neural-network experiments;
+- local backtesting on moderate datasets.
+
+The RTX 2060 is not required for the first phases. The project will still train models, but the first models are CPU-friendly machine-learning baselines such as logistic regression, tree/boosted-tree models, cost models, and survival/time-to-exit models. Deep learning means GPU-heavier models such as LSTM/Transformer/RL experiments. Those are added only after the simpler trained models prove that the data contains a real edge.
+
+## Recommended local upgrade priority
+
+No immediate hardware upgrade is required. If money is spent later, prioritize:
+
+1. RAM upgrade to 32 GB.
+2. NVMe SSD space for data/logs.
+3. Reliable internet and UPS/power stability.
+4. GPU upgrade only if later LSTM/Transformer/RL experiments outperform the simpler CPU-trained models after costs.
+
+## Model training does not require deep learning first
+
+The project absolutely includes model training. The point is that "training a model" and "deep learning" are not the same thing.
+
+Version one should train simpler models first because they are faster, easier to debug, and harder to fool with overfitting:
+
+- regularized logistic regression for direction/no-trade baselines;
+- random forest or gradient-boosted trees for structured features;
+- quantile/regression models for expected move and adverse excursion;
+- survival/time-to-event models for estimated holding time;
+- spread/slippage/cost models for execution filtering.
+
+These models train mostly on CPU and can run on the current machine. Deep learning models such as LSTM, Transformer, and reinforcement learning are later candidates, not the starting requirement. They should be promoted only if they beat the simpler trained models in walk-forward tests after spread, slippage, commissions, and broker constraints.
+
+In practical terms, "outperform after costs" means the deep-learning model must make better simulated trading decisions after subtracting realistic trading costs. A model is not better just because it predicts direction slightly more often. It must improve net profit, drawdown, calibration, risk-adjusted return, and trade quality after the simulator includes bid/ask spread, commission, slippage, rejected orders, stop/freeze rules, and latency. If a Transformer looks accurate on candle closes but loses money after spread and slippage, it does not justify a GPU upgrade.
+
+The GPU upgrade decision should therefore be evidence-based:
+
+1. Train CPU baselines.
+2. Train LSTM/Transformer/RL experiments only after enough clean data exists.
+3. Compare both in the same walk-forward simulator.
+4. Include all broker costs and execution limits.
+5. Upgrade GPU only if the deep-learning approach wins by a meaningful margin and the improvement is stable out of sample.
+
+## Initial runtime architecture
+
+For the first phases, run everything locally:
+
+```text
+Windows PC
+  ├── MT5 terminal on demo account
+  ├── Python broker recorder
+  ├── PostgreSQL or local Parquet/DuckDB storage
+  ├── broker scorecard scripts
+  ├── simulator and baseline models
+  └── tests
+```
+
+Do not move to a VPS until the recorder, scorecard, simulator, shadow mode, and MT5 demo gates are working locally.
+
+## VPS migration trigger
+
+Move to a VPS only after there is evidence that the system is worth running continuously:
+
+- recorder is stable locally;
+- broker scorecard identifies the selected broker/account type;
+- shadow mode produces stable decision logs;
+- MT5 demo execution works without duplicate/unprotected positions;
+- the system has positive demo/shadow evidence after costs;
+- operational alerts and restart recovery exist.
+
+## VPS type
+
+Use a Windows VPS, not a Linux VPS, for the MT5 execution node.
+
+Recommended starting VPS for one MT5 terminal and one Python service:
+
+- Windows Server 2022 or 2025;
+- 2 to 4 vCPU;
+- 4 to 8 GB RAM;
+- 60 to 100 GB SSD/NVMe;
+- stable network and low latency to broker server;
+- ability to run MT5 terminal continuously;
+- remote desktop access;
+- automated restart after reboot.
+
+If running multiple MT5 terminals or multiple users later, scale to:
+
+- 4 to 8 vCPU;
+- 16 GB RAM or more;
+- larger SSD/NVMe;
+- separate database/server components;
+- stronger monitoring and backups.
+
+## Server architecture for later
+
+Do not start with a public API marketplace. Start with a single-user local system first.
+
+Later architecture:
+
+```text
+Signal engine
+  ├── produces approved trade signals
+  ├── stores decision records
+  └── never exposes raw model internals directly
+
+Risk engine per account
+  ├── checks account balance/equity/free margin
+  ├── computes lot size per user
+  ├── blocks trades that exceed each user's risk settings
+  └── logs every approval/rejection
+
+Execution adapter per account/broker
+  ├── submits orders to that user's broker account
+  ├── verifies fills/stops
+  └── reconciles positions
+
+API layer later
+  ├── exposes read-only signals first
+  ├── then optional copy-trading integration
+  └── requires legal/compliance review before monetization
+```
+
+## Should everything be API-based?
+
+Not at first.
+
+Version one should be internal modules, not a public API business. Build clean internal interfaces so an API can be added later.
+
+Recommended progression:
+
+1. Local single-user recorder and simulator.
+2. Single-user shadow mode.
+3. Single-user MT5 demo execution.
+4. Optional small live pilot for owner only.
+5. Internal signal API for the owner's tools only.
+6. Read-only signal dashboard/API for trusted testers.
+7. Multi-account copy trading only after legal/compliance review.
+
+## Multi-user and copy-trading warning
+
+Placing the same trade for other people, taking a share of profits, selling signals, or controlling client accounts can trigger legal, broker, and regulatory obligations. This must not be implemented casually.
+
+Before offering this to others:
+
+- consult a qualified lawyer in the target jurisdictions;
+- check whether investment adviser, commodity trading advisor, introducing broker, copy-trading, money-manager, or signal-provider rules apply;
+- check broker terms for copy trading, MAM/PAMM, APIs, account management, and profit sharing;
+- create user agreements and risk disclosures;
+- implement per-user risk limits, consent, audit logs, and emergency stop controls;
+- never pool client funds without proper legal structure and registration.
+
+## Multi-user technical rule
+
+If multi-user trading is added later, never blindly copy the owner's lot size to all users.
+
+Each user must have independent risk sizing based on:
+
+- account balance;
+- equity;
+- free margin;
+- broker symbol contract specs;
+- risk percentage;
+- maximum daily loss;
+- current exposure;
+- broker stop/freeze levels;
+- user-specific opt-in settings.
+
+The signal can be shared. The lot size and final approval must be per-user.
+
+## Recommended decision
+
+For now:
+
+```text
+Run locally on the current PC.
+Do not buy a VPS yet.
+Do not build a public API yet.
+Do not implement multi-user copy trading yet.
+Build the single-user data recorder, broker scorecard, simulator, and demo pipeline first.
+```

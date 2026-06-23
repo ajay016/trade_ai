@@ -1,0 +1,2274 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=24mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\definecolor{codebg}{HTML}{F5F7FA}
+\definecolor{navy}{HTML}{17365D}
+\definecolor{warning}{HTML}{9C5700}
+\definecolor{danger}{HTML}{9C0006}
+\definecolor{good}{HTML}{006100}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=blue,
+  citecolor=navy,
+  pdftitle={Risk-Controlled Multi-Asset AI Trading System},
+  pdfauthor={Trading App Project}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{AI Trading System Blueprint}
+\rhead{\thepage}
+\setlength{\headheight}{14pt}
+\setlist{nosep,leftmargin=*}
+\setcounter{tocdepth}{3}
+\setcounter{secnumdepth}{3}
+\renewcommand{\arraystretch}{1.2}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  showstringspaces=false,
+  columns=fullflexible
+}
+
+\newcommand{\must}{\textbf{\textcolor{danger}{MUST}}}
+\newcommand{\should}{\textbf{\textcolor{warning}{SHOULD}}}
+\newcommand{\may}{\textbf{\textcolor{good}{MAY}}}
+\newcommand{\project}{\textsc{Adaptive Market Intelligence and Execution System}}
+
+\title{\textbf{Final Technical Blueprint}\\[3mm]
+\large A Risk-Controlled, News-Aware AI Trading System for XAUUSD, BTCUSD,
+ETHUSD, and Broker-Specific US Oil}
+\author{Implementation specification}
+\date{Version 1.3 --- 17 June 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This document specifies a research and engineering program for an adaptive trading
+system that consumes broker prices, market context, scheduled macroeconomic
+releases, and news; estimates trade direction, path, risk, and duration; constructs
+broker-valid orders; and manages positions dynamically through MetaTrader 5 (MT5).
+It deliberately does \emph{not} claim that an AI can know future prices or guarantee
+profit. The project is organized as a sequence of falsifiable gates: collection,
+data-quality verification, baseline modelling, path-aware forecasting, realistic
+simulation, live shadow operation, demo execution, and---only after explicit
+approval---small live deployment. Free and first-party resources are preferred
+during research. A deterministic risk controller always has authority over model
+recommendations.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Document status and source-plan audit}
+
+\subsection{Source-document access and integrity}
+
+The source plan identified as \texttt{documentation\_claude.tex} was finally
+provided as pasted LaTeX content in the project chat on 16 June 2026. This version
+therefore replaces the earlier source-unavailable notice with an actual technical
+audit of that plan. The Claude plan is treated as an input document, not as an
+authoritative specification: useful details are adopted, but claims that create
+point-in-time leakage, unrealistic free-data assumptions, unsafe automation, or
+uncontrolled model complexity are corrected here.
+
+The comparison standard is:
+
+\begin{enumerate}
+  \item adopt concrete implementation detail when it improves the build plan;
+  \item constrain or rewrite detail that is directionally useful but unsafe as stated;
+  \item reject claims that imply guaranteed predictive power, illegal/unreliable data
+  collection, hidden future information, or weak execution/risk controls;
+  \item keep the controlling architecture centred on free-first data, broker-executable
+  prices, point-in-time records, realistic costs, deterministic risk, shadow/demo gates,
+  and explicit human approval before live deployment.
+\end{enumerate}
+
+\subsection{What is correct and retained}
+
+The following concepts are correct and are mandatory in the final design:
+
+\begin{itemize}
+  \item MT5 broker bid/ask and symbol specifications are the execution source of
+  truth. External prices are context, not a substitute for executable prices.
+  \item The system must combine price, spread, volatility, market structure,
+  cross-asset context, economic releases, news, account state, and execution
+  quality.
+  \item Trade duration is dynamic. Fixed future horizons are modelling probes,
+  not binary-option expiries.
+  \item A direction forecast alone is insufficient. The system must estimate
+  adverse movement, favourable movement, stop-before-target risk, time-to-event,
+  and whether waiting produces a better entry.
+  \item Many technical indicators should not be treated as independent trading
+  ``votes.'' Feature redundancy and regime dependence must be measured.
+  \item Specialist models, regime routing, and a meta-decision layer are safer
+  and more testable than an unconstrained monolithic ``super model.''
+  \item Backtests require chronological, point-in-time data and realistic costs.
+  \item Shadow and demo stages precede any live trading.
+\end{itemize}
+
+\subsection{Common flaws and required corrections}
+
+\begin{longtable}{p{0.25\textwidth}p{0.32\textwidth}p{0.35\textwidth}}
+\toprule
+\textbf{Claim or design choice} & \textbf{Verdict} & \textbf{Required correction}\\
+\midrule
+\endhead
+``Predict the exact future price'' &
+Misconception. A point estimate hides uncertainty and path risk. &
+Predict distributions, quantiles, barrier-hit probabilities, expected adverse
+and favourable excursion, and time-to-event.\\
+
+``Let the AI choose any lot size and stop'' &
+Unsafe. A learned model must not have unrestricted account authority. &
+The model proposes a trade geometry; a deterministic risk engine calculates or
+rejects volume using broker tick value, stop distance, free margin, and limits.\\
+
+``Train on every indicator and strategy'' &
+Likely to create redundancy, multiple-testing bias, and overfitting. &
+Start with small feature families, ablate each family, select within walk-forward
+validation, and retain features only when improvement is stable after costs.\\
+
+``A bullish forecast means buy now'' &
+Incorrect. Future upside can coexist with a likely initial drawdown. &
+Model path and entry quality; output \texttt{WAIT}, conditional entry, or no trade
+when stop-before-target probability or required risk is excessive.\\
+
+``Use candle close as the fill price'' &
+Invalid for short-horizon research. &
+Simulate bid/ask side, spread, latency, slippage, rejected orders, stop triggering,
+and broker constraints.\\
+
+``Randomly split rows into train and test'' &
+Severe leakage for time series. &
+Use purged, embargoed, chronological walk-forward splits with untouched final
+holdout periods.\\
+
+``Download old news later for backtesting'' &
+Usually point-in-time invalid. Updated articles, corrections, and missing arrival
+times leak information. &
+Archive feed arrival time, publication time, update time, payload hash, source,
+and processing time as data is received.\\
+
+``Free news can trade headlines in milliseconds'' &
+Generally unrealistic. Free feeds are suitable for architecture, research, and
+slower context, not guaranteed low-latency headline competition. &
+Measure actual end-to-end delay. Use news as a lockout/context feature first;
+upgrade only if measured value justifies licensed data.\\
+
+``Accuracy or win rate proves profitability'' &
+Incorrect. Both ignore payoff asymmetry and costs. &
+Use expectancy, drawdown, calibration, profit factor, turnover, cost sensitivity,
+tail loss, and risk-adjusted return.\\
+
+``One model should directly parse prose and send an order'' &
+Unsafe and difficult to audit. &
+Convert text into a validated event schema; numerical models and deterministic
+policy consume that schema; risk and execution remain separate services.\\
+
+``Retrain automatically from recent live trades'' &
+Unsafe feedback loop. &
+Train offline, version data/code/models, pass promotion gates, shadow a candidate,
+then obtain explicit approval before deployment.\\
+\bottomrule
+\end{longtable}
+
+\section{Audit of the Claude source plan}
+
+\subsection{Overall verdict}
+
+The Claude plan is useful as a high-level project proposal. It is especially strong in
+communicating the desired trade lifecycle: dynamic stop placement, MAE awareness, dynamic
+hold duration, instrument-specific models, a liquidity-level feature, phased delivery,
+and operational risk warnings. Those ideas are retained.
+
+However, it is not safe enough to be the final engineering specification without
+correction. The main flaws are: overcommitting to LSTM/Transformer/RL before baselines
+prove an edge; treating several paid or delayed sources as if they satisfy a free,
+low-latency production requirement; using a fixed 22-feature framing too early; relying
+on LLM-generated sentiment and impact scores without a point-in-time validation contract;
+using simplistic adaptive ensemble weights based on recent accuracy; suggesting vectorbt
+for a problem that needs event-driven bid/ask simulation; and giving example risk numbers
+that are too aggressive to treat as defaults.
+
+\subsection{What Claude got right and should be adopted}
+
+\begin{longtable}{p{0.27\textwidth}p{0.33\textwidth}p{0.31\textwidth}}
+\toprule
+\textbf{Claude idea} & \textbf{Why it is valuable} & \textbf{Final treatment}\\
+\midrule
+\endhead
+Instrument-specific profiles & Gold, BTC, ETH, and oil have different drivers,
+contract specifications, sessions, and volatility. & Adopt, but broker symbol rules
+remain authoritative and must be discovered from MT5.\\
+MAE awareness & Direction alone is insufficient; a trade can be right eventually but
+fail because the account cannot survive the adverse path. & Adopt as a core path label
+and risk input; calculate with executable bid/ask prices and cost stress.\\
+Dynamic stops & Fixed pip stops are inferior to volatility and market-structure
+invalidation. & Adopt with constraints: stops must also respect broker stop/freeze
+rules, slippage buffers, and risk budget.\\
+Dynamic hold duration & The system should not behave like binary expiry trading. &
+Adopt; implement through survival/time-to-event modelling and position supervision,
+not solely through RL.\\
+Liquidity-level detector & Equal highs/lows, swing points, round numbers, and volume
+clusters are useful market-structure features. & Adopt as reproducible features with
+hindsight-safe definitions and ablation tests.\\
+Feature quality over quantity & Many indicators are redundant and noisy. & Adopt;
+start with compact feature families, but do not freeze exactly 22 features before
+validation.\\
+Paper/demo phase & Live execution must be preceded by live-condition testing. & Adopt,
+renamed to shadow plus MT5 demo gates with explicit fault-injection requirements.\\
+Operational risk section & Crashes, API changes, slippage, leverage, and human error
+are real threats. & Adopt and strengthen with deterministic fail-safe responses.\\
+\bottomrule
+\end{longtable}
+
+\subsection{What Claude got wrong or stated too strongly}
+
+\begin{longtable}{p{0.24\textwidth}p{0.34\textwidth}p{0.33\textwidth}}
+\toprule
+\textbf{Claude claim} & \textbf{Problem} & \textbf{Correction in this blueprint}\\
+\midrule
+\endhead
+Three-model LSTM/Transformer/RL ensemble from the start & This is expensive,
+complex, and likely to overfit before simple baselines establish that the data contain
+tradable signal. & Start with no-trade, rule, logistic, gradient-boosted tree, path,
+cost, and survival baselines. Treat deep learning and RL as phase-two experiments.\\
+RL agent decides candle-by-candle trade management & RL can learn simulator artifacts,
+exploit unrealistic fills, and be hard to validate. & Use deterministic exits and
+survival/path models first; allow RL only after the event-driven simulator is proven
+realistic.\\
+Adaptive monthly model weights by recent accuracy & Thirty-day accuracy is noisy and
+ignores calibration, payoff asymmetry, costs, and regime dependence. & Use calibrated
+out-of-fold specialist forecasts and a meta-policy evaluated chronologically.\\
+NewsAPI.org free tier as real-time live news & Current NewsAPI Developer terms are for
+development/testing, include a 24-hour delay for articles, and allow only 100 requests
+per day. & Use it only for prototyping if terms permit; prefer official RSS/APIs,
+GDELT, and free source-specific feeds for research.\\
+Reuters RSS as free real-time coverage & Reuters content and redistribution/licensing
+are not automatically free just because an RSS endpoint exists. & Treat Reuters/LSEG as
+licensed professional data unless explicit terms allow the intended use.\\
+Direct scraping of ForexFactory/EIA/Fed pages & Scraping can violate terms, break, and
+produce ambiguous timestamps. & Prefer official APIs/RSS and explicit provider terms;
+use scraping only with legal review, robust timestamping, and fallbacks.\\
+Five years of historical news with market-labelled outcomes & Useful in principle, but
+old articles downloaded today may not reveal what was available at the decision time or
+when the system would have received it. & Require publication, provider-arrival,
+system-arrival, update, correction, and payload-hash fields.\\
+LLM assigns sentiment and impact magnitude directly & LLM scores are not ground truth
+and can hallucinate numeric impact or source meaning. & LLM output must be schema-bound,
+validated, versioned, and secondary to deterministic parsers for official numbers.\\
+Fixed 22-element feature vector & Good for communication, but premature as a hard
+engineering constraint. & Start with a compact feature registry and let ablation decide
+which features survive.\\
+Vectorbt as the backtesting engine & Vectorized backtests often miss order lifecycle,
+bid/ask stops, latency, rejections, gaps, and broker restrictions. & Build an
+event-driven simulator; vectorbt may be used only for exploratory prototypes.\\
+Risk up to 2\% per trade and 15\% drawdown auto-close & Too aggressive for early demo
+and dangerous if copied into live configuration. & Use owner-approved demo limits and
+very small live pilot limits; all numbers are configuration, not defaults.\\
+Trailing stop at ATR profit guarantees no loss & Breakeven is not guaranteed because
+spread, commission, slippage, gaps, and stop execution quality can still create losses.
+& Phrase trailing stops as risk-reduction, never guaranteed breakeven.\\
+Margin buffer formula uses price units times lot size times contract size & This is too
+simplistic across heterogeneous CFDs. & Use MT5 \texttt{order\_calc\_profit} and
+\texttt{order\_calc\_margin} with broker-specific symbol metadata.\\
+Close all open positions automatically at 15\% drawdown & Forced liquidation during a
+spread shock can worsen losses. & Trigger emergency policy: block new entries, assess
+positions, close or reduce according to tested broker-aware rules.\\
+Live scale to full capital by month four & Calendar-based scaling is unsafe. & Scale
+only after statistically credible live evidence, operational stability, and explicit
+approval.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Where Claude's plan is better than the earlier blueprint}
+
+The Claude plan is more approachable for a non-engineering stakeholder. It gives concrete
+instrument profiles, a compact feature reference, a visible technology stack, rough phase
+durations, and hardware expectations. It also explains the liquidity-detector concept in
+plain language and repeatedly emphasizes MAE, dynamic stops, dynamic hold duration, and
+pre-trade margin checks. This blueprint adopts those strengths by adding concrete
+instrument profiles, feature definitions, an acquisition plan, and stage deliverables,
+while keeping the stricter research and risk standards.
+
+\subsection{Where this blueprint is stronger}
+
+This blueprint is stronger on scientific validity and live safety. It requires
+point-in-time data, broker-executable bid/ask labels, cost stress, leakage prevention,
+calibration, model promotion gates, deterministic risk authority, order idempotency,
+restart reconciliation, provider licensing checks, and explicit rejection of unsupported
+free-data or low-latency assumptions. Those controls are mandatory even when they make the
+project slower.
+
+\section{Objectives, boundaries, and non-goals}
+
+\subsection{Primary objective}
+
+At each decision time \(t\), for an instrument \(s\), estimate whether a broker-
+executable long, short, conditional entry, or no-trade decision has positive
+risk-adjusted expectancy after costs. When a position exists, estimate whether to
+hold, reduce, trail, or exit as evidence changes.
+
+\subsection{Instruments}
+
+\begin{itemize}
+  \item Gold, usually broker symbol \texttt{XAUUSD}.
+  \item Bitcoin and Ether broker CFDs, whose names and contract definitions vary.
+  \item US oil/WTI CFD, possibly \texttt{USOIL}, \texttt{XTIUSD}, or another name.
+\end{itemize}
+
+The implementation must discover symbols and specifications from the selected
+broker. It must never hard-code the assumption that one ``lot,'' point, tick, swap,
+or contract has equal monetary meaning across symbols.
+
+\subsection{Non-goals}
+
+\begin{itemize}
+  \item No guaranteed return, guaranteed accuracy, or claim of knowing causation.
+  \item No high-frequency or co-located headline-arbitrage claim using free feeds.
+  \item No martingale, grid averaging without a hard aggregate stop, recovery
+  sizing, or unlimited position averaging.
+  \item No autonomous live deployment from an unreviewed model.
+  \item No use of future revisions, final candle values, or later-edited articles
+  in historical features.
+\end{itemize}
+
+\section{Core decision model}
+
+\subsection{Actions}
+
+The policy action space is:
+
+\[
+\mathcal{A} =
+\{\text{NO\_TRADE},\text{WAIT},\text{LONG},\text{SHORT},
+\text{HOLD},\text{REDUCE},\text{EXIT}\}.
+\]
+
+\texttt{WAIT} differs from \texttt{NO\_TRADE}: it identifies a potentially valid
+idea whose current entry is poor and records a precise trigger and expiry.
+
+\subsection{Required forecast outputs}
+
+For both long and short candidates, produce:
+
+\begin{itemize}
+  \item calibrated probability of positive return after costs;
+  \item expected return and return quantiles over multiple future horizons;
+  \item maximum favourable excursion (MFE) distribution;
+  \item maximum adverse excursion (MAE) distribution;
+  \item probability that each candidate stop is hit before each target;
+  \item probability of reaching a target before a maximum holding boundary;
+  \item expected time to target, stop, invalidation, and signal decay;
+  \item volatility, spread, and slippage distributions;
+  \item data-quality and out-of-distribution scores;
+  \item epistemic/model disagreement score.
+\end{itemize}
+
+Research horizons such as 2, 5, 10, 15, 30, 60, 240, and 1,440 minutes are used
+to represent the future path. They do not force a live position to close at those
+times.
+
+\subsection{Utility and abstention}
+
+A simplified candidate utility is:
+
+\[
+U(a) =
+\mathbb{E}[R_a \mid X_t]
+- C_{\text{spread}}
+- C_{\text{commission}}
+- \mathbb{E}[C_{\text{slippage}}]
+- \lambda\,\mathrm{CVaR}_{\alpha}(L_a)
+- \rho\,U_{\text{uncertainty}}.
+\]
+
+The trade is eligible only if its conservative lower confidence bound exceeds a
+configured threshold and all risk rules pass. Abstention is the default when data
+are stale, confidence is uncalibrated, specialists disagree excessively, the
+state is outside training support, or expected edge is too small.
+
+\section{System architecture}
+
+\begin{lstlisting}
+MT5 ticks/bars/account ------\
+Crypto exchange context -----\
+Official macro and energy ----> ingestion -> immutable raw store
+Official releases/RSS --------/                   |
+Free news/event feeds --------/                   v
+                                      normalization + quality checks
+                                                   |
+             feature registry <-------------------+
+                    |
+          regime + specialist forecasts
+                    |
+              calibrated meta-model
+                    |
+              trade-plan proposal
+                    |
+       deterministic portfolio/risk gate
+                    |
+              execution state machine
+                    |
+            MT5 terminal / broker
+                    |
+        reconciliation + monitoring + audit
+\end{lstlisting}
+
+\subsection{Service boundaries}
+
+\begin{enumerate}
+  \item \textbf{Collectors}: append raw provider messages without interpretation.
+  \item \textbf{Normalizer}: UTC conversion, schema validation, deduplication,
+  symbol mapping, and quality flags.
+  \item \textbf{Feature engine}: point-in-time features with versioned definitions.
+  \item \textbf{Forecast service}: model inference only; no account credentials.
+  \item \textbf{Policy service}: converts forecasts into proposed plans.
+  \item \textbf{Risk service}: deterministic approval, resize, or rejection.
+  \item \textbf{Execution service}: idempotent MT5 order lifecycle.
+  \item \textbf{Position supervisor}: independent protective and exit logic.
+  \item \textbf{Audit/monitoring}: immutable decision records and alerts.
+\end{enumerate}
+
+\section{Corrected instrument profiles adopted from Claude}
+
+Claude's source plan correctly treats the four instruments as different markets. The
+following profiles are adopted with broker-specific caveats.
+
+\subsection{XAUUSD / Gold}
+
+Gold is primarily affected by USD strength, US real and nominal yields, inflation
+expectations, Federal Reserve communication, geopolitical risk, and safe-haven flows. The
+system should therefore collect broker XAUUSD ticks, spreads, DXY or USD proxies,
+Treasury-yield/real-yield proxies where legally available, scheduled US macro releases,
+Fed statements, and geopolitical event features. The commonly quoted 100-ounce lot is a
+useful reference, but the broker's actual contract size, tick value, volume step,
+commission, swap, and stop levels are authoritative.
+
+\subsection{BTCUSD / Bitcoin}
+
+Bitcoin trades continuously on underlying exchanges, while an MT5 broker may offer a CFD
+with its own sessions, spreads, financing, and contract specification. Useful context
+includes multi-exchange spot prices, exchange outages, ETF/regulatory news, stablecoin
+stress, liquidation cascades, open interest/funding where freely and legally available,
+and broad risk sentiment. A broker's BTCUSD CFD price must not be assumed to equal Binance,
+Coinbase, Kraken, or any single exchange.
+
+\subsection{ETHUSD / Ether}
+
+Ether shares risk and crypto-market drivers with Bitcoin but can diverge around Ethereum
+network upgrades, staking changes, Layer-2 developments, DeFi incidents, ETF/regulatory
+news, and ETH/BTC rotation. ETH models may share infrastructure with BTC models but must
+have separately validated features, labels, costs, and broker symbol rules.
+
+\subsection{US oil / WTI CFD}
+
+Broker symbols such as USOIL, WTI, or XTIUSD may represent a rolling CFD rather than a
+front-month NYMEX futures contract. Oil features should include broker CFD ticks, EIA
+inventory and petroleum data, OPEC/OPEC+ official communication, geopolitical supply
+risk, refinery/weather disruptions, Baker Hughes rig-count context, and contract-roll
+state when relevant. Weekly EIA petroleum releases are important, but fixed lockout times
+must be timezone-aware and must adapt to holidays or schedule changes.
+
+\section{Free-first data plan}
+
+\subsection{Provider hierarchy}
+
+\begin{longtable}{p{0.17\textwidth}p{0.25\textwidth}p{0.26\textwidth}p{0.23\textwidth}}
+\toprule
+\textbf{Need} & \textbf{Initial source} & \textbf{Use} & \textbf{Limitation}\\
+\midrule
+\endhead
+Executable prices &
+Selected MT5 demo broker &
+Ticks, bid/ask, bars, symbols, account, margin, orders, fills &
+Broker-specific history depth and data quality; terminal dependency.\\
+
+Crypto context &
+Official public WebSocket/REST feeds from available major exchanges &
+Spot trades, book, candles; derivatives fields where officially exposed &
+Availability and terms vary by jurisdiction; exchange price differs from CFD.\\
+
+US macro history &
+FRED and ALFRED APIs &
+Macro series, release metadata, vintage-aware research &
+Not a guaranteed low-latency consensus/actual calendar feed.\\
+
+Scheduled releases &
+First-party BLS, BEA, Federal Reserve, Census, Treasury, and EIA pages/feeds &
+Authoritative values and statements &
+Different formats and operational burden; consensus forecast may be absent.\\
+
+Oil fundamentals &
+EIA Open Data API and bulk files &
+Inventories, production, imports, refinery and petroleum series &
+Fundamental frequency; not equivalent to real-time NYMEX market data.\\
+
+Broad events/news &
+GDELT plus official RSS/press-release feeds &
+Event discovery, geopolitical context, novelty research &
+Not a complete, low-latency financial wire; licensing and payload retention rules
+must be reviewed.\\
+
+Weather &
+NOAA/NWS/NHC official feeds &
+Hurricanes, severe weather, energy-relevant conditions &
+Weather-to-price mapping must be learned and is mostly oil-specific.\\
+
+Execution truth &
+Internal append-only records &
+Requests, fills, rejects, spread, slippage, latency, position reconciliation &
+Only accumulates after shadow/demo operation begins.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Source-of-truth rules}
+
+\begin{enumerate}
+  \item The MT5 broker's current bid, ask, symbol information, and account state
+  are authoritative for trade construction.
+  \item External spot/futures/exchange prices are explanatory features only until
+  a licensed and synchronized execution relationship is established.
+  \item First-party agencies are authoritative for release contents.
+  \item A news aggregator is evidence, not proof. Rumours require explicit status.
+  \item Provider terms, rate limits, attribution, storage, and redistribution
+  rights must be recorded before ingestion is enabled.
+\end{enumerate}
+
+\subsection{Minimum record schemas}
+
+\begin{lstlisting}
+MarketTick {
+  provider, broker_server, canonical_symbol, broker_symbol,
+  event_time_utc, receive_time_utc, sequence_or_hash,
+  bid, ask, last, volume, flags, ingest_version
+}
+
+NewsEvent {
+  provider, source, source_id, canonical_url, payload_hash,
+  published_at, updated_at, provider_received_at,
+  system_received_at, processed_at,
+  headline_or_permitted_text_reference,
+  entities, instruments, event_type,
+  confirmation_status, novelty, reliability,
+  asset_direction_scores, uncertainty, model_version
+}
+
+MacroRelease {
+  event_name, country, unit, period,
+  scheduled_at, source_published_at, system_received_at,
+  actual_first_release, consensus_as_known, previous_as_known,
+  revised_previous, surprise_normalized, source, revision_id
+}
+
+DecisionRecord {
+  decision_id, decision_time, model_bundle_version,
+  feature_snapshot_id, data_quality_state,
+  forecasts, proposed_plan, risk_result,
+  account_snapshot, order_requests, broker_results
+}
+\end{lstlisting}
+
+\section{Storage and data engineering}
+
+\subsection{Free local stack}
+
+Start with PostgreSQL plus TimescaleDB if convenient, or plain PostgreSQL
+partitioning if extension installation is undesirable. Use Parquet files for
+immutable research snapshots and MinIO or a local filesystem for object storage.
+Redis is optional for ephemeral state; it must not be the only audit store.
+Kafka is unnecessary at prototype scale: a durable database outbox or lightweight
+queue is sufficient until measured throughput requires more.
+
+\subsection{Time and synchronization}
+
+\begin{itemize}
+  \item Store UTC internally; preserve original timezone and raw timestamp text.
+  \item Synchronize hosts with NTP and monitor clock offset.
+  \item Distinguish event time, provider arrival, local arrival, processing, and
+  decision time.
+  \item Never reorder late messages silently; store lateness and correction flags.
+  \item Build features using only records whose local arrival precedes the
+  simulated decision time.
+\end{itemize}
+
+\subsection{Quality gates}
+
+Collectors must detect duplicates, crossed markets, negative spreads, impossible
+OHLC values, stale ticks, time regressions, large gaps, symbol changes, rollover,
+unit changes, and extreme values. Each feature snapshot receives a quality state:
+\texttt{OK}, \texttt{DEGRADED}, or \texttt{BLOCKED}. Trading is forbidden in
+\texttt{BLOCKED}; only explicitly approved strategies may operate in
+\texttt{DEGRADED}.
+
+\section{Features and trading knowledge}
+
+\subsection{Corrected compact feature starter set}
+
+Claude's 22-feature list is useful as a first draft, but this blueprint treats it as a
+starter registry rather than a fixed truth. Version one should begin with the following
+families and remove any feature that fails walk-forward ablation:
+
+\begin{longtable}{p{0.20\textwidth}p{0.33\textwidth}p{0.37\textwidth}}
+\toprule
+\textbf{Family} & \textbf{Starter features} & \textbf{Corrections to Claude's wording}\\
+\midrule
+\endhead
+Price path & Returns, candle body/wick, range, gap, multi-timeframe OHLC summaries &
+Use bid/ask-aware returns for labels; never train on incomplete candle values.\\
+Volatility & ATR, realized volatility, ATR ratio, range expansion/contraction & ATR is
+context and risk geometry, not a standalone signal.\\
+Volume/activity & Tick volume ratio, tick rate, quote-change rate & CFD tick volume is
+not centralized traded volume; treat it as broker activity.\\
+Structure & Swing points, support/resistance distance, prior session/day/week levels &
+All swing definitions must record confirmation delay to avoid hindsight.\\
+Liquidity zones & Equal highs/lows, round-number proximity, sweep-and-reclaim flags,
+volume-profile proxy where defensible & Do not claim institutions necessarily caused a
+move; use as statistical features only.\\
+Timing & Session, minutes into session, day of week, event countdown, market-hours flags
+& Timezone and holiday calendars are mandatory.\\
+News/events & Event type, confirmation state, novelty, source reliability,
+asset-specific direction, age/decay & LLM sentiment is validated structured data, not
+truth.\\
+Account/execution & Free margin, exposure, drawdown, spread, estimated slippage,
+open-position count & Account features should be used by policy/risk; avoid training a
+model to normalize unsafe leverage.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Raw price and microstructure}
+
+\begin{itemize}
+  \item log returns over event-time and clock-time windows;
+  \item bid, ask, midpoint, spread in price, points, basis points, and ATR units;
+  \item tick rate, quote-change rate, signed tick imbalance, and burstiness;
+  \item realized volatility, bipower variation, jump proxies, range estimators;
+  \item gap size, stale-quote duration, and session/time-to-close;
+  \item depth and imbalance only where the broker genuinely supplies useful book
+  data; CFD ``depth'' must not be assumed to represent the global market.
+\end{itemize}
+
+\subsection{Market structure}
+
+All discretionary terms must become reproducible algorithms:
+
+\begin{itemize}
+  \item multi-scale swing highs/lows with confirmation delays recorded;
+  \item higher-high/lower-low state and structural break;
+  \item prior day/week/session high, low, open, close, and distance;
+  \item rolling support/resistance density;
+  \item range compression, breakout, retest, and failed breakout;
+  \item equal-high/equal-low tolerance normalized by volatility;
+  \item liquidity-sweep proxy: breach followed by timed reclaim;
+  \item fair-value-gap/imbalance proxy with precise three-bar definition;
+  \item anchored VWAP only when a defensible volume proxy exists.
+\end{itemize}
+
+Terms such as ``order block,'' ``smart money,'' or ``liquidity grab'' are not
+accepted as labels until their algorithm is written without hindsight and tested
+against simpler swing/range features.
+
+\subsection{Technical indicators}
+
+Indicators are feature transformations, not rules. Candidate families include:
+
+\begin{itemize}
+  \item \textbf{trend}: EMA/SMA slopes and distances, MACD components, ADX/DMI,
+  Aroon, Ichimoku components, Donchian position;
+  \item \textbf{momentum}: RSI level/slope, stochastic, rate of change, CCI,
+  Williams \%R;
+  \item \textbf{volatility}: ATR, Bollinger width and position, Keltner width,
+  realized-volatility ratios;
+  \item \textbf{mean reversion}: standardized distance from rolling/robust mean,
+  deviation from session VWAP where meaningful;
+  \item \textbf{volume/activity}: tick-volume z-score, on-balance-volume-like
+  transforms with an explicit warning that CFD tick volume is not centralized
+  traded volume.
+\end{itemize}
+
+Only a small grid of lookbacks is initially allowed. Highly correlated features
+are clustered; unstable features are removed. An indicator is retained only if
+family ablation improves untouched walk-forward performance and calibration after
+costs across more than one regime.
+
+\subsection{Cross-asset features}
+
+\begin{itemize}
+  \item Gold: broad USD proxy, Treasury yields/real-yield proxies, silver, equity
+  risk, and scheduled US macro surprises.
+  \item BTC/ETH: multi-exchange spot returns, basis/funding/open interest where
+  legally and freely available, cross-exchange dispersion, and equity-risk proxy.
+  \item Oil: USD, official inventory surprises, production/refinery data,
+  weather/hurricane state, OPEC/official supply events, and contract-roll state.
+\end{itemize}
+
+Cross-asset values with slower timestamps must be forward-filled only after their
+actual arrival and accompanied by age. Missingness and age are features.
+
+\subsection{News and event features}
+
+The NLP pipeline performs language detection, canonicalization, deduplication,
+entity linking, event classification, confirmation status, novelty, source
+reliability, asset mapping, directional hypothesis, horizon, and uncertainty.
+It also detects negation, rumours, corrections, and recycled stories.
+
+An LLM may propose structured fields but its output must pass a JSON schema,
+enumeration constraints, timestamp checks, and deterministic source rules.
+The raw text model never sends an order. Initially, news should primarily:
+
+\begin{enumerate}
+  \item block or reduce trading around high-impact uncertainty;
+  \item classify market regime as event-driven;
+  \item add slow context after the measured arrival delay;
+  \item support post-trade explanation.
+\end{enumerate}
+
+\section{Labels: teaching path, not merely direction}
+
+\subsection{Barrier and excursion labels}
+
+For each valid decision timestamp and each side, calculate using executable prices:
+
+\begin{itemize}
+  \item net return at multiple horizons;
+  \item MFE and MAE and the times they occur;
+  \item which of volatility-scaled stop/target barriers occurs first;
+  \item time to first barrier and censoring state;
+  \item required stop beneath/above a structural invalidation candidate;
+  \item whether that stop is feasible under risk and margin constraints;
+  \item opportunity cost of entering now versus waiting for a defined pullback.
+\end{itemize}
+
+For a long, entry uses ask and exit uses bid; for a short, entry uses bid and exit
+uses ask. Stops and targets are triggered on the executable side. Commission,
+estimated slippage, and any applicable financing are deducted.
+
+\subsection{No-trade and wait labels}
+
+No-trade examples must be intentionally represented. Candidate labels include
+\texttt{GOOD\_LONG}, \texttt{GOOD\_SHORT}, \texttt{WAIT\_LONG},
+\texttt{WAIT\_SHORT}, \texttt{NO\_EDGE}, \texttt{COST\_TOO\_HIGH},
+\texttt{RISK\_INFEASIBLE}, and \texttt{DATA\_INVALID}. ``Best exit time'' must not
+be used directly as an unconstrained hindsight target; use censored event models
+and barrier outcomes that can be reproduced live.
+
+\subsection{Label leakage prevention}
+
+Swing confirmation, indicator windows, revised macro values, edited articles,
+normalization statistics, and feature selection must all respect the training
+fold's information boundary. Overlapping label windows require purge and embargo.
+
+\section{Model portfolio}
+
+\subsection{Baseline models first}
+
+\begin{enumerate}
+  \item no-trade and naive direction baselines;
+  \item logistic/ordinal regression with regularization;
+  \item simple rule baselines: trend, range mean-reversion, and breakout;
+  \item gradient-boosted trees for tabular features.
+\end{enumerate}
+
+LightGBM, XGBoost, or CatBoost are suitable candidates, but one is selected after
+benchmarking. Trees are the expected first production research model because they
+handle nonlinear tabular interactions, missingness, and modest datasets without
+requiring a huge neural architecture.
+
+\subsection{Specialists}
+
+\begin{itemize}
+  \item \textbf{Regime model}: trend/range, volatility state, liquidity state,
+  normal/event-driven, and in/out-of-distribution state. Begin with deterministic
+  thresholds plus clustering/HMM experiments; do not assume latent states are
+  economically meaningful without validation.
+  \item \textbf{Direction/return model}: probabilistic long/short net-return
+  classification and quantile regression.
+  \item \textbf{Path model}: stop-before-target and MFE/MAE quantiles.
+  \item \textbf{Time model}: survival analysis for time to target, stop, or
+  invalidation with censoring.
+  \item \textbf{Cost model}: spread and slippage quantiles conditioned on symbol,
+  session, volatility, news state, and order type.
+  \item \textbf{News model}: event-schema classifier and event-impact specialist.
+  \item \textbf{Execution model}: probability of rejection/poor fill; never
+  overrides broker validation.
+\end{itemize}
+
+\subsection{Deep learning}
+
+Temporal convolution, recurrent, or transformer models are phase-two experiments,
+not initial requirements. They are promoted only if they outperform tree and
+linear baselines on identical point-in-time folds after costs, remain calibrated,
+survive ablation, and fit operational latency. Large language models are for
+event extraction and explanation, not direct price prophecy.
+
+\subsection{Staged complexity roadmap}
+
+This blueprint does not remove LSTM, Transformer, reinforcement learning, or news-aware
+modelling from the project. It changes the order. The project is large, but complexity is
+introduced only after the data, simulator, and simple baselines prove that a real edge may
+exist.
+
+\begin{enumerate}
+  \item \textbf{Data and cost truth}: collect broker bid/ask, spread, symbol rules,
+  ticks, candles, and news/event arrival timestamps.
+  \item \textbf{Simple trained models}: train regularized logistic regression, boosted
+  trees, quantile/path models, survival/time-to-exit models, and cost models. These are
+  real machine-learning models and can place candidate trades through the same risk
+  engine after validation.
+  \item \textbf{Structured news}: add news first as lockout, context, invalidation, and
+  post-event reaction features. Do not let delayed free headlines directly fire orders.
+  \item \textbf{Deep sequence models}: test LSTM/Temporal CNN/Transformer only after the
+  point-in-time dataset and event-driven simulator are stable.
+  \item \textbf{Reinforcement learning}: test RL last, mainly for position-management or
+  policy experiments, because RL can learn simulator flaws if the simulator is not
+  realistic.
+\end{enumerate}
+
+The model that trades is not selected by prestige. It is selected by evidence. If a
+boosted-tree path model produces better after-cost demo/shadow decisions than a
+Transformer, the simpler model is preferred. If a Transformer or RL policy later proves
+more stable and profitable after costs, it can be promoted.
+
+\subsection{Meta-model and calibration}
+
+The meta-model consumes specialist forecasts, regime probabilities, disagreement,
+cost, and quality---not unrestricted raw data initially. Use out-of-fold specialist
+predictions to avoid stacking leakage. Calibrate probabilities on a later
+calibration window using isotonic or Platt scaling as appropriate. Report Brier
+score, log loss, reliability diagrams, and expected calibration error.
+
+\section{Training and experiment protocol}
+
+\subsection{Dataset construction}
+
+\begin{enumerate}
+  \item Freeze a raw-data manifest and hashes.
+  \item Rebuild normalized events deterministically.
+  \item Build features with an as-of join on local arrival time.
+  \item Generate executable-side labels and cost scenarios.
+  \item Divide time into chronological train, validation/calibration, test, and
+  final untouched holdout.
+  \item Fit normalization, feature selection, class weighting, and models on each
+  training fold only.
+  \item Record code commit, configuration, seed, data manifest, metrics, and
+  artifacts in an experiment registry.
+\end{enumerate}
+
+\subsection{Walk-forward validation}
+
+Use expanding or rolling training windows, followed by validation, purge, embargo,
+and test windows. Evaluate across sessions, volatility regimes, major-event days,
+and ordinary days. The final holdout is opened once for the promotion decision;
+repeated tuning against it converts it into training data and requires a new
+holdout.
+
+\subsection{Class imbalance and sample dependence}
+
+Do not randomly oversample neighbouring time rows. Use class weights, carefully
+spaced event sampling, or fold-local resampling. Cluster or bootstrap by day/week
+when estimating uncertainty because adjacent examples are dependent.
+
+\subsection{Feature selection}
+
+\begin{enumerate}
+  \item Remove features with leakage, excessive missingness, or unstable meaning.
+  \item Cluster near-duplicates by fold-local correlation.
+  \item Compare family ablations: price, structure, indicators, macro, news,
+  cross-asset, account/execution.
+  \item Use permutation importance on later windows and SHAP for diagnostics, not
+  as proof of causality.
+  \item Apply a multiple-testing budget and log failed experiments.
+\end{enumerate}
+
+\section{Backtesting and evaluation}
+
+\subsection{Event-driven simulator}
+
+The simulator must process ticks/quotes, news arrivals, decision latency, order
+submission, broker rules, fills, stop/target events, position updates, and exits
+in timestamp order. It must support variable spread, commission, adverse slippage,
+rejections, market closure, gap-through-stop behaviour, minimum volume/step,
+minimum stop distance, and symbol-specific trading sessions.
+
+\subsection{Metrics}
+
+\begin{itemize}
+  \item net expectancy per trade and per unit risk;
+  \item total return with clear capital assumptions;
+  \item maximum drawdown and drawdown duration;
+  \item profit factor, payoff ratio, win rate, turnover;
+  \item Sharpe/Sortino with appropriately aggregated independent periods;
+  \item VaR/CVaR and worst day/week/event;
+  \item calibration and decision coverage/abstention;
+  \item MFE/MAE and stop-before-target accuracy;
+  \item results by instrument, side, session, regime, year/month, and news state;
+  \item sensitivity at 1x, 1.5x, 2x, and stress-level cost assumptions.
+\end{itemize}
+
+\subsection{Promotion criteria}
+
+Exact numeric thresholds must be agreed before viewing final results. At minimum:
+positive holdout expectancy after stressed costs; acceptable drawdown under the
+written risk budget; stable calibration; no single month/event/instrument
+responsible for most profit; enough independent trades for uncertainty estimates;
+and a result materially better than simple baselines. Failure means research
+continues or the strategy is abandoned---not that thresholds are relaxed.
+
+\section{Trade construction and deterministic risk}
+
+\subsection{Dynamic stop}
+
+The model proposes invalidation candidates based on structure and MAE quantiles.
+The risk engine adds broker stop constraints and a spread/slippage buffer. A trade
+is rejected if the stop is economically meaningless, too close to noise, too wide
+for the risk budget, or unsupported by the forecast. A stop may be tightened
+according to approved logic but never widened beyond the original monetary risk
+without explicit human authorization.
+
+\subsection{Position size}
+
+Let \(R_{\$}\) be allowed monetary risk and let MT5's broker-specific profit
+calculation estimate loss \(L(v)\) at volume \(v\) from entry to stop. Select the
+largest broker-valid volume satisfying:
+
+\[
+|L(v)| + C_{\text{commission}} + C_{\text{slippage buffer}} \le R_{\$}.
+\]
+
+Round \emph{down} to \texttt{volume\_step}; enforce minimum/maximum volume. Confirm
+margin with broker functions and reject if free-margin buffers fail. Do not rely
+on a universal pip-value formula for these heterogeneous CFDs.
+
+\subsection{Portfolio limits}
+
+The independent risk service enforces:
+
+\begin{itemize}
+  \item risk per position and aggregate open risk;
+  \item daily/weekly loss and drawdown limits;
+  \item maximum positions/orders and order frequency;
+  \item correlated exposure caps for gold/USD and BTC/ETH clusters;
+  \item spread, slippage, stale-data, and event lockouts;
+  \item free-margin and margin-level buffers;
+  \item model version allowlist and mode (\texttt{SHADOW}, \texttt{DEMO},
+  \texttt{LIVE});
+  \item consecutive-error circuit breaker and manual kill switch.
+\end{itemize}
+
+\section{Dynamic entry and exit}
+
+\subsection{Entry plans}
+
+A proposal includes side, market/limit/stop type, trigger, trigger expiry,
+invalidation, initial protective stop, optional target zones, expected holding
+distribution, maximum hold/inactivity rule, confidence, rationale codes, and risk
+budget. Conditional entries are cancelled if regime, news, spread, or forecast
+changes before fill.
+
+\subsection{Position state machine}
+
+\begin{lstlisting}
+FLAT -> CANDIDATE -> RISK_APPROVED -> SUBMITTING -> OPEN
+OPEN -> HOLDING | REDUCING | EXITING -> CLOSED
+any state -> CANCELLED | REJECTED | ERROR_SAFE
+\end{lstlisting}
+
+Every transition is idempotent and persisted. The supervisor reconciles internal
+state against MT5 positions and history after restart. Duplicate decision/order
+keys prevent duplicate exposure.
+
+\subsection{Exit hierarchy}
+
+\begin{enumerate}
+  \item broker-hosted protective stop where supported;
+  \item account/portfolio emergency exit;
+  \item structural invalidation;
+  \item material forecast reversal or severe confidence decay;
+  \item target/partial-profit logic;
+  \item approved trailing logic;
+  \item time-to-event expiry or failure-to-progress;
+  \item abnormal spread/liquidity handling, avoiding panic market orders when
+  closure itself is more damaging unless risk requires it.
+\end{enumerate}
+
+The system does not hold merely because the original model predicted four hours.
+It re-evaluates evidence while preserving a hard risk boundary.
+
+\section{MT5 execution requirements}
+
+The official Python integration supports terminal initialization, symbol/tick/bar
+retrieval, account and position queries, margin/profit calculation, order checking,
+and order submission. The production implementation must:
+
+\begin{enumerate}
+  \item connect and verify account, server, permissions, and expected environment;
+  \item discover broker symbols and create a reviewed canonical mapping;
+  \item select the symbol and read current specifications;
+  \item read a fresh tick and calculate spread;
+  \item calculate stop, volume, loss, and margin using broker information;
+  \item call the broker-side order check where applicable;
+  \item submit with a unique strategy/decision identifier;
+  \item inspect return codes and actual fill;
+  \item verify the position and stop after execution;
+  \item reconcile continuously and fail safe on ambiguity.
+\end{enumerate}
+
+Passwords must come from OS secret storage or environment injection, never source
+control. The forecast service must not possess trading credentials.
+
+\section{Monitoring, governance, and security}
+
+\subsection{Operational monitoring}
+
+Monitor collector heartbeat, event lag, clock offset, missingness, spread, model
+latency, order latency, rejection rate, slippage, reconciliation differences,
+PnL, exposure, drawdown, and risk-rule activations. Alerts must distinguish data,
+model, broker, and infrastructure failure.
+
+\subsection{Model monitoring}
+
+Track feature drift, prediction drift, calibration by regime, coverage, realized
+MFE/MAE, cost error, and performance against baseline. Drift triggers review or
+disablement; it does not trigger unsupervised live retraining.
+
+\subsection{Reproducibility and approval}
+
+Version source code, schema, feature definitions, raw-data manifests, datasets,
+models, calibration objects, policies, and risk configuration. Promotion requires
+a signed record identifying approver, evidence, model bundle, permitted symbols,
+maximum risk, and rollback version.
+
+\section{Implementation phases and gates}
+
+\subsection{Phase 0: requirements and broker reconnaissance}
+
+\textbf{Deliverables}: broker/demo account selection; symbol catalogue; contract,
+session, commission, swap, stop, and volume specifications; risk policy; canonical
+schemas; provider terms register; threat model.
+
+\textbf{Gate}: no assumptions remain about symbol names or monetary tick value.
+
+\subsection{Phase 1: market and account recorder}
+
+Build MT5 connection, tick/bar/account collectors, raw immutable storage,
+heartbeat, reconnect/backfill, schema tests, and data-quality dashboards. Record
+at least one full cycle containing ordinary, volatile, and major-event periods.
+
+\textbf{Gate}: measured completeness and timestamp correctness meet prewritten
+targets; restarts do not duplicate or lose identifiable ranges.
+
+\subsection{Phase 2: free macro, exchange, and news ingestion}
+
+Add FRED/ALFRED, selected first-party agencies, official crypto exchange public
+feeds, GDELT/official RSS, deduplication, event schema, and arrival timestamps.
+EIA/oil-specific ingestion is deferred until the later US oil phase.
+
+\textbf{Gate}: point-in-time replay reconstructs exactly what the system knew.
+
+\subsection{Phase 3: research dataset and baseline simulator}
+
+Implement as-of joins, feature registry, executable-side labels, cost model,
+event-driven simulation, naive/rule/logistic baselines, and walk-forward reports.
+
+\textbf{Gate}: simulator accounting reconciles hand-calculated fixtures and
+deliberately fails leakage tests.
+
+\subsection{Phase 4: XAUUSD baseline intelligence}
+
+Begin with one instrument. Train regime, tabular direction/return, path, and
+survival baselines. Add indicator and structure families incrementally. Establish
+calibration and abstention.
+
+\textbf{Gate}: stable holdout benefit over baselines after stressed costs. If no
+benefit exists, do not hide failure by adding deep learning.
+
+\subsection{Phase 5: news-aware and path-aware meta-policy}
+
+Add validated event features, specialist out-of-fold predictions, meta-model,
+\texttt{WAIT} decisions, conditional entries, and counterfactual family ablations.
+
+\textbf{Gate}: news improves results beyond event lockout and price reaction alone;
+otherwise retain it only for risk/context.
+
+\subsection{Phase 6: live shadow mode}
+
+Run real-time inference and proposed orders without submission. Capture decision
+latency and compare simulated entries with broker quotes actually available.
+
+\textbf{Gate}: no stale or duplicate decisions; live feature parity with research;
+stable calibration and cost estimates for a predeclared period.
+
+\subsection{Phase 7: demo execution}
+
+Enable MT5 order checking/submission on demo. Test rejects, disconnects, restarts,
+gaps, spread spikes, stop verification, reconciliation, daily limits, and kill
+switches through fault injection.
+
+\textbf{Gate}: zero unresolved duplicate/unprotected positions and documented
+recovery from every critical failure scenario.
+
+\subsection{Phase 8: BTCUSD and ETHUSD expansion; US oil deferred}
+
+After XAUUSD passes its gates, add BTCUSD, then ETHUSD, one at a time. Each receives
+broker-specific labels, costs, regime evaluation, risk configuration, and independent
+promotion. US oil is explicitly deferred until the gold, BTC, and ETH pipelines are
+complete enough to justify a separate energy/oil workstream. BTC success does not
+automatically validate ETH; XAU success does not validate BTC or oil.
+
+\subsection{Phase 9: optional small live pilot}
+
+Live mode is outside the automatic completion of this engineering plan. It
+requires legal/broker review, explicit owner approval, tiny predefined capital,
+strict loss limits, daily reconciliation, and a rollback/disable procedure. Never
+scale because of a short winning streak.
+
+\section{Testing strategy}
+
+\begin{itemize}
+  \item \textbf{Unit}: timestamp conversion, as-of joins, indicators, barrier
+  labels, volume rounding, stop geometry, event deduplication.
+  \item \textbf{Property}: larger stop cannot increase volume under fixed risk;
+  future records never affect past features; duplicate order key never creates a
+  second intended order.
+  \item \textbf{Golden fixtures}: known MT5 symbol specifications and manually
+  calculated PnL/margin examples.
+  \item \textbf{Integration}: collector reconnect, database outage, delayed news,
+  MT5 reject codes, position reconciliation.
+  \item \textbf{Simulation}: spread shocks, gaps, missing ticks, stale feeds,
+  latency, slippage, correlated positions.
+  \item \textbf{ML}: leakage sentinels, fold isolation, deterministic rebuild,
+  calibration, family ablation, stress costs.
+  \item \textbf{Operational}: kill switch, restart while open, loss-limit lock,
+  credential absence, clock drift, disk pressure.
+\end{itemize}
+
+\section{Recommended repository shape}
+
+\begin{lstlisting}
+docs/
+config/
+src/
+  collectors/{mt5,macro,news,crypto,energy}/
+  schemas/
+  storage/
+  features/
+  labels/
+  models/{regime,direction,path,survival,cost,meta}/
+  backtest/
+  policy/
+  risk/
+  execution/
+  monitoring/
+tests/{unit,integration,fixtures,simulation}/
+data/{raw,normalized,features}/   # ignored; manifests tracked
+models/                          # artifacts ignored; metadata tracked
+\end{lstlisting}
+
+\section{Initial free software and resource choices}
+
+\begin{itemize}
+  \item Python, NumPy, pandas or Polars, scikit-learn, and one gradient-boosting
+  library.
+  \item statsmodels and lifelines/scikit-survival where license and fit permit.
+  \item PyTorch only when a deep sequence experiment is justified.
+  \item PostgreSQL; Parquet and DuckDB for reproducible offline analysis.
+  \item MLflow or a simple immutable experiment registry.
+  \item FastAPI/Pydantic for strict internal schemas if services are separated.
+  \item Prometheus/Grafana or structured logs plus a smaller free monitoring stack.
+  \item Docker for reproducible non-MT5 components; MT5 terminal placement depends
+  on supported host and broker setup.
+\end{itemize}
+
+\section{Concrete version-one implementation decisions}
+
+This section removes ambiguity from the first implementation. Alternatives named
+elsewhere remain research options, not simultaneous requirements.
+
+\subsection{Version-one scope}
+
+\begin{longtable}{p{0.28\textwidth}p{0.62\textwidth}}
+\toprule
+\textbf{Decision} & \textbf{Version-one choice}\\
+\midrule
+\endhead
+Trading mode & Collection, offline research, shadow, and MT5 demo only. Live
+trading is not part of version one.\\
+Initial instrument roadmap & XAUUSD first, BTCUSD second, ETHUSD third. US oil is
+out of scope for version one and returns only after these three pipelines have passed
+their collection, shadow, and demo gates.\\
+Decision cadence & Evaluate on each new broker tick but rate-limit expensive
+feature/model recomputation; also maintain deterministic one-minute checkpoints.\\
+Primary language & Python 3.12 or the newest project-supported Python version that
+is compatible with the selected MT5 package and locked dependencies.\\
+Database & PostgreSQL for metadata, decisions, orders, and operational state;
+daily partitioned Parquet for immutable tick/research data.\\
+Research engine & DuckDB/Polars or pandas for point-in-time dataset construction,
+selected by benchmark on representative data.\\
+First predictive models & Regularized logistic regression and one gradient-boosted
+tree implementation.\\
+Time-to-exit model & Cox or accelerated-failure-time baseline, followed by a
+tree-based survival model only if justified.\\
+News role & Scheduled-event lockout and structured context first; no direct
+headline-triggered market order.\\
+Risk authority & Deterministic service with immutable configuration snapshot per
+decision.\\
+Deployment & One process is acceptable for the first recorder, but modules must
+retain boundaries that allow later separation.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Configuration rather than hard-coded policy}
+
+All broker-specific and risk-sensitive values belong in reviewed configuration:
+
+\begin{lstlisting}
+environment: DEMO
+broker_server: <configured-at-deployment>
+canonical_symbol: XAUUSD
+broker_symbol: <discovered-and-approved>
+
+data:
+  max_tick_age_ms: <measured-limit>
+  max_feature_age_ms: <measured-limit>
+  news_enabled: true
+
+risk:
+  risk_per_trade_fraction: <owner-approved-demo-value>
+  max_aggregate_risk_fraction: <owner-approved-demo-value>
+  daily_loss_fraction: <owner-approved-demo-value>
+  minimum_margin_level_after_order: <broker-aware-value>
+  max_spread_by_symbol: <estimated-from-training-data>
+  max_slippage_by_symbol: <estimated-from-demo-data>
+
+policy:
+  minimum_calibrated_probability: <selected-on-validation>
+  minimum_utility_lower_bound: <selected-on-validation>
+  maximum_model_disagreement: <selected-on-validation>
+  allowed_model_bundle: <immutable-version>
+\end{lstlisting}
+
+No example number in a design document is automatically a safe production number.
+Thresholds are frozen before the relevant holdout evaluation and are stored with
+the model bundle.
+
+\section{Detailed acquisition specification}
+
+\subsection{MT5 collection}
+
+The collector should initially request recent history, then append live polling
+results while tracking the most recent broker timestamp. Required methods include
+terminal initialization/shutdown, symbol discovery and selection, symbol metadata,
+latest tick, tick ranges, bar ranges, account state, positions, orders, and deal
+history. The exact call cadence must stay within terminal and broker constraints.
+
+For every broker symbol, persist:
+
+\begin{itemize}
+  \item digits, point, tick size, tick value fields, contract size;
+  \item minimum, maximum, and step volume;
+  \item stop/freeze levels, trade and filling modes;
+  \item session availability, swap fields, currency fields;
+  \item the raw symbol-information payload and the time it was observed.
+\end{itemize}
+
+Symbol specifications can change. They are slowly changing observations, not
+constants compiled into source code.
+
+\subsection{Macroeconomic releases}
+
+Free first-party data are authoritative but operationally heterogeneous:
+
+\begin{itemize}
+  \item BLS for CPI, PPI, employment, and labour statistics;
+  \item BEA for GDP, personal income/outlays, and related national accounts;
+  \item Federal Reserve for FOMC statements, minutes, speeches, and releases;
+  \item Census for retail sales, trade, construction, and other series;
+  \item Treasury for auctions, fiscal releases, sanctions-related notices, and
+  yield data where officially exposed;
+  \item EIA for weekly petroleum and broader energy data.
+\end{itemize}
+
+FRED is a convenient normalized research interface, while ALFRED vintages help
+avoid using revised history as if it were originally known. Neither should be
+assumed to provide the exact low-latency consensus and first-release workflow of a
+professional economic-calendar feed. Consensus expectations are especially
+difficult to obtain comprehensively for free. Version one should therefore model
+official actual-versus-prior information and use consensus only when its provider,
+timestamp, methodology, and legal usage are known.
+
+\subsection{Crypto context}
+
+For each enabled exchange, implement an adapter that maps native symbols and
+messages into a common schema. Preserve exchange sequence identifiers and perform
+gap detection. Do not merge order books from different venues as if they formed
+one centralized book. Derive cross-venue features only after:
+
+\begin{itemize}
+  \item normalizing quote currency and unit;
+  \item checking timestamp/sequence quality;
+  \item excluding stale or disconnected venues;
+  \item recording whether the value is spot, perpetual, dated future, or option;
+  \item measuring lead/lag against the broker's crypto CFD.
+\end{itemize}
+
+API availability, geographic restrictions, history, and rate limits must be
+checked immediately before implementation. A provider listed in this document is
+a candidate, not a permanent entitlement.
+
+\subsection{News collection and legal storage}
+
+The news adapter must store only content permitted by the provider's licence.
+Where full text retention is not allowed, store identifiers, timestamps, hashes,
+permitted metadata, extracted structured fields, and a retrievable reference.
+Robots rules do not themselves grant copyright or contractual permission.
+
+The collection priority is:
+
+\begin{enumerate}
+  \item official release/announcement feeds;
+  \item free or permitted structured APIs;
+  \item broad event discovery such as GDELT;
+  \item social sources as unverified leads only.
+\end{enumerate}
+
+Every adapter has a provider register containing owner, endpoint, authentication,
+rate limit, polling/streaming method, expected delay, licence URL, retention rule,
+attribution rule, failure behaviour, and date last reviewed.
+
+\section{Detailed news intelligence design}
+
+\subsection{Event ontology}
+
+Start with a small controlled ontology instead of unconstrained labels:
+
+\begin{itemize}
+  \item \textbf{monetary}: rate decision, guidance, minutes, speech, intervention;
+  \item \textbf{inflation/labour/growth}: scheduled release and revision;
+  \item \textbf{fiscal/geopolitical}: sanctions, conflict escalation/de-escalation,
+  government shutdown, tariffs;
+  \item \textbf{energy}: inventory, production policy, outage, shipping disruption,
+  refinery event, severe weather;
+  \item \textbf{crypto}: regulation, court ruling, ETF flow/decision, exchange
+  outage/hack, protocol event, stablecoin event, liquidation cascade;
+  \item \textbf{market plumbing}: trading halt, feed failure, abnormal basis,
+  liquidity disruption.
+\end{itemize}
+
+Each event stores affected assets separately because the same event can have
+different expected signs and horizons for gold, oil, BTC, and ETH.
+
+\subsection{Deduplication and novelty}
+
+Use a layered approach:
+
+\begin{enumerate}
+  \item exact provider/source identifier and payload-hash matching;
+  \item canonical URL and normalized-headline matching;
+  \item near-duplicate text embeddings or token similarity;
+  \item entity, event type, location, effective date, and numeric-value matching;
+  \item temporal clustering into a continuing event thread.
+\end{enumerate}
+
+Novelty is measured relative to the event thread as it existed at local arrival
+time. A repeated headline is not new evidence. A confirmed official statement,
+changed number, escalation, correction, or newly named entity can be new evidence.
+
+\subsection{Reliability and confirmation}
+
+Use explicit states:
+
+\[
+\{\text{UNVERIFIED},\text{SINGLE\_SOURCE},\text{MULTI\_SOURCE},
+\text{OFFICIAL},\text{DISPUTED},\text{CORRECTED},\text{RETRACTED}\}.
+\]
+
+Source reliability is a prior, not certainty. Market confirmation is a separate
+feature and must not be used circularly to label all price-following headlines as
+correct predictions.
+
+\subsection{LLM extraction contract}
+
+The LLM receives bounded text and returns schema-constrained JSON with evidence
+spans or field-level source references. Temperature is low; prompt and model
+versions are stored. The validator rejects unknown instruments, impossible
+timestamps, unsupported direction claims, missing uncertainty, and fabricated
+numeric values. Failed extraction creates \texttt{UNPARSED}, not a guessed event.
+
+For high-impact official numerical releases, deterministic parsers take precedence
+over LLM extraction. An LLM may summarize the result after the number and unit
+have been validated.
+
+\subsection{Attribution versus causation}
+
+The system may rank events that plausibly contributed to a move using temporal
+proximity, novelty, affected-asset mapping, cross-asset reaction, and counterfactual
+baseline surprise. It must phrase the result as attribution probability, never
+proven causation. Multiple simultaneous events and endogenous order flow often
+make unique causal identification impossible.
+
+\section{End-to-end model training recipe}
+
+\subsection{Step 1: define one decision problem}
+
+For the first experiment:
+
+\begin{itemize}
+  \item instrument: broker XAUUSD;
+  \item decision observations: quality-approved one-minute checkpoints plus
+  separately sampled event checkpoints;
+  \item candidate sides: long and short;
+  \item forecast paths: 2, 5, 10, 15, 30, 60, 240, and 1,440 minutes, censored at
+  market closure or invalid data;
+  \item transaction costs: observed spread plus commission and conservative
+  slippage scenarios;
+  \item action: trade, wait, or abstain.
+\end{itemize}
+
+\subsection{Step 2: generate candidate trade geometries}
+
+At each checkpoint generate a limited set of stops from:
+
+\begin{itemize}
+  \item recent confirmed swing invalidation;
+  \item volatility multiples estimated only from past data;
+  \item quantiles of predicted adverse excursion.
+\end{itemize}
+
+Generate targets from risk multiples, structure, and favourable-excursion
+quantiles. This converts the vague question ``will price rise?'' into comparable
+candidate trades. The candidate generator is fixed before model selection to
+control research degrees of freedom.
+
+\subsection{Step 3: construct training targets}
+
+For each geometry calculate first barrier, net PnL, MFE, MAE, time to barrier,
+time under water, and whether a delayed conditional entry would have improved
+utility under a predeclared trigger. Targets retain censoring rather than treating
+all unfinished trades as wins or losses.
+
+\subsection{Step 4: train simple independent models}
+
+\begin{enumerate}
+  \item Fit the no-skill and simple-rule references.
+  \item Fit regularized logistic models for barrier outcomes.
+  \item Fit quantile gradient-boosted trees for MFE, MAE, and returns.
+  \item Fit a survival baseline for time to target/stop/invalidation.
+  \item Fit spread/cost quantiles independently.
+  \item Generate out-of-fold predictions for every specialist.
+\end{enumerate}
+
+\subsection{Step 5: calibrate and combine}
+
+Train the meta-policy only on out-of-fold specialist outputs and compact regime,
+quality, account, and cost features. Calibrate on a chronologically later window.
+The meta-policy proposes an action only if the downside estimate, cost stress, and
+confidence lower bound all pass. A deterministic rule then converts it into a
+broker-valid plan or rejection.
+
+\subsection{Step 6: explain a decision}
+
+Every decision explanation has two levels:
+
+\begin{enumerate}
+  \item \textbf{machine audit}: exact features, forecasts, model versions, limits,
+  and reason codes;
+  \item \textbf{human summary}: concise statement of regime, entry quality,
+  expected path, invalidation, risk, relevant events, and rejection/approval.
+\end{enumerate}
+
+Feature attribution tools may explain model sensitivity but must not be worded as
+economic causality.
+
+\section{Failure-mode and response catalogue}
+
+\begin{longtable}{p{0.25\textwidth}p{0.30\textwidth}p{0.36\textwidth}}
+\toprule
+\textbf{Failure} & \textbf{Detection} & \textbf{Required response}\\
+\midrule
+\endhead
+Stale broker quote & Tick age/heartbeat exceeds approved threshold &
+Block new orders; retain broker-hosted protection; alert.\\
+External feed outage & Adapter heartbeat or sequence gap &
+Mark related features missing/degraded; trade only if an explicitly tested
+fallback policy permits it.\\
+Clock drift & NTP offset monitor & Block time-sensitive decisions and repair clock.\\
+Database write failure & Transaction/outbox failure & Block new orders; do not
+continue with unaudited execution.\\
+Model service timeout & Deadline exceeded & Abstain; never substitute a stale
+prediction silently.\\
+MT5 ambiguous result & Timeout/disconnect after submission & Reconcile orders,
+deals, and positions before retry; never blindly resubmit.\\
+Position lacks stop & Post-fill verification & Attempt approved protective action;
+if unresolved, execute emergency policy and alert.\\
+Spread shock & Current spread exceeds symbol/regime threshold & Cancel pending
+entry or abstain; handle open position under pretested emergency logic.\\
+Daily loss breached & Account-level realized/unrealized calculation & Disable new
+entries and follow approved open-position policy.\\
+Feature/model drift & Monitoring threshold with persistence & Revert to approved
+baseline or shadow-only mode; require review before promotion.\\
+News parser uncertainty & Schema or evidence validation fails & Store unparsed
+event; apply conservative event lockout if severity is unknown.\\
+Disk/storage pressure & Capacity and write-latency alerts & Stop nonessential
+research jobs; preserve audit and execution data; block if integrity is at risk.\\
+\bottomrule
+\end{longtable}
+
+\section{Deliverables and definition of done}
+
+\begin{longtable}{p{0.13\textwidth}p{0.38\textwidth}p{0.39\textwidth}}
+\toprule
+\textbf{Stage} & \textbf{Artifacts} & \textbf{Definition of done}\\
+\midrule
+\endhead
+Recorder & Collectors, schemas, migrations, raw partitions, quality dashboard,
+runbook & Replay and restart tests pass; completeness and lag are measured.\\
+Dataset & Versioned feature/label code, data manifest, leakage tests &
+Independent rebuild produces identical hashes within documented nondeterminism.\\
+Backtest & Event simulator, accounting fixtures, reports & Bid/ask accounting,
+barriers, costs, and edge cases reconcile with hand calculations.\\
+Models & Baselines, specialists, calibration, model cards & Walk-forward and
+holdout reports include uncertainty, ablation, and stressed costs.\\
+Shadow & Live feature/inference service, decision journal & No stale/duplicate
+decisions; research/live feature parity is demonstrated.\\
+Demo & Risk service, execution state machine, reconciliation, incident runbooks &
+Fault-injection suite passes and no unresolved unprotected or duplicate position
+is possible in tested scenarios.\\
+Instrument expansion & Symbol-specific data/model/risk report & Each instrument
+passes the complete gate independently.\\
+\bottomrule
+\end{longtable}
+
+\section{Source-plan comparison protocol and status}
+\label{app:comparison}
+
+The source comparison has now been performed against the pasted Claude plan. The detailed
+audit appears in the ``Audit of the Claude source plan'' section near the beginning of
+this document. Future updates should repeat the same process whenever a new external plan
+is introduced:
+
+\begin{enumerate}
+  \item extract the new plan's section hierarchy;
+  \item classify every substantive claim as \texttt{ADOPT},
+  \texttt{ADOPT\_WITH\_CONSTRAINTS}, \texttt{DUPLICATE}, \texttt{DEFER}, or
+  \texttt{REJECT};
+  \item verify mutable provider, API, pricing, latency, and licensing claims against
+  current first-party documentation;
+  \item incorporate only the details that improve the coherent architecture;
+  \item keep rejected claims visible with technical reasons.
+\end{enumerate}
+
+For the Claude plan specifically, the adopted improvements are instrument profiles,
+liquidity-feature detail, compact feature communication, MAE emphasis, dynamic stops,
+dynamic duration, stage planning, and operational risk coverage. The rejected or
+constrained items are the mandatory three-neural-model ensemble, early RL control,
+accuracy-weighted monthly ensemble voting, unsupported free real-time news assumptions,
+scraping-first calendar/news collection, simplistic CFD margin formulas, vectorized-only
+backtesting, and aggressive default risk/scaling numbers.
+
+\section{New-chat handoff: complete project objective}
+
+This section exists so that a future assistant or developer can understand the project
+without reading the entire prior conversation. The project owner wants an AI-assisted,
+news-aware, MT5-connected trading system for XAUUSD, BTCUSD, ETHUSD, and broker-specific
+US oil. The system must not behave like binary options and must not simply output
+``buy'' or ``sell.'' It must decide whether to trade, when to enter, whether to wait,
+where the trade is invalidated, how much adverse movement may occur first, whether the
+account can survive that adverse movement, what lot size is allowed, how long the setup is
+likely to remain valid, and when to close or reduce the position.
+
+The controlling design principle is:
+
+\begin{quote}
+Prediction proposes; deterministic risk disposes. The AI may produce a trade plan, but a
+separate risk and execution layer can always reject, resize, delay, or close the trade.
+\end{quote}
+
+\subsection{Required live decision output}
+
+The core model output must be a structured trade plan, not a plain direction. A valid
+output has this shape:
+
+\begin{lstlisting}
+TradePlan {
+  decision: OPEN_TRADE | WAIT | NO_TRADE | HOLD | REDUCE | EXIT,
+  instrument: XAUUSD | BTCUSD | ETHUSD | USOIL_BROKER_SYMBOL,
+  side: BUY | SELL | NONE,
+  entry_type: MARKET | LIMIT | STOP | CONDITIONAL,
+  entry_condition: string,
+  invalidation_condition: string,
+  stop_loss_candidate: price,
+  target_zones: [price],
+  expected_holding_time_distribution: {p50, p75, p90},
+  probability_positive_after_costs: float,
+  expected_return_after_costs: float,
+  expected_adverse_excursion: distribution,
+  expected_favourable_excursion: distribution,
+  stop_before_target_probability: float,
+  spread_slippage_warning: OK | DEGRADED | BLOCK,
+  news_context: [event_id],
+  confidence: calibrated_probability,
+  model_disagreement: float,
+  explanation_codes: [string]
+}
+\end{lstlisting}
+
+\subsection{Example outputs}
+
+\subsubsection{Open trade example}
+
+\begin{lstlisting}
+{
+  "decision": "OPEN_TRADE",
+  "instrument": "XAUUSD",
+  "side": "BUY",
+  "entry_type": "MARKET",
+  "entry_condition": "Spread acceptable; post-CPI USD weakness confirmed; price reclaimed prior session high.",
+  "invalidation_condition": "Close below post-reclaim swing low or adverse news correction.",
+  "stop_loss_candidate": 2348.20,
+  "target_zones": [2358.50, 2364.00],
+  "expected_holding_time_distribution": {"p50_minutes": 42, "p75_minutes": 95, "p90_minutes": 180},
+  "probability_positive_after_costs": 0.64,
+  "expected_adverse_excursion": {"p50_usd": 2.1, "p90_usd": 5.8},
+  "stop_before_target_probability": 0.31,
+  "confidence": 0.68,
+  "decision_note": "Eligible only if deterministic risk sizing keeps monetary loss within approved limit."
+}
+\end{lstlisting}
+
+\subsubsection{Wait example}
+
+\begin{lstlisting}
+{
+  "decision": "WAIT",
+  "instrument": "BTCUSD",
+  "preferred_side": "BUY",
+  "reason": "Directional bias is bullish but current entry is poor; model expects liquidity sweep lower first.",
+  "entry_condition": "Sweep below local low, reclaim within 10 minutes, spread below threshold, no exchange outage news.",
+  "expires_after_minutes": 45,
+  "risk_note": "Do not enter if required stop exceeds configured account risk."
+}
+\end{lstlisting}
+
+\subsubsection{No-trade example}
+
+\begin{lstlisting}
+{
+  "decision": "NO_TRADE",
+  "instrument": "USOIL",
+  "reason": "EIA release is near; free feed has no verified consensus surprise; spread is elevated.",
+  "action": "Block new entries until event window passes and broker spread normalizes."
+}
+\end{lstlisting}
+
+\section{News-processing example and required behaviour}
+
+News is not a magic buy/sell oracle. News is converted into a timestamped, validated event
+record. The model receives structured evidence, not raw headlines alone.
+
+\subsection{Example: oil headline}
+
+Suppose the system receives several headlines saying that OPEC+ is considering a deeper
+production cut.
+
+\begin{enumerate}
+  \item Store raw provider message, permitted metadata, source, URL, payload hash, and
+  all timestamps.
+  \item Normalize timestamps to UTC and record local system arrival time.
+  \item Deduplicate similar stories into one event thread.
+  \item Extract entities: OPEC+, oil production, member states, supply policy.
+  \item Classify confirmation state: unverified report, multi-source report, official,
+  disputed, corrected, or retracted.
+  \item Map affected asset: primarily US oil; possible secondary effect on CAD, inflation
+  expectations, and risk sentiment.
+  \item Estimate directional hypothesis: supply-cut news is usually oil-bullish, but
+  confidence depends on confirmation, novelty, and market reaction.
+  \item Compare with broker price reaction, volume/tick activity, spread, and volatility.
+  \item Send a structured event object to the model and risk layer.
+\end{enumerate}
+
+\begin{lstlisting}
+NewsEvent {
+  event_id: "opec-supply-policy-YYYYMMDD-001",
+  event_type: "ENERGY_SUPPLY_POLICY",
+  affected_assets: ["USOIL"],
+  confirmation_state: "MULTI_SOURCE_UNOFFICIAL",
+  novelty_score: 0.82,
+  source_reliability: 0.65,
+  directional_hypothesis: {"USOIL": "BULLISH"},
+  uncertainty: 0.38,
+  source_published_at: "...UTC",
+  provider_received_at: "...UTC",
+  system_received_at: "...UTC",
+  processed_at: "...UTC",
+  payload_hash: "..."
+}
+\end{lstlisting}
+
+The model may trade, wait, or block trading. It must not assume that every bullish oil
+headline justifies an immediate buy. If the story is old, unverified, already priced in,
+or arrives during a spread spike, the correct decision may be \texttt{NO\_TRADE}.
+
+\section{Collection pipeline diagram}
+
+The collection system starts as a recorder before it becomes a trading bot. This is
+mandatory because trustworthy models require synchronized point-in-time data.
+
+\begin{lstlisting}
+MT5 broker ticks / bars / account state
+        |
+        v
+Broker collector --------------\
+                                \
+Crypto exchange public feeds ----\
+                                  \
+Official macro feeds/APIs ---------> Ingestion queue/outbox
+                                  /
+Official EIA/Fed/BLS/BEA/RSS -----/
+                                /
+GDELT / permitted news APIs -----/
+        |
+        v
+Raw immutable storage with source timestamps
+        |
+        v
+Normalization + schema validation + deduplication
+        |
+        v
+Point-in-time feature builder
+        |
+        v
+Training datasets / shadow inference / demo inference
+        |
+        v
+Forecast service -> policy service -> deterministic risk service
+        |
+        v
+MT5 execution service -> reconciliation -> audit log
+\end{lstlisting}
+
+Every record must preserve event time, provider arrival time where available, system
+arrival time, processing time, and revision/correction information. Without these fields,
+a backtest can accidentally use information that was not available at the simulated trade
+time.
+
+\section{Free-first news and data strategy with paid upgrade path}
+
+The project owner prefers free resources. That is the correct starting point. The news
+plan is therefore not ``buy Bloomberg first''. The plan is:
+
+\begin{center}
+\textbf{Use free and official sources first, measure their delay and predictive value,
+and buy paid data only if the recorded evidence proves that free data is the bottleneck.}
+\end{center}
+
+The criticism of the Claude plan is not that news is useless. News is essential for gold,
+oil, BTC, and ETH. The criticism is that the Claude plan treated several free or
+scraped sources as if they were automatically fast, legally safe, point-in-time, and
+production-ready. That is the dangerous part. A delayed free headline can still be useful
+for context, lockouts, regime detection, and 30-minute to multi-hour decisions, but it
+should not be trusted as a millisecond-level trading trigger until measured.
+
+\subsection{Plain-English explanation of the news disagreement}
+
+Claude's news idea can be summarized as:
+
+\begin{quote}
+Collect news from RSS/APIs/scraping, score sentiment with an LLM, and feed the score to
+the model.
+\end{quote}
+
+That idea is directionally useful, but incomplete. The safer version is:
+
+\begin{quote}
+Collect only permitted news and official releases, store arrival timestamps, deduplicate
+repeated stories, classify confirmation state, measure delay, convert text into structured
+events, and use the event as evidence---not as an automatic order command.
+\end{quote}
+
+This difference matters because the same headline can be late, repeated, corrected,
+rumoured, already priced in, or legally restricted. The system must know those facts before
+it lets a news item influence a trade.
+
+\subsection{What news should do in version one}
+
+In the free-first version, news should have four practical jobs:
+
+\begin{enumerate}
+  \item \textbf{Scheduled-event lockouts}: avoid opening new trades shortly before CPI,
+  NFP, FOMC, EIA oil inventories, and other high-impact releases unless a later tested
+  strategy explicitly permits it.
+  \item \textbf{Context features}: tell the model whether the market is in a macro,
+  energy, crypto-regulatory, geopolitical, exchange-outage, or ordinary technical state.
+  \item \textbf{Post-event reaction features}: after news arrives, measure how broker
+  price, spread, volatility, and cross-assets react. This is often safer than trying to
+  beat institutions to the first tick.
+  \item \textbf{Trade invalidation}: if new evidence contradicts the original trade idea,
+  reduce risk, tighten the stop, or close according to deterministic rules.
+\end{enumerate}
+
+Only after the recorder proves that a source arrives quickly enough and improves
+out-of-sample performance after costs should news be allowed to trigger immediate entries.
+
+\subsection{Recommended free-first stack}
+
+\begin{longtable}{p{0.23\textwidth}p{0.30\textwidth}p{0.37\textwidth}}
+\toprule
+\textbf{Need} & \textbf{Free-first source} & \textbf{Role and limitation}\\
+\midrule
+\endhead
+Executable prices & MT5 broker demo/live terminal & Source of truth for entries,
+exits, spread, contract specs, lot sizing, margin, and execution.\\
+US macro history & FRED/ALFRED and first-party agency sources & Good for research and
+vintage-aware macro context; not a complete low-latency consensus calendar.\\
+Official releases & Federal Reserve, BLS, BEA, EIA, Treasury, Census RSS/APIs/pages &
+Authoritative source for official values and statements; parsers must handle formats and
+schedule changes.\\
+Oil fundamentals & EIA Open Data plus official OPEC/OPEC+ releases & Strong free source
+for oil fundamentals; not a real-time futures feed.\\
+Broad global events & GDELT & Useful for broad event discovery and geopolitical context;
+not a low-latency financial wire.\\
+Crypto market context & Public exchange APIs/WebSockets where allowed & Good for spot
+context, cross-venue dispersion, outages, and public market data; broker CFD remains
+execution source.\\
+General news prototype & NewsAPI, Alpha Vantage, Benzinga free/AWS tiers, RSS feeds if
+terms allow & Useful for prototypes and context. Must check delay, rate limits, terms,
+and retention rights.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Prototype cost expectation}
+
+For the first implementation, the target paid-news budget is:
+
+\begin{center}
+\textbf{Required paid news/data subscriptions for Phase 1--3: approximately \$0/month.}
+\end{center}
+
+This assumes the project uses the selected MT5 broker for executable prices, official
+agency sources for scheduled macro/energy releases, GDELT for broad event discovery, and
+public crypto exchange APIs where their terms allow the intended use. Optional costs may
+still exist for infrastructure, storage, LLM extraction, or higher API limits, but the
+prototype should be designed so that paid news is not mandatory.
+
+If a paid source is tested later, test only one paid upgrade at a time. Otherwise it will
+be impossible to know which source actually improved the strategy.
+
+\subsection{Zero-budget constraint}
+
+If the project owner cannot afford even \$49/month, the blueprint remains viable. The
+implementation should explicitly run in \textbf{zero-paid-data mode}. In this mode:
+
+\begin{enumerate}
+  \item Paid market-data and paid news subscriptions are not required for phases 1--3.
+  \item The system must not depend on low-latency headline trading.
+  \item News is used mainly for scheduled-event lockouts, context, post-event reaction
+  analysis, and trade invalidation.
+  \item The first tradable edge must come from broker price action, spread/volatility,
+  market structure, session timing, official event calendars, and risk discipline.
+  \item Any strategy that only works with a paid news feed is deferred until the owner can
+  afford and justify that feed.
+\end{enumerate}
+
+The zero-budget version is not a weaker version of the discipline; it is a narrower
+version of the scope. It should avoid pretending that free headlines can compete with
+institutional wires. Instead, it should focus on trades where delayed or official free
+information is still useful: avoiding dangerous news windows, reacting after the initial
+spread shock, and holding medium-horizon trades when the technical and macro context align.
+
+\subsection{Zero-budget source list}
+
+The minimum no-subscription source list is:
+
+\begin{itemize}
+  \item MT5 broker demo/live terminal for executable bid/ask prices, spreads, contract
+  specifications, ticks, candles, margin, and order checks;
+  \item official Federal Reserve, BLS, BEA, Treasury, and Census release pages or
+  feeds for scheduled macro events; EIA is deferred until the US oil phase;
+  \item FRED/ALFRED for historical macro context and vintage-aware data where available;
+  \item GDELT for broad geopolitical and global event discovery;
+  \item public crypto exchange APIs/WebSockets, only where terms allow the intended use;
+  \item broker-provided or manually maintained economic-calendar events if a free API is
+  unavailable or legally unclear.
+\end{itemize}
+
+With this constraint, the first production candidate should start with XAUUSD, then add
+BTCUSD and ETHUSD one at a time. US oil stays disabled until a later phase. The objective
+is to build the recorder, simulator, risk engine, and shadow-mode decision logs first.
+
+\subsection{Zero-budget API roles for XAUUSD, BTCUSD, and ETHUSD}
+
+For the current three-instrument scope, the APIs and feeds have separate jobs:
+
+\begin{longtable}{p{0.22\textwidth}p{0.30\textwidth}p{0.38\textwidth}}
+\toprule
+\textbf{Need} & \textbf{Zero-budget source} & \textbf{Job in the system}\\
+\midrule
+\endhead
+Gold executable prices & Selected MT5 broker & XAUUSD bid/ask ticks, candles, spread,
+contract size, tick value, margin, stops, order checks, fills, and slippage.\\
+Gold macro context & FRED/ALFRED plus official Fed/BLS/BEA/Treasury/Census releases &
+USD, rates, inflation, labour, growth, and monetary-policy context; not a direct
+low-latency headline trigger.\\
+BTC/ETH executable prices & Selected MT5 broker & Broker CFD bid/ask, spread, swap,
+contract specification, and actual execution source.\\
+BTC/ETH market context & Public Coinbase/Kraken and other permitted exchange feeds &
+Spot price, trades, top-of-book/order-book context, cross-exchange dispersion, outage
+checks, and whether broker CFD movement matches underlying exchange movement.\\
+Broad news/context & GDELT and official RSS/pages where terms permit & Event discovery,
+geopolitical context, crypto/regulatory leads, and delayed-context features.\\
+Economic calendar & Broker calendar, official release schedules, or manually maintained
+calendar file & Lockout windows and scheduled-event awareness when no reliable free
+calendar API is available.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Broker selection rule for the three-instrument prototype}
+
+Do not choose IC Markets or Exness only because another plan says one is better. Open
+demo accounts with candidate brokers and record the same XAUUSD, BTCUSD, and ETHUSD
+periods side by side. Select the broker whose measured demo/live-like conditions best fit
+the strategy: symbol availability on MT5, stable spread, realistic commission, tick
+history depth, low rejection rate, stop/freeze level rules, deposit/withdrawal fit, and
+regulatory/entity suitability for the owner's country. If IC Markets offers better MT5
+conditions for scalping in the measured account, choose IC Markets; if Exness has better
+crypto availability, lower minimum funding, or more stable BTC/ETH spreads for the owner,
+choose Exness. The project must decide from measured evidence, not brand preference.
+
+\subsection{How to measure broker conditions in practice}
+
+The broker comparison does not require advanced code at first. It requires running the
+same measurement script against each candidate demo account for the same symbols and time
+windows. The output is a broker scorecard.
+
+\begin{longtable}{p{0.20\textwidth}p{0.34\textwidth}p{0.36\textwidth}}
+\toprule
+\textbf{Metric} & \textbf{How to measure it in MT5} & \textbf{What good looks like}\\
+\midrule
+\endhead
+Symbol availability & Use symbol discovery and select candidate symbols such as
+\texttt{XAUUSD}, \texttt{BTCUSD}, and \texttt{ETHUSD}; store exact broker names. & All
+three symbols exist, are visible, and are trade-enabled in demo.\\
+Symbol rules & Store \texttt{symbol\_info}: contract size, tick size, tick value,
+minimum/maximum volume, volume step, stops level, freeze level, filling modes, sessions,
+swap, and margin settings. & Rules are stable, volume step is small enough, stops/freeze
+levels do not block the intended strategy, and tick value/profit calculations reconcile.\\
+Spread & Poll \texttt{symbol\_info\_tick} or recorded ticks and compute
+\texttt{ask - bid}. Track median, 90th percentile, 99th percentile, and event-session
+spikes. & Median spread is low and the 99th percentile is not so large that it destroys
+expected profit.\\
+History depth & Request recent and older candles/ticks with \texttt{copy\_rates\_range}
+and \texttt{copy\_ticks\_range}; record earliest available timestamp and gaps. & Enough
+history exists for recorder bootstrapping; gaps are known and not silently filled.\\
+Order validity & In demo, run \texttt{order\_check} for tiny test orders at different
+stop distances and volumes. & Valid orders pass consistently and invalid orders fail with
+clear expected reasons.\\
+Rejection behavior & In demo only, submit very small controlled orders during normal and
+volatile periods; log every return code. & Low rejection/requote frequency and predictable
+failure codes.\\
+Slippage & For each demo order, compare requested price with filled price and convert the
+difference to money and points. & Slippage is small in normal conditions and not extreme
+during the strategy's intended trading windows.\\
+Execution stability & Keep the collector running for at least one ordinary week and at
+least one high-impact event period; log disconnects, stale ticks, missing positions, and
+reconciliation errors. & No unexplained positions, no repeated terminal failures, and
+restarts reconcile account state correctly.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Minimum broker scorecard procedure}
+
+For each candidate broker, run this procedure before choosing:
+
+\begin{enumerate}
+  \item Create a demo account with the same platform type that will be used later
+  (preferably MT5 if MT5 execution is the target).
+  \item Record \texttt{symbol\_info} once at startup and again each day because broker
+  settings can change.
+  \item Record bid/ask ticks or frequent snapshots for XAUUSD, BTCUSD, and ETHUSD for at
+  least five trading days, including London open, New York open, and at least one major US
+  macro event if possible.
+  \item Compute spread statistics by symbol and session: median, 90th percentile, 99th
+  percentile, maximum, and percentage of stale ticks.
+  \item Use \texttt{order\_check} to test the planned minimum lot, stop distance, and
+  take-profit distance without placing real trades.
+  \item On demo only, place tiny test trades to measure fill price, close price,
+  commission, swap if held long enough, slippage, rejects, and whether stops attach
+  correctly.
+  \item Produce a table comparing brokers. The best broker is the one with the best
+  measured fit for the strategy, not necessarily the one with the best marketing page.
+\end{enumerate}
+
+The broker scorecard should be saved as a project artifact before any broker is approved.
+A simple CSV is enough for the first version: broker, account type, server, symbol, time,
+bid, ask, spread, stops level, freeze level, volume step, order check result, order send
+result, requested price, fill price, slippage, commission, and notes.
+
+\subsection{Practical broker recommendation when the owner cannot measure manually}
+
+If the owner cannot personally measure broker conditions, the implementation should do the
+measurement through code. Until that script exists, use this provisional rule:
+
+\begin{enumerate}
+  \item Start broker integration work with an IC Markets/IC demo MT5 account if available
+  for the owner's country and if XAUUSD, BTCUSD, and ETHUSD are available on the selected
+  account type.
+  \item Also open an Exness demo account as a comparison account, especially for BTCUSD
+  and ETHUSD availability and trading conditions.
+  \item Do not approve either broker for live trading until the coded broker scorecard has
+  recorded at least several days of spreads, symbol rules, order checks, demo fills,
+  rejections, and disconnects.
+\end{enumerate}
+
+This is a provisional engineering choice, not financial advice and not an endorsement. It
+exists only to prevent the project from getting stuck before the broker-measurement script
+is written. If Exness applies higher margin requirements or leverage caps around news or
+market closures for the owner's account/entity, the risk engine must treat that as a hard
+constraint: block new trades during those periods or size them using the higher margin
+requirement. IC/IC Markets may also apply dynamic leverage or higher-margin rules, so the
+same check must be coded for every broker.
+
+\subsection{Manual work versus coded broker tests}
+
+Broker evaluation should be partly manual and mostly coded. Manual testing is only for
+setup and sanity checks; measurement must be done by code so that brokers are compared
+fairly.
+
+\begin{longtable}{p{0.22\textwidth}p{0.34\textwidth}p{0.34\textwidth}}
+\toprule
+\textbf{Task} & \textbf{Manual or coded?} & \textbf{Reason}\\
+\midrule
+\endhead
+Open demo accounts, install MT5, log in, enable symbols & Manual & The owner must create
+accounts, choose server/account type, and confirm platform access.\\
+Confirm that symbols are visible in the MT5 terminal & Manual sanity check, then coded
+verification & A human can quickly see whether symbols exist, but the script records exact
+broker symbol names and trade flags.\\
+Record symbol rules & Coded & Contract size, tick value, volume step, stops level, freeze
+level, swap, sessions, and filling modes must be stored exactly and repeatedly.\\
+Measure spread over time & Coded & Spread changes every tick; manual viewing gives only a
+snapshot and cannot produce median/90th/99th percentile statistics.\\
+Check history depth and gaps & Coded & The script must request candles/ticks, find the
+earliest available timestamp, and detect missing ranges.\\
+Run order checks & Coded & \texttt{order\_check} should be run for repeatable lot/stop/TP
+scenarios and logged without emotional judgment.\\
+Measure demo slippage/rejections & Coded with tiny demo orders & Fill price, return code,
+requested price, and close result must be logged automatically for comparison.\\
+Choose the broker & Human decision based on coded report & The owner makes the final
+business decision after reading the generated scorecard.\\
+\bottomrule
+\end{longtable}
+
+In plain language: the owner manually opens demo accounts and starts MT5. The project code
+then records the evidence. The owner should not sit in front of charts trying to remember
+whether IC Markets or Exness looked better. The script should create a CSV/report, and the
+final choice should come from that report.
+
+\subsection{When paid data may become necessary}
+
+Paid data becomes important only if testing shows that news features add real value and
+that free-source delay is too large. Approximate public pricing as of June 2026:
+
+\begin{longtable}{p{0.22\textwidth}p{0.24\textwidth}p{0.44\textwidth}}
+\toprule
+\textbf{Provider/type} & \textbf{Approximate public cost} & \textbf{Use case}\\
+\midrule
+\endhead
+NewsAPI Business & About \$449/month & Higher-volume news search. Free Developer plan
+is for development/testing and has major limitations, including delayed articles and low
+request limits.\\
+Alpha Vantage premium & Starts around \$49.99/month & Higher API rate limits and some
+premium endpoints. Useful for market/news prototypes, not a complete institutional wire.\\
+Benzinga Pro/API-style access & Public Benzinga Pro plans around \$197/month monthly or
+about \$166/month annually for Essential; API pricing may vary & Faster market-moving
+financial news than generic free feeds; evaluate only after free prototype proves value.\\
+Institutional wires such as Bloomberg, LSEG/Reuters, Dow Jones & Often hundreds to
+thousands per month, custom contracts & Only justified if the strategy depends on
+low-latency headline trading. Not required for phase-one prototype.\\
+Crypto specialist data such as Kaiko, Coin Metrics, Amberdata, Tardis-style archives &
+Often paid/custom or tiered & Useful if public exchange data is not enough for historical
+order book, derivatives, liquidation, or point-in-time archive needs.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Decision rule for paid data}
+
+Do not buy expensive data first. The correct order is:
+
+\begin{enumerate}
+  \item Build the free-first recorder and point-in-time database.
+  \item Prove baseline strategies with broker prices and official/free sources.
+  \item Measure news arrival delay and whether news features improve out-of-sample
+  results after costs.
+  \item If free delay prevents profitable execution, test one paid provider in shadow
+  mode before committing to production spend.
+\end{enumerate}
+
+\section{Training, live data, and model updating}
+
+The AI should learn from historical data and from live operation, but not by changing
+itself blindly while trading. There are two different ideas that must not be confused.
+
+\subsection{Correct: collect live data continuously}
+
+The system should continuously record live ticks, spreads, news arrivals, features,
+forecasts, decisions, order attempts, fills, rejects, slippage, and outcomes. This live
+data becomes future training and evaluation material.
+
+\subsection{Three meanings of learning from live data}
+
+There are three different levels of learning:
+
+\begin{enumerate}
+  \item \textbf{Live recording}: the system stores every tick, spread, feature, forecast,
+  decision, order result, and outcome. This is mandatory from the beginning.
+  \item \textbf{Offline retraining}: new live data is later added to the training dataset,
+  then candidate models are retrained offline and validated before approval. This is the
+  normal learning path.
+  \item \textbf{Online self-updating}: the live model changes its own weights or policy
+  while trading. This is prohibited in version one because it can amplify bugs, overfit
+  recent noise, or increase risk without approval.
+\end{enumerate}
+
+So yes, the system learns from live data, but it learns through controlled recording,
+offline retraining, validation, shadow mode, demo mode, and promotion. It does not learn by
+blindly changing the production model after every winning or losing trade.
+
+\subsection{Incorrect: let the live model retrain itself automatically while trading}
+
+A model that updates itself directly from recent trades can create a dangerous feedback
+loop. If it has a bad week, it may overreact. If it has a lucky week, it may become too
+aggressive. If the data pipeline has a bug, it may train on corrupted labels. Therefore,
+live learning must be controlled.
+
+\subsection{Correct promotion workflow}
+
+\begin{lstlisting}
+Live recorder collects new data
+        |
+        v
+Offline dataset rebuild with point-in-time checks
+        |
+        v
+Candidate model training
+        |
+        v
+Walk-forward validation + cost stress + calibration
+        |
+        v
+Shadow mode against live data, no orders
+        |
+        v
+Demo mode with small controlled execution
+        |
+        v
+Human approval to promote model version
+        |
+        v
+Production model bundle allowlist
+\end{lstlisting}
+
+This is how the system learns from live data without letting an unapproved model gamble
+with the account.
+
+\section{Unsafe versus safe design examples}
+
+These examples exist so another assistant immediately understands the safety philosophy.
+
+\begin{longtable}{p{0.28\textwidth}p{0.31\textwidth}p{0.31\textwidth}}
+\toprule
+\textbf{Situation} & \textbf{Unsafe version} & \textbf{Safe version}\\
+\midrule
+\endhead
+Direction forecast & ``Gold likely goes up, buy now.'' & ``Gold has upside potential,
+but entry is delayed unless spread, path risk, news state, and stop feasibility pass.''\\
+Lot size & ``High confidence, use bigger lot.'' & ``Risk engine calculates volume from
+approved monetary risk, broker tick value/profit calculation, stop distance, and free
+margin.''\\
+News & ``Headline says oil supply cut, buy oil.'' & ``Classify event, confirm novelty,
+check source reliability, measure market reaction, check spread, then trade/wait/block.''\\
+Backtest & ``Candle-close backtest is profitable.'' & ``Event-driven bid/ask simulator
+with spread, slippage, latency, rejections, stops, gaps, and broker constraints.''\\
+Model update & ``Retrain automatically from recent wins/losses.'' & ``Collect live data,
+train candidate offline, validate, shadow, demo, approve, then deploy versioned bundle.''\\
+Stop loss & ``Always use 30 pips.'' & ``Use volatility, market structure, MAE, broker
+stop rules, spread/slippage buffer, and account risk.''\\
+Trailing stop & ``Once trailing activates, it cannot lose.'' & ``Trailing reduces risk,
+but spread, commission, slippage, and gaps can still create losses.''\\
+Drawdown & ``At 15\% drawdown, close everything immediately.'' & ``Block new entries and
+execute tested emergency policy; forced liquidation may be harmful in spread shocks.''\\
+\bottomrule
+\end{longtable}
+
+\section{Authoritative references}
+
+\begin{enumerate}
+  \item MetaQuotes, ``Python Integration,'' including market data, account,
+  calculation, and order APIs:
+  \url{https://www.mql5.com/en/docs/python_metatrader5}.
+  \item MetaQuotes, ``order\_send'':
+  \url{https://www.mql5.com/en/docs/python_metatrader5/mt5ordersend_py}.
+  \item Federal Reserve Bank of St.\ Louis, FRED API:
+  \url{https://fred.stlouisfed.org/docs/api/fred/}.
+  \item Federal Reserve Bank of St.\ Louis, ALFRED information:
+  \url{https://alfred.stlouisfed.org/}.
+  \item U.S.\ Energy Information Administration, Open Data:
+  \url{https://www.eia.gov/opendata/}.
+  \item U.S.\ Bureau of Labor Statistics public data/API:
+  \url{https://www.bls.gov/developers/}.
+  \item U.S.\ Bureau of Economic Analysis API:
+  \url{https://apps.bea.gov/api/}.
+  \item Federal Reserve press-release feeds:
+  \url{https://www.federalreserve.gov/feeds/feeds.htm}.
+  \item NOAA/National Weather Service API:
+  \url{https://www.weather.gov/documentation/services-web-api}.
+  \item GDELT Project:
+  \url{https://www.gdeltproject.org/}.
+  \item GDELT data documentation, including 15-minute GKG updates:
+  \url{https://www.gdeltproject.org/data.html}.
+  \item Alpha Vantage API documentation for financial data and news/sentiment:
+  \url{https://www.alphavantage.co/documentation/}.
+  \item NewsAPI pricing page showing Developer-plan limitations, including development/testing use, request limits, and article delay:
+  \url{https://newsapi.org/pricing}.
+\end{enumerate}
+
+\section{Final operating principles}
+
+\begin{enumerate}
+  \item Predict uncertainty and path, not certainty or an exact price.
+  \item Prefer no trade over a weak trade.
+  \item Separate prediction, policy, risk, and execution.
+  \item Size from acceptable loss and broker facts, never from model excitement.
+  \item Treat free news as delayed until measurement proves otherwise.
+  \item Preserve point-in-time truth and every decision input.
+  \item Compare every complex model with a simple baseline.
+  \item Require chronological out-of-sample evidence after stressed costs.
+  \item Promote through shadow and demo gates; never jump directly to live.
+  \item Stop the system when data, model, account, or broker state is uncertain.
+\end{enumerate}
+
+\end{document}
