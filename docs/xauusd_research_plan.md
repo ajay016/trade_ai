@@ -502,6 +502,28 @@ next evidence must change data fidelity or training coverage: probe broker tick
 history, collect the available early ten months to form the full 34-month
 Standard M1 source, then define a fresh hash-bound protocol before retraining.
 
+That availability step is complete. Sampled ICMarkets Standard ticks exist only
+from approximately April 2026 through July 2026, not five years. The sample had
+65,525 ticks across nine 15-minute windows and no failed chunks. This is enough
+to improve recent within-M1 ordering and execution audits, but not enough to
+replace M1 for long-term model training.
+
+The new pricing-aware full Standard M1 dataset contains 999,527 bars from 5
+September 2023 through 2 July 2026, all 34 chunk quality states `OK`. This adds
+roughly ten months of earlier training history. Before another model is fit,
+the project will first verify raw tick timestamp normalization, collect the
+available recent ticks immutably, quantify how often M1 approximations disagree
+with tick paths, and lock a fresh protocol for the full-M1 source. Existing
+TEST/HOLDOUT results cannot select new settings.
+
+The normalization step is now conclusive: seasonal IC Markets broker-time
+normalization matched M1 OHLC exactly across 135 sampled bars; native UTC did
+not. A full 2 July smoke day passed chronology and hash checks with 600,863
+ticks. After the resumable April--July collection, the next implementation
+compares tick-resolved stop/target ordering and lifecycle paths against M1
+approximations. This measures label noise; it does not itself prove an edge or
+authorize reopening TEST/HOLDOUT.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

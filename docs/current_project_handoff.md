@@ -854,12 +854,46 @@ logistic references at every horizon, and is not stable across months/groups.
 The narrow 5-minute result is evidence worth preserving, not permission to
 retune TEST or open HOLDOUT. No order or execution path was enabled.
 
-Exact next implementation: stop model-family tuning and add a read-only IC
-Markets tick-history availability probe plus full available 34-month Standard
-M1 collection under pricing-aware provenance. Tick data will improve bid/ask
-path and within-candle label truth; the extra early M1 history expands TRAIN.
-Only after those materially different inputs are measured should a new model
-protocol be considered.
+The read-only tick availability probe and full pricing-aware Standard M1
+collection are now implemented/run. Real immutable tick probe:
+`data/research/xauusd/tick_history_probes/`
+`icmarkets-xauusd-standard-ticks-five-year-availability-01.json`.
+
+The five-year request sampled 59 calendar chunks using three 15-minute weekday
+windows per chunk. Only 3 chunks were available, 56 unavailable, and zero
+failed. The first sampled tick was 6 April 2026 and the last was 2 July 2026.
+Nine available windows contained 65,525 ticks, averaging 485.37 ticks/minute.
+Median sampled spreads were usually 7--10 points; p90/p99 were generally 10,
+with one 5 May window widening to 22/47 points. Maximum sampled quote gaps were
+2.17--6.38 seconds. Estimated uncompressed JSONL volume is roughly 127.76 MB
+per 23-hour trading day. No bulk ticks were saved and no orders were enabled.
+
+The full Standard M1 source is now:
+`data/raw/mt5/xauusd/bar_history/icmarkets-icmarkets-demo-xauusd/`
+`icmarkets-xauusd-standard-m1-full-01`. It contains 999,527 M1 bars across
+34/34 `quality=OK` chunks, from 5 September 2023 through 2 July 2026, with zero
+failed chunks and explicit `broker_pricing_type=STANDARD`. This adds roughly
+ten early months beyond the previous two-year training source.
+
+Important interpretation: broker tick history does not provide five years; it
+provides roughly April--July 2026 in sampled windows. It can improve recent
+execution/path validation but cannot expand long-term TRAIN. The M1 source is
+the coverage expansion.
+
+The timestamp audit and compressed collector are now implemented. Across 135
+M1 bars, seasonal broker normalization matched all 540 OHLC fields (`1.0`),
+while native UTC matched about one field in 540 (`0.00185185`). The audit chose
+`BROKER_SEASONAL_OFFSET` and approved bulk collection.
+
+The real 2 July smoke chunk contains 600,863 ticks, no out-of-order rows, two
+exact duplicates, p50/p90/p99 spread `0.09/0.11/0.12`, and a 4.47 MB gzip
+file. Its stored and recomputed SHA-256 hashes match. The 3,660.653-second
+maximum gap is the daily metals maintenance closure. No orders were enabled.
+
+Exact next operator task: run the resumable collector for 6 April through
+2 July 2026 using the new dataset ID in `project_commands.md`. After inspecting
+it, implement the tick-vs-M1 path-fidelity audit. Do not retrain models until
+that audit and a fresh full-M1 protocol are locked.
 
 ## Documentation roles
 

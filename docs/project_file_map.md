@@ -1873,3 +1873,56 @@ invalid HOLDOUT sentinel, checks immutable IDs, and verifies safety flags.
 
 Declares NumPy and scikit-learn 1.9 as runtime dependencies so editable install
 provides the model runtime without manual `PYTHONPATH` or separate ML installs.
+
+## MT5 tick-history availability measurement
+
+### `src/trading_app/services/mt5_tick_history_probe.py`
+
+- `probe_tick_history()` validates ICMarkets Standard provenance, samples up
+  to three completed weekday windows per calendar chunk, and writes one
+  immutable metrics report without storing bulk ticks;
+- `_probe_window()` distinguishes unavailable history from real gateway/data
+  failures;
+- `_summarize_window()` measures tick count, ordering, same-timestamp events,
+  maximum quote gap, and p50/p90/p99 spread points;
+- `_sample_starts()` spreads samples across each chunk instead of treating one
+  weekend/holiday window as proof that a whole month is unavailable;
+- `_report_payload()` records broker/pricing/time normalization, density,
+  approximate uncompressed storage, safety flags, and a content hash;
+- `main()` exposes `python -m trading_app.services.mt5_tick_history_probe` and
+  never calls bars, positions, orders, or model code.
+
+### `tests/test_mt5_tick_history_probe.py`
+
+Uses a date-aware fake gateway to prove available/unavailable chunk handling,
+sample-only behavior, immutable IDs, metrics, no bulk storage, and rejection of
+Raw pricing while the Standard probe is active.
+
+### `src/trading_app/services/mt5_tick_time_audit.py`
+
+`audit_tick_time_normalization()` compares seasonal broker-time and native UTC
+ticks against M1 OHLC. `_ohlc_match()` aggregates minute tick bids, while
+`_summarize()` applies the predeclared evidence gate before bulk collection.
+
+### `src/trading_app/services/mt5_tick_history_collect.py`
+
+`collect_tick_history()` verifies Standard-demo and timestamp-audit provenance,
+then writes resumable UTC-day chunks. `_read_verified_audit()` rejects edited,
+inconclusive, stale, or broker-mismatched evidence.
+
+### `src/trading_app/data_storage/tick_history.py`
+
+`prepare_tick_dataset()` locks the request; `summarize_ticks()` measures
+chronology/gaps/spreads; `write_tick_chunk()` atomically writes gzip JSONL and
+hashes; `verify_existing_chunk()` checks both hashes before resume skips it.
+
+### `tests/test_mt5_tick_time_audit.py` and `tests/test_mt5_tick_history_collect.py`
+
+Fake responses test timestamp selection, gzip output, weekends, resume,
+immutable provenance, tamper rejection, and absence of order calls.
+
+### `src/trading_app/services/mt5_bar_history.py`
+
+The existing collector was reused to create
+`icmarkets-xauusd-standard-m1-full-01`; its earlier pricing-type enhancement
+ensures this 34-month source cannot be silently confused with Raw Spread data.

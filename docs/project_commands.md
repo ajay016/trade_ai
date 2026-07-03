@@ -2156,3 +2156,60 @@ python -m trading_app.services.lifecycle_boosted_research --dataset "data\featur
 
 The tree result was `+0.0694`, `-7.0829`, and `-24.9267` TEST ticks per row at
 5/15/60 minutes. It is rejected and HOLDOUT remains sealed.
+
+## ICMarkets Standard tick availability and full M1 coverage
+
+These commands are complete. Do not reuse the same immutable IDs.
+
+```powershell
+python -m trading_app.services.mt5_tick_history_probe --from-date 2021-07-03 --to-date 2026-07-02 --chunk-days 31 --samples-per-chunk 3 --sample-minutes 15 --sample-hour-utc 12 --probe-id icmarkets-xauusd-standard-ticks-five-year-availability-01
+
+python -m trading_app.services.mt5_bar_history collect --from-date 2023-09-01 --to-date 2026-07-02 --chunk-days 31 --dataset-id icmarkets-xauusd-standard-m1-full-01
+```
+
+The tick probe samples only small windows and does not save bulk tick rows.
+Inspected result:
+
+```text
+chunks=59 available=3 unavailable=56 failed=0
+available_windows=9 sampled_ticks=65525
+first=2026-04-06T12:00:00.055000+00:00
+last=2026-07-02T12:14:59.908000+00:00
+ticks_per_minute=485.37037 estimated_mb_per_23h=127.76
+bulk_collection=False orders=False
+```
+
+The full Standard M1 collection wrote 34/34 `quality=OK` chunks with 999,527
+bars and zero failures. Its request records `broker_pricing_type=STANDARD`.
+
+Current commands for the owner:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m pip check
+python -m unittest discover -s tests -v
+python -c "from trading_app.config import load_settings; s=load_settings(); print(s.broker_name, s.broker_symbol, s.account_type, s.broker_pricing_type.value)"
+git status --short
+```
+
+Expected configuration output is `ICMarkets XAUUSD demo STANDARD`. The two
+collection commands above are historical records, not commands to rerun now.
+
+## ICMarkets Standard compressed tick collection
+
+The timestamp audit and 2 July smoke ID already completed; do not rerun them.
+Run this now while MT5 is logged into the IC Markets Standard demo account:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.mt5_tick_history_collect --from-date 2026-04-06 --to-date 2026-07-02 --dataset-id icmarkets-xauusd-standard-ticks-20260406-20260702-01 --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json"
+python -m unittest discover -s tests -v
+git status --short
+```
+
+Success ends with `failed=0`, `compression=gzip resumable=True orders=False`.
+Weekends are `skipped_weekend`; unavailable early days may be `unavailable`.
+If interrupted, rerun the same command: existing chunks are hash-verified and
+skipped. Audit-setting or hash mismatch errors deliberately stop collection.
