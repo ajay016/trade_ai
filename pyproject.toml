@@ -10,12 +10,22 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
 authors = [{ name = "Trading App Project" }]
-dependencies = []
+dependencies = [
+  "numpy>=2.0,<3",
+  "scikit-learn>=1.9,<2",
+]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.3,<9",
   "ruff>=0.11,<1",
+]
+mt5 = [
+  "MetaTrader5>=5.0,<6",
+]
+ml = [
+  "numpy>=2.0,<3",
+  "scikit-learn>=1.9,<2",
 ]
 
 [tool.setuptools]

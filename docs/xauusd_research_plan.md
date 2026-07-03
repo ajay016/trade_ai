@@ -1,0 +1,523 @@
+# XAUUSD research plan
+
+Status date: 30 June 2026
+
+This document is the plain-language operating plan for XAUUSD research. The
+authoritative engineering specification remains `trading_system_blueprint.tex`.
+If this plan and the blueprint ever disagree, the blueprint controls.
+
+## Decision summary
+
+The project is not skipping the idea of mean reversion. It is correcting how
+that idea is tested.
+
+The five one-hour ICMarkets sessions from 22-26 June were sufficient to test the
+recorder, UTC normalization, immutable storage, baseline generator, simulator,
+cost accounting, and walk-forward code. They were not sufficient to establish
+that any trading rule works.
+
+The existing mean-reversion result therefore has this status:
+
+```text
+ENGINEERING SMOKE TEST ONLY - NOT A VALIDATED STRATEGY
+```
+
+The narrow prospective protocol
+`icmarkets-mean-reversion-prospective-01` is retired as a strategy-promotion
+gate. Do not collect 1, 2, 3, and 6 July specifically for that protocol, and do
+not run its prospective evaluator. Its immutable protocol and the valid 30 June
+data remain stored as an audit record.
+
+## What is retained
+
+- ICMarkets Demo remains the primary XAUUSD research broker.
+- The read-only MT5 collector, immutable history format, quality reports, and
+  event-driven bid/ask simulator remain useful.
+- `NO_TRADE`, trend, mean-reversion, and breakout remain comparison baselines.
+- Mean-reversion measurements remain candidate input features for trained
+  models, including distance from a rolling mean and range/volatility state.
+- No order execution, demo trading, or live trading is authorized.
+
+## What is being retired
+
+- Five isolated one-hour windows are not used to select or approve a strategy.
+- The positive aggregate mean-reversion result from those windows is not treated
+  as evidence of profitability.
+- The June 30-July 6 narrow holdout is not a prerequisite for continuing the
+  project.
+- No rule will be promoted because it performed well over five hours or five
+  days.
+
+Retiring the experiment does not hide its result. The record remains available
+to show what was tried, why it was insufficient, and why the plan changed.
+
+## How mean reversion will be tested properly
+
+Mean reversion will be tested over the same broad historical dataset as every
+other baseline. The test will cover all quality-approved ICMarkets trading
+minutes, not only 09:00-10:00 UTC.
+
+The unconditional baseline asks whether always fading a defined range extension
+works. It is expected to fail during persistent trends and may work during some
+ranges. Results must therefore be reported by:
+
+- month and year;
+- UTC session/time of day;
+- trend/range state;
+- volatility state;
+- long and short side;
+- normal and stressed transaction costs;
+- number of completed, censored, and rejected opportunities.
+
+The rule itself is only a benchmark. A trained regime/direction model may learn
+that the same upward extension should lead to `SELL`, `BUY`, `WAIT`, or
+`NO_TRADE` depending on the surrounding state.
+
+The old five-bar lookback, fixed 1.00 stop, and fixed 2.00 target are not treated
+as universally correct settings. They remain unchanged only as a historical
+reference. Before broad research, define a separate small, predeclared
+range-mean-reversion baseline family using past-only range/volatility scaling.
+Choose any allowed lookback/geometry inside each training fold, freeze it, and
+score it on later validation/test folds. Record every attempted configuration so
+an unsuccessful test cannot be hidden by trying another setting afterward.
+
+The final system is not restricted to fixed stops and targets. Fixed values may
+exist as owner-approved settings or simple comparison cases. Candidate dynamic
+geometry may use confirmed structure, volatility, predicted adverse/favourable
+movement, time-to-event, and broker constraints. The model proposes; the
+deterministic risk service calculates safe volume or rejects the proposal.
+
+Five complete trading days would be better than five isolated hours, but five
+days still cannot establish stable profitability. There is no magic number of
+hours or days. Evidence depends on independent opportunities, market regimes,
+costs, stability through time, and the number of alternatives tested.
+
+## Historical data scope
+
+### Availability probe
+
+First request an availability and size report for up to five years of ICMarkets
+XAUUSD history. The probe determines what the terminal actually supplies; it
+does not assume five years are complete.
+
+### Initial core dataset
+
+Begin with the most recent two complete years ending 29 June 2026. Two years are
+the first engineering dataset, not a promise that two years are statistically
+sufficient. Expand toward five years if the older data are compatible and add
+useful market regimes.
+
+ICMarkets server/chart time is GMT+2 in standard time and GMT+3 during US
+daylight saving. Multi-year collection must use the explicit
+`ICMARKETS_US_DST` normalization mode; a fixed June `+3` offset would shift
+winter history by one hour.
+
+### Bar timeframes
+
+- Store broker-native M1 bars as the canonical bar source.
+- Derive UTC-aligned M3, M5, M10, M15, M30, M45, H1, and H4 datasets from
+  complete M1 bars.
+- Derive D1 only after broker session/holiday completeness is implemented; a
+  normal rollover closure must not be mislabeled as missing data.
+- Optionally download broker-native supported higher timeframes for an audit
+  comparison; do not silently mix native and derived definitions.
+- M45 is derived because it is not a native MT5 timeframe.
+
+Derived bars give every model a reproducible common source. A missing M1 bar
+must mark every affected larger bar as incomplete rather than silently inventing
+prices.
+
+### Tick data
+
+Five years of full ticks may be very large and may not be available from the
+terminal. The implementation must measure availability and estimated storage
+before bulk downloading.
+
+M1 bars are used for broad feature/model research. Broker bid/ask ticks are then
+required for realistic execution replay of shortlisted models and periods. A
+bar-only result is screening evidence, not a promotion result.
+
+## Research workflow
+
+### 1. Bulk history and quality
+
+Build a resumable, bars-only MT5 collector with:
+
+- requested/received range manifests;
+- UTC normalization;
+- duplicate, gap, impossible-OHLC, and specification-change checks;
+- safe retry without overwriting earlier attempts;
+- five-year availability and storage estimates;
+- two-year initial collection.
+
+### 2. Multi-timeframe dataset
+
+Build deterministic resampling from M1 and verify selected derived bars against
+broker-native bars. Every output records its source manifest and code version.
+
+### 3. Decision checkpoints and labels
+
+At quality-approved completed M1 checkpoints, calculate what would happen over
+2, 5, 10, 15, 30, 60, 240, and 1,440 minutes.
+
+Targets include future net return, maximum favourable movement, maximum adverse
+movement, stop-before-target outcome, time to outcome, and `NO_EDGE` when the
+possible movement does not cover costs. Long calculations use ask entry/bid
+exit; short calculations use bid entry/ask exit when tick data are available.
+
+### 4. Features
+
+Start with compact families:
+
+- returns and candle shape;
+- trend and momentum;
+- volatility and range compression/expansion;
+- distance from recent highs, lows, and means;
+- session and time-of-day;
+- spread and activity quality;
+- confirmed market structure with its confirmation delay.
+
+No unfinished candle or future value may enter a feature row.
+
+"Recent" describes one feature's past-only lookback, not the age or total size
+of the training dataset. For example, every M1 checkpoint in two years can have
+a value measuring current price minus its preceding 30-minute average. The
+model trains on all quality-approved historical checkpoints and learns whether
+that value behaves differently across trend, range, volatility, session, and
+cost conditions.
+
+### 5. Chronological evaluation
+
+Never shuffle future rows into the past. Use rolling or expanding walk-forward
+folds with separate training, validation/calibration, and test windows. Purge
+overlapping future-label periods and keep a final untouched period for a model
+promotion decision.
+
+Report results across multiple months and regimes. Keep a log of every model and
+parameter family tested so repeated trial-and-error is visible rather than
+hidden.
+
+### 6. Baselines and simple trained models
+
+Evaluate on identical folds and costs:
+
+1. `NO_TRADE`;
+2. naive direction/reference predictions;
+3. trend rule;
+4. range mean-reversion rule;
+5. breakout rule;
+6. regularized logistic regression;
+7. one selected gradient-boosted tree implementation;
+8. simple path, time-to-event, and cost models.
+
+Deep learning and reinforcement learning remain deferred until a stable dataset,
+leakage tests, realistic simulator, and simple-model evidence exist.
+
+### 7. Tick-level confirmation
+
+Shortlisted candidates are replayed with actual bid/ask ticks, observed spread,
+declared commission, conservative slippage, latency, quote gaps, broker volume
+rules, and stop/freeze constraints. Results must survive stressed costs.
+
+### 8. Free macro and news context
+
+Begin forward point-in-time collection of official/free event data while market
+research continues. Historical revised data must not be presented as what was
+known at the original time. News is initially used for lockout, event regime,
+context, and explanation.
+
+### 9. Promotion gates
+
+A candidate advances only if it is materially better than `NO_TRADE` and simple
+baselines across later chronological windows after costs, with acceptable
+drawdown, calibration, coverage, and regime stability.
+
+The order remains:
+
+```text
+offline research -> untouched holdout -> shadow -> MT5 demo -> explicit review
+```
+
+Live trading is outside the current authorization.
+
+## Immediate next implementation
+
+The resumable bars-only XAUUSD history availability probe and collector are now
+implemented. They stop at an explicitly completed date, use immutable hashed
+chunks, resume safely, and never request ticks or orders.
+
+The five-year availability probe was completed and inspected. It confirmed
+998,907 M1 bars from 1 September 2023 through 29 June 2026 with zero failed
+chunks. The current operator step is the approved two-year M1 collection from
+30 June 2024 through 29 June 2026.
+
+Hash-verified UTC intraday resampling from M3 through H4 is implemented. After
+the two-year M1 collection and derived outputs pass quality review come native
+cross-timeframe verification, session-aware H4/D1, labels/features,
+chronological folds, properly scaled baseline evaluation, and simple ML
+training.
+
+The two-year M1 and intraday derived datasets passed the dataset-level quality
+gate on 1 July 2026: 24/24 chunks, zero structural/hash/alignment failures. M3
+through M30 retain more than 97.7% of UTC buckets; M45 retains 93.5%, H1 95.5%,
+and H4 79.6%. The lower H4 coverage confirms that session-aware/native H4 and D1
+must be implemented and compared before those long timeframes become features.
+
+The native-timeframe audit is now implemented. It reads broker-native H4 and D1
+bars for a short historical range, compares every bar with the hash-verified M1
+source, and records native UTC boundaries plus actual contributing M1 counts.
+This measurement is the prerequisite for defining the ICMarkets gold session
+calendar; the implementation does not assume that D1 always contains 1,440
+tradable minutes.
+
+The 22-26 June ICMarkets audit passed: all 29 H4 and all four D1 bars matched
+M1-derived OHLC exactly. It measured summer broker midnight at 21:00 UTC and
+1,377-1,379 observed M1 bars per normal gold day.
+
+Session-aligned H4/D1 derivation is now implemented and completed over the
+two-year source. It produced 3,063 H4 and 489 D1 bars, rejecting 26 H4 and 27
+D1 partial/abnormal bars. File hashes passed; seasonal starts are 21:00 UTC in
+summer and 22:00 UTC in winter; accepted bars had at most four absent active
+minutes under the declared maximum of five.
+
+The point-in-time M1 checkpoint and path-label dataset is now implemented and
+built. Each of eight horizons has 706,798 rows. Complete usable labels range
+from 705,710 at two minutes to 530,761 at 1,440 minutes; longer windows are
+censored more often by weekends, unavailable endpoints, or unexpected gaps.
+All eight compressed files passed SHA-256 verification.
+
+Labels contain long and short after-cost return, MFE, MAE, time to each
+excursion, scheduled-rollover exposure, and `GOOD_LONG`, `GOOD_SHORT`, or
+`NO_EDGE`. They use M1 bid OHLC plus recorded spread as an executable-side bar
+approximation and explicitly require later tick-level confirmation. The
+original horizon path-label dataset does not contain candidate stop/target
+first-barrier outcomes; those outcomes now live in the separate barrier-label
+dataset described below.
+
+The compact past-only M1 feature builder is now implemented and built. It
+created 706,799 feature rows from the same hash-verified source, with 579,871
+fully populated rows and 126,928 degraded rows where at least one rolling
+lookback lacked enough contiguous past M1 history. Current features cover
+candle shape, rolling returns, distance from recent average/high/low, rolling
+range, realized absolute movement, spread/activity, and UTC/ICMarkets local
+time-of-day. It does not train models and does not decide trades.
+
+The first-barrier label builder is now implemented and built. It created
+1,413,596 rows across two predeclared volatility-based stop/target candidates:
+1,216,395 complete rows and 197,201 censored/invalid rows. It records whether
+long and short candidates hit target first, stop first, timed out, or were
+ambiguous inside one M1 candle. Ambiguous bars require later tick-level
+confirmation; they are not guessed.
+
+The purged chronological model dataset is implemented, built, and inspected.
+It contains 609,600 TRAIN, 148,365 VALIDATION, 149,023 TEST, and 95,639 final
+HOLDOUT rows. It removed 600 rows whose maximum future-label horizon crossed a
+later boundary; all four split hashes are recorded.
+
+The first regularized multinomial logistic pipeline is implemented, trained,
+and inspected. It selected L2 0.01 and threshold 0.55. Validation accuracy was
+28.85%, macro-F1 15.94%, and mean label utility -1.356 ticks per row. Test
+accuracy was 28.78%, macro-F1 20.32%, and mean label utility -2.135 ticks per
+row. The model made no confident GOOD_SHORT predictions and its trade coverage
+changed from 1.81% on validation to 11.97% on test. NO_TRADE produced zero
+utility and beat the model. The artifact is retained as a rejected baseline;
+HOLDOUT remains unopened.
+
+The model reader requires known utility for both long and short before using a
+row. This safely excludes one-sided M1 ambiguity: a row cannot be evaluated if
+the classifier could choose a side whose stop/target order and net ticks are
+unknown. Exclusion counts are retained in the report.
+
+The label-utility totals are not portfolio P&L because candidate rows overlap.
+Text supplied from an external Claude session claimed a logistic diagnostic and
+four side-specific models were completed and rejected, but those files and
+artifacts are absent from this workspace and therefore are not accepted as
+verified project evidence.
+
+The fixed-barrier geometry and continuation audit is implemented, tested, run,
+and inspected. Across 906,988 development rows it kept HOLDOUT sealed. Median
+estimated round-trip cost consumed 9.46% and 6.61% of the two candidate targets,
+so cost was not their main defect. Median stop distance was only about
+1.09-1.12 current M1 ranges, first barriers resolved in three to four minutes,
+and only about 31-37% of unambiguous outcomes reached target first. The tested
+geometry is therefore highly sensitive to ordinary short-term movement.
+
+Among target-first paths, however, 95.9-97.3% showed additional favourable
+excursion by 240 minutes, with median additional MFE of 851-897 price ticks.
+That is evidence that fixed targets often truncate trends, not proof that those
+hindsight-best prices are tradable.
+
+The final-system-aligned position-lifecycle protocol is now implemented, locked,
+and inspected. It predeclares model-free hourly entry cohorts for both sides,
+five-minute position decisions, a 240-minute research holding boundary, wider
+1.5x/2.0x past-60-minute-range protective stops, no profit target, and separate
+5/15/60-minute HOLD-versus-CLOSE utility labels. A five-tick indifference band
+comes from one configured exit's slippage plus commission. Hindsight-best exits
+are forbidden; unsafe paths and split crossings are censored/purged; HOLDOUT is
+sealed. The protocol is a design contract, not a strategy or model.
+
+The development-only lifecycle dataset builder and quality/class-balance report
+are now implemented, run, and inspected. The artifact contains 336,583 states:
+227,471 TRAIN, 57,350 VALIDATION, and 51,762 TEST. File hashes passed and HOLDOUT
+remained sealed. Five-minute labels are approximately balanced between CLOSE
+(49.1%) and HOLD (47.1%); at 60 minutes, CLOSE is 48.1%, HOLD 33.8%, and 17.4%
+are censored, mainly because late states cannot cross the 240-minute maximum.
+These overlapping states are not trades or portfolio P&L.
+
+The next completed gate was a simple horizon-specific HOLD/CLOSE lifecycle
+baseline with TRAIN-only preprocessing, VALIDATION-only selection, one TEST
+evaluation, explicit INDIFFERENT abstention, CENSORED exclusion, calibration
+and utility reporting, and no HOLDOUT access.
+
+Free daily dollar/yield context is approved after the price-only lifecycle
+baseline. Initial candidates are FRED `DTWEXBGS`, `DGS2`, `DGS10`, and possibly
+`DFII10`. They must be stored with actual availability timestamps and joined
+as-of; observation dates alone are not safe intraday timestamps. These series
+provide slow regime context while MT5 remains the execution source of truth.
+Fixed barriers remain measurement/reference and deterministic safety tools
+rather than the final exit policy. Deep learning and RL remain deferred.
+
+That lifecycle baseline is now implemented, trained, and rejected. VALIDATION
+incremental utility was mildly positive (+1.194/+2.405/+1.368 ticks per row at
+5/15/60 minutes) but TEST reversed to -5.149/-15.804/-9.942. ALWAYS_CLOSE
+remained the superior deterministic policy. TEST feature means for long-window
+range and movement shifted by roughly 2.7 TRAIN standard deviations, both sides
+and both stop candidates were negative, and only February was positive for the
+60-minute model. This is unstable price-only behavior, not an approved edge.
+HOLDOUT remains sealed and the models must not advance to replay.
+
+The zero-paid point-in-time external-context foundation is implemented. It has
+typed provider-neutral observations, immutable hash-verified storage, an
+allowlisted read-only official FRED graph-CSV collector, and a lifecycle
+checkpoint as-of audit. The real 3 July snapshot contains 1,992 values across
+`DTWEXBGS`, `DGS2`, `DGS10`, and `DFII10`.
+
+Latest-vintage historical CSV is deliberately not backdated. Every value in
+that snapshot becomes available at its actual retrieval timestamp, so it is
+expected to have zero strict coverage over the older lifecycle TRAIN,
+VALIDATION, and TEST checkpoints. That result must be confirmed by the real
+audit before any macro feature dataset or retraining is allowed. Afterward the
+next research implementation is a free vintage-aware FRED/ALFRED history path
+or forward snapshot schedule. A free API key may be stored only in local
+`.env`; no paid data is needed. Observation date alone is never accepted as a
+publication timestamp.
+
+The vintage-aware path is now implemented using official FRED/ALFRED API v1
+real-time periods. It preserves initial and revised versions and delays each
+version until midnight UTC on the day after FRED's `realtime_start`, avoiding
+unknown same-day publication times. The API key is free, local, ignored, and
+never persisted. The real gateway passed a small DGS10 probe; all 146 tests
+pass. The owner must now create the full user-owned vintage artifact and run the
+as-of audit. Macro feature engineering and retraining remain blocked until that
+real report's coverage, revision counts, and safety flags are inspected.
+
+That real gate passed. The snapshot has 2,478 versions, including 410 revisions
+of `DTWEXBGS`; all four series cover every one of the 91,567 unique lifecycle
+TRAIN/VALIDATION/TEST checkpoints under strict next-day availability. HOLDOUT
+remained sealed.
+
+The first macro context dataset is now implemented, built, and inspected. It
+contains all 91,567 checkpoints and 18 past-only features: four levels, one- and
+five-release changes, four freshness ages, the 10y-2y slope, and the nominal-
+real 10y spread. No rows lacked the required six released observations. It is
+an input-quality improvement, not evidence of predictive improvement.
+
+The next experiment is a paired lifecycle logistic comparison. It must keep
+the same lifecycle labels, splits, optimizer, hyperparameter grid, abstention,
+and utility metrics as the rejected price-only model, adding only the 18 macro
+features. HOLDOUT remains unopened. Promotion requires positive and stable TEST
+incremental utility over `ALWAYS_CLOSE`, not merely higher accuracy.
+
+The paired logistic experiment is now complete and rejected. Macro context
+changed the result meaningfully but did not create an approved policy: 15-minute
+TEST utility improved from -15.804 to -0.103 ticks/row and 60-minute improved
+from -9.942 to -6.984, while five-minute worsened from -5.149 to -7.579. All
+aggregate horizons remain negative versus `ALWAYS_CLOSE`. Side, stop, and month
+results remain unstable, and long-window price-volatility drift still dominates.
+
+This is evidence that macro context is relevant mainly at medium horizons but
+that an additive linear decision boundary is insufficient. The next model
+family permitted by the blueprint is one gradient-boosted-tree baseline, tested
+as a paired tabular interaction model on the same TRAIN/VALIDATION/TEST data.
+It must use a small predeclared complexity grid, preserve HOLDOUT, report
+calibration/coverage/utility and side/stop/month stability, and beat both
+logistic artifacts plus `ALWAYS_CLOSE` before further promotion work.
+
+Exness was then measured as a possible longer-history source. It does not
+provide five years: its M1 history also begins 1 September 2023 and contains
+999,523 bars through 2 July 2026. Its value is therefore independent broker
+validation. All 34 raw chunks passed, and a native audit measured UTC H4/D1
+boundaries with exact M1/native OHLC agreement.
+
+The pipeline now has explicit ICMarkets and Exness research profiles rather
+than copied assumptions. The Exness profile records symbol `XAUUSDm`, zero
+history offset, UTC native boundaries, and DST-shifting daily maintenance gaps.
+The complete Exness M1 feature artifact has 816,423 OK and 183,100 degraded rows
+out of 999,523, with a matching hash. Exness documents `XAUUSDm` as Standard
+pricing, so zero separate commission was locked while observed spread and one
+point of slippage per side remained in labels.
+
+The comparable Exness path, barrier, and model-ready datasets are complete.
+The simple three-way logistic baseline is rejected: validation selected only
+one losing trade, while TEST coverage jumped to 0.689%. Positive TEST label
+screening utility under that coverage shift is not stable evidence and is not
+portfolio P&L. HOLDOUT remains sealed.
+
+The next Exness-specific step is the same geometry/continuation measurement and
+position-lifecycle construction used to escape fixed-target labels on
+ICMarkets. This checks whether the path structure survives a second broker;
+it does not restart strategy discovery or promote Exness. In parallel, the
+primary research plan still allows one paired gradient-boosted lifecycle model
+to test nonlinear price/macro interactions. Neither path permits shadow/demo
+execution until positive, stable, cost-aware chronological gates are passed.
+
+## ICMarkets Standard cost correction
+
+The historical ICMarkets source was confirmed as Standard, not Raw Spread.
+Therefore its observed spread already contains Standard pricing and the prior
+`3.50` per-side commission was invalid. Every affected ICMarkets label,
+geometry, lifecycle, and model artifact has been superseded by a new
+`icmarkets-xauusd-standard-*` chain using zero separate commission. Old files
+remain only for audit and must not influence promotion.
+
+The correction improved the fixed-barrier TEST utility from `-2.1350` to
+`-1.3000` ticks per row, but both VALIDATION and TEST remain negative. Median
+cost-to-target fell to 5.04%/3.52%, showing that costs were overstated but were
+not the main cause of failure.
+
+The corrected lifecycle logistic repeated the central instability: mildly
+positive VALIDATION utility at all three horizons reversed to negative TEST
+utility (`-6.0607`, `-15.9769`, `-5.8114`). Thus the project must not rescue the
+linear model by retuning TEST.
+
+The corrected macro reference and predeclared gradient-boosted lifecycle model
+are now complete. Macro logistic remained negative at every horizon. The tree
+produced a very small positive 5-minute TEST utility (`+0.0694`) but failed at
+15 minutes (`-7.0829`) and 60 minutes (`-24.9267`), with only 3/5, 1/5, and 1/5
+positive TEST months. It therefore fails the promotion gate and HOLDOUT remains
+sealed.
+
+No additional linear/tree threshold search is allowed on this TEST period. The
+next evidence must change data fidelity or training coverage: probe broker tick
+history, collect the available early ten months to form the full 34-month
+Standard M1 source, then define a fresh hash-bound protocol before retraining.
+
+## Why this process is necessary
+
+Trying many rules on a short history can select a lucky loser. Backtest
+overfitting research documents how the best-looking historical strategy can
+underperform out of sample when many alternatives were tried. This plan limits
+that risk through broad data, chronological tests, a visible experiment log,
+simple references, and one-time holdouts.
+
+References:
+
+- `docs/trading_system_blueprint.tex`, especially Features, Labels, Model
+  Portfolio, Training Protocol, Backtesting, and End-to-End Training Recipe.
+- Bailey, Borwein, Lopez de Prado, and Zhu, "The Probability of Backtest
+  Overfitting," Journal of Computational Finance,
+  https://doi.org/10.21314/JCF.2016.322
+- MetaQuotes MT5 timeframe reference,
+  https://www.mql5.com/en/docs/constants/chartconstants/enum_timeframes
+- MetaQuotes Python bar-history reference,
+  https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py

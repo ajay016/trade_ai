@@ -1,0 +1,2158 @@
+# Project command reference
+
+This document lists the commands currently used to set up, test, and run the
+project from VS Code PowerShell on Windows.
+
+Read `docs/current_project_handoff.md` first for the complete continuation
+state, safety limits, completed work, generated datasets, and exact next action.
+
+Current research direction: follow `docs/xauusd_research_plan.md`. The narrow
+five-hour mean-reversion prospective experiment is retired as a promotion gate.
+The two-year M1 collection, multi-timeframe derivation, native H4/D1 audit,
+session-aligned H4/D1 derivation, multi-horizon path-label build, compact
+past-only M1 feature build, first-barrier label build, and purged chronological
+model-ready dataset are complete. No further market-data collection command is
+currently required. The first regularized logistic model is implemented,
+trained, inspected, and rejected for poor predictive quality and negative
+after-cost label utility. HOLDOUT remains unopened.
+
+Assumptions:
+
+- VS Code is opened at the project root.
+- The virtual environment is named `venv`.
+- Commands are run in PowerShell.
+- The project is installed in editable mode.
+- The current real-data scope is read-only XAUUSD MT5 demo data collection.
+
+## Activate the virtual environment
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Expected prompt shape:
+
+```text
+(venv) PS E:\Work and Projects\...\trade_ai>
+```
+
+Meaning: PowerShell is using the local project virtual environment.
+
+## Audit broker-native H4 and D1 boundaries
+
+Before running this command, log the MT5 desktop terminal into the ICMarkets
+demo account and keep the active ICMarkets block in `.env`.
+
+```powershell
+python -m trading_app.services.mt5_native_bar_audit --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --from-date 2026-06-22 --to-date 2026-06-26 --audit-id icmarkets-native-h4-d1-20260622-26-01
+```
+
+This is a short historical read, not a timed recorder. It should normally take
+seconds or a few minutes, not hours. It requests native H4 and D1 bars, compares
+their OHLC values with the hash-verified M1 source, and records their actual UTC
+opening times and contributing M1 counts.
+
+Success ends with output shaped like:
+
+```text
+timeframe  native  compared  ohlc_match  m1_min  m1_max  utc_starts  state
+H4         ...     ...       .../...     ...     ...     ...         OK
+D1         ...     ...       .../...     ...     ...     ...         OK
+wrote native bar audit data\research\xauusd\native_bar_audits\icmarkets-native-h4-d1-20260622-26-01.json
+```
+
+`REVIEW` means at least one native OHLC value differs from aggregation of the
+available M1 rows; inspect the saved per-bar records before deriving session
+bars. `BLOCKED` means no bar could be compared. An existing audit ID is never
+overwritten; use a new ID only for a genuinely different audit request.
+
+## Derive session-aligned H4 and D1 bars
+
+This offline derivation has already been completed in the current workspace:
+
+```powershell
+python -m trading_app.services.session_bar_derivation --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --native-audit "data\research\xauusd\native_bar_audits\icmarkets-native-h4-d1-20260622-26-01.json" --derivation-id icmarkets-xauusd-session-h4-d1-two-year-01 --maximum-missing-trading-minutes 5
+```
+
+Do not rerun that exact command here: its immutable derivation ID already
+exists. The inspected result is 3,063 accepted/26 rejected H4 bars and 489
+accepted/27 rejected D1 bars. Rejected bars are not repaired or included.
+
+Output:
+
+```text
+data\normalized\mt5\xauusd\session_bar_history\icmarkets-xauusd-session-h4-d1-two-year-01
+```
+
+## Build multi-horizon M1 path labels
+
+This offline build has already completed in the current workspace and took
+about six minutes on the local machine:
+
+```powershell
+python -m trading_app.services.path_label_dataset --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --dataset-id icmarkets-xauusd-path-labels-two-year-01 --horizons "2,5,10,15,30,60,240,1440" --slippage-points-per-side 1 --commission-per-lot-per-side 3.50
+```
+
+Do not rerun it with the same immutable ID. It created 706,798 checkpoint rows
+per horizon in eight gzip-compressed JSONL files. All eight hashes passed.
+
+```text
+data\normalized\mt5\xauusd\path_labels\icmarkets-xauusd-path-labels-two-year-01
+```
+
+These are bar-based screening labels, not tick-confirmed execution outcomes.
+They include observed spread, one-point slippage per side, commission, MFE,
+MAE, after-cost return, action class, and explicit censor reasons.
+
+## Build compact past-only M1 checkpoint features
+
+This offline command has already completed in the current workspace. It reads
+the same immutable two-year M1 source and writes model-input feature rows. It
+does not connect to MT5, train a model, generate predictions, or place trades.
+
+```powershell
+python -m trading_app.services.feature_dataset --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --dataset-id icmarkets-xauusd-m1-features-two-year-01 --windows "5,15,60,240"
+```
+
+Do not rerun that exact command here: its immutable dataset ID already exists.
+Use a new `--dataset-id` only if the source or feature definition genuinely
+changes.
+
+Success output has this shape:
+
+```text
+rows  ok  degraded  first  last  compressed_bytes
+----  --  --------  -----  ----  ----------------
+...   ... ...       ...    ...   ...
+wrote feature dataset data\features\xauusd\m1_checkpoint_features\icmarkets-xauusd-m1-features-two-year-01
+```
+
+Meaning:
+
+- `rows`: number of completed M1 checkpoints written;
+- `ok`: rows where every configured rolling feature was available;
+- `degraded`: rows where at least one rolling window lacked enough contiguous
+  past M1 history, commonly near dataset start or after market/rollover gaps;
+- `first` / `last`: checkpoint times, not future-label times;
+- `compressed_bytes`: size of the gzip-compressed JSONL feature file.
+
+The inspected result is:
+
+```text
+rows=706799 ok=579871 degraded=126928 compressed_bytes=182669288
+first=2024-06-30T22:01:00+00:00 last=2026-06-30T00:00:00+00:00
+sha256=f4c0367970a414612aabade59848bf55a9172ab07698ab204d0509044d2d0c31
+```
+
+Most degraded rows come from the 240-minute lookback after normal gaps,
+rollovers, weekends, or dataset edges. The code records missing feature reasons
+instead of filling fake values.
+
+The output folder contains:
+
+```text
+request.json
+manifest.json
+features.jsonl.gz
+```
+
+Current feature families:
+
+- completed-bar price/candle shape;
+- rolling returns over 5, 15, 60, and 240 minutes;
+- distance from rolling average, high, and low;
+- rolling range/volatility proxy;
+- rolling spread and tick-volume averages;
+- UTC and ICMarkets local time/session fields.
+
+Important limitation: these are M1-bar features only. They do not yet include
+news, macro, tick microstructure, trained-model normalization, or H4/D1 session
+features.
+
+## Build first-barrier stop/target labels
+
+This offline command has already completed in the current workspace. It reads
+the immutable two-year M1 source and asks, for each predeclared volatility-based
+candidate geometry, whether the stop or target was touched first.
+
+```powershell
+python -m trading_app.services.barrier_label_dataset --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --dataset-id icmarkets-xauusd-barrier-labels-two-year-01 --slippage-points-per-side 1 --commission-per-lot-per-side 3.50
+```
+
+Do not rerun that exact command here: its immutable dataset ID already exists.
+Use a new `--dataset-id` only if the source, cost assumption, or candidate
+barrier definition genuinely changes.
+
+Success output:
+
+```text
+rows     complete  past_missing  entry_missing  future_gap  market_closed  end_data
+----     --------  ------------  -------------  ----------  -------------  --------
+1413596  1216395   38953         1063           124883      32064          238
+wrote barrier-label dataset data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-barrier-labels-two-year-01
+```
+
+Manifest result:
+
+```text
+rows=1413596
+complete=1216395
+data_invalid=197201
+good_long=420012
+good_short=421638
+no_edge=374435
+ambiguous=310
+sha256=99202232f900184528d61920385825b69975992f411d31367966a30ae47a96e1
+```
+
+The output folder contains:
+
+```text
+request.json
+manifest.json
+barrier_labels.jsonl.gz
+```
+
+Important meanings:
+
+- `PAST_WINDOW_MISSING`: not enough contiguous past M1 history to define the
+  volatility-based stop/target geometry;
+- `ENTRY_MISSING`: the next M1 bar after the checkpoint is missing;
+- `FUTURE_DATA_GAP` / `MARKET_CLOSED` / `END_OF_DATA`: the future path cannot be
+  trusted for that candidate;
+- `AMBIGUOUS_SAME_BAR`: one M1 candle touched both stop and target, so tick data
+  is needed later to know which came first.
+
+This remains a bar-based screening label. It does not prove executable trading
+performance and does not train a model.
+
+## Build the purged chronological model-ready dataset
+
+Run this once. It does not connect to MT5 and does not train a model:
+
+```powershell
+python -m trading_app.services.model_dataset --features "data\features\xauusd\m1_checkpoint_features\icmarkets-xauusd-m1-features-two-year-01" --labels "data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-barrier-labels-two-year-01" --dataset-id icmarkets-xauusd-model-ready-two-year-01
+```
+
+`icmarkets-xauusd-model-ready-two-year-01` is the new output dataset ID. It is
+not an MT5 account ID, broker ID, or credential. Do not rerun the command with
+that same ID after it succeeds because research datasets are immutable.
+
+The builder verifies both input hashes and confirms that features and labels
+came from the same M1 source. It joins rows by checkpoint time, keeps only
+complete features and trustworthy labels, removes ambiguous labels, and writes
+four chronological files:
+
+```text
+train.jsonl.gz
+validation.jsonl.gz
+test.jsonl.gz
+holdout.jsonl.gz
+```
+
+Rows whose maximum future-label window reaches the next split are purged. This
+prevents an earlier split from using outcomes that occurred in a later split.
+Success output has this shape:
+
+```text
+split       rows
+----------  ----
+TRAIN       ...
+VALIDATION  ...
+TEST        ...
+HOLDOUT     ...
+wrote model-ready dataset data\features\xauusd\model_ready\icmarkets-xauusd-model-ready-two-year-01
+```
+
+Every split should have a positive row count. Inspect the complete provenance,
+quality-filter counts, boundaries, hashes, and class counts with:
+
+```powershell
+Get-Content "data\features\xauusd\model_ready\icmarkets-xauusd-model-ready-two-year-01\manifest.json"
+```
+
+Common safe failures:
+
+- `already exists`: the command already succeeded; do not overwrite it;
+- `hash mismatch`: an input file changed and must not be trusted;
+- `provenance differ`: features and labels were built from different M1 data;
+- `checkpoint mismatch`: feature and label timestamps cannot be joined safely.
+
+## Train the first regularized logistic baseline
+
+Install the optional local ML dependency first:
+
+```powershell
+python -m pip install -e ".[ml]"
+```
+
+This command has already completed successfully. Keep it as a reproducibility
+record, but do not rerun the immutable research ID. It reads TRAIN, uses
+VALIDATION for model/threshold selection, evaluates the selected model once on
+TEST, and deliberately does not open HOLDOUT:
+
+```powershell
+python -m trading_app.services.logistic_baseline_research --dataset "data\features\xauusd\model_ready\icmarkets-xauusd-model-ready-two-year-01" --research-id icmarkets-xauusd-logistic-baseline-01
+```
+
+`icmarkets-xauusd-logistic-baseline-01` is an immutable local research-artifact
+name, not a broker or account ID. The command may take several minutes because
+it makes deterministic passes over 609,600 training rows for three L2 settings.
+It does not connect to MT5 or place orders.
+
+Actual output:
+
+```text
+selected logistic baseline
+l2=0.01 threshold=0.55
+validation rows=148059 macro_f1=0.159415621356 trade_coverage=0.018127908469 label_utility_mean_ticks_per_row=-1.355952694534
+test rows=148592 macro_f1=0.203217545498 trade_coverage=0.119683428448 label_utility_mean_ticks_per_row=-2.135007268224
+holdout opened=False evaluated=False
+wrote logistic research artifact data\models\xauusd\logistic\icmarkets-xauusd-logistic-baseline-01
+```
+
+Conclusion: implementation/training safety passed, but the model failed
+predictive-quality, stability, and utility gates. Validation accuracy was
+28.85%; test accuracy was 28.78%; the selected model produced no confident
+GOOD_SHORT predictions; and NO_TRADE beat it with zero utility. Preserve the
+artifact as the rejected first baseline. Do not tune against TEST or open
+HOLDOUT.
+
+Inspect the complete audit report and artifact hashes:
+
+```powershell
+Get-Content "data\models\xauusd\logistic\icmarkets-xauusd-logistic-baseline-01\report.json"
+Get-Content "data\models\xauusd\logistic\icmarkets-xauusd-logistic-baseline-01\manifest.json"
+```
+
+The output folder contains `model.npz`, `request.json`, `report.json`, and
+`manifest.json`. Reported label utility already reflects label cost assumptions
+but is not portfolio P&L: candidate rows overlap and execution is still based on
+M1 bars. Tick-level, non-overlapping simulation comes later.
+
+Before fitting, the logistic reader excludes any row where either the long or
+short `net_price_ticks` is unknown. This covers one-sided M1 ambiguity: even if
+the historical best action is known, the classifier could predict the opposite
+side, so every possible predicted action must have measurable utility. The
+report records these exclusions as `excluded_unsafe_utility_rows` rather than
+inventing a result.
+
+Safe failures:
+
+- `No module named numpy`: run the editable `.[ml]` installation command;
+- `already exists`: that research ID already completed and will not be
+  overwritten;
+- `split ... hash mismatch`: a model-ready input changed and must not be used;
+- `training split is missing action classes`: the classifier cannot safely fit
+  the declared three-action problem.
+
+## Run the fixed-barrier geometry and continuation audit
+
+The audit was completed and inspected on 2 July 2026. The command is retained
+for reproducibility, but do not rerun it with the same immutable diagnostic ID.
+It trained no model, connected to no terminal, opened no HOLDOUT file, and
+submitted no orders:
+
+```powershell
+python -m trading_app.services.geometry_continuation_audit --model-dataset "data\features\xauusd\model_ready\icmarkets-xauusd-model-ready-two-year-01" --path-labels "data\normalized\mt5\xauusd\path_labels\icmarkets-xauusd-path-labels-two-year-01" --barrier-labels "data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-barrier-labels-two-year-01" --diagnostic-id icmarkets-xauusd-geometry-continuation-01
+```
+
+The command verifies all opened hashes and source provenance, defines
+volatility groups using TRAIN only, joins development rows to 60/240/1,440
+minute path labels, and removes any horizon reaching HOLDOUT.
+
+Success output has this shape:
+
+```text
+audited development rows=... holdout_opened=False
+candidate=... median_cost_to_target=... long_continue_240m=... short_continue_240m=...
+wrote geometry/continuation audit data\research\xauusd\geometry_continuation\icmarkets-xauusd-geometry-continuation-01
+```
+
+Inspect:
+
+```powershell
+Get-Content "data\research\xauusd\geometry_continuation\icmarkets-xauusd-geometry-continuation-01\report.json"
+Get-Content "data\research\xauusd\geometry_continuation\icmarkets-xauusd-geometry-continuation-01\manifest.json"
+```
+
+Verified result: 906,988 development rows, `holdout_opened=False`, median
+cost/target ratios of 0.0946 and 0.0661, median stop/current-M1-range ratios of
+about 1.09 and 1.12, and 240-minute post-target continuation rates of roughly
+95.9-97.3%. The fixed targets frequently cut favourable movement short, while
+the tested stops are close to normal one-minute movement. These are diagnostic
+measurements, not a profitable strategy or an executable exit rule.
+
+Important interpretation:
+
+- `estimated_cost_to_target_ratio` near or above 1 means estimated round-trip
+  cost consumes most or all of the target distance;
+- `stop_to_current_m1_range_ratio` near or below 1 means the stop is comparable
+  to ordinary one-minute movement;
+- `continued_after_target_rate` counts only cases where the later MFE timestamp
+  occurred after the target event;
+- `additional_mfe_ticks` measures favourable movement beyond the fixed target;
+- all results remain overlapping M1-bar diagnostics, not portfolio P&L or
+  tick-confirmed execution.
+
+Safe failures:
+
+- `already exists`: preserve the existing immutable report;
+- `hash mismatch`: an input artifact changed and must not be trusted;
+- `source provenance differs`: path and barrier labels do not share the same M1
+  source;
+- permission denied under Codex: run the command in your VS Code PowerShell or
+  approve Codex's read/write request for generated `data/` artifacts.
+
+## Lock and inspect the position-lifecycle protocol
+
+This command was completed on 2 July 2026. Keep it for reproducibility, but do
+not rerun it with the same immutable protocol ID:
+
+```powershell
+python -m trading_app.services.lock_position_lifecycle_protocol --geometry-audit "data\research\xauusd\geometry_continuation\icmarkets-xauusd-geometry-continuation-01" --protocol-id icmarkets-xauusd-position-lifecycle-01
+```
+
+Successful output was:
+
+```text
+locked position-lifecycle protocol entries=60m decisions=5m max_hold=240m holdout_opened=False
+labels=HOLD_BETTER,CLOSE_BETTER,INDIFFERENT,CENSORED ml_training=False orders=False
+wrote position-lifecycle protocol data\research_protocols\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-01
+```
+
+Inspect the exact locked rules and their file hash:
+
+```powershell
+Get-Content "data\research_protocols\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-01\protocol.json"
+Get-Content "data\research_protocols\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-01\manifest.json"
+```
+
+This command does not build lifecycle rows or train a model. It freezes the
+rules that the next dataset builder must obey. `already exists` means the lock
+worked previously and must not be overwritten. `hash mismatch` means a source
+artifact or locked protocol changed and must be investigated.
+
+## Build and inspect the position-lifecycle dataset
+
+This command was completed on 2 July 2026. Do not rerun it with the same
+immutable dataset ID:
+
+```powershell
+python -m trading_app.services.position_lifecycle_dataset --protocol "data\research_protocols\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-01" --dataset-id icmarkets-xauusd-position-lifecycle-two-year-01
+```
+
+Verified summary:
+
+```text
+lifecycle rows=336583 train=227471 validation=57350 test=51762 holdout_opened=False
+ml_training=False orders=False
+wrote position-lifecycle dataset data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01
+```
+
+Inspect the immutable manifest and class/censor report:
+
+```powershell
+Get-Content "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01\manifest.json"
+Get-Content "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01\quality_report.json"
+```
+
+The output rows are hypothetical repeated position states, not 336,583 trades.
+`CROSSES_MAXIMUM_HOLD` is expected for long labels attached to late states.
+`DATA_GAP` means a market closure or missing contiguous minute prevented a safe
+comparison. `already exists` protects the immutable artifact. Any source/hash
+mismatch means stop and investigate rather than rebuilding over changed data.
+
+## Train and inspect the price-only lifecycle logistic baseline
+
+This command was completed on 2 July 2026. The value after `--research-id` is
+the immutable model/research ID. Do not rerun it with the same ID:
+
+```powershell
+python -m trading_app.services.lifecycle_logistic_research --dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01" --research-id icmarkets-xauusd-lifecycle-logistic-01
+```
+
+Verified terminal summary:
+
+```text
+horizon=5m  validation incremental=+1.194019386163  test=-5.14861950376
+horizon=15m validation incremental=+2.404873544906 test=-15.804353921333
+horizon=60m validation incremental=+1.368489361702 test=-9.941572824136
+holdout opened=False evaluated=False
+wrote lifecycle logistic artifact data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-lifecycle-logistic-01
+```
+
+Inspect the report, exact request, and artifact hashes:
+
+```powershell
+Get-Content "data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-lifecycle-logistic-01\report.json"
+Get-Content "data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-lifecycle-logistic-01\request.json"
+Get-Content "data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-lifecycle-logistic-01\manifest.json"
+```
+
+Interpretation: incremental ticks compare the learned HOLD/CLOSE decision with
+deterministic closing at each state. Positive VALIDATION and negative TEST means
+the model did not generalize and is rejected. It is not accuracy for trades and
+not portfolio P&L. `already exists` means the immutable artifact is protected.
+
+## Collect the official free FRED dollar/yield snapshot
+
+This command was completed on 3 July 2026. Do not rerun this exact immutable
+collection ID:
+
+```powershell
+python -m trading_app.services.fred_macro_collect --from-date 2024-06-30 --to-date 2026-06-29 --collection-id fred-xauusd-context-20260703-01
+```
+
+Verified output:
+
+```text
+wrote FRED macro snapshot data\raw\macro\fred\fred-xauusd-context-20260703-01 series=4 availability=retrieval_time_conservative
+```
+
+It downloaded 498 observations per series for `DTWEXBGS`, `DGS2`, `DGS10`, and
+`DFII10` from official FRED graph CSV. It used no API key, paid API, MT5, model,
+or order function. Inspect the immutable metadata with:
+
+```powershell
+Get-Content "data\raw\macro\fred\fred-xauusd-context-20260703-01\quality_report.json"
+Get-Content "data\raw\macro\fred\fred-xauusd-context-20260703-01\manifest.json"
+```
+
+`already exists` means the ID is protected. To take a later snapshot, use a new
+ID containing its actual retrieval date/time; never delete or overwrite the old
+snapshot.
+
+## Run the real macro as-of leakage audit now
+
+Run this exact command once:
+
+```powershell
+python -m trading_app.services.macro_asof_audit --macro-snapshot "data\raw\macro\fred\fred-xauusd-context-20260703-01" --lifecycle-dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01" --audit-id icmarkets-xauusd-fred-asof-20260703-01
+```
+
+Expected conservative result:
+
+```text
+macro as-of availability audit
+TRAIN ... all_series_strict_coverage=0.000000
+VALIDATION ... all_series_strict_coverage=0.000000
+TEST ... all_series_strict_coverage=0.000000
+safe_for_retraining=False holdout_opened=False
+wrote macro as-of audit data\research\xauusd\macro_asof_audits\icmarkets-xauusd-fred-asof-20260703-01.json
+```
+
+Zero historical coverage is correct: the latest-vintage values were retrieved
+on 3 July 2026 and cannot be pretended available in older lifecycle rows. Share
+the terminal output after running it. `already exists` means it ran previously;
+inspect the saved JSON instead:
+
+```powershell
+Get-Content "data\research\xauusd\macro_asof_audits\icmarkets-xauusd-fred-asof-20260703-01.json"
+```
+
+The artifact above was created by the Codex sandbox Windows account and is not
+readable by the owner account. Do not change its ACL. Use the vintage-aware
+replacement below.
+
+## Collect the historical FRED/ALFRED vintages now
+
+Confirm `.env` contains the real key and `.env.example` contains an empty
+placeholder only:
+
+```env
+TRADE_AI_FRED_API_KEY=
+```
+
+Run this exact command from the owner's VS Code PowerShell terminal:
+
+```powershell
+python -m trading_app.services.fred_vintage_collect --from-date 2024-06-01 --to-date 2026-06-29 --realtime-through 2026-07-01 --collection-id fred-xauusd-vintages-20260703-01
+```
+
+June 1 supplies a warm-up observation before the XAUUSD development period.
+July 1 is the latest conservatively completed FRED real-time date while it is
+still July 2 UTC. The key is used in memory but is not written to the artifact.
+
+Success ends with:
+
+```text
+wrote FRED vintage snapshot data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01 series=4 availability=fred_realtime_next_day api_key_persisted=False
+```
+
+Then inspect counts, revisions, and hashes:
+
+```powershell
+Get-Content "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01\quality_report.json"
+Get-Content "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01\manifest.json"
+```
+
+Run the real leakage-safe coverage audit:
+
+```powershell
+python -m trading_app.services.macro_asof_audit --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --lifecycle-dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01" --audit-id icmarkets-xauusd-fred-vintage-asof-20260703-01
+```
+
+Expected shape:
+
+```text
+macro as-of availability audit
+TRAIN checkpoints=... all_series_strict_coverage=...
+VALIDATION checkpoints=... all_series_strict_coverage=...
+TEST checkpoints=... all_series_strict_coverage=...
+safe_for_retraining=... holdout_opened=False
+wrote macro as-of audit data\research\xauusd\macro_asof_audits\icmarkets-xauusd-fred-vintage-asof-20260703-01.json
+```
+
+Do not infer success from coverage alone. Share the terminal output and inspect:
+
+```powershell
+Get-Content "data\research\xauusd\macro_asof_audits\icmarkets-xauusd-fred-vintage-asof-20260703-01.json"
+```
+
+Common safe failures:
+
+- `TRADE_AI_FRED_API_KEY is required`: add the real key to ignored `.env`;
+- `fred_api_key must be...`: the local value is not exactly 32 lowercase
+  alphanumeric characters;
+- `real-time end must be before the retrieval date`: use a date at least one
+  full UTC day earlier;
+- `already exists`: inspect the immutable artifact or choose a genuinely new
+  ID; never overwrite it;
+- `FRED HTTP/network error`: no partial artifact is promoted; retry later;
+- `hash mismatch`: stop and investigate the changed input.
+
+## Build the point-in-time macro feature dataset
+
+This command was completed and inspected on 3 July 2026. Do not rerun the same
+immutable dataset ID:
+
+```powershell
+python -m trading_app.services.macro_feature_dataset --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --lifecycle-dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01" --asof-audit "data\research\xauusd\macro_asof_audits\icmarkets-xauusd-fred-vintage-asof-20260703-01.json" --dataset-id icmarkets-xauusd-macro-context-two-year-01
+```
+
+Verified output:
+
+```text
+wrote macro feature dataset data\features\xauusd\macro_context\icmarkets-xauusd-macro-context-two-year-01 train=61607 validation=15068 test=14892 features=18 holdout_opened=False ml_training=False
+```
+
+Inspect the immutable output:
+
+```powershell
+Get-Content "data\features\xauusd\macro_context\icmarkets-xauusd-macro-context-two-year-01\quality_report.json"
+Get-Content "data\features\xauusd\macro_context\icmarkets-xauusd-macro-context-two-year-01\manifest.json"
+```
+
+Success means all 91,567 checkpoints were written, no
+`rows_skipped_insufficient_history` appears, all three split hashes exist, and
+`holdout_file_opened`, `ml_training_performed`, and `orders_enabled` are false.
+This command builds model inputs only; it does not establish predictive or
+trading improvement.
+
+## Train the paired price-plus-macro lifecycle logistic baseline
+
+This command was completed and inspected on 3 July 2026. Do not rerun its
+immutable research ID:
+
+```powershell
+python -m trading_app.services.lifecycle_macro_logistic_research --dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-position-lifecycle-two-year-01" --macro-features "data\features\xauusd\macro_context\icmarkets-xauusd-macro-context-two-year-01" --price-only-artifact "data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-lifecycle-logistic-01" --research-id icmarkets-xauusd-lifecycle-macro-logistic-01
+```
+
+Verified output:
+
+```text
+horizon=5m  test_macro=-7.579108943595  test_price_only=-5.14861950376  test_delta=-2.430489439835
+horizon=15m test_macro=-0.102559480894  test_price_only=-15.804353921333 test_delta=15.701794440439
+horizon=60m test_macro=-6.98416917302   test_price_only=-9.941572824136  test_delta=2.957403651116
+improved_all=False positive_all=False holdout_opened=False automatic_promotion=False
+```
+
+Inspect the paired report and hashes:
+
+```powershell
+Get-Content "data\models\xauusd\lifecycle_macro_logistic\icmarkets-xauusd-lifecycle-macro-logistic-01\report.json"
+Get-Content "data\models\xauusd\lifecycle_macro_logistic\icmarkets-xauusd-lifecycle-macro-logistic-01\request.json"
+Get-Content "data\models\xauusd\lifecycle_macro_logistic\icmarkets-xauusd-lifecycle-macro-logistic-01\manifest.json"
+```
+
+The model is rejected because every aggregate TEST utility remains below zero.
+Positive deltas at 15/60 minutes mean macro context contains useful information,
+not that the resulting linear policy is safe or profitable.
+
+## Exness read-only preflight and availability
+
+With the Exness block active in `.env`, these commands were completed on 3 July
+2026. They are retained for audit and should not be rerun with the same IDs.
+
+```powershell
+python -m trading_app.services.mt5_recorder --once --run-id exness-preflight-20260703
+```
+
+```text
+wrote data\raw\mt5\xauusd\2026-07-03.jsonl run_id=exness-preflight-20260703 spread_price=0.240 spread_points=240
+```
+
+```powershell
+python -m trading_app.services.mt5_bar_history probe --from-date 2021-07-03 --to-date 2026-07-02 --chunk-days 31 --probe-id exness-xauusdm-m1-five-year-availability-01
+```
+
+Verified probe summary:
+
+```text
+bars=999523 available=34 unavailable=25 failed=0
+first=2023-09-01T20:17:00+00:00 last=2026-07-02T23:59:00+00:00
+```
+
+## Exness full M1 collection and native audit
+
+Completed immutable collection:
+
+```powershell
+python -m trading_app.services.mt5_bar_history collect --from-date 2023-09-01 --to-date 2026-07-02 --chunk-days 31 --dataset-id exness-xauusdm-m1-full-01
+```
+
+Verified summary: `written=34`, `failed=0`, `bars=999523`.
+
+Completed native-boundary audit:
+
+```powershell
+python -m trading_app.services.mt5_native_bar_audit --source "data\raw\mt5\xauusd\bar_history\exness-exness-demo-xauusdm\exness-xauusdm-m1-full-01" --from-date 2026-06-22 --to-date 2026-06-26 --audit-id exness-xauusdm-native-h4-d1-20260622-26-01 --timeframes H4,D1
+```
+
+Verified result: H4 `30/30` and D1 `5/5` OHLC matches, UTC H4 starts at
+`00/04/08/12/16/20`, D1 at `00:00`.
+
+The derived-bar quality command does not accept a raw collection root. Its
+safe `source_dataset_root` error is expected and is not a raw-data failure.
+
+## Exness past-only feature dataset
+
+This command was completed and inspected. Do not reuse its immutable ID:
+
+```powershell
+python -m trading_app.services.feature_dataset --source "data\raw\mt5\xauusd\bar_history\exness-exness-demo-xauusdm\exness-xauusdm-m1-full-01" --dataset-id exness-xauusdm-m1-features-full-01
+```
+
+Verified result:
+
+```text
+rows=999523 ok=816423 degraded=183100
+first=2023-09-01T20:18:00+00:00 last=2026-07-03T00:00:00+00:00
+wrote feature dataset data\features\xauusd\m1_checkpoint_features\exness-xauusdm-m1-features-full-01
+```
+
+Inspect without rebuilding:
+
+```powershell
+Get-Content "data\features\xauusd\m1_checkpoint_features\exness-xauusdm-m1-features-full-01\request.json"
+Get-Content "data\features\xauusd\m1_checkpoint_features\exness-xauusdm-m1-features-full-01\manifest.json"
+```
+
+Do not run Exness path/barrier labels yet. First record the exact account
+pricing type and commission per lot per side; those costs affect every label.
+
+If activation is blocked by PowerShell execution policy, stop and inspect the
+error before changing system settings.
+
+## Check Python version
+
+```powershell
+python --version
+```
+
+Expected:
+
+```text
+Python 3.12...
+```
+
+Python 3.12 or newer is expected by `pyproject.toml`.
+
+## Upgrade packaging tools
+
+```powershell
+python -m pip install --upgrade pip setuptools wheel
+```
+
+Meaning: updates the tools needed for package installation.
+
+## Install the project in editable mode
+
+Basic editable install:
+
+```powershell
+python -m pip install -e .
+```
+
+Editable install with MT5 support:
+
+```powershell
+python -m pip install -e ".[mt5]"
+```
+
+Use the MT5 version when running the real read-only MT5 recorder.
+
+Expected success includes text like:
+
+```text
+Successfully installed trade-ai-0.1.0
+```
+
+Meaning: Python can import the local `trading_app` package without setting
+`PYTHONPATH` manually.
+
+## Run all tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Expected success:
+
+```text
+Ran 128 tests in ...
+OK
+```
+
+Meaning: the current configuration, read-only collection, storage, simulator,
+fixed-baseline research, protocol, and prospective guardrail tests passed.
+
+These tests do not prove the trading system works. They only prove the current
+code behaves as expected under fake, mocked, and deterministic offline test
+conditions.
+
+## Run compile check
+
+```powershell
+python -m compileall -q src tests
+```
+
+Expected success: no output.
+
+Meaning: Python can parse/compile the source and test files.
+
+## Run the config check
+
+```powershell
+python -c "from trading_app.config import load_settings; s=load_settings(); print(s.mode.value, s.canonical_symbol, s.account_type)"
+```
+
+Expected default output:
+
+```text
+COLLECTION XAUUSD demo
+```
+
+Meaning: `.env` / environment configuration loads and the project is in safe
+collection/demo mode for XAUUSD.
+
+## Create or edit `.env`
+
+Open `.env` in Notepad:
+
+```powershell
+notepad .env
+```
+
+Or edit `.env` directly inside VS Code.
+
+Do not commit `.env`.
+
+Do not put these in `.env`:
+
+- broker account number;
+- broker login password;
+- investor password;
+- API tokens;
+- paid data credentials.
+
+## `.env` for ICMarkets Demo
+
+Use this before collecting an ICMarkets Demo row:
+
+```env
+TRADE_AI_MODE=COLLECTION
+TRADE_AI_CANONICAL_SYMBOL=XAUUSD
+TRADE_AI_BROKER_SYMBOL=XAUUSD
+TRADE_AI_BROKER_NAME=ICMarkets
+TRADE_AI_BROKER_SERVER=ICMarkets-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+TRADE_AI_ACCOUNT_TYPE=demo
+TRADE_AI_DATA_DIR=data
+TRADE_AI_LOG_DIR=logs
+TRADE_AI_ALLOW_REAL_MT5=true
+TRADE_AI_MT5_TERMINAL_PATH=
+TRADE_AI_MT5_MAX_TICK_AGE_SECONDS=300
+```
+
+If the ICMarkets symbol shown in MT5 Market Watch is not exactly `XAUUSD`,
+change only:
+
+```env
+TRADE_AI_BROKER_SYMBOL=...
+```
+
+## `.env` for Exness Demo
+
+Use this before collecting an Exness Demo row:
+
+```env
+TRADE_AI_MODE=COLLECTION
+TRADE_AI_CANONICAL_SYMBOL=XAUUSD
+TRADE_AI_BROKER_SYMBOL=XAUUSDm
+TRADE_AI_BROKER_NAME=Exness
+TRADE_AI_BROKER_SERVER=Exness-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=0
+TRADE_AI_ACCOUNT_TYPE=demo
+TRADE_AI_DATA_DIR=data
+TRADE_AI_LOG_DIR=logs
+TRADE_AI_ALLOW_REAL_MT5=true
+TRADE_AI_MT5_TERMINAL_PATH=
+TRADE_AI_MT5_MAX_TICK_AGE_SECONDS=300
+```
+
+If the Exness symbol shown in MT5 Market Watch is not exactly `XAUUSD`, change
+only:
+
+```env
+TRADE_AI_BROKER_SYMBOL=...
+```
+
+Examples might include broker-specific suffixes such as `XAUUSDm`, but always
+use the exact symbol visible in your MT5 Market Watch.
+
+## Run one read-only XAUUSD MT5 collection
+
+First:
+
+1. Open the MT5 desktop app.
+2. Log in to the intended demo account.
+3. Confirm XAUUSD is visible and updating in Market Watch.
+4. Confirm `.env` labels match the broker you are logged into.
+
+Then run:
+
+```powershell
+python -m trading_app.services.mt5_recorder --once
+```
+
+Optional explicit run ID:
+
+```powershell
+python -m trading_app.services.mt5_recorder --once --run-id icmarkets-xauusd-manual-check
+```
+
+Expected success:
+
+```text
+wrote data\raw\mt5\xauusd\YYYY-MM-DD.jsonl run_id=... spread_price=... spread_points=...
+```
+
+Meaning: the recorder appended one XAUUSD bid/ask observation to the JSONL file.
+
+Important: the MT5 desktop app controls which broker account data is read.
+`.env` controls how the saved row is labeled and where it is saved.
+
+## Run a controlled read-only XAUUSD MT5 collection loop
+
+First:
+
+1. Open the MT5 desktop app.
+2. Log in to the intended demo account.
+3. Confirm XAUUSD is visible and updating in Market Watch.
+4. Confirm `.env` labels match the broker you are logged into.
+
+Collect 5 successful samples, one every 10 seconds:
+
+```powershell
+python -m trading_app.services.mt5_recorder --loop --interval-seconds 10 --samples 5
+```
+
+For serious broker comparison, use an explicit run ID:
+
+```powershell
+python -m trading_app.services.mt5_recorder --loop --interval-seconds 10 --samples 5 --run-id icmarkets-xauusd-clean-test
+```
+
+Expected per-sample output:
+
+```text
+wrote data\raw\mt5\xauusd\YYYY-MM-DD.jsonl run_id=... spread_price=... spread_points=...
+```
+
+Expected final summary:
+
+```text
+loop summary run_id=... attempts=5 written=5 failures=0 stopped_by_user=False last_output_path=data\raw\mt5\xauusd\YYYY-MM-DD.jsonl
+```
+
+Run until you press Ctrl+C:
+
+```powershell
+python -m trading_app.services.mt5_recorder --loop --interval-seconds 60
+```
+
+When stopped with Ctrl+C, the summary should include:
+
+```text
+stopped_by_user=True
+```
+
+Meaning: the loop stopped gracefully and closed the MT5 connection.
+
+If a sample fails safely, the loop prints an error like:
+
+```text
+MT5 recorder loop sample failed safely: ...
+```
+
+and continues after the configured interval.
+
+Safe loop failures are counted in:
+
+```text
+failures=...
+```
+
+## Inspect saved XAUUSD rows
+
+For today:
+
+```powershell
+Get-Content data\raw\mt5\xauusd\2026-06-26.jsonl -Tail 5
+```
+
+Replace the date with the current collection date when needed.
+
+Expected: JSON lines containing fields such as:
+
+```json
+"broker_name": "ICMarkets"
+```
+
+or:
+
+```json
+"broker_name": "Exness"
+```
+
+Also inspect:
+
+```json
+"collection_run_id": "..."
+"collection_mode": "..."
+"collection_started_at": "..."
+"bid": "..."
+"ask": "..."
+"spread_price": "..."
+"spread_points": "..."
+"event_time": "..."
+"received_at": "..."
+"source_event_time": "..."
+"source_timestamp_status": "..."
+"source_time_offset_ms": ...
+"source_time_raw": {...}
+```
+
+Timestamp field meanings:
+
+- `collection_run_id`: explicit or auto-generated ID for one recorder command;
+- `collection_mode`: `once` or `loop`;
+- `collection_started_at`: UTC timestamp when that recorder command started;
+- `received_at`: local UTC timestamp when the Python recorder received the tick;
+- `source_event_time`: timestamp reported by MT5 from the raw `time_msc` or
+  `time` field;
+- `event_time`: timestamp the app trusts for this row;
+- `source_timestamp_status=OK`: MT5 source time was usable;
+- `source_timestamp_status=MISSING`: MT5 did not provide source time;
+- `source_timestamp_status=FUTURE_ADJUSTED`: MT5 source time was ahead of local
+  receive time, so the app saved the raw source time but used `received_at` as
+  the trusted `event_time`;
+- `source_time_offset_ms`: local receive time minus source event time. Negative
+  values mean MT5 source time was ahead of local receive time;
+- `source_time_raw`: raw MT5 timestamp fields saved for audit/debugging.
+
+## Check Git status
+
+```powershell
+git status --short
+```
+
+Meaning:
+
+- lines beginning with `M` are modified tracked files;
+- lines beginning with `??` are new untracked files;
+- `.env`, `venv/`, and `data/` should not appear.
+
+If `data/` or `.env` appears in Git status, stop and check `.gitignore` before
+committing.
+
+## Important `.env` rule for broker switching
+
+Keep only one active broker configuration at a time.
+
+For example, do not leave two active `TRADE_AI_BROKER_SYMBOL` lines uncommented.
+The dotenv loader will use the last value it reads, which can make the labels
+and symbol confusing.
+
+When recording ICMarkets, active lines should look like:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSD
+TRADE_AI_BROKER_NAME=ICMarkets
+TRADE_AI_BROKER_SERVER=ICMarkets-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+```
+
+When recording Exness, active lines should look like:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSDm
+TRADE_AI_BROKER_NAME=Exness
+TRADE_AI_BROKER_SERVER=Exness-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=0
+```
+
+## Common setup errors
+
+### `ModuleNotFoundError: No module named 'trading_app'`
+
+Meaning: editable install did not run in the active venv, or VS Code is using
+the wrong Python interpreter.
+
+Fix:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+### `No module named MetaTrader5`
+
+Meaning: the MT5 optional dependency is not installed in the active venv.
+
+Fix:
+
+```powershell
+python -m pip install -e ".[mt5]"
+```
+
+### `MT5 initialize failed`
+
+Meaning: the Python `MetaTrader5` package could not connect to the local MT5
+desktop terminal.
+
+Check:
+
+- MT5 desktop app is installed;
+- MT5 desktop app is open;
+- you are logged in;
+- `TRADE_AI_MT5_TERMINAL_PATH` is blank or points to the correct
+  `terminal64.exe`.
+
+### `MT5 account is not demo`
+
+Meaning: MT5 reported a non-demo account.
+
+Fix: log into a demo account in the MT5 desktop app.
+
+### `MT5 symbol not found`
+
+Meaning: the configured `TRADE_AI_BROKER_SYMBOL` is not available in MT5.
+
+Fix:
+
+- check the exact symbol name in MT5 Market Watch;
+- update `TRADE_AI_BROKER_SYMBOL` in `.env`;
+- run the recorder again.
+
+### `latest tick ... is stale`
+
+Meaning: MT5 returned a tick older than
+`TRADE_AI_MT5_MAX_TICK_AGE_SECONDS`.
+
+Common causes:
+
+- MT5 is not connected;
+- the account was just switched and quotes have not refreshed yet;
+- XAUUSD is not visible/updating;
+- market is closed or quiet;
+- the broker symbol is wrong.
+
+Do not treat stale data as valid collection data.
+
+## Broker comparison workflow so far
+
+### ICMarkets Demo
+
+1. Log into ICMarkets Demo in MT5 desktop.
+2. Set `.env` broker labels to ICMarkets.
+3. Run:
+
+```powershell
+python -m trading_app.services.mt5_recorder --once
+```
+
+4. Inspect:
+
+```powershell
+Get-Content data\raw\mt5\xauusd\2026-06-26.jsonl -Tail 5
+```
+
+Confirm the row says:
+
+```json
+"broker_name": "ICMarkets"
+```
+
+### Exness Demo
+
+1. Log into Exness Demo in MT5 desktop.
+2. Set `.env` broker labels to Exness.
+3. Run:
+
+```powershell
+python -m trading_app.services.mt5_recorder --once
+```
+
+4. Inspect:
+
+```powershell
+Get-Content data\raw\mt5\xauusd\2026-06-26.jsonl -Tail 5
+```
+
+Confirm the row says:
+
+```json
+"broker_name": "Exness"
+```
+
+## Run the broker spread scorecard report
+
+Summarize all saved XAUUSD JSONL files:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd
+```
+
+Summarize all saved XAUUSD JSONL files, excluding old placeholder/unlabeled
+setup rows:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled
+```
+
+Include symbol specification details:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details
+```
+
+Group broker scorecards by collection run:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details --by-run
+```
+
+Show only one collection run:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details --run-id icmarkets-xauusd-clean-01
+```
+
+Expected summary shape:
+
+```text
+broker     server          symbol   n  first  last  min   avg      p50  p90  p95  max   timestamp_status
+---------  --------------  -------  -  -----  ----  ----  -------  ---  ---  ---  ----  ----------------
+ICMarkets  ICMarkets-Demo  XAUUSD   8  ...    ...   0.16  0.18875  ...  ...  ...  0.2   ...
+Exness     Exness-Demo     XAUUSDm  8  ...    ...   0.24  0.24     ...  ...  ...  0.24  ...
+```
+
+Meaning:
+
+- `n`: number of saved observations for that broker/symbol group;
+- `min`, `avg`, `p50`, `p90`, `p95`, `max`: spread in price units, not broker
+  points;
+- `timestamp_status`: counts of source timestamp quality statuses;
+- lower spread values are cheaper in that collection window.
+
+Important: this report reads saved JSONL only. It does not connect to MT5 and
+does not place trades.
+
+To summarize only one date file:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd\2026-06-26.jsonl --exclude-unlabeled --details
+```
+
+Summarize only a received-at time window:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details --from "2026-06-26T18:00:00+00:00" --to "2026-06-26T20:10:00+00:00"
+```
+
+Time filters must include a timezone offset such as `+00:00`.
+
+## Run the MT5 data-quality report
+
+Summarize data quality for saved XAUUSD rows:
+
+```powershell
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60
+```
+
+Summarize data quality for a specific received-at time window:
+
+```powershell
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60 --from "2026-06-26T18:00:00+00:00" --to "2026-06-26T20:10:00+00:00"
+```
+
+Group data quality by collection run:
+
+```powershell
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60 --by-run
+```
+
+Show data quality for one collection run:
+
+```powershell
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60 --run-id icmarkets-xauusd-clean-01
+```
+
+Expected output shape:
+
+```text
+broker     server          symbol   n   expected  missing_est  first  last  max_gap_s  avg_gap_s  gap_count  dupes  max_tick_age_ms  max_abs_src_offset_ms  spread_min  spread_max  timestamp_status
+---------  --------------  -------  --  --------  -----------  -----  ----  ---------  ---------  ---------  -----  ---------------  ---------------------  ----------  ----------  ----------------
+ICMarkets  ICMarkets-Demo  XAUUSD   48  48        0            ...    ...   60.004     60.002     0          0      0                ...                    0.15        0.21        ...
+Exness     Exness-Demo     XAUUSDm  60  78        18           ...    ...   1154.906   78.56      1          0      833              ...                    0.24        0.24        ...
+```
+
+Meaning:
+
+- `n`: actual saved observations in the selected data;
+- `expected`: estimated number of samples if the selected period had no gaps;
+- `missing_est`: estimated missing samples;
+- `max_gap_s`: largest gap between two saved rows;
+- `avg_gap_s`: average gap between saved rows;
+- `gap_count`: number of gaps larger than `expected interval * 1.5`;
+- `dupes`: duplicate `received_at` timestamps;
+- `max_tick_age_ms`: largest trusted source-tick age;
+- `max_abs_src_offset_ms`: largest absolute offset between MT5 source timestamp
+  and local receive time;
+- `spread_min` / `spread_max`: observed spread range in price units.
+
+Important: if you run the data-quality report across all files, old setup/test
+sessions can create large gap and missing-sample estimates. Use `--from` and
+`--to` when you want to inspect one serious collection window.
+
+## Clean sequential broker comparison with one MT5 terminal
+
+Because one MT5 desktop terminal can only be logged into one account at a time,
+collect ICMarkets and Exness sequentially. Use explicit run IDs so reports do
+not mix setup rows, one-shot rows, and loop rows.
+
+### ICMarkets clean run
+
+1. Log into ICMarkets Demo in the MT5 desktop app.
+2. Set `.env` active broker lines:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSD
+TRADE_AI_BROKER_NAME=ICMarkets
+TRADE_AI_BROKER_SERVER=ICMarkets-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+```
+
+3. Run:
+
+```powershell
+python -m trading_app.services.mt5_recorder --loop --interval-seconds 60 --samples 60 --run-id icmarkets-xauusd-clean-01
+```
+
+### Exness clean run
+
+1. Log into Exness Demo in the MT5 desktop app.
+2. Set `.env` active broker lines:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSDm
+TRADE_AI_BROKER_NAME=Exness
+TRADE_AI_BROKER_SERVER=Exness-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=0
+```
+
+3. Run:
+
+```powershell
+python -m trading_app.services.mt5_recorder --loop --interval-seconds 60 --samples 60 --run-id exness-xauusdm-clean-01
+```
+
+### Compare clean runs
+
+Show both runs grouped:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details --by-run
+```
+
+Show one run at a time:
+
+```powershell
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details --run-id icmarkets-xauusd-clean-01
+python -m trading_app.services.broker_scorecard_report --input data\raw\mt5\xauusd --exclude-unlabeled --details --run-id exness-xauusdm-clean-01
+```
+
+### Check clean-run quality
+
+Show all runs grouped:
+
+```powershell
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60 --by-run
+```
+
+Show one run at a time:
+
+```powershell
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60 --run-id icmarkets-xauusd-clean-01
+python -m trading_app.services.data_quality_report --input data\raw\mt5\xauusd --exclude-unlabeled --expected-interval-seconds 60 --run-id exness-xauusdm-clean-01
+```
+
+## Download the same historical XAUUSD window from both brokers
+
+This collector downloads history already held by MT5. It does not wait for the
+requested period to pass in real time. A one-hour request normally completes in
+seconds, although MT5 may take longer while it fetches uncached broker history.
+
+The window is start-inclusive and end-exclusive. Both times must include a
+timezone and must be exact minute boundaries. One command is limited to 24 hours
+to prevent an unexpectedly large tick download from exhausting local memory.
+
+Use a new `--run-id` every time. Existing historical runs are immutable and the
+command refuses to overwrite one.
+
+### Download ICMarkets history
+
+1. Log into ICMarkets Demo in MT5.
+2. Activate the ICMarkets block in `.env`:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSD
+TRADE_AI_BROKER_NAME=ICMarkets
+TRADE_AI_BROKER_SERVER=ICMarkets-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+```
+
+3. Download one previously completed UTC hour:
+
+```powershell
+python -m trading_app.services.mt5_history_recorder --from "2026-06-29T09:00:00+00:00" --to "2026-06-29T10:00:00+00:00" --run-id icmarkets-history-20260629-0900-normalized
+```
+
+### Download Exness history for the exact same window
+
+1. Log into Exness Demo in MT5.
+2. Activate the Exness block in `.env`:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSDm
+TRADE_AI_BROKER_NAME=Exness
+TRADE_AI_BROKER_SERVER=Exness-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=0
+```
+
+3. Request the same timestamps with a different run ID:
+
+```powershell
+python -m trading_app.services.mt5_history_recorder --from "2026-06-29T09:00:00+00:00" --to "2026-06-29T10:00:00+00:00" --run-id exness-history-20260629-0900-normalized
+```
+
+`TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS` converts each broker's historical
+server-clock timestamps to canonical UTC. Real live observations measured
+ICMarkets approximately three hours ahead of UTC and Exness approximately on
+UTC. Do not compare old `*-history-20260629-1200` runs with each other: they
+were collected before this normalization and represent different real hours.
+
+Successful output has this shape:
+
+```text
+wrote historical run run_id=... ticks=... bars=60/60 missing_bars=0 spread_p50=... spread_p90=... spread_p99=... manifest=data\raw\mt5\xauusd\history\...\manifest.json
+```
+
+The files for each run are:
+
+```text
+ticks.jsonl
+bars_m1.jsonl
+manifest.json
+```
+
+The historical `retrieved_at` time is the download time. It is not the original
+live arrival time, so historical rows cannot measure live feed latency or the
+percentage of ticks that arrived stale. The existing live snapshot recorder is
+the source for those measurements.
+
+### Compare every saved historical run
+
+```powershell
+python -m trading_app.services.mt5_history_report --input data\raw\mt5\xauusd\history
+```
+
+The report shows configured clock offset, tick count, M1 bar coverage, missing
+bars, largest inter-tick gap, bar gaps, and spread p50/p90/p99/maximum for each
+broker run.
+
+### Historical recorder errors
+
+- `historical run already exists`: the run ID was already used; choose a new ID.
+- `returned no ticks` or `returned no M1 bars`: the broker has no accessible
+  history for that symbol/window, the market was closed, or MT5 has not loaded it.
+- `must include a timezone offset`: add `+00:00` for UTC.
+- `exact minute boundaries`: remove seconds/microseconds from the requested times.
+- `limited to 24 hours`: split a larger period into separate daily runs.
+- `symbol not found`: switch `.env` between `XAUUSD` and `XAUUSDm` as appropriate.
+
+## Run one offline event-driven XAUUSD simulation
+
+This command reads an existing normalized historical run. It does not connect
+to MT5, does not inspect the currently logged-in account, and cannot place an
+order. The input is an explicit hypothetical trade plan.
+
+Use the selected ICMarkets normalized run:
+
+```powershell
+python -m trading_app.services.simulator_replay --input "data\raw\mt5\xauusd\history\icmarkets-icmarkets-demo-xauusd\icmarkets-history-20260629-0900-normalized" --simulation-id icmarkets-long-example-01 --signal-time "2026-06-29T09:05:00+00:00" --side long --volume 0.01 --stop-distance 1.00 --target-distance 2.00 --latency-ms 250 --slippage-points 1 --commission-per-lot-per-side 3.50 --max-quote-gap-seconds 5
+```
+
+Use a new `--simulation-id` for every run. Successful output has this shape:
+
+```text
+offline simulation id=... status=COMPLETED exit_reason=STOP entry=... exit=... net_pnl=... output=data\simulations\xauusd\....json
+```
+
+Argument meanings:
+
+- `--signal-time`: historical UTC time when the hypothetical plan becomes known;
+- `--side`: `long` or `short`;
+- `--volume`: broker lots, validated against minimum, maximum, and volume step;
+- `--stop-distance`: price distance from simulated entry to stop;
+- `--target-distance`: price distance from simulated entry to target;
+- `--latency-ms`: delay before the first eligible broker quote;
+- `--slippage-points`: adverse slippage applied at both entry and exit;
+- `--commission-per-lot-per-side`: commission for one lot on one side;
+- `--max-quote-gap-seconds`: maximum trusted gap between consecutive quotes.
+
+The example commission `3.50` is a declared research assumption, not a measured
+ICMarkets account fact. Replace it after the account's actual commission is
+measured. The CLI requires all cost assumptions so zero cost is never silently
+assumed.
+
+Simulator statuses:
+
+- `COMPLETED`: target, stop, or end-of-data exit was simulated;
+- `NO_FILL`: no quote existed after the latency-adjusted signal time;
+- `CENSORED`: an excessive quote gap made the path untrustworthy; P&L is not
+  invented across that gap.
+
+Common errors:
+
+- `legacy history run has no UTC normalization metadata`: use a `*-normalized`
+  historical run;
+- `volume_step`: choose a volume such as `0.01`, `0.02`, or another broker-valid
+  increment;
+- `stop_distance ... stops level`: the hypothetical stop is closer than broker
+  rules permit;
+- `not aligned to tick_size`: use price distances divisible by the broker tick
+  size (`0.01` for the selected ICMarkets XAUUSD run);
+- `simulation result already exists`: use a new simulation ID.
+
+The JSON result is saved under:
+
+```text
+data\simulations\xauusd\<simulation-id>.json
+```
+
+This directory is ignored by Git.
+
+## Run an offline batch and cost-stress report
+
+The committed example contains five arbitrary accounting smoke-test plans. They
+are not strategy signals and their profitability is not evidence of an edge.
+
+```powershell
+python -m trading_app.services.simulator_batch --input "data\raw\mt5\xauusd\history\icmarkets-icmarkets-demo-xauusd\icmarkets-history-20260629-0900-normalized" --plans "examples\xauusd_batch_plans.jsonl" --batch-id icmarkets-accounting-smoke-01 --slippage-points 1 --commission-per-lot-per-side 3.50 --max-quote-gap-seconds 5 --cost-multipliers "1,1.5,2"
+```
+
+Use a new `--batch-id` for each run. The report prints one row for each cost
+scenario and saves the full plans/results under:
+
+```text
+data\simulations\xauusd\batches\<batch-id>.json
+```
+
+Reported metrics:
+
+- completed, censored, and no-fill plan counts;
+- wins, losses, and breakeven results;
+- target, stop, and end-of-data exit counts in the JSON artifact;
+- total net P&L and mean P&L per completed plan (`expectancy`);
+- gross-profit divided by gross-loss (`profit_factor`);
+- sequential result-curve maximum drawdown;
+- average MFE and MAE in the JSON artifact.
+
+The `1.5x` and `2x` scenarios multiply declared slippage and commission. The
+historical bid/ask spread is already present in each quote and is not multiplied.
+
+Important limitation: each plan is simulated independently. The current
+drawdown is the cumulative result sequence ordered by signal time; it is not yet
+a capital-aware portfolio simulation and does not resolve overlapping positions.
+
+Example plan JSONL row:
+
+```json
+{"simulation_id":"plan-001","signal_time":"2026-06-29T09:05:00+00:00","side":"LONG","volume":"0.01","stop_distance":"1.00","target_distance":"2.00","latency_ms":250}
+```
+
+Common errors:
+
+- `batch plan file does not exist`: check the `--plans` path;
+- `simulation_id values must be unique`: every JSONL plan needs a unique ID;
+- `batch simulation report already exists`: choose a new `--batch-id`;
+- `CENSORED` results: the historical quote path exceeded the declared safe gap;
+  these plans are excluded from expectancy and P&L rather than guessed.
+
+## Generate and evaluate deterministic XAUUSD baselines
+
+This command generates plans from completed M1 bars and evaluates them through
+the same bid/ask simulator. It remains entirely offline and does not connect to
+MT5.
+
+```powershell
+python -m trading_app.services.baseline_research --input "data\raw\mt5\xauusd\history\icmarkets-icmarkets-demo-xauusd\icmarkets-history-20260629-0900-normalized" --research-id icmarkets-baselines-01 --lookback-bars 5 --decision-interval-minutes 5 --volume 0.01 --stop-distance 1.00 --target-distance 2.00 --latency-ms 250 --slippage-points 1 --commission-per-lot-per-side 3.50 --max-quote-gap-seconds 5 --cost-multipliers "1,1.5,2"
+```
+
+Use a new `--research-id` if that ID already exists.
+
+Baseline definitions:
+
+- `NO_TRADE`: generates no plans and provides the zero-return reference;
+- `TREND`: long when the completed bar closes above the prior lookback's average
+  close; short when it closes below;
+- `MEAN_REVERSION`: short above the prior lookback high and long below its low;
+- `BREAKOUT`: long above the prior lookback high and short below its low.
+
+Leakage and data-quality rules:
+
+- a plan is timestamped only after the current M1 bar has completed;
+- only earlier completed bars are used in the lookback;
+- a lookback crossing a missing M1 bar is skipped;
+- entry still occurs only on a later latency-eligible tick;
+- excessive quote gaps still censor results.
+
+The output compares every baseline at `1x`, `1.5x`, and `2x` declared costs.
+The full report is saved under:
+
+```text
+data\simulations\xauusd\baselines\<research-id>.json
+```
+
+Important: one historical hour is an engineering smoke test, not enough data to
+select or approve a strategy. These rules are fixed references against which
+future models must improve after costs.
+
+## Backfill the same ICMarkets UTC session across several trading days
+
+This reads history already available through the logged-in ICMarkets demo
+terminal. It does not wait for the dates to pass and normally finishes in
+seconds or minutes.
+
+Confirm the ICMarkets block is active in `.env`:
+
+```env
+TRADE_AI_BROKER_SYMBOL=XAUUSD
+TRADE_AI_BROKER_NAME=ICMarkets
+TRADE_AI_BROKER_SERVER=ICMarkets-Demo
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+```
+
+Log into ICMarkets Demo in MT5, then run one command:
+
+```powershell
+python -m trading_app.services.mt5_history_backfill --from-date 2026-06-22 --to-date 2026-06-26 --session-start 09:00 --session-end 10:00 --run-prefix icmarkets-xauusd-0900utc
+```
+
+Each date receives an immutable run ID such as:
+
+```text
+icmarkets-xauusd-0900utc-20260622-0900-1000
+```
+
+Statuses:
+
+- `WRITTEN`: ticks, M1 bars, quality summary, and manifest were saved;
+- `SKIPPED_EXISTING`: that exact immutable run already exists;
+- `SKIPPED_WEEKEND`: Saturday/Sunday was intentionally not requested;
+- `FAILED`: MT5 had no accessible data or another safe read error occurred;
+  later dates are still attempted.
+
+Successful final output should resemble:
+
+```text
+backfill summary written=5 skipped_existing=0 skipped_weekend=0 failed=0
+```
+
+Then inspect all history runs:
+
+```powershell
+python -m trading_app.services.mt5_history_report --input data\raw\mt5\xauusd\history
+```
+
+The command is limited to 31 calendar days per invocation and same-day UTC
+sessions. It never places orders.
+
+## Evaluate fixed baselines across the five clean ICMarkets days
+
+This command discovers only runs beginning with
+`icmarkets-xauusd-0900utc`, verifies complete bars and compatible broker
+specifications, orders them chronologically, and evaluates each fixed baseline
+per day and in aggregate.
+
+```powershell
+python -m trading_app.services.multi_run_baseline_research --history-root "data\raw\mt5\xauusd\history" --run-prefix "icmarkets-xauusd-0900utc" --research-id icmarkets-multirun-baselines-01 --lookback-bars 5 --decision-interval-minutes 5 --volume 0.01 --stop-distance 1.00 --target-distance 2.00 --latency-ms 250 --slippage-points 1 --commission-per-lot-per-side 3.50 --max-quote-gap-seconds 5 --cost-multipliers "1,1.5,2"
+```
+
+Use a new `--research-id` if the report already exists.
+
+The command prints:
+
+1. every selected source run in chronological order;
+2. aggregate baseline metrics at `1x`, `1.5x`, and `2x` costs;
+3. base-cost metrics for each baseline on each day.
+
+The immutable full report is written under:
+
+```text
+data\simulations\xauusd\multi_run_baselines\<research-id>.json
+```
+
+Safety rules:
+
+- runs with missing M1 bars are rejected;
+- legacy unnormalized runs are rejected by the replay loader;
+- different broker/symbol specifications cannot be combined;
+- overlapping historical windows are rejected;
+- results stay in chronological day/signal order;
+- quote gaps still censor affected plans rather than fabricating P&L.
+
+This is a fixed-rule multi-day evaluation, not yet train/validation walk-forward
+model fitting. Five one-hour sessions are still a small engineering dataset.
+
+## Run the engineering walk-forward baseline selector
+
+This uses an expanding chronological fold with:
+
+- training: June 22–24;
+- validation: June 25;
+- test: June 26;
+- baseline selection based only on training expectancy at `2x` costs;
+- `NO_TRADE` as the conservative fallback when no active baseline has positive
+  training expectancy.
+
+```powershell
+python -m trading_app.services.walk_forward_research --history-root "data\raw\mt5\xauusd\history" --run-prefix "icmarkets-xauusd-0900utc" --research-id icmarkets-walk-forward-01 --lookback-bars 5 --decision-interval-minutes 5 --volume 0.01 --stop-distance 1.00 --target-distance 2.00 --latency-ms 250 --slippage-points 1 --commission-per-lot-per-side 3.50 --max-quote-gap-seconds 5 --cost-multipliers "1,1.5,2" --minimum-training-runs 3 --validation-runs 1 --test-runs 1 --selection-cost-multiplier 2
+```
+
+Use a new `--research-id` if that report already exists.
+
+Output columns:
+
+- `selected`: baseline selected using training runs only;
+- `train_exp` / `train_net`: selected baseline's training result at `2x` costs;
+- `validation_exp` / `validation_net`: unchanged result on the next day;
+- `test_exp` / `test_net`: unchanged result on the final day.
+
+The immutable report is written under:
+
+```text
+data\simulations\xauusd\walk_forward\<research-id>.json
+```
+
+The report explicitly stores `untouched_final_holdout=false`. We have already
+viewed these five days, so this validates the code's chronological separation
+but is not a legitimate unseen final performance claim.
+
+## Current step: probe ICMarkets native M1 history availability
+
+This command reads native M1 bars only. It does not download ticks, derive
+larger timeframes, train a model, connect to an order API, or place a trade.
+
+Before running it:
+
+1. Open the repository root in VS Code.
+2. Select `venv\Scripts\python.exe` as the Python interpreter.
+3. Log into the ICMarkets Demo account in the MT5 desktop terminal.
+4. Keep the active ICMarkets block in `.env` and add/confirm:
+
+   ```env
+   TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+   TRADE_AI_MT5_HISTORY_OFFSET_MODE=ICMARKETS_US_DST
+   ```
+
+   The fixed `3` remains the current/fallback summer observation. The seasonal
+   mode applies ICMarkets GMT+2 in standard time and GMT+3 during US daylight
+   saving when normalizing multi-year history.
+
+5. In MT5, check **Tools > Options > Charts > Max bars in chart**. MT5 can
+   return only history available to the terminal under that setting. Use the
+   highest practical value and restart MT5 if you change it.
+
+Run the automated tests first:
+
+```powershell
+venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Then probe five years in 31-day requests:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.mt5_bar_history probe --from-date 2021-06-30 --to-date 2026-06-29 --chunk-days 31 --probe-id icmarkets-xauusd-m1-five-year-availability-01
+```
+
+The command prints one line per requested calendar chunk. Important statuses:
+
+- `AVAILABLE`: MT5 returned native M1 bars for that chunk;
+- `UNAVAILABLE`: MT5 returned no bars for that chunk, commonly because older
+  terminal history is unavailable;
+- `FAILED`: an actual read, validation, configuration, or storage error occurred.
+
+The final line resembles:
+
+```text
+bar history summary mode=probe bars=... estimated_jsonl_mb=... available=... unavailable=... failed=0 first=... last=... report=data\research\xauusd\bar_history_probes\icmarkets-xauusd-m1-five-year-availability-01.json
+```
+
+The estimate helps plan disk use; the probe does not save the market bars. The
+immutable JSON report records every chunk, returned coverage, duplicates,
+ordering problems, observed gaps, and earliest/latest available bars.
+
+Common safe errors:
+
+- `report already exists`: the probe ID is immutable; inspect the existing
+  report or use a deliberate new ID;
+- every chunk is `UNAVAILABLE`: verify ICMarkets login, symbol, chart-history
+  setting, terminal history loading, and the seasonal history mode in `.env`;
+- `ICMarkets bulk history requires ... ICMARKETS_US_DST`: add the required mode
+  to your local `.env`; fixed `+3` alone would shift winter history by one hour;
+- `to-date must be a completed UTC date before today`: the bulk collector does
+  not accept a current or future partial day;
+- `MT5 initialize failed`: open/login to the local demo terminal and confirm the
+  optional MT5 package is installed;
+- `FAILED` or `quality=BLOCKED`: stop and inspect the exact chunk error before
+  collecting a training dataset.
+
+Do not start the full collection until the probe report has been inspected.
+Once approved, the planned two-year collection command is:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.mt5_bar_history collect --from-date 2024-06-30 --to-date 2026-06-29 --chunk-days 31 --dataset-id icmarkets-xauusd-m1-two-year-01
+```
+
+Collection writes immutable chunk directories under:
+
+```text
+data\raw\mt5\xauusd\bar_history\<broker>\<dataset-id>\chunks\
+```
+
+Running the exact collection command again resumes safely: saved chunks are
+hash-verified and reported as `SKIPPED_EXISTING`; missing/failed chunks are
+requested again. Reusing the dataset ID with different dates or chunk size is
+rejected.
+
+The probe `icmarkets-xauusd-m1-five-year-availability-01` was inspected on 1
+July 2026. It found 998,907 bars, zero failed chunks, and available history from
+1 September 2023 through 29 June 2026. The one-million-bar MT5 chart limit is
+enough for the approved two-year core dataset. The collection command above is
+now approved.
+
+## Derive complete UTC intraday timeframes after M1 collection
+
+Run this only after the two-year collection ends with `failed=0` and no source
+chunk has `quality=BLOCKED`:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.bar_history_resample --input "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --derivation-id icmarkets-xauusd-intraday-two-year-01 --timeframes "M3,M5,M10,M15,M30,M45,H1,H4"
+```
+
+The command verifies every source JSONL hash and row count before reading it. It
+creates UTC-epoch-aligned bars using the first open, maximum high, minimum low,
+final close, summed volume, and maximum source spread points.
+
+A larger bar is written only when every expected M1 minute is present. Missing
+or rollover-crossing buckets are dropped and counted as `incomplete_buckets` and
+`ignored_m1_bars`; prices are never invented.
+
+Successful output resembles:
+
+```text
+bar-history resampling summary source_chunks=... written=... skipped_existing=0 complete_bars=... incomplete_buckets=... ignored_m1_bars=... output=data\normalized\mt5\xauusd\bar_history\icmarkets-xauusd-intraday-two-year-01
+```
+
+Running the same command again hash-verifies and safely skips existing derived
+chunks. D1 is not generated yet: a correct daily completeness decision requires
+broker session/holiday rules so normal rollover closure is not mistaken for
+missing data.
+
+## Audit the complete derived intraday dataset
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.bar_history_quality_report --input "data\normalized\mt5\xauusd\bar_history\icmarkets-xauusd-intraday-two-year-01"
+```
+
+This re-verifies every source and derived hash, then checks per-timeframe row
+counts, UTC alignment, chronology, duplicates, complete-source counts, and
+manifest counts. It writes `quality_report.json` beside the derived dataset.
+
+The inspected two-year result is `state=OK`, with 24/24 source and derived
+chunks, no duplicates, no ordering/alignment/source/manifest failures, and:
+
+```text
+M3   235313 bars  99.8138% complete buckets
+M5   140981 bars  99.6234% complete buckets
+M10   70230 bars  99.2426% complete buckets
+M15   46650 bars  98.8829% complete buckets
+M30   23063 bars  97.7577% complete buckets
+M45   15029 bars  93.5105% complete buckets
+H1    11269 bars  95.4676% complete buckets
+H4     2543 bars  79.6430% complete buckets
+```
+
+The lower H4 completeness is expected from UTC H4 buckets crossing ICMarkets
+daily rollover/weekend/holiday closures. This is evidence that session-aware
+H4/D1 construction and native-bar comparison must come before those timeframes
+are used as model inputs.
+
+## Lock the prospective fixed-rule research protocol
+
+> **Retired narrow experiment:** The commands in this section are retained only
+> for audit/reproduction. The five one-hour development windows were an
+> engineering smoke test, not enough to select a strategy. Do not collect July
+> 1-6 specifically for this protocol and do not use its evaluator as a project
+> gate. The active plan is `docs/xauusd_research_plan.md`.
+
+No ML model has been trained. This command freezes the selected hand-written
+mean-reversion rule and every assumption before collecting new unseen days.
+
+```powershell
+python -m trading_app.services.lock_research_protocol --walk-forward-report "data\simulations\xauusd\walk_forward\icmarkets-walk-forward-01.json" --protocol-id icmarkets-mean-reversion-prospective-01 --holdout-run-prefix icmarkets-xauusd-holdout-0900utc --minimum-holdout-runs 5
+```
+
+The locked protocol records:
+
+- the five development run IDs and cutoff (`2026-06-26T10:00:00+00:00`);
+- selected fixed rule (`MEAN_REVERSION`);
+- exact lookback, cadence, volume, stop, target, latency, slippage, commission,
+  quote-gap, and selection-cost assumptions;
+- the positive training/validation results and negative test result;
+- the future holdout prefix and minimum five unseen runs;
+- `holdout_rule_changes_allowed=false`;
+- `ml_training_allowed=false`;
+- `demo_execution_allowed=false` and `live_trading_allowed=false`;
+- SHA-256 hashes that detect changes to the source report or locked protocol.
+
+The immutable protocol is written under:
+
+```text
+data\research_protocols\xauusd\<protocol-id>.json
+```
+
+Locking the rule does not promote it. It prevents changing the rule after seeing
+future results. Future holdout failure means the rule remains rejected.
+
+The baseline generator also skips a signal whose timestamp is at or beyond the
+historical run's end, eliminating unobservable `10:00` right-edge plans.
+
+## [Retired] Collect the locked prospective ICMarkets holdout
+
+This documents the retired narrow experiment. It is not the current project
+step and should not be run for strategy promotion. The command downloads
+historical market data from the read-only ICMarkets demo terminal; it does not
+place orders. The protocol supplies the fixed `09:00`-`10:00` UTC session, run
+prefix, broker identity, and development cutoff.
+
+The existing lock was created at `2026-06-30T06:38:49+00:00`. Therefore June 29
+cannot count as prospective data. The first eligible session is June 30 from
+09:00 to 10:00 UTC. In Dhaka that session ends at 16:00.
+
+Before collecting:
+
+1. Log into the ICMarkets Demo account in the MT5 desktop terminal.
+2. Keep the ICMarkets block active in `.env`:
+
+```env
+TRADE_AI_CANONICAL_SYMBOL=XAUUSD
+TRADE_AI_BROKER_SYMBOL=XAUUSD
+TRADE_AI_BROKER_NAME=ICMarkets
+TRADE_AI_BROKER_SERVER=ICMarkets-Demo
+TRADE_AI_ACCOUNT_TYPE=demo
+TRADE_AI_ALLOW_REAL_MT5=true
+TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS=3
+```
+
+After 16:00 Dhaka time on June 30, run:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.prospective_holdout_collect --protocol "data\research_protocols\xauusd\icmarkets-mean-reversion-prospective-01.json" --from-date 2026-06-30 --to-date 2026-06-30
+```
+
+Successful output ends like:
+
+```text
+holdout collection summary written=1 skipped_existing=0 skipped_weekend=0 failed=0
+```
+
+Check the saved manifest quality:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.mt5_history_report --input "data\raw\mt5\xauusd\history"
+```
+
+The new holdout row must show `60/60` bars, `missing=0`, and a positive tick
+count before that session can be evaluated.
+
+Running the same command again is safe. The immutable run is not overwritten,
+and the summary reports `written=0 skipped_existing=1`.
+
+Five post-lock sessions are required: June 30, July 1, July 2, July 3, and July
+6. After the July 6 session has ended, this single range command collects any
+still-missing days, skips the weekend, and skips sessions already saved:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.prospective_holdout_collect --protocol "data\research_protocols\xauusd\icmarkets-mean-reversion-prospective-01.json" --from-date 2026-06-30 --to-date 2026-07-06
+```
+
+Safety refusals:
+
+- `must start after the protocol lock`: the requested session predates the
+  immutable protocol and cannot be an unseen prospective observation;
+- `session has not completed yet`: wait until after 10:00 UTC / 16:00 Dhaka;
+- `local broker settings do not match`: activate the ICMarkets block in `.env`;
+- `SKIPPED_EXISTING`: the date was already saved safely;
+- `FAILED`: inspect the row's error; no order was attempted.
+
+## [Retired] Evaluate the prospective holdout after all five sessions exist
+
+Do not run this as a current project gate. It remains documented only so the
+abandoned experiment is reproducible rather than hidden:
+
+```powershell
+venv\Scripts\python.exe -m trading_app.services.prospective_holdout_evaluate --protocol "data\research_protocols\xauusd\icmarkets-mean-reversion-prospective-01.json" --history-root "data\raw\mt5\xauusd\history" --evaluation-id icmarkets-prospective-holdout-01
+```
+
+The evaluator refuses to run before five complete matching sessions exist. It
+checks the immutable protocol hash, source report hash, ICMarkets server and
+XAUUSD symbol, run prefix, exact UTC session, post-lock timestamps, and complete
+M1 bars. It then evaluates only the frozen `MEAN_REVERSION` rule at the frozen
+`2x` cost assumption and writes:
+
+```text
+data\simulations\xauusd\prospective_holdout\<evaluation-id>.json
+```
+
+This remains offline research. It does not train ML, connect the simulator to
+MT5, submit orders, or promote the rule automatically.
+
+## Exness Standard labels and first comparable baseline
+
+The active Exness symbol `XAUUSDm` identifies Standard pricing. Use zero
+separate commission; observed spread is already present in the source bars.
+These immutable IDs have already been built and must not be rerun unchanged.
+
+```powershell
+python -m trading_app.services.path_label_dataset --source "data\raw\mt5\xauusd\bar_history\exness-exness-demo-xauusdm\exness-xauusdm-m1-full-01" --dataset-id exness-xauusdm-path-labels-full-01 --horizons "2,5,10,15,30,60,240,1440" --slippage-points-per-side 1 --commission-per-lot-per-side 0
+
+python -m trading_app.services.barrier_label_dataset --source "data\raw\mt5\xauusd\bar_history\exness-exness-demo-xauusdm\exness-xauusdm-m1-full-01" --dataset-id exness-xauusdm-barrier-labels-full-01 --slippage-points-per-side 1 --commission-per-lot-per-side 0
+
+python -m trading_app.services.model_dataset --features "data\features\xauusd\m1_checkpoint_features\exness-xauusdm-m1-features-full-01" --labels "data\normalized\mt5\xauusd\barrier_labels\exness-xauusdm-barrier-labels-full-01" --dataset-id exness-xauusdm-model-ready-full-01
+
+python -m trading_app.services.logistic_baseline_research --dataset "data\features\xauusd\model_ready\exness-xauusdm-model-ready-full-01" --research-id exness-xauusdm-logistic-baseline-01
+```
+
+Inspected results: 1,713,315 complete barrier rows; model splits 839,592 TRAIN,
+217,280 VALIDATION, 211,098 TEST, and 143,312 HOLDOUT. The selected logistic
+model made one losing validation trade, then changed to 1,451 TEST trades. It
+is rejected as unstable despite positive TEST screening utility. HOLDOUT was
+not opened and the utility is not an execution backtest or portfolio P&L.
+
+Current verification commands:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest discover -s tests -v
+git status --short
+```
+
+## ICMarkets Standard cost-correction commands
+
+Add this to the active ICMarkets block in local `.env`:
+
+```env
+TRADE_AI_BROKER_PRICING_TYPE=STANDARD
+```
+
+`TRADE_AI_ACCOUNT_TYPE=demo` still means virtual funds. The new setting means
+Standard spread pricing; they describe different properties.
+
+The following immutable IDs were successfully built on 3 July 2026. Do not
+rerun them with the same IDs:
+
+```powershell
+python -m trading_app.services.path_label_dataset --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --dataset-id icmarkets-xauusd-standard-path-labels-two-year-01 --horizons "2,5,10,15,30,60,240,1440" --slippage-points-per-side 1 --commission-per-lot-per-side 0
+
+python -m trading_app.services.barrier_label_dataset --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --dataset-id icmarkets-xauusd-standard-barrier-labels-two-year-01 --slippage-points-per-side 1 --commission-per-lot-per-side 0
+
+python -m trading_app.services.model_dataset --features "data\features\xauusd\m1_checkpoint_features\icmarkets-xauusd-m1-features-two-year-01" --labels "data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-standard-barrier-labels-two-year-01" --dataset-id icmarkets-xauusd-standard-model-ready-two-year-01
+
+python -m trading_app.services.logistic_baseline_research --dataset "data\features\xauusd\model_ready\icmarkets-xauusd-standard-model-ready-two-year-01" --research-id icmarkets-xauusd-standard-logistic-baseline-01
+
+python -m trading_app.services.geometry_continuation_audit --model-dataset "data\features\xauusd\model_ready\icmarkets-xauusd-standard-model-ready-two-year-01" --path-labels "data\normalized\mt5\xauusd\path_labels\icmarkets-xauusd-standard-path-labels-two-year-01" --barrier-labels "data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-standard-barrier-labels-two-year-01" --diagnostic-id icmarkets-xauusd-standard-geometry-continuation-01
+
+python -m trading_app.services.lock_position_lifecycle_protocol --geometry-audit "data\research\xauusd\geometry_continuation\icmarkets-xauusd-standard-geometry-continuation-01" --protocol-id icmarkets-xauusd-standard-position-lifecycle-01
+
+python -m trading_app.services.position_lifecycle_dataset --protocol "data\research_protocols\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-01" --dataset-id icmarkets-xauusd-standard-position-lifecycle-two-year-01
+
+python -m trading_app.services.lifecycle_logistic_research --dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-two-year-01" --research-id icmarkets-xauusd-standard-lifecycle-logistic-01
+```
+
+Current operator verification only:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -c "from trading_app.config import load_settings; s=load_settings(); print(s.broker_name, s.broker_symbol, s.account_type, s.broker_pricing_type.value)"
+git status --short
+```
+
+Expected configuration output ends with `demo STANDARD`. If it ends with
+`UNSPECIFIED`, add the pricing line to `.env`. Do not use the old ICMarkets
+cost-aware artifact IDs for further research.
+
+## Corrected macro and gradient-boosted lifecycle experiment
+
+These commands have already completed successfully. Their IDs are immutable;
+do not rerun them unchanged:
+
+```powershell
+python -m trading_app.services.macro_asof_audit --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --lifecycle-dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-two-year-01" --audit-id icmarkets-xauusd-standard-fred-vintage-asof-20260703-01
+
+python -m trading_app.services.macro_feature_dataset --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --lifecycle-dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-two-year-01" --asof-audit "data\research\xauusd\macro_asof_audits\icmarkets-xauusd-standard-fred-vintage-asof-20260703-01.json" --dataset-id icmarkets-xauusd-standard-macro-context-two-year-01
+
+python -m trading_app.services.lifecycle_macro_logistic_research --dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-two-year-01" --macro-features "data\features\xauusd\macro_context\icmarkets-xauusd-standard-macro-context-two-year-01" --price-only-artifact "data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-standard-lifecycle-logistic-01" --research-id icmarkets-xauusd-standard-lifecycle-macro-logistic-01
+
+python -m trading_app.services.lifecycle_boosted_research --dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-two-year-01" --macro-features "data\features\xauusd\macro_context\icmarkets-xauusd-standard-macro-context-two-year-01" --price-logistic-artifact "data\models\xauusd\lifecycle_logistic\icmarkets-xauusd-standard-lifecycle-logistic-01" --macro-logistic-artifact "data\models\xauusd\lifecycle_macro_logistic\icmarkets-xauusd-standard-lifecycle-macro-logistic-01" --research-id icmarkets-xauusd-standard-lifecycle-boosted-01
+```
+
+The tree result was `+0.0694`, `-7.0829`, and `-24.9267` TEST ticks per row at
+5/15/60 minutes. It is rejected and HOLDOUT remains sealed.

@@ -96,7 +96,7 @@ Read these files first, in this order:
 4. docs/deployment_and_multiuser_plan.md
 5. docs/project_layout_and_git.md
 
-After reading them, summarize the project back to me before editing files.
+After reading them, summarize the project back to me before editing files. Treat this as a continuation of the previous planning conversation; the documents are the memory of that conversation.
 
 We are building a zero-paid-data, risk-controlled MT5 trading system.
 Current scope: XAUUSD first, then BTCUSD, then ETHUSD. US oil is deferred.
@@ -111,7 +111,9 @@ Do not train deep learning or reinforcement learning yet.
 First implementation task:
 create the initial Python package skeleton with pyproject.toml, src/, tests/, config loading, typed schemas, fake MT5 gateway, broker scorecard module/interface, .env.example, and tests using fake MT5 responses.
 
-Make small commits and open a PR.
+Make small commits. Do not require GitHub CLI (`gh`) or `winget`. If GitHub CLI is unavailable, do not block implementation and do not install extra tools automatically; create a local git commit and tell me the commit hash. I will push or create the PR separately if needed.
+
+After implementing, teach me what you did. Include: files changed, why each part exists, exact commands to run, exact commands to test, what successful output looks like, and what I should do next. Do not only say tests passed. Give instructions in a way I can run from VS Code on Windows. If you mention `PYTHONPATH`, explain why it is needed and also show the `.env` lines I should edit directly. Do not call read-only MT5 data collection "demo trading"; demo trading means demo order execution and comes later.
 ```
 
 ## Recommended first implementation tasks

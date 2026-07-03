@@ -1,0 +1,5 @@
+{"simulation_id":"accounting-smoke-01","signal_time":"2026-06-29T09:05:00+00:00","side":"LONG","volume":"0.01","stop_distance":"1.00","target_distance":"2.00","latency_ms":250}
+{"simulation_id":"accounting-smoke-02","signal_time":"2026-06-29T09:15:00+00:00","side":"SHORT","volume":"0.01","stop_distance":"1.00","target_distance":"2.00","latency_ms":250}
+{"simulation_id":"accounting-smoke-03","signal_time":"2026-06-29T09:25:00+00:00","side":"LONG","volume":"0.01","stop_distance":"1.00","target_distance":"2.00","latency_ms":250}
+{"simulation_id":"accounting-smoke-04","signal_time":"2026-06-29T09:35:00+00:00","side":"SHORT","volume":"0.01","stop_distance":"1.00","target_distance":"2.00","latency_ms":250}
+{"simulation_id":"accounting-smoke-05","signal_time":"2026-06-29T09:45:00+00:00","side":"LONG","volume":"0.01","stop_distance":"1.00","target_distance":"2.00","latency_ms":250}

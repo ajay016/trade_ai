@@ -1,0 +1,1875 @@
+# Project file map
+
+This document explains what each project file is responsible for. It should be
+updated whenever new modules, scripts, tests, or operational files are added.
+
+### `docs/current_project_handoff.md`
+
+The continuation document for a new chat. It records the objective, safety
+limits, architecture, completed implementations, verified versus pending
+artifacts, important functions, working-tree state, current operator action,
+and exact next implementation.
+
+Generated folders such as `venv/`, `data/`, `logs/`, `__pycache__/`, and build
+artifacts are intentionally excluded from this map.
+
+## Root files
+
+### `AGENTS.md`
+
+Codex operating instructions for this repository. It defines the project goal,
+safety rules, implementation order, and guardrails such as no live trading, no
+paid data, no secrets in Git, and XAUUSD-first development.
+
+### `README.md`
+
+General project-facing introduction. This file is user-maintained right now and
+was not changed by the MT5 recorder implementation.
+
+### `.env.example`
+
+Safe example configuration file. It shows which local settings can be placed in
+`.env`, including:
+
+- collection mode;
+- canonical symbol;
+- broker-specific symbol;
+- broker name/server labels;
+- local data/log directories;
+- read-only MT5 enable flag;
+- optional MT5 terminal path;
+- stale-tick threshold.
+
+It must not contain broker login credentials, account numbers, passwords, API
+tokens, or investor passwords.
+
+### `.gitignore`
+
+Keeps local-only files out of Git, including virtual environments, `.env`, data,
+logs, databases, model artifacts, and MT5 runtime files.
+
+### `pyproject.toml`
+
+Python package configuration. It defines the package name, Python version,
+package layout, test settings, lint settings, and optional dependencies.
+
+Relevant optional dependency groups:
+
+- `dev`: test/lint tools;
+- `mt5`: the `MetaTrader5` Python package for read-only local terminal access;
+- `ml`: NumPy for the auditable offline logistic baseline.
+
+## Documentation files
+
+### `docs/trading_system_blueprint.tex`
+
+Authoritative product and engineering specification for the trading system.
+Implementation choices should follow this document unless the user approves a
+design change.
+
+### `docs/trading_system_blueprint.pdf`
+
+Rendered PDF version of the blueprint.
+
+### `docs/trading_system_blueprint.aux`
+
+LaTeX-generated auxiliary file for the blueprint.
+
+### `docs/trading_system_blueprint.out`
+
+LaTeX-generated outline/bookmark metadata for the blueprint.
+
+### `docs/trading_system_blueprint.toc`
+
+LaTeX-generated table-of-contents file for the blueprint.
+
+### `docs/trading_system_blueprint.synctex.gz`
+
+LaTeX-generated source synchronization file.
+
+### `docs/codex_setup.md`
+
+Local Codex/Windows setup notes. This file is user-maintained right now and was
+not changed by the MT5 recorder implementation.
+
+### `docs/deployment_and_multiuser_plan.md`
+
+Planning document for future deployment and multi-user operation. This is not
+active implementation yet.
+
+### `docs/project_layout_and_git.md`
+
+Repository layout and Git workflow planning document.
+
+### `docs/project_file_map.md`
+
+This file. It explains the purpose of each tracked project file.
+
+### `docs/project_commands.md`
+
+Command reference for setup, tests, config checks, MT5 recorder usage, saved
+data inspection, and Git status checks.
+
+### `docs/xauusd_research_plan.md`
+
+Current plain-language XAUUSD research plan. It records that the five one-hour
+mean-reversion experiment is engineering-only, retires its narrow prospective
+protocol as a promotion gate, preserves mean reversion as a properly scaled
+baseline/feature family, and defines the two-year-first/five-year-capable data,
+walk-forward, simple-ML, tick-confirmation, news, shadow, and demo sequence.
+
+## Python package: `src/trading_app/`
+
+### `src/trading_app/__init__.py`
+
+Marks `trading_app` as the main Python package and exposes basic package
+metadata.
+
+### `src/trading_app/config.py`
+
+Loads and validates local configuration from `.env` and environment variables.
+
+Key objects:
+
+- `AppMode`: allowed safe operating modes.
+- `Settings`: validated config object.
+- `HistoryOffsetMode`: selects fixed historical normalization or ICMarkets
+  GMT+2/GMT+3 US-daylight-saving normalization;
+- `load_settings()`: reads `.env` and returns `Settings`.
+
+Important behavior:
+
+- only demo account type is allowed;
+- credentials are not modeled;
+- `TRADE_AI_ALLOW_REAL_MT5=true` enables only read-only MT5 data collection;
+- `TRADE_AI_MT5_MAX_TICK_AGE_SECONDS` controls stale-tick rejection.
+- `TRADE_AI_MT5_HISTORY_TIME_OFFSET_HOURS` normalizes a broker's historical
+  server clock to canonical UTC. Current measured values are `3` for ICMarkets
+  and `0` for Exness.
+
+### `src/trading_app/schemas.py`
+
+Typed data contracts shared across the project.
+
+Key objects:
+
+- `CanonicalSymbol`: currently defines `XAUUSD`, `BTCUSD`, and `ETHUSD`, but
+  implementation is still XAUUSD-first;
+- `SymbolSpecification`: broker-observed contract/symbol settings;
+- `MarketTick`: bid/ask tick with event and local arrival timestamps;
+- `SourceTimestampStatus`: whether the source timestamp is trusted, missing, or
+  adjusted because it was in the future;
+- `SpreadObservation`: calculated spread and tick age;
+- `BrokerScorecardRow`: one broker measurement row;
+- `DecisionLog`: future auditable model/rule decision shell with no execution
+  authority.
+
+### `src/trading_app/api/__init__.py`
+
+Reserved package for a future API layer. No FastAPI or dashboard is implemented
+yet.
+
+### `src/trading_app/core/__init__.py`
+
+Reserved package for future core trading logic such as deterministic risk rules,
+signal types, and decision contracts. No trading execution is implemented here.
+
+### `src/trading_app/services/__init__.py`
+
+Service-layer package marker. Services coordinate configuration, gateways,
+storage, and workflows.
+
+### `src/trading_app/services/mt5_recorder.py`
+
+One-shot read-only XAUUSD MT5 recorder.
+
+Key objects/functions:
+
+- `RecorderResult`: output path, spread summary, and collection run ID for one
+  saved observation;
+- `RecorderLoopSummary`: attempts/written/failure counters from a controlled
+  recorder loop, including the collection run ID;
+- `XAUUSDSnapshotRecorder.collect_once()`: reads symbol info and latest tick,
+  calculates spread, and appends one JSONL observation;
+- `build_real_xauusd_gateway()`: creates the real read-only MT5 gateway from
+  settings;
+- `run_once()`: executes one safe XAUUSD collection cycle;
+- `run_loop()`: executes repeated read-only XAUUSD collection with a fixed
+  interval, optional sample limit, safe failure counters, and graceful Ctrl+C
+  handling;
+- `_build_collection_run_id()`: creates an auto run ID from start time, broker,
+  symbol, and collection mode when `--run-id` is not supplied;
+- `main()`: command-line entrypoint used by
+  `python -m trading_app.services.mt5_recorder --once` and
+  `python -m trading_app.services.mt5_recorder --loop`.
+
+Important behavior:
+
+- XAUUSD only;
+- demo-only;
+- writes to `data/raw/mt5/xauusd/YYYY-MM-DD.jsonl`;
+- saves `collection_run_id`, `collection_mode`, and `collection_started_at` in
+  each new row;
+- supports explicit `--run-id` for clean broker comparisons;
+- loop mode can stop after `--samples N` or when the user presses Ctrl+C;
+- loop mode counts safe sample failures without submitting trades;
+- does not submit orders;
+- does not contain buy/sell/close/modify functions.
+
+## MT5 gateway package
+
+### `src/trading_app/mt5_gateway/__init__.py`
+
+Exports the read-only gateway interfaces, fake gateway, real gateway, and safe
+MT5 error types.
+
+### `src/trading_app/mt5_gateway/interface.py`
+
+Defines the minimal read-only gateway protocol.
+
+Key object:
+
+- `MT5MarketDataGateway`
+
+Methods:
+
+- `get_symbol_specification()`;
+- `get_latest_tick()`.
+
+Order submission is intentionally absent.
+
+### `src/trading_app/mt5_gateway/fake.py`
+
+Deterministic in-memory fake MT5 gateway for tests and local development.
+
+Key object:
+
+- `FakeMT5Gateway`
+
+It returns configured symbol specifications and ticks. It has no order methods.
+
+### `src/trading_app/mt5_gateway/real.py`
+
+Isolated read-only adapter around the local `MetaTrader5` Python package.
+
+Key objects/functions:
+
+- `MT5ReadOnlyGateway.initialize()`: connects to the local MT5 terminal;
+- `MT5ReadOnlyGateway.close()`: closes the MT5 module connection;
+- `MT5ReadOnlyGateway.get_symbol_specification()`: reads broker symbol settings;
+- `MT5ReadOnlyGateway.get_latest_tick()`: reads latest bid/ask and rejects stale
+  ticks;
+- `_tick_source_event_time()`: converts raw MT5 `time_msc` / `time` fields into
+  a source timestamp when available;
+- `_trusted_event_time()`: chooses the event timestamp used by the app. If MT5
+  reports a future broker/server timestamp, the app records the raw source time
+  but uses local receive time as the trusted event time;
+- `_tick_source_time_raw()`: saves raw MT5 timestamp fields for later auditing;
+- `MT5UnavailableError`: MT5 terminal/package unavailable;
+- `MT5DemoAccountRequiredError`: MT5 reported a non-demo account;
+- `MT5SymbolMissingError`: configured broker symbol is missing/unselectable;
+- `MT5StaleTickError`: latest tick is older than the configured threshold.
+
+Important behavior:
+
+- imports `MetaTrader5` lazily;
+- supports only XAUUSD for the real reader;
+- verifies demo account if account info is available;
+- preserves raw MT5 timestamp fields in saved rows;
+- avoids trusting future MT5/server timestamps as canonical event time;
+- does not expose `order_send` or any order-management method.
+
+## Broker scorecard package
+
+### `src/trading_app/broker_scorecard/__init__.py`
+
+Public exports for broker scorecard helpers.
+
+### `src/trading_app/broker_scorecard/collector.py`
+
+Builds one broker scorecard row from a read-only gateway.
+
+Key object:
+
+- `BrokerScorecardCollector`
+
+It reads symbol specification and latest tick through the gateway, calculates a
+spread observation, and produces a `BrokerScorecardRow`.
+
+### `src/trading_app/broker_scorecard/models.py`
+
+Small scorecard-facing model export module.
+
+### `src/trading_app/broker_scorecard/report.py`
+
+Spread summary/report helpers.
+
+Key objects/functions:
+
+- `SpreadSummary`;
+- `MT5SpreadRecord`;
+- `BrokerSpreadReport`;
+- `summarize_spreads()`;
+- `load_mt5_spread_records()`;
+- `filter_records_by_received_time()`;
+- `filter_records_by_run_id()`;
+- `has_real_broker_labels()`;
+- `summarize_mt5_spread_records()`;
+- `summarize_mt5_jsonl()`.
+
+The JSONL report helpers read saved MT5 recorder rows and summarize spreads by
+broker/server/symbol. They can filter by received-at time, filter by
+`collection_run_id`, group by run, and exclude old placeholder broker labels.
+They do not connect to MT5 and do not place trades.
+
+### `src/trading_app/services/broker_scorecard_report.py`
+
+Command-line broker comparison report for saved XAUUSD MT5 JSONL observations.
+
+Key objects/functions:
+
+- `main()`: command-line entrypoint used by
+  `python -m trading_app.services.broker_scorecard_report`;
+- `format_report_table()`: formats spread summary rows as a plain text table;
+- `format_symbol_details()`: formats latest symbol specification details;
+
+Important behavior:
+
+- reads local JSONL files only;
+- compares brokers by saved spread observations;
+- can include symbol specification details;
+- can exclude placeholder rows from early setup tests;
+- can filter by received-at time window with `--from` and `--to`;
+- can filter with `--run-id`;
+- can group with `--by-run`;
+- does not connect to MT5;
+- does not submit orders.
+
+## Data storage package
+
+### `src/trading_app/data_storage/__init__.py`
+
+Public exports for storage path helpers.
+
+### `src/trading_app/data_storage/paths.py`
+
+Defines local storage paths.
+
+Key object:
+
+- `StoragePaths`
+
+Important paths:
+
+- `raw`;
+- `normalized`;
+- `scorecards`.
+
+### `src/trading_app/data_storage/quality.py`
+
+Data-quality summaries for saved read-only MT5 observations.
+
+Key objects/functions:
+
+- `MT5DataQualityReport`: one quality summary per broker/server/symbol, or per
+  broker/server/symbol/run when grouped by run;
+- `summarize_mt5_record_quality()`: computes sample counts, estimated missing
+  samples, gap stats, duplicate timestamps, timestamp status counts, max tick
+  age, source-time offset, and spread min/max. It can also group by
+  `collection_run_id`.
+
+Important behavior:
+
+- works from already-saved JSONL records;
+- does not connect to MT5;
+- does not place trades;
+- helps decide whether a broker comparison window is clean enough to trust.
+
+### `src/trading_app/services/data_quality_report.py`
+
+Command-line data-quality report for saved XAUUSD MT5 JSONL observations.
+
+Key objects/functions:
+
+- `main()`: command-line entrypoint used by
+  `python -m trading_app.services.data_quality_report`;
+- `format_quality_table()`: formats quality summaries as a plain text table.
+
+Important behavior:
+
+- reads local JSONL files only;
+- supports `--exclude-unlabeled`;
+- supports `--from` and `--to` received-at time filters;
+- supports `--run-id`;
+- supports `--by-run`;
+- supports `--expected-interval-seconds`;
+- reports collection gaps and timestamp quality;
+- does not connect to MT5;
+- does not submit orders.
+
+## Tests
+
+### `tests/__init__.py`
+
+Marks the tests directory as a Python package.
+
+### `tests/fixtures.py`
+
+Reusable fake XAUUSD symbol specification and fake XAUUSD tick fixtures.
+
+### `tests/test_config.py`
+
+Tests safe configuration loading and validation.
+
+Coverage includes:
+
+- safe defaults;
+- environment overrides;
+- read-only real MT5 flag;
+- demo-only account type;
+- positive stale-tick threshold.
+
+### `tests/test_schemas.py`
+
+Tests shared schema validation and spread calculation.
+
+Coverage includes:
+
+- crossed-market rejection;
+- timezone-aware timestamp requirement;
+- spread points using broker point size.
+
+### `tests/test_fake_mt5_gateway.py`
+
+Tests the in-memory fake MT5 gateway.
+
+Coverage includes:
+
+- configured fake responses;
+- unknown symbol errors;
+- no order submission method.
+
+### `tests/test_real_mt5_gateway.py`
+
+Tests the real MT5 gateway using a mocked MT5 module.
+
+Coverage includes:
+
+- initialization failure;
+- non-demo account rejection;
+- missing symbol rejection;
+- stale tick rejection;
+- future source timestamp adjustment;
+- XAUUSD-only restriction;
+- no `order_send` method.
+
+These tests do not require the real MT5 terminal.
+
+### `tests/test_mt5_recorder.py`
+
+Tests the one-shot XAUUSD recorder using fake gateway responses.
+
+Coverage includes:
+
+- writing a JSONL observation;
+- saving collection run metadata;
+- collecting multiple loop samples;
+- preserving one run ID across loop rows;
+- continuing after safe loop sample failures;
+- returning a graceful Ctrl+C summary;
+- XAUUSD-only guard;
+- requiring explicit read-only MT5 enable flag when using the real gateway.
+
+### `tests/test_broker_scorecard.py`
+
+Tests broker scorecard collection and spread summary logic.
+
+Coverage includes:
+
+- building rows from fake MT5 responses;
+- demo-only scorecard guard;
+- required spread percentiles.
+
+### `tests/test_broker_scorecard_report.py`
+
+Tests JSONL broker comparison reports from fake saved rows.
+
+Coverage includes:
+
+- grouping by broker/server/symbol;
+- spread summary values;
+- summary table formatting;
+- symbol detail table formatting;
+- filtering placeholder broker labels;
+- filtering by received-at time window;
+- filtering and grouping by collection run ID.
+
+### `tests/test_data_quality_report.py`
+
+Tests data-quality summaries from fake saved MT5 JSONL rows.
+
+Coverage includes:
+
+- expected-vs-observed sample counts;
+- missing sample estimates;
+- gap detection;
+- timestamp status counts;
+- max tick age;
+- max source-time offset;
+- quality table formatting;
+- grouping quality reports by collection run ID.
+
+## Historical XAUUSD collection files
+
+### `src/trading_app/schemas.py`
+
+New historical schemas:
+
+- `HistoricalMarketTick` represents one broker tick downloaded from an MT5
+  historical range. Its `retrieved_at` field is explicitly the later download
+  time, not the original live arrival time.
+- `MarketBar` represents one validated broker OHLC bar with timeframe, UTC start
+  time, tick volume, broker spread points, and real volume.
+
+### `src/trading_app/mt5_gateway/interface.py`
+
+The read-only gateway contract now also defines:
+
+- `get_ticks_range()` for a start-inclusive, end-exclusive tick window;
+- `get_bars_range()` for a matching OHLC bar window.
+
+There are still no order, position, or account-mutation methods.
+
+### `src/trading_app/mt5_gateway/real.py`
+
+New read-only functions:
+
+- `MT5ReadOnlyGateway.get_ticks_range()` calls MT5 `copy_ticks_range` with
+  `COPY_TICKS_ALL`, applies the configured historical clock offset, and
+  converts rows into canonical-UTC `HistoricalMarketTick` objects;
+- `MT5ReadOnlyGateway.get_bars_range()` calls MT5 `copy_rates_range` for M1 bars
+  with the same offset and converts rows into canonical-UTC `MarketBar` objects;
+- `icmarkets_us_dst_history_offset()` applies ICMarkets GMT+2/GMT+3 seasonal
+  server time using the documented US daylight-saving boundaries;
+- `_validated_history_range()` requires timezone-aware ordered timestamps;
+- `_historical_tick_from_row()` and `_bar_from_row()` validate raw MT5 rows;
+- `MT5HistoryUnavailableError` reports missing/failed history safely.
+
+No order API was added.
+
+### `src/trading_app/mt5_gateway/fake.py`
+
+`FakeMT5Gateway.get_ticks_range()` and `get_bars_range()` return deterministic
+in-memory history for tests without MT5 or broker access.
+
+### `src/trading_app/data_storage/history.py`
+
+Historical storage and analysis functions:
+
+- `summarize_historical_data()` calculates tick/bar coverage, gap counts,
+  duplicate tick rows, and spread p50/p90/p99/maximum;
+- `write_historical_run()` atomically writes `ticks.jsonl`, `bars_m1.jsonl`, and
+  `manifest.json` into a unique immutable run directory and records the applied
+  historical clock offset;
+- `load_historical_manifests()` reads saved manifests for later comparison;
+- `HistoricalQualitySummary` and `HistoricalRunManifest` carry typed results.
+
+An existing run ID is never overwritten.
+
+### `src/trading_app/data_storage/bar_history.py`
+
+Large bars-only dataset storage and quality contracts:
+
+- `summarize_bar_chunk()` detects duplicate timestamps, source ordering
+  regressions, rows outside the requested range, and observed gaps without
+  pretending to know closed-market minutes;
+- `prepare_dataset_request()` creates one immutable request contract and rejects
+  reuse of a dataset ID with different dates, broker, offset, or chunk size;
+- `write_bar_chunk()` atomically stores sorted native M1 JSONL rows, symbol
+  specification, quality metadata, and a SHA-256 content hash;
+- `load_bar_chunk_result()` verifies the saved file and hash before a resumable
+  run skips it;
+- `write_summary_report()` writes immutable availability probes and refreshable
+  derived collection-progress reports;
+- `BarHistorySummary` reports coverage, counts, statuses, and a conservative
+  JSONL storage estimate.
+
+No tick or order interface is present in this module.
+
+### `src/trading_app/data_storage/derived_bars.py`
+
+Hash-verified source loading and immutable derived-bar storage:
+
+- `discover_m1_chunk_manifests()` finds ordered source chunks under one dataset;
+- `load_verified_m1_chunk()` verifies source quality, JSONL SHA-256, row count,
+  provenance fields, and typed M1 values;
+- `prepare_derivation_request()` locks the source request hash, target
+  timeframes, alignment, missing-bucket policy, and spread aggregation policy;
+- `write_derived_chunk()` atomically stores target timeframes plus hashes and
+  completeness counts;
+- `verify_existing_derived_chunk()` prevents resume from skipping stale,
+  missing, or modified outputs.
+
+### `src/trading_app/data_storage/derived_quality.py`
+
+Dataset-level derived-bar quality gate:
+
+- `audit_derived_bar_dataset()` verifies source-request provenance, all source
+  and derived hashes, source/derived chunk parity, per-file row counts, UTC
+  alignment, chronology, duplicate timestamps, and complete M1 source counts;
+- `TimeframeQuality` reports per-timeframe bar/incomplete counts, completeness
+  ratio, coverage bounds, and every structural failure counter;
+- `write_derived_quality_report()` atomically refreshes the reproducible JSON
+  audit beside the immutable derived dataset.
+
+### `src/trading_app/research/bar_resampling.py`
+
+Pure deterministic transformation logic:
+
+- `SUPPORTED_TIMEFRAMES` defines M3, M5, M10, M15, M30, M45, H1, and H4;
+- `resample_complete_m1_bars()` groups M1 rows into UTC-epoch-aligned buckets,
+  writes only buckets containing every expected minute, and reports incomplete
+  buckets/source rows;
+- `_aggregate()` uses first open, maximum high, minimum low, last close, summed
+  volume, and maximum source spread points;
+- `DerivedMarketBar` records exact source/expected M1 counts.
+
+D1 is deliberately excluded until broker session and holiday completeness is
+defined.
+
+### `src/trading_app/research/native_bar_comparison.py`
+
+Read-only native timeframe verification logic:
+
+- `NATIVE_TIMEFRAME_MINUTES` lists MT5-native comparison timeframes;
+- `compare_native_bars_to_m1()` groups canonical M1 rows inside each native
+  bar interval and compares open, high, low, and close exactly;
+- `NativeBarMatch` records each bar's real contributing M1 count and individual
+  OHLC checks;
+- `NativeTimeframeComparison` reports observed UTC opening boundaries and an
+  `OK`, `REVIEW`, or `BLOCKED` state.
+
+The comparison does not assume that a metals D1 bar has 1,440 tradable M1
+minutes. Daily rollover closures and holidays are measured first and become
+inputs to the later session calendar.
+
+### `src/trading_app/research/session_resampling.py`
+
+- `resample_icmarkets_session_bars()` groups M1 rows on broker-local H4/D1
+  boundaries with the seasonal GMT+2/GMT+3 offset;
+- `_expected_active_interval()` excludes the measured broker-local
+  00:00-01:00 rollover closure from expected trading minutes;
+- `SessionDerivedBar` records expected, observed, and missing active minutes;
+- bars exceeding the declared tolerance or lacking session-edge coverage are
+  rejected, not filled;
+- `_aggregate()` calculates OHLC/volume only from observed M1 rows.
+
+### `src/trading_app/data_storage/session_bars.py`
+
+`write_session_bar_dataset()` atomically stores H4/D1 JSONL files, SHA-256
+hashes, source/audit provenance, quality counts, and the declared tolerance.
+Existing derivation IDs cannot be overwritten.
+
+### `src/trading_app/research/path_labels.py`
+
+Leakage-safe future-path label calculations:
+
+- `M1BarSeries.from_bars()` converts verified M1 prices to compact exact
+  integer-tick arrays for a multi-year build;
+- `generate_horizon_path_labels()` emits one checkpoint label for 2, 5, 10,
+  15, 30, 60, 240, or 1,440 minutes;
+- `_long_label()` uses estimated ask entry and bid exit; `_short_label()` uses
+  bid entry and estimated ask exit;
+- labels include after-spread/slippage/commission return, MFE, MAE, timing, and
+  `GOOD_LONG`, `GOOD_SHORT`, or `NO_EDGE`;
+- `_gap_kind()` permits the measured daily rollover while weekend, unexpected
+  gap, closure-time endpoint, and right-edge paths are censored;
+- future extrema use monotonic queues, so the full build is linear per horizon.
+
+These are bar-level screening labels. They cannot determine tick order inside
+one M1 candle and are explicitly marked for later tick confirmation.
+
+### `src/trading_app/data_storage/path_labels.py`
+
+`write_path_label_dataset()` writes deterministic gzip JSONL files per horizon,
+SHA-256 hashes, censor/action counts, cost assumptions, limitations, and source
+manifest provenance. Dataset IDs are immutable.
+
+### `src/trading_app/services/mt5_history_recorder.py`
+
+Command-line historical collector:
+
+- `collect_historical_xauusd()` initializes the read-only gateway, requests the
+  exact tick and M1 windows, computes quality, writes the immutable run, and
+  closes the owned gateway;
+- `_validated_window()` enforces UTC-safe minute boundaries and a 24-hour limit;
+- `main()` provides `--from`, `--to`, and required `--run-id` options.
+
+### `src/trading_app/services/mt5_history_report.py`
+
+- `main()` recursively loads saved historical manifests;
+- `format_history_table()` prints comparable broker coverage and spread metrics.
+
+### `tests/test_mt5_history_recorder.py`
+
+Tests fake historical tick/bar collection, exact persisted files, immutable run
+IDs, and the 24-hour safety limit.
+
+### `tests/test_mt5_history_report.py`
+
+Tests loading and formatting historical manifest comparisons.
+
+### `tests/fixtures.py`
+
+Adds deterministic `xauusd_historical_tick()` and `xauusd_m1_bar()` fixtures.
+
+## Offline event-driven simulator files
+
+### `src/trading_app/simulator/__init__.py`
+
+Public imports for the offline simulator. This package has no MT5 gateway or
+broker dependency.
+
+### `src/trading_app/simulator/models.py`
+
+Typed simulator inputs and outputs:
+
+- `TradePlan`: hypothetical side, signal time, volume, stop/target distances,
+  and latency; it carries no execution authority;
+- `SimulationCosts`: slippage, commission, and maximum trusted quote gap;
+- `SimulationResult`: auditable fill, exit, P&L, MFE/MAE, latency, and status;
+- `TradeSide`, `SimulationStatus`, and `ExitReason`: explicit state enums.
+
+### `src/trading_app/simulator/loader.py`
+
+- `load_replay_dataset()` loads one immutable normalized history manifest and
+  its `ticks.jsonl` file;
+- rejects legacy history without UTC-normalization metadata;
+- verifies run ID, broker symbol, XAUUSD scope, tick ordering, and broker symbol
+  specification;
+- `ReplayDataset` keeps source-run provenance attached to every simulation.
+
+### `src/trading_app/simulator/engine.py`
+
+`simulate_trade()` replays one plan through historical quotes in timestamp order:
+
+- long entry uses ask; short entry uses bid;
+- long exit/stop/target uses bid; short uses ask;
+- latency delays entry until the first eligible quote;
+- adverse slippage is applied and rounded to broker tick size;
+- volume, tick size, symbol trade state, and stop level are validated;
+- gross P&L uses broker tick size and tick value;
+- commission is deducted explicitly;
+- gap-through-stop uses the quote actually available after the gap;
+- paths crossing an excessive data gap are censored without fabricated P&L;
+- open positions at the final quote close with `END_OF_DATA`.
+
+The engine does not connect to MT5 and contains no order-submission function.
+
+### `src/trading_app/services/simulator_replay.py`
+
+Offline command-line orchestration:
+
+- parses one explicit hypothetical plan and cost assumptions;
+- loads normalized history;
+- calls `simulate_trade()`;
+- writes an immutable JSON result under `data/simulations/xauusd/`;
+- refuses to overwrite an existing simulation ID.
+
+### `tests/test_simulator_engine.py`
+
+Hand-calculated accounting tests for long/short executable-side fills, target,
+gap-through-stop, latency, commission, volume-step rejection, and data-gap
+censoring.
+
+### `tests/test_simulator_loader.py`
+
+Tests normalized history loading and rejection of legacy unnormalized runs.
+
+### `tests/test_simulator_replay.py`
+
+Tests the offline CLI result artifact and immutable simulation IDs.
+
+## Offline batch simulation files
+
+### `src/trading_app/simulator/plans.py`
+
+`load_trade_plans()` loads explicit hypothetical plans from JSONL, validates
+their typed fields and unique IDs, attaches the selected source run, and orders
+them chronologically.
+
+### `src/trading_app/simulator/batch.py`
+
+- `simulate_batch()` independently replays every plan under each declared cost
+  multiplier;
+- `summarize_batch_results()` calculates completed/censored/no-fill counts,
+  wins/losses, exit counts, total net P&L, expectancy, profit factor, sequential
+  result-curve drawdown, and average MFE/MAE;
+- `BatchSimulationReport` preserves all per-plan results for audit;
+- cost stress multiplies slippage and commission while preserving the actual
+  historical bid/ask spread.
+
+This is not yet a capital-aware portfolio simulator and does not resolve
+overlapping positions.
+
+### `src/trading_app/services/simulator_batch.py`
+
+Offline batch command-line service:
+
+- loads one normalized MT5 history run and a JSONL plan file;
+- runs default `1x`, `1.5x`, and `2x` cost scenarios;
+- prints a compact metrics table;
+- writes an immutable full JSON report under
+  `data/simulations/xauusd/batches/`;
+- never connects to MT5 and never sends orders.
+
+### `examples/xauusd_batch_plans.jsonl`
+
+Five arbitrary alternating-side plans for exercising accounting and reporting
+against the selected ICMarkets normalized history. They are smoke-test inputs,
+not a strategy and not evidence of profitability.
+
+### `tests/test_simulator_batch.py`
+
+Hand-calculated aggregate metric and cost-stress tests.
+
+### `tests/test_simulator_plans.py`
+
+Tests JSONL plan loading, chronological ordering, and duplicate-ID rejection.
+
+### `tests/test_simulator_batch_cli.py`
+
+Tests immutable batch report output and `1x`/`1.5x`/`2x` scenarios.
+
+## Deterministic baseline research files
+
+### `src/trading_app/simulator/loader.py`
+
+`ReplayDataset` now includes normalized M1 bars. `_load_bars()` verifies the
+manifest run ID, broker symbol, chronological ordering, and typed OHLC fields.
+
+### `src/trading_app/simulator/baselines.py`
+
+- `BaselineName` defines `NO_TRADE`, `TREND`, `MEAN_REVERSION`, and `BREAKOUT`;
+- `BaselineConfig` stores fixed lookback, cadence, volume, stop/target, and
+  latency assumptions;
+- `generate_baseline_plans()` creates timestamped plans from completed M1 bars;
+- `_is_contiguous()` rejects feature windows that cross a missing minute;
+- signals are timestamped at bar completion, preventing use of unfinished or
+  future bar values.
+
+### `src/trading_app/simulator/batch.py`
+
+`summarize_batch_results()` now supports an empty result set so `NO_TRADE` is a
+real zero-plan, zero-return reference instead of a fabricated transaction.
+
+### `src/trading_app/services/baseline_research.py`
+
+Offline baseline research command:
+
+- loads normalized ticks and M1 bars;
+- generates all four deterministic baselines;
+- evaluates each through the event-driven simulator;
+- repeats evaluation at `1x`, `1.5x`, and `2x` costs;
+- prints baseline comparison metrics;
+- writes an immutable full report under `data/simulations/xauusd/baselines/`;
+- never connects to MT5 and never sends orders.
+
+### `tests/test_simulator_baselines.py`
+
+Tests after-close signal timing, trend direction, opposite breakout/mean-
+reversion behavior, no-trade behavior, and rejection of missing-bar windows.
+
+### `tests/test_baseline_research.py`
+
+Tests the complete offline CLI report, all baseline names, JSON serialization,
+and immutable research IDs.
+
+## Multi-day historical backfill files
+
+### `src/trading_app/services/mt5_history_backfill.py`
+
+- `run_history_backfill()` downloads one fixed UTC session for every date in an
+  inclusive range using the existing read-only historical collector;
+- each date is stored as a separate immutable run with a deterministic ID;
+- one real gateway connection is reused safely across the requested dates;
+- weekends are skipped by default;
+- existing runs are reported and never overwritten;
+- a failed/holiday/missing date is reported without preventing later dates;
+- `BackfillWindowResult` records per-date status, path, and safe error;
+- `BackfillSummary` reports written, existing, weekend, and failed counts;
+- requests are limited to 31 calendar days and same-day UTC sessions.
+
+This service only calls historical market-data methods. It has no order or
+position-management capability.
+
+### `src/trading_app/services/mt5_bar_history.py`
+
+Current bulk bars-only command:
+
+- `probe_m1_bar_history()` requests native M1 history in calendar chunks and
+  saves an immutable availability/quality report without saving market bars;
+- `collect_m1_bar_history()` writes resumable immutable M1 chunks and never
+  requests ticks;
+- `_validate_request()` enforces demo/XAUUSD scope, broker labels, completed UTC
+  dates, safe IDs, a six-year maximum request, and bounded chunk sizes;
+- `main()` exposes `probe` and `collect` subcommands and prints progress for each
+  chunk.
+
+The module cannot derive larger timeframes, create ML features, train models, or
+place orders yet.
+
+### `src/trading_app/services/mt5_native_bar_audit.py`
+
+- `run_native_bar_audit()` verifies that the active `.env` broker identity
+  matches the saved M1 dataset, loads hash-verified M1 chunks, reads native H4
+  and D1 bars from MT5, and writes an immutable comparison report;
+- `_load_m1_range()` obtains comparison rows only through the existing
+  hash-verifying source loader;
+- `_format_table()` prints native counts, exact OHLC matches, observed source
+  counts, UTC starts, and state;
+- the report explicitly records that order execution and ML training are off.
+
+This service reads historical bars only. It has no order, position, model, or
+prediction functions.
+
+### `src/trading_app/services/session_bar_derivation.py`
+
+- `derive_session_bars()` requires a hash-verified M1 source and matching
+  successful native H4/D1 audit;
+- `_iter_verified_m1()` streams source chunks through the hash verifier;
+- `_load_valid_audit()` rejects source/broker mismatches, unsafe flags, or a
+  non-OK native comparison;
+- `main()` writes one immutable dataset and prints accepted/rejected counts.
+
+This is an offline transformation with no MT5 connection or order functions.
+
+### `src/trading_app/services/path_label_dataset.py`
+
+- `build_path_label_dataset()` validates ICMarkets/XAUUSD provenance and stable
+  point, tick-size, and tick-value specifications;
+- loads all M1 chunks through the existing hash verifier;
+- constructs eight compressed horizon files with declared spread, slippage,
+  and commission treatment;
+- records that order execution and ML training are disabled;
+- `_format_results()` reports complete and censored counts by horizon.
+
+It creates supervised targets but does not create features, folds, models, or
+trading decisions.
+
+### `src/trading_app/research/features.py`
+
+Past-only M1 feature generation for completed XAUUSD checkpoints.
+
+Key objects/functions:
+
+- `M1FeatureSeries.from_bars()` converts hash-verified M1 bars into compact
+  arrays after validating one symbol, M1 timeframe, increasing timestamps, and
+  price/tick-size alignment;
+- `feature_names()` returns the stable ordered feature list for the selected
+  rolling windows;
+- `generate_m1_feature_rows()` yields one row per completed M1 bar using only
+  that completed bar and older bars.
+
+Current feature families include candle shape, rolling returns, rolling average
+distance, range position, distance from rolling high/low, rolling range,
+realized absolute return, spread/activity averages, and UTC/ICMarkets local
+session fields.
+
+Rows are marked `DEGRADED` when a rolling window lacks enough contiguous past
+M1 history. Missing values are stored as `null`; prices are not invented.
+
+### `src/trading_app/data_storage/features.py`
+
+Immutable compressed storage for feature datasets.
+
+Key function:
+
+- `write_feature_dataset()` writes `request.json`, `features.jsonl.gz`, and
+  `manifest.json` atomically, records row counts, quality counts, missing
+  feature reasons, feature names, and SHA-256 hashes.
+
+Existing feature dataset IDs are never overwritten.
+
+### `src/trading_app/services/feature_dataset.py`
+
+Offline command-line feature builder.
+
+Key objects/functions:
+
+- `build_m1_feature_dataset()` validates active ICMarkets/XAUUSD demo settings,
+  validates source dataset provenance, loads all M1 chunks through the existing
+  hash verifier, builds point-in-time feature rows, and writes one immutable
+  feature dataset under `data/features/xauusd/m1_checkpoint_features/`;
+- `main()` exposes the command used as
+  `python -m trading_app.services.feature_dataset`.
+
+This service does not connect to MT5, train models, generate forecasts, or place
+orders.
+
+### `src/trading_app/research/barrier_labels.py`
+
+Past-defined first-barrier labels for XAUUSD M1 checkpoints.
+
+Key objects/functions:
+
+- `BarrierCandidate` defines one stop/target geometry from past M1 range;
+- `DEFAULT_BARRIER_CANDIDATES` currently includes a 15-minute and a 60-minute
+  volatility-based candidate;
+- `generate_barrier_label_rows()` yields long/short stop-first, target-first,
+  timeout, ambiguous, or invalid outcomes for each completed checkpoint and
+  candidate.
+
+Important behavior:
+
+- geometry is calculated from past completed M1 bars only;
+- entry is the next contiguous M1 open using executable-side approximation;
+- a bar touching both stop and target is marked `AMBIGUOUS_SAME_BAR`;
+- missing history and future gaps are censored rather than filled.
+
+### `src/trading_app/data_storage/barrier_labels.py`
+
+Immutable compressed storage for first-barrier label datasets.
+
+Key function:
+
+- `write_barrier_label_dataset()` writes `request.json`,
+  `barrier_labels.jsonl.gz`, and `manifest.json` atomically, with row counts,
+  censor counts, outcome counts, best-action counts, and SHA-256 hashes.
+
+Existing barrier-label dataset IDs are never overwritten.
+
+### `src/trading_app/services/barrier_label_dataset.py`
+
+Offline command-line barrier-label builder.
+
+Key objects/functions:
+
+- `build_barrier_label_dataset()` validates active ICMarkets/XAUUSD demo
+  settings, validates source dataset provenance, loads M1 chunks through the
+  existing hash verifier, applies the default barrier candidates, and writes one
+  immutable compressed barrier-label dataset;
+- `main()` exposes the command used as
+  `python -m trading_app.services.barrier_label_dataset`.
+
+This service does not connect to MT5, train models, generate predictions, or
+place orders.
+
+### `src/trading_app/research/dataset_folds.py`
+
+Leakage-controlled chronological split rules:
+
+- `ChronologicalSplitConfig` declares the 60% training, 15% validation, 15%
+  test, and 10% final holdout fractions;
+- `calculate_chronological_boundaries()` calculates stable elapsed-time split
+  boundaries from the first and last feature checkpoints;
+- `assign_purged_split()` assigns a checkpoint or purges it when its declared
+  maximum future-label horizon reaches the next split.
+
+### `src/trading_app/data_storage/model_dataset.py`
+
+`write_model_dataset()` atomically writes immutable gzip JSONL files for
+training, validation, test, and holdout, plus `request.json` and
+`manifest.json`. The manifest records file hashes, time ranges, candidate and
+target counts, and quality-filter counts.
+
+### `src/trading_app/services/model_dataset.py`
+
+Offline model-dataset preparation:
+
+- `build_model_dataset()` verifies feature/label hashes and common M1
+  provenance, calculates chronological boundaries, joins by checkpoint,
+  applies quality filters and boundary purging, then writes four splits;
+- `_joined_rows()` performs the streaming join without loading the complete
+  two-year compressed datasets into memory;
+- `_load_artifact()` verifies each input data-file SHA-256 hash;
+- `_validate_provenance()` refuses to combine different source histories;
+- `main()` exposes `python -m trading_app.services.model_dataset`.
+
+This service prepares model input but does not fit, select, calibrate, or run a
+model and cannot place orders.
+
+### `src/trading_app/research/logistic_baseline.py`
+
+Auditable NumPy implementation of the first trained three-action baseline:
+
+- `fit_standardizer()` calculates feature mean and standard deviation from
+  TRAIN only;
+- `train_logistic_model()` fits L2-regularized multinomial logistic regression
+  with deterministic Adam passes over compressed TRAIN rows;
+- `LogisticModel.predict_proba()` returns GOOD_LONG, GOOD_SHORT, and NO_EDGE
+  probabilities;
+- `evaluate_model()` calculates confusion, accuracy, macro-F1, log loss,
+  multiclass Brier score, action coverage, and after-cost label-utility
+  screening metrics;
+- `evaluate_constant_action()` supplies NO_TRADE and train-majority references.
+
+All training/evaluation readers require both long and short `net_price_ticks`.
+Rows with one ambiguous/unknown side are excluded consistently and counted, so
+the evaluator can score every action the classifier might predict.
+
+Candidate geometry is included as a one-hot input. Label utility and its
+sequential drawdown are explicitly marked as overlapping-label screening—not
+portfolio P&L or an execution backtest.
+
+### `src/trading_app/data_storage/model_artifacts.py`
+
+`write_logistic_artifact()` atomically writes an immutable `model.npz`,
+`request.json`, `report.json`, and hash manifest. The artifact records that
+orders are disabled and the holdout file was not opened.
+
+### `src/trading_app/services/logistic_baseline_research.py`
+
+Offline first-model workflow:
+
+- `run_logistic_baseline_research()` verifies only TRAIN/VALIDATION/TEST hashes,
+  fits preprocessing and models on TRAIN, selects L2/abstention threshold on
+  VALIDATION, evaluates the frozen selection once on TEST, and never opens
+  HOLDOUT;
+- `_selection_key()` chooses validation label utility first, then macro-F1 and
+  lower log loss;
+- `_verified_split()` rejects changed or missing input files;
+- `main()` exposes
+  `python -m trading_app.services.logistic_baseline_research`.
+
+This is genuine ML training, but only an offline bar-label screening baseline.
+It cannot place orders, generate an approved strategy, or establish portfolio
+profitability.
+
+### `src/trading_app/research/geometry_continuation.py`
+
+Pure measurement logic for the fixed-barrier geometry and continuation audit:
+
+- `training_volatility_thresholds()` defines LOW/MEDIUM/HIGH regimes from
+  TRAIN-only 60-minute average range values;
+- `build_geometry_continuation_report()` measures stop/target/cost ratios,
+  stop-vs-M1-noise ratios, first-barrier outcomes, event timing, continuation
+  beyond fixed targets, conservative pre-target adverse movement, and path
+  behavior by candidate/horizon/session/volatility;
+- compact `NumericSummary`, `PathAggregate`, and `ContinuationAggregate`
+  objects avoid loading the full multi-year dataset into Python object lists.
+
+Continuation is counted only when the path label's MFE timestamp is later than
+the target event. Results are M1-bar diagnostics, not execution P&L.
+
+### `src/trading_app/data_storage/diagnostic_reports.py`
+
+`write_diagnostic_report()` atomically writes immutable `request.json`,
+`report.json`, and `manifest.json` with SHA-256 hashes and explicit no-order,
+no-training, and no-HOLDOUT flags.
+
+### `src/trading_app/services/geometry_continuation_audit.py`
+
+Offline audit orchestration:
+
+- `run_geometry_continuation_audit()` verifies model/path/barrier provenance,
+  opens only TRAIN/VALIDATION/TEST, verifies 60/240/1,440-minute path files,
+  excludes horizons reaching HOLDOUT, and writes the immutable report;
+- `_joined_development_paths()` performs a chronological streaming many-
+  candidate-to-one-path join without opening `holdout.jsonl.gz`;
+- `main()` exposes
+  `python -m trading_app.services.geometry_continuation_audit`.
+
+This service does not connect to MT5, train a model, or place trades.
+
+### `src/trading_app/research/position_lifecycle_protocol.py`
+
+Pure construction and validation of the dynamic-position research rules:
+
+- `PositionLifecycleProtocolConfig` validates entry/decision cadence, maximum
+  hold, fixed utility horizons, and wider volatility-scaled stop candidates;
+- `build_position_lifecycle_protocol()` verifies the geometry audit bundle and
+  its model/path/barrier manifests, imports executable cost assumptions, and
+  defines neutral entries, repeated state, HOLD/CLOSE/INDIFFERENT/CENSORED
+  labels, censoring, split purging, and no-HOLDOUT safety;
+- `validate_position_lifecycle_protocol()` rejects edited hashes, unsafe splits,
+  enabled execution/training, or hindsight-best exit labels;
+- `protocol_sha256()` provides deterministic payload identity.
+
+The protocol specifies future dataset behavior. It does not generate examples,
+train a model, connect to MT5, or place orders.
+
+### `src/trading_app/data_storage/lifecycle_protocols.py`
+
+- `write_position_lifecycle_protocol()` atomically writes one immutable
+  `protocol.json` and hashed `manifest.json` bundle and refuses overwrite;
+- `load_position_lifecycle_protocol()` verifies both the saved file hash and
+  the protocol's internal payload hash before returning it.
+
+### `src/trading_app/services/lock_position_lifecycle_protocol.py`
+
+`main()` exposes
+`python -m trading_app.services.lock_position_lifecycle_protocol`. It binds the
+default 60-minute entry cohort, five-minute decisions, 240-minute maximum hold,
+5/15/60-minute utility labels, and 1.5x/2.0x past-range stop candidates to the
+verified real audit. It writes no model and opens no HOLDOUT split.
+
+### `tests/test_position_lifecycle_protocol.py`
+
+Tests source/report tamper detection, cost-derived indifference margin, safe
+defaults, HOLDOUT isolation, immutable writes, protocol tamper detection,
+cadence validation, and duplicate CLI failure.
+
+### `src/trading_app/research/position_lifecycle.py`
+
+Pure repeated-position row generation from the locked protocol:
+
+- `FeatureCheckpoint` stores only quality and stop-geometry metadata while rows
+  reference the full immutable feature source by timestamp;
+- `LifecycleBuildStats` accumulates entries, terminations, labels, and censoring;
+- `generate_position_lifecycle_rows()` creates hourly long/short cohorts for the
+  two locked stops and emits surviving state every five minutes;
+- `_scan_position_path()` uses long bid exits and short ask approximations,
+  recorded spread, slippage, commission, fixed protective stops, gap censoring,
+  and observed-to-date MFE/MAE;
+- `_lifecycle_label()` compares close-now with a fixed future close or earlier
+  stop for 5/15/60 minutes and prevents max-hold/split crossing.
+
+No hindsight-best exit, model fitting, MT5 connection, or order method exists.
+
+### `src/trading_app/data_storage/position_lifecycle.py`
+
+`write_position_lifecycle_dataset()` atomically writes compressed
+TRAIN/VALIDATION/TEST files, SHA-256 hashes, `request.json`, `manifest.json`, and
+`quality_report.json`. It refuses overwrite and never creates HOLDOUT output.
+
+### `src/trading_app/services/position_lifecycle_dataset.py`
+
+- `build_position_lifecycle_dataset()` verifies the locked protocol, geometry
+  audit, model/path/barrier/feature manifests, raw M1 request, and every source
+  chunk manifest before generating rows;
+- `_load_feature_checkpoints()` opens only development timestamps and retains a
+  compact five-minute reference index;
+- `_development_bars()` excludes bars at/after the declared HOLDOUT boundary;
+- `main()` exposes `python -m trading_app.services.position_lifecycle_dataset`.
+
+### `tests/test_position_lifecycle_dataset.py`
+
+Tests rising-path HOLD labels, short executable-side stop/CLOSE labels,
+chronological split censoring, prevention of cross-split position states,
+immutable compressed files, quality counts, and safety flags.
+
+### `src/trading_app/research/lifecycle_logistic.py`
+
+Pure binary lifecycle model machinery:
+
+- `LifecycleMatrix` carries numeric state values, horizon labels, after-cost
+  HOLD-minus-CLOSE utility, and side/stop/month groups;
+- `fit_binary_standardizer()` fits mean/scale on clear TRAIN labels only;
+- `train_binary_lifecycle_model()` uses deterministic chronological mini-batch
+  Adam with L2 regularization;
+- `evaluate_lifecycle_model()` applies symmetric HOLD/CLOSE confidence with an
+  ABSTAIN region and reports calibration, macro-F1, coverage, incremental
+  utility, and side/stop/month stability;
+- `lifecycle_references()` reports ALWAYS_CLOSE, ALWAYS_HOLD, and a diagnostic
+  hindsight upper bound that is explicitly forbidden as a training target.
+
+### `src/trading_app/data_storage/lifecycle_model_artifacts.py`
+
+`write_lifecycle_logistic_artifact()` atomically stores three horizon models,
+TRAIN-only preprocessing, thresholds, report/request JSON, NPZ weights, and
+SHA-256 hashes. It refuses overwrite and records no-HOLDOUT/no-order flags.
+
+### `src/trading_app/services/lifecycle_logistic_research.py`
+
+- `_load_feature_index()` verifies and loads only pre-HOLDOUT OK feature rows;
+- `_load_lifecycle_matrix()` joins immutable entry/current feature snapshots
+  with normalized observed position state and 5/15/60-minute labels;
+- `run_lifecycle_logistic_research()` trains on TRAIN, selects L2/confidence on
+  VALIDATION, evaluates the frozen winner once on TEST, reports feature drift,
+  and never opens HOLDOUT;
+- `main()` exposes `python -m trading_app.services.lifecycle_logistic_research`.
+
+The real models are rejected because TEST incremental utility is negative at
+all horizons. They cannot place trades or advance to policy replay.
+
+### `tests/test_lifecycle_logistic_research.py`
+
+Builds a synthetic hash-bound lifecycle/feature source, trains all three
+horizons, verifies immutable model output and subgroup metrics, and places an
+invalid HOLDOUT file beside the development splits to prove it is never opened.
+
+## Point-in-time external macro context
+
+### `src/trading_app/macro_data/schemas.py`
+
+Defines `MacroSeriesDefinition`, `MacroObservation`, and `AvailabilityBasis`.
+`APPROVED_FRED_SERIES` allowlists only `DTWEXBGS`, `DGS2`, `DGS10`, and
+`DFII10` and records their official source/release/frequency/units metadata.
+
+### `src/trading_app/macro_data/interface.py`
+
+`MacroDataGateway` is the read-only provider boundary. It contains only
+`fetch_series()` and has no order, broker, or mutation operation.
+
+### `src/trading_app/macro_data/fred.py`
+
+- `FredCsvGateway.fetch_series()` downloads official FRED graph CSV for an
+  allowlisted series;
+- `_parse_csv()` skips declared missing values, rejects malformed chronology,
+  and assigns `available_at=retrieved_at` because latest-vintage CSV does not
+  prove the original publication timestamp;
+- `_download()` uses the Python standard library, so no paid dependency or API
+  key is required.
+
+### `src/trading_app/macro_data/fake.py`
+
+`FakeMacroGateway` supplies deterministic values for tests without internet.
+
+### `src/trading_app/macro_data/asof.py`
+
+`resolve_as_of()` enforces both economic observation date and actual
+availability timestamp. A historical value downloaded today cannot appear in
+yesterday's feature row.
+
+### `src/trading_app/data_storage/macro_snapshots.py`
+
+- `write_macro_snapshot()` atomically writes request, JSONL observations,
+  quality report, manifest, and SHA-256 records and refuses ID reuse;
+- `load_macro_snapshot()` verifies every hash and row count before returning
+  observations.
+
+### `src/trading_app/services/fred_macro_collect.py`
+
+- `collect_fred_macro_snapshot()` fetches all requested approved series at one
+  UTC retrieval instant and persists source metadata/safety flags;
+- `main()` exposes `python -m trading_app.services.fred_macro_collect`.
+
+### `src/trading_app/services/macro_asof_audit.py`
+
+- `run_macro_asof_audit()` hash-verifies macro and lifecycle inputs, reads only
+  TRAIN/VALIDATION/TEST, and writes an immutable availability report;
+- `_audit_checkpoints()` compares strict `available_at` coverage with an unsafe
+  date-only counterfactual so leakage is visible rather than hidden;
+- `_strict_coverage_mask()` processes retrieval/publication events
+  chronologically;
+- `main()` exposes `python -m trading_app.services.macro_asof_audit`.
+
+### `tests/test_macro_data.py`
+
+Tests FRED CSV parsing, allowlisting, missing values, retrieval-time
+availability, immutable snapshots, hashes, and no historical backdating.
+
+### `tests/test_macro_asof_audit.py`
+
+Proves that a January 1 value retrieved January 3 is blocked from a January 2
+checkpoint even though an unsafe observation-date-only join would expose it.
+It also verifies no HOLDOUT access, no training, and immutable audit IDs.
+
+### `src/trading_app/macro_data/fred_api.py`
+
+- `FredVintageGateway.fetch_series()` requests official API v1 observations by
+  real-time period (`output_type=1`), paginates to the declared count, and
+  rejects unfinished real-time dates;
+- `_parse_vintage_rows()` converts each initial/revised version into a typed
+  observation available at next-day UTC and assigns a stable revision ID;
+- `_get_json()` uses the standard library and turns HTTP/network/JSON failures
+  into sanitized `FredApiError` messages that contain no key or keyed URL.
+
+### `src/trading_app/services/fred_vintage_collect.py`
+
+- `collect_fred_vintage_snapshot()` gathers the four approved series and writes
+  an immutable request that records API use but never the credential;
+- `main()` loads the key from local `.env`, requires an explicit completed
+  real-time end date, and exposes
+  `python -m trading_app.services.fred_vintage_collect`.
+
+### `tests/test_fred_vintage_data.py`
+
+Tests pagination, next-day publication safety, invisibility of revisions before
+availability, error redaction, immutable storage, revision counts, and explicit
+no-HOLDOUT/no-training flags. All provider responses are mocked.
+
+## Macro checkpoint feature dataset
+
+### `src/trading_app/research/macro_features.py`
+
+- `MACRO_FEATURE_NAMES` fixes the 18-feature schema;
+- `_SeriesState.advance()` applies new/revised values only after their proven
+  conservative availability time;
+- `_SeriesState.latest_history()` returns the most recent six released
+  observations known at a checkpoint;
+- `generate_macro_feature_rows()` calculates each series level, one/five
+  release changes, information age, Treasury slope, and nominal-real spread,
+  while recording exact source revision provenance.
+
+### `src/trading_app/data_storage/macro_features.py`
+
+`write_macro_feature_dataset()` atomically writes immutable compressed
+TRAIN/VALIDATION/TEST files, quality/age statistics, source hashes, and explicit
+no-HOLDOUT/no-training/no-order flags.
+
+### `src/trading_app/services/macro_feature_dataset.py`
+
+- `build_macro_feature_dataset()` verifies the snapshot, lifecycle splits, and
+  audit hashes and requires 100% strict coverage before generating features;
+- `_load_unique_checkpoints()` deduplicates repeated lifecycle states to one
+  macro row per timestamp and verifies each split hash;
+- `main()` exposes `python -m trading_app.services.macro_feature_dataset`.
+
+### `tests/test_macro_feature_dataset.py`
+
+Tests that a revised dollar value is invisible before its availability time,
+verifies hand-calculated changes and curve spreads, and exercises the complete
+immutable hash-bound service without HOLDOUT or model training.
+
+## Paired macro lifecycle logistic experiment
+
+### `src/trading_app/services/lifecycle_logistic_research.py`
+
+The original price-only service remains backward compatible and now supports a
+strict optional paired context:
+
+- `_load_macro_feature_index()` verifies the immutable macro feature schema,
+  request/split hashes, chronology, counts, finite values, and safety flags;
+- `_load_lifecycle_matrix()` appends the current checkpoint's 18 macro values
+  only when the optional index is supplied;
+- `_paired_comparison()` verifies that the price-only artifact used the same
+  lifecycle manifest and exact training/search configuration, then calculates
+  validation and TEST utility deltas;
+- `run_lifecycle_logistic_research()` records `PRICE_ONLY` or
+  `PRICE_PLUS_POINT_IN_TIME_FRED_MACRO` and keeps HOLDOUT sealed.
+
+### `src/trading_app/services/lifecycle_macro_logistic_research.py`
+
+Command-line wrapper for the mandatory paired experiment. It requires the
+lifecycle dataset, macro feature dataset, immutable price-only artifact, and a
+new research ID; prints horizon TEST deltas and explicitly records that no
+automatic promotion is allowed.
+
+### `tests/test_lifecycle_logistic_research.py`
+
+Now also creates a synthetic point-in-time macro feature source, compares it
+with a price-only artifact, verifies exactly 18 added features, and rejects any
+attempt to change the paired hyperparameter grid.
+
+## Broker-neutral ICMarkets/Exness research profiles
+
+### `src/trading_app/research/broker_profiles.py`
+
+- `BrokerResearchProfile` binds broker/symbol identity, history normalization,
+  broker-local offset, scheduled-gap classifier, and documented rollover policy;
+- `research_profile_for()` fails closed unless settings exactly match reviewed
+  ICMarkets XAUUSD or Exness XAUUSDm assumptions;
+- `icmarkets_gap_classifier()` preserves the existing seasonal broker-midnight
+  behavior;
+- `exness_gap_classifier()` recognizes measured summer/winter daily maintenance,
+  weekend closures, and unexpected gaps separately;
+- `utc_history_offset()` supplies the measured Exness zero offset.
+
+### `src/trading_app/research/features.py`
+
+`generate_m1_feature_rows()` now accepts a broker-local offset resolver while
+retaining the established default for existing ICMarkets callers.
+
+### `src/trading_app/research/path_labels.py`
+
+`M1BarSeries.from_bars()` accepts a reviewed gap classifier. Censoring now uses
+the recorded scheduled-gap prefix rather than hardcoded ICMarkets local-hour
+fallbacks, making the invariant broker-neutral.
+
+### Feature and label services
+
+`feature_dataset.py`, `path_label_dataset.py`, and `barrier_label_dataset.py`
+now select and persist an explicit broker profile, validate the source's actual
+offset mode/hours, and pass broker-specific time/gap behavior to pure research
+code. Cost-aware Exness commands remain operator-blocked pending commission.
+
+### `tests/test_broker_research_profiles.py`
+
+Tests exact Exness profile acceptance, wrong-offset rejection, summer/winter
+daily breaks, weekend classification, unexpected data gaps, and support across
+all three downstream service guards.
+
+### `src/trading_app/services/bar_history_resample.py`
+
+Offline command that processes the saved M1 dataset chunk by chunk:
+
+- `derive_bar_history()` verifies source chunks, rejects non-contiguous source
+  requests, derives selected timeframes, writes immutable artifacts, and resumes
+  safely;
+- `main()` accepts the source dataset root, immutable derivation ID, and
+  comma-separated target timeframes.
+
+It never connects to MT5 and cannot train or trade.
+
+### `src/trading_app/services/bar_history_quality_report.py`
+
+Offline CLI that runs the complete derived dataset quality gate, prints a
+per-timeframe table, writes `quality_report.json`, and exits nonzero when the
+dataset is blocked.
+
+### `tests/test_mt5_history_backfill.py`
+
+Tests multi-date writes, deterministic unique run IDs, repeated-run skipping,
+weekend skipping without a broker request, and continuation after one missing
+history window—all with fake MT5 data.
+
+### `tests/test_mt5_bar_history.py`
+
+Uses fake MT5 bars to test five-year-style availability probing, unavailable
+chunks, bars-only collection, immutable resume, changed-request rejection,
+duplicate/out-of-order blocking, current/future-date rejection, storage
+estimates, and saved-file hash tamper detection. It requires no real terminal.
+
+### `tests/test_bar_resampling.py`
+
+Tests hand-calculated UTC M5 OHLC/volume/spread aggregation, missing-M1 bucket
+rejection, and deliberate D1 deferral.
+
+### `tests/test_bar_history_resample.py`
+
+Tests the complete immutable source-load/derive/resume workflow, changed
+derivation rejection, output counts, and blocked-source refusal using fake M1
+history only.
+
+### `tests/test_bar_history_quality_report.py`
+
+Tests successful alignment/count/hash/completeness auditing, table/report output,
+and rejection of a deliberately modified derived JSONL file.
+
+### `tests/test_mt5_native_bar_audit.py`
+
+Tests exact H4 aggregation, OHLC mismatch detection, observed native
+boundaries, immutable report writing, and explicit no-order/no-ML flags using
+fake MT5 responses.
+
+### `tests/test_session_bar_derivation.py`
+
+Tests summer/winter broker-midnight boundaries, rollover handling,
+missing-minute rejection, hash-bound provenance, immutable output, and
+no-order/no-ML flags.
+
+### `tests/test_path_label_dataset.py`
+
+Tests hand-calculated long/short executable-side accounting, MFE/MAE, future
+horizon isolation, weekend censoring, scheduled-rollover handling, compressed
+storage, immutability, and explicit no-training/no-order flags.
+
+### `tests/test_feature_dataset.py`
+
+Tests past-only feature generation and immutable storage.
+
+Coverage includes:
+
+- changing a future bar cannot change a previous feature row;
+- missing contiguous history degrades rolling-window features instead of filling
+  fake values;
+- compressed feature dataset writing;
+- immutable dataset IDs;
+- explicit no-training/no-order flags.
+
+### `tests/test_barrier_label_dataset.py`
+
+Tests first-barrier label accounting and immutable storage.
+
+Coverage includes:
+
+- long target-first and short stop-first accounting;
+- same-bar stop/target ambiguity handling;
+- missing past-window censoring;
+- compressed barrier-label dataset writing;
+- immutable dataset IDs;
+- explicit no-training/no-order flags.
+
+### `tests/test_model_dataset.py`
+
+Tests chronological boundary assignment, future-label overlap purging,
+feature/label provenance rejection, quality filtering, four split files,
+immutable dataset IDs, and explicit no-training/no-order flags.
+
+### `tests/test_logistic_baseline_research.py`
+
+Tests train-only preprocessing, deterministic logistic fitting, one-sided
+unknown-utility filtering, validation candidate selection, test reporting,
+immutable artifacts, no-order flags, and the no-holdout guarantee. The test
+deliberately corrupts the holdout gzip file; training still succeeds, proving
+that the service does not open it.
+
+### `tests/test_geometry_continuation_audit.py`
+
+Tests exact cost/target ratios, post-target continuation, immutable output,
+source joining, no-training/no-order flags, and the no-HOLDOUT guarantee. Its
+HOLDOUT gzip is deliberately corrupted; the audit still succeeds because that
+file is never opened.
+
+## Chronological multi-run baseline files
+
+### `src/trading_app/simulator/loader.py`
+
+`ReplayDataset` now preserves requested start/end timestamps and the manifest's
+missing-bar estimate so multi-run selection can enforce completeness and
+chronology.
+
+### `src/trading_app/simulator/multi_run.py`
+
+- `discover_replay_datasets()` finds manifests by exact run-ID prefix, loads
+  normalized ticks/bars, requires complete bars, validates broker symbol
+  compatibility, sorts runs chronologically, and rejects overlaps;
+- `evaluate_multi_run_baselines()` generates the same fixed baselines separately
+  for each run, preserves chronological result order, and produces both per-run
+  and aggregate cost-stress summaries;
+- `RunBaselineEvaluation` stores one baseline/day result;
+- `MultiRunBaselineEvaluation` stores all days plus aggregate scenarios;
+- `MultiRunBaselineReport` records selected run IDs and complete provenance.
+
+### `src/trading_app/services/multi_run_baseline_research.py`
+
+Offline command-line service that:
+
+- selects the clean ICMarkets runs by prefix;
+- prints selected run IDs;
+- prints aggregate `1x`/`1.5x`/`2x` results;
+- prints base-cost daily results;
+- saves an immutable full JSON report under
+  `data/simulations/xauusd/multi_run_baselines/`;
+- never connects to MT5 and never sends orders.
+
+### `tests/test_simulator_multi_run.py`
+
+Tests prefix discovery, chronological ordering, complete-bar enforcement,
+multi-day aggregation, and the no-trade reference.
+
+### `tests/test_multi_run_baseline_research.py`
+
+Tests the complete CLI report, selected-run provenance, table output path, and
+immutable research IDs.
+
+## Engineering walk-forward files
+
+### `src/trading_app/simulator/walk_forward.py`
+
+- `WalkForwardConfig` declares minimum training, validation, test, and selection
+  cost assumptions;
+- `build_walk_forward_report()` constructs expanding chronological folds;
+- `_select_baseline()` sees training runs only and selects the highest training
+  expectancy at the declared cost multiplier;
+- `NO_TRADE` scores zero and therefore wins whenever every active baseline has
+  negative training expectancy;
+- validation and test summaries are calculated only after selection and cannot
+  influence the selected baseline;
+- `WalkForwardFold` records exact run IDs and train/validation/test metrics.
+
+### `src/trading_app/services/walk_forward_research.py`
+
+Offline engineering command that:
+
+- discovers the clean multi-day runs;
+- recreates fixed baseline results;
+- selects using training data at stressed costs;
+- reports validation and test performance separately;
+- writes an immutable JSON report under `data/simulations/xauusd/walk_forward/`;
+- explicitly marks the current report as not having an untouched final holdout.
+
+### `tests/test_simulator_walk_forward.py`
+
+Includes a direct leakage test: an active baseline receives a very large profit
+only on the test run while all active baselines lose in training. Selection must
+still choose `NO_TRADE`, proving the test result cannot leak into selection.
+
+### `tests/test_walk_forward_research.py`
+
+Tests the complete five-run fold, immutable output, and explicit
+`untouched_final_holdout=false` audit flag.
+
+## Prospective research protocol files
+
+### `src/trading_app/simulator/baselines.py`
+
+`generate_baseline_plans()` now rejects signals at or beyond the dataset end.
+This removes unobservable right-edge plans that previously produced `NO_FILL`
+at exactly `10:00`.
+
+### `src/trading_app/research/__init__.py`
+
+Public imports for research-governance helpers.
+
+### `src/trading_app/research/protocol.py`
+
+- `build_prospective_protocol()` reads the engineering walk-forward report and
+  freezes the selected fixed baseline, development cutoff, source runs, complete
+  geometry/cost assumptions, failed test result, future holdout prefix, and
+  minimum holdout size;
+- the protocol explicitly disables ML training, demo execution, and live
+  trading;
+- `write_locked_protocol()` refuses to overwrite an existing protocol ID;
+- `load_and_verify_protocol()` recomputes the protocol hash and rejects modified
+  content;
+- both the source walk-forward report and protocol receive SHA-256 audit hashes.
+
+### `src/trading_app/services/lock_research_protocol.py`
+
+Command-line service that creates one immutable prospective protocol under
+`data/research_protocols/xauusd/`. It does not connect to MT5, train a model, or
+place orders.
+
+### `tests/test_research_protocol.py`
+
+Tests frozen rule/cutoff/safety fields and detects post-lock content tampering.
+
+### `tests/test_lock_research_protocol.py`
+
+Tests the complete command and immutable protocol IDs.
+
+## Prospective holdout collection and evaluation files
+
+These files remain tested and auditable, but their current narrow mean-reversion
+protocol is retired as a strategy-promotion gate. They are not the active next
+step; see `docs/xauusd_research_plan.md`.
+
+### `src/trading_app/research/holdout.py`
+
+Protocol-enforced orchestration for genuinely new data:
+
+- `run_protocol_holdout_collection()` verifies the locked safety flags, local
+  ICMarkets/XAUUSD demo settings, protocol creation time, development cutoff,
+  and completed session time before calling the existing read-only historical
+  backfill;
+- `_source_session()` reads the hash-verified walk-forward report and derives
+  the unchanged `09:00`-`10:00` UTC session;
+- `_prospective_cutoff()` uses the later of the development cutoff and protocol
+  creation timestamp, preventing already-seen pre-lock data from being relabeled
+  as prospective;
+- `evaluate_prospective_holdout()` requires at least five matching complete
+  runs, then evaluates only the locked baseline at the locked stressed cost;
+- `ProspectiveRunEvaluation` and `ProspectiveHoldoutReport` preserve per-session
+  and aggregate results with exact protocol provenance.
+
+This module cannot submit orders and does not fit or train a model.
+
+### `src/trading_app/services/prospective_holdout_collect.py`
+
+- `main()` loads and verifies the immutable protocol, reads `.env`, invokes
+  `run_protocol_holdout_collection()`, and prints each date's safe status;
+- the command derives the broker, prefix, and session from the lock instead of
+  letting them be changed at the command line.
+
+### `src/trading_app/services/prospective_holdout_evaluate.py`
+
+- `main()` discovers only complete runs with the locked prefix, invokes the
+  frozen-rule evaluator, and prints the aggregate holdout result;
+- `_write_report()` writes one immutable JSON artifact under
+  `data/simulations/xauusd/prospective_holdout/`;
+- the artifact explicitly records `rule_changes_allowed=false` and
+  `ml_training_performed=false`.
+
+### `src/trading_app/research/__init__.py`
+
+Exports the protocol and prospective holdout types/functions as the public
+research-governance interface.
+
+### `tests/test_research_holdout.py`
+
+Uses fake MT5 history and synthetic replay datasets to test duplicate-safe
+collection, broker matching, post-lock timing, completed-session checks, exact
+session matching, five-run gating, and frozen-rule/frozen-cost evaluation.
+
+### `tests/test_prospective_holdout_evaluate.py`
+
+Tests immutable prospective report writing and explicit no-ML/no-rule-change
+audit fields.
+
+## Exness Standard pricing safety and comparable research artifacts
+
+### `src/trading_app/research/broker_profiles.py`
+
+- `BrokerResearchProfile.account_pricing_type` records the reviewed pricing
+  interpretation separately from the demo/real environment type;
+- `expected_commission_per_lot_per_side` is `0` for Exness `XAUUSDm` Standard
+  pricing and remains operator-declared for the current ICMarkets profile;
+- `validate_declared_commission()` rejects a cost argument that conflicts with
+  a reviewed profile, preventing accidental reuse of ICMarkets commission.
+
+### `src/trading_app/services/path_label_dataset.py`
+
+`build_path_label_dataset()` validates declared commission before reading the
+source and persists `account_pricing_type` in the immutable request.
+
+### `src/trading_app/services/barrier_label_dataset.py`
+
+`build_barrier_label_dataset()` applies the same pricing guard and provenance
+field before generating fixed-barrier comparison labels.
+
+### `tests/test_broker_research_profiles.py`
+
+Tests prove that Exness `XAUUSDm` accepts zero separate commission and rejects
+`3.50`, while retaining the broker timing/gap tests.
+
+## ICMarkets Standard/Raw pricing separation
+
+### `src/trading_app/config.py`
+
+- `BrokerPricingType` distinguishes `STANDARD`, `RAW_SPREAD`, and an unsafe
+  `UNSPECIFIED` default;
+- `Settings.broker_pricing_type` loads
+  `TRADE_AI_BROKER_PRICING_TYPE` independently of demo/real account mode.
+
+### `src/trading_app/research/broker_profiles.py`
+
+- `research_profile_for()` attaches zero commission to ICMarkets Standard and
+  `3.50` per lot per side to the currently reviewed USD Raw Spread assumption;
+- `validate_declared_commission()` refuses cost-aware labeling when pricing is
+  unspecified or when the declared commission conflicts with the pricing tier.
+
+### `src/trading_app/services/mt5_bar_history.py`
+
+`collect_m1_bar_history()` now stores `broker_pricing_type` in every new source
+request so future Standard and Raw histories cannot silently share provenance.
+
+### `src/trading_app/services/path_label_dataset.py`
+
+`build_path_label_dataset()` records whether pricing came from the source
+request or an explicit operator confirmation for a legacy immutable source.
+
+### `src/trading_app/services/barrier_label_dataset.py`
+
+`build_barrier_label_dataset()` records the same pricing provenance before
+writing cost-aware fixed-barrier labels.
+
+### `tests/test_config.py`
+
+Tests typed pricing configuration and proves it remains separate from `demo`.
+
+### `tests/test_broker_research_profiles.py`
+
+Tests Standard/Raw commission mismatch rejection and unspecified fail-closed
+behavior.
+
+## Gradient-boosted lifecycle research
+
+### `src/trading_app/research/lifecycle_logistic.py`
+
+`evaluate_lifecycle_probabilities()` exposes the same classification,
+abstention, calibration, subgroup, and incremental-utility metrics to linear
+and tree models. This prevents metric drift between model families.
+
+### `src/trading_app/services/lifecycle_boosted_research.py`
+
+- `BoostedTreeConfig` defines the small predeclared complexity choices;
+- `run_lifecycle_boosted_research()` verifies lifecycle/macro/reference hashes,
+  opens TRAIN/VALIDATION/TEST only, fits one model per horizon, selects on
+  VALIDATION, evaluates TEST once, and writes the paired comparison;
+- `_hold_probabilities()` validates binary class ordering before evaluation;
+- `_reference_report()` rejects mismatched or HOLDOUT-contaminated references;
+- `_paired_comparison()` compares the tree against `ALWAYS_CLOSE`, corrected
+  price logistic, and corrected macro logistic;
+- `_stability()` reports side, stop, and positive-month consistency;
+- internal random early stopping is disabled so chronology is not replaced by
+  a random validation subset.
+
+### `src/trading_app/data_storage/lifecycle_boosted_artifacts.py`
+
+`write_lifecycle_boosted_artifact()` atomically writes request/report files and
+the three local joblib models, records hashes, and marks HOLDOUT/orders false.
+Joblib files must only be loaded after hash verification and must never come
+from an untrusted source.
+
+### `tests/test_lifecycle_boosted_research.py`
+
+Runs a complete synthetic price/macro/tree experiment, uses a deliberately
+invalid HOLDOUT sentinel, checks immutable IDs, and verifies safety flags.
+
+### `pyproject.toml`
+
+Declares NumPy and scikit-learn 1.9 as runtime dependencies so editable install
+provides the model runtime without manual `PYTHONPATH` or separate ML installs.

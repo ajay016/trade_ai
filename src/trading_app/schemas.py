@@ -31,6 +31,12 @@ class DecisionAction(StrEnum):
     EXIT = "EXIT"
 
 
+class SourceTimestampStatus(StrEnum):
+    OK = "OK"
+    MISSING = "MISSING"
+    FUTURE_ADJUSTED = "FUTURE_ADJUSTED"
+
+
 @dataclass(frozen=True, slots=True)
 class SymbolSpecification:
     """Broker-observed contract and trading rules at a point in time."""
@@ -92,10 +98,15 @@ class MarketTick:
     volume: Decimal | None = None
     flags: int = 0
     sequence_or_hash: str | None = None
+    source_event_time: datetime | None = None
+    source_timestamp_status: SourceTimestampStatus = SourceTimestampStatus.MISSING
+    source_time_raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         _require_aware(self.event_time, "event_time")
         _require_aware(self.received_at, "received_at")
+        if self.source_event_time is not None:
+            _require_aware(self.source_event_time, "source_event_time")
         if not self.broker_symbol.strip():
             raise ValueError("broker_symbol must not be empty")
         if self.bid <= 0 or self.ask <= 0:
@@ -110,6 +121,85 @@ class MarketTick:
     @property
     def spread(self) -> Decimal:
         return self.ask - self.bid
+
+    @property
+    def source_time_offset_ms(self) -> int | None:
+        """Local receive time minus source timestamp in milliseconds."""
+
+        if self.source_event_time is None:
+            return None
+        return int((self.received_at - self.source_event_time).total_seconds() * 1000)
+
+
+@dataclass(frozen=True, slots=True)
+class HistoricalMarketTick:
+    """Broker tick returned by an MT5 historical range request.
+
+    ``retrieved_at`` is when Python downloaded the row, not when the broker first
+    delivered it live. Historical rows therefore cannot measure live feed latency.
+    """
+
+    canonical_symbol: CanonicalSymbol
+    broker_symbol: str
+    event_time: datetime
+    retrieved_at: datetime
+    bid: Decimal
+    ask: Decimal
+    last: Decimal | None = None
+    volume: Decimal | None = None
+    volume_real: Decimal | None = None
+    flags: int = 0
+    source_time_raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        _require_aware(self.event_time, "event_time")
+        _require_aware(self.retrieved_at, "retrieved_at")
+        if not self.broker_symbol.strip():
+            raise ValueError("broker_symbol must not be empty")
+        if self.bid <= 0 or self.ask <= 0:
+            raise ValueError("bid and ask must be positive")
+        if self.ask < self.bid:
+            raise ValueError("ask must be greater than or equal to bid")
+        for name in ("last", "volume", "volume_real"):
+            value = getattr(self, name)
+            if value is not None and value < 0:
+                raise ValueError(f"{name} must be non-negative when supplied")
+
+    @property
+    def spread(self) -> Decimal:
+        return self.ask - self.bid
+
+
+@dataclass(frozen=True, slots=True)
+class MarketBar:
+    """One broker OHLC bar returned by an MT5 historical range request."""
+
+    canonical_symbol: CanonicalSymbol
+    broker_symbol: str
+    timeframe: str
+    start_time: datetime
+    retrieved_at: datetime
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    tick_volume: int
+    spread_points: int
+    real_volume: Decimal
+
+    def __post_init__(self) -> None:
+        _require_aware(self.start_time, "start_time")
+        _require_aware(self.retrieved_at, "retrieved_at")
+        if not self.broker_symbol.strip() or not self.timeframe.strip():
+            raise ValueError("broker_symbol and timeframe must not be empty")
+        if min(self.open, self.high, self.low, self.close) <= 0:
+            raise ValueError("OHLC prices must be positive")
+        if self.high < max(self.open, self.close) or self.low > min(self.open, self.close):
+            raise ValueError("bar high/low do not contain open and close")
+        if self.high < self.low:
+            raise ValueError("bar high must not be below bar low")
+        if self.tick_volume < 0 or self.spread_points < 0 or self.real_volume < 0:
+            raise ValueError("bar volume and spread fields must be non-negative")
 
 
 @dataclass(frozen=True, slots=True)

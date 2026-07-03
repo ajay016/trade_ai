@@ -37,3 +37,39 @@ Use `docs/trading_system_blueprint.tex` as the authoritative product and enginee
 - Use environment variables or local ignored files for credentials.
 - Keep generated datasets, logs, model artifacts, and MT5 terminal files out of Git.
 - Commit changes with clear messages and summarize tests run.
+
+## Teaching and handoff requirement
+For every implementation task, Codex must explain the work as if teaching the project owner:
+- what was built;
+- why it was built;
+- which files changed;
+- how the owner can run it locally;
+- how the owner can test it locally;
+- what output indicates success;
+- what common failures mean;
+- what the next safe step is.
+
+Do not only say that tests passed. Include the exact commands and a short explanation of what each command verifies.
+
+When giving run/test instructions to the owner, prefer VS Code-friendly steps:
+- mention opening the repository folder in VS Code;
+- mention selecting the Python interpreter;
+- mention creating/editing `.env` directly when configuration values are needed;
+- explain any temporary PowerShell variables such as `PYTHONPATH` instead of assuming the owner understands them;
+- provide both VS Code UI steps and terminal commands when possible.
+
+Do not call the read-only MT5 recorder or broker scorecard phase "demo trading". Demo trading means order execution on a demo account and comes later. The next phase after the skeleton is read-only MT5 demo data collection/recording for XAUUSD.
+
+## Ongoing documentation and code-comment requirements
+- After every meaningful implementation or inspected real artifact, update
+  `docs/current_project_handoff.md` so another chat can continue without relying
+  on conversation history.
+- Update `docs/project_commands.md`, `docs/project_file_map.md`, and
+  `docs/xauusd_research_plan.md` whenever commands, files/functions, current
+  status, results, or the next plan change.
+- Clearly distinguish code implemented, automated tests passed, operator command
+  run, artifact inspected, and research conclusion reached.
+- Add concise comments around non-obvious safety, chronology, leakage,
+  mathematical, filtering, selection, and persistence logic. Do not comment
+  obvious syntax line by line; comments must explain why a block exists and what
+  invariant it protects.

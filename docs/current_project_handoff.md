@@ -1,0 +1,903 @@
+# Current project handoff
+
+Status date: 2 July 2026
+
+This is the continuation document for a new Codex/chat session. It distinguishes
+between code implemented, tests passed, operator commands run, artifacts
+inspected, and actual research conclusions.
+
+## Required reading order
+
+1. `AGENTS.md`
+2. `docs/trading_system_blueprint.tex`
+3. `docs/current_project_handoff.md` (this file)
+4. `docs/xauusd_research_plan.md`
+5. `docs/project_commands.md`
+6. `docs/project_file_map.md`
+
+The blueprint is authoritative. Stop and ask the owner if another document or
+an implementation choice conflicts with it.
+
+## Project in one paragraph
+
+We are building a zero-paid-data, risk-controlled MT5 trading research system.
+XAUUSD is first; BTCUSD and ETHUSD come later; US oil is deferred. The current
+system reads market data from a local MetaTrader 5 demo terminal, stores it with
+timestamps and provenance, audits quality, derives reproducible candles,
+simulates hypothetical execution, and prepares historical features and answers
+for later ML research. It does not place orders. ICMarkets Demo is the primary
+XAUUSD research source; Exness Demo was measured as a comparison.
+
+## Explain it like a child
+
+We want to teach a careful robot about the gold market.
+
+1. We built empty labeled boxes and safety locks.
+2. We connected the robot to MT5 but only let it look at prices.
+3. We measured gold data from ICMarkets and Exness. ICMarkets had the smaller
+   spread in our clean samples, so it became the primary research source.
+4. We collected roughly two years of one-minute gold candles from ICMarkets.
+5. We checked that the candles were valid, ordered, complete where expected,
+   and had not been changed.
+6. We made consistent larger candles from the one-minute candles.
+7. At each completed minute, we described only what the robot could know then.
+   These descriptions are called features.
+8. Separately, we looked forward and recorded what happened afterward. These
+   answers are called labels.
+9. We built code that puts old examples in training and newer examples in
+   validation, test, and untouched holdout boxes without leaking answers back.
+
+We prepared the schoolbooks and trained one simple logistic baseline; it failed
+its predictive/utility gates and was rejected. The robot is not allowed to
+trade.
+
+## Safety and scope
+
+- No `order_send`, buy, sell, close, or modify-position implementation.
+- No demo execution or live trading.
+- MT5 is currently read-only.
+- No real broker credentials or account numbers in Git.
+- `.env` is ignored and contains local non-secret settings only.
+- No paid data APIs, FastAPI, Django, or dashboard.
+- No BTCUSD or ETHUSD implementation yet.
+- No deep learning or reinforcement learning.
+- Future deterministic risk controls must be able to reject model output.
+- Bar-level research is screening only; shortlisted periods require later
+  bid/ask tick replay.
+
+## Environment and Git state
+
+- Windows, VS Code PowerShell, and Codex App are primary.
+- Virtual environment: `venv`.
+- Activation: `.\venv\Scripts\Activate.ps1`.
+- Interpreter: `venv\Scripts\python.exe`.
+- Editable install: `python -m pip install -e .`.
+- Branch: `main`.
+- HEAD: `5af8506042a4c01d2c331879e0ac600e119f96ac`.
+- Recorder, simulator, research, dataset, test, and documentation work after
+  that commit is still in the working tree. Do not reset or discard it.
+- Preserve existing owner edits, including `.env.example`, `README.md`, and
+  `docs/codex_setup.md`.
+- `venv/`, `.env`, and `data/` are ignored by Git.
+
+## Architecture
+
+- `config.py`: environment settings and safe defaults.
+- `schemas.py`: typed, validated market/account/data records.
+- `mt5_gateway/`: isolated real and fake read-only MT5 access.
+- `data_storage/`: immutable files, manifests, hashes, and quality records.
+- `research/`: candles, features, labels, folds, and research governance.
+- `simulator/`: offline event-driven bid/ask execution replay.
+- `services/`: command-line workflows that orchestrate core modules.
+- `api/`: reserved for later; no server exists now.
+- `tests/`: deterministic fake, mocked, and offline tests.
+
+Research calculations operate on saved data and do not directly depend on MT5.
+
+## Completed work and important code
+
+### Foundation and configuration
+
+- `load_settings()` in `src/trading_app/config.py` reads `.env` and rejects
+  unsafe settings such as live account type.
+- `MarketBar` and related types in `src/trading_app/schemas.py` validate OHLC,
+  spreads, symbols, and timezone-aware timestamps.
+- `FakeMT5Gateway` in `src/trading_app/mt5_gateway/fake.py` lets tests run
+  without MT5.
+
+### Read-only latest-tick recorder
+
+- `MT5ReadOnlyGateway.initialize()` in `mt5_gateway/real.py` connects to the
+  local terminal and checks demo information when available.
+- `get_latest_tick()` reads XAUUSD bid/ask and rejects stale data.
+- `XAUUSDSnapshotRecorder.collect_once()` in `services/mt5_recorder.py` adds
+  local arrival timestamps, calculates spread, and appends one JSONL row.
+- `run_collection_loop()` repeats safely and reports failures.
+
+There is intentionally no order-submission method.
+
+### Broker comparison
+
+ICMarkets Demo uses `XAUUSD`; Exness Demo uses `XAUUSDm`. Clean samples showed
+ICMarkets spread generally near 0.08-0.11 price units and Exness near 0.24 or
+higher. ICMarkets was selected as the primary XAUUSD research source. This is a
+project measurement, not a universal broker recommendation.
+
+- `broker_scorecard/report.py` calculates broker spread/specification summaries.
+- `services/broker_scorecard_report.py` reports saved data by broker and run.
+
+### Historical storage and simulator
+
+- `services/mt5_history_recorder.py` orchestrates read-only historical capture.
+- `write_historical_run()` in `data_storage/history.py` stores immutable ticks,
+  M1 bars, specification, quality, and provenance.
+- `simulator/engine.py` replays hypothetical entries/exits with bid/ask,
+  commission, slippage, latency, gaps, stops, targets, and censoring.
+- `simulator/batch.py` reports P&L, expectancy, profit factor, drawdown, and
+  stressed costs.
+- `simulator/baselines.py` contains NO_TRADE, trend, mean-reversion, and
+  breakout references.
+
+The old five one-hour mean-reversion result is an engineering smoke test only,
+not evidence of profitability. The narrow prospective rule is retired as a
+promotion gate but retained as an audit record.
+
+### Two-year native M1 history
+
+The data came through:
+
+```text
+Python -> MetaTrader5 package -> local MT5 desktop terminal
+       -> logged-in ICMarkets Demo history
+```
+
+It was not downloaded from a paid REST API.
+
+- `collect_m1_bar_history()` in `services/mt5_bar_history.py` requests and
+  stores date chunks.
+- `MT5ReadOnlyGateway.get_bars_range()` in `mt5_gateway/real.py` makes the exact
+  `MetaTrader5.copy_rates_range()` call.
+- `_bar_from_row()` converts MT5 rows to validated `MarketBar` objects.
+- `_normalized_history_row_time()` applies ICMarkets seasonal GMT+2/GMT+3 UTC
+  normalization.
+- `write_bar_chunk()` in `data_storage/bar_history.py` writes immutable JSONL,
+  manifests, quality data, and SHA-256 hashes.
+
+The five-year probe found availability from 1 September 2023. The core dataset
+contains roughly two years from late June 2024 through late June 2026.
+
+### Candles and larger timeframes
+
+MT5 supplied native M1 candles containing timestamp, open, high, low, close,
+tick volume, spread, real volume, and retrieval time. M1 candles were not built
+from the sampled recorder ticks.
+
+Larger candles use first open, maximum high, minimum low, last close, summed
+volume, and maximum spread from their complete M1 group.
+
+- `resample_complete_m1_bars()` in `research/bar_resampling.py` builds UTC M3,
+  M5, M10, M15, M30, M45, H1, and H4 bars and rejects incomplete groups.
+- `compare_native_bars_to_m1()` in `research/native_bar_comparison.py` audits
+  derived OHLC against broker-native bars.
+- `resample_icmarkets_session_bars()` in `research/session_resampling.py`
+  builds broker-session-aware H4/D1 bars.
+
+Quality result: 24/24 M1 chunks passed structural/hash/alignment checks. The
+native H4/D1 sample matched derived OHLC. Session derivation accepted 3,063 H4
+and 489 D1 bars and rejected partial/abnormal bars without filling prices.
+
+### Labels: historical answers
+
+`generate_horizon_path_labels()` in `research/path_labels.py` records future
+after-cost long/short return, favourable/adverse movement, timing, rollover,
+quality, and GOOD_LONG/GOOD_SHORT/NO_EDGE over 2, 5, 10, 15, 30, 60, 240, and
+1,440 minutes. Each horizon has 706,798 checkpoints.
+
+`generate_barrier_label_rows()` in `research/barrier_labels.py` asks whether a
+past-scaled hypothetical stop or target was touched first. The built dataset has
+1,413,596 rows: 1,216,395 complete and 197,201 censored/invalid.
+
+If one M1 candle touches both stop and target, OHLC cannot tell the order. The
+code marks `AMBIGUOUS_SAME_BAR` instead of guessing. Candidate stop/target
+geometry is a research probe, not a permanent fixed policy.
+
+### Features: information available at the time
+
+- `M1FeatureSeries.from_bars()` in `research/features.py` validates M1 input.
+- `feature_names()` defines stable feature columns.
+- `generate_m1_feature_rows()` uses only the current completed candle and older
+  candles—never future data.
+- `write_feature_dataset()` in `data_storage/features.py` writes immutable
+  compressed data, quality counts, manifests, and hashes.
+- `build_m1_feature_dataset()` in `services/feature_dataset.py` orchestrates the
+  offline build.
+
+Features currently cover candle body/wicks, rolling returns, distance from
+averages/highs/lows, range position, movement/range, spread/activity, and UTC/
+ICMarkets time/session information over 5, 15, 60, and 240 minutes.
+
+Built result: 706,799 rows; 579,871 complete; 126,928 degraded with explicit
+missing-history reasons. Missing values are not fabricated.
+
+### Chronological model-ready split code
+
+- `calculate_chronological_boundaries()` in `research/dataset_folds.py` creates
+  60% training, 15% validation, 15% test, and 10% final holdout periods.
+- `assign_purged_split()` removes a row if its future outcome window reaches
+  the next period.
+- `build_model_dataset()` in `services/model_dataset.py` verifies feature/label
+  hashes and common M1 provenance, joins exact checkpoints, removes degraded,
+  censored, or ambiguous rows, and writes the four splits.
+- `_joined_rows()` performs the join without loading the full datasets at once.
+- `write_model_dataset()` in `data_storage/model_dataset.py` atomically writes
+  four gzip JSONL files plus request/manifest files and hashes.
+
+Code and real artifact status: implemented, built, and inspected. The artifact
+contains 1,002,627 usable rows: 609,600 TRAIN, 148,365 VALIDATION, 149,023 TEST,
+and 95,639 HOLDOUT. It purged 600 boundary-overlap rows and recorded hashes for
+all four files.
+
+### First regularized logistic baseline code
+
+- `fit_standardizer()` in `research/logistic_baseline.py` fits feature mean and
+  scale from TRAIN only.
+- `train_logistic_model()` fits a three-class L2-regularized multinomial
+  logistic model using deterministic NumPy/Adam passes.
+- `evaluate_model()` reports classification, calibration, action coverage, and
+  after-cost label-utility screening metrics.
+- `run_logistic_baseline_research()` in
+  `services/logistic_baseline_research.py` tests declared L2 values and trade
+  probability thresholds on VALIDATION, freezes the winner, evaluates TEST
+  once, and never opens HOLDOUT.
+- `write_logistic_artifact()` in `data_storage/model_artifacts.py` stores the
+  weights, train-fitted preprocessing, report, request, and hashes immutably.
+
+Code and artifact status: implemented, trained, inspected, and rejected as a
+promotion candidate. The real experiment used 608,004 eligible TRAIN rows,
+148,059 VALIDATION rows, and 148,592 TEST rows; HOLDOUT remained unopened.
+
+Selected settings and results:
+
+- L2 strength `0.01`, trade threshold `0.55`;
+- validation accuracy 28.85%, macro-F1 15.94%, mean label utility -1.356 ticks
+  per row, trade coverage 1.81%;
+- test accuracy 28.78%, macro-F1 20.32%, mean label utility -2.135 ticks per
+  row, trade coverage 11.97%;
+- the selected model predicted no confident GOOD_SHORT examples on validation
+  or test;
+- NO_TRADE produced zero utility and therefore beat the model.
+
+Conclusion: the training/data-safety machinery passed, but predictive quality,
+stability, and after-cost screening utility failed. Preserve the immutable
+artifact at
+`data/models/xauusd/logistic/icmarkets-xauusd-logistic-baseline-01`; do not
+rerun, overwrite, promote, or evaluate HOLDOUT.
+
+Important corrected edge case: some otherwise usable barrier rows know the
+best historical side but have unknown `net_price_ticks` for the opposite side
+because that side touched stop and target inside one M1 candle. Since the model
+could predict either side, the logistic reader now excludes rows unless both
+long and short utility are known. It records the exclusion counts for every
+model split and never invents the missing result. The failed first real-training
+attempt produced no artifact, so the same research ID can be rerun safely.
+
+## Important generated datasets
+
+These live under ignored `data/` and must not be committed:
+
+- M1: `data/raw/mt5/xauusd/bar_history/icmarkets-icmarkets-demo-xauusd/icmarkets-xauusd-m1-two-year-01`
+- Session H4/D1: `data/normalized/mt5/xauusd/session_bar_history/icmarkets-xauusd-session-h4-d1-two-year-01`
+- Path labels: `data/normalized/mt5/xauusd/path_labels/icmarkets-xauusd-path-labels-two-year-01`
+- Features: `data/features/xauusd/m1_checkpoint_features/icmarkets-xauusd-m1-features-two-year-01`
+- Barrier labels: `data/normalized/mt5/xauusd/barrier_labels/icmarkets-xauusd-barrier-labels-two-year-01`
+- Confirmed model-ready output:
+  `data/features/xauusd/model_ready/icmarkets-xauusd-model-ready-two-year-01`
+
+Dataset IDs are immutable output folder names, not broker/account IDs.
+
+## Tests and present capabilities
+
+The complete suite passes 128 tests. Tests cover configuration, schemas,
+gateway safety, storage, candle derivation, quality, simulator accounting,
+features, labels, provenance, chronological splitting, and boundary purging.
+They prove code behavior with controlled fixtures, not profitability.
+
+The project can collect/read XAUUSD demo data, store/audit candles and ticks,
+derive timeframes, simulate hypothetical execution with costs, build features
+and labels, and prepare chronological model data.
+
+It can now train the first offline logistic screening model. It still cannot
+make an approved trading decision, place/modify an order, run shadow/demo/live
+execution, collect point-in-time news/macro data, serve an API/dashboard,
+support BTCUSD/ETHUSD, resolve intrabar order from M1 OHLC, or claim any
+strategy is robustly profitable.
+
+### External Claude-work discrepancy
+
+On 2 July the owner supplied text from another Claude session claiming that a
+logistic diagnostic and four side-specific binary models had already been
+built, run, and rejected. Those source files, tests, documentation entries, and
+generated artifacts are not present in this shared workspace, so their results
+cannot be verified or treated as project evidence. Do not claim they exist
+unless the missing files/artifacts are later copied here and inspected.
+
+### Fixed-barrier geometry and continuation audit
+
+The next measurement code is now implemented and covered by tests. It opens
+only TRAIN, VALIDATION, and TEST model-ready files, joins them chronologically
+to verified 60/240/1,440-minute path labels, defines volatility bins from TRAIN
+only, excludes path horizons crossing the HOLDOUT boundary, and never opens the
+HOLDOUT file.
+
+It measures:
+
+- stop and target distance distributions;
+- estimated round-trip cost relative to target distance;
+- stop distance relative to current M1 range and candidate lookback range;
+- long/short first-barrier outcomes and event times;
+- post-target continuation only when path MFE occurs after target time;
+- additional favourable movement beyond the target;
+- conservative pre-target adverse movement evidence;
+- path net/MFE/MAE by candidate, horizon, session, and TRAIN-defined volatility
+  regime.
+
+Important files:
+
+- `research/geometry_continuation.py` performs the measurements;
+- `services/geometry_continuation_audit.py` verifies provenance/hashes and
+  performs the no-HOLDOUT streaming join;
+- `data_storage/diagnostic_reports.py` writes immutable request/report/hash
+  bundles;
+- `tests/test_geometry_continuation_audit.py` proves measurement, immutability,
+  and no-HOLDOUT behavior using a deliberately corrupted HOLDOUT file.
+
+Code status: implemented. Automated status: all 128 tests pass. Real artifact
+status: completed and inspected on 2 July 2026. The immutable report contains
+906,988 development rows, did not open HOLDOUT, and passed its recorded source
+and report-hash checks.
+
+The inspection produced two useful conclusions. First, transaction cost is not
+the primary defect in the tested geometries: median estimated round-trip cost
+was about 9.46% of the 15-minute candidate target and 6.61% of the 60-minute
+candidate target. Second, the protective stops were close to ordinary M1
+movement: their median distance was only about 1.09-1.12 current M1 ranges, and
+the median first-barrier event arrived in three to four minutes. Target-first
+rates were only about 31-37%, so these geometries stop many paths very quickly.
+
+There is nevertheless strong continuation evidence among target-first paths.
+At 240 minutes, 95.9-97.3% recorded additional favourable excursion after the
+fixed target; median additional excursion was 851-897 price ticks depending on
+candidate and side. This does not prove that a realizable model can capture the
+best later price: MFE is a hindsight measurement conditional on target-first
+winners. It does prove that the small fixed target frequently truncates much
+larger movement and supports researching dynamic position management.
+
+### Locked position-lifecycle research protocol
+
+The lifecycle protocol implementation and real immutable artifact were completed
+on 2 July 2026. The protocol is stored under
+`data/research_protocols/xauusd/position_lifecycle/`
+`icmarkets-xauusd-position-lifecycle-01`. It is hash-bound to the inspected
+geometry audit and the model/path/barrier source manifests.
+
+The protocol defines a neutral, model-free research cohort every 60 minutes for
+both LONG and SHORT. Hypothetical positions are reconsidered every five minutes
+for at most 240 minutes. There is no fixed profit target. Two wider research
+protective-stop candidates use 1.5 and 2.0 times the past-only 60-minute average
+M1 range. These are research geometries, not approved broker orders.
+
+At each future state, separate 5/15/60-minute labels compare reproducible net
+utility from closing immediately with net utility from holding to that fixed
+horizon or an earlier protective stop. Differences within five ticks are
+`INDIFFERENT`; the five-tick band is the ceiling of one exit's configured
+slippage plus commission. The protocol explicitly forbids a hindsight-best exit
+label, purges split-crossing labels, censors unsafe paths, states that overlapping
+examples are not portfolio P&L, and keeps HOLDOUT unopened.
+
+Important files/functions:
+
+- `build_position_lifecycle_protocol()` verifies the audit and source hashes and
+  constructs the locked rules;
+- `validate_position_lifecycle_protocol()` fails if safety or hash invariants
+  change;
+- `write_position_lifecycle_protocol()` writes an atomic immutable bundle;
+- `load_position_lifecycle_protocol()` verifies both file and payload hashes;
+- `lock_position_lifecycle_protocol.main()` exposes the command-line lock.
+
+Automated status at protocol lock: all 133 unit tests passed. Real artifact status: created and
+read back successfully. `holdout_opened=False`, `ml_training=False`, and
+`orders=False`. Optional Ruff was not run because Ruff is not installed in the
+current `venv`.
+
+### Position-lifecycle dataset
+
+The development-only builder is implemented, tested, run, and inspected. Its
+real immutable artifact is
+`data/features/xauusd/position_lifecycle/`
+`icmarkets-xauusd-position-lifecycle-two-year-01`.
+
+It produced 336,583 repeated open-position states: 227,471 TRAIN, 57,350
+VALIDATION, and 51,762 TEST. The three compressed file hashes passed. No HOLDOUT
+rows were written or model HOLDOUT file opened; no model was trained and no
+orders were enabled.
+
+The generator creates model-free hourly entry cohorts for both sides and both
+locked stop candidates, records surviving position state every five minutes,
+uses bid plus recorded spread for executable-side short calculations, includes
+slippage and commission, terminates on a hard stop, censors gaps, and prevents a
+position or label from crossing a chronological split. Rows reference the
+hash-bound entry/current feature checkpoints rather than duplicating the full
+feature vector.
+
+Aggregate label balance:
+
+- 5m: 49.1% CLOSE, 47.1% HOLD, 3.3% INDIFFERENT, 0.5% CENSORED;
+- 15m: 49.9% CLOSE, 44.9% HOLD, 1.7% INDIFFERENT, 3.5% CENSORED;
+- 60m: 48.1% CLOSE, 33.8% HOLD, 0.6% INDIFFERENT, 17.4% CENSORED.
+
+The higher 60-minute censor rate is expected: late position states cannot look
+another hour past the locked 240-minute maximum. Build counts include 10,172
+hourly checkpoints considered, 8,288 accepted entries, 33,152 side/stop
+positions, 28,109 protective-stop terminations, and 830 data-gap terminations.
+These are overlapping research examples, not trades or portfolio P&L.
+
+Important implementation files/functions:
+
+- `generate_position_lifecycle_rows()` creates state and fixed-horizon labels;
+- `_scan_position_path()` applies executable-side hard stops and tracks only
+  MFE/MAE observed by each state;
+- `write_position_lifecycle_dataset()` writes immutable split files and quality;
+- `build_position_lifecycle_dataset()` verifies protocol, audit, model, feature,
+  raw-M1, and chunk hashes without opening model HOLDOUT;
+- `tests/test_position_lifecycle_dataset.py` covers side pricing, stop labels,
+  boundary censoring, safety flags, and immutable storage.
+
+Automated status: all 136 unit tests pass and compileall is clean.
+
+### Dollar and yield context decision
+
+Free FRED dollar/yield context is approved for a later phase, not inserted into
+this already locked price-only dataset. Planned initial daily series are the
+nominal broad U.S. dollar index `DTWEXBGS`, nominal Treasury yields such as
+`DGS2`/`DGS10`, and potentially the 10-year real yield `DFII10`. They are regime
+context, not minute-level execution prices. A future collector must store the
+actual availability timestamp and use an as-of join so a bar never receives a
+value that had not yet been published. MT5 remains execution truth.
+
+An external Claude-folder implementation was inspected read-only and not merged.
+Its deterministic trailing idea remains a useful later comparison, but its
+reported study used the first HOLDOUT row instead of the declared boundary,
+unpaired entry cohorts, and continuation metrics not conditioned on target-first
+paths. Its current numerical conclusions are therefore not project evidence.
+
+## Exact current operator action
+
+No data command is required now. The vintage snapshot, availability audit, and
+macro feature dataset were completed and inspected. Do not rerun their existing
+immutable IDs, use the unreadable Codex-sandbox-owned CSV snapshot, rebuild the
+lifecycle dataset, or rerun the rejected price-only lifecycle model.
+
+### Price-only lifecycle logistic baseline
+
+The simple development-only lifecycle baseline is implemented, trained, and
+inspected. It joins each state to the hash-bound entry/current feature snapshots
+and trains a separate regularized logistic model for 5/15/60-minute HOLD versus
+CLOSE. CENSORED rows are excluded, INDIFFERENT remains an abstention case,
+preprocessing is fitted on TRAIN, hyperparameters/thresholds are selected on
+VALIDATION, TEST is evaluated once, and HOLDOUT remains unopened.
+
+Real artifact:
+`data/models/xauusd/lifecycle_logistic/`
+`icmarkets-xauusd-lifecycle-logistic-01`.
+
+All three models are rejected because positive VALIDATION utility reversed on
+TEST relative to deterministic `ALWAYS_CLOSE = 0`:
+
+- 5m: validation +1.194 ticks/row; TEST -5.149, coverage 100%, macro-F1 0.497;
+- 15m: validation +2.405; TEST -15.804, coverage 100%, macro-F1 0.492;
+- 60m: validation +1.368; TEST -9.942, coverage 45.1%, macro-F1 0.334.
+
+`ALWAYS_HOLD` was also negative on TEST (-7.305, -19.161, and -95.021 ticks
+per row respectively). The learned models improved on blindly holding at some
+horizons but still lost to always closing. Both sides and both stop candidates
+were negative. Five- and fifteen-minute utility was negative in every TEST
+month; sixty-minute utility was positive only in February 2026 and negative in
+the other TEST months.
+
+The strongest evidence is regime drift: TEST average-range/realized-movement
+features shifted by about 2.7 TRAIN standard deviations. This price-only model
+did not generalize to the later volatility regime. These values are overlapping
+state-label utility, not trades or portfolio P&L, so the rejected model must not
+advance to replay, shadow, or execution.
+
+Important files/functions:
+
+- `fit_binary_standardizer()` fits horizon-specific preprocessing on clear
+  TRAIN labels only;
+- `train_binary_lifecycle_model()` trains deterministic regularized logistic
+  models;
+- `evaluate_lifecycle_model()` reports calibration, abstention, utility, and
+  side/stop/month stability;
+- `run_lifecycle_logistic_research()` performs VALIDATION selection and one TEST
+  evaluation without opening HOLDOUT;
+- `write_lifecycle_logistic_artifact()` stores all three models and hashes;
+- `tests/test_lifecycle_logistic_research.py` uses a deliberately corrupt
+  HOLDOUT file to prove it is never opened.
+
+All 141 unit tests pass, compileall is clean, and request/report/model hashes
+match. This is genuine offline ML training, but it produced no approved policy.
+
+## Point-in-time FRED external-context foundation
+
+The provider-neutral schema, immutable storage, official read-only FRED graph
+CSV collector, and leakage audit are implemented. The collector uses no API
+key and no paid API. It stores observation date, actual UTC retrieval/arrival
+time, source/release metadata, and a conservative latest-at-retrieval revision
+identity. Because graph CSV is the latest vintage and does not prove original
+publication time, historical values become usable only at retrieval time; they
+are never backdated to their observation dates.
+
+The real immutable snapshot `fred-xauusd-context-20260703-01` was collected and
+inspected. It contains 1,992 observations: 498 each for `DTWEXBGS`, `DGS2`,
+`DGS10`, and `DFII10`. The range begins 1 July 2024. The three yield series end
+29 June 2026; the dollar index ends 26 June 2026, consistent with its later
+publication lag. All request/observation/quality files have SHA-256 records.
+No model was trained, no HOLDOUT was opened, MT5 was not contacted, and no order
+path exists.
+
+Important files/functions:
+
+- `FredCsvGateway.fetch_series()` downloads only the four approved series and
+  assigns conservative retrieval-time availability;
+- `collect_fred_macro_snapshot()` gathers one retrieval snapshot and writes its
+  official metadata and safety flags;
+- `write_macro_snapshot()` writes an immutable, hash-recorded artifact;
+- `resolve_as_of()` returns only observations actually available by a model
+  checkpoint;
+- `run_macro_asof_audit()` compares strict availability with the deliberately
+  unsafe observation-date-only counterfactual without opening HOLDOUT;
+- `tests/test_macro_data.py` and `tests/test_macro_asof_audit.py` prove parsing,
+  immutability, hash checking, allowlisting, and no historical backdating.
+
+The full suite passes: 141 tests. The real FRED collection passed. Codex could
+not run the real cross-artifact audit because the desktop sandbox denied one
+generated data tree in normal mode and the other in elevated mode; this is a
+tool boundary, not an application failure. The owner must run the documented
+audit locally and share its terminal output/report.
+
+## Next gate after the FRED snapshot
+
+The free vintage-aware FRED/ALFRED implementation is complete. The optional
+`fred_api_key` setting validates the local 32-character key, while
+`.env.example` remains blank. `FredVintageGateway` uses official API v1
+`output_type=1` real-time periods, paginates safely, sanitizes provider errors,
+and never persists the key or a keyed URL.
+
+Because FRED supplies a historical availability date but not an exact intraday
+publication timestamp, every version becomes usable at `00:00 UTC` on the day
+after `realtime_start`. This deliberately delays information rather than
+leaking same-day knowledge. Each row stores real-time start/end dates and a
+stable revision identity. Snapshot quality now reports unique observations and
+revision-version counts per series.
+
+The local API key was validated read-only against the official DGS10 vintage
+endpoint. The implemented gateway also passed a real read-only probe: six DGS10
+rows, with the first 22 June observation conservatively available on 24 June.
+No artifact was written by Codex, preventing another sandbox-owner ACL problem.
+All 146 unit tests pass.
+
+Important files/functions:
+
+- `Settings.fred_api_key` and `load_settings()` load and validate the optional
+  local key without introducing broker credentials;
+- `FredVintageGateway.fetch_series()` retrieves all real-time versions with
+  pagination and key-safe errors;
+- `_parse_vintage_rows()` assigns next-day availability and revision identity;
+- `collect_fred_vintage_snapshot()` persists an immutable versioned snapshot
+  while explicitly recording `api_key_persisted=false`;
+- `write_macro_snapshot()` now reports unique observations and revision counts;
+- `resolve_as_of()` selects the latest observation/version genuinely available
+  at a checkpoint;
+- `tests/test_fred_vintage_data.py` covers pagination, revision timing, secret
+  redaction, immutable storage, and quality counts.
+
+The next gate is operator collection plus the real as-of coverage audit. Do not
+create macro features or retrain until that report is inspected. No paid API,
+execution, deep learning, RL, shadow mode, or live trading is authorized.
+
+## Verified vintage coverage and macro feature dataset
+
+The real user-owned vintage snapshot and audit were completed and inspected.
+The snapshot contains 2,478 versions across 517 unique dates per series:
+`DFII10`, `DGS10`, and `DGS2` each have 517 versions and no revisions;
+`DTWEXBGS` has 927 versions, including 410 revision versions. Its first values
+are dated 3 June 2024. The yields end 29 June 2026 and the dollar index ends 26
+June. The API key was not persisted; file hashes pass; HOLDOUT, training, and
+orders are all false.
+
+The strict as-of audit passed 100% coverage for 61,607 TRAIN, 15,068 VALIDATION,
+and 14,892 TEST unique lifecycle checkpoints. This is 91,567/91,567 total. It
+means the external values can be joined without known future leakage under the
+conservative next-day policy. It does not mean they improve predictions.
+
+The point-in-time macro feature builder is implemented, tested, run, and
+inspected. Real immutable artifact:
+`data/features/xauusd/macro_context/`
+`icmarkets-xauusd-macro-context-two-year-01`.
+
+It produced all 91,567 rows with zero insufficient-history skips and 18
+features: level, one-release change, five-release change, and age for each of
+the four series, plus 10y-minus-2y Treasury slope and 10y nominal-minus-real
+spread. Average information age is 2.99 days for `DTWEXBGS` and 1.03 days for
+each yield series; maxima are 7.91 and 5.91 days respectively. Freshness is an
+explicit model input, so weekends and slower dollar publication are visible.
+
+Important files/functions:
+
+- `generate_macro_feature_rows()` advances observation versions only when
+  their `available_at` time is reached and computes past-release changes;
+- `_SeriesState.latest_history()` selects the latest version known at a
+  checkpoint without opening future data;
+- `write_macro_feature_dataset()` writes hash-bound TRAIN/VALIDATION/TEST gzip
+  files and no HOLDOUT file;
+- `build_macro_feature_dataset()` requires exact snapshot/lifecycle hashes and
+  a 100%-coverage audit before building;
+- `tests/test_macro_feature_dataset.py` proves revision timing, derived
+  features, hash binding, immutable IDs, and no-HOLDOUT/no-training behavior.
+
+All 148 unit tests pass. No model was trained in this step. The next safe
+implementation is a paired macro-aware lifecycle logistic baseline using the
+same labels, chronology, algorithm, and selection rules as the rejected
+price-only baseline. Only the additional 18 macro inputs may differ. This will
+measure whether macro context actually improves untouched TEST utility rather
+than merely improving data coverage.
+
+## Paired price-plus-macro lifecycle logistic result
+
+The paired macro-aware logistic baseline is implemented, trained, and inspected.
+It used the exact lifecycle labels/splits, optimizer, epochs, batch size, L2
+grid, confidence grid, abstention policy, and TEST metric as the price-only
+artifact. Only 18 point-in-time macro features were added at each decision
+state. HOLDOUT remained unopened.
+
+Real artifact:
+`data/models/xauusd/lifecycle_macro_logistic/`
+`icmarkets-xauusd-lifecycle-macro-logistic-01`.
+
+TEST incremental utility versus `ALWAYS_CLOSE = 0` and paired price-only delta:
+
+- 5m: macro -7.579 ticks/row, price-only -5.149, delta -2.430 (worse);
+- 15m: macro -0.103, price-only -15.804, delta +15.702 (near break-even but
+  still negative);
+- 60m: macro -6.984, price-only -9.942, delta +2.957 (better but negative).
+
+Therefore the macro logistic model is rejected. Macro context materially helped
+the 15-minute horizon and modestly helped 60 minutes, but it did not produce
+positive TEST utility and damaged five-minute decisions. Five-minute utility was
+negative for both sides, both stop candidates, and every TEST month. Fifteen
+minutes was positive only for the 1.5x stop subgroup and March; sixty minutes
+was positive in February and April but strongly negative in March. The
+dominant TEST drift remains long-window price range/movement at roughly 2.7
+TRAIN standard deviations; macro inputs did not remove that regime problem.
+
+Important files/functions:
+
+- `run_lifecycle_logistic_research()` now optionally attaches the verified
+  macro index while preserving price-only defaults;
+- `_load_macro_feature_index()` verifies schema, hashes, chronology, row counts,
+  and safety flags for TRAIN/VALIDATION/TEST only;
+- `_load_lifecycle_matrix()` adds macro context only at the current decision
+  checkpoint, avoiding duplicate slow features at entry;
+- `_paired_comparison()` requires identical training/search settings and reports
+  validation/TEST deltas against the immutable price-only artifact;
+- `lifecycle_macro_logistic_research.main()` exposes the paired command and
+  explicitly disables automatic promotion;
+- `tests/test_lifecycle_logistic_research.py` tests exact paired settings,
+  added-feature count, mismatch rejection, and HOLDOUT isolation.
+
+All request/report/model hashes passed. All 149 tests pass. No order, shadow,
+demo, or live path was enabled. The next blueprint-aligned implementation is a
+paired gradient-boosted-tree baseline for nonlinear price/macro interactions,
+with the same chronology and no HOLDOUT access. It must be compared against both
+logistic artifacts and `ALWAYS_CLOSE`; model complexity alone is not promotion.
+
+## Exness cross-broker expansion status
+
+The owner activated an Exness Demo terminal with `XAUUSDm`, fixed UTC history
+offset zero, read-only MT5 enabled, and demo account type. A real one-tick
+preflight passed with spread price 0.240 / 240 broker points. No order function
+was called.
+
+The five-year availability probe was completed and inspected. Exness does not
+extend the project to five years: it exposes 999,523 M1 bars from 1 September
+2023 through 2 July 2026, almost the same period as ICMarkets. Exness therefore
+serves cross-broker robustness, not longer history. The full available source
+was collected into 34/34 immutable `quality=OK` chunks under
+`data/raw/mt5/xauusd/bar_history/exness-exness-demo-xauusdm/`
+`exness-xauusdm-m1-full-01` with zero failures.
+
+The native H4/D1 audit passed for 22--26 June 2026: 30/30 H4 and 5/5 D1 OHLC
+matched M1 exactly. Exness native boundaries are UTC H4
+`00/04/08/12/16/20` and D1 `00:00`. M1 history shows a roughly 68-minute daily
+maintenance break shifting between UTC 20:57--22:05 and 21:57--23:05 with US
+DST; weekends remain market closures.
+
+An explicit fail-closed broker research profile is implemented. It preserves
+the existing ICMarkets profile and adds `EXNESS_XAUUSDM_UTC_V1`, accepted only
+for Exness + `XAUUSDm` + fixed zero offset. Feature, path-label, and barrier-
+label builders now use the reviewed profile instead of an ICMarkets-only guard.
+Path gaps are supplied by the profile, and scheduled maintenance is kept
+separate from unexpected data gaps and weekend closures.
+
+The real Exness past-only M1 feature dataset was built and inspected:
+`data/features/xauusd/m1_checkpoint_features/`
+`exness-xauusdm-m1-features-full-01`. It contains 999,523 rows: 816,423 OK and
+183,100 DEGRADED, with a matching compressed-file hash. The request records the
+Exness profile, no model training, and no orders.
+
+Important files/functions:
+
+- `research_profile_for()` returns only reviewed ICMarkets/Exness combinations;
+- `exness_gap_classifier()` identifies measured daily breaks, weekends, and
+  unexpected gaps;
+- `M1BarSeries.from_bars()` now accepts the selected gap classifier;
+- `generate_m1_feature_rows()` accepts the profile's broker-local offset;
+- feature/path/barrier services record the selected profile and validate source
+  history offset fields instead of hardcoding ICMarkets;
+- `tests/test_broker_research_profiles.py` covers summer/winter maintenance,
+  weekends, unexpected gaps, accepted settings, and fail-closed mismatches.
+
+Exness documents `XAUUSDm` as the `-m` Standard-account symbol. Standard
+pricing charges no separate commission, so the Exness research profile now
+records `EXNESS_STANDARD_SUFFIX_M` and requires commission per lot per side
+`0`. Label services reject a conflicting declared commission rather than
+silently copying the ICMarkets assumption.
+
+Real Exness artifacts built and inspected on 3 July 2026:
+
+- path labels: `exness-xauusdm-path-labels-full-01`, with 999,522 rows per
+  horizon and 997,876 complete two-minute paths;
+- barrier labels: `exness-xauusdm-barrier-labels-full-01`, with 1,999,044
+  candidate rows and 1,713,315 complete rows;
+- model-ready data: `exness-xauusdm-model-ready-full-01`, with 839,592 TRAIN,
+  217,280 VALIDATION, 211,098 TEST, and 143,312 sealed HOLDOUT rows;
+- logistic baseline: `exness-xauusdm-logistic-baseline-01`.
+
+The baseline is rejected. It selected L2 `0.01` and threshold `0.55`, but made
+only one validation trade (coverage 0.000461%) and that label lost 3,582 ticks.
+TEST coverage rose to 0.689% and screening utility appeared positive, but that
+large regime/coverage change is unstable and the report explicitly says the
+overlapping label utility is not portfolio P&L. Validation macro-F1 was 0.1790
+and TEST macro-F1 0.1668. HOLDOUT remained unopened.
+
+All generated request hashes and safety flags passed. No orders were enabled.
+All 151 tests pass. The next safe Exness research step is the geometry and
+continuation audit followed by an Exness lifecycle protocol/dataset; it must
+not promote the rejected fixed-barrier classifier. The broader primary-model
+plan still proceeds to one paired gradient-boosted lifecycle baseline before
+any shadow or execution work.
+
+## ICMarkets Standard pricing correction (3 July 2026)
+
+The owner confirmed that the historical ICMarkets `XAUUSD` M1 source came from
+a Standard demo account. ICMarkets Standard embeds its markup in the recorded
+spread and has zero separate commission. Earlier ICMarkets cost-aware artifacts
+incorrectly added the Raw Spread USD commission of `3.50` per lot per side to
+the already-recorded Standard spread. Those old labels, geometry, lifecycle
+datasets, and downstream price/macro models are preserved for audit but are
+superseded and must not be used for promotion or the tree experiment.
+
+The implementation now separates `account_type=demo` from
+`broker_pricing_type=STANDARD|RAW_SPREAD`. `validate_declared_commission()`
+forces ICMarkets Standard to `0`, Raw Spread to `3.50`, and rejects unspecified
+pricing for cost-aware labels. New bar-history requests persist the pricing
+tier. Because the older source request predates this field, corrected label
+requests explicitly record `OPERATOR_CONFIRMED_LEGACY_SOURCE` provenance.
+
+Corrected immutable artifacts were built and inspected:
+
+- path labels: `icmarkets-xauusd-standard-path-labels-two-year-01`;
+- barrier labels: `icmarkets-xauusd-standard-barrier-labels-two-year-01`, with
+  1,413,596 rows and 1,216,395 complete rows;
+- model-ready data: `icmarkets-xauusd-standard-model-ready-two-year-01`, with
+  609,600 TRAIN, 148,365 VALIDATION, 149,023 TEST, and 95,639 sealed HOLDOUT;
+- fixed-barrier logistic: `icmarkets-xauusd-standard-logistic-baseline-01`;
+- geometry audit: `icmarkets-xauusd-standard-geometry-continuation-01`;
+- locked lifecycle protocol: `icmarkets-xauusd-standard-position-lifecycle-01`;
+- lifecycle data: `icmarkets-xauusd-standard-position-lifecycle-two-year-01`;
+- price-only lifecycle logistic:
+  `icmarkets-xauusd-standard-lifecycle-logistic-01`.
+
+The corrected fixed-barrier logistic improved TEST screening utility from
+`-2.1350` to `-1.3000` ticks per row, but validation (`-1.2359`) and TEST remain
+negative. Accuracy is 28.85% VALIDATION / 28.78% TEST and macro-F1 is 0.1594 /
+0.2032. It remains rejected; HOLDOUT was not opened.
+
+Corrected median cost-to-target fell from 9.46%/6.61% to 5.04%/3.52% for the
+two barrier candidates. Continuation rates after target are unchanged because
+commission does not alter the observed price path. This strengthens the prior
+conclusion that cost mattered but fixed short-horizon geometry and regime
+instability are the larger defects.
+
+The corrected lifecycle logistic is also rejected. VALIDATION utility was
+positive at 5/15/60 minutes (`+1.0945`, `+2.9292`, `+1.1137`) but TEST reversed
+to `-6.0607`, `-15.9769`, and `-5.8114`. HOLDOUT remained unopened and no order
+path was enabled.
+
+The corrected macro rebinding and nonlinear experiment are now complete. The
+new as-of audit had 100% strict coverage over 61,607 TRAIN, 15,068 VALIDATION,
+and 14,892 TEST checkpoints. The corrected 18-feature artifact is
+`icmarkets-xauusd-standard-macro-context-two-year-01`.
+
+The corrected paired macro logistic remains rejected. TEST utility was
+`-7.9131`, `-0.2651`, and `-5.7172` ticks per row at 5/15/60 minutes. Macro
+context again helped 15 and 60 minutes but did not beat `ALWAYS_CLOSE=0`.
+
+The first predeclared nonlinear lifecycle model is implemented and run using
+scikit-learn 1.9 histogram gradient boosting. It used only two complexity
+choices (7 or 15 leaves), fixed 100 iterations, no random internal validation,
+VALIDATION-only selection, and one TEST evaluation. Artifact:
+`data/models/xauusd/lifecycle_boosted/`
+`icmarkets-xauusd-standard-lifecycle-boosted-01`.
+
+TEST utility versus corrected references:
+
+- 5m: tree `+0.0694`, price logistic `-6.0607`, macro logistic `-7.9131`,
+  positive in 3/5 TEST months;
+- 15m: tree `-7.0829`, price logistic `-15.9769`, macro logistic `-0.2651`,
+  positive in 1/5 TEST months;
+- 60m: tree `-24.9267`, price logistic `-5.8114`, macro logistic `-5.7172`,
+  positive in 1/5 TEST months.
+
+The tree is rejected: it is not positive at every horizon, does not beat both
+logistic references at every horizon, and is not stable across months/groups.
+The narrow 5-minute result is evidence worth preserving, not permission to
+retune TEST or open HOLDOUT. No order or execution path was enabled.
+
+Exact next implementation: stop model-family tuning and add a read-only IC
+Markets tick-history availability probe plus full available 34-month Standard
+M1 collection under pricing-aware provenance. Tick data will improve bid/ask
+path and within-candle label truth; the extra early M1 history expands TRAIN.
+Only after those materially different inputs are measured should a new model
+protocol be considered.
+
+## Documentation roles
+
+- `trading_system_blueprint.tex`: authoritative specification.
+- `current_project_handoff.md`: current state and continuation instructions.
+- `xauusd_research_plan.md`: research rationale and phased plan.
+- `project_commands.md`: exact PowerShell commands and expected output.
+- `project_file_map.md`: detailed file/function responsibilities.
+- `codex_setup.md`: local Codex/environment setup.
+
+Update this handoff after each meaningful implementation or verified artifact.
+
+## Copy-paste prompt for a new chat or AI
+
+```text
+We are continuing an existing Windows/VS Code Python MT5 trading-system project.
+Before answering or editing anything, read these files in order:
+1. AGENTS.md
+2. docs/trading_system_blueprint.tex
+3. docs/current_project_handoff.md
+4. docs/xauusd_research_plan.md
+5. docs/project_commands.md
+6. docs/project_file_map.md
+
+Treat those files as the memory of the previous conversation. The blueprint is
+authoritative. Preserve all existing working-tree and owner changes; inspect
+git status before editing and never reset/discard them. The environment uses
+Windows PowerShell, `venv`, `.\venv\Scripts\Activate.ps1`, and editable install.
+
+Current scope is XAUUSD with ICMarkets Demo as the primary read-only research
+source. Do not connect credentials, place orders, add order_send, enable demo or
+live execution, add paid APIs, add BTCUSD/ETHUSD, build FastAPI/dashboard, or
+train deep learning/RL. Keep HOLDOUT unopened.
+
+First summarize the current status back to me. Then continue only with the
+`Exact next implementation` in docs/current_project_handoff.md. For every code
+change, add useful comments around non-obvious logic, add/update tests, update
+the handoff, command reference, file map, and research plan where relevant, and
+explain in plain English which files and functions do what. Do not claim a
+model or artifact succeeded unless its real output was inspected.
+```
