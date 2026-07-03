@@ -1968,6 +1968,43 @@ Tests executable ask entry, tick-ordered barrier resolution, adverse stop
 handling, lifecycle censoring after an earlier real stop, deterministic
 artifact safety flags, and immutable output behavior.
 
+### `src/trading_app/research/multifidelity_protocol.py`
+
+- `build_multifidelity_protocol()` records the owner-authorized retirement of
+  the rejected protocol, separates M1 feature and tick-label roles, freezes
+  development/embargo/HOLDOUT chronology, and defines monthly walk-forward
+  windows and allowed/forbidden next steps;
+- `validate_multifidelity_protocol()` verifies the internal payload hash,
+  prospective chronology, sealed HOLDOUT, forbidden M1-only execution labels,
+  and false training/order flags.
+
+### `src/trading_app/data_storage/multifidelity_protocols.py`
+
+- `write_multifidelity_protocol()` atomically writes an immutable protocol
+  bundle and manifest hash;
+- `load_multifidelity_protocol()` checks both the manifest file hash and the
+  protocol's internal content hash before returning it.
+
+### `src/trading_app/services/lock_multifidelity_protocol.py`
+
+- `lock_multifidelity_protocol()` inventories every source and writes the
+  generation-two protocol without reading future labels;
+- `_m1_inventory()` verifies all 34 quality-OK bar chunks and 999,527 bars;
+- `_tick_inventory()` verifies all 64 compressed tick chunks and 40,117,559
+  ticks;
+- `_fidelity_inventory()` and `_correction_inventory()` verify the evidence
+  that justifies strict data roles;
+- `_retired_protocol_inventory()` preserves the old protocol hash and marks it
+  ineligible for promotion;
+- `_validate_common_provenance()` prevents broker, symbol, pricing, or timestamp
+  normalization mixing.
+
+### `tests/test_multifidelity_protocol.py`
+
+Tests owner-authorized boundary reset, prospective chronology, strict M1/tick
+roles, immutable storage, tamper detection, broker mixing rejection, and false
+HOLDOUT/training/order flags.
+
 ### `src/trading_app/services/mt5_bar_history.py`
 
 The existing collector was reused to create

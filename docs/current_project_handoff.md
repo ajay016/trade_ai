@@ -943,14 +943,32 @@ every side/horizon (`-1.50/-1.09` ticks at 5m LONG/SHORT,
 the old M1 execution labels were generally optimistic; tick fidelity does not
 rescue the rejected lifecycle baseline.
 
-Exact next decision before implementation: choose the research boundary.
-Keeping the old 18 April HOLDOUT leaves only about ten tick-development days,
-which is inadequate for another model. The recommended option is to explicitly
-retire the rejected protocol, treat all already inspected April--July data as
-development, lock a new prospective HOLDOUT beginning after the latest used
-data, and build a multi-fidelity protocol: 34 months of M1 bid history for
-features plus tick-accurate executable labels where available. This changes a
-research boundary, so obtain owner confirmation before implementing it.
+The owner approved the recommended boundary reset. Generation-two protocol
+`data/research_protocols/xauusd/multifidelity/`
+`icmarkets-xauusd-multifidelity-20260704-01` is now locked. Its protocol file
+hash matches its manifest and its internal content hash validates.
+
+The old April 18 lifecycle protocol is explicitly
+`RETIRED_REJECTED_NOT_PROMOTION_ELIGIBLE`; it is preserved for audit but cannot
+promote a model. All inspected data through `2026-07-03T00:00:00Z` is now
+development. July 3--6 is an embargo, and the new prospective HOLDOUT begins
+`2026-07-06T00:00:00Z`. The HOLDOUT requires at least 20 completed trading days
+and 28 calendar days before one-time outcome evaluation. Operational collection
+and quality checks are allowed; outcome labels are not.
+
+The protocol hash-verifies 999,527 M1 bars across 34 chunks and 40,117,559
+ticks across 64 chunks. Roles are strict: M1 bid history supplies past-only
+features/regime context; recorded bid/ask ticks supply executable labels. M1
+plus a constant spread is forbidden as label truth. Development selection uses
+expanding monthly walk-forward windows (May, then June--2 July) with a 240-minute
+purge. There is no claim of an untouched historical TEST because all old data
+was inspected. No training or order path was enabled.
+
+Exact next implementation: rebuild tick-aware barrier and lifecycle labels for
+the full 6 April--2 July development interval under the new protocol, rather
+than the old ten-day cutoff. Bind the output to the generation-two protocol,
+create chronological walk-forward-ready rows, and keep every July 6+ HOLDOUT
+outcome inaccessible. Do not train a model in that dataset-building step.
 
 ## Documentation roles
 

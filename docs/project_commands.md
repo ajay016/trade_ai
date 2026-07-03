@@ -2243,3 +2243,30 @@ git status --short
 Expected report inspection starts with 22,884 unchanged, 251 changed, and 165
 data-invalid barrier rows. Tests must end with `OK`. This command reads local
 artifacts only; MT5 does not need to be open.
+
+## Generation-two multi-fidelity protocol
+
+This immutable protocol lock completed successfully. Do not rerun its ID:
+
+```powershell
+python -m trading_app.services.lock_multifidelity_protocol --m1 "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-m1-full-01" --ticks "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --fidelity-report "data\research\xauusd\tick_m1_fidelity\icmarkets-xauusd-standard-tick-m1-fidelity-02\report.json" --correction-dataset "data\normalized\mt5\xauusd\tick_corrections\icmarkets-xauusd-standard-tick-corrections-development-02" --retired-protocol "data\research_protocols\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-01" --protocol-id icmarkets-xauusd-multifidelity-20260704-01 --prospective-holdout-start 2026-07-06T00:00:00+00:00
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "from pathlib import Path; from trading_app.data_storage.multifidelity_protocols import load_multifidelity_protocol; p=load_multifidelity_protocol(Path(r'data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01')); print(p['generation'], p['chronology']['development_end_exclusive'], p['prospective_holdout']['start'], p['holdout_opened'])"
+git status --short
+```
+
+Expected protocol output:
+
+```text
+2 2026-07-03T00:00:00+00:00 2026-07-06T00:00:00+00:00 False
+```
+
+MT5 does not need to be open for these verification commands.

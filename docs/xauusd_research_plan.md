@@ -561,6 +561,26 @@ after the latest used date. The recommended route is the latter, combined with
 34 months of M1 bid features and tick-accurate executable labels where present.
 No boundary reset may occur without owner confirmation.
 
+The owner approved the reset and generation two is now locked. The rejected
+April 18 protocol is retired, not erased. All inspected information through
+2 July is development; 3--5 July is embargo; the new prospective HOLDOUT starts
+6 July. It must accumulate at least 20 trading days and 28 calendar days before
+one-time outcome evaluation. Collection may run during that period, but only
+operational quality—not outcomes or strategy performance—may be inspected.
+
+The multi-fidelity design avoids pretending that one imperfect source can do
+every job. The complete 34-month M1 bid history supplies past-only price and
+regime features. The April--July bid/ask tick archive supplies executable label
+truth. Constant-spread ask reconstruction is forbidden. Since all historical
+periods were inspected, development uses expanding monthly walk-forward checks
+rather than relabelling an old period as an untouched TEST.
+
+The next implementation is a generation-two full-overlap tick-label dataset.
+It will regenerate barrier and lifecycle rows from 6 April through 2 July,
+attach M1 features at the same decision timestamps, and prepare May and
+June--July walk-forward validation windows. It will not read July 6+ outcomes,
+train a model, or authorize execution.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest
