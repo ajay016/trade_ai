@@ -542,6 +542,25 @@ compare them with M1 labels, and measure transition/utility error by side,
 horizon, spread regime, and candidate. Only after those rules are frozen will
 a new full-M1 protocol be locked. HOLDOUT remains sealed.
 
+The development correction is complete and confirms material optimism in the
+old M1 labels. Across 23,300 barrier rows, corrected utility was lower by
+12.24 LONG ticks and 13.55 SHORT ticks on average. There were 251 best-action
+changes and 165 newly invalid rows. Errors worsened in wide spreads and in the
+longer/wider candidate. Across 6,397 lifecycle rows, HOLD-minus-CLOSE utility
+also shifted negatively at every horizon and side; 60-minute LONG was lower by
+17.18 ticks on average. The rejected baseline is therefore not rescued by
+better execution fidelity.
+
+The correction deliberately stopped at the old 18 April HOLDOUT boundary. That
+protects the locked experiment but leaves only roughly ten tick-development
+days, too little for credible retraining. The next protocol decision should be
+explicit rather than hidden: either preserve that old holdout and wait for more
+development ticks, or retire the rejected protocol, classify all already
+inspected April--July data as development, and lock a new prospective holdout
+after the latest used date. The recommended route is the latter, combined with
+34 months of M1 bid features and tick-accurate executable labels where present.
+No boundary reset may occur without owner confirmation.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

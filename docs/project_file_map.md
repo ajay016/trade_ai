@@ -1942,6 +1942,32 @@ Builds synthetic immutable tick/M1/label inputs and proves that tick order
 resolves an M1 same-bar ambiguity, bid/ask OHLC is measured, IDs are immutable,
 and HOLDOUT/training/orders remain false.
 
+### `src/trading_app/services/tick_correction_dataset.py`
+
+- `build_tick_correction_dataset()` verifies the tick, fidelity, barrier,
+  lifecycle, and protocol hashes and enforces the locked HOLDOUT cutoff;
+- `_load_quote_minutes()` streams verified ticks into exact bid/ask minute
+  paths without retaining millions of tick objects;
+- `_build_barrier_corrections()` preserves past-defined distance geometry but
+  replaces approximated entries/exits with executable tick sides;
+- `_resolve_pending_touches()` performs a second streaming pass so first
+  target/stop order and adverse stop gaps use actual ticks;
+- `_build_lifecycle_positions()` reconstructs existing development positions
+  with real ask entries and protective stops;
+- `_finalize_lifecycle()` recalculates CLOSE/HOLD utility, censors states that
+  real ticks stopped earlier, and reports transitions by horizon/side/stop/
+  spread regime;
+- `_finalize_barriers()` writes outcome, best-action, and utility transitions
+  by side, candidate, and entry-spread regime;
+- `_write_dataset()` atomically persists deterministic gzip rows and a manifest
+  containing hashes and false HOLDOUT/training/order flags.
+
+### `tests/test_tick_correction_dataset.py`
+
+Tests executable ask entry, tick-ordered barrier resolution, adverse stop
+handling, lifecycle censoring after an earlier real stop, deterministic
+artifact safety flags, and immutable output behavior.
+
 ### `src/trading_app/services/mt5_bar_history.py`
 
 The existing collector was reused to create

@@ -915,11 +915,42 @@ features, but M1 plus one constant spread is not reliable enough for
 executable-side labels, especially short exits/stops. Existing M1-derived
 lifecycle results remain historical baselines, not promotion evidence.
 
-Exact next implementation: build a hash-bound tick-aware correction dataset
-for the April--July overlap. Recompute executable bid/ask barrier outcomes and
-lifecycle checkpoints from real ticks, compare them with M1 labels, and report
-outcome/utility transition matrices. Use that measured correction to lock a
-fresh full-M1 protocol; do not retrain or open HOLDOUT yet.
+The development-only tick correction is now complete. Final artifact:
+`data/normalized/mt5/xauusd/tick_corrections/`
+`icmarkets-xauusd-standard-tick-corrections-development-02`. Artifact `-01`
+lacks the final grouped summaries and is superseded by `-02`.
+
+The service enforced the locked HOLDOUT boundary by flooring it to the last
+complete minute (`2026-04-18T02:12:00Z`). It read 4,155,204 verified ticks from
+10 files and built 13,544 executable quote minutes. It corrected 23,300
+barrier rows and 6,397 lifecycle rows across 474 hypothetical positions.
+All output hashes match; HOLDOUT/training/orders are false.
+
+Barrier result: 22,884 best actions were unchanged, 251 changed, and 165 became
+data-invalid because the tick path had a missing minute. M1 utility was
+optimistic: corrected minus old utility averaged `-12.2380` ticks for LONG and
+`-13.5475` for SHORT. The wider 60m/2x candidate was most overstated
+(`-13.3234` LONG, `-14.9333` SHORT). Wide entry-spread SHORT rows were worse by
+`-22.0484` ticks on average. Outcome changes included 128 SHORT and 85 LONG
+old target-first cases becoming stop-first; only four LONG stop-first cases
+became target-first.
+
+Lifecycle result: action changes increased with horizon: 76 at 5m, 187 at 15m,
+and 697 at 60m. Corrected HOLD-minus-CLOSE comparison shifted negatively at
+every side/horizon (`-1.50/-1.09` ticks at 5m LONG/SHORT,
+`-4.14/-2.21` at 15m, and `-17.18/-5.34` at 60m). The largest grouped error was
+60m LONG with the 2x stop in elevated spreads: `-31.5964` ticks. This confirms
+the old M1 execution labels were generally optimistic; tick fidelity does not
+rescue the rejected lifecycle baseline.
+
+Exact next decision before implementation: choose the research boundary.
+Keeping the old 18 April HOLDOUT leaves only about ten tick-development days,
+which is inadequate for another model. The recommended option is to explicitly
+retire the rejected protocol, treat all already inspected April--July data as
+development, lock a new prospective HOLDOUT beginning after the latest used
+data, and build a multi-fidelity protocol: 34 months of M1 bid history for
+features plus tick-accurate executable labels where available. This changes a
+research boundary, so obtain owner confirmation before implementing it.
 
 ## Documentation roles
 

@@ -2219,3 +2219,27 @@ Expected inspection output begins approximately `0.999994 0.347697` and ends
 with `{'STOP_FIRST': 420, 'TARGET_FIRST': 277}`. Tests must end with `OK`.
 Do not rerun the collection or audit commands above; they are recorded only so
 the provenance of the immutable artifacts remains reproducible.
+
+## Development-only tick correction dataset
+
+This command completed successfully. Its immutable `-02` ID is the final
+artifact; do not rerun it. The earlier `-01` is superseded.
+
+```powershell
+python -m trading_app.services.tick_correction_dataset --ticks "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --fidelity-report "data\research\xauusd\tick_m1_fidelity\icmarkets-xauusd-standard-tick-m1-fidelity-02\report.json" --barrier-labels "data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-standard-barrier-labels-two-year-01" --lifecycle-dataset "data\features\xauusd\position_lifecycle\icmarkets-xauusd-standard-position-lifecycle-two-year-01" --dataset-id icmarkets-xauusd-standard-tick-corrections-development-02
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; p=pathlib.Path(r'data\normalized\mt5\xauusd\tick_corrections\icmarkets-xauusd-standard-tick-corrections-development-02\report.json'); r=json.loads(p.read_text()); print(r['barrier_comparison']['best_action_summary']); print(r['barrier_comparison']['utility_delta']); print(r['lifecycle_comparison']['action_summary_by_horizon'])"
+git status --short
+```
+
+Expected report inspection starts with 22,884 unchanged, 251 changed, and 165
+data-invalid barrier rows. Tests must end with `OK`. This command reads local
+artifacts only; MT5 does not need to be open.
