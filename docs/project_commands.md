@@ -2196,20 +2196,26 @@ git status --short
 Expected configuration output is `ICMarkets XAUUSD demo STANDARD`. The two
 collection commands above are historical records, not commands to rerun now.
 
-## ICMarkets Standard compressed tick collection
+## ICMarkets Standard compressed ticks and M1 fidelity
 
-The timestamp audit and 2 July smoke ID already completed; do not rerun them.
-Run this now while MT5 is logged into the IC Markets Standard demo account:
+The full collection and final fidelity audit completed successfully. These IDs
+are immutable and must not be rerun:
 
 ```powershell
 .\venv\Scripts\Activate.ps1
 python -m pip install -e .
 python -m trading_app.services.mt5_tick_history_collect --from-date 2026-04-06 --to-date 2026-07-02 --dataset-id icmarkets-xauusd-standard-ticks-20260406-20260702-01 --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json"
+
+python -m trading_app.services.tick_m1_fidelity_audit --ticks "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --m1 "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-m1-full-01" --barrier-labels "data\normalized\mt5\xauusd\barrier_labels\icmarkets-xauusd-standard-barrier-labels-two-year-01" --audit-id icmarkets-xauusd-standard-tick-m1-fidelity-02
+
+# Current local verification; these are the commands to run now.
 python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\tick_m1_fidelity\icmarkets-xauusd-standard-tick-m1-fidelity-02\report.json'); r=json.loads(p.read_text()); print(r['minute_fidelity']['bid_ohlc_field_match_rate'], r['minute_fidelity']['ask_ohlc_field_match_rate'], r['ambiguous_label_resolution']['outcomes'])"
 git status --short
 ```
 
-Success ends with `failed=0`, `compression=gzip resumable=True orders=False`.
-Weekends are `skipped_weekend`; unavailable early days may be `unavailable`.
-If interrupted, rerun the same command: existing chunks are hash-verified and
-skipped. Audit-setting or hash mismatch errors deliberately stop collection.
+Expected inspection output begins approximately `0.999994 0.347697` and ends
+with `{'STOP_FIRST': 420, 'TARGET_FIRST': 277}`. Tests must end with `OK`.
+Do not rerun the collection or audit commands above; they are recorded only so
+the provenance of the immutable artifacts remains reproducible.

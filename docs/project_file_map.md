@@ -1921,6 +1921,27 @@ hashes; `verify_existing_chunk()` checks both hashes before resume skips it.
 Fake responses test timestamp selection, gzip output, weekends, resume,
 immutable provenance, tamper rejection, and absence of order calls.
 
+### `src/trading_app/services/tick_m1_fidelity_audit.py`
+
+- `run_tick_m1_fidelity_audit()` hash-verifies ticks, M1 bars, and existing
+  barrier labels, then writes one immutable no-HOLDOUT report;
+- `_load_bars()` reads only M1 chunks overlapping tick coverage and rejects
+  non-OK quality or changed hashes;
+- `_load_ambiguous_cases()` extracts only M1 same-bar ambiguities and maps the
+  reported event minute without using later information;
+- `_scan_ticks()` streams 40 million rows rather than loading them in memory,
+  compares bid and actual ask OHLC, measures constant-spread errors, and records
+  first executable barrier touches;
+- `_resolution_report()` reports target-first, stop-first, tied, and
+  unreproduced outcomes by candidate and side;
+- `_counter_quantile()` calculates spread percentiles from compact counts.
+
+### `tests/test_tick_m1_fidelity_audit.py`
+
+Builds synthetic immutable tick/M1/label inputs and proves that tick order
+resolves an M1 same-bar ambiguity, bid/ask OHLC is measured, IDs are immutable,
+and HOLDOUT/training/orders remain false.
+
 ### `src/trading_app/services/mt5_bar_history.py`
 
 The existing collector was reused to create

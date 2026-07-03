@@ -524,6 +524,24 @@ compares tick-resolved stop/target ordering and lifecycle paths against M1
 approximations. This measures label noise; it does not itself prove an edge or
 authorize reopening TEST/HOLDOUT.
 
+That collection and fidelity audit are complete. The 64 chunks contain
+40,117,559 ticks with no failed or unavailable weekdays and no out-of-order
+rows. Bid OHLC agrees with M1 almost exactly, validating M1 as the long-history
+price-feature source. However, adding each bar's single spread value to bid
+OHLC reproduced only 34.77% of actual ask OHLC fields and exactly reproduced
+only 11.87% of ask minutes. The bar spread understated 69.46% of tick spreads.
+
+This separates two questions that were previously mixed together: candle price
+history is reliable, while executable-side path labels are not reliable when
+spread is treated as constant for a minute. Real ticks also resolved all 697
+M1 same-bar ambiguities in the overlap (420 stop-first, 277 target-first).
+
+The next stage is not another model search. It is a tick-aware correction
+dataset for the overlap: recompute bid/ask barrier and lifecycle outcomes,
+compare them with M1 labels, and measure transition/utility error by side,
+horizon, spread regime, and candidate. Only after those rules are frozen will
+a new full-M1 protocol be locked. HOLDOUT remains sealed.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

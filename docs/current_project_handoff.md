@@ -890,10 +890,36 @@ exact duplicates, p50/p90/p99 spread `0.09/0.11/0.12`, and a 4.47 MB gzip
 file. Its stored and recomputed SHA-256 hashes match. The 3,660.653-second
 maximum gap is the daily metals maintenance closure. No orders were enabled.
 
-Exact next operator task: run the resumable collector for 6 April through
-2 July 2026 using the new dataset ID in `project_commands.md`. After inspecting
-it, implement the tick-vs-M1 path-fidelity audit. Do not retrain models until
-that audit and a fresh full-M1 protocol are locked.
+The full compressed collection is complete: 64 weekday chunks, 40,117,559
+ticks, 293.19 MB compressed, zero unavailable/failed days, zero out-of-order
+ticks, and 64/64 matching data hashes. There are 2,558 exact duplicate rows;
+they are retained as source observations and explicitly measured.
+
+The final ask-aware fidelity artifact is
+`data/research/xauusd/tick_m1_fidelity/`
+`icmarkets-xauusd-standard-tick-m1-fidelity-02`. It compared 86,226 minutes
+and all 40,117,559 spreads. Bid M1 OHLC is highly faithful: 99.99942% of fields
+matched and 86,225/86,226 minutes matched exactly. The constant-spread ask
+reconstruction is not faithful: only 34.7697% of ask OHLC fields and
+10,232/86,226 complete ask minutes matched. The M1 spread understated the
+actual tick spread on 69.4585% of ticks; tick spread p50/p90/p99 was 10/12/24
+points and mean absolute spread error was 0.027626 price units.
+
+All 697 M1 `AMBIGUOUS_SAME_BAR` cases in the overlap were resolved by tick
+order: 420 stop-first and 277 target-first. HOLDOUT was not opened, no model was
+trained, and no order path exists. Artifact `-01` lacks the final ask-side
+fields and is superseded by `-02`.
+
+Research conclusion: M1 bid candles remain suitable for long-history price
+features, but M1 plus one constant spread is not reliable enough for
+executable-side labels, especially short exits/stops. Existing M1-derived
+lifecycle results remain historical baselines, not promotion evidence.
+
+Exact next implementation: build a hash-bound tick-aware correction dataset
+for the April--July overlap. Recompute executable bid/ask barrier outcomes and
+lifecycle checkpoints from real ticks, compare them with M1 labels, and report
+outcome/utility transition matrices. Use that measured correction to lock a
+fresh full-M1 protocol; do not retrain or open HOLDOUT yet.
 
 ## Documentation roles
 
