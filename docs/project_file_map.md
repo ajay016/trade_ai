@@ -2116,6 +2116,39 @@ flags, and verifies immutable audit IDs.
 source while preserving its existing atomic request/report/manifest hashes and
 false HOLDOUT/training/order flags.
 
+### `src/trading_app/research/generation2_entry.py`
+
+- `EntryMatrix`, `EntryStandardizer`, and `EntryModel` define the three-action
+  entry research data and softmax model;
+- `fit_entry_standardizer()` calculates preprocessing from TRAIN only;
+- `train_entry_model()` performs deterministic chronological Adam training;
+- `evaluate_entry_model()` applies the fixed confidence-to-NO_TRADE rule and
+  reports utility, coverage, classification, month, and predicted-side metrics;
+- `entry_references()` calculates NO_TRADE, always-LONG, always-SHORT, and
+  non-tradable hindsight-oracle references.
+
+### `src/trading_app/services/generation2_entry_baseline.py`
+
+- `run_generation2_entry_baseline()` trains each fold/candidate combination and
+  applies positivity, best-constant, and month-stability gates;
+- `_load_entry_matrices()` joins only quality-OK M1 features to complete
+  bid/ask tick outcomes and preserves stored chronology;
+- `_target_action()` catches disagreement between saved `best_action` and
+  executable LONG/SHORT net ticks;
+- `main()` prints utility and no-skill references for all four experiments.
+
+### `src/trading_app/data_storage/generation2_entry_artifacts.py`
+
+`write_generation2_entry_artifact()` atomically persists all four models,
+TRAIN-only mean/scale arrays, reports, requests, and hashes with false
+HOLDOUT/order flags.
+
+### `tests/test_generation2_entry_baseline.py`
+
+Creates synthetic April/May/June tick-utility labels for both candidates,
+trains both folds, verifies references and immutable IDs, and confirms no
+HOLDOUT or order path is enabled.
+
 ## Local generated-data cleanup note
 
 The raw Exness M1 archive remains available. Three reproducible derived Exness

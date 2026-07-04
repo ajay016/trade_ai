@@ -635,6 +635,21 @@ walk-forward baseline will predict LONG, SHORT, or NO_TRADE and compare against
 deterministic no-skill references. Rejected lifecycle predictions will not be
 used to improve or contaminate these entry labels.
 
+The simple generation-two entry logistic baseline is now complete and rejected.
+May utility was negative for both the 60m and 240m candidates. The later 60m
+candidate was mildly positive overall (`+0.4239`) but reversed from positive
+June to negative partial July and had losing LONG predictions. The later 240m
+candidate was slightly negative with only seven trades. No fold/candidate set
+passed the required positivity, best-constant, and month-stability combination.
+
+One price-only nonlinear entry baseline remains justified because a linear
+softmax boundary may miss interactions between volatility, trend, range
+position, session, and candidate geometry. The next experiment will use one
+predeclared gradient-boosted configuration on the exact same folds and labels,
+paired directly against logistic and deterministic references. Failure will
+close price-only entry-model escalation for this development period; it will
+not trigger repeated tree or threshold searches.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

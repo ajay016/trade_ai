@@ -1118,13 +1118,61 @@ Important code responsibilities:
   best-day removal, and absolute contribution concentration;
 - `_interpret()` applies the predeclared robustness checks without retraining.
 
-Exact next implementation: build the first generation-two tick-accurate entry
-screening baseline. Use the existing barrier rows to ask LONG, SHORT, or
-NO_TRADE at each five-minute checkpoint; train only on each fold's TRAIN rows
-and evaluate later VALIDATION. Compare with deterministic NO_TRADE and simple
-always-LONG/always-SHORT references, report executable tick utility and
-side/month/candidate stability, and keep the rejected lifecycle models out of
-the entry labels. Do not open July 6+ prospective HOLDOUT or enable orders.
+The first generation-two tick-accurate entry screening baseline is implemented,
+trained, and inspected. Artifact:
+`data/models/xauusd/generation2_entry_logistic/`
+`icmarkets-xauusd-generation2-entry-logistic-01`.
+
+It trains separate fixed logistic models for both barrier candidates in both
+chronological folds. Inputs are past-only M1 features. Targets are LONG, SHORT,
+or NO_TRADE, determined from actual tick-side net results. The rejected
+lifecycle models are not inputs. Fixed settings are L2 `0.001`, trade
+probability `0.55`, and eight epochs; validation was not searched.
+
+Validation utility in ticks per candidate checkpoint:
+
+- fold 1 / May, 60m candidate: `-1.4920`, 1.26% coverage;
+- fold 1 / May, 240m candidate: `-2.4312`, 1.89% coverage;
+- fold 2 / June--2 July, 60m candidate: `+0.4239`, 1.83% coverage;
+- fold 2 / June--2 July, 240m candidate: `-0.0804`, 0.14% coverage.
+
+The result is rejected. The only positive aggregate—the later 60m candidate—
+was `+0.8200` in June but `-3.6674` in partial July. Its LONG predictions lost
+`-60.4884` ticks per trade while SHORT predictions made `+93.7451`; therefore
+it is side-unstable. The May 240m period also had an always-SHORT reference of
+`+10.6185` while the model lost `-2.4312`, showing that the linear model failed
+even against a simple period-wide action. Final status is
+`PROMOTION_NOT_ALLOWED`.
+
+The loader read 27,924 eligible source rows and excluded 185 rows with a
+censored side. Candidate rows share checkpoints, so utility remains screening
+evidence rather than portfolio P&L. Fixed barrier outcomes are entry proxies;
+they do not change the final requirement for dynamic exits and hard protective
+stops.
+
+Important code responsibilities:
+
+- `run_generation2_entry_baseline()` verifies the dataset, trains all four
+  fold/candidate models, evaluates fixed references, and applies the gate;
+- `_load_entry_matrices()` joins barrier rows to quality-OK features and obeys
+  each stored fold role;
+- `_target_action()` independently verifies the stored best action against
+  LONG/SHORT executable utility;
+- `train_entry_model()` performs deterministic chronological multinomial
+  logistic training;
+- `evaluate_entry_model()` reports coverage, utility, classification,
+  predicted-side, and month metrics;
+- `write_generation2_entry_artifact()` atomically stores models, TRAIN-only
+  preprocessing, request, report, and hashes.
+
+Exact next implementation: run one paired generation-two gradient-boosted
+entry baseline using the same feature rows, labels, folds, candidates, and
+fixed trade threshold. Use a small predeclared tree configuration without
+validation search. It must beat NO_TRADE, the best constant action, and this
+logistic reference in every fold/candidate with positive month stability;
+otherwise price-only entry screening is rejected for this development period.
+Do not add macro unless the price-only nonlinear model first passes, and do not
+open prospective HOLDOUT or enable orders.
 
 ## Documentation roles
 
