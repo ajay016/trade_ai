@@ -650,6 +650,21 @@ paired directly against logistic and deterministic references. Failure will
 close price-only entry-model escalation for this development period; it will
 not trigger repeated tree or threshold searches.
 
+That fixed nonlinear entry experiment is complete and rejected. The tree
+improved logistic in three of four paired comparisons and produced positive
+aggregate utility for three combinations, but May 240m remained negative, the
+later 60m candidate was worse than logistic, and partial-July/month/side
+stability failed. The tiny later 240m gain came from only 18 trades and no July
+trades. No macro entry model, additional tree configuration, or threshold
+search is allowed on this inspected development period.
+
+Neither entry nor lifecycle research has earned prospective outcome access.
+The next engineering step is therefore an outcome-sealed prospective tick
+collector bound to the generation-two protocol. It will accumulate future
+ICMarkets Standard bid/ask evidence and expose only operational quality until a
+future, independently justified candidate exists and the minimum 20 trading
+days/28 calendar days are complete.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

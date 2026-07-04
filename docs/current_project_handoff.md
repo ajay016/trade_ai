@@ -1165,14 +1165,57 @@ Important code responsibilities:
 - `write_generation2_entry_artifact()` atomically stores models, TRAIN-only
   preprocessing, request, report, and hashes.
 
-Exact next implementation: run one paired generation-two gradient-boosted
-entry baseline using the same feature rows, labels, folds, candidates, and
-fixed trade threshold. Use a small predeclared tree configuration without
-validation search. It must beat NO_TRADE, the best constant action, and this
-logistic reference in every fold/candidate with positive month stability;
-otherwise price-only entry screening is rejected for this development period.
-Do not add macro unless the price-only nonlinear model first passes, and do not
-open prospective HOLDOUT or enable orders.
+The one allowed generation-two nonlinear entry comparison is implemented,
+trained, and inspected. Artifact:
+`data/models/xauusd/generation2_entry_boosted/`
+`icmarkets-xauusd-generation2-entry-boosted-01`.
+
+It uses scikit-learn histogram gradient boosting with one fixed configuration:
+15 leaves, learning rate `0.05`, 100 iterations, minimum 200 samples per leaf,
+L2 `1.0`, no early stopping, random seed zero, and the same `0.55` trade
+threshold as logistic. There was no tree or threshold search. Every result is
+paired to the saved logistic artifact on identical fold/candidate rows.
+
+Validation utility in ticks per candidate checkpoint, tree versus logistic:
+
+- fold 1 / May, 60m: `+0.8231` vs `-1.4920`;
+- fold 1 / May, 240m: `-0.8038` vs `-2.4312`;
+- fold 2 / June--2 July, 60m: `+0.3393` vs `+0.4239`;
+- fold 2 / June--2 July, 240m: `+0.0362` vs `-0.0804`.
+
+The tree improved logistic in three of four comparisons and made three
+aggregates positive, but it failed every complete promotion condition. May
+240m remained negative and far below always-SHORT `+10.6185`. The later 60m
+candidate was worse than logistic and reversed from June `+0.6485` to partial
+July `-2.8546`. Later LONG predictions were negative for both candidates. The
+later 240m model made only 18 trades and made none in partial July, so its tiny
+`+0.0362` aggregate is not stable evidence. Final status is
+`PROMOTION_NOT_ALLOWED`.
+
+This closes price-only entry-model escalation for the inspected generation-two
+development period. Do not add macro, tune another tree, or search thresholds
+to rescue it. Fixed-barrier entry labels remain useful research proxies but no
+entry or lifecycle candidate is eligible for prospective HOLDOUT evaluation.
+
+Important code responsibilities:
+
+- `run_generation2_entry_boosted()` verifies the dataset/logistic pairing,
+  trains exactly four fixed trees, and applies the strict paired gate;
+- `EntryBoostedConfig` freezes the one allowed tree complexity;
+- `evaluate_entry_probabilities()` applies identical utility/classification
+  metrics to logistic and tree probabilities;
+- `_load_logistic_reference()` verifies hashes, dataset, candidates, threshold,
+  and HOLDOUT safety before comparison;
+- `write_generation2_entry_boosted_artifact()` atomically persists trusted
+  local joblib models, reports, requests, and hashes.
+
+Exact next implementation: build a generation-two prospective HOLDOUT tick
+collector/quality monitor bound to the locked protocol. It may collect ICMarkets
+Standard XAUUSD bid/ask ticks from 6 July onward and report only chronology,
+hashes, gaps, spreads, duplicates, and completed trading-day counts. It must
+not build outcome labels, score any model, inspect strategy performance, open
+HOLDOUT outcomes, or enable orders. This lets future evidence accumulate while
+model escalation remains closed.
 
 ## Documentation roles
 

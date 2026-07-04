@@ -2149,6 +2149,34 @@ Creates synthetic April/May/June tick-utility labels for both candidates,
 trains both folds, verifies references and immutable IDs, and confirms no
 HOLDOUT or order path is enabled.
 
+### Boosted support in `src/trading_app/research/generation2_entry.py`
+
+`evaluate_entry_probabilities()` applies the same threshold, classification,
+coverage, utility, action, and month metrics to probabilities from logistic or
+another model family. This prevents the tree from receiving easier scoring.
+
+### `src/trading_app/services/generation2_entry_boosted.py`
+
+- `EntryBoostedConfig` freezes one small tree configuration;
+- `run_generation2_entry_boosted()` trains one tree per fold/candidate on the
+  same matrices as logistic and requires positivity, best-constant, logistic,
+  and month-stability gates;
+- `_load_logistic_reference()` hash-checks the exact paired artifact and
+  rejects dataset, candidate, threshold, or HOLDOUT mismatch;
+- `main()` prints tree utility, logistic utility, and paired delta.
+
+### `src/trading_app/data_storage/generation2_entry_boosted_artifacts.py`
+
+`write_generation2_entry_boosted_artifact()` stores the four project-created
+trees with joblib, plus immutable request/report/model hashes and false
+HOLDOUT/order flags. Joblib files are trusted only after local hash validation.
+
+### `tests/test_generation2_entry_boosted.py`
+
+Builds the synthetic logistic reference, trains a tiny fixed tree for tests,
+verifies all paired fold/candidate results, model persistence, immutable IDs,
+and sealed HOLDOUT/orders.
+
 ## Local generated-data cleanup note
 
 The raw Exness M1 archive remains available. Three reproducible derived Exness

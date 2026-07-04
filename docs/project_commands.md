@@ -2422,3 +2422,28 @@ Expected utilities are approximately `-1.4920/-2.4312` for fold 1 and
 `+0.4239/-0.0804` for fold 2, ordered by 60m then 240m candidate. The report
 must say `PROMOTION_NOT_ALLOWED` and HOLDOUT `opened: False`. MT5 does not need
 to be open.
+
+## Generation-two fixed boosted entry comparison
+
+This training command completed successfully. Its immutable ID must not be
+reused:
+
+```powershell
+python -m trading_app.services.generation2_entry_boosted --dataset "data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01" --logistic-artifact "data\models\xauusd\generation2_entry_logistic\icmarkets-xauusd-generation2-entry-logistic-01" --research-id icmarkets-xauusd-generation2-entry-boosted-01
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; p=pathlib.Path(r'data\models\xauusd\generation2_entry_boosted\icmarkets-xauusd-generation2-entry-boosted-01\report.json'); r=json.loads(p.read_text()); print({f:{c:(r['folds'][f][c]['validation']['utility_mean_ticks_per_row'],r['folds'][f][c]['tree_minus_logistic_ticks_per_row']) for c in r['candidate_ids']} for f in ('fold_1','fold_2')}); print(r['promotion_summary']); print(r['fixed_tree_configuration']); print(r['holdout'])"
+git status --short
+```
+
+Expected tree utilities are approximately `+0.8231/-0.8038` for fold 1 and
+`+0.3393/+0.0362` for fold 2, ordered by 60m then 240m. The report must say
+`PROMOTION_NOT_ALLOWED` and HOLDOUT `opened: False`. MT5 does not need to be
+open.

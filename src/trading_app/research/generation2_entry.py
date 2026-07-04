@@ -128,7 +128,27 @@ def evaluate_entry_model(
     if not 0.0 <= trade_probability_threshold <= 1.0:
         raise ValueError("entry probability threshold must be between zero and one")
     values = (matrix.values - standardizer.mean) / standardizer.scale
-    probabilities = model.predict_proba(values)
+    return evaluate_entry_probabilities(
+        model.predict_proba(values),
+        matrix,
+        trade_probability_threshold=trade_probability_threshold,
+    )
+
+
+def evaluate_entry_probabilities(
+    probabilities: NDArray[np.float64],
+    matrix: EntryMatrix,
+    *,
+    trade_probability_threshold: float,
+) -> dict[str, object]:
+    """Apply shared entry metrics to probabilities from any model family."""
+
+    if not 0.0 <= trade_probability_threshold <= 1.0:
+        raise ValueError("entry probability threshold must be between zero and one")
+    if probabilities.shape != (len(matrix.targets), len(ENTRY_ACTIONS)):
+        raise ValueError("entry probability matrix has the wrong shape")
+    if not np.all(np.isfinite(probabilities)):
+        raise ValueError("entry probabilities contain non-finite values")
     predictions = np.argmax(probabilities, axis=1)
     confidence = probabilities[np.arange(len(predictions)), predictions]
     no_trade = ACTION_INDEX["NO_TRADE"]
