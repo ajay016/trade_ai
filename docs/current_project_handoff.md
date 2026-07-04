@@ -1074,13 +1074,57 @@ Important code responsibilities:
 - `write_generation2_lifecycle_artifact()` now supports distinct verified
   price-only and price-plus-macro artifact types.
 
-Exact next implementation: build a 60-minute candidate robustness audit before
-any further model family. Score independent positions and trading-day blocks,
-report May, June, and partial-July sensitivity, show results with July removed,
-and quantify whether gains are concentrated in a few positions/days. This must
-reuse the frozen saved predictions and labels; it must not tune the model, open
-July 6+ prospective HOLDOUT, claim overlapping state rows are portfolio P&L,
-or enable orders.
+The frozen 60-minute position/day robustness audit is now implemented and
+inspected. Artifact:
+`data/research/xauusd/generation2_lifecycle_robustness/`
+`icmarkets-xauusd-generation2-lifecycle-60m-robustness-01`.
+
+The audit did not retrain or tune. It loaded the saved price and macro weights,
+selected the first chronological validation state for each hypothetical
+position, refused to replace censored/unusable first states with later states,
+and scored 2,155 of 2,212 positions across 45 development trading days. Fifty-
+seven first states were censored. This removes repeated counting of many
+five-minute states from the same position.
+
+The result rejects the surviving 60-minute lifecycle candidate:
+
+- price-only: `-1.6543` ticks per position; without partial July `-2.8301`;
+- price-plus-macro: `-5.3244`; without partial July `-5.9733`;
+- macro minus price-only: `-3.6701` ticks per position;
+- positive-day fraction: 13.33% price-only and 31.11% macro.
+
+Macro monthly means were May `-1.2177`, June `-10.5923`, and partial July
+`+8.7474`. July had only 95 positions and did not rescue the May--June result.
+Macro LONG/SHORT means were both negative (`-3.2516/-7.4262`), as were both
+stop groups. Removing the macro model's best day worsened its mean to
+`-8.2143`. Concentration itself was not the only failure: the mean, no-July
+mean, paired improvement, and positive-day gate all failed. Final status is
+`ROBUSTNESS_GATE_FAILED`.
+
+Important interpretation: the earlier positive row-level 60-minute utility
+was produced by repeatedly evaluating later states inside the same positions.
+It does not survive a single early HOLD/CLOSE decision per position. This
+candidate is rejected and must not enter prospective HOLDOUT, shadow, demo, or
+live stages.
+
+Important code responsibilities:
+
+- `run_generation2_lifecycle_robustness()` verifies frozen artifacts, rebuilds
+  their exact vectors, scores positions, and writes the immutable audit;
+- `_load_frozen_artifact()` verifies model/report/request hashes and restores
+  saved weights plus TRAIN-only preprocessing;
+- `_first_position_records()` enforces one first-state decision per position;
+- `_summarize()` reports month/day/side/stop results, no-July sensitivity,
+  best-day removal, and absolute contribution concentration;
+- `_interpret()` applies the predeclared robustness checks without retraining.
+
+Exact next implementation: build the first generation-two tick-accurate entry
+screening baseline. Use the existing barrier rows to ask LONG, SHORT, or
+NO_TRADE at each five-minute checkpoint; train only on each fold's TRAIN rows
+and evaluate later VALIDATION. Compare with deterministic NO_TRADE and simple
+always-LONG/always-SHORT references, report executable tick utility and
+side/month/candidate stability, and keep the rejected lifecycle models out of
+the entry labels. Do not open July 6+ prospective HOLDOUT or enable orders.
 
 ## Documentation roles
 

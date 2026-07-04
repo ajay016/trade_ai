@@ -164,6 +164,7 @@ def _write_dataset(root: Path) -> Path:
             action = "HOLD_BETTER" if hold_better else "CLOSE_BETTER"
             lifecycle_rows.append(
                 {
+                    "position_id": f"{entry.isoformat()}|{index}",
                     "entry_fill_ticks": 300000.0,
                     "protective_stop_ticks": 299900.0,
                     "entry_feature_checkpoint_time": entry.isoformat(),

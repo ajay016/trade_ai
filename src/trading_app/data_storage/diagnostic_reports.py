@@ -18,11 +18,17 @@ def write_diagnostic_report(
     diagnostic_id: str,
     request: Mapping[str, Any],
     report: Mapping[str, Any],
+    artifact_source: str = "xauusd_fixed_barrier_geometry_continuation_audit",
 ) -> Path:
     """Atomically write one immutable request/report/hash bundle."""
 
     if not _SAFE_ID.fullmatch(diagnostic_id):
         raise ValueError("diagnostic ID contains unsupported characters")
+    if artifact_source not in {
+        "xauusd_fixed_barrier_geometry_continuation_audit",
+        "xauusd_generation2_lifecycle_60m_robustness_audit",
+    }:
+        raise ValueError("unsupported diagnostic artifact source")
     target = output_root / diagnostic_id
     if target.exists():
         raise FileExistsError(f"diagnostic report already exists: {target}")
@@ -37,7 +43,7 @@ def write_diagnostic_report(
         report_path.write_text(json.dumps(dict(report), indent=2) + "\n", encoding="utf-8")
         manifest = {
             "schema_version": 1,
-            "source": "xauusd_fixed_barrier_geometry_continuation_audit",
+            "source": artifact_source,
             "diagnostic_id": diagnostic_id,
             "files": {
                 "request": _file_record(request_path),
@@ -63,4 +69,3 @@ def _sha256(path: Path) -> str:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
-

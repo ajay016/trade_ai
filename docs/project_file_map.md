@@ -2088,6 +2088,34 @@ every fold/horizon.
 or price-plus-macro source type and retains atomic files, hashes, sealed
 HOLDOUT, and disabled-order guarantees.
 
+### `src/trading_app/services/generation2_lifecycle_robustness.py`
+
+- `run_generation2_lifecycle_robustness()` verifies the development dataset,
+  frozen price/macro artifacts, and local macro snapshot before scoring;
+- `_load_frozen_artifact()` restores each fold's saved 60-minute weights,
+  bias, mean, scale, and threshold only after checking every artifact hash;
+- `_first_position_records()` selects the first validation state once per
+  hypothetical position and does not substitute later states when it is
+  censored or lacks a quality-OK feature;
+- `_probability()` reproduces frozen HOLD probabilities without fitting;
+- `_summarize()` aggregates utility by month, day, side, and stop candidate,
+  recalculates without partial July and the best day, and measures top absolute
+  position/day contribution shares;
+- `_interpret()` applies fixed mean, no-July, paired-improvement, positive-day,
+  and concentration checks.
+
+### `tests/test_generation2_lifecycle_robustness.py`
+
+Builds synthetic generation-two price and macro models, runs the frozen audit,
+proves one validation decision per position, checks no-July output and safety
+flags, and verifies immutable audit IDs.
+
+### `src/trading_app/data_storage/diagnostic_reports.py`
+
+`write_diagnostic_report()` now permits the declared generation-two robustness
+source while preserving its existing atomic request/report/manifest hashes and
+false HOLDOUT/training/order flags.
+
 ## Local generated-data cleanup note
 
 The raw Exness M1 archive remains available. Three reproducible derived Exness

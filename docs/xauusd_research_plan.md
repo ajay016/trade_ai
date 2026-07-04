@@ -618,12 +618,22 @@ rescue the full experiment: 5-minute utility was negative in both folds,
 15-minute May fell to `-8.7579`, and not every paired delta improved. The full
 macro model is therefore rejected for promotion.
 
-The surviving 60-minute evidence needs concentration testing before another
-model. June produced only `+2.8383` ticks per row while partial July produced
-`+130.0114`, so the combined later fold may be dominated by two unusual days.
-The next implementation will audit frozen 60-minute predictions at independent
-position/day level, report the result without July, and measure concentration.
-It will not retune, train a new family, or open the prospective HOLDOUT.
+The frozen 60-minute position/day audit is complete and rejects that lifecycle
+candidate. Using one first validation decision per hypothetical position rather
+than many overlapping five-minute state rows changed price-only utility to
+`-1.6543` ticks per position and macro utility to `-5.3244`. Without partial
+July they were `-2.8301` and `-5.9733`. Only 31.11% of macro days were positive;
+May and June macro means were both negative, both sides were negative, and both
+stop groups were negative. The earlier positive row-level result was therefore
+not robust to position-level counting.
+
+The lifecycle candidate is rejected without opening prospective HOLDOUT. The
+next development question moves to entry screening, which is a separate part
+of the final architecture. The generation-two barrier rows provide real
+bid/ask outcomes for LONG and SHORT at each checkpoint. A fixed, simple
+walk-forward baseline will predict LONG, SHORT, or NO_TRADE and compare against
+deterministic no-skill references. Rejected lifecycle predictions will not be
+used to improve or contaminate these entry labels.
 
 ## Why this process is necessary
 

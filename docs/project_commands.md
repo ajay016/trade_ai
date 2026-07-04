@@ -2365,3 +2365,35 @@ Expected paired deltas are approximately:
 The report must show 12,284 macro rows, `PROMOTION_NOT_ALLOWED`, and HOLDOUT
 `opened: False`. MT5 and the FRED API are not contacted by these verification
 commands; the experiment reads the existing local, hash-verified snapshot.
+
+## Generation-two frozen 60-minute robustness audit
+
+This audit completed successfully. Its ID is immutable and must not be rerun:
+
+```powershell
+python -m trading_app.services.generation2_lifecycle_robustness --dataset "data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01" --price-only-artifact "data\models\xauusd\generation2_lifecycle_logistic\icmarkets-xauusd-generation2-lifecycle-logistic-01" --macro-artifact "data\models\xauusd\generation2_lifecycle_macro_logistic\icmarkets-xauusd-generation2-lifecycle-macro-logistic-01" --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --audit-id icmarkets-xauusd-generation2-lifecycle-60m-robustness-01
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\generation2_lifecycle_robustness\icmarkets-xauusd-generation2-lifecycle-60m-robustness-01\report.json'); r=json.loads(p.read_text()); print(r['selection']); print({k:(r[k]['mean_ticks_per_position'],r[k]['without_partial_july']['mean_ticks_per_position'],r[k]['positive_day_fraction']) for k in ('price_only','price_plus_macro','macro_minus_price')}); print(r['interpretation']); print(r['holdout_opened'],r['ml_training_performed'],r['orders_enabled'])"
+git status --short
+```
+
+Expected core output:
+
+```text
+positions_scored=2155
+price_only mean=-1.6543 without_july=-2.8301
+price_plus_macro mean=-5.3244 without_july=-5.9733
+status=ROBUSTNESS_GATE_FAILED
+False False False
+```
+
+MT5 and FRED are not contacted. This command only verifies and summarizes the
+already-created immutable report. The audit performed no ML training.
