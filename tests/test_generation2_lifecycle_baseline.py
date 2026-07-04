@@ -5,11 +5,14 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from trading_app.data_storage.macro_snapshots import write_macro_snapshot
+from trading_app.macro_data.schemas import AvailabilityBasis, MacroObservation
+from trading_app.research.macro_features import SERIES_IDS
 from trading_app.services.generation2_lifecycle_baseline import (
     HORIZONS,
     MARKET_FEATURES,
@@ -56,6 +59,68 @@ class Generation2LifecycleBaselineTests(TestCase):
                     output_root=root / "models",
                     research_id="generation2-baseline-01",
                     epochs=1,
+                )
+
+    def test_macro_run_is_strictly_paired_to_price_only(self) -> None:
+        with TemporaryDirectory() as name:
+            root = Path(name)
+            dataset = _write_dataset(root)
+            price_manifest = run_generation2_lifecycle_baseline(
+                dataset=dataset,
+                output_root=root / "price-models",
+                research_id="price-only-01",
+                epochs=2,
+                batch_size=16,
+            )
+            macro_manifest = write_macro_snapshot(
+                output_root=root / "macro",
+                collection_id="macro-01",
+                request={
+                    "source": "test",
+                    "holdout_file_opened": False,
+                    "ml_training_performed": False,
+                    "orders_enabled": False,
+                },
+                observations=_macro_observations(),
+            )
+
+            paired_manifest = run_generation2_lifecycle_baseline(
+                dataset=dataset,
+                macro_snapshot=macro_manifest.parent,
+                paired_price_only_artifact=price_manifest.parent,
+                output_root=root / "macro-models",
+                research_id="macro-paired-01",
+                epochs=2,
+                batch_size=16,
+            )
+            report = json.loads(
+                (paired_manifest.parent / "report.json").read_text(encoding="utf-8")
+            )
+
+            self.assertEqual(
+                report["feature_context"],
+                "PRICE_PLUS_POINT_IN_TIME_FRED_MACRO_M1_AND_TICK_POSITION_STATE",
+            )
+            self.assertEqual(report["macro_feature_build"]["row_count"], 72)
+            self.assertTrue(
+                report["paired_price_only_comparison"][
+                    "same_dataset_folds_algorithm_and_settings"
+                ]
+            )
+            self.assertFalse(report["holdout"]["opened"])
+            self.assertFalse(
+                json.loads(paired_manifest.read_text(encoding="utf-8"))["orders_enabled"]
+            )
+
+            with self.assertRaisesRegex(ValueError, "training setting differs"):
+                run_generation2_lifecycle_baseline(
+                    dataset=dataset,
+                    macro_snapshot=macro_manifest.parent,
+                    paired_price_only_artifact=price_manifest.parent,
+                    output_root=root / "macro-models",
+                    research_id="macro-mismatched-01",
+                    epochs=3,
+                    batch_size=16,
                 )
 
 
@@ -156,6 +221,30 @@ def _write_gzip(path: Path, rows: list[dict[str, object]]) -> None:
     with gzip.open(path, "wt", encoding="utf-8") as handle:
         for row in rows:
             handle.write(json.dumps(row) + "\n")
+
+
+def _macro_observations() -> list[MacroObservation]:
+    bases = {"DTWEXBGS": 100.0, "DGS2": 2.0, "DGS10": 3.0, "DFII10": 1.0}
+    observations: list[MacroObservation] = []
+    retrieved = datetime(2026, 4, 1, tzinfo=UTC)
+    for series_id in SERIES_IDS:
+        for index in range(6):
+            observed = date(2026, 1, 1) + timedelta(days=index)
+            available = datetime(2026, 1, 2, tzinfo=UTC) + timedelta(days=index)
+            observations.append(
+                MacroObservation(
+                    series_id=series_id,
+                    observation_date=observed,
+                    value=bases[series_id] + index,
+                    retrieved_at=retrieved,
+                    available_at=available,
+                    availability_basis=AvailabilityBasis.FRED_REALTIME_DATE_NEXT_DAY,
+                    revision_identity=f"{series_id}-{index}",
+                    source_url="https://example.invalid",
+                    vintage_date=available.date() - timedelta(days=1),
+                )
+            )
+    return observations
 
 
 def _sha256(path: Path) -> str:

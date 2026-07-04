@@ -1034,13 +1034,53 @@ Important code responsibilities:
 - `write_generation2_lifecycle_artifact()` atomically saves models,
   TRAIN-only preprocessing, request, report, and hashes.
 
-Exact next implementation: create a paired generation-two point-in-time macro
-ablation. Join only macro observations that were publicly available by each
-decision timestamp, keep these exact folds and fixed logistic settings, and
-compare price-plus-macro directly with this price-only artifact. The macro
-version must improve chronological utility and side/month stability; otherwise
-it is rejected. Do not read July 6+ prospective HOLDOUT, tune on it, or enable
-orders.
+The paired generation-two point-in-time macro ablation is now implemented,
+trained, and inspected. Artifact:
+`data/models/xauusd/generation2_lifecycle_macro_logistic/`
+`icmarkets-xauusd-generation2-lifecycle-macro-logistic-01`.
+
+It added 18 FRED features for the broad dollar index, 2-year yield, 10-year
+yield, and 10-year real yield, plus derived yield spreads. All 12,284 unique
+lifecycle checkpoints received a complete vector selected by `available_at`;
+no row was dropped. Mean source age was about 0.96 days for yields and 2.86
+days for the dollar index. The macro run used the exact price-only dataset,
+folds, algorithm, L2 value, threshold, epochs, learning rate, and batch size.
+
+Paired macro utility versus price-only utility, in ticks per eligible row:
+
+- fold 1 / May: 5m `-0.1172` vs `-1.0148`; 15m `-8.7579` vs `-1.9821`;
+  60m `+3.4720` vs `+2.3246`;
+- fold 2 / June--2 July: 5m `-0.1438` vs `+0.0479`; 15m `+4.7226` vs
+  `+4.8542`; 60m `+14.6740` vs `+12.0099`.
+
+The macro model failed the full paired gate because it did not improve every
+horizon and remained negative at short horizons. It is
+`PROMOTION_NOT_ALLOWED`. The useful result is narrower: 60-minute aggregate
+utility improved in both folds, and both LONG and SHORT groups became positive
+in both folds. May 60m LONG/SHORT were `+4.4061/+2.5410`; later they were
+`+9.8167/+19.0549`. However, the later monthly result is uneven: June was only
+`+2.8383`, while the partial 1--2 July sample was `+130.0114`. That tiny July
+segment can distort the combined result.
+
+Important code responsibilities:
+
+- `_load_macro_features()` builds a macro vector at each lifecycle timestamp
+  using only observations/revisions available then and refuses incomplete
+  coverage rather than changing the paired sample;
+- `_paired_price_only_comparison()` verifies identical datasets/settings and
+  reports macro-minus-price deltas plus LONG/SHORT stability;
+- `generation2_macro_lifecycle_baseline.main()` exposes the paired command and
+  prints its direct fold/horizon comparison;
+- `write_generation2_lifecycle_artifact()` now supports distinct verified
+  price-only and price-plus-macro artifact types.
+
+Exact next implementation: build a 60-minute candidate robustness audit before
+any further model family. Score independent positions and trading-day blocks,
+report May, June, and partial-July sensitivity, show results with July removed,
+and quantify whether gains are concentrated in a few positions/days. This must
+reuse the frozen saved predictions and labels; it must not tune the model, open
+July 6+ prospective HOLDOUT, claim overlapping state rows are portfolio P&L,
+or enable orders.
 
 ## Documentation roles
 

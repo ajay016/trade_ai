@@ -606,12 +606,24 @@ positive in both folds, but profitable side direction reversed between folds.
 The short horizons also failed May. Therefore the model is retained as the
 generation-two price-only reference and marked `PROMOTION_NOT_ALLOWED`.
 
-The next predeclared comparison is a point-in-time macro ablation using the
-same rows, folds, preprocessing discipline, logistic settings, and utility
-metrics. It asks whether known-at-the-time dollar/yield context explains the
-side/regime reversal. Macro must improve the paired price-only result and
-stability; otherwise it is rejected. The prospective July 6+ HOLDOUT remains
-sealed and cannot be used for feature or threshold selection.
+The paired point-in-time macro ablation is complete. It used all 12,284
+lifecycle checkpoints and 18 dollar/yield features under the existing
+revision-aware availability policy. Dataset membership and every training
+setting matched the saved price-only reference.
+
+Macro improved aggregate 60-minute utility in both folds: May rose from
+`+2.3246` to `+3.4720`, and June--2 July rose from `+12.0099` to `+14.6740`.
+It also changed all four 60-minute fold/side groups to positive. It did not
+rescue the full experiment: 5-minute utility was negative in both folds,
+15-minute May fell to `-8.7579`, and not every paired delta improved. The full
+macro model is therefore rejected for promotion.
+
+The surviving 60-minute evidence needs concentration testing before another
+model. June produced only `+2.8383` ticks per row while partial July produced
+`+130.0114`, so the combined later fold may be dominated by two unusual days.
+The next implementation will audit frozen 60-minute predictions at independent
+position/day level, report the result without July, and measure concentration.
+It will not retune, train a new family, or open the prospective HOLDOUT.
 
 ## Why this process is necessary
 

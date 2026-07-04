@@ -19,6 +19,7 @@ import numpy as np
 from trading_app.data_storage.generation2_model_artifacts import (
     write_generation2_lifecycle_artifact,
 )
+from trading_app.data_storage.macro_snapshots import load_macro_snapshot
 from trading_app.research.lifecycle_logistic import (
     BinaryLifecycleModel,
     BinaryStandardizer,
@@ -28,6 +29,11 @@ from trading_app.research.lifecycle_logistic import (
     fit_binary_standardizer,
     lifecycle_references,
     train_binary_lifecycle_model,
+)
+from trading_app.research.macro_features import (
+    MACRO_FEATURE_NAMES,
+    MacroFeatureStats,
+    generate_macro_feature_rows,
 )
 
 HORIZONS = (5, 15, 60)
@@ -71,6 +77,8 @@ def run_generation2_lifecycle_baseline(
     epochs: int = 8,
     learning_rate: float = 0.01,
     batch_size: int = 4096,
+    macro_snapshot: Path | None = None,
+    paired_price_only_artifact: Path | None = None,
 ) -> Path:
     """Train fixed logistic models on each fold's TRAIN and score later VALIDATION."""
 
@@ -81,11 +89,29 @@ def run_generation2_lifecycle_baseline(
     manifest = _read_json(manifest_path)
     request = _read_json(request_path)
     _validate_source(manifest, request, request_path)
+    if (macro_snapshot is None) != (paired_price_only_artifact is None):
+        raise ValueError("macro snapshot and paired price-only artifact are required together")
     feature_path = _verified_file(dataset, manifest, "features")
     lifecycle_path = _verified_file(dataset, manifest, "lifecycle_labels")
     features = _load_features(feature_path)
-    matrices, load_counts = _load_matrices(lifecycle_path, features)
-    feature_names = _model_feature_names()
+    macro_features: Mapping[str, np.ndarray] | None = None
+    macro_metadata: dict[str, Any] | None = None
+    if macro_snapshot is not None:
+        macro_features, macro_metadata = _load_macro_features(
+            macro_snapshot, lifecycle_path=lifecycle_path
+        )
+    matrices, load_counts = _load_matrices(
+        lifecycle_path,
+        features,
+        extra_features_by_time=macro_features,
+    )
+    feature_names = _model_feature_names(
+        extra_feature_names=(
+            tuple(f"macro:{name}" for name in MACRO_FEATURE_NAMES)
+            if macro_features is not None
+            else ()
+        )
+    )
 
     models: dict[str, BinaryLifecycleModel] = {}
     standardizers: dict[str, BinaryStandardizer] = {}
@@ -133,12 +159,23 @@ def run_generation2_lifecycle_baseline(
         for fold in FOLDS
         for horizon in HORIZONS
     )
+    artifact_source = (
+        "xauusd_generation2_walk_forward_lifecycle_macro_logistic"
+        if macro_features is not None
+        else "xauusd_generation2_walk_forward_lifecycle_logistic"
+    )
     report = {
         "schema_version": 1,
-        "source": "xauusd_generation2_walk_forward_lifecycle_logistic",
+        "source": artifact_source,
         "research_id": research_id,
         "decision_problem": "OPEN_POSITION_HOLD_VS_CLOSE_BY_FIXED_FUTURE_HORIZON",
-        "feature_context": "PRICE_ONLY_M1_CONTEXT_PLUS_TICK_EXECUTABLE_POSITION_STATE",
+        "feature_context": (
+            "PRICE_PLUS_POINT_IN_TIME_FRED_MACRO_M1_AND_TICK_POSITION_STATE"
+            if macro_features is not None
+            else "PRICE_ONLY_M1_CONTEXT_PLUS_TICK_EXECUTABLE_POSITION_STATE"
+        ),
+        "feature_count": len(feature_names),
+        "feature_names": list(feature_names),
         "folds": results,
         "data_loading": dict(sorted(load_counts.items())),
         "fixed_training_configuration": {
@@ -171,9 +208,42 @@ def run_generation2_lifecycle_baseline(
         "orders_enabled": False,
         "ml_training_performed": True,
     }
+    if macro_metadata is not None and paired_price_only_artifact is not None:
+        report["macro_feature_build"] = macro_metadata
+        paired = _paired_price_only_comparison(
+            price_only_artifact=paired_price_only_artifact,
+            dataset_manifest_sha256=_sha256(manifest_path),
+            macro_results=results,
+            settings={
+                "l2_strength": l2_strength,
+                "confidence_threshold": confidence_threshold,
+                "epochs": epochs,
+                "learning_rate": learning_rate,
+                "batch_size": batch_size,
+            },
+        )
+        report["paired_price_only_comparison"] = paired
+        approved = bool(paired["development_gate_passed"])
+        report["promotion_summary"] = {
+            "all_fold_horizon_validations_beat_always_close": paired[
+                "all_macro_utilities_positive"
+            ],
+            "all_fold_horizon_utilities_improve_price_only": paired[
+                "all_utilities_improve_price_only"
+            ],
+            "all_side_groups_positive": paired["all_side_groups_positive"],
+            "status": (
+                "REQUIRES_PROSPECTIVE_HOLDOUT" if approved else "PROMOTION_NOT_ALLOWED"
+            ),
+            "reason": (
+                "PAIRED_DEVELOPMENT_GATE_PASSED_HOLDOUT_STILL_REQUIRED"
+                if approved
+                else "PAIRED_MACRO_DEVELOPMENT_GATE_FAILED"
+            ),
+        }
     artifact_request = {
         "schema_version": 1,
-        "source": "xauusd_generation2_walk_forward_lifecycle_logistic",
+        "source": artifact_source,
         "research_id": research_id,
         "dataset": str(dataset),
         "dataset_manifest_sha256": _sha256(manifest_path),
@@ -188,6 +258,22 @@ def run_generation2_lifecycle_baseline(
         "learning_rate": learning_rate,
         "batch_size": batch_size,
         "selection_performed_on_validation": False,
+        "macro_snapshot": str(macro_snapshot) if macro_snapshot is not None else None,
+        "macro_manifest_sha256": (
+            _sha256(macro_snapshot / "manifest.json")
+            if macro_snapshot is not None
+            else None
+        ),
+        "paired_price_only_artifact": (
+            str(paired_price_only_artifact)
+            if paired_price_only_artifact is not None
+            else None
+        ),
+        "paired_price_only_manifest_sha256": (
+            _sha256(paired_price_only_artifact / "manifest.json")
+            if paired_price_only_artifact is not None
+            else None
+        ),
         "holdout_opened": False,
         "orders_enabled": False,
         "ml_training_performed": True,
@@ -200,6 +286,7 @@ def run_generation2_lifecycle_baseline(
         models=models,
         standardizers=standardizers,
         feature_names=feature_names,
+        artifact_source=artifact_source,
     )
 
 
@@ -306,8 +393,158 @@ def _load_features(path: Path) -> _FeatureIndex:
     return _FeatureIndex(values_by_time=values)
 
 
+def _load_macro_features(
+    snapshot: Path, *, lifecycle_path: Path
+) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
+    """Build one availability-safe macro vector for every lifecycle checkpoint."""
+
+    observations, manifest = load_macro_snapshot(snapshot)
+    for flag in ("holdout_file_opened", "ml_training_performed", "orders_enabled"):
+        if manifest.get(flag) is not False:
+            raise ValueError(f"macro snapshot safety flag is invalid: {flag}")
+    checkpoints: set[datetime] = set()
+    with gzip.open(lifecycle_path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            row = json.loads(line)
+            checkpoint = datetime.fromisoformat(str(row["state_checkpoint_time"]))
+            if checkpoint.tzinfo is None or checkpoint.utcoffset() is None:
+                raise ValueError("lifecycle macro checkpoint is not timezone-aware")
+            checkpoints.add(checkpoint)
+    stats = MacroFeatureStats()
+    rows = list(
+        generate_macro_feature_rows(
+            observations=observations,
+            checkpoints_by_split={"DEVELOPMENT": sorted(checkpoints)},
+            stats=stats,
+        )
+    )
+    # A paired comparison must use exactly the same lifecycle rows. Silently
+    # dropping checkpoints with missing macro history would change the sample.
+    if len(rows) != len(checkpoints):
+        raise ValueError(
+            "point-in-time macro coverage is incomplete for lifecycle checkpoints"
+        )
+    values: dict[str, np.ndarray] = {}
+    for row in rows:
+        raw = row["features"]
+        vector = np.asarray([_numeric(raw, name) for name in MACRO_FEATURE_NAMES])
+        if not np.all(np.isfinite(vector)):
+            raise ValueError("point-in-time macro vector is non-finite")
+        values[str(row["checkpoint_time"])] = vector
+    metadata = {
+        "snapshot": str(snapshot),
+        "manifest_sha256": _sha256(snapshot / "manifest.json"),
+        "checkpoint_count": len(checkpoints),
+        "row_count": len(rows),
+        "feature_names": list(MACRO_FEATURE_NAMES),
+        "build_counts": dict(sorted(stats.counts.items())),
+        "series_mean_age_days": {
+            series_id: round(stats.age_sum_days[series_id] / len(rows), 12)
+            for series_id in sorted(stats.age_sum_days)
+        },
+        "series_max_age_days": dict(sorted(stats.age_max_days.items())),
+        "availability_policy": "LATEST_VERSION_AVAILABLE_AT_CHECKPOINT",
+        "holdout_opened": False,
+    }
+    return values, metadata
+
+
+def _paired_price_only_comparison(
+    *,
+    price_only_artifact: Path,
+    dataset_manifest_sha256: str,
+    macro_results: Mapping[str, Any],
+    settings: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Verify a like-for-like price reference and report macro-only deltas."""
+
+    manifest_path = price_only_artifact / "manifest.json"
+    request_path = price_only_artifact / "request.json"
+    report_path = price_only_artifact / "report.json"
+    manifest = _read_json(manifest_path)
+    request = _read_json(request_path)
+    report = _read_json(report_path)
+    if manifest.get("source") != "xauusd_generation2_walk_forward_lifecycle_logistic":
+        raise ValueError("paired reference is not the generation-two price-only model")
+    if report.get("feature_context") != (
+        "PRICE_ONLY_M1_CONTEXT_PLUS_TICK_EXECUTABLE_POSITION_STATE"
+    ):
+        raise ValueError("paired generation-two reference is not price-only")
+    for name, path in (("request", request_path), ("report", report_path)):
+        record = manifest.get("files", {}).get(name)
+        if not isinstance(record, Mapping) or _sha256(path) != str(record["sha256"]):
+            raise ValueError(f"paired price-only {name} hash mismatch")
+    if request.get("dataset_manifest_sha256") != dataset_manifest_sha256:
+        raise ValueError("paired price-only model used a different development dataset")
+    for name, expected in settings.items():
+        if request.get(name) != expected:
+            raise ValueError(f"paired price-only training setting differs: {name}")
+
+    comparisons: dict[str, Any] = {}
+    all_improved = True
+    all_positive = True
+    all_side_positive = True
+    for fold in FOLDS:
+        fold_values: dict[str, Any] = {}
+        for horizon in HORIZONS:
+            macro_metrics = macro_results[fold][str(horizon)]["validation"]
+            price_metrics = report["folds"][fold][str(horizon)]["validation"]
+            macro_utility = float(
+                macro_metrics["incremental_utility_mean_ticks_per_noncensored_row"]
+            )
+            price_utility = float(
+                price_metrics["incremental_utility_mean_ticks_per_noncensored_row"]
+            )
+            side_values: dict[str, Any] = {}
+            for side in ("LONG", "SHORT"):
+                macro_side = float(
+                    macro_metrics["by_side"][side][
+                        "incremental_utility_mean_ticks_per_row"
+                    ]
+                )
+                price_side = float(
+                    price_metrics["by_side"][side][
+                        "incremental_utility_mean_ticks_per_row"
+                    ]
+                )
+                all_side_positive &= macro_side > 0
+                side_values[side] = {
+                    "macro_ticks_per_row": macro_side,
+                    "price_only_ticks_per_row": price_side,
+                    "macro_minus_price_ticks_per_row": round(
+                        macro_side - price_side, 12
+                    ),
+                }
+            all_improved &= macro_utility > price_utility
+            all_positive &= macro_utility > 0
+            fold_values[str(horizon)] = {
+                "macro_ticks_per_row": macro_utility,
+                "price_only_ticks_per_row": price_utility,
+                "macro_minus_price_ticks_per_row": round(
+                    macro_utility - price_utility, 12
+                ),
+                "by_side": side_values,
+            }
+        comparisons[fold] = fold_values
+    return {
+        "same_dataset_folds_algorithm_and_settings": True,
+        "folds": comparisons,
+        "all_utilities_improve_price_only": all_improved,
+        "all_macro_utilities_positive": all_positive,
+        "all_side_groups_positive": all_side_positive,
+        "development_gate_passed": all_improved and all_positive and all_side_positive,
+        "gate_rule": (
+            "ALL_FOLD_HORIZON_MACRO_UTILITY_POSITIVE_AND_ABOVE_PRICE_ONLY_"
+            "AND_EVERY_LONG_SHORT_GROUP_POSITIVE"
+        ),
+    }
+
+
 def _load_matrices(
-    path: Path, feature_index: _FeatureIndex
+    path: Path,
+    feature_index: _FeatureIndex,
+    *,
+    extra_features_by_time: Mapping[str, np.ndarray] | None = None,
 ) -> tuple[dict[tuple[str, int, str], LifecycleMatrix], Counter[str]]:
     buckets: dict[tuple[str, int, str], dict[str, list[Any]]] = {}
     for fold in FOLDS:
@@ -326,10 +563,20 @@ def _load_matrices(
             if entry is None or state is None:
                 counts["rows_skipped_missing_ok_feature"] += 1
                 continue
+            extra = np.empty(0, dtype=np.float64)
+            if extra_features_by_time is not None:
+                value = extra_features_by_time.get(state_key)
+                if value is None:
+                    raise ValueError(
+                        f"point-in-time macro feature is missing: {state_key}"
+                    )
+                extra = value
             candidate = str(row["stop_candidate_id"])
             if candidate not in candidate_index:
                 raise ValueError(f"unknown generation-two stop candidate: {candidate}")
-            vector = _lifecycle_vector(row, entry, state, candidate_index[candidate])
+            vector = _lifecycle_vector(
+                row, entry, state, candidate_index[candidate], extra=extra
+            )
             labels = row.get("labels")
             if not isinstance(labels, Mapping):
                 raise ValueError("generation-two lifecycle row has no labels")
@@ -369,7 +616,12 @@ def _load_matrices(
 
 
 def _lifecycle_vector(
-    row: Mapping[str, Any], entry: np.ndarray, state: np.ndarray, candidate_index: int
+    row: Mapping[str, Any],
+    entry: np.ndarray,
+    state: np.ndarray,
+    candidate_index: int,
+    *,
+    extra: np.ndarray,
 ) -> list[float]:
     entry_fill = float(row["entry_fill_ticks"])
     stop = float(row["protective_stop_ticks"])
@@ -390,13 +642,14 @@ def _lifecycle_vector(
         math.sin(hour_angle), math.cos(hour_angle),
         math.sin(weekday_angle), math.cos(weekday_angle),
     ]
-    return [*entry.tolist(), *state.tolist(), *dynamic]
+    return [*entry.tolist(), *state.tolist(), *extra.tolist(), *dynamic]
 
 
-def _model_feature_names() -> tuple[str, ...]:
+def _model_feature_names(*, extra_feature_names: tuple[str, ...] = ()) -> tuple[str, ...]:
     return (
         *(f"entry:{name}" for name in MARKET_FEATURES),
         *(f"state:{name}" for name in MARKET_FEATURES),
+        *extra_feature_names,
         "position:side_long",
         *(f"position:stop_{name}" for name in STOP_CANDIDATES),
         "position:elapsed_fraction_240m", "position:unrealized_per_stop",

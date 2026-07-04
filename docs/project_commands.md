@@ -2334,3 +2334,34 @@ must show `opened: False` and `evaluated: False`. MT5 does not need to be open.
 The command trained offline models only; it did not place or simulate broker
 orders. A different research ID is only for an intentionally new experiment,
 not for rerunning until a more attractive result appears.
+
+## Generation-two paired price-plus-macro lifecycle baseline
+
+This paired command completed successfully. Its ID is immutable and must not
+be rerun unchanged:
+
+```powershell
+python -m trading_app.services.generation2_macro_lifecycle_baseline --dataset "data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01" --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --price-only-artifact "data\models\xauusd\generation2_lifecycle_logistic\icmarkets-xauusd-generation2-lifecycle-logistic-01" --research-id icmarkets-xauusd-generation2-lifecycle-macro-logistic-01
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; p=pathlib.Path(r'data\models\xauusd\generation2_lifecycle_macro_logistic\icmarkets-xauusd-generation2-lifecycle-macro-logistic-01\report.json'); r=json.loads(p.read_text()); print({f:{h:r['paired_price_only_comparison']['folds'][f][h]['macro_minus_price_ticks_per_row'] for h in ('5','15','60')} for f in ('fold_1','fold_2')}); print(r['promotion_summary']); print(r['macro_feature_build']['row_count'], r['holdout'])"
+git status --short
+```
+
+Expected paired deltas are approximately:
+
+```text
+{'fold_1': {'5': 0.8976, '15': -6.7758, '60': 1.1474},
+ 'fold_2': {'5': -0.1917, '15': -0.1315, '60': 2.6641}}
+```
+
+The report must show 12,284 macro rows, `PROMOTION_NOT_ALLOWED`, and HOLDOUT
+`opened: False`. MT5 and the FRED API are not contacted by these verification
+commands; the experiment reads the existing local, hash-verified snapshot.

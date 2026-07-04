@@ -2057,6 +2057,37 @@ Creates April/May/June synthetic rows, proves both walk-forward folds and all
 three horizons train, verifies immutable output and safety flags, and leaves a
 deliberately invalid HOLDOUT file that the command must not open.
 
+The same test file now also builds a synthetic point-in-time macro snapshot and
+proves that the paired run uses identical model settings, persists a distinct
+macro artifact, keeps HOLDOUT/orders disabled, and rejects a mismatched epoch
+count rather than allowing an unfair comparison.
+
+### `src/trading_app/services/generation2_macro_lifecycle_baseline.py`
+
+`main()` is the dedicated paired macro command. It calls the shared
+generation-two trainer with a verified local FRED snapshot and price-only
+reference, then prints macro utility, price-only utility, and the delta for
+every fold/horizon.
+
+### Generation-two macro additions in
+`src/trading_app/services/generation2_lifecycle_baseline.py`
+
+- `_load_macro_features()` applies existing revision-aware `available_at`
+  logic to every lifecycle checkpoint and refuses missing coverage;
+- `_load_matrices()` can append the state-time macro vector without changing
+  lifecycle membership;
+- `_paired_price_only_comparison()` hash-checks the reference, requires exact
+  training settings, and reports aggregate and LONG/SHORT deltas;
+- `run_generation2_lifecycle_baseline()` writes either price-only or paired
+  macro reports through the same training/evaluation path.
+
+### Generation-two macro support in
+`src/trading_app/data_storage/generation2_model_artifacts.py`
+
+`write_generation2_lifecycle_artifact()` accepts only the declared price-only
+or price-plus-macro source type and retains atomic files, hashes, sealed
+HOLDOUT, and disabled-order guarantees.
+
 ## Local generated-data cleanup note
 
 The raw Exness M1 archive remains available. Three reproducible derived Exness

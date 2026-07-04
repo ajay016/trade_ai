@@ -25,6 +25,7 @@ def write_generation2_lifecycle_artifact(
     models: Mapping[str, BinaryLifecycleModel],
     standardizers: Mapping[str, BinaryStandardizer],
     feature_names: Sequence[str],
+    artifact_source: str = "xauusd_generation2_walk_forward_lifecycle_logistic",
 ) -> Path:
     """Atomically persist fold-specific models, preprocessing, reports, and hashes."""
 
@@ -32,6 +33,11 @@ def write_generation2_lifecycle_artifact(
         raise ValueError("generation-two research ID contains unsupported characters")
     if set(models) != set(standardizers):
         raise ValueError("model and standardizer keys differ")
+    if artifact_source not in {
+        "xauusd_generation2_walk_forward_lifecycle_logistic",
+        "xauusd_generation2_walk_forward_lifecycle_macro_logistic",
+    }:
+        raise ValueError("unsupported generation-two artifact source")
     target = output_root / research_id
     if target.exists():
         raise FileExistsError(f"generation-two lifecycle artifact already exists: {target}")
@@ -57,7 +63,7 @@ def write_generation2_lifecycle_artifact(
         np.savez_compressed(model_path, **arrays)
         manifest = {
             "schema_version": 1,
-            "source": "xauusd_generation2_walk_forward_lifecycle_logistic",
+            "source": artifact_source,
             "research_id": research_id,
             "files": {
                 "request": _file_record(request_path),
