@@ -2177,6 +2177,32 @@ Builds the synthetic logistic reference, trains a tiny fixed tree for tests,
 verifies all paired fold/candidate results, model persistence, immutable IDs,
 and sealed HOLDOUT/orders.
 
+### `src/trading_app/services/prospective_tick_collection.py`
+
+- `collect_prospective_ticks()` loads and verifies the generation-two protocol,
+  active ICMarkets Standard settings, and timestamp audit before appending only
+  completed prospective UTC days;
+- `build_prospective_tick_status()` verifies each compressed chunk and reports
+  operational collection progress without loading labels or models;
+- `_validate_protocol_settings()` prevents broker/server/symbol/pricing mixing;
+- `_validate_dates()` rejects dates before 6 July and the unfinished current or
+  future UTC day;
+- `_quality_state()` marks out-of-order or outside-day ticks blocked while
+  preserving gap/duplicate/spread measurements;
+- `_validate_collection_request()` verifies the appendable root request and
+  protocol hashes plus false label/scoring/HOLDOUT/order flags;
+- `main()` provides separate `collect` and `status` commands.
+
+The service reuses `data_storage/tick_history.py` for deterministic gzip rows,
+daily immutable manifests, data hashes, chronology, duplicates, quote gaps and
+spread percentiles. It does not contain an order API.
+
+### `tests/test_prospective_tick_collection.py`
+
+Uses fake historical ticks to prove appendable 6/7 July daily chunks, hash-
+verified resume skips, operational-only status fields, no utility/profit
+exposure, and safe rejection of pre-HOLDOUT or unfinished dates.
+
 ## Local generated-data cleanup note
 
 The raw Exness M1 archive remains available. Three reproducible derived Exness

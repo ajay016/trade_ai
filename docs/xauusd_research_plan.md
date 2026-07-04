@@ -665,6 +665,18 @@ ICMarkets Standard bid/ask evidence and expose only operational quality until a
 future, independently justified candidate exists and the minimum 20 trading
 days/28 calendar days are complete.
 
+That outcome-sealed collector is implemented. It stores appendable immutable
+UTC-day chunks under the protocol ID and exposes only raw-data operational
+quality. Dates before 6 July or not-yet-complete UTC days fail closed. The
+current real status on 4 July is zero collected/blocked days and an unmet
+minimum gate, with outcomes, labels, scoring, and orders all false.
+
+No model research is scheduled while evidence accumulates. Beginning after the
+6 July UTC day completes, the owner should append completed ICMarkets Standard
+days and inspect operational status only. Collection minimums are necessary but
+not sufficient: a future candidate must be independently justified and frozen
+before prospective outcomes can ever be opened.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

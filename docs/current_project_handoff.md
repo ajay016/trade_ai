@@ -1209,13 +1209,54 @@ Important code responsibilities:
 - `write_generation2_entry_boosted_artifact()` atomically persists trusted
   local joblib models, reports, requests, and hashes.
 
-Exact next implementation: build a generation-two prospective HOLDOUT tick
-collector/quality monitor bound to the locked protocol. It may collect ICMarkets
-Standard XAUUSD bid/ask ticks from 6 July onward and report only chronology,
-hashes, gaps, spreads, duplicates, and completed trading-day counts. It must
-not build outcome labels, score any model, inspect strategy performance, open
-HOLDOUT outcomes, or enable orders. This lets future evidence accumulate while
-model escalation remains closed.
+The generation-two prospective HOLDOUT tick collector and operational monitor
+are now implemented. `prospective_tick_collection.py` binds one appendable
+daily dataset to the locked protocol and existing timestamp audit. It accepts
+only ICMarkets Standard XAUUSD demo settings, dates on/after 6 July, and UTC
+days that are already complete. Each weekday is stored as an immutable gzip
+chunk using the existing hash-verified tick storage. Repeated dates verify both
+manifest/data hashes and skip rather than overwrite.
+
+The status command verifies every saved chunk and exposes only tick count,
+chronology state, duplicates, maximum quote gap, spread percentiles, quality-
+approved trading-day count, blocked-day count, and calendar-day count. It also
+reports whether the protocol's minimum 20 trading days and 28 calendar days
+have accumulated. Reaching that collection minimum does not authorize outcome
+opening because no candidate is currently eligible.
+
+Safety invariants are explicit in code and reports: outcome labels created
+false, models scored false, strategy metrics exposed false, HOLDOUT outcomes
+opened false, and orders enabled false. No account number or credentials are
+stored. The collector has no order method.
+
+Automated fake-MT5 tests collected 6 and 7 July as separate appendable chunks,
+verified two quality-OK days, proved reruns skip both chunks without requesting
+ticks again, and rejected pre-HOLDOUT and unfinished dates. The real status-only
+command was also run on 4 July and correctly returned:
+
+```text
+quality_ok_days=0 blocked_days=0 calendar_days=0 minimum_gate=False
+outcomes_opened=False labels=False models_scored=False orders=False
+```
+
+Important functions:
+
+- `collect_prospective_ticks()` validates protocol/settings/dates, appends daily
+  raw tick chunks, and never creates labels or predictions;
+- `build_prospective_tick_status()` hash-verifies all chunks and builds the
+  operational-only progress report;
+- `_validate_dates()` rejects pre-HOLDOUT and unfinished UTC days;
+- `_quality_state()` blocks out-of-order or outside-day timestamps while
+  treating duplicates/spreads/gaps as visible measurements;
+- `_validate_collection_request()` verifies the appendable root request hash,
+  protocol hash, and all outcome/order safety flags.
+
+Next action is operational, not another model implementation. Keep ICMarkets
+Standard demo selected. After the full 6 July UTC day ends—7 July 2026 after
+06:00 Asia/Dhaka—collect 6 July with the documented command. Thereafter append
+completed days or backfill completed ranges and inspect only `status`. Do not
+train another entry/lifecycle model, generate prospective labels, or inspect
+performance while this outcome-sealed evidence accumulates.
 
 ## Documentation roles
 

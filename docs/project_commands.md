@@ -2447,3 +2447,45 @@ Expected tree utilities are approximately `+0.8231/-0.8038` for fold 1 and
 `+0.3393/+0.0362` for fold 2, ordered by 60m then 240m. The report must say
 `PROMOTION_NOT_ALLOWED` and HOLDOUT `opened: False`. MT5 does not need to be
 open.
+
+## Generation-two prospective outcome-sealed tick collection
+
+Status can be checked now without opening MT5:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.prospective_tick_collection status --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01"
+```
+
+Before any ticks are collected, expected output is:
+
+```text
+quality_ok_days=0 blocked_days=0 calendar_days=0 minimum_gate=False
+outcomes_opened=False labels=False models_scored=False orders=False
+```
+
+Do not run the first collection command before 7 July 2026 at 06:00
+Asia/Dhaka, when the complete 6 July UTC day is available. At or after that
+time, log the MT5 desktop terminal into the ICMarkets Standard demo account,
+confirm `.env` still selects `STANDARD`, then run:
+
+```powershell
+python -m trading_app.services.prospective_tick_collection collect --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json" --from-date 2026-07-06 --to-date 2026-07-06
+```
+
+For later completed dates, change both dates. A completed range may also be
+backfilled in one command. Never include the current UTC date. Rerunning an
+already stored date safely reports `skipped_existing` after hash verification.
+
+Current verification commands:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m pip check
+python -m trading_app.services.prospective_tick_collection status --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01"
+git status --short
+```
+
+The status output must always end with
+`outcomes_opened=False labels=False models_scored=False orders=False`.
