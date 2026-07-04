@@ -2270,3 +2270,67 @@ Expected protocol output:
 ```
 
 MT5 does not need to be open for these verification commands.
+
+## Generation-two April--July development dataset
+
+This immutable build completed successfully. Do not reuse its dataset ID:
+
+```powershell
+python -m trading_app.services.generation2_development_dataset --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --dataset-id icmarkets-xauusd-generation2-development-20260702-01
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; r=pathlib.Path(r'data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01'); m=json.loads((r/'manifest.json').read_text()); q=json.loads((r/'quality_report.json').read_text()); print({k:v['row_count'] for k,v in m['files'].items()}); print(q['feature_quality_counts']); print(m['holdout_opened'], m['ml_training_performed'], m['orders_enabled'])"
+git status --short
+```
+
+Expected dataset summary:
+
+```text
+{'features': 17490, 'barrier_labels': 28109, 'lifecycle_labels': 45476}
+{'DEGRADED': 3425, 'OK': 14065}
+False False False
+```
+
+The generation-two command takes several minutes because it streams 40 million
+ticks twice. It is already complete and should not be rerun with the same ID.
+MT5 does not need to be open.
+
+## Generation-two price-only lifecycle baseline
+
+This model command completed successfully. Its research ID is immutable; do
+not rerun the same command with the same ID:
+
+```powershell
+python -m trading_app.services.generation2_lifecycle_baseline --dataset "data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01" --research-id icmarkets-xauusd-generation2-lifecycle-logistic-01
+```
+
+Commands to run now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -c "import json, pathlib; p=pathlib.Path(r'data\models\xauusd\generation2_lifecycle_logistic\icmarkets-xauusd-generation2-lifecycle-logistic-01\report.json'); r=json.loads(p.read_text()); print({f:{h:r['folds'][f][h]['validation']['incremental_utility_mean_ticks_per_noncensored_row'] for h in ('5','15','60')} for f in ('fold_1','fold_2')}); print(r['promotion_summary']); print(r['holdout'])"
+git status --short
+```
+
+Expected utility output is approximately:
+
+```text
+{'fold_1': {'5': -1.0148, '15': -1.9821, '60': 2.3246},
+ 'fold_2': {'5': 0.0479, '15': 4.8542, '60': 12.0099}}
+```
+
+The promotion summary must say `PROMOTION_NOT_ALLOWED`, and the HOLDOUT object
+must show `opened: False` and `evaluated: False`. MT5 does not need to be open.
+The command trained offline models only; it did not place or simulate broker
+orders. A different research ID is only for an intentionally new experiment,
+not for rerunning until a more attractive result appears.

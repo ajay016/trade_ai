@@ -581,6 +581,38 @@ attach M1 features at the same decision timestamps, and prepare May and
 June--July walk-forward validation windows. It will not read July 6+ outcomes,
 train a model, or authorize execution.
 
+That dataset is complete. It stores 17,490 feature checkpoints, 28,109 barrier
+rows, and 45,476 lifecycle states. Features are calculated from the broad M1
+history but retained only at five-minute decision checkpoints. Every label uses
+recorded executable bid/ask ticks; missing tick minutes are censored. Entry and
+state rows reference feature timestamps, avoiding duplicated feature payloads.
+
+Fold 1 trains on April and validates May. Fold 2 trains on April--May and
+validates June--2 July. Labels whose future windows cross May, June, or the
+development cutoff are excluded from that fold. The latest feature is 2 July
+23:55 UTC; barrier and lifecycle rows stop earlier where their future path would
+cross the cutoff. Therefore no prospective HOLDOUT information enters the
+dataset.
+
+The generation-two price-only walk-forward lifecycle baseline is complete. It
+used one fixed regularized logistic configuration, not validation grid search.
+Fold-1 May utility was negative at 5/15 minutes and positive at 60 minutes;
+fold-2 June--2 July utility was positive at all horizons. Exact utility ticks
+per eligible row were `-1.0148/-1.9821/+2.3246` and
+`+0.0479/+4.8542/+12.0099` for 5/15/60 minutes respectively.
+
+This is mixed evidence, not approval. Sixty-minute aggregate utility was
+positive in both folds, but profitable side direction reversed between folds.
+The short horizons also failed May. Therefore the model is retained as the
+generation-two price-only reference and marked `PROMOTION_NOT_ALLOWED`.
+
+The next predeclared comparison is a point-in-time macro ablation using the
+same rows, folds, preprocessing discipline, logistic settings, and utility
+metrics. It asks whether known-at-the-time dollar/yield context explains the
+side/regime reversal. Macro must improve the paired price-only result and
+stability; otherwise it is rejected. The prospective July 6+ HOLDOUT remains
+sealed and cannot be used for feature or threshold selection.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest

@@ -964,11 +964,83 @@ expanding monthly walk-forward windows (May, then June--2 July) with a 240-minut
 purge. There is no claim of an untouched historical TEST because all old data
 was inspected. No training or order path was enabled.
 
-Exact next implementation: rebuild tick-aware barrier and lifecycle labels for
-the full 6 April--2 July development interval under the new protocol, rather
-than the old ten-day cutoff. Bind the output to the generation-two protocol,
-create chronological walk-forward-ready rows, and keep every July 6+ HOLDOUT
-outcome inaccessible. Do not train a model in that dataset-building step.
+The full generation-two development dataset is now complete:
+`data/features/xauusd/generation2_development/`
+`icmarkets-xauusd-generation2-development-20260702-01`.
+
+It contains 17,490 five-minute feature checkpoints, 28,109 tick-accurate
+barrier rows, and 45,476 tick-accurate lifecycle states. The files total only
+about 8.28 MB compressed because label rows reference feature timestamps rather
+than duplicating all features. They were built from all 40,117,559 development
+ticks and 86,226 quote minutes. All request, quality, and data-file hashes
+match; HOLDOUT/training/orders are false.
+
+Feature timestamps run from 6 April 00:00 through 2 July 23:55 UTC. Barrier
+labels stop at 2 July 20:55 and lifecycle states at 20:20 because later rows
+would require future paths beyond the development cutoff. No July 6+ data was
+read. There are 14,065 quality-OK and 3,425 degraded feature checkpoints; only
+OK checkpoints can create entries. The build produced 4,456 hypothetical
+lifecycle positions. Tick gaps censored 102 LONG and 100 SHORT barrier rows.
+
+Walk-forward membership was inspected from the stored rows. Fold 1 has 5,222
+feature TRAIN and 5,746 feature VALIDATION checkpoints; fold 2 has 10,967 TRAIN
+and 6,523 VALIDATION checkpoints. Barrier labels have 8,417/9,374 fold-1
+TRAIN/VALIDATION and 17,802/10,307 fold-2 TRAIN/VALIDATION rows. Every lifecycle
+horizon has 12,853/15,386 fold-1 and 28,239/17,237 fold-2 TRAIN/VALIDATION
+memberships. Boundary-crossing labels are `EXCLUDED`, not silently reassigned.
+
+Disk handling: the first attempt to materialize all one million feature rows
+stopped safely because E: had only 6 MB free. With owner-approved cleanup, only
+three reproducible derived Exness artifacts (features, path labels, model-ready)
+were removed, freeing about 1.1 GB. The raw Exness M1 archive was preserved.
+The compact protocol-specific builder then succeeded and leaves about 1.1 GB
+free. Exness-derived artifacts can be rebuilt from raw data if that work resumes.
+
+The first generation-two price-only walk-forward lifecycle baseline is now
+implemented, trained, and inspected. Artifact:
+`data/models/xauusd/generation2_lifecycle_logistic/`
+`icmarkets-xauusd-generation2-lifecycle-logistic-01`.
+
+It uses fixed logistic settings (`l2=0.001`, confidence `0.55`) rather than
+searching the validation periods. Fold 1 fits April and evaluates May. Fold 2
+fits April--May and evaluates June--2 July. Feature normalization and model
+weights are fit on TRAIN only. HOLDOUT remained unopened and orders remained
+disabled.
+
+Validation incremental utility versus `ALWAYS_CLOSE=0` ticks per eligible row:
+
+- fold 1 / May: 5m `-1.0148`, 15m `-1.9821`, 60m `+2.3246`;
+- fold 2 / June--2 July: 5m `+0.0479`, 15m `+4.8542`, 60m `+12.0099`.
+
+This is a real improvement over the earlier uniformly rejected lifecycle
+evidence: the tick-accurate 60-minute model was positive in both chronological
+folds. It is not promotion-ready. Five and fifteen minutes failed the earlier
+fold, and 60-minute side stability reversed: May LONG was `+19.6188` while
+SHORT was `-14.9128`; June--July LONG was `-3.6522` while SHORT was `+26.1359`.
+The report therefore records `PROMOTION_NOT_ALLOWED`. Accuracy ranged roughly
+51--60%, but utility, chronology, and group stability—not accuracy alone—are
+the gates. Overlapping lifecycle states are research comparisons, not portfolio
+P&L.
+
+Important code responsibilities:
+
+- `run_generation2_lifecycle_baseline()` verifies source hashes/safety flags,
+  loads referenced features and labels, trains all six fold/horizon models, and
+  builds the research report;
+- `_load_matrices()` obeys the stored fold role for each horizon and never
+  silently moves boundary-crossing rows;
+- `_lifecycle_vector()` combines entry/state M1 context with only position
+  information known at the decision time;
+- `write_generation2_lifecycle_artifact()` atomically saves models,
+  TRAIN-only preprocessing, request, report, and hashes.
+
+Exact next implementation: create a paired generation-two point-in-time macro
+ablation. Join only macro observations that were publicly available by each
+decision timestamp, keep these exact folds and fixed logistic settings, and
+compare price-plus-macro directly with this price-only artifact. The macro
+version must improve chronological utility and side/month stability; otherwise
+it is rejected. Do not read July 6+ prospective HOLDOUT, tune on it, or enable
+orders.
 
 ## Documentation roles
 

@@ -2005,6 +2005,67 @@ Tests owner-authorized boundary reset, prospective chronology, strict M1/tick
 roles, immutable storage, tamper detection, broker mixing rejection, and false
 HOLDOUT/training/order flags.
 
+### `src/trading_app/services/generation2_development_dataset.py`
+
+- `build_generation2_development_dataset()` verifies the generation-two
+  protocol and bound M1/tick requests, calculates only needed five-minute
+  features, builds tick labels, and writes no model;
+- `_development_features()` streams the complete 34-month M1 series but keeps
+  only April--July five-minute checkpoints and past-only feature values;
+- `_fold_roles()` assigns April/May/June chronology and excludes any label whose
+  future horizon crosses a fold boundary;
+- `_build_barrier_cases()` uses past M1 average ranges for geometry and real
+  ask/bid ticks for entry and exit truth;
+- `_barrier_side()` censors missing tick minutes instead of inventing paths;
+- `_build_positions()` creates model-free hourly LONG/SHORT cohorts with 1.5x
+  and 2x past-range protective stops;
+- `_iter_lifecycle_rows()` emits five-minute states and 5/15/60-minute
+  HOLD-versus-CLOSE labels using real executable sides and exact stop touches;
+- `_write_dataset()` stores features, barrier labels, lifecycle labels, quality,
+  request, manifest, hashes, and false HOLDOUT/training/order flags atomically.
+
+### `tests/test_generation2_development_dataset.py`
+
+Tests chronological fold assignment and boundary purge, real ask entry and
+ordered bid exit, lifecycle feature references, tick-close utility, three-file
+hash manifests, and sealed HOLDOUT/training/order flags.
+
+### `src/trading_app/services/generation2_lifecycle_baseline.py`
+
+- `run_generation2_lifecycle_baseline()` hash-checks the generation-two source,
+  trains fixed logistic models for 5/15/60 minutes in both chronological folds,
+  and reports validation utility without opening HOLDOUT;
+- `_load_features()` accepts only quality-OK five-minute feature rows;
+- `_load_matrices()` joins lifecycle timestamps to features and obeys each
+  horizon's stored TRAIN/VALIDATION/EXCLUDED role;
+- `_lifecycle_vector()` combines entry and current M1 context with side, stop,
+  elapsed time, unrealized result, MFE, MAE, and stop distance known at that
+  checkpoint;
+- `main()` prints accuracy for context but makes `ALWAYS_CLOSE`-relative tick
+  utility and the promotion decision explicit.
+
+### `src/trading_app/data_storage/generation2_model_artifacts.py`
+
+`write_generation2_lifecycle_artifact()` atomically saves all six models,
+TRAIN-only means/scales, request, report, and file hashes. It refuses unsafe IDs
+or a pre-existing artifact and records training true, HOLDOUT false, orders
+false.
+
+### `tests/test_generation2_lifecycle_baseline.py`
+
+Creates April/May/June synthetic rows, proves both walk-forward folds and all
+three horizons train, verifies immutable output and safety flags, and leaves a
+deliberately invalid HOLDOUT file that the command must not open.
+
+## Local generated-data cleanup note
+
+The raw Exness M1 archive remains available. Three reproducible derived Exness
+directories were removed on 4 July 2026 to recover about 1.1 GB after E: reached
+6 MB free: `exness-xauusdm-m1-features-full-01`,
+`exness-xauusdm-path-labels-full-01`, and
+`exness-xauusdm-model-ready-full-01`. They are not source code and can be
+recreated from the retained raw archive.
+
 ### `src/trading_app/services/mt5_bar_history.py`
 
 The existing collector was reused to create
