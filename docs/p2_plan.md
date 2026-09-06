@@ -1,0 +1,189 @@
+# P2: Telegram signal collection and evaluation
+
+Decision date: 6 September 2026. Status: SCAFFOLD_ONLY.
+
+## Ownership and product goal
+
+P2 is a subsystem of the existing `trade_ai` Python package. A separate chat owns
+its implementation; it is not another repository, environment, or application
+framework. The owner wants to receive gold signals from premium Telegram channels,
+extract their instructions, measure what could be executed on ICMarkets, and
+eventually follow them through approved demo execution. P1 is the independent
+graph-first market research system. Future combination is an experiment, not an
+assumption that agreement improves profitability.
+
+Read `AGENTS.md` and `trading_system_blueprint.tex` as controlling instructions.
+This plan adds a provider-signal source within their collector/policy/risk/service
+boundaries. It does not authorize orders. The original `.tex` is unchanged.
+
+Use the same Windows root, `venv`, editable install, MT5 reader, and suitable
+shared schemas. Keep new domain code under `src/trading_app/p2/` and CLI wrappers
+under `src/trading_app/services/p2_*.py`. Do not refactor P1 to start P2.
+
+## Start small, make a working system
+
+The owner explicitly rejected endless preliminary audits. Build a small vertical
+slice: connect, record, parse, replay, explain. Use software correctness and
+honest evidence requirements from the start. An unprofitable prototype may still
+be useful for debugging and comparison; do not demand production profitability
+before allowing local recording or experimental shadow evaluation.
+
+Start with one chosen channel. Carry stable provider and channel identities in
+all persistent records so a second provider can be added without rebuilding.
+Traders Paradise and FX Trading Vision were examples mentioned by the owner, not
+confirmed identities, access permissions, selected channels, or verified results.
+The advertised 70-80% TP hit rates have not been independently measured here.
+
+## Delivery sequence
+
+1. **Current scaffold:** event types, receive-only interface, fake source,
+   allowlist filter, offline selftest, tests, documents. No real recordings.
+2. **Next implementation: local read-only recorder.** Choose and document a
+   maintained Telegram user-client adapter; TDLib is the initial candidate, not
+   an installed dependency. Implement local authentication, explicit chat
+   selection, bounded history retrieval, live observations, durable storage,
+   edits/deletion handling, reconnect/checkpoints, and a health/status command.
+   Complete offline tests before the owner authenticates locally.
+3. **One-provider deterministic parser.** Extract BUY/SELL, gold symbol, entry
+   range, SL, targets, expiry where explicit, replies, and amendments. Classify
+   new signal, modify SL, provider TP claim, close, cancel, and irrelevant text.
+   Unknown or ambiguous numbers/instructions remain unparsed for review; do not
+   use an LLM fallback or invent SL/TP. Store parser version and source revision.
+4. **Shadow tracking with broker quotes.** Follow candidates without orders,
+   explain every entry/rejection/exit, reconcile simple cases by hand, report
+   uncertainty and after-cost results. P1 profitability is not a prerequisite.
+5. **Optional continuous hosting.** Once the local recorder and shadow process
+   work, prepare a Windows host running MT5 and Python, restart recovery, health
+   alerts, backups, and private report export. No hosting purchase or deployment
+   is authorized by this scaffold. The program runs continuously; the chat does
+   not watch it continuously.
+6. **Demo execution after explicit approval and operational readiness.** Test
+   sizing, fills, protective stops, partial exits, duplicates, reconciliation,
+   and recovery, with shadow results alongside demo results. A working recorder
+   alone is not approval. Live execution remains a later separate approval.
+7. **Provider comparison and possible P1 combination.** Compare P1 alone, each
+   P2 provider alone, and permitted deterministic combination policies. Review
+   applicable data terms before linking Telegram-derived inputs to any ML use.
+
+## Telegram access and confidentiality
+
+The user does not own the example channels. Bot API access depends on a bot
+actually being allowed into the relevant chat; bot ownership alone grants no
+access. Use the owner's legitimately authorized user-client access. MTProto is
+the Telegram client protocol; TDLib is a client library, not another data source.
+Do not join channels, send messages, bypass protection, or download attachments
+indiscriminately. Handle the platform's required privacy/deletion behavior.
+
+Use an application allowlist before writing channel content to P2 storage.
+A user client may itself cache other chat metadata; do not claim this filter
+prevents all client-side caching. Treat the entire session directory as secret.
+
+Authentication values belong in ignored `.env` or private local configuration;
+session/database files belong under ignored `.secrets/p2/`. Codes and 2FA
+passwords should be entered in the owner's local terminal, never in chat or
+committed files. Do not print raw credentials, phone/account numbers, or private
+message content in routine logs or handoff files. Back up only with appropriate
+access protection. Ignore rules are not encryption or filesystem access control.
+
+The adapter implementation must add its actual, supported configuration keys to
+a sanitized example. This scaffold does not load Telegram settings, so it does
+not add misleading unused keys to `.env.example`. Preserve the owner's ICMarkets
+and Exness blocks (XAUUSD versus XAUUSDm; one commented out). Do not read `.env`
+just to write documentation. Do not assume account pricing or commission from a
+server label; verify it before cost calculations. No paid API or new subscription.
+
+## Observation and persistence contract
+
+- Preserve transport namespace, chat ID and message ID; native identifiers may
+  differ between TDLib and other MTProto clients. Map providers explicitly.
+- Record NEW, EDIT, DELETE, text/caption, reply linkage, source publication/edit
+  times where supplied, actual local observation time, schema/adapter version,
+  and capture mode. Unsupported media stays unsupported, not guessed text.
+- Distinguish `HISTORICAL_BACKFILL` from `LIVE_CAPTURE`. The former still has a
+  real retrieval time, but no known original local arrival time. A recovered
+  update after downtime also cannot prove timely original receipt.
+- A message identity is not a revision identity: keep distinguishable revisions
+  and deduplicate repeated deliveries without losing edits or cancellations.
+- Persist before advancing the restart checkpoint. Add crash/replay tests.
+- Telegram history may omit inaccessible/deleted material and earlier edit
+  versions. A missing numeric ID is not proof of a deleted losing signal.
+- Deletion handling must comply with platform/provider retention requirements.
+  Prefer a permitted metadata tombstone; an append-only audit is not permission
+  to retain erased/protected content forever.
+- Planned storage: `data/p2/raw/`, `data/p2/state/`, `data/p2/reports/`; all ignored.
+  Create them when the recorder actually needs them, not as tracked empty folders.
+
+## Signal lifecycle and execution assumptions for later stages
+
+Use separate per-provider states with stable signal IDs. Candidate states:
+RECEIVED, PARSED, REJECTED, WAITING_FOR_ENTRY, ENTRY_ELIGIBLE, EXPIRED,
+CANCELLED, SHADOW_OPEN, TP1_HIT, SL_MOVED_TO_ENTRY, TP2_HIT, STOPPED,
+CLOSED_BY_PROVIDER, and outcome-uncertain where price evidence is missing.
+These are design names, not implemented enum values yet.
+
+Example: BUY GOLD 3362-3365, SL 3355, TP1 3370, TP2 3375.
+Use current broker ask for a long entry and bid for long exits; reverse for a
+short. Check broker/source price differences, quote age, spread, arrival delay,
+stop geometry and configured exposure. If entry is missed, wait under a declared
+expiry and revalidate or reject; do not chase or enter an old backfilled signal.
+A provider's 'TP HIT' post is a claim, not evidence of our executable fill.
+
+The owner's requested reference is two equal-size allocations: A exits at TP1,
+B at TP2, both initially protected by the provider SL. After TP1, B's stop moves
+to its entry under the declared policy. This does not guarantee breakeven after
+commission, spread, slippage or gaps. For real demo mechanics, inspect hedging
+versus netting: two tickets or one position with a partial close may be required.
+Round volume to broker limits without exceeding the combined monetary risk.
+No approved risk amounts, timeout, pricing tier or commission are set yet.
+
+Measure counts, entry availability, parse failures, delays, completed/uncertain
+outcomes, TP/SL ordering, provider updates, cost-adjusted P&L, expectancy,
+drawdown and favorable/adverse excursions. Separate historical assumptions,
+live shadow observations and actual demo fills. Overlapping/copied signals from
+different channels are not independent votes and must not multiply exposure.
+Final use of one or several providers depends on measured incremental value.
+
+## ML and integration boundary
+
+P1 continues training only on permitted market/context datasets. P2 is currently
+deterministic collection/parsing/evaluation. No Telegram-derived ML training,
+fine-tuning, model selection, or LLM message processing is authorized. Current
+Telegram terms restrict broader AI/ML use too; deterministic parsing is not a
+blanket permission for all retention or downstream integrations.
+
+The owner is interested in later learning from provider signals. That remains a
+conditional future idea requiring an independently obtained, appropriately
+licensed source and review of all applicable terms. A premium subscription or
+exporting Telegram data into another folder does not itself grant ML rights.
+
+Keep the possible combination interface structured and versioned: source kind,
+provider/model version, decision time, source references, instrument, direction,
+entry/expiry, invalidation, targets, quality, and reason codes. A P2 signal does
+not have a calibrated probability just because it has TP levels. Compare combined
+policies before promotion; conflicting forecasts need an explicit policy.
+
+## Host access and coordination
+
+Run locally first. Later, the service processes signals when chats are closed.
+Health reports distinguish idle channels from a failed connection. Use checkpoint
+recovery, bounded backoff/rate-limit handling, storage checks and stale-price
+handling. Do not call a missing market interval a winning trade.
+
+Reports can be exported locally or pulled through separately configured secure
+server access; no permanent assistant access or scheduled monitoring exists now.
+No public dashboard/FastAPI/multi-user system is required for this phase.
+
+One writer at a time in the shared working directory. The P2 chat updates its
+handoff and the shared documentation after meaningful work. This chat can then
+inspect them and report progress when asked. Concurrent development later would
+need deliberately coordinated Git worktrees and integration; never blindly
+copy or overwrite the dirty working tree.
+
+## Official references checked 6 September 2026
+
+- [Telegram API terms](https://core.telegram.org/api/terms), especially section 1.5.
+- [TDLib getting started](https://core.telegram.org/tdlib/getting-started): user
+  authorization, update handling and accessible history retrieval.
+- [Bot FAQ](https://core.telegram.org/bots/faq): bot visibility depends on chat access.
+
+Recheck the applicable terms and adapter documentation before enabling real access.

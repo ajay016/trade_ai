@@ -1,5 +1,17 @@
 # Deployment, Hardware, VPS, and Multi-User Plan
 
+## P2 collection hosting clarification (6 September 2026)
+
+The new P2 Telegram subsystem starts in this same local Windows repository.
+See `p2_plan.md` and `p2_handoff.md`. It currently has only an offline scaffold.
+The owner agreed that future read-only collection/shadow hosting may be considered
+once the local workflow and recovery work, before demo execution. The older VPS
+criteria below describe the broader trading deployment, not a requirement that a
+Telegram recorder earn money before it can run continuously. No server purchase,
+deployment, demo orders, remote credentials or monitoring automation is authorized
+by this scaffold. Later report export/synchronization will support local review;
+the deployed program, not an inactive chat, performs continuous processing.
+
 ## Current local hardware
 
 Current machine:

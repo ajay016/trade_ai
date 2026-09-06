@@ -1,5 +1,31 @@
 # Project file map
 
+## P2 additions (6 September 2026)
+
+All P2 domain code is under `src/trading_app/p2/`, within the existing package.
+
+| File | Responsibility |
+| --- | --- |
+| `docs/p2_plan.md` | Agreed architecture, phases, provider policy, data terms, future deployment/integration. |
+| `docs/p2_handoff.md` | Exact current state, P1 checkpoint, tests, run instructions and recorder acceptance. |
+| `docs/p2_start_prompt.md` | Complete copyable continuation prompt for the new P2 chat. |
+| `p2/__init__.py` | Package scope; imports have no connection side effects. |
+| `p2/schemas.py` | `MessageObservation`, `CaptureMode`, `MessageEventKind`; identity and timestamp validation. |
+| `p2/collection.py` | `read_allowed_batch()` filters explicit chat IDs and retains revisions in order. |
+| `p2/telegram_gateway/__init__.py` | Adapter namespace; no real adapter installed. |
+| `p2/telegram_gateway/interface.py` | `TelegramObservationSource.poll()` receive-only batch interface. |
+| `p2/telegram_gateway/fake.py` | `FakeTelegramSource.poll()` supplies a finite synthetic batch. |
+| `p2/storage/__init__.py` | Reserved persistence package; no journal/checkpoint implementation yet. |
+| `p2/signals/__init__.py` | Reserved deterministic parser/lifecycle package. |
+| `p2/shadow/__init__.py` | Reserved broker-price replay/provider-report package. |
+| `src/trading_app/services/p2_selftest.py` | `run_selftest()`/`main()` run the offline example. |
+| `tests/test_p2_scaffold.py` | Seven behavioral tests without MT5/Telegram. |
+| `.gitignore` | Adds `.secrets/`, session files and TDLib directory protection. |
+
+`p2/...` paths in this table are relative to `src/trading_app/`. Existing shared
+MT5/data/research modules are unchanged. Runtime P2 paths are planned under
+ignored `data/p2/` and `.secrets/p2/`; no private content is tracked.
+
 This document explains what each project file is responsible for. It should be
 updated whenever new modules, scripts, tests, or operational files are added.
 

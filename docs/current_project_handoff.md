@@ -1,5 +1,26 @@
 # Current project handoff
 
+## Latest navigation: P2 scaffold and separate-chat handoff (6 September 2026)
+
+P2 now has an offline scaffold inside `src/trading_app/p2/` in this same repo.
+Read `docs/p2_handoff.md`, `docs/p2_plan.md`, and `docs/p2_start_prompt.md` for
+the complete agreed Telegram plan, file responsibilities and new-chat prompt.
+Next P2 task: `BUILD_LOCAL_READ_ONLY_TELEGRAM_RECORDER`. No Telegram connection,
+real P2 data, parser, shadow results, training, orders or background job exists yet.
+Keep one writer at a time; preserve the existing dirty P1 work.
+
+P1's latest recorded state is the August source-capacity pass and graph/setup
+refinement near the end of this file. It is paused for P2 work; its saved next
+step is `LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`. No model is approved
+for trading. The owner clarified that research prototypes should be built and
+improved without demanding deployment-quality profitability at each early step.
+Chronology, confidentiality and execution approvals remain in force.
+
+The July dates/HEAD and earlier 'next' statements below are historical. HEAD
+before this scaffold was `fdac73c`; use Git for current state. The old 486-test
+pass and capacity figures were read from documentation, not rerun this turn.
+For current P2 verification use `docs/p2_handoff.md`. `.env.example` is unchanged.
+
 Status date: 2 July 2026
 
 This is the continuation document for a new Codex/chat session. It distinguishes

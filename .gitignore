@@ -158,6 +158,11 @@ env.bak/
 venv.bak/
 
 # Trading application runtime data
+# P2 authentication/session data must never enter Git.
+.secrets/
+*.session
+*.session-*
+tdlib/
 data/
 logs/
 models/

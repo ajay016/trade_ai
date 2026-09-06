@@ -1,5 +1,21 @@
 # XAUUSD research plan
 
+## Current P1/P2 coordination (6 September 2026)
+
+P1 is the graph-first research plan refined in the August sections below, with
+no model approved for trading. Its saved next implementation remains
+`LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`; P2 does not replace it.
+The owner wants practical experimental builds and diagnostic results, without
+production profitability thresholds blocking each preliminary component.
+
+P2 is a separate subsystem/chat in this repository: Telegram observations,
+deterministic signal parsing, broker-price shadow comparison, and later approved
+demo execution. Its offline scaffold is present. Next: build the local read-only
+recorder. Read `p2_plan.md` and `p2_handoff.md`; no Telegram ML training or automatic
+join into P1 datasets is authorized. Future combined policies need their own
+terms review and comparison; agreement alone is not evidence of reliability.
+No P1 source outcomes or model artifacts were opened for this scaffold.
+
 Status date: 30 June 2026
 
 This document is the plain-language operating plan for XAUUSD research. The

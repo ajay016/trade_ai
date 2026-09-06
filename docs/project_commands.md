@@ -1,5 +1,27 @@
 # Project command reference
 
+## P2 scaffold: commands available now (6 September 2026)
+
+Use the existing repo root and VS Code interpreter `venv\Scripts\python.exe`.
+Complete P2 continuation instructions are in `docs/p2_handoff.md`; the copyable
+new-chat prompt is `docs/p2_start_prompt.md`. No new environment/settings needed.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_selftest
+python -m unittest discover -s tests -p "test_p2_*.py" -v
+python -m pip check
+git status --short
+```
+
+If editable installation is missing, run `python -m pip install -e .` once.
+Without activation, use `.\venv\Scripts\python.exe` in place of `python`.
+Expect P2_SCAFFOLD_OK, four synthetic events, three retained revisions and one
+filtered event, all connection/order/training flags false; seven tests end in OK.
+No real Telegram login, history, collect, export or status command exists yet.
+Do not run older P1 commands below just to start P2; they remain historical/P1
+reference. P2's next implementation is the read-only local recorder.
+
 This document lists the commands currently used to set up, test, and run the
 project from VS Code PowerShell on Windows.
 
