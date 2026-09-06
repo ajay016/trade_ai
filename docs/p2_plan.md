@@ -1,6 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
-Decision date: 6 September 2026. Status: SCAFFOLD_ONLY.
+Decision date: 6 September 2026. Updated 7 September 2026.
+Status: LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING.
+
+The recorder milestone below is now implemented using Telethon 1.44.0 in the
+existing venv: local authentication, bounded history/live capture, durable raw-file
+journaling, privacy and status. Read `p2_recorder.md` for actual commands and
+limitations, and `p2_handoff.md` for verification. No real Telegram connection
+has been made. Next: owner-local one-channel smoke, then deterministic parsing.
+All downstream trading/evaluation/ML boundaries remain unchanged.
 
 ## Ownership and product goal
 
@@ -36,9 +44,9 @@ The advertised 70-80% TP hit rates have not been independently measured here.
 
 ## Delivery sequence
 
-1. **Current scaffold:** event types, receive-only interface, fake source,
+1. **Completed scaffold:** event types, receive-only interface, fake source,
    allowlist filter, offline selftest, tests, documents. No real recordings.
-2. **Next implementation: local read-only recorder.** Choose and document a
+2. **Implemented, real smoke pending: local read-only recorder.** Choose and document a
    maintained Telegram user-client adapter; TDLib is the initial candidate, not
    an installed dependency. Implement local authentication, explicit chat
    selection, bounded history retrieval, live observations, durable storage,

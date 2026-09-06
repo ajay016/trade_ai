@@ -1,185 +1,167 @@
 # P2 continuation handoff
 
-Last updated: 6 September 2026. Read this together with `p2_plan.md` and
-`p2_start_prompt.md`. The documents are the conversation memory, not proof that
-every planned capability has already been built.
+Last updated: **7 September 2026**, Asia/Dhaka.
+Status: **LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING**.
 
-## Current task and exact next implementation
+## Current work and exact next action
 
-P2 is inside `E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai`.
-Use a separate chat attached to this existing project directory. Do not create a
-second repository, copy the project, or use the unrelated `trade_ai_claude` folder.
+BUILD_LOCAL_READ_ONLY_TELEGRAM_RECORDER is implemented in this existing
+E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai repository.
+Use the existing venv, not .venv or a second repository. One editing chat at a
+time; P1 is paused while P2 owns edits. Do not copy to trade_ai_claude.
 
-Current status: `P2_SCAFFOLD_ONLY`.
-Next: **BUILD_LOCAL_READ_ONLY_TELEGRAM_RECORDER** for one explicitly selected
-channel, with fake-client coverage and secure local authentication instructions.
-The initial recorder needs no MT5 connection; market matching comes afterward.
+Next operator action: **OWNER_LOCAL_TELEGRAM_LOGIN_AND_ONE_CHANNEL_RECORDER_SMOKE**.
+Follow [the recorder runbook](p2_recorder.md): privately fill application
+credentials and permitted retention/review date in .env, authenticate locally,
+select one joined broadcast channel, run one history page and a 60-second capture.
+No channel/account, win rate or retention entitlement was invented. Traders
+Paradise and FX Trading Vision remain examples. Never request secrets in chat.
 
-Summarize this state, inspect existing changes, then implement the recorder.
-Do not repeat the whole historical P1 research pipeline or require another P1
-training result to begin P2. Ask only for genuinely missing access details when
-they become necessary; implement offline pieces while those are pending.
+Next implementation after that evidence: **BUILD_ONE_PROVIDER_DETERMINISTIC_SIGNAL_PARSER**,
+using permitted synthetic/redacted fixtures. Ambiguous instructions stay unparsed;
+no LLM fallback. Broker bid/ask shadow evaluation follows, approved demo later.
+P1 profitability is not a prerequisite for developing P2.
 
-## Owner intent and communication preferences
+## Code that actually exists
 
-The owner wants a practical signal-following application and later possible
-P1/P2 integration. They are frustrated by excessive audit-only stages and vague
-results. Start with a working local slice, then grow it. Keep software correctness,
-chronology, confidentiality and deterministic risk; distinguish weak experimental
-performance from a prohibition on developing the prototype.
+- Existing scaffold remains runnable: MessageObservation, read_allowed_batch(),
+  TelegramObservationSource, FakeTelegramSource and p2_selftest.
+- Maintained **Telethon 1.44.0** user adapter, pinned optional p2 extra, installed
+  in the existing venv. TDLib was evaluated but not installed; the Python client
+  avoids its native Windows build/auth bridge for this slice. No Bot API assumption.
+- P2-only five-key config, hidden local login, bounded channel metadata listing,
+  numeric channel allowlist and immutable channel/provider alias bindings.
+- Bounded history/live capture with NEW/EDIT/DELETE and separate privacy REDACT;
+  captions, album IDs, reply namespace; no media downloads.
+- Real application receipt time distinct from Telegram publication/edit dates.
+  BACKFILL versus LIVE provenance, live timeliness explicitly unverified.
+- Durable local JSONL raw spool: observations and cursors share one fsynced
+  transaction, torn-tail recovery, privacy compaction and OS single-writer lock.
+  This is the blueprint's raw filesystem collector boundary, not a replacement
+  for the future PostgreSQL decision/order database.
+- Reconnect/flood waits, independent 200-slot recent-head recovery per connection,
+  explicit history-head restart, rotating retained-ID rechecks, heartbeat/status.
+- Deletion/retention scrubbing and credential-free offline provider purge.
+  Suppression prevents replay resurrection; every row has execution_eligible=false.
+- Fake recorder source, 51 offline tests including existing scaffold, measured
+  synthetic recorder selftest. Full function map is in project_file_map.md.
 
-Explain plainly, with a signal/price example, what changed, which files and
-functions do it, why it helps, current limits, tests and their actual meaning.
-Give exact VS Code PowerShell commands. Distinguish 'run this now' from future
-commands and commands already run. Never tell the owner to rerun an immutable
-research ID without explaining that it is an output-folder name and checking
-whether it exists. Update handoff, commands, file map and research plan as needed.
+## What has not happened
 
-Environment: `venv`, not `.venv`. Interpreter `venv\Scripts\python.exe`.
-Activation `.\venv\Scripts\Activate.ps1`; editable installation via
-`python -m pip install -e .`. Do not use PYTHONPATH as normal setup.
-No gh installation, no winget, no pushing or PR creation requested.
+No real Telegram login/connection, selected channel, retrieved private message,
+actual edit/deletion observation, real P2 artifact inspection, parser, price
+matching, P2 P&L, training, background process, deployment, scheduled monitoring
+or orders. No MT5 connection. Real network behavior is **owner-smoke pending**.
+Local status returned NOT_STARTED. The owner's .env was not read or edited.
+Only blank supported P2 keys were appended to .env.example; both broker blocks
+remain intact. signals/ and shadow/ remain reserved packages.
 
-## P1 checkpoint to preserve
+No trade risk or signal timeout was hard-coded. Later reference remains two equal
+TP1/TP2 allocations, initial provider SL, then remaining SL to entry after TP1.
+Entry-stop does not guarantee breakeven after costs. Future demo must validate
+hedging/netting, lots/steps, combined risk, commission and broker bid/ask evidence.
 
-P1 = graph-first XAUUSD market research, independent LONG/SHORT/WAIT and eventual
-dynamic HOLD/REDUCE/EXIT under deterministic risk. Structures include causal
-swings and developing turns, repeated zones/double-triple tops-bottoms/third
-touches, channels, breakout/retest/failed-break states, ranges, and multi-timeframe
-context; no mandatory all-timeframe upward alignment. Six planned setup families
-are listed in the 12 August sections of the shared research plan. These planned
-features are not all implemented.
+## Operational and data boundaries
 
-The latest shared handoff records the 10 August decision-episode capacity pass:
-999,527 M1 timestamps; 197,006 M5 checkpoints; 33 complete months; tick coverage
-8.608%. Its artifact path is
-`data/research/xauusd/decision_episode_capacity/icmarkets-xauusd-decision-episode-capacity-v1-20260810-02`.
-This handoff preparation read the recorded result; it did not reopen that artifact
-or rerun its audit. The historical 486-test pass is likewise a prior result.
-No model is approved for trading. Prior rejected candidates are preserved.
+Accessible history is not complete original history. Numeric ID gaps are never
+deletion evidence. Telegram may omit old revisions/deletions; no unknown original
+receipt is invented. Telegram/Telethon update offsets and the raw journal cannot
+commit atomically: a crash can lose queued intermediate revisions. Bounded
+history/rechecks help but cannot reconstruct unavailable content. Backfill stays
+historical and live-stream delivery alone never proves freshness.
 
-P1's recorded next implementation remains
-`LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`, followed by the graph/setup
-dataset build and experimental models. Later conversation clarified: build useful
-prototypes and measure them; do not use production profitability thresholds to
-block every development step. P1 work is paused while this P2 chat edits the folder.
-Do not open sealed TEST, holdout or prospective outcomes for P2 scaffolding.
+Deletion, privacy restriction, unavailability and retention have distinct reasons.
+Known affected content is scrubbed from the active spool with minimal time/identity
+metadata. Offline retention needs maintain; no inactive chat enforces it.
+Backups, filesystem snapshots and forensic storage remnants require separate
+owner handling. Git ignore does not encrypt or apply Windows ACLs.
 
-## Code actually present for P2
+Start one channel; up to ten mappings, dialog discovery capped at 500. Larger
+account pagination/high-volume hosting remain later work. Five reconnect attempts
+per invocation, full flood wait, bounded 1,000-event queue, visible failure on
+overflow/disk/cursor errors. Status runs concurrently; only one authentication,
+collection or maintenance command may hold the session lock.
 
-- `p2/schemas.py`: `MessageObservation` validates IDs, enum types and aware
-  timestamps; preserves publication, edit and actual observation times, text,
-  caption and reply linkage. `message_key` groups revisions, not deliveries.
-  `CaptureMode` distinguishes history from live capture; `MessageEventKind`
-  represents NEW/EDIT/DELETE. It is a normalized envelope, not a raw API archive.
-- `p2/telegram_gateway/interface.py`: `TelegramObservationSource.poll()` is a
-  small receive-batch protocol; real asynchronous adapter and health come next.
-- `p2/telegram_gateway/fake.py`: `FakeTelegramSource.poll()` returns supplied
-  synthetic observations once, in arrival order.
-- `p2/collection.py`: `read_allowed_batch()` rejects an empty/invalid allowlist
-  before consuming data and filters by chat without losing revisions.
-- `p2/storage/`, `p2/signals/`, `p2/shadow/`: documented package placeholders.
-  No recorder, parser, replay, P&L, or shadow service exists there yet.
-- `services/p2_selftest.py`: `run_selftest()`/`main()` exercise four synthetic
-  observations and report three retained revisions plus one filtered chat.
-- `tests/test_p2_scaffold.py`: seven offline tests for chronology representation,
-  allowlisting, identity, revision preservation, validation and safe repr output.
+Telegram content is not P1/ML/LLM data. Official terms were rechecked; the selected
+provider's permission/retention remains owner-specific. The runbook has source
+links/register. Future learning needs a separately licensed dataset and terms
+review, not moving Telegram messages into another directory.
 
-Source paths above are relative to `src/trading_app/` except the test path.
-See shared `project_file_map.md` for links to this map and P1 components.
+## Verification actually run
 
-## What does not exist yet
-
-No installed Telegram dependency, real Telegram adapter, login/session, chosen
-channel, retrieved history, raw journal, provider parser, MT5 shadow comparison,
-P2 performance report, training, demo orders, VPS, automatic report synchronization,
-or recurring assistant monitoring. No background job was started by the scaffold.
-The selftest's success is offline plumbing evidence, not a successful Telegram
-connection or a profitable provider. `.env` and `.env.example` were left untouched.
-
-## First recorder implementation acceptance
-
-Use the full plan, but keep the deliverable small:
-
-1. Select a maintained user-client adapter (initial TDLib preference) and explain
-   any practical change before implementing it. Install no unnecessary framework.
-2. Provide local-only authentication with no secret output, explicit channel
-   allowlist and separately configured provider alias. The owner selects the
-   actual channel and enters credentials privately. Do not infer identities from
-   brand names or put API hash, login code, phone, 2FA or session strings in chat.
-3. Add actual configuration loading and blank examples, preserving both broker
-   blocks. Do not read P1 secrets to diagnose P2. Use `.secrets/p2/` for sessions.
-4. Record permitted history/live observations with pagination, real receipt time,
-   revision-aware replay deduplication, atomic/durable checkpoint ordering, and
-   restart/reconnect behavior. Mark history and recovered delays honestly.
-5. Fake tests cover duplicate delivery, edits/deletes, history/live overlap,
-   disallowed channels, restart after partial persistence, rate limits,
-   disconnect, and local storage failure. Health must distinguish idle from dead.
-6. Give short real login/record/status commands once implemented. Do not present
-   a future CLI command as something available now. Local login is owner-operated.
-
-No order methods, no P2 ML, no paid APIs. Recorder may receive arbitrary text as
-data but never execute instructions inside messages. Do not feed private Telegram
-content into an LLM; use synthetic/redacted examples for code review.
-
-## Current runnable commands
-
-Open the existing repo root in VS Code and select `venv\Scripts\python.exe` using
-Python: Select Interpreter. No new virtual environment or Telegram settings needed.
+All commands used the existing venv interpreter; no new environment:
 
 ```powershell
-.\venv\Scripts\Activate.ps1
-python -m pip install -e .
-python -m trading_app.services.p2_selftest
-python -m unittest discover -s tests -p "test_p2_*.py" -v
-python -m pip check
-git status --short
+.\venv\Scripts\python.exe -m pip install --no-cache-dir -e ".[p2]"
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -v
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -q
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder_selftest
+.\venv\Scripts\python.exe -m trading_app.services.p2_selftest
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder status
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder --help
+.\venv\Scripts\python.exe -m compileall -q src/trading_app/p2 src/trading_app/services/p2_recorder.py src/trading_app/services/p2_recorder_selftest.py
+.\venv\Scripts\python.exe -m pip check
+git diff --check
+git check-ignore .env .secrets/p2/user.session data/p2/raw/journal.jsonl data/p2/state/status.json venv/
 ```
 
-Editable install is needed only if not already installed; it is not necessary
-before every run. With the existing install, start at `p2_selftest`.
-Without activation, replace `python` with `.\venv\Scripts\python.exe`.
-Expected: `P2_SCAFFOLD_OK`, synthetic_events=4, allowed_events=3,
-filtered_events=1; connection/training/order flags false. Seven tests end in OK.
-`pip check` should say `No broken requirements found.` Git can show pre-existing
-changes; dirty status is not a failed setup. No real channel data is needed.
+Results at this checkpoint:
 
-Import failure means wrong interpreter, wrong repo or missing editable install.
-Activation blocked means use the explicit venv interpreter; no permanent execution
-policy change is needed. Tests of real Telegram access cannot pass yet because
-that adapter has not been implemented.
+- **51 P2 tests passed**, no skips (44 recorder tests and seven scaffold tests).
+  Real Telethon classes were exercised through fake clients, not network access.
+  Coverage includes config, provenance, pagination/cursors, overlap/revisions,
+  allowlist, partial persistence/restart, disconnect/flood waits, disk failure,
+  deletion/retention, offline purge, health and single-writer locking.
+  The final `-q` run includes hidden 2FA, existing-session login, protected-channel
+  rejection, source-policy replay and history-response peer validation.
+- P2_RECORDER_OFFLINE_OK: two revisions before delete, zero after; one duplicate,
+  one filtered delivery, one fake reconnect. One measured run wrote **1,000
+  synthetic revisions in 10 durable commits in 0.0911 seconds**; total selftest
+  **0.1625 seconds**, compacted spool **747,124 bytes**. Temporary synthetic files
+  were removed by the selftest. Timings vary; this is local storage evidence.
+- Original P2_SCAFFOLD_OK: four synthetic / three allowed / one filtered.
+  External-action flags false. Real local recorder status: NOT_STARTED.
+- Dependency check, compilation, CLI help, whitespace and ignore checks passed.
+  Git LF/CRLF/global-ignore-access warnings were advisory; repo ignore rules matched.
+- Initial pip install failed on its wheel-cache permissions; --no-cache-dir
+  succeeded. Installed Telethon 1.44.0, pyaes 1.6.1, rsa 4.9.1, pyasn1 0.6.4.
+  Existing P1 numerical package versions were unchanged.
+- Initial receipt-time test assumed the local date was already UTC; fixed to
+  bracket the actual UTC clock. Data was never backdated.
+- P1 suite/research was not rerun. No sealed outcomes were opened. Ruff was not
+  run; no passing lint result is claimed. Software tests are not strategy evidence.
 
-## Verification and Git evidence
+The complete runbook provides exact .env edits, owner-only login/history/record/
+status/privacy commands, VS Code interpreter setup, success outputs and failures.
+Those real account commands are **new owner actions**, not already-run commands.
 
-Scaffold verification executed on 6 September 2026:
+## P1 checkpoint preserved
 
-- `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -v`:
-  all seven tests passed.
-- `.\venv\Scripts\python.exe -m trading_app.services.p2_selftest`:
-  P2_SCAFFOLD_OK; 4 synthetic / 3 allowed / 1 filtered; all external-action flags false.
-- `.\venv\Scripts\python.exe -m pip check`: No broken requirements found.
-- Optional Ruff lint check could not run: `No module named ruff`; no dependency
-  was installed solely for this scaffold. This is not a passing lint result.
-- `git diff --check`: passed; existing LF/CRLF conversion warnings are advisory.
-- `git check-ignore`: confirmed `.secrets/p2/`, session files/journals, `tdlib/`,
-  `data/p2/`, `venv/`, and `.env` are ignored. Git's global ignore-file access
-  warning did not prevent repository ignore checks.
+P1 is graph-first XAUUSD research: causal confirmed/developing swings, repeated
+levels/double-triple tops and bottoms/third-touch, channels, breakout/retest and
+failed breaks, six setup specialists, broad-model coexistence, independent LONG/
+SHORT, WAIT/NO_TRADE and eventual dynamic HOLD/REDUCE/EXIT under deterministic
+risk. No mandatory all-timeframe upward alignment. Planned features are not all built.
 
-No real Telegram, broker, historical-signal or P&L tests were run. The entire P1
-suite was not rerun for this isolated scaffold. No model result changed.
+Recorded capacity: 999,527 M1 timestamps; 197,006 M5 checkpoints; 33 complete
+months; tick coverage 8.608%. Recorded artifact:
+data/research/xauusd/decision_episode_capacity/icmarkets-xauusd-decision-episode-capacity-v1-20260810-02.
+These figures were read from docs, **not rerun/reopened**. The old 486-test result
+is historical. No model is approved for trading.
 
-The repository
-was already substantially dirty; shared docs contain historical uncommitted work.
-HEAD before preparation was `fdac73c` (not the obsolete July heading's `5af8506`).
-Inspect current Git state rather than treating old documentation as current HEAD.
-Do not stage unrelated existing changes or reset them.
+P1 next remains **LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL**. Preserve
+the August graph/setup refinements, rejected candidates and sealed TEST/holdout/
+prospective outcomes. Do not reopen them for P2.
 
-## Ongoing updates and future P1 review
+## Git and coordination
 
-After each milestone record: date, implemented files/functions, exact tests and
-results, owner commands actually run, inspected artifact paths, conclusions,
-uncertainties, next action and missing input. Keep raw private messages out.
-Update shared `current_project_handoff.md`, `project_commands.md`,
-`project_file_map.md`, and `xauusd_research_plan.md` when relevant.
-The P1 chat can read these files and P2's permitted reports on the same disk when
-asked. Do not promise continuous monitoring by an inactive conversation.
+Actual starting HEAD was aab9be5 (scaffold), not the older documented fdac73c.
+Twelve shared/P1 files were already modified, with many untracked P1 modules/tests.
+No pre-existing changes were reset or staged as P2. Shared handoff/commands/file
+map/research plan edits remain mixed with pre-existing uncommitted documentation;
+do not stage those files indiscriminately. Only isolated P2 files and clean
+configuration/doc changes are eligible for this task's commit. No push or PR.
+
+After a real owner run, record its command, permitted status evidence, artifact
+inspected locally, limitations and next action here and in the shared handoff.
+Never copy private raw channel content into these documents.

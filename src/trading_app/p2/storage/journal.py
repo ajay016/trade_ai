@@ -1,0 +1,248 @@
+"""Durable local raw-file spool. Each fsynced line commits data AND its cursor.
+
+This is a bounded single-owner recorder, not the future PostgreSQL decision store.
+No session credentials or unfiltered Telegram objects belong in this journal.
+"""
+
+import hashlib
+import json
+import os
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from trading_app.p2.config import validate_providers
+from trading_app.p2.schemas import MessageEventKind, MessageObservation
+
+
+def utcnow():
+    return datetime.now(UTC)
+
+
+def encode(value):
+    return (json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def atomic_json(path: Path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    with temporary.open("wb") as stream:
+        stream.write(encode(value))
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(temporary, path)
+
+
+class WriterLock:
+    """OS lock released after a crash; never delete a possibly active lock file."""
+
+    def __init__(self, path):
+        self.path = path
+        self.stream = None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.stream = self.path.open("a+b")
+        self.stream.seek(0, 2)
+        if not self.stream.tell():
+            self.stream.write(b"0")
+            self.stream.flush()
+        self.stream.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(self.stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.stream.close()
+            raise RuntimeError("P2_ALREADY_RUNNING: stop the other P2 command first") from None
+        return self
+
+    def __exit__(self, *args):
+        self.stream.close()
+
+
+class Journal:
+    """Caller holds WriterLock. Replay only complete commits; reject corruption."""
+
+    def __init__(self, path: Path, providers: dict[int, str], *, maintenance=False):
+        if providers or not maintenance:
+            validate_providers(providers)
+        self.path, self.providers = path, providers.copy()
+        self.rows, self.cursors, self.suppressed = {}, {}, set()
+        self.redactions = {}
+        self.bindings = {}
+        self.policy = {}
+        self.blocked = set()
+        self.transactions = 0
+        self.failed = False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            with path.open("r+b") as stream:
+                while line := stream.readline():
+                    if not line.endswith(b"\n"):
+                        # A torn last append never committed its checkpoint.
+                        stream.seek(-len(line), 1)
+                        stream.truncate()
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                        break
+                    try:
+                        self._apply(json.loads(line))
+                    except (ValueError, KeyError, TypeError):
+                        raise RuntimeError("P2_JOURNAL_CORRUPT: preserve file and investigate") from None
+        for chat, alias in providers.items():
+            old = self.bindings.get(str(chat))
+            if old is not None and old != alias:
+                raise ValueError("P2_PROVIDER_BINDING_CHANGED")
+            if alias in self.bindings.values() and old != alias:
+                raise ValueError("P2_PROVIDER_ALIAS_REUSED")
+        self.bindings.update({str(k): v for k, v in providers.items()})
+        # Finish any interrupted privacy scrub before allowing new ingestion.
+        self.compact()
+
+    def _apply(self, tx):
+        if tx["version"] != 1:
+            raise ValueError("unknown journal version")
+        self.bindings.update(tx.get("bindings", {}))
+        self.policy.update(tx.get("policy", {}))
+        self.blocked.update(tx.get("blocked", []))
+        self.suppressed.update(tx.get("redact", []))
+        self.redactions.update(tx.get("redactions", {}))
+        for row in tx.get("rows", []):
+            if row["key"] not in self.suppressed:
+                self.rows[row["revision"]] = row
+        self.rows = {k: v for k, v in self.rows.items() if v["key"] not in self.suppressed}
+        self.cursors.update(tx.get("cursors", {}))
+        self.transactions += 1
+
+    def _append(self, tx):
+        if self.failed:
+            raise RuntimeError("P2_STORAGE_FAILED_RESTART_REQUIRED")
+        try:
+            with self.path.open("ab") as stream:
+                stream.write(encode(tx))
+                stream.flush()
+                os.fsync(stream.fileno())
+            self._apply(tx)
+        except Exception:
+            self.failed = True
+            raise
+
+    def compact(self):
+        try:
+            atomic_json(self.path, {"version": 1, "rows": list(self.rows.values()),
+                        "cursors": self.cursors, "redact": sorted(self.suppressed),
+                        "redactions": self.redactions,
+                        "policy": self.policy,
+                        "bindings": self.bindings, "blocked": sorted(self.blocked)})
+        except Exception:
+            self.failed = True
+            raise
+
+    @staticmethod
+    def key(event):
+        return f"{event.transport}:{event.chat_id}:{event.message_id}"
+
+    def commit(self, events, cursors=None):
+        rows, redact, seen, redactions = {}, [], dict(self.rows), {}
+        filtered = duplicate = 0
+        for event in events:
+            if event.chat_id not in self.providers or self.providers[event.chat_id] in self.blocked:
+                filtered += 1
+                continue
+            key = self.key(event)
+            if event.kind in (MessageEventKind.DELETE, MessageEventKind.REDACT):
+                redact.append(key)
+                redactions[key] = {
+                    "reason": "PRIVACY_RESTRICTED" if event.kind == MessageEventKind.REDACT
+                    else "TELEGRAM_DELETE_NOTICE",
+                    "observed_at": event.observed_at.astimezone(UTC).isoformat(),
+                    "capture_mode": event.capture_mode.value,
+                    "source_deletion_time": None,
+                }
+                continue
+            if key in self.suppressed:
+                duplicate += 1
+                continue
+            payload = asdict(event)
+            for name in ("observed_at", "published_at", "edited_at"):
+                stamp = payload[name]
+                payload[name] = stamp.astimezone(UTC).isoformat() if stamp else None
+            # Capture mode/receipt/kind describe delivery, not a content revision.
+            # History and a live EDIT snapshot can be the same source revision.
+            identity = {k: v for k, v in payload.items()
+                        if k not in ("observed_at", "capture_mode", "kind", "delivery_context", "adapter_version")}
+            revision = hashlib.sha256(encode(identity)).hexdigest()
+            if revision in seen:
+                duplicate += 1
+                old = seen[revision]
+                receipts = dict(old.get("first_receipts", {}))
+                mode, stamp = payload["capture_mode"], payload["observed_at"]
+                if mode not in receipts or stamp < receipts[mode]:
+                    receipts[mode] = stamp
+                    # History can commit while an earlier received live update is queued.
+                    # Preserve both proven receipt times without making either executable.
+                    updated = {**old, "first_receipts": receipts}
+                    if stamp < old["observation"]["observed_at"]:
+                        updated["observation"] = payload
+                    rows[revision] = seen[revision] = updated
+                continue
+            row = {"key": key, "revision": revision,
+                         "provider_id": self.providers[event.chat_id],
+                         "schema_version": 1, "execution_eligible": False,
+                         "first_receipts": {payload["capture_mode"]: payload["observed_at"]},
+                         "observation": payload}
+            rows[revision] = seen[revision] = row
+        new_count = len(set(rows) - set(self.rows))
+        tx = {"version": 1, "rows": list(rows.values()), "redact": redact,
+              "redactions": redactions, "cursors": cursors or {}}
+        # A transaction may contain deletion and an earlier snapshot: redaction wins.
+        self._append(tx)
+        if redact:
+            self.compact()
+        return {"new_revisions": new_count, "duplicates": duplicate,
+                "filtered": filtered, "redactions": len(set(redact))}
+
+    def redact(self, keys, blocked=(), reason="UNAVAILABLE_OR_DELETED"):
+        keys = list(keys)
+        self._append({"version": 1, "redact": keys, "blocked": list(blocked),
+                      "redactions": {key: {"reason": reason, "observed_at": utcnow().isoformat(),
+                                           "source_deletion_time": None} for key in keys}})
+        self.compact()
+
+    def purge_provider(self, alias):
+        if alias not in self.bindings.values():
+            raise ValueError("P2_UNKNOWN_PROVIDER")
+        self.redact([v["key"] for v in self.rows.values() if v["provider_id"] == alias],
+                    [alias], "PROVIDER_PURGED")
+
+    def expire(self, days, now=None):
+        cutoff = (now or utcnow()) - timedelta(days=days)
+        keys = [v["key"] for v in self.rows.values()
+                if datetime.fromisoformat(v["observation"]["observed_at"]) < cutoff]
+        if keys:
+            self.redact(keys, reason="RETENTION_EXPIRED")
+        return len(set(keys))
+
+    def cursor(self, name):
+        return self.cursors.get(name, 0)
+
+    def record_policy(self, retention_days, reviewed_on):
+        self._append({"version": 1, "policy": {
+            "retention_days": retention_days, "terms_reviewed_on": reviewed_on,
+            "adapter": "Telethon 1.44.0", "access": "authorized_user_allowlisted_broadcast_channels",
+            "telegram_terms_url": "https://core.telegram.org/api/terms",
+            "ai_ml_use_allowed": False, "recorded_at": utcnow().isoformat(),
+        }})
+
+    def counts(self):
+        modes = {}
+        for row in self.rows.values():
+            mode = row["observation"]["capture_mode"]
+            modes[mode] = modes.get(mode, 0) + 1
+        return {"retained_revisions": len(self.rows), "suppressed_messages": len(self.suppressed),
+                "capture_modes": modes, "history_cursors": self.cursors.copy(),
+                "blocked_providers": sorted(self.blocked), "execution_eligible": False}

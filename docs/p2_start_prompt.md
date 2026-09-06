@@ -1,8 +1,24 @@
-# Copy this prompt into the new P2 chat
+# P2 continuation prompts
 
-Use a new chat attached to the existing `trade_ai` project folder. Paste the
-entire block below. The files supply the continuity; the new chat does not
-automatically inherit the old conversation. No second project is required.
+Updated 7 September 2026. The recorder from the original prompt is now implemented
+and offline verified. Use this current prompt in the existing project folder:
+
+```text
+Continue P2 in the existing trade_ai repository and venv; preserve all P1 work.
+Read AGENTS.md, docs/trading_system_blueprint.tex, docs/p2_handoff.md,
+docs/p2_plan.md, docs/p2_recorder.md and the latest shared handoff/commands/file
+map/research notices. Inspect git status without resetting dirty work.
+The Telethon 1.44.0 local recorder is implemented and offline tested. Real owner
+authentication and a one-channel smoke are pending unless the handoff has newer
+evidence. Help with that concrete next step without asking for secrets in chat.
+Use synthetic/redacted data for code review. No MT5, orders, P2 ML/LLM parser or
+P1 outcome access. Do not rebuild the scaffold or rerun P1. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. After permitted recorder evidence,
+the next implementation is one-provider deterministic parsing. Update handoffs
+after meaningful work and distinguish software tests from real provider evidence.
+```
+
+## Historical recorder-build prompt (6 September; do not reuse as current status)
 
 ```text
 Continue our existing trade_ai project as the P2 implementation chat.

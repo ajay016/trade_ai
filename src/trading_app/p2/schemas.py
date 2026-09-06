@@ -14,6 +14,7 @@ class MessageEventKind(StrEnum):
     NEW = "NEW"
     EDIT = "EDIT"
     DELETE = "DELETE"
+    REDACT = "REDACT"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +38,11 @@ class MessageObservation:
     reply_to_message_id: int | None = None
     text: str | None = field(default=None, repr=False)
     caption: str | None = field(default=None, repr=False)
+    delivery_context: str = "TIMELINESS_UNVERIFIED"
+    media_kind: str | None = None
+    adapter_version: str = "scaffold-1"
+    reply_to_chat_id: int | None = None
+    grouped_id: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.transport, str) or not self.transport.strip():
@@ -61,6 +67,15 @@ class MessageObservation:
             value = getattr(self, name)
             if value is not None and not isinstance(value, str):
                 raise ValueError(f"{name} must be text or None")
+        if self.delivery_context not in ("TIMELINESS_UNVERIFIED", "HISTORY_RETRIEVAL"):
+            raise ValueError("invalid delivery_context")
+        for name in ("media_kind", "adapter_version"):
+            if getattr(self, name) is not None and not isinstance(getattr(self, name), str):
+                raise ValueError(f"invalid {name}")
+        for name in ("reply_to_chat_id", "grouped_id"):
+            value = getattr(self, name)
+            if value is not None and (type(value) is not int or value == 0):
+                raise ValueError(f"invalid {name}")
 
     @property
     def message_key(self) -> tuple[str, int, int]:

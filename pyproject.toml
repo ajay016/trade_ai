@@ -16,6 +16,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+p2 = [
+  "Telethon==1.44.0",
+]
 dev = [
   "pytest>=8.3,<9",
   "ruff>=0.11,<1",

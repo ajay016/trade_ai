@@ -2,8 +2,11 @@
 
 ## P2 collection hosting clarification (6 September 2026)
 
-The new P2 Telegram subsystem starts in this same local Windows repository.
-See `p2_plan.md` and `p2_handoff.md`. It currently has only an offline scaffold.
+The P2 Telegram subsystem starts in this same local Windows repository.
+Update 7 September: the local recorder is implemented and offline-tested;
+owner authentication and real-channel smoke remain pending. See `p2_plan.md`,
+`p2_handoff.md` and `p2_recorder.md`. It runs only while its foreground Python
+command is active; no service, scheduler, VPS or remote monitoring was started.
 The owner agreed that future read-only collection/shadow hosting may be considered
 once the local workflow and recovery work, before demo execution. The older VPS
 criteria below describe the broader trading deployment, not a requirement that a

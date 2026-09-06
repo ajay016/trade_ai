@@ -1,1 +1,1 @@
-"""Telegram adapter boundary. Only the offline fake is implemented."""
+"""Receive-only fake and optional Telethon adapters; imports do not connect."""
