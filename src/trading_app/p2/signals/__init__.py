@@ -1,4 +1,1 @@
-"""Reserved for deterministic provider parsers and signal lifecycle logic.
-
-No signal parsing or trading decisions are implemented yet.
-"""
+"""Deterministic, revision-bound parsing; no trading or position lifecycle engine."""

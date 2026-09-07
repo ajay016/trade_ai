@@ -1,5 +1,12 @@
 # P2 local recorder: operator runbook
 
+Latest 8 September: real recorder history/timed connection passed. The new
+[p2_parser.md](p2_parser.md) documents offline parsing and its actual limits:
+zero accepted of 200 retained revisions in the first grammar. Stop collection
+before p2_parse; it shares the writer lock. Parsed fields attach to source rows
+and inherit deletion/expiry/provider purge. No automatic parsing or service added.
+Earlier login-pending notices below are historical; setup need not be repeated.
+
 Implemented 7 September 2026 (Asia/Dhaka). Status: **OFFLINE_VERIFIED_OWNER_LOGIN_PENDING**.
 Updated 8 September: login/channel discovery now require only API ID/hash. Leave
 channel/retention/review fields blank for these two commands. The owner selected

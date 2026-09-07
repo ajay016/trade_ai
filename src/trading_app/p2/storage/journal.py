@@ -206,6 +206,27 @@ class Journal:
         return {"new_revisions": new_count, "duplicates": duplicate,
                 "filtered": filtered, "redactions": len(set(redact))}
 
+    def save_signal_parses(self, results):
+        """Attach versioned derived fields to their retained source, in one commit.
+
+        Keeping them in the same row makes privacy scrubbing cover both source
+        and derived prices. A parser pass never changes observation or cursor.
+        """
+        rows = []
+        for revision, parsed in results.items():
+            row = self.rows.get(revision)
+            if row is None or parsed.get("source_revision") != revision or \
+                    parsed.get("source_key") != row["key"] or \
+                    parsed.get("provider_id") != row["provider_id"] or \
+                    parsed.get("execution_eligible") is not False:
+                raise ValueError("P2_PARSE_SOURCE_MISMATCH")
+            if row.get("signal_parse") != parsed or "signal_parsed_at" not in row:
+                # Processing time is separate from both source and receipt time.
+                rows.append({**row, "signal_parse": parsed, "signal_parsed_at": utcnow().isoformat()})
+        if rows:
+            self._append({"version": 1, "rows": rows})
+        return len(rows)
+
     def redact(self, keys, blocked=(), reason="UNAVAILABLE_OR_DELETED"):
         keys = list(keys)
         self._append({"version": 1, "redact": keys, "blocked": list(blocked),

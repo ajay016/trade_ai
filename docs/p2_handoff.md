@@ -1,7 +1,52 @@
 # P2 continuation handoff
 
 Last updated: **8 September 2026**, Asia/Dhaka.
-Status: **REAL_HISTORY_AND_TIMED_CONNECTION_VERIFIED_LIVE_EVENT_PENDING**.
+Status: **DETERMINISTIC_PARSER_IMPLEMENTED_REAL_FORMAT_COVERAGE_INSUFFICIENT**.
+
+## Latest parser implementation and actual results (8 September 2026)
+
+Implemented strict explicit gold grammar, revision-bound structured results,
+durable source-attached parses and aggregate reports. gold-explicit-1.0.0 is
+registered for fxtradingvision but is not yet validated for the channel's actual
+forms. Full commands, functions, results and limits: [p2_parser.md](p2_parser.md).
+
+Agent ran the existing venv's P2 unittest suite (**80 passed in 1.322s**),
+p2_parser_selftest (**16 invented cases**, 8 PARSED / 7 UNPARSED / 1 IRRELEVANT,
+0.0642s), and p2_parse --provider fxtradingvision on the actual saved journal.
+Real result: **200 historical revisions, zero PARSED**, 60 unsupported text
+formats, 39 media without usable text, 101 with no supported instruction pattern.
+IRRELEVANT is a detector status, not human-verified irrelevance. No accuracy,
+strategy or profitability conclusion follows. 176 EDIT source kinds are retained
+historical snapshots, not newly observed live edits.
+
+Each source row now carries signal_parse plus separate signal_parsed_at. A first
+pass wrote 200 results; repeat wrote zero. Independent locked disk replay verified
+200 unchanged source hashes, valid result references, processing-time chronology,
+preserved history checkpoint and execution disabled. Agent inspected saved real
+aggregate and invented BUY/SELL outputs. No real message body or secret entered
+model context. No Telegram/MT5 connection was made during this parser step.
+
+Functions: signals/parser.py ParseResult/parse_observation; signals/pipeline.py
+observation_from_row/parse_journal; journal.py save_signal_parses;
+services/p2_parse.py run/main; signals/synthetic.py cases;
+services/p2_parser_selftest.py run_selftest; tests/test_p2_parser.py (25 tests).
+Derived fields share source deletion/expiry/purge. Reply updates preserve explicit
+namespaced references and remain unresolved; TP claims are not fills. No risk,
+timeout, position lifecycle, shadow evaluator, ML or execution was added.
+
+No .env or .env.example changes: ICMarkets/commented Exness blocks are preserved;
+no new configuration or dependency. Parser and recorder share the writer lock;
+stop collection before parsing. No collector was left running. Future agent work
+must execute and inspect commands/artifacts, then explicitly label owner commands
+already run, needed or optional, explaining output and conflicts.
+
+Next: **EXTEND_PROVIDER_GRAMMAR_WITH_SYNTHETIC_FORMAT_FIXTURES**. Cover required
+forms with independently authored fictional examples, without Telegram content
+in LLM context; measure again before causal lifecycle/shadow work. This first
+grammar is useful infrastructure, not a completed provider adapter. P1 remains
+untouched: LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL, no approved model,
+no source/outcome reopening. Earlier sections below are historical where they
+describe the parser as absent or as the next build.
 
 ## Agent-operated real verification (8 September 2026, latest)
 
@@ -60,7 +105,7 @@ confirmed. Next: complete local recording configuration, then one-page smoke.
 No tests rerun for this documentation-only observation; 55 remains the prior
 offline test result. P1 state and saved next step are unchanged.
 
-## Current work and exact next action
+## Previous recorder work and next action at that checkpoint
 
 8 September usability fix: `login` and `channels` now use separate
 `LoginSettings`/`load_login_settings()` requiring only P2_API_ID/P2_API_HASH.
@@ -120,7 +165,7 @@ P1 profitability is not a prerequisite for developing P2.
 
 ## What has not happened
 
-No actual live new/edit/deletion observation, parser, price matching, P2 P&L,
+No actual live new/edit/deletion observation, causal signal lifecycle, price matching, P2 P&L,
 training, deployment, scheduled monitoring or orders. No MT5 connection.
 Real history and connection are verified; only safe aggregate artifact metadata
 was inspected. Latest status is STOPPED. The CLI read local settings privately;

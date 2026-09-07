@@ -1,7 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
 Decision date: 6 September 2026. Updated 8 September 2026.
-Status: REAL_HISTORY_AND_TIMED_CONNECTION_VERIFIED_LIVE_EVENT_PENDING.
+Status: DETERMINISTIC_PARSER_IMPLEMENTED_REAL_FORMAT_COVERAGE_INSUFFICIENT.
+
+Latest 8 September: strict explicit gold parser and source-attached results are
+implemented; 80 P2 tests passed. Real pass examined 200 historical revisions and
+accepted zero: current grammar does not yet cover the channel's forms. Next:
+EXTEND_PROVIDER_GRAMMAR_WITH_SYNTHETIC_FORMAT_FIXTURES, then causal reply/lifecycle
+resolution before shadow prices. See p2_parser.md for commands and measured limits.
+Alias registration is not a validated provider adapter. Older notices are history.
 
 8 September: owner selected `https://t.me/FXTradingVision` as the public target.
 Local authentication, allowlist and recording configuration are now operational.
@@ -54,17 +61,20 @@ The advertised 70-80% TP hit rates have not been independently measured here.
 
 1. **Completed scaffold:** event types, receive-only interface, fake source,
    allowlist filter, offline selftest, tests, documents. No real recordings.
-2. **Implemented, real smoke pending: local read-only recorder.** Choose and document a
+2. **Implemented; history/timed connection verified, live event pending: recorder.** Choose and document a
    maintained Telegram user-client adapter; TDLib is the initial candidate, not
    an installed dependency. Implement local authentication, explicit chat
    selection, bounded history retrieval, live observations, durable storage,
    edits/deletion handling, reconnect/checkpoints, and a health/status command.
    Complete offline tests before the owner authenticates locally.
-3. **One-provider deterministic parser.** Extract BUY/SELL, gold symbol, entry
+3. **Initial parser implemented; provider coverage insufficient.** Extract BUY/SELL, gold symbol, entry
    range, SL, targets, expiry where explicit, replies, and amendments. Classify
    new signal, modify SL, provider TP claim, close, cancel, and irrelevant text.
    Unknown or ambiguous numbers/instructions remain unparsed for review; do not
    use an LLM fallback or invent SL/TP. Store parser version and source revision.
+   Current strict grammar supports explicit fields and reference-only single
+   updates; causal amendment application and general message forms remain planned.
+   Extend coverage before claiming provider readiness or starting price evaluation.
 4. **Shadow tracking with broker quotes.** Follow candidates without orders,
    explain every entry/rejection/exit, reconcile simple cases by hand, report
    uncertainty and after-cost results. P1 profitability is not a prerequisite.
