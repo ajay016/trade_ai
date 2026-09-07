@@ -3,6 +3,20 @@
 Last updated: **8 September 2026**, Asia/Dhaka.
 Status: **LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING**.
 
+## Owner channel discovery succeeded (8 September 2026)
+
+Owner ran `python -m trading_app.services.p2_recorder channels --limit 100` in
+the existing activated venv and supplied its successful terminal output.
+The selected FXTradingVision display title and a numeric marked channel ID were
+present. This establishes authenticated dialog discovery, not history retrieval
+or continuous capture. No raw messages, .env or session files were inspected.
+Other channel names/IDs and the selected numeric ID are intentionally omitted
+from tracked docs. Owner should copy the selected ID into ignored `.env` using
+the stable alias `fxtradingvision`. Retention/review configuration has not been
+confirmed. Next: complete local recording configuration, then one-page smoke.
+No tests rerun for this documentation-only observation; 55 remains the prior
+offline test result. P1 state and saved next step are unchanged.
+
 ## Current work and exact next action
 
 8 September usability fix: `login` and `channels` now use separate
@@ -10,8 +24,8 @@ Status: **LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING**.
 P2_CHANNELS, P2_RETENTION_DAYS and P2_TERMS_REVIEWED_ON can remain blank until
 history/record. No review date or retention allowance is invented by login.
 The owner selected the public target `https://t.me/FXTradingVision`; numeric ID
-and actual account access remain unverified. Next immediate action: owner-local
-login, then `channels --limit 100` to find this channel's numeric ID.
+and authenticated discovery are now evidenced by the owner output noted above.
+Message-history retrieval and capture remain unverified.
 
 Ran `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -q`:
 **55 tests passed** (four additional tests for credential-only login/discovery,
