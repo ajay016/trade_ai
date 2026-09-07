@@ -1,5 +1,10 @@
 # P2 local recorder: operator runbook
 
+Latest correction: parser 1.1.0 now recognizes the reviewed provider signal
+heading/footer and SL @ format. Actual pass extracts 12 distinct saved signals;
+one malformed SELL stop is rejected. 83 P2 tests pass. The earlier zero-result
+notice below is historical. Commands and writer-lock rules remain unchanged.
+
 Latest 8 September: real recorder history/timed connection passed. The new
 [p2_parser.md](p2_parser.md) documents offline parsing and its actual limits:
 zero accepted of 200 retained revisions in the first grammar. Stop collection

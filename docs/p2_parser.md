@@ -1,9 +1,17 @@
 # P2 deterministic parser: local operating guide
 
-Implemented 8 September 2026. Version: `gold-explicit-1.0.0`.
-This is a conservative first grammar registered for the `fxtradingvision` alias,
-developed from invented examples. It is **not yet a validated FXTradingVision
-format adapter**: the first local pass accepted zero of 200 retained revisions.
+Implemented 8 September 2026. Current version: `gold-explicit-1.1.0`.
+After the owner explicitly requested actual message review, the agent inspected
+three saved signal bodies and identified their complete provider format. The
+corrected pass extracts **12 distinct signals** from 200 retained revisions;
+one matching-format message is rejected because its SELL SL is below entry.
+Saved fields were checked against the three reviewed originals. This establishes
+sample format support, not full-channel accuracy or trading performance.
+
+The owner clarified that representative message review for deterministic code
+development is requested. The earlier blanket refusal to review examples was an
+overbroad interpretation. No programmatic LLM parser/fallback, training or P1 ML
+join is enabled. Do not copy raw recorded bodies into tracked fixtures or handoffs.
 
 ## Outcome and limits
 
@@ -13,16 +21,26 @@ recognizes explicit LIMIT/STOP labels without inferring a market fill. Decimal
 prices avoid binary rounding; SL/TP geometry must agree with direction across the
 whole entry range. Missing or contradictory fields remain UNPARSED.
 
-Invented supported example:
+New signals require the exact reviewed heading and footer, with all intervening
+lines parsed. The code never searches arbitrary commentary for a BUY/SELL line.
+Bare field lists, unknown prefixes/suffixes and quoted examples are rejected.
+Invented-price supported example:
 
 ```text
-BUY GOLD @ 3000-3002
-SL: 2990
-TP1: 3010
-TP2: 3020
+NEW TRADE IDEA
+
+XAUUSD BUY 3000
+
+TP 1 3003
+TP 2 3004
+TP 3 3010
+
+SL @ 2980
+
+Trade accordingly and only trade with money you can afford to LOSE.
 ```
 
-Also supports GOLD/XAUUSD/XAU/USD, reversed header order (`GOLD BUY`), a separate
+Inside that required envelope, supports GOLD/XAUUSD/XAU/USD, reversed header order (`GOLD BUY`), a separate
 ENTRY/ENTRY RANGE/ENTRY ZONE line, common decorative emoji, typographic dashes,
 and text captions. Expiry, if supplied, must look like
 `EXPIRY: 2026-09-09T12:00:00+06:00`; no relative/default timeout is invented.
@@ -71,19 +89,22 @@ python -m trading_app.services.p2_parser_selftest
 python -m trading_app.services.p2_parse --provider fxtradingvision
 ```
 
-- Tests: 80 passed in 1.322s (25 parser tests plus the preceding 55 P2 tests).
+- Current tests: **83 passed in 2.402s** (28 parser tests plus preceding 55 P2 tests).
+  Added reviewed-envelope recognition and rejection of general commentary,
+  bare fields, examples, unknown footer/prefix/suffix and multiple signals.
   Covers explicit fields, ambiguity, malformed/adversarial text, expiry,
   revisions, repeat processing, torn writes/failure, provider scope, locking,
   deletion/privacy/retention and safe reports/errors. No P1 tests were rerun.
-- Selftest: P2_PARSER_SYNTHETIC_OK, 16 invented cases in 0.0642s in this run:
+- Selftest: P2_PARSER_SYNTHETIC_OK, 16 invented-price cases in 0.0583s in this run:
   eight parsed, seven deliberately unparsed, one greeting with no instruction.
   Reopens durable data, verifies expected classifications and repeat-write count
   zero, then proves provider purge removes source and parsed fields. Saves an
   inspectable synthetic report to data/p2/reports/parser_selftest.json.
 - Real pass: P2_PARSE_OK means the pass completed, **not** that it found a signal.
-  Examined 200 historical revisions: zero PARSED, 60 unsupported text formats,
-  39 unsupported media, 101 with no supported instruction pattern. First pass
-  wrote 200 results; repeated pass wrote zero. Zero messages expired. The 176
+  Examined 200 historical revisions: **12 PARSED**, one invalid SELL stop geometry,
+  47 missing the signal envelope, 39 unsupported media, 101 with no supported
+  instruction pattern. Version-change pass wrote 200 results; repeat wrote zero.
+  Zero messages expired. The 176
   EDIT / 24 NEW source kinds are retained historical snapshots, not evidence
   that 176 edits arrived live during this task.
 
@@ -91,8 +112,10 @@ Agent used the explicit `.\venv\Scripts\python.exe` interpreter for these comman
 Agent reopened actual files in a separate locked process: checked all 200 source
 hashes unchanged, result/source references, processing-time chronology, preserved
 history checkpoint, and all execution flags false. Saved synthetic BUY/SELL
-outputs and the real aggregate summary were inspected. Raw Telegram message
-bodies and credentials were not exposed to the model.
+outputs and the real aggregate summary were inspected. During the later format
+correction, the agent reviewed three real signal bodies plus the geometry-rejected
+body at the owner's explicit request and compared three saved parsed outputs.
+Credentials/session material were not displayed. No runtime LLM path was added.
 
 **Run after collecting additional messages, if desired:**
 
@@ -178,14 +201,15 @@ hashes. The synthetic selftest report contains invented examples only.
 
 ## Conclusion and next part
 
-The structured parsing/persistence boundary works on supported synthetic forms,
-and an actual replay is measurable and repeatable. **Real channel format coverage
-is currently insufficient (zero accepted), so shadow evaluation is premature.**
+The structured parsing/persistence boundary now recognizes the reviewed provider
+signal envelope and extracts 12 distinct saved signals. The earlier zero-result
+run was a parser-format defect: the marker, SL @ and closing disclaimer were not
+supported. One malformed SELL stop is rejected without inventing a correction.
 Tests are software evidence, not parsing accuracy on labeled real messages or
 strategy evidence. Profitability remains unknown.
 
-Next: EXTEND_PROVIDER_GRAMMAR_WITH_SYNTHETIC_FORMAT_FIXTURES. An owner-local
-review can supply independently authored fictional examples of required forms,
-without posting raw Telegram content to a model. Preserve ambiguity and measure
-coverage again. Then build causal reply/revision lifecycle resolution, followed
-by broker bid/ask shadow evaluation. Do not join P2 into P1 or begin orders/ML.
+Next: BUILD_P2_CAUSAL_SIGNAL_LIFECYCLE_AND_UPDATE_PARSING, including careful
+review of provider update formats and causal reply/revision handling. Then build
+broker bid/ask shadow evaluation. Twelve parsed signals is not a verified channel
+signal count, full coverage or a strategy result. Preserve ambiguity, missing
+history and execution-disabled status. Do not join P2 into P1 or begin orders/ML.

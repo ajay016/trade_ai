@@ -11,17 +11,42 @@ from unittest.mock import patch
 from trading_app.p2.schemas import CaptureMode, MessageEventKind
 from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import parse_journal
-from trading_app.p2.signals.synthetic import BUY, CHAT, PROVIDER, SELL, cases, observation
+from trading_app.p2.signals.synthetic import BUY, CHAT, PROVIDER, SELL, cases, envelope, observation
 from trading_app.p2.storage.journal import Journal, WriterLock
 from trading_app.services.p2_parse import main, run
 from trading_app.services.p2_parser_selftest import run_selftest
 
 
 def parse(text=BUY, **changes):
+    if text and "\n" in text:
+        text = envelope(text)
     return parse_observation(observation(text=text, **changes), PROVIDER, "a" * 64)
 
 
 class GrammarTests(TestCase):
+    def test_reviewed_provider_layout_with_invented_prices(self):
+        body = "XAUUSD BUY 3000\n\nTP 1 3003\nTP 2 3004\nTP 3 3010\n\nSL @ 2980"
+        result = parse(body)
+        self.assertEqual((result.status, result.side, result.entry_low, result.stop_loss),
+                         ("PARSED", "BUY", "3000", "2980"))
+        self.assertEqual(result.targets, ((1, "3003"), (2, "3004"), (3, "3010")))
+
+    def test_general_commentary_and_bare_trade_fields_are_not_provider_signals(self):
+        for text in (BUY, "We may BUY GOLD later", "Example only\n" + envelope(BUY),
+                     "DO NOT TRADE\n" + envelope(BUY), envelope(BUY) + "\nCANCEL THIS",
+                     envelope(BUY).replace("NEW TRADE IDEA", "OLD TRADE IDEA")):
+            with self.subTest(text=text):
+                result = parse_observation(observation(text=text), PROVIDER, "a" * 64)
+                self.assertEqual(result.status, "UNPARSED")
+
+    def test_provider_envelope_requires_known_footer_and_complete_body(self):
+        for text in ("NEW TRADE IDEA\n" + BUY, envelope(BUY).replace("afford to LOSE", "risk"),
+                     envelope("We could BUY GOLD if SL and TP look good"),
+                     envelope(BUY + "\n" + SELL)):
+            with self.subTest(text=text):
+                self.assertEqual(parse_observation(observation(text=text), PROVIDER, "a" * 64).status,
+                                 "UNPARSED")
+
     def test_synthetic_contract(self):
         for name, event, status, action in cases():
             with self.subTest(name=name):
@@ -146,7 +171,7 @@ class PersistenceTests(TestCase):
     def test_edits_are_separate_and_duplicate_receipts_keep_result(self):
         parse_journal(self.journal, PROVIDER)
         edited = replace(self.event, kind=MessageEventKind.EDIT, edited_at=self.event.observed_at,
-                         text=BUY.replace("2990", "2985"))
+                         text=envelope(BUY.replace("2990", "2985")))
         self.journal.commit([edited])
         self.assertEqual(parse_journal(self.journal, PROVIDER)["results_written"], 1)
         self.assertEqual({r["signal_parse"]["stop_loss"] for r in self.journal.rows.values()}, {"2990", "2985"})

@@ -1,9 +1,52 @@
 # P2 continuation handoff
 
 Last updated: **8 September 2026**, Asia/Dhaka.
-Status: **DETERMINISTIC_PARSER_IMPLEMENTED_REAL_FORMAT_COVERAGE_INSUFFICIENT**.
+Status: **PROVIDER_SIGNAL_FORMAT_VERIFIED_ON_SAVED_SAMPLE**.
+
+## Latest: actual provider format reviewed and fixed (8 September 2026)
+
+Owner explicitly requested reading representative saved bodies to implement the
+channel's specific format; the earlier blanket refusal was an overbroad
+interpretation of no-LLM-parser requirements. Agent reviewed three real signal
+messages: fixed NEW TRADE IDEA heading, direction/entry, numbered TP lines,
+SL @ and a fixed disclaimer. No raw recorded price examples were copied into
+tracked tests/docs. The parser remains deterministic Python with no LLM calls,
+training, P1 dataset join or execution. Credentials/session contents stay private.
+
+gold-explicit-1.1.0 now requires the complete known heading/footer for new signals,
+allows SL @ and validates all body lines. It rejects bare lists, arbitrary
+commentary containing BUY/GOLD, quoted examples and unknown prefix/footer text.
+Changed parser.py, synthetic.py (invented prices in reviewed layout), and three
+new tests. **83 P2 tests passed in 2.402s**. Selftest: 16 expected outcomes, 0.0583s.
+
+Agent ran p2_parse --provider fxtradingvision twice and inspected saved results:
+**12 distinct messages parsed of 200 revisions**; one matching-format SELL is
+rejected because SL is below entry (body reviewed to confirm the inconsistency).
+Other counts: 47 missing envelope, 39 media, 101 no supported pattern. Those are
+detector classifications, not a verified inventory of all real signals. Three
+saved parsed outputs matched their reviewed bodies. First version-update pass
+wrote 200 results; repeat wrote zero. All historical/execution-ineligible.
+
+No new .env keys, dependency, collection process or MT5/orders. Commands unchanged;
+owner need not repeat already-run checks. Updated runbook: p2_parser.md.
+Next: BUILD_P2_CAUSAL_SIGNAL_LIFECYCLE_AND_UPDATE_PARSING, then price shadow.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL, untouched.
+Earlier zero-result/inspection restrictions below are historical and superseded.
 
 ## Latest parser implementation and actual results (8 September 2026)
+
+Later local body-structure inspection: an agent-run Python diagnostic read the
+200 source bodies locally under WriterLock and emitted counts only. 161 revisions
+have text/captions; 39 do not. Thirteen contain direction, gold, SL and target
+markers. Thirteen have a supported BUY/SELL gold header below the first line;
+zero have one on the first line. The parser currently requires that header on
+line one, establishing a concrete recognition failure. This does not establish
+that all thirteen are genuine complete signals or that their other fields parse.
+Do not blindly discard preceding prose: it could qualify/negate/quote a signal.
+Next investigation is safe message-boundary/heading handling with synthetic
+negative examples, retaining the no-LLM-message-processing boundary. No runtime
+code changed, no tests rerun, no message body emitted to the model, no collection
+or orders started. This finding refines the earlier generic coverage diagnosis.
 
 Implemented strict explicit gold grammar, revision-bound structured results,
 durable source-attached parses and aggregate reports. gold-explicit-1.0.0 is

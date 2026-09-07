@@ -1,6 +1,6 @@
 """Strict explicit-field grammar. Never execute text or guess missing instructions.
 
-This profile is developed with synthetic fixtures, not learned from Telegram.
+The provider envelope is explicitly reviewed; tests use invented price examples.
 PARSED means syntactically understood, not timely, linked, broker-valid or tradable.
 """
 
@@ -12,8 +12,10 @@ from decimal import Decimal
 
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 
-PARSER_VERSION = "gold-explicit-1.0.0"
+PARSER_VERSION = "gold-explicit-1.1.0"
 PROFILES = {"fxtradingvision": "gold-explicit-v1"}
+SIGNAL_HEADING = "NEW TRADE IDEA"
+SIGNAL_FOOTER = "TRADE ACCORDINGLY AND ONLY TRADE WITH MONEY YOU CAN AFFORD TO LOSE."
 NUMBER = r"[0-9]{1,8}(?:\.[0-9]{1,4})?"
 RANGE = rf"({NUMBER})(?:\s*-\s*({NUMBER}))?"
 SYMBOL = r"#?(?:GOLD|XAUUSD|XAU/USD)\b"
@@ -119,6 +121,16 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
             return result("PARSED", "EXPLICIT_UPDATE_REFERENCE_ONLY",
                           link_status="REFERENCE_ONLY_UNRESOLVED", **fields)
 
+    # Match the complete reviewed provider envelope. Never search for a trade
+    # line inside arbitrary commentary or discard unknown prefixes/suffixes.
+    if lines[0] != SIGNAL_HEADING:
+        cue = re.search(r"\b(?:BUY|SELL|GOLD|XAUUSD|SL|TP\d*|TARGET|STOP|CLOSE|CANCEL|ENTRY)\b", text)
+        return result("UNPARSED" if cue else "IRRELEVANT",
+                      "MISSING_SIGNAL_ENVELOPE" if cue else "NO_SUPPORTED_INSTRUCTION")
+    if len(lines) < 3 or lines[-1] != SIGNAL_FOOTER:
+        return result("UNPARSED", "UNRECOGNIZED_SIGNAL_FOOTER")
+    lines = lines[1:-1]
+
     # Headers support both 'BUY GOLD' and 'GOLD BUY', with optional LIMIT/STOP.
     patterns = [rf"(BUY|SELL)(?: (LIMIT|STOP))? ({SYMBOL})(.*)",
                 rf"({SYMBOL}) (BUY|SELL)(?: (LIMIT|STOP))?(.*)"]
@@ -145,7 +157,7 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
                 if entry is not None:
                     return result("UNPARSED", "DUPLICATE_ENTRY")
                 entry = match
-            elif match := re.fullmatch(rf"(?:SL|STOP LOSS|STOPLOSS)\s*:?\s*({NUMBER})", line):
+            elif match := re.fullmatch(rf"(?:SL|STOP LOSS|STOPLOSS)\s*[:@]?\s*({NUMBER})", line):
                 if stop is not None:
                     return result("UNPARSED", "DUPLICATE_SL")
                 stop = _price(match[1])

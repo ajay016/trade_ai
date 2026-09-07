@@ -1,4 +1,4 @@
-"""Invented fixture messages, never copied or derived from Telegram history."""
+"""Invented price examples for deterministic tests; no recorded message fixtures."""
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -11,13 +11,19 @@ BUY = "BUY GOLD @ 3000-3002\nSL: 2990\nTP1: 3010\nTP2: 3020"
 SELL = "XAUUSD SELL LIMIT\nENTRY: 3002-3000\nSTOP LOSS: 3010\nTP1: 2990\nTP2: 2980"
 
 
+def envelope(body):
+    """The reviewed fixed heading/footer around wholly invented instruction fields."""
+    return ("NEW TRADE IDEA\n\n" + body +
+            "\n\nTrade accordingly and only trade with money you can afford to LOSE.")
+
+
 def observation(**changes):
     now = datetime(2026, 9, 8, 12, tzinfo=UTC)
     return replace(MessageObservation(
         transport="telegram-mtproto", chat_id=CHAT, message_id=1,
         kind=MessageEventKind.NEW, capture_mode=CaptureMode.BACKFILL,
         published_at=now - timedelta(days=1), observed_at=now,
-        text=BUY, delivery_context="HISTORY_RETRIEVAL",
+        text=envelope(BUY), delivery_context="HISTORY_RETRIEVAL",
     ), **changes)
 
 
@@ -40,5 +46,10 @@ def cases():
         ("image_only", {"text": None, "media_kind": "photo"}, "UNPARSED", "NONE"),
         ("greeting", {"text": "Good morning"}, "IRRELEVANT", "NONE"),
     ]
-    return [(name, observation(message_id=index, **changes), status, action)
-            for index, (name, changes, status, action) in enumerate(specs, start=1)]
+    result = []
+    for index, (name, changes, status, action) in enumerate(specs, start=1):
+        for field in ("text", "caption"):
+            if changes.get(field) and "\n" in changes[field]:
+                changes[field] = envelope(changes[field])
+        result.append((name, observation(message_id=index, **changes), status, action))
+    return result

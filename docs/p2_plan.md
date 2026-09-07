@@ -1,7 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
 Decision date: 6 September 2026. Updated 8 September 2026.
-Status: DETERMINISTIC_PARSER_IMPLEMENTED_REAL_FORMAT_COVERAGE_INSUFFICIENT.
+Status: PROVIDER_SIGNAL_FORMAT_VERIFIED_ON_SAVED_SAMPLE.
+
+Latest correction, 8 September: owner explicitly requested representative saved
+message review for deterministic parser development. Three reviewed signals
+established the full provider heading/footer, TP numbering and SL @ format.
+Version 1.1.0 extracts 12 distinct saved signals and rejects one SELL with SL below
+entry. 83 tests pass; repeat writes zero. This supersedes the zero-coverage status.
+Next: BUILD_P2_CAUSAL_SIGNAL_LIFECYCLE_AND_UPDATE_PARSING before broker-price shadow.
 
 Latest 8 September: strict explicit gold parser and source-attached results are
 implemented; 80 P2 tests passed. Real pass examined 200 historical revisions and
@@ -67,14 +74,15 @@ The advertised 70-80% TP hit rates have not been independently measured here.
    selection, bounded history retrieval, live observations, durable storage,
    edits/deletion handling, reconnect/checkpoints, and a health/status command.
    Complete offline tests before the owner authenticates locally.
-3. **Initial parser implemented; provider coverage insufficient.** Extract BUY/SELL, gold symbol, entry
+3. **Provider signal envelope implemented; update lifecycle remains planned.** Extract BUY/SELL, gold symbol, entry
    range, SL, targets, expiry where explicit, replies, and amendments. Classify
    new signal, modify SL, provider TP claim, close, cancel, and irrelevant text.
    Unknown or ambiguous numbers/instructions remain unparsed for review; do not
    use an LLM fallback or invent SL/TP. Store parser version and source revision.
    Current strict grammar supports explicit fields and reference-only single
    updates; causal amendment application and general message forms remain planned.
-   Extend coverage before claiming provider readiness or starting price evaluation.
+   The corrected sample has 12 accepted signal messages; broader update coverage
+   and causal linkage remain necessary before price evaluation.
 4. **Shadow tracking with broker quotes.** Follow candidates without orders,
    explain every entry/rejection/exit, reconcile simple cases by hand, report
    uncertainty and after-cost results. P1 profitability is not a prerequisite.
@@ -173,7 +181,10 @@ Final use of one or several providers depends on measured incremental value.
 
 P1 continues training only on permitted market/context datasets. P2 is currently
 deterministic collection/parsing/evaluation. No Telegram-derived ML training,
-fine-tuning, model selection, or LLM message processing is authorized. Current
+fine-tuning, model selection, or programmatic LLM parser/fallback is authorized.
+The owner explicitly requested representative example review for deterministic
+code development; do not misstate that as an inability to inspect saved messages.
+Keep raw recorded examples out of tracked fixtures/docs. Current
 Telegram terms restrict broader AI/ML use too; deterministic parsing is not a
 blanket permission for all retention or downstream integrations.
 
