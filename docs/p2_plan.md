@@ -1,18 +1,21 @@
 # P2: Telegram signal collection and evaluation
 
-Decision date: 6 September 2026. Updated 7 September 2026.
-Status: LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING.
+Decision date: 6 September 2026. Updated 8 September 2026.
+Status: REAL_HISTORY_AND_TIMED_CONNECTION_VERIFIED_LIVE_EVENT_PENDING.
 
 8 September: owner selected `https://t.me/FXTradingVision` as the public target.
-Numeric ID/access are still pending. Login/discovery now require only API ID/hash;
-recording configuration comes after authentication. No provider retention duration
-or terms-review date is inferred. The fix passed 55 offline tests.
+Local authentication, allowlist and recording configuration are now operational.
+Agent-run 60-second connection retained 200 historical revisions, no errors,
+and stopped cleanly; a separate journal replay confirmed persistence/checkpoint
+and timestamp metadata. No new live event arrived. 55 offline tests passed.
+No provider retention entitlement or completed terms review is inferred from config.
 
 The recorder milestone below is now implemented using Telethon 1.44.0 in the
 existing venv: local authentication, bounded history/live capture, durable raw-file
 journaling, privacy and status. Read `p2_recorder.md` for actual commands and
-limitations, and `p2_handoff.md` for verification. No real Telegram connection
-has been made. Next: owner-local one-channel smoke, then deterministic parsing.
+limitations, and `p2_handoff.md` for verification. Real Telegram history and a
+timed connection are verified. Next: deterministic parsing using synthetic
+fixtures; actual live message/edit/delete observation remains pending.
 All downstream trading/evaluation/ML boundaries remain unchanged.
 
 ## Ownership and product goal

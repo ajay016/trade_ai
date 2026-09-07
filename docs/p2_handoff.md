@@ -1,7 +1,50 @@
 # P2 continuation handoff
 
 Last updated: **8 September 2026**, Asia/Dhaka.
-Status: **LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING**.
+Status: **REAL_HISTORY_AND_TIMED_CONNECTION_VERIFIED_LIVE_EVENT_PENDING**.
+
+## Agent-operated real verification (8 September 2026, latest)
+
+Owner completed local login/configuration and authorized the agent to run the
+read-only commands. Owner's one-page history output was confirmed by local status:
+100 retained HISTORICAL_BACKFILL revisions. Agent then ran:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder status
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder record --history-pages 0 --seconds 60
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -q
+```
+
+Concurrent status showed CONNECTED_IDLE with a fresh heartbeat and successful
+server roundtrips. The timed run exited 0 and STOPPED at
+2026-09-07T19:20:46.938176+00:00 (8 September locally). It retained **200 historical
+revisions**, with **600 duplicate deliveries**, two recovery pages, zero requested
+older-history pages, zero reconnects/errors/suppression. The startup recovery
+fetches up to 200 recent message slots even with --history-pages 0. Periodic
+retained-ID checks explain repeated deliveries; they did not add duplicate rows.
+No LIVE_CAPTURE event arrived in this minute. Real new/edit/delete delivery and
+network-failure recovery remain unverified; their tests are offline evidence.
+
+A separate local Python process acquired WriterLock and replayed Journal in
+maintenance mode, emitting only aggregate checks: 200 persisted revisions, only
+fxtradingvision, all historical and execution-disabled, distinct timezone-aware
+source/receipt timestamps, and the previous history checkpoint restored. No
+message bodies, credentials, session contents or other channel metadata were
+displayed to the agent. Journal replay also performs its normal atomic compaction.
+git check-ignore confirmed .env, session, raw journal and status are ignored.
+**55 offline tests passed in 1.278s**; no runtime code changed in this verification.
+
+P2_TERMS_REVIEWED_ON is a local configuration bookkeeping date, not a Telegram
+credential or permission grant. A valid configured date is not evidence that a
+review occurred; the configured ten-day retention is not independently verified
+as a channel-authorized duration. No .env edits were made by the agent.
+
+Next implementation: **BUILD_ONE_PROVIDER_DETERMINISTIC_SIGNAL_PARSER**, with
+synthetic fixtures and no LLM fallback or raw Telegram content in model context.
+Live-event observation remains an operational follow-up. No background collector
+is left running. P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL;
+no P1 artifacts, MT5 connection, strategy evaluation, ML or orders were involved.
+Earlier dated evidence below is historical where it conflicts with this notice.
 
 ## Owner channel discovery succeeded (8 September 2026)
 
@@ -25,7 +68,7 @@ P2_CHANNELS, P2_RETENTION_DAYS and P2_TERMS_REVIEWED_ON can remain blank until
 history/record. No review date or retention allowance is invented by login.
 The owner selected the public target `https://t.me/FXTradingVision`; numeric ID
 and authenticated discovery are now evidenced by the owner output noted above.
-Message-history retrieval and capture remain unverified.
+History and a timed connection are now verified as detailed in the latest notice.
 
 Ran `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -q`:
 **55 tests passed** (four additional tests for credential-only login/discovery,
@@ -38,10 +81,10 @@ E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai repository.
 Use the existing venv, not .venv or a second repository. One editing chat at a
 time; P1 is paused while P2 owns edits. Do not copy to trade_ai_claude.
 
-Next operator action: **OWNER_LOCAL_TELEGRAM_LOGIN_AND_ONE_CHANNEL_RECORDER_SMOKE**.
-Follow [the recorder runbook](p2_recorder.md): privately fill application
-credentials in .env, authenticate locally, then configure recording fields,
-select one joined broadcast channel, run one history page and a 60-second capture.
+Completed operator action: **OWNER_LOCAL_TELEGRAM_LOGIN_AND_ONE_CHANNEL_RECORDER_SMOKE**.
+Login, configuration, bounded history and the agent-run timed connection have
+succeeded. See [the recorder runbook](p2_recorder.md) for subsequent foreground
+collection; the owner does not need to repeat setup or this smoke test.
 No numeric channel/account, win rate or retention entitlement was invented.
 FXTradingVision is now the owner's public target; Traders Paradise remains an
 example. Never request secrets in chat.
@@ -72,16 +115,16 @@ P1 profitability is not a prerequisite for developing P2.
   explicit history-head restart, rotating retained-ID rechecks, heartbeat/status.
 - Deletion/retention scrubbing and credential-free offline provider purge.
   Suppression prevents replay resurrection; every row has execution_eligible=false.
-- Fake recorder source, 51 offline tests including existing scaffold, measured
+- Fake recorder source, 55 offline tests including existing scaffold, measured
   synthetic recorder selftest. Full function map is in project_file_map.md.
 
 ## What has not happened
 
-No real Telegram login/connection, selected channel, retrieved private message,
-actual edit/deletion observation, real P2 artifact inspection, parser, price
-matching, P2 P&L, training, background process, deployment, scheduled monitoring
-or orders. No MT5 connection. Real network behavior is **owner-smoke pending**.
-Local status returned NOT_STARTED. The owner's .env was not read or edited.
+No actual live new/edit/deletion observation, parser, price matching, P2 P&L,
+training, deployment, scheduled monitoring or orders. No MT5 connection.
+Real history and connection are verified; only safe aggregate artifact metadata
+was inspected. Latest status is STOPPED. The CLI read local settings privately;
+the agent did not display or edit .env or session material.
 Only blank supported P2 keys were appended to .env.example; both broker blocks
 remain intact. signals/ and shadow/ remain reserved packages.
 
