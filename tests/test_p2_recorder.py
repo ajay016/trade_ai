@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from unittest import TestCase, IsolatedAsyncioTestCase
 from unittest.mock import patch, AsyncMock
 
-from trading_app.p2.config import RecorderSettings, load_recorder_settings, local_path
+from trading_app.p2.config import LoginSettings, RecorderSettings, load_login_settings, load_recorder_settings, local_path
 from trading_app.p2.recorder import Recorder, read_status
 from trading_app.p2.schemas import CaptureMode, MessageEventKind, MessageObservation
 from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utcnow
@@ -35,6 +35,45 @@ def observation(**changes):
 
 
 class ConfigTests(TestCase):
+    def test_login_needs_only_application_credentials_and_ignores_recording_config(self):
+        env = {"P2_API_ID": "123", "P2_API_HASH": "a" * 32,
+               "P2_CHANNELS": "not yet configured", "P2_RETENTION_DAYS": "",
+               "P2_TERMS_REVIEWED_ON": ""}
+        with TemporaryDirectory() as temp:
+            settings = load_login_settings(Path(temp), env)
+            self.assertIsInstance(settings, LoginSettings)
+            self.assertFalse(settings.providers)
+            self.assertFalse(hasattr(settings, "terms_reviewed_on"))
+            self.assertNotIn("a" * 32, repr(settings))
+
+    def test_login_missing_credentials_fails_without_echoing_values(self):
+        with TemporaryDirectory() as temp:
+            for env in ({}, {"P2_API_ID": "123", "P2_API_HASH": "private-invalid-value"}):
+                with self.assertRaises(ValueError) as error:
+                    load_login_settings(Path(temp), env)
+                self.assertNotIn("private-invalid-value", str(error.exception))
+
+    def test_recording_still_requires_retention_and_review_with_valid_channel(self):
+        env = {"P2_API_ID": "123", "P2_API_HASH": "a" * 32,
+               "P2_CHANNELS": json.dumps({"synthetic_gold": CHAT})}
+        with TemporaryDirectory() as temp, self.assertRaises(ValueError):
+            load_recorder_settings(Path(temp), env)
+
+    def test_login_and_channels_cli_do_not_load_recorder_settings_or_open_journal(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "pyproject.toml").touch()
+            for command in ("login", "channels"):
+                with patch("pathlib.Path.cwd", return_value=root), patch(
+                    "trading_app.services.p2_recorder.load_login_settings",
+                    return_value=LoginSettings(123, "a" * 32)
+                ), patch("trading_app.services.p2_recorder.load_recorder_settings", side_effect=AssertionError), \
+                    patch("trading_app.services.p2_recorder.Journal", side_effect=AssertionError), \
+                    patch("trading_app.services.p2_recorder.network_command", new_callable=AsyncMock) as network:
+                    self.assertEqual(main([command]), 0)
+                    self.assertIsInstance(network.call_args.args[1], LoginSettings)
+                self.assertFalse((root / "data/p2/raw").exists())
+
     def test_config_only_supported_p2_values_and_environment_override(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

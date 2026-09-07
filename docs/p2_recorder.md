@@ -1,6 +1,10 @@
 # P2 local recorder: operator runbook
 
 Implemented 7 September 2026 (Asia/Dhaka). Status: **OFFLINE_VERIFIED_OWNER_LOGIN_PENDING**.
+Updated 8 September: login/channel discovery now require only API ID/hash. Leave
+channel/retention/review fields blank for these two commands. The owner selected
+the public target https://t.me/FXTradingVision; its numeric ID/access are unverified.
+The configuration fix passed 55 offline P2 tests; no real login was performed.
 This Python application uses the Telegram API through an authorized user session.
 It records selected broadcast channels locally. It does not parse signals, evaluate
 prices, use an LLM/ML model, connect MT5, or expose order operations.
@@ -128,11 +132,9 @@ into this chat. Code review uses synthetic fixtures only.
    P2_TERMS_REVIEWED_ON=
    ```
 
-   Fill API ID/hash privately. Leave channels blank until the next step. Set
-   retention to your permitted number of days (1..365); for an initial short local
-   smoke, seven days is a possible choice **only if permitted**, not an assumed
-   provider rule. Set the date you reviewed the applicable terms, e.g. `2026-09-07`
-   if that is your actual local review date. No risk or trade timeout key exists.
+   Fill only API ID/hash privately. Leave channels, retention and review date
+   blank during login/discovery. Those settings belong to message recording,
+   not authentication; the CLI no longer requires them prematurely.
 3. Protect `.env`, `.secrets/p2/` and `data/p2/` using Windows folder/file
    **Properties > Security > Advanced**. Restrict access to your Windows account
    and required system administrators; avoid shared/cloud-synced folders and
@@ -166,6 +168,11 @@ into this chat. Code review uses synthetic fixtures only.
    Use the full Telethon marked ID (normally begins `-100...`), not a TDLib message
    ID, username, invite URL, shortened number or provider brand guess. Keep the
    alias stable. Later mappings must use unique channel IDs and aliases.
+
+Before running history/record, configure the remaining retention/review fields:
+the actual chosen storage duration (1..365 days) under the applicable rules and
+the date you reviewed those rules. Neither is supplied by Telegram's API setup.
+There is no universal Telegram seven-day allowance, and no review date is invented.
 
 The active ICMarkets block and commented Exness block in `.env.example` were both
 preserved. P2 ignores their settings and needs no MT5 process. The agent did not

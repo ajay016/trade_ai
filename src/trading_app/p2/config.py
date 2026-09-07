@@ -9,6 +9,26 @@ from pathlib import Path
 from collections.abc import Mapping
 
 
+def validate_application(api_id, api_hash):
+    if type(api_id) is not int or api_id <= 0:
+        raise ValueError("P2_API_ID must be a positive application ID")
+    if not isinstance(api_hash, str) or not re.fullmatch(r"[a-fA-F0-9]{32}", api_hash):
+        raise ValueError("P2_API_HASH must be configured locally")
+
+
+@dataclass(frozen=True, repr=False)
+class LoginSettings:
+    """Authentication/discovery cannot enable channel-content collection."""
+
+    api_id: int
+    api_hash: str = field(repr=False)
+    # Even if .env already names channels, login does not enqueue their updates.
+    providers: dict[int, str] = field(default_factory=dict, init=False, repr=False)
+
+    def __post_init__(self):
+        validate_application(self.api_id, self.api_hash)
+
+
 @dataclass(frozen=True, repr=False)
 class RecorderSettings:
     api_id: int
@@ -18,10 +38,7 @@ class RecorderSettings:
     terms_reviewed_on: str
 
     def __post_init__(self):
-        if type(self.api_id) is not int or self.api_id <= 0:
-            raise ValueError("P2_API_ID must be a positive application ID")
-        if not re.fullmatch(r"[a-fA-F0-9]{32}", self.api_hash):
-            raise ValueError("P2_API_HASH must be configured locally")
+        validate_application(self.api_id, self.api_hash)
         if self.providers:
             validate_providers(self.providers)
         if type(self.retention_days) is not int or not 1 <= self.retention_days <= 365:
@@ -68,6 +85,14 @@ def load_retention_days(root):
         return days
     except ValueError:
         raise ValueError("P2_RETENTION_DAYS_INVALID") from None
+
+
+def load_login_settings(root: Path, environ: Mapping[str, str] | None = None):
+    values = read_p2_values(root, environ)
+    try:
+        return LoginSettings(int(values.get("P2_API_ID", "")), values.get("P2_API_HASH", ""))
+    except (ValueError, TypeError):
+        raise ValueError("P2_CONFIG_INVALID: login/channels need only P2_API_ID and P2_API_HASH in .env") from None
 
 
 def load_recorder_settings(root: Path, environ: Mapping[str, str] | None = None,

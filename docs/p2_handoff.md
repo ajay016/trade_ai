@@ -1,9 +1,23 @@
 # P2 continuation handoff
 
-Last updated: **7 September 2026**, Asia/Dhaka.
+Last updated: **8 September 2026**, Asia/Dhaka.
 Status: **LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING**.
 
 ## Current work and exact next action
+
+8 September usability fix: `login` and `channels` now use separate
+`LoginSettings`/`load_login_settings()` requiring only P2_API_ID/P2_API_HASH.
+P2_CHANNELS, P2_RETENTION_DAYS and P2_TERMS_REVIEWED_ON can remain blank until
+history/record. No review date or retention allowance is invented by login.
+The owner selected the public target `https://t.me/FXTradingVision`; numeric ID
+and actual account access remain unverified. Next immediate action: owner-local
+login, then `channels --limit 100` to find this channel's numeric ID.
+
+Ran `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -q`:
+**55 tests passed** (four additional tests for credential-only login/discovery,
+secret-safe errors and unchanged recording requirements). These tests use fakes;
+no real Telegram connection, .env inspection, channel content or MT5 access.
+Changed config loader, CLI routing, tests and configuration/runbook documentation.
 
 BUILD_LOCAL_READ_ONLY_TELEGRAM_RECORDER is implemented in this existing
 E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai repository.
@@ -12,10 +26,11 @@ time; P1 is paused while P2 owns edits. Do not copy to trade_ai_claude.
 
 Next operator action: **OWNER_LOCAL_TELEGRAM_LOGIN_AND_ONE_CHANNEL_RECORDER_SMOKE**.
 Follow [the recorder runbook](p2_recorder.md): privately fill application
-credentials and permitted retention/review date in .env, authenticate locally,
+credentials in .env, authenticate locally, then configure recording fields,
 select one joined broadcast channel, run one history page and a 60-second capture.
-No channel/account, win rate or retention entitlement was invented. Traders
-Paradise and FX Trading Vision remain examples. Never request secrets in chat.
+No numeric channel/account, win rate or retention entitlement was invented.
+FXTradingVision is now the owner's public target; Traders Paradise remains an
+example. Never request secrets in chat.
 
 Next implementation after that evidence: **BUILD_ONE_PROVIDER_DETERMINISTIC_SIGNAL_PARSER**,
 using permitted synthetic/redacted fixtures. Ambiguous instructions stay unparsed;

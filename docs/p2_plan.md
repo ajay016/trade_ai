@@ -3,6 +3,11 @@
 Decision date: 6 September 2026. Updated 7 September 2026.
 Status: LOCAL_RECORDER_IMPLEMENTED_OFFLINE_VERIFIED_OWNER_SMOKE_PENDING.
 
+8 September: owner selected `https://t.me/FXTradingVision` as the public target.
+Numeric ID/access are still pending. Login/discovery now require only API ID/hash;
+recording configuration comes after authentication. No provider retention duration
+or terms-review date is inferred. The fix passed 55 offline tests.
+
 The recorder milestone below is now implemented using Telethon 1.44.0 in the
 existing venv: local authentication, bounded history/live capture, durable raw-file
 journaling, privacy and status. Read `p2_recorder.md` for actual commands and

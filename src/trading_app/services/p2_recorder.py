@@ -5,7 +5,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from trading_app.p2.config import load_recorder_settings, load_retention_days, local_path
+from trading_app.p2.config import load_login_settings, load_recorder_settings, load_retention_days, local_path
 from trading_app.p2.recorder import Recorder, read_status
 from trading_app.p2.storage.journal import Journal, WriterLock
 from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
@@ -83,10 +83,11 @@ def main(argv=None):
                     print(json.dumps({"status": "P2_MAINTENANCE_OK", "expired_messages": count}))
                 Recorder(None, journal, status_path, days).status("STOPPED")
                 return 0
-            settings = load_recorder_settings(root, require_channels=args.command not in ("login", "channels"))
             if args.command in ("login", "channels"):
+                settings = load_login_settings(root)
                 asyncio.run(network_command(args, settings, root))
             else:
+                settings = load_recorder_settings(root)
                 journal = Journal(local_path(root, "data/p2/raw/journal.jsonl"), settings.providers)
                 if set(settings.providers.values()) & journal.blocked:
                     raise ValueError("P2_PROVIDER_BLOCKED: remove purged providers from local configuration")
