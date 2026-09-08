@@ -1,5 +1,11 @@
 # P2 signal lifecycle: local operating guide
 
+9 September update: the first offline bid/ask replay slice is implemented; see
+[p2_shadow_replay.md](p2_shadow_replay.md) for current results/commands. It refreshes
+parsing/lifecycle automatically, shares the writer lock, and stores its disposable
+private projection inside lifecycle.shadow_replay. All execution stays disabled.
+A lifecycle-only rebuild replaces that replay cache; rerun shadow replay to restore it.
+
 Implemented 9 September 2026, Asia/Dhaka. Parser gold-explicit-1.2.0;
 lifecycle provider-lifecycle-1.0.0. This records provider instructions and claims.
 It is not a position ledger, price simulator or execution service.

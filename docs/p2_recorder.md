@@ -1,5 +1,11 @@
 # P2 local recorder: operator runbook
 
+9 September update: the first offline bid/ask replay slice is implemented; see
+[p2_shadow_replay.md](p2_shadow_replay.md) for current results/commands. It refreshes
+parsing/lifecycle automatically, shares the writer lock, and stores its disposable
+private projection inside lifecycle.shadow_replay. All execution stays disabled.
+A lifecycle-only rebuild replaces that replay cache; rerun shadow replay to restore it.
+
 9 September: [p2_lifecycle.md](p2_lifecycle.md) adds offline causal update replay.
 Stop collection before running p2_lifecycle; it shares the same lock. Journal
 source/parse mutations now invalidate and compact its derived cross-message view,

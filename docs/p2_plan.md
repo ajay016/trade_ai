@@ -1,9 +1,16 @@
 # P2: Telegram signal collection and evaluation
 
 Decision date: 6 September 2026. Updated 9 September 2026.
-Status: CAUSAL_PROVIDER_LIFECYCLE_IMPLEMENTED_SAVED_SAMPLE_VERIFIED.
+Status: OFFLINE_BID_ASK_REPLAY_SLICE_VERIFIED_PAIRED_QUOTES_PENDING.
 
-Latest 9 September: deterministic update parsing and causal provider lifecycle
+Latest 9 September replay: first offline bid/ask engine implemented and verified
+with 151 P2 tests. Actual saved-data audit excludes 12 backfilled signals; no real
+quote input or provider P&L. Invented two-target fixture reconciles to 27.46 USD
+net under fictional costs. Full command/results/limitations: p2_shadow_replay.md.
+Next: BUILD_P2_PAIRED_READ_ONLY_QUOTE_CAPTURE with measured costs/specs, then
+paired new-message/quote replay. No continuous shadow/broker gate/ML/orders yet.
+
+Previous 9 September: deterministic update parsing and causal provider lifecycle
 are implemented. 110 P2 tests pass. Agent-run saved replay links 9 updates to 12
 signals, preserves timing/identity, and leaves ambiguous cases unresolved. Durable
 source/dependency checks pass; repeated runs do not duplicate output. Source
@@ -90,7 +97,7 @@ The advertised 70-80% TP hit rates have not been independently measured here.
    chains; the saved sample has 12 signals and 9 linked updates. Unsupported,
    global, stale and contradictory instructions remain unresolved. This is
    source-receipt reconstruction, not proof of live availability or broker fills.
-4. **Shadow tracking with broker quotes.** Follow candidates without orders,
+4. **Offline quote replay slice implemented; paired real capture/continuous shadow pending.** Follow candidates without orders,
    explain every entry/rejection/exit, reconcile simple cases by hand, report
    uncertainty and after-cost results. P1 profitability is not a prerequisite.
 5. **Optional continuous hosting.** Once the local recorder and shadow process

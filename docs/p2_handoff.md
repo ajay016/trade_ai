@@ -1,7 +1,51 @@
 # P2 continuation handoff
 
+## Latest P2 offline bid/ask replay slice (9 September 2026)
+
+Implemented the first working BUILD_P2_BID_ASK_SHADOW_REPLAY slice, version
+p2-bid-ask-receipt-replay-1.0.0. Offline normalized quote/scenario input, BUY ask / SELL
+bid entry, opposite-side exits, two equal TP1/TP2 allocations, delayed entry-stop
+request after price-proven TP1, Decimal commission/slippage, gap-through-stop fills,
+linked updates, freshness/volume/stop/freeze/spread/combined scenario risk checks,
+rejection fault inputs and explicit incomplete outcomes. Claims remain claims;
+backfill/initial edited snapshots never become fresh entries. No defaults approved
+for risk or timeout; invented test settings are isolated from real CLI input.
+
+Agent ran 151 P2 tests successfully in 3.548s (41 new), the saved synthetic selftest,
+the real saved-journal replay/audit twice and recorder status. Synthetic arithmetic:
+8.73 + 18.73 = 27.46 USD under invented quotes/costs; a separate entry-stop test
+loses 0.17 USD on the survivor after costs. This is software evidence only.
+Real result: 200 historical revisions, 12 signals all EXCLUDED because backfilled;
+zero supplied quotes, zero completed simulations, P&L null (unmeasured). Existing
+lifecycle still has 21 applied events (12 roots + 9 updates), 78 unresolved, 101
+no-pattern. No provider win-rate/profitability conclusion. STOPPED collector.
+
+Agent independently opened the actual journal and both saved reports: 200 source
+hashes/event links and 12 signal references verified, all 12 have no fills and
+execution disabled, history cursor unchanged. CLI reopens and recomputes its saved
+replay; identical repeat snapshot_written=false, parse_results_written=0. Private
+per-signal replay lives inside the existing lifecycle cache, so source changes,
+deletes/redactions/expiry/purge invalidate and compact it. Aggregate report has no
+message bodies/IDs/prices; selftest report contains only invented examples.
+
+Full behavior, files/functions, input contract, exact already-run/optional/future
+commands and failures: [p2_shadow_replay.md](p2_shadow_replay.md). No .env edits,
+dependencies, Telegram/MT5 connection, training, deployment, monitoring or orders.
+Both ICMarkets and commented Exness example blocks preserved. Price inputs were
+not available; no P1 price/outcome artifact was opened to fill that gap. This is
+an offline simulator slice, not continuous shadow or a completed broker gate.
+LIMIT/STOP orders, financing, margin/account mechanics and actual cost calibration
+remain unimplemented; unknown cases are excluded/censored, not invented wins.
+
+Next P2: BUILD_P2_PAIRED_READ_ONLY_QUOTE_CAPTURE, with measured symbol/cost evidence
+and explicitly selected experimental assumptions, then replay paired new messages
+and quotes. P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no model
+approved for trading. All pre-existing dirty/untracked work preserved. Shared docs
+remain unstaged because they contain pre-existing P1 edits; commit only isolated
+P2 files. No push/PR. Earlier price-replay-pending notices below are historical.
+
 Last updated: **9 September 2026**, Asia/Dhaka.
-Status: **CAUSAL_PROVIDER_LIFECYCLE_IMPLEMENTED_SAVED_SAMPLE_VERIFIED**.
+Status: **OFFLINE_BID_ASK_REPLAY_SLICE_VERIFIED_PAIRED_QUOTES_PENDING**.
 
 ## Latest lifecycle implementation (9 September 2026)
 
