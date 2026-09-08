@@ -1,7 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
-Decision date: 6 September 2026. Updated 8 September 2026.
-Status: PROVIDER_SIGNAL_FORMAT_VERIFIED_ON_SAVED_SAMPLE.
+Decision date: 6 September 2026. Updated 9 September 2026.
+Status: CAUSAL_PROVIDER_LIFECYCLE_IMPLEMENTED_SAVED_SAMPLE_VERIFIED.
+
+Latest 9 September: deterministic update parsing and causal provider lifecycle
+are implemented. 110 P2 tests pass. Agent-run saved replay links 9 updates to 12
+signals, preserves timing/identity, and leaves ambiguous cases unresolved. Durable
+source/dependency checks pass; repeated runs do not duplicate output. Source
+changes/privacy removal invalidate the cross-message cache. All execution disabled.
+See p2_lifecycle.md. Next: BUILD_P2_BID_ASK_SHADOW_REPLAY; no price/ML/orders yet.
 
 Latest correction, 8 September: owner explicitly requested representative saved
 message review for deterministic parser development. Three reviewed signals
@@ -74,15 +81,15 @@ The advertised 70-80% TP hit rates have not been independently measured here.
    selection, bounded history retrieval, live observations, durable storage,
    edits/deletion handling, reconnect/checkpoints, and a health/status command.
    Complete offline tests before the owner authenticates locally.
-3. **Provider signal envelope implemented; update lifecycle remains planned.** Extract BUY/SELL, gold symbol, entry
+3. **Provider parser and initial causal lifecycle implemented.** Extract BUY/SELL, gold symbol, entry
    range, SL, targets, expiry where explicit, replies, and amendments. Classify
    new signal, modify SL, provider TP claim, close, cancel, and irrelevant text.
    Unknown or ambiguous numbers/instructions remain unparsed for review; do not
    use an LLM fallback or invent SL/TP. Store parser version and source revision.
-   Current strict grammar supports explicit fields and reference-only single
-   updates; causal amendment application and general message forms remain planned.
-   The corrected sample has 12 accepted signal messages; broader update coverage
-   and causal linkage remain necessary before price evaluation.
+   The strict grammar now supports reviewed compound updates and explicit reply
+   chains; the saved sample has 12 signals and 9 linked updates. Unsupported,
+   global, stale and contradictory instructions remain unresolved. This is
+   source-receipt reconstruction, not proof of live availability or broker fills.
 4. **Shadow tracking with broker quotes.** Follow candidates without orders,
    explain every entry/rejection/exit, reconcile simple cases by hand, report
    uncertainty and after-cost results. P1 profitability is not a prerequisite.

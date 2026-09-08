@@ -1,7 +1,53 @@
 # P2 continuation handoff
 
-Last updated: **8 September 2026**, Asia/Dhaka.
-Status: **PROVIDER_SIGNAL_FORMAT_VERIFIED_ON_SAVED_SAMPLE**.
+Last updated: **9 September 2026**, Asia/Dhaka.
+Status: **CAUSAL_PROVIDER_LIFECYCLE_IMPLEMENTED_SAVED_SAMPLE_VERIFIED**.
+
+## Latest lifecycle implementation (9 September 2026)
+
+Implemented BUILD_P2_CAUSAL_SIGNAL_LIFECYCLE_AND_UPDATE_PARSING. Agent inspected
+representative actual updates under the owner's continuing authorization. Added
+full-match compound TP claims/entry-stop requests and contextual SL/close forms.
+Parser 1.2.0; lifecycle provider-lifecycle-1.0.0. Ordinary commentary and ambiguous
+global requests do not become guessed signal updates. No runtime LLM path or ML.
+
+Explicit reply chains resolve within provider/chat boundaries. Receipt-based
+availability, delayed parent resolution, parent revision cutoffs, stale/conflicting
+edits, terminal states, target/context checks and explicit expiry are implemented.
+TP claims remain claims; SL to entry is a symbolic actual-fill-entry request,
+never a fabricated fill price. Full event reasons/references are inspectable.
+Today's reconstruction does not invent an original historical decision timestamp.
+
+Agent ran 110 P2 tests successfully, the saved lifecycle selftest and the real
+p2_lifecycle --provider fxtradingvision command repeatedly. Real result: **12
+signals and 9 linked compound updates** from 200 historical revisions; 21 APPLIED
+events total. 78 UNRESOLVED (39 media, 29 missing signal envelope, 4 missing reply,
+3 unparsed parent, 2 ambiguous global scope, 1 invalid initial geometry), 101 no
+supported pattern. All 12 states TRACKING; 9 symbolic entry-stop requests plus
+TP claims, 3 numeric stops. These are provider instruction states, not open trades
+or measured wins. No profitability or full-channel accuracy conclusion.
+
+Every CLI run reopens the saved journal under its writer lock and verifies source
+hashes, event/root references, dependency chronology and disabled execution flags:
+200 source revisions/events and 12 signals passed. Agent separately inspected
+saved event timestamp samples, state counts, aggregate report and synthetic final
+state. History checkpoint preserved. Repeat: snapshot_written=false and
+parse_results_written=0. Synthetic replay tests compound update, reply-chain
+close, orphan cancellation, durable replay and purge invalidation.
+
+Journal now stores one rebuildable lifecycle projection with computed_at and a
+source fingerprint. Source/parse changes, deletes, redactions, expiry or purge
+invalidate the entire projection and compact old derived content, avoiding
+cross-message privacy leaks. Reports are content-free historical aggregates.
+No new .env settings/dependencies; both broker blocks unchanged. No Telegram/MT5
+connection, P1 run/outcome inspection, orders or background process in this step.
+
+Exact commands, functions, limits and failures: [p2_lifecycle.md](p2_lifecycle.md).
+Owner need not repeat already-run checks. Stop recording before running the
+lifecycle command; it shares the writer lock and refreshes parses automatically.
+Next P2: **BUILD_P2_BID_ASK_SHADOW_REPLAY**. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; all pre-existing work preserved.
+Earlier 'next lifecycle' notices below are historical.
 
 ## Latest: actual provider format reviewed and fixed (8 September 2026)
 

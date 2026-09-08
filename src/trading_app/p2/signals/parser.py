@@ -11,8 +11,9 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
+from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.1.0"
+PARSER_VERSION = "gold-explicit-1.2.0"
 PROFILES = {"fxtradingvision": "gold-explicit-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
 SIGNAL_FOOTER = "TRADE ACCORDINGLY AND ONLY TRADE WITH MONEY YOU CAN AFFORD TO LOSE."
@@ -40,6 +41,7 @@ class ParseResult:
     expires_at: str | None = None
     expired_at_receipt: bool | None = None
     claimed_tp: int | None = None
+    operations: tuple[tuple[str, str | None], ...] = ()
     reply_target_key: str | None = None
     link_status: str = "NOT_APPLICABLE"
     parser_version: str = PARSER_VERSION
@@ -49,6 +51,7 @@ class ParseResult:
         # JSON-native arrays make replays compare equal without duplicate writes.
         result = asdict(self)
         result["targets"] = [list(target) for target in self.targets]
+        result["operations"] = [list(operation) for operation in self.operations]
         return result
 
 
@@ -97,6 +100,16 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
         return result("UNPARSED", "LINE_LIMIT")
     if not lines:
         return result("IRRELEVANT", "EMPTY_TEXT")
+
+    fields = provider_update(lines, NUMBER)
+    if fields is not None:
+        reason = fields.pop("reason_override", None)
+        if fields.get("stop_loss") is not None and Decimal(fields["stop_loss"]) <= 0:
+            reason = "NONPOSITIVE_PRICE"
+        if reason or reply is None:
+            return result("UNPARSED", reason or "MISSING_REPLY_TARGET", **fields)
+        return result("PARSED", "EXPLICIT_UPDATE_REFERENCE_ONLY",
+                      link_status="REFERENCE_ONLY_UNRESOLVED", **fields)
 
     # Updates require an explicit native reply. There is no 'most recent signal'
     # fallback: that could attach a late update to the wrong trade or provider.

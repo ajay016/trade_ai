@@ -1,5 +1,11 @@
 # P2 local recorder: operator runbook
 
+9 September: [p2_lifecycle.md](p2_lifecycle.md) adds offline causal update replay.
+Stop collection before running p2_lifecycle; it shares the same lock. Journal
+source/parse mutations now invalidate and compact its derived cross-message view,
+including deletion/retention/purge. No collector behavior, credentials or broker
+configuration changed; lifecycle is not automatic background processing.
+
 Latest correction: parser 1.1.0 now recognizes the reviewed provider signal
 heading/footer and SL @ format. Actual pass extracts 12 distinct saved signals;
 one malformed SELL stop is rejected. 83 P2 tests pass. The earlier zero-result

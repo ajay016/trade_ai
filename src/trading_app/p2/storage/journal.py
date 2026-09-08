@@ -75,6 +75,7 @@ class Journal:
         self.redactions = {}
         self.bindings = {}
         self.policy = {}
+        self.lifecycle = None
         self.blocked = set()
         self.transactions = 0
         self.failed = False
@@ -100,12 +101,18 @@ class Journal:
             if alias in self.bindings.values() and old != alias:
                 raise ValueError("P2_PROVIDER_ALIAS_REUSED")
         self.bindings.update({str(k): v for k, v in providers.items()})
+        if self.lifecycle and self.lifecycle.get("source_fingerprint") != self.source_fingerprint():
+            self.lifecycle = None
         # Finish any interrupted privacy scrub before allowing new ingestion.
         self.compact()
 
     def _apply(self, tx):
         if tx["version"] != 1:
             raise ValueError("unknown journal version")
+        # A cross-message projection is invalid after ANY dependency changes.
+        # Never retain a price copied from a deleted/expired parent in a child cache.
+        if tx.get("rows") or tx.get("redact") or tx.get("blocked"):
+            self.lifecycle = None
         self.bindings.update(tx.get("bindings", {}))
         self.policy.update(tx.get("policy", {}))
         self.blocked.update(tx.get("blocked", []))
@@ -116,17 +123,22 @@ class Journal:
                 self.rows[row["revision"]] = row
         self.rows = {k: v for k, v in self.rows.items() if v["key"] not in self.suppressed}
         self.cursors.update(tx.get("cursors", {}))
+        if "lifecycle" in tx:
+            self.lifecycle = tx["lifecycle"]
         self.transactions += 1
 
     def _append(self, tx):
         if self.failed:
             raise RuntimeError("P2_STORAGE_FAILED_RESTART_REQUIRED")
         try:
+            had_lifecycle = self.lifecycle is not None
             with self.path.open("ab") as stream:
                 stream.write(encode(tx))
                 stream.flush()
                 os.fsync(stream.fileno())
             self._apply(tx)
+            if had_lifecycle and self.lifecycle is None:
+                self.compact()
         except Exception:
             self.failed = True
             raise
@@ -137,7 +149,8 @@ class Journal:
                         "cursors": self.cursors, "redact": sorted(self.suppressed),
                         "redactions": self.redactions,
                         "policy": self.policy,
-                        "bindings": self.bindings, "blocked": sorted(self.blocked)})
+                        "bindings": self.bindings, "blocked": sorted(self.blocked),
+                        "lifecycle": self.lifecycle})
         except Exception:
             self.failed = True
             raise
@@ -226,6 +239,19 @@ class Journal:
         if rows:
             self._append({"version": 1, "rows": rows})
         return len(rows)
+
+    def source_fingerprint(self):
+        return hashlib.sha256(encode({"rows": self.rows, "suppressed": sorted(self.suppressed),
+                                      "bindings": self.bindings, "blocked": sorted(self.blocked)})).hexdigest()
+
+    def save_lifecycle(self, snapshot):
+        if snapshot.get("source_fingerprint") != self.source_fingerprint() or \
+                snapshot.get("execution_eligible") is not False:
+            raise ValueError("P2_LIFECYCLE_SOURCE_MISMATCH")
+        if self.lifecycle and {k: v for k, v in self.lifecycle.items() if k != "computed_at"} == snapshot:
+            return False
+        self._append({"version": 1, "lifecycle": {**snapshot, "computed_at": utcnow().isoformat()}})
+        return True
 
     def redact(self, keys, blocked=(), reason="UNAVAILABLE_OR_DELETED"):
         keys = list(keys)

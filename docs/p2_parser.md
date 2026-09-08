@@ -1,5 +1,11 @@
 # P2 deterministic parser: local operating guide
 
+9 September update: current parser is gold-explicit-1.2.0 with reviewed compound
+and contextual provider updates. [p2_lifecycle.md](p2_lifecycle.md) documents the
+new causal reply/revision replay, 110 passing P2 tests and actual 12-signal/9-update
+result. p2_lifecycle refreshes parses automatically and verifies saved data.
+The 1.1.0 notes below describe the preceding parser-only checkpoint.
+
 Implemented 8 September 2026. Current version: `gold-explicit-1.1.0`.
 After the owner explicitly requested actual message review, the agent inspected
 three saved signal bodies and identified their complete provider format. The
