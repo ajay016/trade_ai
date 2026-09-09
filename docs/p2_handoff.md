@@ -1,5 +1,19 @@
 # P2 continuation handoff
 
+Latest owner refinement (9 September 2026): extend the pending capture-bound
+cost/scenario replay with deterministic analysis of market movement preceding
+each signal. Explain TP1/TP2/SL chronology and distinguish software/input/coverage
+problems from simulated losses; unknown cases are neither wins nor losses.
+Do not automatically reject the provider or add context filters before evaluating
+its baseline, and do not force positive results. Separately labelled historical
+reconstruction remains possible with suitable broker data, without fresh-order
+eligibility or invented original receipts. Details: p2_plan.md, "Owner refinement".
+ML remains conditional future research under the existing independent/licensed
+data boundary; no Telegram-derived training or P1 join. This turn is documentation
+only: no new code, tests, collection or measured hit rate. Existing commands and
+171-test result are unchanged. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Latest P2 paired capture verification (9 September 2026, 23:32 Asia/Dhaka)
 
 Implemented BUILD_P2_PAIRED_READ_ONLY_QUOTE_CAPTURE, version

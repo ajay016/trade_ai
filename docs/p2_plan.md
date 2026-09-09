@@ -1,5 +1,52 @@
 # P2: Telegram signal collection and evaluation
 
+## Owner refinement: investigate signal outcomes and preceding market movement
+
+Recorded 9 September 2026 after paired-capture verification. The owner observes
+frequent TP1/TP2 hits and requests analysis of market movement before each signal,
+with ML considered only if needed. This is a hypothesis to investigate, not a
+verified hit rate or a requirement to make the measured result positive.
+
+Extend COMPLETE_P2_CAPTURE_BOUND_COST_SCENARIO_AND_REPLAY with a descriptive
+pre-signal context report. Start with deterministic broker-price measurements:
+returns/trend, range and volatility, causal swings/repeated levels, proximity to
+support/resistance, breakout/retest and spread. Only completed bars/quotes before
+the cutoff may inform context; a swing requiring later confirmation is not yet
+available. Report data coverage and lookback choices explicitly. Do not silently
+turn these measurements into filters that discard provider signals. Preserve P1's
+independent graph-first work and saved development protocol; no P1 rerun required.
+
+Maintain distinct findings for each retained signal: provider TP claims; price
+path evidence for entry, TP1, TP2 and SL chronology; executable two-allocation
+scenario outcome after spread/costs; and software/input/coverage uncertainty.
+Unknown, unparsed, unavailable or insufficient-history cases are not automatic
+losses or wins. Keep their counts and reasons visible in the denominator/coverage
+report. Investigate parsing, entry assumptions, timing and missing prices before
+attributing a mismatch to provider performance. Genuine negative results remain
+negative; do not tune assumptions or delete cases to force a favorable outcome.
+Report TP1 and TP2 separately, including whether SL occurred before the target.
+
+Accessible old signals may support a separately labelled historical reconstruction
+when corresponding broker history exists. They remain ineligible for fresh
+orders; reconstruction cannot invent original receipt times or missing edits.
+Current saved quote minute is not historical coverage for the older signals.
+Keep any future context-based selection policy separate from the provider-only
+baseline and evaluate it on later held-out observations.
+
+ML is conditional future research, not implemented or required for these initial
+measurements. Preserve the existing no-Telegram-derived-ML boundary: do not use
+message text, signal-selected training rows or signal outcome labels for training,
+tuning or model selection. A future independent market-data model requires its
+own permitted dataset and chronology-preserving evaluation; learning from provider
+signals requires separately licensed data and applicable terms review as already
+recorded. No LLM parser fallback, P1 training join or order execution is authorized.
+
+This turn changes planning/documentation only. No new message-body or market-path
+analysis, code, tests, collection or ML was run. The prior 171 passing tests verify
+software; they establish no TP rate. Next implementation should add context and
+outcome explanations alongside the pending cost/scenario binding, retaining
+explicit uncertainty instead of overly restrictive automatic strategy rejection.
+
 Latest status: PAIRED_READ_ONLY_CAPTURE_VERIFIED_COST_SCENARIO_PENDING.
 The paired quote/Telegram slice is implemented and the clean 60-second real run
 exported 173 distinct quotes from 230 snapshots, with 171 P2 tests passing.
