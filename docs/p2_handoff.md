@@ -1,5 +1,41 @@
 # P2 continuation handoff
 
+## Latest P2 context implementation (10 September 2026)
+
+Implemented p2-pre-signal-context-1.0.0: descriptive pre-publication quote direction,
+range, sampled volatility, spread, path efficiency and confirmed local extrema.
+Strict before-publication cutoff; later confirmations excluded. Historical/edited
+snapshots use labelled reconstruction, never fresh-order eligibility. Context is
+not a signal filter; missing data is unknown, not a win/loss. TP1/TP2 claims are
+counted separately without turning them into price outcomes. Broader repeated
+levels/channels/breakout-retest analysis and costs remain pending.
+
+Agent ran **190 P2 tests successfully in 4.166s** (19 new context tests), synthetic
+saved-file/privacy selftest, and the real context command twice with explicit
+300-second lookback against run 20260909T173019Z-78f0b0f6. Actual report: **30 signals,
+173 quotes, all 30 NO_MATCHING_PRE_SIGNAL_QUOTES; 22 signals with linked TP1 claims
+and 22 with TP2 claims**. This supports the owner's observation about channel
+messages, not an independently measured hit rate. No price outcomes/P&L; unknowns
+stay visible. 374 revisions: 55 parsed, 135 unparsed, 184 irrelevant (revision
+counts, not numbers of signals). All source/events and 30 signals verified.
+
+Real snapshot stored at journal.lifecycle.market_context; independently reopened
+saved journal/report and capture digest, verified aggregate match and null unknown
+metrics/P&L. Prior shadow replay preserved. Repeat wrote zero new parses and no
+new context snapshot. Privacy invalidation verified on invented data. No new
+Telegram/MT5 connection, history retrieval, live collection, training or orders.
+No .env/example edits or dependencies; both broker example blocks intact.
+
+Full functions, commands already run versus optional new collection, output and
+failures: [p2_context.md](p2_context.md). Next: bounded historical broker-price
+retrieval around retained signals (or longer prospective overlap), then context/
+TP chronology with the pending cost/scenario binding. Existing one-minute quotes
+cannot explain older signals. Do not discard the provider because coverage is
+missing or force results positive. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no P1 runtime edits, research
+reruns, model approval or sealed outcomes. Pre-existing dirty/untracked work
+preserved; shared docs updated but left unstaged. Earlier notices are historical.
+
 Latest owner refinement (9 September 2026): extend the pending capture-bound
 cost/scenario replay with deterministic analysis of market movement preceding
 each signal. Explain TP1/TP2/SL chronology and distinguish software/input/coverage

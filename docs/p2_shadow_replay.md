@@ -1,5 +1,12 @@
 # P2 offline bid/ask replay
 
+10 September: [p2_context.md](p2_context.md) adds an offline pre-signal descriptive
+report using verified captures, with separate linked TP1/TP2 claims and explicit
+unknown coverage. It holds both writer locks; stop recording/replay writers first.
+Context preserves a matching existing shadow replay; running lifecycle/replay
+later may replace context, which can be rebuilt. 190 P2 tests passed; no provider
+P&L measured and no new live collection in that implementation turn.
+
 Latest 9 September addition: [p2_quote_capture.md](p2_quote_capture.md) provides a
 bounded paired Telegram/ICMarkets read-only capture command. Clean real quotes are
 now saved, but cost/scenario settings and new-signal overlap remain pending; no

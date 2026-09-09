@@ -1,5 +1,12 @@
 # P2 paired read-only quote capture
 
+10 September: [p2_context.md](p2_context.md) adds an offline pre-signal descriptive
+report using verified captures, with separate linked TP1/TP2 claims and explicit
+unknown coverage. It holds both writer locks; stop recording/replay writers first.
+Context preserves a matching existing shadow replay; running lifecycle/replay
+later may replace context, which can be rebuilt. 190 P2 tests passed; no provider
+P&L measured and no new live collection in that implementation turn.
+
 Implemented 9 September 2026: `p2-quote-capture-1.0.0`.
 BUILD_P2_PAIRED_READ_ONLY_QUOTE_CAPTURE adds a foreground command that runs the
 existing Telegram recorder alongside a separate ICMarkets demo quote reader.

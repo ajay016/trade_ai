@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+Latest 10 September implementation: first descriptive pre-signal context report
+is built and saved-file verified; 190 P2 tests pass. See p2_context.md. The real
+report retains all 30 signals as missing matching pre-signal prices; linked
+claims exist for TP1 on 22 and TP2 on 22, with no measured outcomes. Context does
+not filter signals. Next data slice is bounded broker history for the relevant
+windows (or longer prospective overlap), followed by broader context/target
+chronology and the still-pending cost/scenario contract. The refinement below is
+now partially implemented; repeated levels/channels/breakout/retest remain planned.
+
 ## Owner refinement: investigate signal outcomes and preceding market movement
 
 Recorded 9 September 2026 after paired-capture verification. The owner observes
