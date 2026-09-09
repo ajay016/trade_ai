@@ -1,5 +1,13 @@
 # P2 paired read-only quote capture
 
+10 September update: [p2_history.md](p2_history.md) now provides bounded broker
+history collection/resume and offline context/initial-level review. Three real
+historical signal windows were inspected; 210 P2 tests pass. Historical and live
+spread differ in an exact-time reference comparison, so no executable profitability
+is inferred. History remains distinct from live-capture quotes; same batch receipt
+times are real, not modified for the live replay schema. Stop other P2 writers
+before running history commands; later projection rebuilds may replace its cache.
+
 10 September: [p2_context.md](p2_context.md) adds an offline pre-signal descriptive
 report using verified captures, with separate linked TP1/TP2 claims and explicit
 unknown coverage. It holds both writer locks; stop recording/replay writers first.

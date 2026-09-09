@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+Latest 10 September: bounded historical broker retrieval/review implemented and
+real-run verified; see p2_history.md. Three latest signals now have pre-signal
+context; two show initial entry/TP1/TP2 observations and one unresolved entry.
+History/live timestamps and midpoints match in a reference minute but spread does
+not: live bid/ask is 0.05 wider per side. No universal past adjustment, win rate or
+P&L inferred. 210 tests pass. Next is evidence-bounded account/cost scenarios and
+chronological two-allocation historical reconstruction, followed by expanded
+coverage independent of outcomes. Existing owner/ML/P1 constraints remain.
+
 Latest 10 September implementation: first descriptive pre-signal context report
 is built and saved-file verified; 190 P2 tests pass. See p2_context.md. The real
 report retains all 30 signals as missing matching pre-signal prices; linked

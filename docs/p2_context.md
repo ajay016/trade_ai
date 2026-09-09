@@ -1,5 +1,13 @@
 # P2 pre-signal market-context report
 
+10 September update: [p2_history.md](p2_history.md) now provides bounded broker
+history collection/resume and offline context/initial-level review. Three real
+historical signal windows were inspected; 210 P2 tests pass. Historical and live
+spread differ in an exact-time reference comparison, so no executable profitability
+is inferred. History remains distinct from live-capture quotes; same batch receipt
+times are real, not modified for the live replay schema. Stop other P2 writers
+before running history commands; later projection rebuilds may replace its cache.
+
 Implemented 10 September 2026: `p2-pre-signal-context-1.0.0`.
 This is the first descriptive context slice requested by the owner. It adds no
 signal filter, trading decision, ML training, fees, risk setting or order API.

@@ -1,5 +1,47 @@
 # P2 continuation handoff
 
+## Latest P2 historical-price implementation (10 September 2026)
+
+Implemented p2-history-review-1.0.0: bounded demo-only ICMarkets tick history,
+fsynced hashed page checkpoints, resume/offline inspection, actual shared batch
+receipts, raw/source clocks, pre-signal context and grouped initial-level threshold
+observations. Same-millisecond differing quotes stay raw; descriptive context
+uses labelled distinct-quote means and threshold ties remain uncertain. No order
+execution, historical live receipts, automatic loss for missing entry/data, ML or
+cost assumptions invented. Provider amendments/two-leg management remain pending.
+
+Agent ran collect for latest 3 of 30 recognized signals, 300 seconds before /1800
+after publication: run 20260909T184135Z-4853b8cf, 105 pages, 74,383 raw rows,
+74,382 distinct quotes. Pre-signal context available for all 3 (2 UP/1 DOWN).
+Two had an observed entry-range quote followed by TP1 and TP2 before any later
+observed initial SL; one had no observed entry quote in the window and remains
+unresolved. 27 signals not selected in this bounded slice. No win rate or P&L.
+
+Independent archive/live comparison: all 172 overlapping timestamps and midpoints
+match prior clean live run 20260909T173019Z-78f0b0f6, but no exact bid/ask matches.
+Live minus historical: bid -0.05 / ask +0.05 on all 172, i.e. 0.10 wider live spread.
+Time alignment supported; historical bid/ask is not equivalent to this account's
+live feed. Cause/past applicability unverified; no universal adjustment applied.
+Reference raw page/hash/result persisted and incorporated into the review.
+
+210 P2 tests passed in 3.963s (20 new history tests). Tests initially exposed a
+numbered-target tuple conversion bug; real history exposed an overbroad tied-time
+rejection; both corrected and regression tested. Agent reopened/verified raw pages,
+private journal review/reference evidence and aggregate report; independent
+saved recomputation passes. Repeated offline inspect reuses 105 pages, downloads
+zero and writes no duplicate snapshot. Prior context/shadow replay preserved.
+MT5 client closed, status STOPPED; no Telegram connection or new live recording.
+No .env/example changes/dependencies; ICMarkets and commented Exness blocks intact.
+
+Full files/functions, actual metrics, exact already-run/optional commands,
+resume/status/failures and limitations: [p2_history.md](p2_history.md).
+Next: measured historical/live feed differences and explicit cost scenarios,
+chronological updates/two-allocation historical reconstruction, then broader
+non-outcome-selected coverage. P1 remains untouched with next
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no sealed outcomes or training.
+Pre-existing dirty/untracked work preserved; shared docs updated but unstaged.
+Earlier all-context-missing notices describe the older one-minute dataset.
+
 ## Latest P2 context implementation (10 September 2026)
 
 Implemented p2-pre-signal-context-1.0.0: descriptive pre-publication quote direction,
