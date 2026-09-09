@@ -1,5 +1,12 @@
 # P2 local recorder: operator runbook
 
+Latest 9 September addition: [p2_quote_capture.md](p2_quote_capture.md) provides a
+bounded paired Telegram/ICMarkets read-only capture command. Clean real quotes are
+now saved, but cost/scenario settings and new-signal overlap remain pending; no
+provider performance measured. 171 P2 tests passed. Stop paired collection before
+running parser/lifecycle/replay writers; status is safe concurrently. The offline
+replay itself remains offline. See the latest p2_handoff.md for exact evidence.
+
 9 September update: the first offline bid/ask replay slice is implemented; see
 [p2_shadow_replay.md](p2_shadow_replay.md) for current results/commands. It refreshes
 parsing/lifecycle automatically, shares the writer lock, and stores its disposable

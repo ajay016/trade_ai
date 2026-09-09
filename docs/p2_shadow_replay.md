@@ -1,5 +1,12 @@
 # P2 offline bid/ask replay
 
+Latest 9 September addition: [p2_quote_capture.md](p2_quote_capture.md) provides a
+bounded paired Telegram/ICMarkets read-only capture command. Clean real quotes are
+now saved, but cost/scenario settings and new-signal overlap remain pending; no
+provider performance measured. 171 P2 tests passed. Stop paired collection before
+running parser/lifecycle/replay writers; status is safe concurrently. The offline
+replay itself remains offline. See the latest p2_handoff.md for exact evidence.
+
 Implemented 9 September 2026: `p2-bid-ask-receipt-replay-1.0.0`.
 This is the first working price-simulation slice of BUILD_P2_BID_ASK_SHADOW_REPLAY.
 It is not a continuously running shadow service or a completed broker validation gate.

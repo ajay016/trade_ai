@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+Latest status: PAIRED_READ_ONLY_CAPTURE_VERIFIED_COST_SCENARIO_PENDING.
+The paired quote/Telegram slice is implemented and the clean 60-second real run
+exported 173 distinct quotes from 230 snapshots, with 171 P2 tests passing.
+No new live signal revision occurred in that clean minute; no provider P&L.
+Next: COMPLETE_P2_CAPTURE_BOUND_COST_SCENARIO_AND_REPLAY. Cost evidence and explicit
+experimental assumptions remain incomplete; no orders or ML. See
+[p2_quote_capture.md](p2_quote_capture.md) and the latest p2_handoff.md for inspected
+artifacts and commands. Previous status entries below are historical.
+
 Decision date: 6 September 2026. Updated 9 September 2026.
 Status: OFFLINE_BID_ASK_REPLAY_SLICE_VERIFIED_PAIRED_QUOTES_PENDING.
 

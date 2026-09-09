@@ -1,5 +1,64 @@
 # P2 continuation handoff
 
+## Latest P2 paired capture verification (9 September 2026, 23:32 Asia/Dhaka)
+
+Implemented BUILD_P2_PAIRED_READ_ONLY_QUOTE_CAPTURE, version
+p2-quote-capture-1.0.0. A bounded foreground command runs the existing Telegram
+recorder beside a separate read-only ICMarkets demo bid/ask adapter. It records
+actual post-call receipts, original broker times and explicit clock conversion,
+stable demo identity/symbol facts, fsynced hash-chain samples, deduplicated exports,
+health and sibling cleanup. No P1 runtime file was edited for this slice.
+
+Automated verification: **171 P2 tests passed in 3.274s**. Offline capture selftest
+saved four invented snapshots, exported three distinct quotes, removed one
+repeat while preserving first receipt, and rebuilt saved data identically.
+
+Agent actually ran the paired 60-second command after the owner fixed Windows
+Time. Cloudflare probe changed from about +30.23 seconds to about -0.0042 seconds.
+Clean run **20260909T173019Z-78f0b0f6**, 17:30:19-17:31:19 UTC:
+**230 snapshots, 173 distinct quotes, 57 repeats, no issues, quotes_exported=true**.
+Observed spread 0.17-0.19 XAUUSD price units; source-to-receipt age 0.170-0.423s;
+maximum observed event gap 1.271s. These are sampled-feed observations, not full
+tick coverage or measured execution latency. Contract size 100, lots min/step
+0.01, max 100, observed stop/freeze distances zero. Commission remains unmeasured.
+
+Agent reopened capture.jsonl, quotes.jsonl, summary.json and the partial scenario
+template: 232 complete chained records, 173 valid ordered saved quotes, matching
+capture hash, no torn tail. Rebuild matched. The incomplete scenario is correctly
+rejected. Capture hash:
+669006b95b4dc2766da383bd5764a3ec6969ef093fb3f0a467ffe2044f8fc508.
+
+Telegram had one retained backfill revision received in this clean quote window,
+zero LIVE_CAPTURE revisions, and stopped normally with no error/reconnect. Saved
+journal now has 374 historical revisions and 27 suppressed message keys. Their
+saved reason is UNAVAILABLE_OR_DELETED, with unknown source deletion time: do not
+call them verified deletions or infer deletion from ID gaps. Earlier capture had
+400 revisions including one live; these were earlier observations, not today's
+retained inventory. Older-history cursor remains 84490. Agent reran saved replay:
+30 historical signals all excluded from fresh entry; 374 source/events and 30
+signals verified on disk; zero simulations and no measured P&L. No price/scenario
+arguments were supplied to that audit. Clean quotes now exist separately.
+
+Earlier three clock-invalid runs remain preserved with no quote export, including
+20260909T172006Z-1e65b591 (232 samples). No old receipts were repaired. Both current
+collectors are STOPPED; no background monitoring remains active.
+
+Full files/functions, actual commands, expected success/failures and constraints:
+[p2_quote_capture.md](p2_quote_capture.md). No .env edit, new dependencies or keys;
+ICMarkets and commented Exness blocks unchanged. P2 CLI overrides the actual
+terminal path, ICMarketsSC-Demo server and explicit icmarkets-server clock only
+for that invocation, preserving shared P1 settings.
+
+Next P2: COMPLETE_P2_CAPTURE_BOUND_COST_SCENARIO_AND_REPLAY, then collect sufficient
+new signal/quote overlap. Fill cost evidence and explicit experimental assumptions;
+do not invent commission, risk/lot allocation or freshness/latency limits. Current
+slice cannot establish profitability, provide complete tick history, run unattended
+shadow, train ML, deploy or place/manage orders. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no model approved for trading,
+no sealed outcomes opened or P1 research rerun. Pre-existing dirty/untracked work
+preserved. Shared docs updated in place but left unstaged to preserve P1 edits;
+commit only isolated P2 files. No push or PR. Earlier notices below are historical.
+
 ## Latest P2 offline bid/ask replay slice (9 September 2026)
 
 Implemented the first working BUILD_P2_BID_ASK_SHADOW_REPLAY slice, version
