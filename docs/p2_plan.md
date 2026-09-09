@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+Latest 10 September implementation: conditional managed historical replay is
+built; 233 tests pass. Source-time updates, two TP allocations/survivor entry-stop,
+explicit spread/latency/slippage scenarios and optional price-unit fees now work.
+Real three-signal sample: two complete TP1+TP2 paths in both archive/reference
+scenarios, one no-entry; no net/account P&L. Full evidence/limits/commands:
+p2_historical_replay.md. Next is account cost evidence, broader unbiased coverage,
+scenario sensitivity and broker/risk/lot mechanics before execution. No ML/P1 join.
+The older first-level-only/history-pending notices below are superseded.
+
 Latest 10 September: bounded historical broker retrieval/review implemented and
 real-run verified; see p2_history.md. Three latest signals now have pre-signal
 context; two show initial entry/TP1/TP2 observations and one unresolved entry.

@@ -1,5 +1,12 @@
 # P2 offline bid/ask replay
 
+10 September: [p2_historical_replay.md](p2_historical_replay.md) adds a separate
+conditional historical two-allocation replay with retained source-time updates,
+explicit spread/latency/slippage/optional per-unit fees and timestamp alternatives.
+233 tests pass. History inspect preserves it only when its base review is identical.
+No historical receipts are relabelled live; no account P&L/execution is approved.
+Stop other P2 writers before running it. Exact latest results are in p2_handoff.md.
+
 10 September update: [p2_history.md](p2_history.md) now provides bounded broker
 history collection/resume and offline context/initial-level review. Three real
 historical signal windows were inspected; 210 P2 tests pass. Historical and live

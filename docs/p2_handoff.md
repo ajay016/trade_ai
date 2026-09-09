@@ -1,5 +1,42 @@
 # P2 continuation handoff
 
+## Latest P2 managed historical replay (10 September 2026)
+
+Implemented p2-historical-managed-replay-1.0.0: retained source-time update replay,
+two equal TP1/TP2 allocations, delayed survivor stop to entry, explicit close/
+cancel/SL changes, claims distinct from fills, archive vs reference-spread scenario,
+optional per-unit costs and bounded same-timestamp alternative paths. Decimal
+formatting cannot create false economic alternatives. Raw timestamps/receipts
+remain unchanged; this is conditional reconstruction, not original execution.
+
+Agent ran 233 P2 tests successfully in 4.231s (23 new tests). Real offline run on
+20260909T184135Z-4853b8cf used explicit 1-second delay, zero extra slippage and unknown
+fees. Archive and 0.05-per-side reference-widening scenarios each reconstruct two
+entered signals reaching TP1 and TP2 with conditional survivor stop changes. The
+third remains no-entry/not-evaluated. Gross equal-weight sum 9.0 price units in
+each scenario across two completed signals, not dollars/account return. Net
+price result, USD P&L and win rate stay null. Reference extrapolation is not proven
+historical account spread; broker acceptance/margin/risk/lot/financing remain unmodeled.
+
+Actual saved journal/scenario/report inspection confirmed source/aggregate match,
+3 records per scenario, four stop changes across scenarios and all unknown net
+values preserved. Saved independent recomputation passes; final repeat wrote no
+new snapshot. Existing history/context/receipt-replay projections preserved.
+Early same-timestamp uncertainty was investigated: bounded path support added,
+then actual case resolved as decimal formatting, with regression tests. Genuine
+ambiguities retain ranges/unknowns. No loss assigned for missing data/entry.
+No Telegram/MT5 connection, downloads, P1 runs, sealed outcomes, ML or orders.
+No .env/example/dependency changes; both broker blocks preserved.
+
+Full functions, actual results, exact commands already run, cost units, lock
+conflicts and limitations: [p2_historical_replay.md](p2_historical_replay.md).
+Next: account-specific cost evidence and broader non-outcome-selected sample;
+latency/slippage/cost sensitivity, then broker mechanics/combined risk/lot rules.
+Do not infer profitability or promote to execution from these two cases. P1 next
+stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; existing dirty/untracked
+work preserved and shared docs updated without staging pre-existing P1 changes.
+Earlier managed-history-pending notices below are historical.
+
 ## Latest P2 historical-price implementation (10 September 2026)
 
 Implemented p2-history-review-1.0.0: bounded demo-only ICMarkets tick history,

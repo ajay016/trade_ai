@@ -196,6 +196,8 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
         old = journal.lifecycle or {}
         extras = {k: old[k] for k in ("shadow_replay", "market_context") if k in old} if all(
             old.get(k) == v for k,v in lifecycle.items()) else {}
+        if old.get("history_review") == result and "historical_replay" in old:
+            extras["historical_replay"] = old["historical_replay"]
         written = journal.save_lifecycle(lifecycle | extras | {"history_review": result})
         saved = Journal(path, {}, maintenance=True)
         verify_saved_lifecycle(saved)

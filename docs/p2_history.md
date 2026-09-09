@@ -1,5 +1,12 @@
 # P2 bounded historical broker-price review
 
+10 September: [p2_historical_replay.md](p2_historical_replay.md) adds a separate
+conditional historical two-allocation replay with retained source-time updates,
+explicit spread/latency/slippage/optional per-unit fees and timestamp alternatives.
+233 tests pass. History inspect preserves it only when its base review is identical.
+No historical receipts are relabelled live; no account P&L/execution is approved.
+Stop other P2 writers before running it. Exact latest results are in p2_handoff.md.
+
 Implemented 10 September 2026: p2-history-review-1.0.0. This adds a separate
 read-only ICMarkets history adapter and a resumable local command. It reads no
 account deals or orders and has no order/execution/ML capability.
