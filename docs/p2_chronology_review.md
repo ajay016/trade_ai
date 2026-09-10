@@ -1,5 +1,11 @@
 # P2 chronology, interpretation and next implementation
 
+Latest implementation update, 10 September: the automatic signal-path report is
+now built and verified (267 tests); see [p2_signal_report.md](p2_signal_report.md).
+Next implementation is account-cost evidence, then broker/risk constraints and
+prospective shadow. Older next-report statements below record the earlier plan.
+The separate future research/training boundaries remain unchanged.
+
 Owner clarification and saved-data visual review, 10 September 2026.
 
 ## What is concluded

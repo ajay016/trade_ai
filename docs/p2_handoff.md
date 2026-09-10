@@ -1,5 +1,30 @@
 # P2 continuation handoff
 
+## Latest P2 automatic signal-path report (10 September 2026)
+
+Implemented BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT: local HTML, JSON event ledger
+and per-signal PNGs from independently reconstructed saved scenarios. Exact source/
+receipt/simulation times, allocation exits, active SL and later uncredited target
+touches remain distinct. Fixed managed reports invalidate before source/lifecycle
+mutations and on stale/incomplete cache reconciliation. No recursive deletions.
+
+Agent installed optional reports extra in the existing venv; 267 P2 tests passed
+in 9.030s (16 new tests). Actual build and check on extended run
+20260910T103112Z-598a3155, scenario 4, both passed saved_report_verified=true.
+Five cases independently reproduced entry -> TP1 -> SL change -> TP2, each 4.30
+gross price units and unknown net. Reopened five HTML sections/PNG links and
+actual-receipt fields; all PNG files verified, BUY/SELL charts visually inspected.
+This is the same historical evidence, not a new sample or actual execution.
+
+Full files/functions, already-run commands, privacy limits and failure handling:
+[p2_signal_report.md](p2_signal_report.md). No .env/example changes; both broker
+blocks preserved. No Telegram/MT5 connection, collection, ML, orders or P1 rerun.
+Managed reports are command-driven; no inactive-process expiry or recall of copies.
+Older manual visual_review artifacts retain their manual-cleanup requirement.
+Next: BUILD_P2_ACCOUNT_COST_EVIDENCE, then broker/risk/lot binding and prospective
+shadow. P1 next LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL unchanged; existing
+P1 dirty/untracked work preserved. Six-month proposal remains separate future work.
+
 ## Separate six-month research proposal (10 September 2026)
 
 At the owner's request, saved the long-term objective in

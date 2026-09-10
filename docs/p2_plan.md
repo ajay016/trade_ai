@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+Latest P2, 10 September: automatic signal-path report implemented; 267 tests pass.
+Real build/check independently reproduced the same five completed TP1/TP2 paths,
+with timestamp ledger, charts and source-bound report invalidation. No new price
+sample, actual execution or profitability finding. Full evidence/commands:
+p2_signal_report.md. Next BUILD_P2_ACCOUNT_COST_EVIDENCE, then broker/risk/lot
+binding and prospective shadow. The six-month research plan remains separate;
+no Telegram-derived training/P1 join. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No .env changes or P1 reruns.
+
 Owner's separate long-term proposal is now documented in
 [p1_p2_six_month_research_plan.md](p1_p2_six_month_research_plan.md): at least six
 months of chronological evidence toward an independent gold model, with explicit

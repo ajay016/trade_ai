@@ -1,5 +1,11 @@
 # Six-month research plan: P2 findings and an independent P1 gold model
 
+Latest implementation update, 10 September: the automatic signal-path report is
+now built and verified (267 tests); see [p2_signal_report.md](p2_signal_report.md).
+Next implementation is account-cost evidence, then broker/risk constraints and
+prospective shadow. Older next-report statements below record the earlier plan.
+The separate future research/training boundaries remain unchanged.
+
 Recorded at the owner's request, 10 September 2026.
 Status: proposed future research; collection schedule and training not started.
 Controlling specification: [trading_system_blueprint.tex](trading_system_blueprint.tex).

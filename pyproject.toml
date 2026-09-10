@@ -16,6 +16,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+reports = [
+  "matplotlib>=3.10,<4",
+]
 p2 = [
   "Telethon==1.44.0",
 ]
