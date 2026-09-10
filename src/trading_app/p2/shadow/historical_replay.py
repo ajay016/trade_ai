@@ -9,7 +9,7 @@ from itertools import groupby, permutations
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.lifecycle import operations
 
-VERSION = "p2-historical-managed-replay-1.0.0"
+VERSION = "p2-historical-managed-replay-1.0.1"
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,9 @@ def reconstruct(row, events, journal, quotes, scenario):
     acceptance, margin or completeness guarantee is implied by price-unit output.
     """
     parsed, obs = row["signal_parse"], row["observation"]
+    # Observations across explored candidate paths explain missed entries without
+    # altering policy or treating a rejected candidate as an executed trade.
+    entry_diagnostics = {"entry_zone_quote_observed":False,"slippage_rejected_candidate":False}
     targets = dict(parsed["targets"])
     state = {"status": "WAITING", "entry": None, "entry_at": None,
              "stop": parsed["stop_loss"], "legs": [], "pending": [], "audit": [],
@@ -141,8 +144,10 @@ def reconstruct(row, events, journal, quotes, scenario):
         entry = ask if long else bid
         if not number(parsed["entry_low"]) <= entry <= number(parsed["entry_high"]):
             return
+        entry_diagnostics["entry_zone_quote_observed"] = True
         fill = entry+direction*slip
         if not number(parsed["entry_low"]) <= fill <= number(parsed["entry_high"]):
+            entry_diagnostics["slippage_rejected_candidate"] = True
             log(s,at,"SLIPPAGE_OUTSIDE_ENTRY_ZONE")
             return
         if direction*(exit_price-Decimal(s["stop"])) <= 0 or any(direction*(Decimal(targets[i])-fill) <= 0 for i in (1,2)):
@@ -214,6 +219,9 @@ def reconstruct(row, events, journal, quotes, scenario):
         state["equal_weight_gross_price_units"] = str(sum(Decimal(l["gross_price_units"])*Decimal("0.5") for l in state["legs"])) if closed else None
         state["equal_weight_net_price_units"] = str(sum(Decimal(l["net_price_units"])*Decimal("0.5") for l in state["legs"])) if closed and scenario.round_trip_cost_price_units is not None else None
     metadata = {"scenario":asdict(scenario), "initial_snapshot_edited":bool(obs["edited_at"]),
+                "entry_diagnostics":entry_diagnostics,
+                "entry_policy":"QUOTE_AND_SLIPPED_FILL_WITHIN_PROVIDER_ZONE",
+                "provider_entry_width":str(number(parsed["entry_high"])-number(parsed["entry_low"])),
                 "source_revision":row["revision"], "timing_basis":"RETAINED_SOURCE_TIME_COUNTERFACTUAL_NOT_ORIGINAL_RECEIPTS",
                 "broker_acceptance_modeled":False, "account_risk_modeled":False, "net_pnl_usd":None}
     if len(states)==1:

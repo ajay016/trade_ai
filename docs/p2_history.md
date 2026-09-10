@@ -1,5 +1,12 @@
 # P2 bounded historical broker-price review
 
+Latest 10 September continuation: bounded chronological batches and scenario
+comparison are implemented; see [p2_sensitivity.md](p2_sensitivity.md) for 241-test
+evidence and the completed new five-signal run. `latest` now points to that batch;
+use explicit run IDs for older results. Single-price/slippage restrictions and
+claims outside the 30-minute window are now documented. Earlier results below
+remain historical snapshots, not current profitability evidence.
+
 10 September: [p2_historical_replay.md](p2_historical_replay.md) adds a separate
 conditional historical two-allocation replay with retained source-time updates,
 explicit spread/latency/slippage/optional per-unit fees and timestamp alternatives.

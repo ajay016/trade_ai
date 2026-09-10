@@ -1,5 +1,15 @@
 # P2: Telegram signal collection and evaluation
 
+Latest P2, 10 September: chronological batch offsets and bounded cost-scenario
+comparison implemented; 241 tests pass. Five more signals downloaded and eight
+archive scenarios inspected: four paths still open after 30 minutes, one no-entry
+at zero extra slippage. Linked target claims on four occur 38-244 minutes after
+publication; outside our window, not price-verified. Single-price entries explain
+why the unchanged strict fill-zone policy rejects positive slippage. No loss or
+profitability conclusion. Next: longer bounded coverage, explicit entry semantics,
+measured account costs and broker/risk rules. Full evidence: p2_sensitivity.md.
+No P1 runs/ML/orders; P1 next LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 Latest 10 September implementation: conditional managed historical replay is
 built; 233 tests pass. Source-time updates, two TP allocations/survivor entry-stop,
 explicit spread/latency/slippage scenarios and optional price-unit fees now work.

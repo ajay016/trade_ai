@@ -1,5 +1,12 @@
 # P2 managed historical replay
 
+Latest 10 September continuation: bounded chronological batches and scenario
+comparison are implemented; see [p2_sensitivity.md](p2_sensitivity.md) for 241-test
+evidence and the completed new five-signal run. `latest` now points to that batch;
+use explicit run IDs for older results. Single-price/slippage restrictions and
+claims outside the 30-minute window are now documented. Earlier results below
+remain historical snapshots, not current profitability evidence.
+
 Implemented 10 September 2026: `p2-historical-managed-replay-1.0.0`.
 This is a conditional source-time reconstruction of two equal allocations, not
 original live decisions, executable account performance or an approved strategy.

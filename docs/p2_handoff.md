@@ -1,5 +1,38 @@
 # P2 continuation handoff
 
+## Latest P2 batch and sensitivity implementation (10 September 2026)
+
+Implemented bounded chronological batch offsets and an offline delay/slippage/fee
+comparison (max 24 scenarios). Saved offsets survive resume; old manifests default
+to zero. Scenarios share verified quotes, retain unknowns and never select a winner.
+Entry diagnostics explain exact-price/slippage rejection without changing policy.
+
+Agent ran 241 P2 tests successfully in 7.687s (eight new tests). Actually ran 16
+scenarios on the prior three signals, then downloaded the next five (skip=3): run
+20260910T090820Z-4beb0519, 175 pages, 77,146 raw rows / 77,143 distinct quotes.
+MT5 initially failed twice; owner opened it, resume succeeded, client now closed.
+New eight archive scenarios: zero-slippage variants have four open/unresolved paths
+and one no-entry after 30 minutes; positive slippage rejects four candidate entries.
+All eight examined signals specify a single price, so the existing requirement that
+the slipped fill remain inside the zero-width entry zone blocks adverse slippage.
+This is a policy limitation, not evidence of provider loss. It is now explicit.
+Four new signals have linked TP1/TP2 claims posted about 38, 43, 155 and 244 minutes
+after publication, all beyond the captured window. Claims remain unverified.
+
+Actual saved journal/report inspection confirmed matching aggregates/source,
+non-overlapping batches and five records per each of eight scenarios. All new net
+values remain null, no complete exits. Earlier three-signal zero-slippage paths
+remain two TP1/TP2 completions + one no-entry at both 1/5-second delays; hypothetical
+0.10 fee yields 8.80 price-unit sum, not actual account P&L. No profitability or
+failure conclusion; missing coverage stays unresolved. No orders/ML/P1 runs.
+
+Full changed functions, actual findings, commands already run, failures and limits:
+[p2_sensitivity.md](p2_sensitivity.md). No .env/example/dependency changes; both
+broker blocks preserved. Next: longer bounded price coverage beyond later claims,
+explicit single-price entry semantics, account cost evidence, then broker/risk/lot
+mechanics. P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Existing
+P1 dirty/untracked work preserved. Earlier notices below are historical.
+
 ## Latest P2 managed historical replay (10 September 2026)
 
 Implemented p2-historical-managed-replay-1.0.0: retained source-time update replay,

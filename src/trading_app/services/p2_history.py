@@ -22,14 +22,16 @@ from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utc
 from trading_app.services.p2_capture import selected_run
 
 
-def choose(journal, lifecycle, count):
+def choose(journal, lifecycle, count, skip_signals=0):
+    if type(skip_signals) is not int or not 0 <= skip_signals <= 10000:
+        raise ValueError("P2_HISTORY_OFFSET_INVALID")
     roots = {}
     for event in lifecycle["events"]:
         if event["action"] == "NEW_SIGNAL" and event["status"] == "APPLIED":
             roots.setdefault(event["signal_key"], journal.rows[event["source_revision"]])
     # Selection uses recency only, never target claims, outcome or price movement.
     rows = sorted(roots.values(), key=lambda r: (timestamp(r["observation"]["published_at"]), r["key"]), reverse=True)
-    return rows[:count], len(rows)
+    return rows[skip_signals:skip_signals+count], len(rows)
 
 
 def directory_for(root, run_id):
@@ -54,9 +56,11 @@ def review_records(directory, selected, before_seconds, after_seconds):
 
 def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds=1800,
         run_id=None, terminal_path=None, expected_server=None, source_clock="utc", reference_capture_run=None,
-        source_factory=HistoricalSource):
+        source_factory=HistoricalSource, skip_signals=0):
     if not (root/"pyproject.toml").is_file():
         raise ValueError("P2_RUN_FROM_REPOSITORY_ROOT")
+    if type(skip_signals) is not int or not 0 <= skip_signals <= 10000:
+        raise ValueError("P2_HISTORY_OFFSET_INVALID")
     if (type(signals) is not int or not 1 <= signals <= 5 or type(before_seconds) is not int or
             type(after_seconds) is not int or not 1 <= before_seconds <= 1800 or
             not 1 <= after_seconds <= 7200 or before_seconds+after_seconds > 7200):
@@ -81,6 +85,8 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
             if manifest["source_fingerprint"] != journal.source_fingerprint() or manifest["provider"] != provider:
                 raise ValueError("P2_HISTORY_SOURCE_CHANGED")
             signals, before_seconds, after_seconds = (manifest[k] for k in ("signals", "before_seconds", "after_seconds"))
+            # Older manifests start at zero; resume uses the saved selection.
+            skip_signals = manifest.get("skip_signals", 0)
             source_clock = manifest["source_clock"]
             if (type(signals) is not int or not 1 <= signals <= 5 or type(before_seconds) is not int or
                     type(after_seconds) is not int or not 1 <= before_seconds <= 1800 or
@@ -94,10 +100,10 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
             directory.mkdir(parents=True, exist_ok=False)
             manifest = {"version": VERSION, "provider": provider, "source_fingerprint": journal.source_fingerprint(),
                         "signals": signals, "before_seconds": before_seconds, "after_seconds": after_seconds,
-                        "source_clock": source_clock, "created_at": utcnow().isoformat()}
+                        "source_clock": source_clock, "skip_signals": skip_signals, "created_at": utcnow().isoformat()}
             atomic_json(directory/"manifest.json", {"manifest": manifest, "digest": fingerprint(manifest)})
             atomic_json(directory.parent/"latest.json", {"run_id": directory.name})
-        selected, universe = choose(journal, lifecycle, signals)
+        selected, universe = choose(journal, lifecycle, signals, skip_signals)
         if not selected:
             raise ValueError("P2_HISTORY_NO_PARSED_SIGNALS")
         source = None
@@ -201,7 +207,7 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
         written = journal.save_lifecycle(lifecycle | extras | {"history_review": result})
         saved = Journal(path, {}, maintenance=True)
         verify_saved_lifecycle(saved)
-        saved_selected, _ = choose(saved, lifecycle, signals)
+        saved_selected, _ = choose(saved, lifecycle, signals, skip_signals)
         if saved.lifecycle["history_review"] != result or \
                 review_records(directory, saved_selected, before_seconds, after_seconds) != records:
             raise ValueError("P2_HISTORY_SAVED_VERIFICATION_FAILED")
@@ -210,6 +216,7 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                   "quote_provenance": "HISTORICAL_BACKFILL", "source_clock": source_clock,
                   "receipt_basis": "ACTUAL_BATCH_RETRIEVAL_NOT_ORIGINAL_TICK_RECEIPT",
                   "signals_reviewed": len(values), "signals_not_selected": universe-len(values),
+                  "skip_signals": skip_signals,
                   "selection": "LATEST_PUBLICATION_NOT_OUTCOME_SELECTED", "before_seconds": before_seconds,
                   "after_seconds": after_seconds, "pages_downloaded": downloaded, "pages_reused": reused,
                   "raw_rows": total, "distinct_quotes": sum(r["coverage"]["quotes"] for r in values),
@@ -240,6 +247,7 @@ def main(argv=None):
     parser.add_argument("--provider", required=True, choices=sorted(PROFILES))
     parser.add_argument("--run-id", help="Resume or inspect an existing run; supports latest")
     parser.add_argument("--signals", type=int, default=3)
+    parser.add_argument("--skip-signals", type=int, default=0, help="Skip newest recognized signals before selecting this bounded batch")
     parser.add_argument("--before-seconds", type=int, default=300)
     parser.add_argument("--after-seconds", type=int, default=1800)
     parser.add_argument("--terminal-path")

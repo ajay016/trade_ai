@@ -38,13 +38,17 @@ def scenarios(mode, reference, latency, slippage, cost):
     return result
 
 
-def calculate(journal, lifecycle, directory, manifest, policy):
-    rows,_ = choose(journal,lifecycle,manifest["signals"])
+def calculate(journal, lifecycle, directory, manifest, policy, window_cache=None):
+    rows,_ = choose(journal,lifecycle,manifest["signals"],manifest.get("skip_signals",0))
+    cache = {} if window_cache is None else window_cache
     records = {}
     for index,row in enumerate(rows):
         cutoff = timestamp(row["observation"]["published_at"])
-        quotes,coverage = load_window(directory,index,cutoff-timedelta(seconds=manifest["before_seconds"]),
-                                     cutoff+timedelta(seconds=manifest["after_seconds"]))
+        # Reuse identical quotes within a pass; saved verification rereads disk.
+        if index not in cache:
+            cache[index] = load_window(directory,index,cutoff-timedelta(seconds=manifest["before_seconds"]),
+                                       cutoff+timedelta(seconds=manifest["after_seconds"]))
+        quotes,coverage = cache[index]
         if any(k in coverage["issues"] for k in ("REGRESSING_TIME","INVALID_QUOTE")):
             outcome = {"status":"UNCERTAIN","reason":"SOURCE_QUOTE_QUALITY","legs":[],"audit":[],
                        "equal_weight_gross_price_units":None,"equal_weight_net_price_units":None}
@@ -67,6 +71,8 @@ def summary(result):
         reports.append({"scenario":item["scenario"], "signals":len(records),
                         "states":dict(Counter(r["status"] for r in records)),
                         "reasons":dict(Counter(r["reason"] for r in records)),
+                        "entry_diagnostics":{key:sum(bool(r.get("entry_diagnostics",{}).get(key)) for r in records)
+                            for key in ("entry_zone_quote_observed","slippage_rejected_candidate")},
                         "allocation_exits":dict(Counter(l["reason"] for r in records for l in r["legs"] if "exit" in l)),
                         "audit_reasons":dict(Counter(a["reason"] for r in records for a in r["audit"])),
                         "completed_conditional_paths":len(closed),
@@ -81,9 +87,14 @@ def summary(result):
             "interpretation":"CONDITIONAL_SOURCE_TIME_PATHS_NOT_EXECUTABLE_PROVIDER_PERFORMANCE"}
 
 
-def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price_units, round_trip_cost_price_units=None):
+def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price_units, round_trip_cost_price_units=None, *, grid=None):
     # Validate explicit numeric choices before any maintenance or file mutation.
     Scenario("ARCHIVE_DIAGNOSTIC","0",latency_seconds,slippage_price_units,round_trip_cost_price_units)
+    choices = [(latency_seconds,slippage_price_units,round_trip_cost_price_units)] if grid is None else grid
+    if not choices or len(choices)*(2 if spread_scenario=="both" else 1)>24:
+        raise ValueError("P2_SENSITIVITY_GRID_LIMIT")
+    for latency,slippage,cost in choices:
+        Scenario("ARCHIVE_DIAGNOSTIC","0",latency,slippage,cost)
     inspection = inspect_history(root,provider,command="inspect",run_id=run_id)
     with WriterLock(local_path(root,".secrets/p2/quotes.lock")), WriterLock(local_path(root,".secrets/p2/process.lock")):
         directory = directory_for(root,inspection["run_id"])
@@ -97,20 +108,31 @@ def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price
             raise ValueError("P2_HISTORY_SOURCE_CHANGED")
         lifecycle = build_lifecycle(journal,provider)
         reference = inspection["reference_validation"]
-        policies = scenarios(spread_scenario,reference,latency_seconds,slippage_price_units,round_trip_cost_price_units)
+        policies = [p for latency,slippage,cost in choices
+                    for p in scenarios(spread_scenario,reference,latency,slippage,cost)]
+        cache = {}
         result = {"version":VERSION,"run_id":directory.name,"source_fingerprint":journal.source_fingerprint(),
                   "manifest_digest":manifest_wrapper["digest"],"reference_validation":reference,
-                  "scenarios":[calculate(journal,lifecycle,directory,manifest,p) for p in policies],
+                  "scenarios":[calculate(journal,lifecycle,directory,manifest,p,cache) for p in policies],
                   "execution_eligible":False}
+        if grid is not None:
+            _,universe = choose(journal,lifecycle,manifest["signals"],manifest.get("skip_signals",0))
+            result["sensitivity"] = {"version":"p2-sensitivity-1.0.0", "signals_available":universe,
+                "skip_signals":manifest.get("skip_signals",0), "signals_requested":manifest["signals"],
+                "selection":"PUBLICATION_RECENCY_SAME_SIGNALS_ALL_SCENARIOS",
+                "assumptions_are_measured":False, "best_scenario_selected":False}
         old = journal.lifecycle or {}
         extras = {k:old[k] for k in ("shadow_replay","market_context","history_review") if k in old}
         written = journal.save_lifecycle(lifecycle | extras | {"historical_replay":result})
         saved = Journal(path,{},maintenance=True)
         verify_saved_lifecycle(saved)
-        if saved.lifecycle["historical_replay"]!=result or [calculate(saved,lifecycle,directory,manifest,p) for p in policies]!=result["scenarios"]:
+        verification_cache = {}
+        if saved.lifecycle["historical_replay"]!=result or [calculate(saved,lifecycle,directory,manifest,p,verification_cache) for p in policies]!=result["scenarios"]:
             raise ValueError("P2_HISTORICAL_SAVED_VERIFICATION_FAILED")
         report = summary(result) | {"snapshot_written":written,"saved_replay_verified":True,"generated_at":utcnow().isoformat()}
-        output = local_path(root,"data/p2/reports/historical_replay_summary.json")
+        if grid is not None:
+            report.update(status="P2_SENSITIVITY_OK", sensitivity=result["sensitivity"])
+        output = local_path(root,"data/p2/reports/"+("sensitivity_summary.json" if grid is not None else "historical_replay_summary.json"))
         atomic_json(output,report)
         if json.loads(output.read_text())!=report:
             raise ValueError("P2_HISTORICAL_SAVED_VERIFICATION_FAILED")
