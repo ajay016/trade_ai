@@ -1,5 +1,15 @@
 # P2: Telegram signal collection and evaluation
 
+Latest P2 clarification, 10 September: verified and plotted five saved signal
+paths; all show entry -> TP1 -> moved SL -> TP2. Positive gross sample results do
+not establish account profitability; full initial-SL payoff asymmetry is recorded
+in p2_chronology_review.md. User prioritizes timestamped path/SL/TP visual analysis;
+TP3/4 later. Next: BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT with privacy invalidation,
+then actual cost evidence and prospective shadow. No Telegram-derived AI/ML/P1
+training join; premium onboarding reuses code but requires its own profile/evidence.
+No new runtime code or suite run; previous 251 tests remain. P1 next unchanged:
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 Latest P2, 10 September: same five-signal history extended to five hours in a
 new bounded/resumable run; strict-zone vs touch-market entry policies now explicit.
 251 tests pass. Real 1525-page/535466-quote dataset independently verified, with

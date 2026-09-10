@@ -1,5 +1,29 @@
 # P2 continuation handoff
 
+## Latest P2 owner questions and visual chronology review (10 September 2026)
+
+Created and visually inspected a private five-case price chart and timestamp
+ledger from the saved extended run. Reopened all 535466 quotes, verified source/
+manifest/coverage/aggregate bindings and entry -> TP1 -> SL-to-entry -> TP2 for
+all five. Historical reconstruction, not original live capture or executed trades.
+No new production runtime code, collection or suite run; prior 251 tests remain.
+
+Clarified that unproven profitability does not mean demonstrated unprofitability.
+The five paths each earn 4.30 gross price units under the declared scenario. A
+hypothetical full initial-SL exit before TP1 would lose 23.20-27.20, exceeding the
+five gross wins combined; no such loss occurred here. Keep TP1/TP2 scope; TP3/4
+later. Future premium onboarding reuses infrastructure but needs separate provider
+identity/profile/evidence. Current parser registry has only fxtradingvision.
+
+Full answers, exact timestamps, source links for Telegram AI/ML restrictions,
+private artifact/retention notes and commands: p2_chronology_review.md. No Telegram
+training/P1 join or orders approved. Month-long observation starts with shadow;
+calendar duration alone is not a trading approval. Next P2 implementation:
+BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT, including source-bound event ledger/charts,
+SL/TP ordering, unknown/measured cost fields and report privacy invalidation;
+then cost evidence and prospective shadow. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Existing P1 work preserved.
+
 ## Latest P2 extended history and entry-policy comparison (10 September 2026)
 
 Implemented longer bounded history in a new child run, preserving the original
