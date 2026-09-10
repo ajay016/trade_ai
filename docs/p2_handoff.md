@@ -1,5 +1,25 @@
 # P2 continuation handoff
 
+## Latest P2 published tariffs and broker feasibility (11 September 2026)
+
+Implemented BUILD_P2_BROKER_LOT_RISK_FEASIBILITY: explicit two-allocation
+hypothetical geometry, lot/tick/min-distance checks, read-only MT5 profit/margin
+calculations and conditional published Standard/Raw tariff comparison. No orders.
+Owner thinks account may be Raw Spread but is unsure; .env says STANDARD, so
+confirmed_pricing_type remains null. No more deal-history search for missed signals.
+Agent ran a real hypothetical BUY calculation and saved-file check successfully;
+293 P2 tests passed in 10.290s (11 new tests). Two 0.01-lot allocations, entry 3000,
+SL 2990, TP1 3005, TP2 3010: $20 gross SL exposure, $15 gross TP proceeds and $6
+standalone margin estimate. Raw published/prorated commission $0.14 total before
+broker rounding/other costs. HEDGING mode observed; pricing tier still unconfirmed.
+No declared risk budget; no execution approval, signal replay change or new sample.
+Full functions, commands actually run, saved findings and limits:
+[p2_broker_feasibility.md](p2_broker_feasibility.md). .env unchanged; example only
+adds clarifying comments and preserves both broker blocks. No ML/P1 reruns/orders.
+Next P2 BIND_P2_BROKER_FEASIBILITY_TO_REPLAY_AND_SHADOW, including source/privacy
+binding and remaining exposure/margin/risk inputs. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Existing dirty work preserved.
+
 ## Latest P2 account cost evidence (10 September 2026)
 
 Implemented BUILD_P2_ACCOUNT_COST_EVIDENCE: bounded read-only ICMarkets demo
