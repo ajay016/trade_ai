@@ -1,5 +1,23 @@
 # P2: Telegram signal collection and evaluation
 
+## Latest P2 account cost evidence (10 September 2026)
+
+Implemented BUILD_P2_ACCOUNT_COST_EVIDENCE: bounded read-only ICMarkets demo
+history, sanitized commission/fee/swap observations, entry-type summaries and
+atomic verified snapshot. 282 P2 tests passed in 11.919s (15 new tests).
+Agent ran seven-day and then 31-day real queries with the existing explicit P2
+terminal/server overrides. Both succeeded with zero deals. Latest requested
+window: 10 August 2026 17:55:10 UTC to 10 September 2026 17:55:10 UTC;
+31 successful empty pages. This is an account-history query, not new signal/price
+coverage. Reopened JSON, verified checksums/summary/specification and no identifiers.
+Current contract size 100; min/step 0.01; maximum 100; zero reported stop/freeze
+levels. These do not establish actual order acceptance or an approved lot size.
+Actual fees remain unknown, not zero; five prior TP1/TP2 paths are unchanged.
+No orders, ML, P1 runs or .env/example changes. Existing dirty work preserved.
+Details, functions, commands actually run, failures and limits: [p2_account_costs.md](p2_account_costs.md).
+Next P2: BUILD_P2_BROKER_LOT_RISK_FEASIBILITY, then prospective paired shadow.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 Latest P2, 10 September: automatic signal-path report implemented; 267 tests pass.
 Real build/check independently reproduced the same five completed TP1/TP2 paths,
 with timestamp ledger, charts and source-bound report invalidation. No new price
