@@ -1,5 +1,13 @@
 # P2: Telegram signal collection and evaluation
 
+Owner's separate long-term proposal is now documented in
+[p1_p2_six_month_research_plan.md](p1_p2_six_month_research_plan.md): at least six
+months of chronological evidence toward an independent gold model, with explicit
+data provenance, permitted-use boundaries and later evaluation. This is a proposed
+program, not a collection/training launch. Immediate P2 next stays
+BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT; P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No new code/tests/data this turn.
+
 Latest P2 clarification, 10 September: verified and plotted five saved signal
 paths; all show entry -> TP1 -> moved SL -> TP2. Positive gross sample results do
 not establish account profitability; full initial-SL payoff asymmetry is recorded

@@ -1,5 +1,21 @@
 # P2 continuation handoff
 
+## Separate six-month research proposal (10 September 2026)
+
+At the owner's request, saved the long-term objective in
+[p1_p2_six_month_research_plan.md](p1_p2_six_month_research_plan.md): collect at least
+six months of market/signal evidence, investigate causal setups, and work toward
+an independent P1-based gold model informed by permitted P2 research. The plan
+includes unsuccessful/no-signal examples, chronology, costs, provenance/retention,
+untouched later evaluation and shadow/demo gates. It starts no collection schedule,
+training/join, deployment or orders and does not change P1's saved next step.
+
+Immediate P2 implementation remains BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT:
+repeatable timestamp ledger and bid/ask chart showing TP1/TP2/SL order, source
+binding and privacy invalidation. Then account-cost evidence and prospective
+shadow collection. Documentation only this turn; no new code, tests or data runs.
+Prior 251-test result remains the latest full-suite result.
+
 ## Latest P2 owner questions and visual chronology review (10 September 2026)
 
 Created and visually inspected a private five-case price chart and timestamp
