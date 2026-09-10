@@ -9,7 +9,7 @@ from itertools import groupby, permutations
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.lifecycle import operations
 
-VERSION = "p2-historical-managed-replay-1.0.1"
+VERSION = "p2-historical-managed-replay-1.1.0"
 
 
 @dataclass(frozen=True)
@@ -19,8 +19,11 @@ class Scenario:
     latency_seconds: str
     slippage_price_units: str
     round_trip_cost_price_units: str | None = None
+    entry_policy: str = "strict-zone"
 
     def __post_init__(self):
+        if self.entry_policy not in {"strict-zone","touch-market"}:
+            raise ValueError("P2_HISTORICAL_ENTRY_POLICY_INVALID")
         if self.name not in {"ARCHIVE_DIAGNOSTIC", "REFERENCE_SPREAD_EXTRAPOLATION", "SYNTHETIC"}:
             raise ValueError("P2_HISTORICAL_SCENARIO_INVALID")
         for field in ("widen_per_side", "latency_seconds", "slippage_price_units"):
@@ -146,7 +149,9 @@ def reconstruct(row, events, journal, quotes, scenario):
             return
         entry_diagnostics["entry_zone_quote_observed"] = True
         fill = entry+direction*slip
-        if not number(parsed["entry_low"]) <= fill <= number(parsed["entry_high"]):
+        # A touch-market experiment treats the zone as the trigger, not a limit
+        # on the slipped market fill. Both modes still require an observed touch.
+        if scenario.entry_policy == "strict-zone" and not number(parsed["entry_low"]) <= fill <= number(parsed["entry_high"]):
             entry_diagnostics["slippage_rejected_candidate"] = True
             log(s,at,"SLIPPAGE_OUTSIDE_ENTRY_ZONE")
             return
@@ -220,7 +225,8 @@ def reconstruct(row, events, journal, quotes, scenario):
         state["equal_weight_net_price_units"] = str(sum(Decimal(l["net_price_units"])*Decimal("0.5") for l in state["legs"])) if closed and scenario.round_trip_cost_price_units is not None else None
     metadata = {"scenario":asdict(scenario), "initial_snapshot_edited":bool(obs["edited_at"]),
                 "entry_diagnostics":entry_diagnostics,
-                "entry_policy":"QUOTE_AND_SLIPPED_FILL_WITHIN_PROVIDER_ZONE",
+                "entry_policy":("QUOTE_AND_SLIPPED_FILL_WITHIN_PROVIDER_ZONE" if scenario.entry_policy=="strict-zone"
+                                else "OBSERVED_ZONE_TOUCH_THEN_DECLARED_SLIPPED_MARKET_FILL"),
                 "provider_entry_width":str(number(parsed["entry_high"])-number(parsed["entry_low"])),
                 "source_revision":row["revision"], "timing_basis":"RETAINED_SOURCE_TIME_COUNTERFACTUAL_NOT_ORIGINAL_RECEIPTS",
                 "broker_acceptance_modeled":False, "account_risk_modeled":False, "net_pnl_usd":None}

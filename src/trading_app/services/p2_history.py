@@ -11,7 +11,7 @@ import uuid
 
 from trading_app.config import load_settings
 from trading_app.p2.config import load_retention_days, local_path
-from trading_app.p2.shadow.history import (VERSION, MAX_RUN_ROWS, HistoricalSource, load_window,
+from trading_app.p2.shadow.history import (VERSION, MAX_RUN_ROWS, MAX_EXTENDED_RUN_ROWS, HistoricalSource, load_window,
                                           pages_for, read_page, review_window, write_page, compare_reference)
 from trading_app.p2.shadow.quote_capture import materialize
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
@@ -54,17 +54,26 @@ def review_records(directory, selected, before_seconds, after_seconds):
     return records
 
 
+def validate_bounds(signals, before, after, extended=False):
+    ceiling = 21600 if extended else 7200
+    if (type(signals) is not int or not 1 <= signals <= 5 or type(before) is not int or
+            type(after) is not int or not 1 <= before <= 1800 or
+            not 1 <= after <= ceiling or before+after > ceiling):
+        raise ValueError("P2_HISTORY_BOUNDS_INVALID")
+
+
 def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds=1800,
         run_id=None, terminal_path=None, expected_server=None, source_clock="utc", reference_capture_run=None,
-        source_factory=HistoricalSource, skip_signals=0):
+        source_factory=HistoricalSource, skip_signals=0, extend_from=None, max_new_pages=180):
     if not (root/"pyproject.toml").is_file():
         raise ValueError("P2_RUN_FROM_REPOSITORY_ROOT")
     if type(skip_signals) is not int or not 0 <= skip_signals <= 10000:
         raise ValueError("P2_HISTORY_OFFSET_INVALID")
-    if (type(signals) is not int or not 1 <= signals <= 5 or type(before_seconds) is not int or
-            type(after_seconds) is not int or not 1 <= before_seconds <= 1800 or
-            not 1 <= after_seconds <= 7200 or before_seconds+after_seconds > 7200):
-        raise ValueError("P2_HISTORY_BOUNDS_INVALID")
+    if type(max_new_pages) is not int or not 1 <= max_new_pages <= 360:
+        raise ValueError("P2_HISTORY_PAGE_BUDGET_INVALID")
+    if extend_from and (run_id or command != "collect"):
+        raise ValueError("P2_HISTORY_EXTENSION_ARGUMENTS_INVALID")
+    validate_bounds(signals,before_seconds,after_seconds,bool(extend_from))
     path = local_path(root, "data/p2/raw/journal.jsonl")
     if not path.is_file():
         raise ValueError("P2_NO_RECORDED_DATA")
@@ -88,26 +97,46 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
             # Older manifests start at zero; resume uses the saved selection.
             skip_signals = manifest.get("skip_signals", 0)
             source_clock = manifest["source_clock"]
-            if (type(signals) is not int or not 1 <= signals <= 5 or type(before_seconds) is not int or
-                    type(after_seconds) is not int or not 1 <= before_seconds <= 1800 or
-                    not 1 <= after_seconds <= 7200 or before_seconds+after_seconds > 7200 or
-                    source_clock not in {"utc", "icmarkets-server"}):
+            validate_bounds(signals,before_seconds,after_seconds,"extended_from" in manifest)
+            if source_clock not in {"utc", "icmarkets-server"}:
                 raise ValueError("P2_HISTORY_BOUNDS_INVALID")
         else:
             if command != "collect":
                 raise ValueError("P2_HISTORY_RUN_REQUIRED")
+            parent = None
+            if extend_from:
+                parent = directory_for(root,extend_from)
+                parent_wrapper = json.loads((parent/"manifest.json").read_text())
+                prior = parent_wrapper["manifest"]
+                if fingerprint(prior)!=parent_wrapper["digest"] or prior["version"]!=VERSION:
+                    raise ValueError("P2_HISTORY_HASH_MISMATCH")
+                if prior["provider"]!=provider or prior["source_fingerprint"]!=journal.source_fingerprint():
+                    raise ValueError("P2_HISTORY_SOURCE_CHANGED")
+                if after_seconds <= prior["after_seconds"]:
+                    raise ValueError("P2_HISTORY_EXTENSION_MUST_GROW")
+                signals,before_seconds,skip_signals,source_clock = (prior["signals"],prior["before_seconds"],
+                    prior.get("skip_signals",0),prior["source_clock"])
+                validate_bounds(signals,before_seconds,after_seconds,True)
             directory = directory_for(root, utcnow().strftime("%Y%m%dT%H%M%SZ")+"-"+uuid.uuid4().hex[:8])
             directory.mkdir(parents=True, exist_ok=False)
             manifest = {"version": VERSION, "provider": provider, "source_fingerprint": journal.source_fingerprint(),
                         "signals": signals, "before_seconds": before_seconds, "after_seconds": after_seconds,
                         "source_clock": source_clock, "skip_signals": skip_signals, "created_at": utcnow().isoformat()}
+            if parent:
+                # Create a new run: never rewrite the shorter source manifest/pages.
+                manifest.update(extended_from=parent.name,parent_manifest_digest=parent_wrapper["digest"])
             atomic_json(directory/"manifest.json", {"manifest": manifest, "digest": fingerprint(manifest)})
             atomic_json(directory.parent/"latest.json", {"run_id": directory.name})
         selected, universe = choose(journal, lifecycle, signals, skip_signals)
         if not selected:
             raise ValueError("P2_HISTORY_NO_PARSED_SIGNALS")
+        parent = directory_for(root,manifest["extended_from"]) if "extended_from" in manifest else None
+        if parent:
+            wrapper = json.loads((parent/"manifest.json").read_text())
+            if wrapper["digest"]!=manifest["parent_manifest_digest"] or fingerprint(wrapper["manifest"])!=wrapper["digest"]:
+                raise ValueError("P2_HISTORY_HASH_MISMATCH")
         source = None
-        downloaded = reused = total = 0
+        downloaded = reused = inherited = total = 0
         try:
             for index, row in enumerate(selected):
                 cutoff = timestamp(row["observation"]["published_at"])
@@ -116,12 +145,27 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                     raise ValueError("P2_HISTORY_WINDOW_NOT_FINISHED")
                 for page_index, (left, right) in enumerate(pages_for(start, end)):
                     page_path = directory/f"w{index:02d}-p{page_index:03d}.json"
+                    if not page_path.exists() and parent and (parent/page_path.name).exists():
+                        prior_page,_ = read_page(parent/page_path.name)
+                        if (prior_page["start"],prior_page["end"])==(left.isoformat(),right.isoformat()):
+                            # Reuse exact whole pages, preserving their real receipt.
+                            write_page(page_path,prior_page)
+                            inherited += 1
                     if page_path.exists():
                         page, _ = read_page(page_path)
                         reused += 1
                     else:
                         if command in {"inspect", "reference"}:
                             raise ValueError("P2_HISTORY_INCOMPLETE_RESUME_REQUIRED")
+                        if downloaded >= max_new_pages:
+                            report = {"status":"P2_HISTORY_PARTIAL","state":"PAUSED_PAGE_BUDGET",
+                                "run_id":directory.name,"pages_downloaded":downloaded,"pages_reused":reused,
+                                "pages_inherited":inherited,"raw_rows_checked":total,
+                                "resume_required":True,"saved_review_verified":False,"orders_enabled":False,
+                                "heartbeat_at":utcnow().isoformat()}
+                            atomic_json(directory/"status.json",report)
+                            atomic_json(local_path(root,"data/p2/reports/history_summary.json"),report)
+                            return report  # finally closes the terminal; no partial outcome projection.
                         if source is None:
                             settings = load_settings(root/".env")
                             settings = replace(settings, mt5_terminal_path=Path(terminal_path) if terminal_path else settings.mt5_terminal_path,
@@ -144,7 +188,7 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                     if (page["start"], page["end"]) != (left.isoformat(), right.isoformat()):
                         raise ValueError("P2_HISTORY_WINDOW_MISMATCH")
                     total += len(page["rows"])
-                    if total > MAX_RUN_ROWS:
+                    if total > (MAX_EXTENDED_RUN_ROWS if parent else MAX_RUN_ROWS):
                         raise ValueError("P2_HISTORY_RUN_LIMIT")
                     atomic_json(directory/"status.json", {"state": "READING", "pages_checked": reused+downloaded,
                                 "raw_rows": total, "heartbeat_at": utcnow().isoformat(), "orders_enabled": False})
@@ -219,6 +263,7 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                   "skip_signals": skip_signals,
                   "selection": "LATEST_PUBLICATION_NOT_OUTCOME_SELECTED", "before_seconds": before_seconds,
                   "after_seconds": after_seconds, "pages_downloaded": downloaded, "pages_reused": reused,
+                  "pages_inherited": inherited, "extended_from":manifest.get("extended_from"),
                   "raw_rows": total, "distinct_quotes": sum(r["coverage"]["quotes"] for r in values),
                   "context_statuses": dict(Counter(r["context"]["status"] for r in values)),
                   "pre_signal_directions": dict(Counter(r["context"].get("metrics", {}).get("direction", "UNKNOWN")
@@ -248,6 +293,8 @@ def main(argv=None):
     parser.add_argument("--run-id", help="Resume or inspect an existing run; supports latest")
     parser.add_argument("--signals", type=int, default=3)
     parser.add_argument("--skip-signals", type=int, default=0, help="Skip newest recognized signals before selecting this bounded batch")
+    parser.add_argument("--extend-from", help="Create a longer run using the same saved selection; supply --after-seconds")
+    parser.add_argument("--max-new-pages", type=int, default=180, help="Pause after this many new one-minute pages (1..360); resume the run")
     parser.add_argument("--before-seconds", type=int, default=300)
     parser.add_argument("--after-seconds", type=int, default=1800)
     parser.add_argument("--terminal-path")

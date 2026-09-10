@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import timedelta
 from decimal import Decimal
 import json
@@ -87,11 +87,14 @@ def summary(result):
             "interpretation":"CONDITIONAL_SOURCE_TIME_PATHS_NOT_EXECUTABLE_PROVIDER_PERFORMANCE"}
 
 
-def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price_units, round_trip_cost_price_units=None, *, grid=None):
+def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price_units, round_trip_cost_price_units=None, *, grid=None, entry_policy="strict-zone"):
     # Validate explicit numeric choices before any maintenance or file mutation.
     Scenario("ARCHIVE_DIAGNOSTIC","0",latency_seconds,slippage_price_units,round_trip_cost_price_units)
     choices = [(latency_seconds,slippage_price_units,round_trip_cost_price_units)] if grid is None else grid
-    if not choices or len(choices)*(2 if spread_scenario=="both" else 1)>24:
+    entry_modes = ["strict-zone","touch-market"] if entry_policy=="both" else [entry_policy]
+    for mode in entry_modes:
+        Scenario("ARCHIVE_DIAGNOSTIC","0",latency_seconds,slippage_price_units,entry_policy=mode)
+    if not choices or len(choices)*(2 if spread_scenario=="both" else 1)*len(entry_modes)>24:
         raise ValueError("P2_SENSITIVITY_GRID_LIMIT")
     for latency,slippage,cost in choices:
         Scenario("ARCHIVE_DIAGNOSTIC","0",latency,slippage,cost)
@@ -108,8 +111,8 @@ def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price
             raise ValueError("P2_HISTORY_SOURCE_CHANGED")
         lifecycle = build_lifecycle(journal,provider)
         reference = inspection["reference_validation"]
-        policies = [p for latency,slippage,cost in choices
-                    for p in scenarios(spread_scenario,reference,latency,slippage,cost)]
+        policies = [replace(p,entry_policy=mode) for latency,slippage,cost in choices
+                    for p in scenarios(spread_scenario,reference,latency,slippage,cost) for mode in entry_modes]
         cache = {}
         result = {"version":VERSION,"run_id":directory.name,"source_fingerprint":journal.source_fingerprint(),
                   "manifest_digest":manifest_wrapper["digest"],"reference_validation":reference,
@@ -126,6 +129,7 @@ def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price
         written = journal.save_lifecycle(lifecycle | extras | {"historical_replay":result})
         saved = Journal(path,{},maintenance=True)
         verify_saved_lifecycle(saved)
+        cache.clear()  # Release long-window quotes before independent disk verification.
         verification_cache = {}
         if saved.lifecycle["historical_replay"]!=result or [calculate(saved,lifecycle,directory,manifest,p,verification_cache) for p in policies]!=result["scenarios"]:
             raise ValueError("P2_HISTORICAL_SAVED_VERIFICATION_FAILED")
@@ -147,6 +151,7 @@ def main(argv=None):
     parser.add_argument("--latency-seconds",required=True)
     parser.add_argument("--slippage-price-units",required=True)
     parser.add_argument("--round-trip-cost-price-units",help="Optional declared fee per unit; omitted means net unknown")
+    parser.add_argument("--entry-policy",choices=("strict-zone","touch-market","both"),default="strict-zone")
     args = parser.parse_args(argv)
     try:
         print("P2_HISTORICAL_REPLAY_STARTING: offline conditional reconstruction; no orders.",flush=True)

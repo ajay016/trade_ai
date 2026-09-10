@@ -37,12 +37,13 @@ def main(argv=None):
     parser.add_argument("--latencies",required=True,help="Comma-separated seconds, e.g. 1,5")
     parser.add_argument("--slippages",required=True,help="Adverse price units per fill, e.g. 0,0.1")
     parser.add_argument("--costs",required=True,help="Round-trip price units per unit exposure; unknown preserves missing fees")
+    parser.add_argument("--entry-policy",choices=("strict-zone","touch-market","both"),default="strict-zone")
     args = parser.parse_args(argv)
     try:
         choices = grid_choices(args.latencies,args.slippages,args.costs,args.spread_scenario)
         print("P2_SENSITIVITY_STARTING: declared experiments, not measured execution costs; no orders.",flush=True)
         print(json.dumps(run(Path.cwd().resolve(),args.provider,args.run_id,args.spread_scenario,
-                             *choices[0],grid=choices),indent=2))
+                             *choices[0],grid=choices,entry_policy=args.entry_policy),indent=2))
         return 0
     except Exception as error:
         code = str(error).partition(":")[0]

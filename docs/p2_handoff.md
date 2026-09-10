@@ -1,5 +1,40 @@
 # P2 continuation handoff
 
+## Latest P2 extended history and entry-policy comparison (10 September 2026)
+
+Implemented longer bounded history in a new child run, preserving the original
+selection and source pages. Per-call page budgets pause/resume safely; whole pages
+retain original batch receipts. New explicit strict-zone/touch-market comparison
+keeps entry assumptions separate from provider evidence. No fresh orders or ML.
+
+251 P2 tests passed in 6.607s (ten new tests). Agent completed run
+20260910T103112Z-598a3155: same five signals, skip=3, 300 seconds before and 18000
+after publication; 1525 pages, 535474 raw rows / 535466 distinct per-window quotes.
+1350 new pages were downloaded in five bounded chunks; all 175 inherited pages
+were verified byte-identical to the parent, with matching manifest binding.
+Initial-level review finds observed entry/TP1/TP2 for all five without an observed
+initial-SL hit. 124 empty pages and 3047 differing same-timestamp transitions
+remain visible; history completeness is not guaranteed. Five-hour horizon was
+chosen after seeing later claims, not an untouched profitability validation.
+
+Managed replay and saved-file verification are now complete: both zero-slippage
+policies and touch-market with declared 0.10 adverse slippage complete TP1/TP2 for
+all five, including conditional survivor stop-to-entry. Gross sums 22.50 and 21.50
+price units respectively; net/account USD remain unknown. Strict-zone with 0.10
+slippage rejects all five entries, not losses. Targets occur about 37-243 minutes
+after publication; the formerly no-entry case enters after 78 minutes. All 124
+empty pages lie outside the simulated holding periods. Actual saved aggregate/
+source checks match. Encouraging conditional evidence, not measured profitability.
+
+Managed replay conclusions, exact commands already run, functions and limitations:
+[p2_extended_history.md](p2_extended_history.md). Do not count this as five new
+independent signals; it extends the existing five. No .env/dependency changes;
+ICMarkets and commented Exness examples preserved. Next: measured costs, remaining
+claim/path or fill-policy mismatches, broker mechanics/risk/lot constraints and
+prospective coverage. P1 next LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL is
+unchanged; no P1 reruns, sealed outcomes or runtime edits. Earlier notices below
+are historical. Shared handoff/commands/file map/research plan updated.
+
 ## Latest P2 batch and sensitivity implementation (10 September 2026)
 
 Implemented bounded chronological batch offsets and an offline delay/slippage/fee

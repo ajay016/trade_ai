@@ -1,5 +1,17 @@
 # P2: Telegram signal collection and evaluation
 
+Latest P2, 10 September: same five-signal history extended to five hours in a
+new bounded/resumable run; strict-zone vs touch-market entry policies now explicit.
+251 tests pass. Real 1525-page/535466-quote dataset independently verified, with
+175 original pages preserved byte-for-byte. All five show initial entry/TP1/TP2
+observations; gaps/ambiguities and incomplete historical evidence remain explicit.
+Managed touch-market replay with 0.10 extra slippage completes TP1/TP2 for all
+five; net remains unknown. Empty pages are outside the simulated holding periods.
+Full managed results, commands and limits: p2_extended_history.md. The horizon
+was chosen after observing later claims; this is exploratory, not untouched
+profitability evidence. Next cost evidence/broker mechanics/prospective coverage.
+P1 next LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no ML/orders/P1 rerun.
+
 Latest P2, 10 September: chronological batch offsets and bounded cost-scenario
 comparison implemented; 241 tests pass. Five more signals downloaded and eight
 archive scenarios inspected: four paths still open after 30 minutes, one no-entry

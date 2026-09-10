@@ -1,5 +1,10 @@
 # P2 bounded historical broker-price review
 
+Latest 10 September: longer bounded history and explicit entry-policy comparison
+are implemented. See [p2_extended_history.md](p2_extended_history.md) for current
+results, 251 tests and exact commands. `latest` now points to the five-hour child
+20260910T103112Z-598a3155; prior shorter-window findings below are historical.
+
 Latest 10 September continuation: bounded chronological batches and scenario
 comparison are implemented; see [p2_sensitivity.md](p2_sensitivity.md) for 241-test
 evidence and the completed new five-signal run. `latest` now points to that batch;

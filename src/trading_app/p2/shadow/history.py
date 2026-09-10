@@ -15,6 +15,7 @@ from trading_app.p2.storage.journal import atomic_json
 VERSION = "p2-history-review-1.0.0"
 MAX_PAGE_ROWS = 20000
 MAX_RUN_ROWS = 250000
+MAX_EXTENDED_RUN_ROWS = 1250000
 
 
 class HistoricalSource(LocalMT5Source):
@@ -85,7 +86,8 @@ def load_window(directory, index, start, end):
         if not page["rows"]:
             issues["EMPTY_PAGE"] += 1
         total += len(page["rows"])
-        if total > MAX_RUN_ROWS:
+        # Longer windows remain bounded independently of total batch size.
+        if total > (500000 if (end-start).total_seconds() > 7200 else MAX_RUN_ROWS):
             raise ValueError("P2_HISTORY_RUN_LIMIT")
         for raw in page["rows"]:
             at = timestamp(raw["event_at"])

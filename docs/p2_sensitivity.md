@@ -1,5 +1,10 @@
 # P2 chronological batches and execution sensitivity
 
+Latest 10 September: longer bounded history and explicit entry-policy comparison
+are implemented. See [p2_extended_history.md](p2_extended_history.md) for current
+results, 251 tests and exact commands. `latest` now points to the five-hour child
+20260910T103112Z-598a3155; prior shorter-window findings below are historical.
+
 Implemented 10 September 2026. This extends the existing conditional historical
 replay; it does not enable execution or train a model.
 
