@@ -1,6 +1,7 @@
 """Build/check a local chronology report from an existing verified historical replay."""
 
 import argparse
+from dataclasses import replace
 from collections import Counter
 from datetime import timedelta
 import hashlib
@@ -15,6 +16,8 @@ from trading_app.p2.shadow.history import load_window
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
 from trading_app.p2.shadow.path_report import VERSION, build_case
 from trading_app.p2.shadow.path_report_render import chart, html_report
+from trading_app.p2.shadow.replay_money import MoneySource, attach_money, summarize as money_summary
+from trading_app.config import load_settings
 from trading_app.p2.signals.lifecycle import build_lifecycle, verify_saved_lifecycle
 from trading_app.p2.signals.parser import PROFILES
 from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utcnow
@@ -50,14 +53,19 @@ def check_files(folder,journal,run_id):
         report=json.loads(local_path(folder,'report.json').read_text(encoding='utf-8'))
         if report['source_fingerprint']!=journal.source_fingerprint() or report['run_id']!=run_id:
             raise ValueError()
+        if report.get('money') and report['money']['summary']!=money_summary(report['cases']):
+            raise ValueError()
         return report
     except (OSError,ValueError,KeyError,TypeError):
         invalidate(journal.path)
         raise ValueError('P2_SIGNAL_REPORT_INVALID_OR_MISSING') from None
 
 
-def run(root,provider,*,command='build',run_id='latest',scenario_index=1,renderer=chart):
+def run(root,provider,*,command='build',run_id='latest',scenario_index=1,renderer=chart,
+        lots=None,risk_budget_usd=None,terminal_path=None,expected_server=None,money_source=None):
     if command not in {'build','check'} or type(scenario_index) is not int or not 1<=scenario_index<=24:
+        raise ValueError('P2_SIGNAL_REPORT_ARGUMENTS_INVALID')
+    if (risk_budget_usd is not None and lots is None) or (command=='check' and lots is not None):
         raise ValueError('P2_SIGNAL_REPORT_ARGUMENTS_INVALID')
     # Reuse the established source/retention/page/reference validation. It is
     # entirely offline and never manufactures a new scenario for the report.
@@ -103,6 +111,17 @@ def run(root,provider,*,command='build',run_id='latest',scenario_index=1,rendere
                     'cases':[{k:v for k,v in case.items() if k!='points'} for case in cases],
                     'orders_enabled':False,'ml_training_performed':False,'execution_eligible':False,
                     'interpretation':'CONDITIONAL_HISTORICAL_PATHS_NOT_ACTUAL_EXECUTION'}
+            if lots is not None:
+                if money_source is None:
+                    settings=load_settings(root/'.env')
+                    if terminal_path:
+                        settings=replace(settings,mt5_terminal_path=Path(terminal_path))
+                    if expected_server:
+                        settings=replace(settings,broker_server=expected_server)
+                    money_source=MoneySource(settings)
+                # Publish money in the same source-bound managed report, never in
+                # a detached file that could survive source deletion or expiry.
+                report['money']=attach_money(report['cases'],money_source,lots,risk_budget_usd)
             invalidate(path);folder.mkdir(parents=True,exist_ok=True)
             os.environ['MPLCONFIGDIR']=str(local_path(root,'data/p2/reports/plot_cache'))
             try:
@@ -126,6 +145,7 @@ def run(root,provider,*,command='build',run_id='latest',scenario_index=1,rendere
                 'signals':len(report['cases']),'outcomes':dict(Counter(case['outcome'] for case in report['cases'])),
                 'later_uncredited_target_touches':sum(len(case['later_target_touches']) for case in report['cases']),
                 'net_pnl_usd':None,'saved_report_verified':True,'orders_enabled':False,'ml_training_performed':False,
+                'money':report.get('money',{}).get('summary'),
                 'report':'data/p2/reports/signal_paths/index.html'}
 
 
@@ -135,9 +155,13 @@ def main(argv=None):
     parser.add_argument('--provider',required=True,choices=sorted(PROFILES))
     parser.add_argument('--run-id',default='latest')
     parser.add_argument('--scenario-index',type=int,default=1,help='One-based index in the saved historical replay; no new assumptions')
+    parser.add_argument('--lots',help='Explicit lots per allocation; adds read-only MT5 money calculations')
+    parser.add_argument('--risk-budget-usd')
+    parser.add_argument('--terminal-path')
+    parser.add_argument('--expected-server')
     args=parser.parse_args(argv)
     try:
-        print('P2_SIGNAL_REPORT_STARTING: offline source verification; no orders.',flush=True)
+        print('P2_SIGNAL_REPORT_STARTING: source verification; optional read-only money calculation; no orders.',flush=True)
         print(json.dumps(run(Path.cwd().resolve(),**vars(args)),indent=2));return 0
     except Exception as error:
         code=str(error).partition(':')[0]

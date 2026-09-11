@@ -1,5 +1,26 @@
 # P2 continuation handoff
 
+## Latest P2 money attached to historical signals (12 September 2026)
+
+Implemented BUILD_P2_REPLAY_MONEY_REPORT, the historical slice of the planned
+replay/shadow binding. Existing source-bound HTML/JSON now accepts explicit lots
+and values simulated leg exits with read-only current ICMarkets broker calls.
+302 P2 tests passed in 11.854s (nine new tests). Real build on the same five-signal
+run 20260910T103112Z-598a3155 scenario 4 at 0.01 lot per allocation succeeded.
+All five still complete TP1/TP2: $8.60 gross / $8.46 after Raw published commission
+alone each; $43.00 / $42.30 total. Standard commission-only total $43.00. No actual
+account net, tariff confirmation or risk-budget approval. Original-SL gross-loss
+diagnostics range $46.20-$54.20, excluding additional adverse SL fill/gaps.
+Agent reopened JSON and verified all legs, five HTML money tables and five PNGs.
+Money is in the existing managed report so source deletion/expiry/replay changes
+invalidate it. Ambiguous/partial totals remain unknown; later target touches never
+resurrect a stopped allocation. No deal history, new signals/prices, orders or ML.
+Details, commands and limits: [p2_replay_money.md](p2_replay_money.md).
+.env/example and dependencies unchanged, both broker blocks preserved. P1 next
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL unchanged; pre-existing work kept.
+Remaining next: prospective paired shadow money reporting and portfolio exposure,
+margin reserve and explicit risk-policy integration. This is not yet completed.
+
 ## Latest P2 published tariffs and broker feasibility (11 September 2026)
 
 Implemented BUILD_P2_BROKER_LOT_RISK_FEASIBILITY: explicit two-allocation

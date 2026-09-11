@@ -69,6 +69,17 @@ def html_report(report):
         'This report is a snapshot; use the check command before relying on a saved copy.</p>',
         '<p>Run: <code>'+esc(report['run_id'])+'</code><br>Generated UTC: '+esc(report['generated_at'])+'</p>',
         '<p>Scenario: <code>'+esc(report['scenario'])+'</code></p>']
+    if report.get('money'):
+        money=report['money']
+        content.append('<div class="note"><h2>Conditional money results</h2><p>Lots EACH allocation: '+esc(money['lots_per_allocation'])+
+                       ' · Broker calculation UTC: '+esc(money['observed_at'])+
+                       '<br>Current broker calculations at historical simulated fills; not actual trades or historical account terms. '
+                       'Pricing tier unconfirmed. Same bid/ask path for both tariff cases; this is not a total-cost account comparison. '
+                       'Commission is prorated; rounding, swap and other charges remain unknown. Existing simulated spread/slippage is already included.</p>'+
+                       '<p>Complete cases: '+esc(money['summary']['cases_valued'])+' / '+esc(money['summary']['cases_total'])+
+                       ' · Gross USD sum: '+esc(money['summary']['gross_usd_sum'])+
+                       ' · After commission ONLY: '+esc(money['summary']['after_commission_only_usd_sums'])+
+                       '<br>Actual account net, portfolio risk and margin: unknown.</p></div>')
     for case in report['cases']:
         dhaka=timestamp(case['published_at']).astimezone(timezone(timedelta(hours=6)))
         content.extend([f"<section id='case-{case['case']}'><h2>Case {case['case']} — {esc(case['side'])}: {esc(case['outcome'])}</h2>",
@@ -83,6 +94,22 @@ def html_report(report):
             content.append('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in
                 (event['kind'],event.get('allocation','—'),event['at'],event['seconds_after_publication'],event.get('received_at','Not an actual fill receipt'),event.get('price','—')))+'</tr>')
         content.append('</table>')
+        if case.get('money'):
+            m=case['money']
+            content.append('<h3>Money at simulated exits</h3><p>'+esc(m['status'])+
+                           ' · Gross USD: '+esc(m['gross_usd'])+
+                           '<br>Two-leg loss to ORIGINAL provider SL from simulated entry: '+esc(m['original_sl_loss_usd'])+
+                           ' USD. This is a diagnostic, not effective stop history or guaranteed maximum loss.</p>')
+            content.append('<table><tr><th>Allocation</th><th>Exit reason</th><th>Gross USD</th></tr>')
+            for leg in m['legs']:
+                content.append('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in
+                               (leg['allocation'],leg['exit_reason'],leg['gross_usd']))+'</tr>')
+            content.append('</table><table><tr><th>Published tariff</th><th>Commission USD</th><th>After commission ONLY USD</th><th>Original SL loss + commission USD</th><th>Budget comparison</th></tr>')
+            for t in m['tariffs']:
+                content.append('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in
+                               (t['pricing_type'],t['completed_path_commission_usd'],t['after_commission_only_usd'],
+                                t['original_sl_loss_plus_commission_usd'],t['risk_budget_comparison']))+'</tr>')
+            content.append('</table>')
         for event in case['later_target_touches']:
             content.append('<p>Later raw archive TP'+esc(event['target'])+' touch at '+esc(event['at'])+' — NOT credited as an exit; allocation already closed.</p>')
         if case['alternatives']:
