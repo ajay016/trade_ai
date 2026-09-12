@@ -1,5 +1,13 @@
 # P2 live-capture receipt shadow report
 
+## Update: settings can now be recorded before capture
+
+12 September: [p2_scenario.md](p2_scenario.md) adds the draft/check and recorder
+--scenario workflow. Reports automatically use a verified capture START snapshot
+and label it accordingly. The older manual --assumptions workflow below remains
+post-capture and is allowed only on captures without a settings snapshot. The
+recorded real stale-price run below predates this feature and stays unprecommitted.
+
 Implemented 12 September 2026: BUILD_P2_CAPTURE_BOUND_LIVE_SHADOW_REPORT.
 
 ## What was built and why

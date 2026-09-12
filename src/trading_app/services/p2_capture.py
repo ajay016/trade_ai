@@ -14,6 +14,7 @@ from trading_app.p2.config import load_recorder_settings, local_path
 from trading_app.p2.recorder import Recorder, read_status
 from trading_app.p2.shadow.quote_capture import LocalMT5Source, capture, materialize
 from trading_app.p2.shadow.inputs import timestamp
+from trading_app.p2.shadow.scenario import load as load_scenario
 from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utcnow
 from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
 
@@ -50,11 +51,16 @@ def selected_run(root, run_id):
     return local_path(root, "data/p2/market/" + run_id)
 
 
-def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expected_server=None, source_clock="utc"):
+def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expected_server=None, source_clock="utc",
+        scenario_file=None):
     if not (root / "pyproject.toml").is_file():
         raise ValueError("P2_RUN_FROM_REPOSITORY_ROOT")
     if not 1 <= seconds <= 3600 or not 0.1 <= interval <= 5:
         raise ValueError("P2_CAPTURE_BOUNDS_INVALID")
+    from trading_app.services.p2_shadow_replay import market_path
+    scenario = load_scenario(market_path(root, scenario_file)) if scenario_file else None
+    if scenario is not None and quotes_only:
+        raise ValueError('P2_SCENARIO_PAIRED_CAPTURE_REQUIRED')
     settings = load_settings(root / ".env")
     if terminal_path:
         settings = replace(settings, mt5_terminal_path=Path(terminal_path))
@@ -68,6 +74,8 @@ def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expec
         if not quotes_only:
             stack.enter_context(WriterLock(local_path(root, ".secrets/p2/process.lock")))
             telegram_settings = load_recorder_settings(root)
+            if scenario is not None and scenario['provider'] not in telegram_settings.providers.values():
+                raise ValueError('P2_SCENARIO_PROVIDER_NOT_ALLOWLISTED')
             journal = Journal(local_path(root, "data/p2/raw/journal.jsonl"), telegram_settings.providers)
             if set(telegram_settings.providers.values()) & journal.blocked:
                 raise ValueError("P2_PROVIDER_BLOCKED")
@@ -79,7 +87,7 @@ def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expec
                                   "orders_enabled": False, "paired_requested": not quotes_only})
         def job():
             return capture(source, local_path(root, "data/p2/market"), seconds=seconds,
-                           interval=interval, stop=stop, status_path=status_path)
+                           interval=interval, stop=stop, status_path=status_path, scenario=scenario)
         try:
             report = job() if quotes_only else asyncio.run(paired_jobs(
                 job, recorder.run(history_pages=0, live_seconds=seconds), stop, seconds))
@@ -109,6 +117,7 @@ def main(argv=None):
     record.add_argument("--seconds", type=int, default=60)
     record.add_argument("--interval", type=float, default=0.25)
     record.add_argument("--quotes-only", action="store_true")
+    record.add_argument('--scenario', dest='scenario_file', help='Complete pre-capture scenario under data/p2/market')
     record.add_argument("--terminal-path", help="Optional installed MT5 executable; no credentials")
     record.add_argument("--expected-server", help="Exact demo server override for this P2 run only")
     record.add_argument("--source-clock", choices=("utc", "icmarkets-server"), default="utc",
@@ -129,7 +138,7 @@ def main(argv=None):
             print("P2_CAPTURE_STARTING: read-only; status may run in another terminal; Ctrl+C stops both collectors.", flush=True)
             report = run(root, seconds=args.seconds, interval=args.interval,
                          quotes_only=args.quotes_only, terminal_path=args.terminal_path,
-                         expected_server=args.expected_server, source_clock=args.source_clock)
+                         expected_server=args.expected_server, source_clock=args.source_clock, scenario_file=args.scenario_file)
         print(json.dumps(report, indent=2))
         return 0
     except KeyboardInterrupt:

@@ -1,5 +1,25 @@
 # P2 continuation handoff
 
+## Latest P2 settings fixed before capture (12 September 2026)
+
+Implemented BUILD_P2_PRE_CAPTURE_SCENARIO_BINDING: explicit local draft/check,
+paired recorder --scenario, settings snapshot fsynced in START before quotes,
+provider/current symbol-fact checks and automatic snapshot reuse in reports.
+Later draft edits cannot rewrite a capture; report overrides are rejected.
+326 P2 tests passed in 12.635s (14 new tests). Agent created/reopened the actual
+ignored shadow_scenario.json from the saved measured broker facts; nine explicit
+risk/lot/cost/timing choices remain null. This is an incomplete draft, not an
+approved scenario or a precommit. No new connection, prices, orders or ML.
+Rebuilt/checked existing run 20260912T035949Z-4426957a successfully: 47 historical
+initial signals excluded, zero live signals/outcomes, stale quotes and unknown
+money. That old capture remains scenario_precommitted=false. No new market result.
+Guide with every field/function, exact commands and failures: [p2_scenario.md](p2_scenario.md).
+.env/example and both broker blocks unchanged. Pre-existing P1/dirty work preserved.
+Next operationally: complete settings and collect fresh paired data. Next code:
+multi-capture continuity for open allocations, followed by portfolio exposure/
+margin and approved risk policy. No demo execution approval. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no sealed outcomes opened.
+
 ## Latest P2 live-capture shadow reporting (12 September 2026)
 
 Implemented BUILD_P2_CAPTURE_BOUND_LIVE_SHADOW_REPORT: verified capture-window

@@ -7,14 +7,18 @@ import json
 
 from trading_app.p2.shadow.inputs import timestamp
 from trading_app.p2.shadow.replay import replay
+from trading_app.p2.shadow.scenario import bound_assumptions
 
-VERSION='p2-live-capture-shadow-report-1.0.0'
+VERSION='p2-live-capture-shadow-report-1.1.0'
 
 
 def evaluate(journal,lifecycle,capture,quotes,assumptions=None,*,synthetic=False):
     start,end=timestamp(capture['started_at']),timestamp(capture['ended_at'] or capture['started_at'])
     if capture['quote_provenance']!='LIVE_CAPTURE' and not synthetic:
         raise ValueError('P2_LIVE_REPORT_CAPTURE_PROVENANCE_INVALID')
+    bound = bound_assumptions(capture, lifecycle['provider_id']) if capture.get('scenario_binding') else None
+    if bound is not None and assumptions != bound:
+        raise ValueError('P2_SCENARIO_OVERRIDE_FORBIDDEN')
     if assumptions:
         if not synthetic and assumptions.evidence!='UNVERIFIED_SCENARIO':
             raise ValueError('P2_LIVE_REPORT_EXPLICIT_SCENARIO_REQUIRED')
@@ -65,7 +69,9 @@ def evaluate(journal,lifecycle,capture,quotes,assumptions=None,*,synthetic=False
                        'states':dict(Counter(c['state'] for c in cases)),
                        'all_selected_gross_usd':str(sum(Decimal(c['gross_usd']) for c in closed)) if full else None,
                        'all_selected_after_commission_only_usd':str(sum(Decimal(c['after_declared_commission_only_usd']) for c in closed)) if full else None},
-            'scenario_precommitted':False,'interpretation':'POST_CAPTURE_RECEIPT_REPLAY_NOT_PRECOMMITTED_VALIDATION',
+            'scenario_precommitted':bound is not None,
+            'interpretation':('SETTINGS_RECORDED_AT_CAPTURE_START_NOT_EXECUTION_VALIDATION' if bound is not None else
+                              'POST_CAPTURE_RECEIPT_REPLAY_NOT_PRECOMMITTED_VALIDATION'),
             'limits':['SAMPLED_QUOTES_MAY_MISS_INTERMEDIATE_PRICE_PATH','NO_CROSS_CAPTURE_POSITION_CARRY',
                       'DECLARED_COSTS_NOT_ACCOUNT_NET','NO_PORTFOLIO_MARGIN_OR_EXECUTION_APPROVAL'],
             'orders_enabled':False,'execution_eligible':False,'ml_training_performed':False}
@@ -75,7 +81,8 @@ def render(report):
     esc=lambda v:escape('unknown' if v is None else json.dumps(v,sort_keys=True) if isinstance(v,dict) else str(v))
     parts=['<!doctype html><html><meta charset="utf-8"><title>P2 live-capture shadow</title>',
            '<style>body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:16px}table{border-collapse:collapse;width:100%}td,th{padding:10px;border-bottom:1px solid #ccc;text-align:left}</style>',
-           '<h1>P2 live-capture shadow report</h1><p>Receipt-based simulation after collection. No actual trades; scenario was not precommitted.</p>',
+           '<h1>P2 live-capture shadow report</h1><p>Receipt-based simulation after collection. No actual trades.</p>',
+           '<p>Settings recorded before quote sampling: '+esc(report['scenario_precommitted'])+'. Local capture evidence, not proof of profitability.</p>',
            '<p>Capture UTC: '+esc(report['capture']['started_at'])+' to '+esc(report['capture']['ended_at'])+'</p>',
            '<p><b>TP1: '+esc(report['lots_tp1'])+' lot + TP2: '+esc(report['lots_tp2'])+' lot = '+esc(report['lots_total_per_signal'])+' lots TOTAL per signal.</b></p>',
            '<p>Readiness: '+esc(report['readiness'])+'<br>Selection: '+esc(report['selection_counts'])+'</p>',

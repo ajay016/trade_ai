@@ -9,6 +9,7 @@ import time
 import uuid
 
 from trading_app.p2.shadow.inputs import Assumptions, Quote, fingerprint, number, timestamp, validate_quotes
+from trading_app.p2.shadow.scenario import bind, bound_assumptions, validate as validate_scenario
 from trading_app.p2.storage.journal import atomic_json, encode, utcnow
 from trading_app.config import HistoryOffsetMode
 from trading_app.mt5_gateway.real import icmarkets_us_dst_history_offset
@@ -170,6 +171,13 @@ def materialize(directory):
     rows, digest, torn = read_log(directory)
     start = rows[0]["payload"]
     spec = start["specification"]
+    scenario_binding = start.get('scenario_binding')
+    if scenario_binding is not None:
+        # A snapshot is accepted only from the first committed START record.
+        bound_assumptions({'scenario_binding': scenario_binding, 'started_at': start['started_at'],
+                           'ended_at': None}, scenario_binding['plan']['provider'])
+        if bind(scenario_binding['plan'], spec, start['started_at']) != scenario_binding:
+            raise CaptureError('P2_SCENARIO_BINDING_INVALID')
     quotes, duplicates, problems, raw_spreads = [], 0, [], []
     for row in rows[1:]:
         if row["kind"] == "ISSUE":
@@ -254,8 +262,10 @@ def materialize(directory):
               "coverage": "LATEST_TICK_POLLING_MISSED_INTERMEDIATE_TICKS_POSSIBLE",
               "source_clock": start.get("source_clock", "utc"),
               "quote_provenance": start["provenance"],
-              "commission_measured": False, "replay_assumptions_complete": False,
+              "commission_measured": False, "replay_assumptions_complete": scenario_binding is not None,
               "orders_enabled": False, "execution_eligible": False}
+    if scenario_binding is not None:
+        report['scenario_binding'] = scenario_binding
     atomic_json(directory / "summary.json", report)
     # Verify exported bytes, not only the sequence in memory.
     if exportable:
@@ -266,20 +276,25 @@ def materialize(directory):
 
 
 def capture(source, market_dir, *, seconds, interval, stop, clock=utcnow, monotonic=time.monotonic,
-            sleep=time.sleep, status_path=None):
+            sleep=time.sleep, status_path=None, scenario=None):
     if not 1 <= seconds <= 3600 or not 0.1 <= interval <= 5:
         raise CaptureError("P2_CAPTURE_BOUNDS_INVALID")
+    if scenario is not None:
+        validate_scenario(scenario)
     started = clock()
     directory = market_dir / (started.strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8])
     log, state = None, "STOPPED"
     try:
         source.initialize()
         spec = source.specification()
+        start_at = clock().isoformat()
+        binding = bind(scenario, spec, start_at) if scenario is not None else None
         log = CaptureLog(directory)
-        log.append("START", {"started_at": clock().isoformat(), "specification": spec,
+        log.append("START", {"started_at": start_at, "specification": spec,
                              "provenance": "SYNTHETIC" if getattr(source, "synthetic", False) else "LIVE_CAPTURE",
                              "source_clock": getattr(source, "source_clock", "synthetic"),
-                             "interval_seconds": interval, "duration_seconds": seconds})
+                             "interval_seconds": interval, "duration_seconds": seconds,
+                             **({'scenario_binding': binding} if binding is not None else {})})
         atomic_json(market_dir / "latest.json", {"run_id": directory.name})
         deadline = monotonic() + seconds
         attempts, failures = 0, 0

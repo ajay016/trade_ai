@@ -1,5 +1,13 @@
 # P2 paired read-only quote capture
 
+## Update: optional explicit pre-capture settings
+
+12 September: record accepts --scenario data/p2/market/shadow_scenario.json for
+paired collection after p2_scenario check succeeds. Complete settings, allowlisted
+provider and current broker facts are checked, then the settings are stored in
+START before sampling. See [p2_scenario.md](p2_scenario.md) for the full workflow,
+14 new tests and limitations. Existing collection without --scenario still works.
+
 10 September update: [p2_history.md](p2_history.md) now provides bounded broker
 history collection/resume and offline context/initial-level review. Three real
 historical signal windows were inspected; 210 P2 tests pass. Historical and live

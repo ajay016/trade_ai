@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 
 from trading_app.p2.config import local_path, load_retention_days
-from trading_app.p2.shadow.inputs import load_inputs
+from trading_app.p2.shadow.inputs import Quote, load_inputs, validate_quotes
+from trading_app.p2.shadow.scenario import bound_assumptions
 from trading_app.p2.shadow.live_report import evaluate, render
 from trading_app.p2.shadow.quote_capture import materialize
 from trading_app.p2.signals.lifecycle import build_lifecycle
@@ -19,7 +20,19 @@ from trading_app.services.p2_signal_report import atomic_text, file_digest
 from trading_app.services.p2_shadow_replay import market_path
 
 
-def inputs(root,directory,capture,assumptions_file):
+def inputs(root,directory,capture,assumptions_file,provider):
+    bound = bound_assumptions(capture, provider)
+    if bound is not None:
+        if assumptions_file is not None:
+            raise ValueError('P2_SCENARIO_OVERRIDE_FORBIDDEN')
+        quotes = []
+        if capture['quotes_exported']:
+            path = local_path(directory, 'quotes.jsonl')
+            if path.stat().st_size > 32000000:
+                raise ValueError('P2_REPLAY_INPUT_LIMIT')
+            quotes = [Quote(**json.loads(line)) for line in path.read_text(encoding='utf-8').splitlines()]
+            validate_quotes(quotes)
+        return quotes, bound
     if assumptions_file is None:
         return [],None
     if not capture['quotes_exported']:
@@ -56,7 +69,7 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
                 capture=materialize(directory)
                 if capture['capture_digest']!=binding['capture_digest']:
                     raise ValueError()
-                quotes,assumptions=inputs(root,directory,capture,assumptions_file)
+                quotes,assumptions=inputs(root,directory,capture,assumptions_file,provider)
                 rebuilt=evaluate(journal,lifecycle,capture,quotes,assumptions)
                 report=json.loads(local_path(folder,'report.json').read_text())
                 if report!=rebuilt or local_path(folder,'index.html').read_text(encoding='utf-8')!=render(report):
@@ -66,7 +79,7 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
                 raise ValueError('P2_LIVE_REPORT_INVALID_REBUILD_REQUIRED') from None
         else:
             capture=materialize(directory)
-            quotes,assumptions=inputs(root,directory,capture,assumptions_file)
+            quotes,assumptions=inputs(root,directory,capture,assumptions_file,provider)
             report=evaluate(journal,lifecycle,capture,quotes,assumptions)
             if assumptions_file:
                 assumptions_file=market_path(root,assumptions_file).relative_to(root).as_posix()
@@ -88,7 +101,7 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
                 'selection_counts':report['selection_counts'],'summary':report['summary'],
                 'lots_tp1':report['lots_tp1'],'lots_tp2':report['lots_tp2'],
                 'lots_total_per_signal':report['lots_total_per_signal'],
-                'saved_report_verified':True,'scenario_precommitted':False,'orders_enabled':False,
+                'saved_report_verified':True,'scenario_precommitted':report['scenario_precommitted'],'orders_enabled':False,
                 'report':'data/p2/reports/live_shadow/index.html'}
 
 
