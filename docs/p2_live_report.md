@@ -1,5 +1,13 @@
 # P2 live-capture receipt shadow report
 
+## Update: multi-capture continuity
+
+13 September: repeat --run-id in chronological order to reconstruct a series
+with the same captured settings and broker facts. The report tracks surviving
+allocations and SL changes across runs while showing downtime and withholding
+unsupported outcomes. See [p2_capture_series.md](p2_capture_series.md) for verified
+results, bounds and commands. Single-run usage below remains supported.
+
 ## Update: settings can now be recorded before capture
 
 12 September: [p2_scenario.md](p2_scenario.md) adds the draft/check and recorder

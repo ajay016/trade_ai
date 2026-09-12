@@ -9,7 +9,7 @@ from trading_app.p2.shadow.inputs import timestamp
 from trading_app.p2.shadow.replay import replay
 from trading_app.p2.shadow.scenario import bound_assumptions
 
-VERSION='p2-live-capture-shadow-report-1.1.0'
+VERSION='p2-live-capture-shadow-report-1.2.0'
 
 
 def evaluate(journal,lifecycle,capture,quotes,assumptions=None,*,synthetic=False):
@@ -28,13 +28,15 @@ def evaluate(journal,lifecycle,capture,quotes,assumptions=None,*,synthetic=False
         if timestamp(assumptions.valid_from)>start or timestamp(assumptions.valid_until)<end:
             raise ValueError('P2_LIVE_REPORT_SCENARIO_WINDOW_MISMATCH')
     reasons=Counter();selected=set()
+    windows=[(timestamp(a),timestamp(b)) for a,b in capture.get('receipt_windows',
+              [[capture['started_at'],capture['ended_at'] or capture['started_at']]])]
     for event in lifecycle['events']:
         if event['action']!='NEW_SIGNAL' or event['status']!='APPLIED':
             continue
         row=journal.rows[event['source_revision']];obs=row['observation']
         if event['capture_mode']!='LIVE_CAPTURE': reason='BACKFILL_NOT_LIVE'
         elif obs['kind']!='NEW' or obs['edited_at']: reason='INITIAL_EDIT_NOT_ORIGINAL_LIVE_SIGNAL'
-        elif not start<=timestamp(event['received_at'])<=end: reason='FIRST_RECEIPT_OUTSIDE_CAPTURE'
+        elif not any(a<=timestamp(event['received_at'])<=b for a,b in windows): reason='FIRST_RECEIPT_OUTSIDE_CAPTURE'
         else:
             reason='LIVE_FIRST_RECEIPT_IN_CAPTURE';selected.add(event['signal_key'])
         reasons[reason]+=1
@@ -54,6 +56,8 @@ def evaluate(journal,lifecycle,capture,quotes,assumptions=None,*,synthetic=False
         cases.append({'case':index,'side':state['side'],'published_at':state['published_at'],
                       'available_at':state['activated_at'],'state':state['state'],'reason':state['reason'],
                       'simulated_entry':state.get('entry'),'simulated_entry_at':state.get('entry_at'),
+                      'active_stop':state.get('stop'),
+                      'awaiting_more_capture':state['reason']=='END_OF_QUOTES_WITH_OPEN_ALLOCATION',
                       'legs':legs,'gross_usd':str(gross) if gross is not None else None,
                       'after_declared_commission_only_usd':str(after) if after is not None else None})
     closed=[c for c in cases if c['gross_usd'] is not None]
@@ -72,7 +76,8 @@ def evaluate(journal,lifecycle,capture,quotes,assumptions=None,*,synthetic=False
             'scenario_precommitted':bound is not None,
             'interpretation':('SETTINGS_RECORDED_AT_CAPTURE_START_NOT_EXECUTION_VALIDATION' if bound is not None else
                               'POST_CAPTURE_RECEIPT_REPLAY_NOT_PRECOMMITTED_VALIDATION'),
-            'limits':['SAMPLED_QUOTES_MAY_MISS_INTERMEDIATE_PRICE_PATH','NO_CROSS_CAPTURE_POSITION_CARRY',
+            'limits':['SAMPLED_QUOTES_MAY_MISS_INTERMEDIATE_PRICE_PATH',
+                      'SERIES_REBUILT_FROM_RETAINED_INPUTS' if capture.get('series_runs') else 'NO_CROSS_CAPTURE_POSITION_CARRY',
                       'DECLARED_COSTS_NOT_ACCOUNT_NET','NO_PORTFOLIO_MARGIN_OR_EXECUTION_APPROVAL'],
             'orders_enabled':False,'execution_eligible':False,'ml_training_performed':False}
 
@@ -91,5 +96,21 @@ def render(report):
     for c in report['cases']:
         parts.append('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in
                      (c['case'],c['state'],c['reason'],c['gross_usd'],c['after_declared_commission_only_usd']))+'</tr>')
-    parts.append('</table><p>Unknown or unfinished outcomes are not wins or losses. Actual account net is unknown. This file does not monitor new signals.</p></html>')
+    parts.append('</table>')
+    if report['capture'].get('series_runs'):
+        parts.append('<h2>Recorded windows (UTC)</h2><table><tr><th>Run</th><th>Start</th><th>End</th><th>Snapshots</th></tr>')
+        for cap in report['capture']['series_runs']:
+            parts.append('<tr>'+''.join('<td>'+esc(cap[k])+'</td>' for k in
+                         ('run_id','started_at','ended_at','samples'))+'</tr>')
+        parts.append('</table>')
+        for boundary in report['capture']['capture_boundaries']:
+            parts.append('<p>Unrecorded gap before '+esc(boundary['before_run'])+': '+
+                         esc(boundary['unrecorded_seconds'])+' seconds. No prices invented for this interval.</p>')
+    for c in report['cases']:
+        parts.append('<h2>Case '+esc(c['case'])+'</h2><p>Entry UTC: '+esc(c['simulated_entry_at'])+
+                     '; active SL: '+esc(c['active_stop'])+'; awaiting more capture: '+esc(c['awaiting_more_capture'])+'</p>')
+        for leg in c['legs']:
+            parts.append('<p>Allocation '+esc(leg['allocation'])+': '+esc(leg.get('exit_reason'))+
+                         ' at '+esc(leg.get('exit_at'))+'; exit price '+esc(leg.get('exit'))+'</p>')
+    parts.append('<p>Unknown or unfinished outcomes are not wins or losses. Actual account net is unknown. This file does not monitor new signals.</p></html>')
     return '\n'.join(parts)

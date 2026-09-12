@@ -1,5 +1,27 @@
 # P2 continuation handoff
 
+## Latest P2 multi-capture continuity (13 September 2026)
+
+Implemented BUILD_P2_MULTI_CAPTURE_CONTINUITY: repeated --run-id selects an
+ordered series; full retained-input replay carries TP1/TP2/SL/pending operations
+and existing risk reservations across runs without re-entering a signal. Frozen
+settings and broker facts must match; missing windows/gaps remain explicit.
+341 P2 tests passed in 19.398s, including 15 new chronology/privacy/bounds tests.
+Agent ran build/check on saved runs 20260909T173019Z-78f0b0f6 and
+20260912T035949Z-4426957a; saved JSON/HTML and raw/combined hashes inspected.
+346 snapshots across only 90.01156 recorded seconds; 210516.426906 seconds of
+unrecorded downtime between them. 47 historical signals excluded, zero live
+signals/outcomes, stale second run, unknown dollars. No new market evidence.
+No new connection, orders, history queries, ML, P1 runs or .env changes. Guide:
+[p2_capture_series.md](p2_capture_series.md). Same managed live_shadow output
+now holds this series; raw data and unrelated dirty work remain preserved.
+Existing risk-reservation behavior was confirmed and its field documentation
+corrected; full account equity/margin/execution policy is still not implemented.
+Operational next: explicit settings and fresh paired captures. Next code:
+automatic bounded capture rotation in one foreground paired collector, then
+account-margin/equity checks. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No demo execution approved.
+
 ## Latest P2 settings fixed before capture (12 September 2026)
 
 Implemented BUILD_P2_PRE_CAPTURE_SCENARIO_BINDING: explicit local draft/check,

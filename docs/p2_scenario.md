@@ -1,5 +1,13 @@
 # P2 settings saved before collection
 
+## Update: use the same settings for a capture series
+
+13 September: [p2_capture_series.md](p2_capture_series.md) implements continuity
+across selected runs. Each member must have the same captured parameters; reports
+rebuild from source inputs and display recording gaps. The old next-step text
+below is historical. Account margin/equity checks and automatic collector rotation
+remain planned; no execution is approved.
+
 Implemented 12 September 2026: BUILD_P2_PRE_CAPTURE_SCENARIO_BINDING.
 
 ## Outcome and purpose
@@ -91,7 +99,7 @@ an explicit assumption, never a claim that a missing charge was measured as zero
 | Field | Plain-English meaning and units |
 | --- | --- |
 | lots_per_allocation | Lots for EACH leg; 0.01 means 0.01 for TP1 + 0.01 for TP2 = 0.02 total. |
-| max_combined_risk_usd | Maximum modelled USD loss allowance for the TWO allocations of one signal. Not a portfolio budget or guaranteed stop-loss cap. |
+| max_combined_risk_usd | Combined modelled USD risk ceiling for a candidate's two allocations plus initial risk still reserved by open/uncertain signals in the replay. Does not measure margin, account equity or guarantee a stop-loss cap. |
 | commission_per_lot_per_side | USD charge for one lot on ONE side; the existing published Raw scenario of $7 round turn corresponds to 3.50 here, conditional on that tariff applying. Actual account tier/charges remain unconfirmed; see p2_broker_feasibility.md. |
 | adverse_slippage | Assumed adverse price movement per fill, in XAUUSD price units. |
 | max_spread | Largest acceptable ask-minus-bid difference in XAUUSD price units. |

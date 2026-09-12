@@ -8,6 +8,7 @@ import re
 from trading_app.p2.config import local_path, load_retention_days
 from trading_app.p2.shadow.inputs import Quote, load_inputs, validate_quotes
 from trading_app.p2.shadow.scenario import bound_assumptions
+from trading_app.p2.shadow.capture_series import combine
 from trading_app.p2.shadow.live_report import evaluate, render
 from trading_app.p2.shadow.quote_capture import materialize
 from trading_app.p2.signals.lifecycle import build_lifecycle
@@ -40,11 +41,41 @@ def inputs(root,directory,capture,assumptions_file,provider):
     return load_inputs(local_path(directory,'quotes.jsonl'),market_path(root,assumptions_file))
 
 
-def run(root,provider,command='build',run_id='latest',assumptions_file=None):
+def bundle(root,directories,provider,assumptions_file):
+    if len(directories)==1:
+        cap=materialize(directories[0])
+        quotes,policy=inputs(root,directories[0],cap,assumptions_file,provider)
+        return cap,quotes,policy
+    if assumptions_file is not None:
+        raise ValueError('P2_SERIES_REQUIRES_CAPTURED_SETTINGS')
+    captures=[];batches=[];quote_count=0
+    for directory in directories:
+        cap=materialize(directory);captures.append(cap)
+        path=local_path(directory,'quotes.jsonl')
+        if cap['quotes_exported']:
+            if path.stat().st_size>32000000:
+                raise ValueError('P2_REPLAY_INPUT_LIMIT')
+            batches.append([Quote(**json.loads(line)) for line in path.read_text(encoding='utf-8').splitlines()])
+        else:
+            batches.append([])
+        quote_count+=len(batches[-1])
+        if quote_count>100000:
+            raise ValueError('P2_SERIES_QUOTE_LIMIT')
+    return combine(captures,batches,provider)
+
+
+def run(root,provider,command='build',run_id='latest',assumptions_file=None,run_ids=None):
     if command not in {'build','check'} or (command=='check' and assumptions_file is not None):
         raise ValueError('P2_LIVE_REPORT_ARGUMENTS_INVALID')
     if not (root/'pyproject.toml').is_file():
         raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
+    requested=run_ids if run_ids is not None else [run_id]
+    if not 1<=len(requested)<=24:
+        raise ValueError('P2_SERIES_CAPTURE_LIMIT')
+    directories=[selected_run(root,identifier) for identifier in requested]
+    identifiers=[directory.name for directory in directories]
+    if len(set(identifiers))!=len(identifiers):
+        raise ValueError('P2_SERIES_DUPLICATE_RUN')
     path=local_path(root,'data/p2/raw/journal.jsonl')
     folder=local_path(root,'data/p2/reports/live_shadow')
     if not path.is_file():
@@ -53,12 +84,12 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
         journal=Journal(path,{},maintenance=True)
         journal.expire(load_retention_days(root));parse_journal(journal,provider)
         lifecycle=build_lifecycle(journal,provider)
-        directory=selected_run(root,run_id)
+        directory=directories[0]
         if command=='check':
             try:
                 binding=json.loads(local_path(folder,'binding.json').read_text())
                 if (binding['source_fingerprint']!=journal.source_fingerprint() or binding['provider']!=provider or
-                        binding['run_id']!=directory.name):
+                        binding.get('run_ids',[binding['run_id']])!=identifiers):
                     raise ValueError()
                 for name in ('report.json','index.html'):
                     if file_digest(local_path(folder,name))!=binding['files'][name]:
@@ -66,10 +97,9 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
                 assumptions_file=binding['assumptions_file']
                 if assumptions_file and file_digest(market_path(root,assumptions_file))!=binding['assumptions_digest']:
                     raise ValueError()
-                capture=materialize(directory)
+                capture,quotes,assumptions=bundle(root,directories,provider,assumptions_file)
                 if capture['capture_digest']!=binding['capture_digest']:
                     raise ValueError()
-                quotes,assumptions=inputs(root,directory,capture,assumptions_file,provider)
                 rebuilt=evaluate(journal,lifecycle,capture,quotes,assumptions)
                 report=json.loads(local_path(folder,'report.json').read_text())
                 if report!=rebuilt or local_path(folder,'index.html').read_text(encoding='utf-8')!=render(report):
@@ -78,12 +108,12 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
                 invalidate(path)
                 raise ValueError('P2_LIVE_REPORT_INVALID_REBUILD_REQUIRED') from None
         else:
-            capture=materialize(directory)
-            quotes,assumptions=inputs(root,directory,capture,assumptions_file,provider)
+            capture,quotes,assumptions=bundle(root,directories,provider,assumptions_file)
             report=evaluate(journal,lifecycle,capture,quotes,assumptions)
             if assumptions_file:
                 assumptions_file=market_path(root,assumptions_file).relative_to(root).as_posix()
             binding={'source_fingerprint':journal.source_fingerprint(),'provider':provider,'run_id':directory.name,
+                     'run_ids':identifiers,
                      'capture_digest':capture['capture_digest'],'assumptions_file':assumptions_file,
                      'assumptions_digest':file_digest(market_path(root,assumptions_file)) if assumptions_file else None}
             invalidate(path)
@@ -97,7 +127,8 @@ def run(root,provider,command='build',run_id='latest',assumptions_file=None):
             except BaseException:
                 invalidate(path);raise
         return {'status':'P2_LIVE_REPORT_OK' if command=='build' else 'P2_LIVE_REPORT_VERIFIED',
-                'run_id':directory.name,'readiness':report['readiness'],'capture_issues':capture['issues'],
+                'run_id':directory.name,'run_ids':identifiers,'readiness':report['readiness'],'capture_issues':capture['issues'],
+                'capture_boundaries':capture.get('capture_boundaries',[]),
                 'selection_counts':report['selection_counts'],'summary':report['summary'],
                 'lots_tp1':report['lots_tp1'],'lots_tp2':report['lots_tp2'],
                 'lots_total_per_signal':report['lots_total_per_signal'],
@@ -109,7 +140,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('command',choices=('build','check'))
     p.add_argument('--provider',required=True,choices=sorted(PROFILES))
-    p.add_argument('--run-id',default='latest')
+    p.add_argument('--run-id',dest='run_ids',action='append',help='Repeat in chronological order to follow a series; default latest')
     p.add_argument('--assumptions',dest='assumptions_file',help='Explicit scenario JSON under data/p2/market; omit for coverage report')
     args=p.parse_args(argv)
     try:
