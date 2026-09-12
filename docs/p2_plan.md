@@ -1,5 +1,26 @@
 # P2: Telegram signal collection and evaluation
 
+## Latest P2 live-capture shadow reporting (12 September 2026)
+
+Implemented BUILD_P2_CAPTURE_BOUND_LIVE_SHADOW_REPORT: verified capture-window
+selection of original live first receipts, optional explicit receipt replay,
+source/capture/scenario-bound JSON/HTML and separate TP1/TP2/TOTAL lot labels.
+312 P2 tests passed in 12.357s (ten new tests). Real paired 30-second run
+20260912T035949Z-4426957a finished 03:59:55-04:00:25 UTC: 116 stale snapshots,
+zero replay-ready quotes; 197 backfill revisions, zero live revisions in window.
+First quote source was Friday 11 September 20:56:57 UTC. New report build/check
+both verified successfully: all 47 recognized historical signals excluded from
+live selection; zero selected live signals/outcomes and null dollar results.
+No win/loss conclusion, orders, trade-history queries, ML, P1 runs or config changes.
+Actual JSON/HTML/hash chain/timestamps inspected; clients STOPPED. New observations
+invalidated the prior historical derived chart via its existing source rules;
+prior five-signal findings remain documented, not overturned. Unrelated work kept.
+Guide/functions/commands/limits: [p2_live_report.md](p2_live_report.md).
+Scenario choices are NOT precommitted; no full real-data risk/timing scenario was
+supplied. Next agree/save explicit settings before longer fresh-price collection,
+then multi-capture continuity and portfolio exposure/margin/risk controls. P1 next
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL is unchanged.
+
 ## Latest P2 money attached to historical signals (12 September 2026)
 
 Implemented BUILD_P2_REPLAY_MONEY_REPORT, the historical slice of the planned

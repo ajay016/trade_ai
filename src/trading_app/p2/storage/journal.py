@@ -14,6 +14,7 @@ from pathlib import Path
 from trading_app.p2.config import validate_providers
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.storage.report_cache import invalidate, reconcile
+from trading_app.p2.storage import live_report_cache
 
 
 def utcnow():
@@ -136,6 +137,7 @@ class Journal:
                 # Scrub detached managed reports BEFORE a durable source change,
                 # including the crash window between journal append and compaction.
                 invalidate(self.path)
+                live_report_cache.invalidate(self.path)
             had_lifecycle = self.lifecycle is not None
             with self.path.open("ab") as stream:
                 stream.write(encode(tx))
@@ -151,6 +153,7 @@ class Journal:
     def compact(self):
         try:
             reconcile(self.path,self.source_fingerprint(),(self.lifecycle or {}).get('historical_replay'))
+            live_report_cache.reconcile(self.path,self.source_fingerprint())
             atomic_json(self.path, {"version": 1, "rows": list(self.rows.values()),
                         "cursors": self.cursors, "redact": sorted(self.suppressed),
                         "redactions": self.redactions,
