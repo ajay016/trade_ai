@@ -1,5 +1,16 @@
 # P2 automatic signal chronology reports
 
+## Date-bound September 10 report (13 September 2026)
+
+Report selection now inherits publication_date_utc from the history manifest and
+persists it in report.json. Current managed signal_paths charts show run
+20260913T135915Z-df01da8f: four SELL and one BUY, five conditional TP1/TP2
+completions, zero stops; verified build/check and inspected JSON/HTML/five PNGs.
+The prospective strict-zone entry rule remains unchanged. Source-time backfill
+outcomes are not live receipt fills. Full timing/results/commands and 354-test
+conclusion: [p2_date_cohort.md](p2_date_cohort.md). Prior charts below are historical.
+
+
 ## New real cohort and elapsed-time overview (13 September 2026)
 
 Five additional 11 September signals now have verified time/price charts in run

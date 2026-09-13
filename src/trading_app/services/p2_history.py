@@ -3,7 +3,7 @@
 import argparse
 from collections import Counter
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import re
@@ -22,7 +22,18 @@ from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utc
 from trading_app.services.p2_capture import selected_run
 
 
-def choose(journal, lifecycle, count, skip_signals=0):
+def validate_publication_date(value):
+    if value is not None:
+        try:
+            if date.fromisoformat(value).isoformat()!=value:
+                raise ValueError()
+        except (TypeError,ValueError):
+            raise ValueError('P2_HISTORY_PUBLICATION_DATE_INVALID') from None
+    return value
+
+
+def choose(journal, lifecycle, count, skip_signals=0, publication_date=None):
+    validate_publication_date(publication_date)
     if type(skip_signals) is not int or not 0 <= skip_signals <= 10000:
         raise ValueError("P2_HISTORY_OFFSET_INVALID")
     roots = {}
@@ -31,6 +42,10 @@ def choose(journal, lifecycle, count, skip_signals=0):
             roots.setdefault(event["signal_key"], journal.rows[event["source_revision"]])
     # Selection uses recency only, never target claims, outcome or price movement.
     rows = sorted(roots.values(), key=lambda r: (timestamp(r["observation"]["published_at"]), r["key"]), reverse=True)
+    if publication_date is not None:
+        # Filter by source publication in UTC, never by local retrieval day or
+        # target claims. The date is saved in the manifest before price retrieval.
+        rows=[r for r in rows if timestamp(r['observation']['published_at']).date().isoformat()==publication_date]
     return rows[skip_signals:skip_signals+count], len(rows)
 
 
@@ -64,7 +79,8 @@ def validate_bounds(signals, before, after, extended=False):
 
 def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds=1800,
         run_id=None, terminal_path=None, expected_server=None, source_clock="utc", reference_capture_run=None,
-        source_factory=HistoricalSource, skip_signals=0, extend_from=None, max_new_pages=180):
+        source_factory=HistoricalSource, skip_signals=0, extend_from=None, max_new_pages=180, publication_date=None):
+    validate_publication_date(publication_date)
     if not (root/"pyproject.toml").is_file():
         raise ValueError("P2_RUN_FROM_REPOSITORY_ROOT")
     if type(skip_signals) is not int or not 0 <= skip_signals <= 10000:
@@ -96,6 +112,9 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
             signals, before_seconds, after_seconds = (manifest[k] for k in ("signals", "before_seconds", "after_seconds"))
             # Older manifests start at zero; resume uses the saved selection.
             skip_signals = manifest.get("skip_signals", 0)
+            if publication_date is not None and publication_date!=manifest.get('publication_date_utc'):
+                raise ValueError('P2_HISTORY_SELECTION_OVERRIDE_FORBIDDEN')
+            publication_date=manifest.get('publication_date_utc')
             source_clock = manifest["source_clock"]
             validate_bounds(signals,before_seconds,after_seconds,"extended_from" in manifest)
             if source_clock not in {"utc", "icmarkets-server"}:
@@ -116,18 +135,26 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                     raise ValueError("P2_HISTORY_EXTENSION_MUST_GROW")
                 signals,before_seconds,skip_signals,source_clock = (prior["signals"],prior["before_seconds"],
                     prior.get("skip_signals",0),prior["source_clock"])
+                if publication_date is not None and publication_date!=prior.get('publication_date_utc'):
+                    raise ValueError('P2_HISTORY_SELECTION_OVERRIDE_FORBIDDEN')
+                publication_date=prior.get('publication_date_utc')
                 validate_bounds(signals,before_seconds,after_seconds,True)
+            if not choose(journal,lifecycle,signals,skip_signals,publication_date)[0]:
+                # A mistyped/empty day must not replace the latest valid run pointer.
+                raise ValueError('P2_HISTORY_NO_PARSED_SIGNALS')
             directory = directory_for(root, utcnow().strftime("%Y%m%dT%H%M%SZ")+"-"+uuid.uuid4().hex[:8])
             directory.mkdir(parents=True, exist_ok=False)
             manifest = {"version": VERSION, "provider": provider, "source_fingerprint": journal.source_fingerprint(),
                         "signals": signals, "before_seconds": before_seconds, "after_seconds": after_seconds,
                         "source_clock": source_clock, "skip_signals": skip_signals, "created_at": utcnow().isoformat()}
+            if publication_date is not None:
+                manifest['publication_date_utc']=publication_date
             if parent:
                 # Create a new run: never rewrite the shorter source manifest/pages.
                 manifest.update(extended_from=parent.name,parent_manifest_digest=parent_wrapper["digest"])
             atomic_json(directory/"manifest.json", {"manifest": manifest, "digest": fingerprint(manifest)})
             atomic_json(directory.parent/"latest.json", {"run_id": directory.name})
-        selected, universe = choose(journal, lifecycle, signals, skip_signals)
+        selected, universe = choose(journal, lifecycle, signals, skip_signals, publication_date)
         if not selected:
             raise ValueError("P2_HISTORY_NO_PARSED_SIGNALS")
         parent = directory_for(root,manifest["extended_from"]) if "extended_from" in manifest else None
@@ -255,7 +282,7 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
         written = journal.save_lifecycle(lifecycle | extras | {"history_review": result})
         saved = Journal(path, {}, maintenance=True)
         verify_saved_lifecycle(saved)
-        saved_selected, _ = choose(saved, lifecycle, signals, skip_signals)
+        saved_selected, _ = choose(saved, lifecycle, signals, skip_signals, publication_date)
         if saved.lifecycle["history_review"] != result or \
                 review_records(directory, saved_selected, before_seconds, after_seconds) != records:
             raise ValueError("P2_HISTORY_SAVED_VERIFICATION_FAILED")
@@ -265,6 +292,7 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                   "receipt_basis": "ACTUAL_BATCH_RETRIEVAL_NOT_ORIGINAL_TICK_RECEIPT",
                   "signals_reviewed": len(values), "signals_not_selected": universe-len(values),
                   "skip_signals": skip_signals,
+                  "publication_date_utc":publication_date,
                   "selection": "LATEST_PUBLICATION_NOT_OUTCOME_SELECTED", "before_seconds": before_seconds,
                   "after_seconds": after_seconds, "pages_downloaded": downloaded, "pages_reused": reused,
                   "pages_inherited": inherited, "extended_from":manifest.get("extended_from"),
@@ -297,6 +325,7 @@ def main(argv=None):
     parser.add_argument("--run-id", help="Resume or inspect an existing run; supports latest")
     parser.add_argument("--signals", type=int, default=3)
     parser.add_argument("--skip-signals", type=int, default=0, help="Skip newest recognized signals before selecting this bounded batch")
+    parser.add_argument('--publication-date-utc',dest='publication_date',help='Select publications on this YYYY-MM-DD UTC date; persisted for resume/replay')
     parser.add_argument("--extend-from", help="Create a longer run using the same saved selection; supply --after-seconds")
     parser.add_argument("--max-new-pages", type=int, default=180, help="Pause after this many new one-minute pages (1..360); resume the run")
     parser.add_argument("--before-seconds", type=int, default=300)

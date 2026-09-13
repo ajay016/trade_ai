@@ -88,7 +88,7 @@ def run(root,provider,*,command='build',run_id='latest',scenario_index=1,rendere
             if fingerprint(manifest)!=wrapper['digest'] or wrapper['digest']!=saved['manifest_digest']:
                 raise ValueError('P2_HISTORY_HASH_MISMATCH')
             lifecycle=build_lifecycle(journal,provider)
-            selected,_=choose(journal,lifecycle,manifest['signals'],manifest.get('skip_signals',0))
+            selected,_=choose(journal,lifecycle,manifest['signals'],manifest.get('skip_signals',0),manifest.get('publication_date_utc'))
             if {row['key'] for row in selected}!=set(scenario['records']):
                 raise ValueError('P2_SIGNAL_REPORT_SELECTION_MISMATCH')
             cases=[]
@@ -105,6 +105,7 @@ def run(root,provider,*,command='build',run_id='latest',scenario_index=1,rendere
                     raise ValueError('P2_SIGNAL_REPORT_REPLAY_MISMATCH')
                 cases.append(build_case(index+1,row,original,quotes,lifecycle,end))
             report={'version':VERSION,'run_id':saved['run_id'],'scenario_index':scenario_index,
+                    'publication_date_utc':manifest.get('publication_date_utc'),
                     'scenario':scenario['scenario'],'source_fingerprint':journal.source_fingerprint(),
                     'replay_digest':digest(saved),'generated_at':utcnow().isoformat(),
                     'cost_basis':'DECLARED_SCENARIO_NOT_ACCOUNT_MEASUREMENT',

@@ -39,7 +39,7 @@ def scenarios(mode, reference, latency, slippage, cost):
 
 
 def calculate(journal, lifecycle, directory, manifest, policy, window_cache=None):
-    rows,_ = choose(journal,lifecycle,manifest["signals"],manifest.get("skip_signals",0))
+    rows,_ = choose(journal,lifecycle,manifest["signals"],manifest.get("skip_signals",0),manifest.get('publication_date_utc'))
     cache = {} if window_cache is None else window_cache
     records = {}
     for index,row in enumerate(rows):
@@ -119,7 +119,7 @@ def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price
                   "scenarios":[calculate(journal,lifecycle,directory,manifest,p,cache) for p in policies],
                   "execution_eligible":False}
         if grid is not None:
-            _,universe = choose(journal,lifecycle,manifest["signals"],manifest.get("skip_signals",0))
+            _,universe = choose(journal,lifecycle,manifest["signals"],manifest.get("skip_signals",0),manifest.get('publication_date_utc'))
             result["sensitivity"] = {"version":"p2-sensitivity-1.0.0", "signals_available":universe,
                 "skip_signals":manifest.get("skip_signals",0), "signals_requested":manifest["signals"],
                 "selection":"PUBLICATION_RECENCY_SAME_SIGNALS_ALL_SCENARIOS",

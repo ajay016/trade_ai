@@ -1,5 +1,17 @@
 # P2 bounded historical broker-price review
 
+## Date selection and new real cohort (13 September 2026)
+
+New `--publication-date-utc YYYY-MM-DD` filters source publication UTC day before
+skip/count; hashed manifests preserve it across resume/extension/replay/report.
+Old manifests are compatible; full-source binding still applies. Empty dates
+fail without replacing latest. `signals_available` refers to the date-filtered
+pool when a date is supplied. Run 20260913T135915Z-df01da8f is now latest: ALL five
+September 10 signals, fixed 5-minute pre/115-minute post windows, 600 pages.
+354 P2 tests passed. Full evidence/commands: [p2_date_cohort.md](p2_date_cohort.md).
+Older 'latest' notices below are historical and must not select today's run.
+
+
 ## Batch ceiling correction and new real cohort (13 September 2026)
 
 The ordinary batch row limit now scales as 250000 times the requested signal

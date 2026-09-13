@@ -1,5 +1,32 @@
 # P2 continuation handoff
 
+## Latest P2 date-selected evidence (13 September 2026)
+
+Implemented UTC publication-date selection, persisted through resume/extension,
+replay and charts; eight new tests, 354 P2 tests passed in 22.285s. Evaluated ALL
+five retained initial signals dated September 10 (four SELL, one BUY), fixed
+5-minute pre/115-minute post windows, 1s delay, 0.10 adverse slippage. Real run
+20260913T135915Z-df01da8f: 600 pages, 488981 raw rows, 488962 globally unique
+source-time/bid/ask tuples across five separate two-hour windows. Actual retrieval
+September 13 13:59:17.398614–14:01:08.924129 UTC. This adds a different date.
+Touch-market: five TP1/TP2 completions, zero stop exits; TP2 54.418–3494.424s after
+publication. Three stop amendments; two TP2 exits occurred before an amendment.
+Strict-zone: five slipped entry rejections, not losses. Same illustrative .01 lot
+EACH leg (.02 total/signal): $43 gross / $42.30 published Raw commission-only;
+actual account net unknown. All messages are backfill, not live entry receipts.
+Agent ran download/resume, offline replay, read-only money/chart build and offline
+check; saved_report_verified=true. Actual JSON/HTML and five PNGs inspected; BUY
+case 5 and SELL case 3 visually checked. Software tests are not trading evidence.
+Exact results, timestamps, changed functions, commands already run, viewing/test
+commands and failure meanings: [p2_date_cohort.md](p2_date_cohort.md).
+Managed signal_paths now shows this run; earlier derived charts are replaced,
+raw pages preserved. New source data can still invalidate source-bound runs.
+No orders, ML, P1 rerun, deal search, new Telegram collection or .env edits.
+Next: September 9 fixed-window evidence, all six signals in bounded five-plus-one
+batches, then explicit-policy live receipt shadow comparison. No demo execution.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+
 ## Latest P2 expanded real signal evidence (13 September 2026)
 
 Priority shifted to more actual signal/price evidence following the owner's feedback.
