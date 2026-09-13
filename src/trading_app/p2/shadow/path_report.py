@@ -1,10 +1,43 @@
 """Source-bound chronology records and display sampling; no trading decisions."""
 
 from decimal import Decimal
+from datetime import timedelta
 
 from trading_app.p2.shadow.inputs import timestamp
 
-VERSION='p2-signal-path-report-1.1.0'
+VERSION='p2-signal-path-report-1.2.0'
+
+
+def entry_quote_summary(row, quotes, scenario):
+    """Describe full post-activation quotes without inferring entry eligibility."""
+    if scenario is None:
+        return None
+    obs, parsed = row['observation'], row['signal_parse']
+    active = timestamp(obs['edited_at'] or obs['published_at']) + timedelta(seconds=float(scenario['latency_seconds']))
+    field = 'ask' if parsed['side']=='BUY' else 'bid'
+    widen = Decimal(scenario['widen_per_side']) * (1 if field=='ask' else -1)
+    low, high = Decimal(parsed['entry_low']), Decimal(parsed['entry_high'])
+    first = minimum = maximum = None
+    count = touches = 0
+    for q in quotes:
+        if timestamp(q.event_at) < active:
+            continue
+        price = Decimal(getattr(q,field)) + widen
+        if first is None:
+            first = {'at':q.event_at, 'price':str(price)}
+        minimum = price if minimum is None else min(minimum,price)
+        maximum = price if maximum is None else max(maximum,price)
+        count += 1
+        touches += low <= price <= high
+    # Range bracketing cannot prove an observed zone touch, quote ordering,
+    # broker fill, or entry permission after a cancel/expiry/previous exit.
+    return {'scope':'FULL_POST_ACTIVATION_WINDOW_NOT_ENTRY_ELIGIBILITY',
+            'active_at':active.isoformat(), 'quote_side':field, 'quote_count':count,
+            'first_quote':first, 'minimum':str(minimum) if minimum is not None else None,
+            'maximum':str(maximum) if maximum is not None else None,
+            'zone_quote_count':touches, 'exact_price_required':low==high,
+            'prices_on_both_sides':minimum is not None and minimum<low and maximum>high,
+            'execution_inferred':False}
 
 
 def timing_summary(case):
@@ -129,4 +162,5 @@ def build_case(number,row,outcome,quotes,lifecycle,window_end):
             'net_pnl_usd':None,'coverage':outcome['coverage'],
             'window_end':window_end.isoformat(),'points':display_points(quotes,published)}
     case['timing']=timing_summary(case)
+    case['entry_quotes']=entry_quote_summary(row,quotes,outcome.get('scenario'))
     return case

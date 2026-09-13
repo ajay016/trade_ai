@@ -1,5 +1,35 @@
 # P2: Telegram signal collection and evaluation
 
+## Latest P2 September 9 sample and entry explanation (13 September 2026)
+
+Evaluated all six recognized September 9 initial signals in five-plus-one batches,
+keeping 5-minute pre/115-minute post windows, archive bid/ask, 1s delay and .10
+adverse slippage. A=20260913T150809Z-2ce3bb73 (five); B=20260913T151031Z-7988b630
+(one, skip 5). 720 pages, 384048 raw rows, 345917 globally unique timestamp/bid/ask
+tuples across overlapping windows. Both-policy replays and chart/money checks ran.
+Touch-market: two TP1/TP2 completions, three open at cutoff, one no-entry, zero
+stops. Two completed paths subtotal $17.20 gross / $16.92 published Raw commission
+only at .01 lot EACH leg; whole-day and account net unknown. Three morning signals
+overlap the original five-hour study, which documented later completion: do not
+count them twice or call shorter-window unknowns losses. Three afternoon signals
+are additional publications. The 17:00:58 BUY has no exact 4409 ask touch among
+43763 post-edit-plus-delay quotes despite range 4405.20–4421.60. Entry semantics
+matter; price bracketing is not proof of a recorded touch or an execution.
+Implemented entry_quote_summary and human-readable report explanation, version
+1.2.0. Quotes use BUY ask/SELL bid, scenario widening and edit+latency. Full-window
+counts do not imply permission after cancel/expiry/exit. Five new tests; 359 P2
+tests passed in 15.880s. Agent inspected saved JSON/HTML and all six PNGs; three
+charts visually checked. Latest verified managed report holds A's five cases;
+B's earlier chart was checked then replaced; no combined six-case HTML yet.
+History latest pointer remains B: use explicit run IDs. Raw pages are preserved.
+Full chronology, overlap, files, exact already-run/view/rebuild/test commands:
+[p2_september09_evidence.md](p2_september09_evidence.md).
+Next: explicit bounded market-on-availability entry-policy comparison on the same
+sample, preserving this exact-touch benchmark, then prospective receipt shadow.
+No orders, new Telegram collection, deal search, ML, P1 run, .env or dependency
+changes. P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+
 ## Latest P2 date-selected evidence (13 September 2026)
 
 Implemented UTC publication-date selection, persisted through resume/extension,

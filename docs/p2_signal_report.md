@@ -1,5 +1,19 @@
 # P2 automatic signal chronology reports
 
+## September 9 results and entry-quote explanation (13 September 2026)
+
+Report version 1.2.0 adds entry_quotes to JSON and readable adjusted quote ranges/
+counts after each event ledger. The activation boundary is retained edit (or
+publication) plus scenario delay; BUY uses ask, SELL bid, with scenario widening.
+Counts cover the full remaining window, not entry permissions after cancellation,
+expiry or prior exits. Prices on both sides never manufacture an exact-zone quote.
+The real no-entry BUY demonstrates this: no 4409 ask among 43763 quotes, despite
+prices above/below. No replay policy changed. 359 P2 tests passed.
+Current report is A=20260913T150809Z-2ce3bb73, containing five cases; B's sixth
+case was built/checked separately. All-six results, limitations and explicit-ID
+commands: [p2_september09_evidence.md](p2_september09_evidence.md).
+
+
 ## Date-bound September 10 report (13 September 2026)
 
 Report selection now inherits publication_date_utc from the history manifest and

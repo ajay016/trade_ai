@@ -106,6 +106,16 @@ def html_report(report):
             content.append('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in
                 (event['kind'],event.get('allocation','—'),event['at'],event['seconds_after_publication'],event.get('received_at','Not an actual fill receipt'),event.get('price','—')))+'</tr>')
         content.append('</table>')
+        eq=case.get('entry_quotes')
+        if eq:
+            content.append('<p>Entry quote check from '+esc(eq['active_at'])+': '+esc(eq['quote_count'])+
+                ' adjusted '+esc(eq['quote_side'])+' quotes; range '+esc(eq['minimum'])+' to '+esc(eq['maximum'])+
+                '; '+esc(eq['zone_quote_count'])+' quotes inside the provider entry zone. '+
+                ('The entry requires one exact price. ' if eq['exact_price_required'] else '')+
+                ('Prices appeared on both sides of the zone. ' if eq['prices_on_both_sides'] else '')+
+                'This covers the whole remaining window, including after exits/cancellations. '
+                'It does not establish entry permission or a broker fill. Prices on both sides '
+                'do not prove a recorded quote touched the zone.</p>')
         if case.get('money'):
             m=case['money']
             content.append('<h3>Money at simulated exits</h3><p>'+esc(m['status'])+
