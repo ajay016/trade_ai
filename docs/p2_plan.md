@@ -1,5 +1,32 @@
 # P2: Telegram signal collection and evaluation
 
+## Latest P2 expanded real signal evidence (13 September 2026)
+
+Priority shifted to more actual signal/price evidence following the owner's feedback.
+Downloaded/evaluated five newer SELL signals from 11 September 14:16:10–14:52:12 UTC,
+selected by recency before outcomes, with fixed 5-minute pre/115-minute post windows.
+Run 20260913T131639Z-63269a25: 600 pages, 550651 raw rows; 148792 unique timestamp/
+bid/ask tuples across overlapping windows, spanning 14:11:10–16:47:12 UTC that day.
+Touch-market, 1s delay, 0.10 adverse slippage: all five entry -> TP1 -> SL-to-entry
+-> TP2. TP1 120.608–1501.258s; TP2 129.278–1561.610s after publication. No stops.
+Strict-zone comparison: five quote touches but no entries due to slippage outside
+allowed entry geometry; policy rejections, not losses. Both results retained.
+Read-only broker money at 0.01 lot EACH leg (0.02 total/signal): $43 gross and
+$42.30 Raw published commission-only total; actual net unknown. Five correlated
+SELL messages from one afternoon, not independent regimes or a general win rate.
+Code: corrected multi-signal row budget within existing 1.25M absolute ceiling;
+added persisted elapsed-time summaries and all-signal HTML overview. 346 tests
+passed in 21.091s (five new). Initial run hit old ceiling after 274 pages; same
+selection/horizon resumed with 326 new pages. No outcome-based horizon extension.
+Agent ran real download, offline two-policy replay, money/chart build and offline
+check; actual JSON/HTML/all five PNGs verified, cases 1/2 visually inspected.
+Full chronology, exact commands, files and interpretation:
+[p2_expanded_signal_evidence.md](p2_expanded_signal_evidence.md).
+No new Telegram collection, orders, deal searches, ML, P1 runs or .env changes.
+Next prioritize fixed-cohort evidence on other dates, then actual live receipt
+shadow comparisons with an explicit entry policy. Rotation is a supporting task.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Latest P2 multi-capture continuity (13 September 2026)
 
 Implemented BUILD_P2_MULTI_CAPTURE_CONTINUITY: repeated --run-id selects an

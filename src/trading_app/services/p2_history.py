@@ -188,7 +188,11 @@ def run(root, provider, *, command, signals=3, before_seconds=300, after_seconds
                     if (page["start"], page["end"]) != (left.isoformat(), right.isoformat()):
                         raise ValueError("P2_HISTORY_WINDOW_MISMATCH")
                     total += len(page["rows"])
-                    if total > (MAX_EXTENDED_RUN_ROWS if parent else MAX_RUN_ROWS):
+                    # Each window is independently bounded by load_window. A
+                    # multi-signal batch must not inherit the one-window ceiling.
+                    # Keep the existing absolute 1.25M-row batch safety ceiling.
+                    limit = MAX_EXTENDED_RUN_ROWS if parent else min(MAX_EXTENDED_RUN_ROWS, MAX_RUN_ROWS * signals)
+                    if total > limit:
                         raise ValueError("P2_HISTORY_RUN_LIMIT")
                     atomic_json(directory/"status.json", {"state": "READING", "pages_checked": reused+downloaded,
                                 "raw_rows": total, "heartbeat_at": utcnow().isoformat(), "orders_enabled": False})

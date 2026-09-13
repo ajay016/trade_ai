@@ -5,6 +5,7 @@ from html import escape
 import os
 
 from trading_app.p2.shadow.inputs import timestamp
+from trading_app.p2.shadow.path_report import timing_summary
 
 
 def chart(case,path):
@@ -80,6 +81,17 @@ def html_report(report):
                        ' · Gross USD sum: '+esc(money['summary']['gross_usd_sum'])+
                        ' · After commission ONLY: '+esc(money['summary']['after_commission_only_usd_sums'])+
                        '<br>Actual account net, portfolio risk and margin: unknown.</p></div>')
+    content.append('<h2>All signals at a glance</h2><p>Elapsed minutes after publication, using the declared historical scenario. '
+                   'A dash means no established event, not a zero-minute fill. Later uncredited touches appear below each chart.</p>'
+                   '<table><tr><th>Case</th><th>Published UTC</th><th>Side</th><th>Outcome</th>'
+                   '<th>Entry min</th><th>TP1 min</th><th>SL change min</th><th>TP2 min</th><th>Stop min</th></tr>')
+    for case in report['cases']:
+        timing=timing_summary(case)
+        elapsed=[('—' if timing[k+'_seconds'] is None else f"{timing[k+'_seconds']/60:.3f}")
+                 for k in ('entry','tp1','sl_change','tp2','stop')]
+        content.append('<tr>'+''.join('<td>'+esc(v)+'</td>' for v in
+                       (case['case'],case['published_at'],case['side'],case['outcome'],*elapsed))+'</tr>')
+    content.append('</table>')
     for case in report['cases']:
         dhaka=timestamp(case['published_at']).astimezone(timezone(timedelta(hours=6)))
         content.extend([f"<section id='case-{case['case']}'><h2>Case {case['case']} — {esc(case['side'])}: {esc(case['outcome'])}</h2>",

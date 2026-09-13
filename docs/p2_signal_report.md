@@ -1,5 +1,14 @@
 # P2 automatic signal chronology reports
 
+## New real cohort and elapsed-time overview (13 September 2026)
+
+Five additional 11 September signals now have verified time/price charts in run
+20260913T131639Z-63269a25. All five complete TP1/TP2 under the previously declared
+touch-market scenario. New timing_summary and the overview table show event
+minutes at a glance, while JSON retains exact seconds and UTC timestamps.
+The older five-signal findings below remain historical. Full new results and
+commands: [p2_expanded_signal_evidence.md](p2_expanded_signal_evidence.md).
+
 Implemented 10 September 2026: BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT.
 This is a repeatable local report command, not a background monitor or dashboard.
 

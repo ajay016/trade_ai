@@ -10,7 +10,7 @@ from unittest.mock import patch
 from test_p2_capture import settings
 from test_p2_history import FakeHistory
 from trading_app.p2.shadow.historical_replay import Scenario,reconstruct
-from trading_app.p2.shadow.path_report import build_case,classify,display_points
+from trading_app.p2.shadow.path_report import build_case,classify,display_points,timing_summary
 from trading_app.p2.shadow.path_report_render import html_report
 from trading_app.p2.shadow.synthetic import NOW,at,message,quote
 from trading_app.p2.signals.lifecycle import build_lifecycle
@@ -69,6 +69,27 @@ class SignalReportTests(TestCase):
         self.assertEqual(case['received_at'],self.j.rows[case['source_revision']]['observation']['observed_at'])
         self.assertIsNone(case['net_price_units']);self.assertFalse(case['later_target_touches'])
         self.assertTrue(all(e['timing_basis']=='COUNTERFACTUAL_NOT_ACTUAL_FILL' for e in case['events'] if e['kind'].startswith('SIM_')))
+
+    def test_elapsed_overview_matches_events_and_keeps_unknown_stop(self):
+        case=self.case([quote(1,3000,3001),quote(2,3010,3011),quote(3,3020,3021)])
+        self.assertEqual([case['timing'][k+'_seconds'] for k in ('entry','tp1','tp2')],[1,2,3])
+        self.assertIsNone(case['timing']['stop_seconds'])
+        text=html_report({'run_id':'run','generated_at':at(0),'scenario':{},'cases':[case]})
+        self.assertIn('All signals at a glance',text)
+        self.assertIn('0.033',text)
+
+    def test_timing_keeps_stopped_leg_and_later_touch_distinct(self):
+        case=self.case([quote(1,3000,3001),quote(2,2988,2989),quote(3,3020,3021)])
+        self.assertEqual(case['timing']['stop_seconds'],2)
+        self.assertIsNone(case['timing']['tp2_seconds'])
+        self.assertEqual(case['timing']['later_uncredited_tp2_seconds'],3)
+
+    def test_ambiguous_branch_does_not_get_exact_overview_times(self):
+        case=self.case([quote(1,3000,3001),quote(2,3020,3021)])
+        case['outcome']='UNCERTAIN_PATH'
+        result=timing_summary(case)
+        self.assertEqual(result['timing_status'],'AMBIGUOUS_PATH')
+        self.assertIsNone(result['entry_seconds']);self.assertIsNone(result['tp2_seconds'])
 
     def test_unfilled_open_cancelled_and_alternatives_stay_separate(self):
         self.assertEqual(self.case([quote(1,4000,4001)])['outcome'],'NO_ENTRY')

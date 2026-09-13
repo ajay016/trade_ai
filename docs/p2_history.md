@@ -1,5 +1,15 @@
 # P2 bounded historical broker-price review
 
+## Batch ceiling correction and new real cohort (13 September 2026)
+
+The ordinary batch row limit now scales as 250000 times the requested signal
+count, capped at 1250000. Independent 20000-row page and per-window bounds remain.
+This fixes a five-signal batch being stopped by a one-window-sized aggregate cap;
+it does not relax chronology, source validation or outcome rules. Two regression
+tests verify both the scaled budget and absolute ceiling. The real run resumed
+274 saved pages and retrieved 326 more with identical selection/windows.
+New cohort/results: [p2_expanded_signal_evidence.md](p2_expanded_signal_evidence.md).
+
 Latest 10 September: longer bounded history and explicit entry-policy comparison
 are implemented. See [p2_extended_history.md](p2_extended_history.md) for current
 results, 251 tests and exact commands. `latest` now points to the five-hour child

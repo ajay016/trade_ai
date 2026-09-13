@@ -4,7 +4,25 @@ from decimal import Decimal
 
 from trading_app.p2.shadow.inputs import timestamp
 
-VERSION='p2-signal-path-report-1.0.0'
+VERSION='p2-signal-path-report-1.1.0'
+
+
+def timing_summary(case):
+    """Compact elapsed-time view; ambiguous branches never become exact exits."""
+    known=case['outcome']!='UNCERTAIN_PATH'
+    result={'timing_status':'CONDITIONAL_PATH' if known else 'AMBIGUOUS_PATH',
+            'window_seconds':(timestamp(case['window_end'])-timestamp(case['published_at'])).total_seconds()}
+    for name,kind in (('entry','SIM_ENTRY'),('tp1','SIM_TP1'),('tp2','SIM_TP2'),
+                      ('stop','SIM_STOP'),('sl_change','SIM_SL_CHANGE')):
+        values=[e['seconds_after_publication'] for e in case['events'] if e['kind']==kind]
+        result[name+'_seconds']=min(values) if known and values else None
+    # Distinguish later archive touches from allocation exits; these columns
+    # must never inflate the TP completion count after a stop or provider close.
+    for target in (1,2):
+        values=[(timestamp(e['at'])-timestamp(case['published_at'])).total_seconds()
+                for e in case['later_target_touches'] if e['target']==target]
+        result['later_uncredited_tp'+str(target)+'_seconds']=min(values) if values else None
+    return result
 
 
 def classify(outcome):
@@ -95,7 +113,7 @@ def build_case(number,row,outcome,quotes,lifecycle,window_end):
                 later.append({'target':allocation,'at':touch.event_at,'credited_as_exit':False,
                               'quote_basis':'UNADJUSTED_ARCHIVE_PRICE_OBSERVATION',
                               'reason':'TARGET_AFTER_ALLOCATION_ALREADY_CLOSED'})
-    return {'case':number,'source_revision':row['revision'],'side':parsed['side'],
+    case={'case':number,'source_revision':row['revision'],'side':parsed['side'],
             'published_at':obs['published_at'],'received_at':obs['observed_at'],
             'first_receipts':row.get('first_receipts',{}),'capture_mode':obs['capture_mode'],
             'initial_snapshot_edited':bool(obs['edited_at']),'entry_low':parsed['entry_low'],
@@ -110,3 +128,5 @@ def build_case(number,row,outcome,quotes,lifecycle,window_end):
             'net_price_units_range':outcome.get('net_price_units_range'),
             'net_pnl_usd':None,'coverage':outcome['coverage'],
             'window_end':window_end.isoformat(),'points':display_points(quotes,published)}
+    case['timing']=timing_summary(case)
+    return case

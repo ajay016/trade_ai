@@ -234,6 +234,29 @@ class HistoryTests(TestCase):
             with self.assertRaisesRegex(RuntimeError,"P2_ALREADY_RUNNING"):
                 run(self.root,PROVIDER,command="collect")
 
+    def test_five_signal_batch_uses_per_window_budget(self):
+        self.j.commit([message(i,seconds=-i) for i in range(2,6)])
+        with patch('trading_app.services.p2_history.load_retention_days',return_value=10), \
+             patch('trading_app.services.p2_history.load_settings',return_value=settings()), \
+             patch('trading_app.p2.storage.journal.utcnow',return_value=NOW), \
+             patch('trading_app.services.p2_history.MAX_RUN_ROWS',40):
+            result=run(self.root,PROVIDER,command='collect',signals=5,before_seconds=2,after_seconds=30,
+                       source_factory=FakeHistory)
+            self.assertEqual(result['raw_rows'],160)
+            self.assertTrue(result['saved_review_verified'])
+            self.assertEqual(run(self.root,PROVIDER,command='inspect',run_id='latest')['pages_reused'],5)
+
+    def test_batch_still_enforces_absolute_row_ceiling(self):
+        self.j.commit([message(i,seconds=-i) for i in range(2,6)])
+        with patch('trading_app.services.p2_history.load_retention_days',return_value=10), \
+             patch('trading_app.services.p2_history.load_settings',return_value=settings()), \
+             patch('trading_app.p2.storage.journal.utcnow',return_value=NOW), \
+             patch('trading_app.services.p2_history.MAX_RUN_ROWS',40), \
+             patch('trading_app.services.p2_history.MAX_EXTENDED_RUN_ROWS',100):
+            with self.assertRaisesRegex(ValueError,'RUN_LIMIT'):
+                run(self.root,PROVIDER,command='collect',signals=5,before_seconds=2,after_seconds=30,
+                    source_factory=FakeHistory)
+
     def test_selection_uses_recency_not_claims(self):
         self.j.commit([message(2,seconds=20),message(3,seconds=10)])
         parse_journal(self.j,PROVIDER)
