@@ -87,13 +87,27 @@ def summary(result):
             "interpretation":"CONDITIONAL_SOURCE_TIME_PATHS_NOT_EXECUTABLE_PROVIDER_PERFORMANCE"}
 
 
-def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price_units, round_trip_cost_price_units=None, *, grid=None, entry_policy="strict-zone"):
+def entry_variants(entry_policy, deviations=None):
+    if entry_policy in {'market-on-availability','compare-market'}:
+        if not deviations:
+            raise ValueError('P2_ENTRY_DEVIATION_REQUIRED')
+        if len(deviations)>24:
+            raise ValueError('P2_SENSITIVITY_GRID_LIMIT')
+        limits=list(dict.fromkeys(str(number(d).normalize()) for d in deviations))
+        variants=[('market-on-availability',d) for d in limits]
+        return ([('strict-zone',None),('touch-market',None)] if entry_policy=='compare-market' else [])+variants
+    if deviations is not None:
+        raise ValueError('P2_ENTRY_DEVIATION_NOT_APPLICABLE')
+    return [('strict-zone',None),('touch-market',None)] if entry_policy=='both' else [(entry_policy,None)]
+
+
+def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price_units, round_trip_cost_price_units=None, *, grid=None, entry_policy="strict-zone", max_entry_deviations=None):
     # Validate explicit numeric choices before any maintenance or file mutation.
     Scenario("ARCHIVE_DIAGNOSTIC","0",latency_seconds,slippage_price_units,round_trip_cost_price_units)
     choices = [(latency_seconds,slippage_price_units,round_trip_cost_price_units)] if grid is None else grid
-    entry_modes = ["strict-zone","touch-market"] if entry_policy=="both" else [entry_policy]
-    for mode in entry_modes:
-        Scenario("ARCHIVE_DIAGNOSTIC","0",latency_seconds,slippage_price_units,entry_policy=mode)
+    entry_modes = entry_variants(entry_policy,max_entry_deviations)
+    for mode,limit in entry_modes:
+        Scenario("ARCHIVE_DIAGNOSTIC","0",latency_seconds,slippage_price_units,entry_policy=mode,max_entry_deviation_price_units=limit)
     if not choices or len(choices)*(2 if spread_scenario=="both" else 1)*len(entry_modes)>24:
         raise ValueError("P2_SENSITIVITY_GRID_LIMIT")
     for latency,slippage,cost in choices:
@@ -111,8 +125,8 @@ def run(root, provider, run_id, spread_scenario, latency_seconds, slippage_price
             raise ValueError("P2_HISTORY_SOURCE_CHANGED")
         lifecycle = build_lifecycle(journal,provider)
         reference = inspection["reference_validation"]
-        policies = [replace(p,entry_policy=mode) for latency,slippage,cost in choices
-                    for p in scenarios(spread_scenario,reference,latency,slippage,cost) for mode in entry_modes]
+        policies = [replace(p,entry_policy=mode,max_entry_deviation_price_units=limit) for latency,slippage,cost in choices
+                    for p in scenarios(spread_scenario,reference,latency,slippage,cost) for mode,limit in entry_modes]
         cache = {}
         result = {"version":VERSION,"run_id":directory.name,"source_fingerprint":journal.source_fingerprint(),
                   "manifest_digest":manifest_wrapper["digest"],"reference_validation":reference,
@@ -151,7 +165,9 @@ def main(argv=None):
     parser.add_argument("--latency-seconds",required=True)
     parser.add_argument("--slippage-price-units",required=True)
     parser.add_argument("--round-trip-cost-price-units",help="Optional declared fee per unit; omitted means net unknown")
-    parser.add_argument("--entry-policy",choices=("strict-zone","touch-market","both"),default="strict-zone")
+    parser.add_argument("--entry-policy",choices=("strict-zone","touch-market","both","market-on-availability","compare-market"),default="strict-zone")
+    parser.add_argument('--max-entry-deviation-price-units',dest='max_entry_deviations',action='append',
+                        help='Required for market entry; repeat for a bounded comparison, no live default')
     args = parser.parse_args(argv)
     try:
         print("P2_HISTORICAL_REPLAY_STARTING: offline conditional reconstruction; no orders.",flush=True)

@@ -1,5 +1,15 @@
 # P2 automatic signal chronology reports
 
+## Current market-entry comparison report (15 September 2026)
+
+Current run 20260913T150809Z-2ce3bb73, scenario 4: bounded market-on-availability,
+cap 2.00. Two both-target outcomes, one TP1 then moved-SL stop, two open paths.
+The later TP2 touch on the stopped case is explicitly uncredited. No dollar
+calculation was run for changed entries; current report has no money section.
+Deviation rejection is classified as a policy rejection. All four comparison
+scenarios remain saved. Results/commands: [p2_market_entry.md](p2_market_entry.md).
+
+
 ## September 9 results and entry-quote explanation (13 September 2026)
 
 Report version 1.2.0 adds entry_quotes to JSON and readable adjusted quote ranges/

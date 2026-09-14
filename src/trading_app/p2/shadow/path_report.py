@@ -74,6 +74,8 @@ def classify(outcome):
     if status=='CANCELLED':
         return 'CANCELLED_BEFORE_ENTRY'
     if outcome.get('entry') is None and status=='NOT_EVALUATED':
+        if outcome.get('reason')=='ENTRY_DEVIATION_LIMIT':
+            return 'ENTRY_REJECTED_BY_POLICY'
         return 'ENTRY_REJECTED_BY_POLICY' if outcome.get('entry_diagnostics',{}).get('slippage_rejected_candidate') else 'NO_ENTRY'
     return 'UNRESOLVED'
 

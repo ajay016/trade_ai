@@ -1,5 +1,35 @@
 # P2: Telegram signal collection and evaluation
 
+## Latest P2 bounded market-entry comparison (15 September 2026)
+
+Implemented historical market-on-availability and compare-market with mandatory,
+repeatable max-entry-deviation-price-units. One first actionable quote attempt;
+BUY ask/SELL bid plus declared slippage, absolute distance from entry zone on both
+sides, terminal rejection if beyond cap. No waiting for a nicer price. Existing
+exact-touch policies remain; same-timestamp alternatives and SL/TP rules retained.
+Owner delegated exploratory cap selection; compared 1.00 and 2.00, not live defaults.
+Reused Sep 9 five-signal run 20260913T150809Z-2ce3bb73, fixed windows/delay/slippage.
+Strict: zero entries. Touch benchmark: two both-TP, two open, one no entry. Cap 1:
+one both-TP, one open, three rejected. Cap 2: two both-TP, one TP1-then-SL, two open.
+New stop on 17:00:58 BUY: entry +2.014s, TP1 +77.913s, SL-to-entry +78.951s,
+STOP +105.563s; later TP2 +284.569s is uncredited. No SL before TP1 observed here.
+This qualifies earlier no-stop findings; it is not a full losing signal before
+fees (TP1 gained 2.25 price units; remaining leg lost .10). Account net unknown.
+Three completed cap-2 paths are NOT three both-target completions. Same historical
+signals, no new independent sample. Two old-policy benchmark counts reproduced.
+369 P2 tests passed in 18.232s (ten new). Offline replay/build/check succeeded;
+saved JSON/HTML/five PNGs inspected, new stopped case visually checked. No MT5 or
+Telegram connection/download, new dollar calculation, orders, ML, P1 run or .env
+changes. Current signal_paths shows scenario 4, cap 2, without a money section.
+Guide with exact commands, tests, interpretation, changed functions and limits:
+[p2_market_entry.md](p2_market_entry.md). No optimal/live cap has been selected.
+Next: prospective shadow integration of explicit bounded entry policy and complete
+operating settings, then continuous capture/recovery trial. Historical pre-signal
+context research proceeds alongside that operational milestone, with no automatic
+Telegram-derived P1 training join. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Shared dirty work preserved.
+
+
 ## Latest P2 September 9 sample and entry explanation (13 September 2026)
 
 Evaluated all six recognized September 9 initial signals in five-plus-one batches,

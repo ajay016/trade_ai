@@ -9,7 +9,7 @@ from itertools import groupby, permutations
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.lifecycle import operations
 
-VERSION = "p2-historical-managed-replay-1.1.0"
+VERSION = "p2-historical-managed-replay-1.2.0"
 
 
 @dataclass(frozen=True)
@@ -20,10 +20,17 @@ class Scenario:
     slippage_price_units: str
     round_trip_cost_price_units: str | None = None
     entry_policy: str = "strict-zone"
+    max_entry_deviation_price_units: str | None = None
 
     def __post_init__(self):
-        if self.entry_policy not in {"strict-zone","touch-market"}:
+        if self.entry_policy not in {"strict-zone","touch-market","market-on-availability"}:
             raise ValueError("P2_HISTORICAL_ENTRY_POLICY_INVALID")
+        if self.entry_policy == 'market-on-availability':
+            if self.max_entry_deviation_price_units is None:
+                raise ValueError('P2_ENTRY_DEVIATION_REQUIRED')
+            number(self.max_entry_deviation_price_units)
+        elif self.max_entry_deviation_price_units is not None:
+            raise ValueError('P2_ENTRY_DEVIATION_NOT_APPLICABLE')
         if self.name not in {"ARCHIVE_DIAGNOSTIC", "REFERENCE_SPREAD_EXTRAPOLATION", "SYNTHETIC"}:
             raise ValueError("P2_HISTORICAL_SCENARIO_INVALID")
         for field in ("widen_per_side", "latency_seconds", "slippage_price_units"):
@@ -145,10 +152,23 @@ def reconstruct(row, events, journal, quotes, scenario):
             s.update(status="NOT_EVALUATED",reason="EXPLICIT_PROVIDER_EXPIRY")
             return
         entry = ask if long else bid
-        if not number(parsed["entry_low"]) <= entry <= number(parsed["entry_high"]):
+        low, high = number(parsed['entry_low']), number(parsed['entry_high'])
+        in_zone = low <= entry <= high
+        market_now = scenario.entry_policy == 'market-on-availability'
+        if not market_now and not in_zone:
             return
-        entry_diagnostics["entry_zone_quote_observed"] = True
+        entry_diagnostics["entry_zone_quote_observed"] |= in_zone
         fill = entry+direction*slip
+        if market_now:
+            # One attempt at the first available actionable quote. Bound the
+            # actual simulated fill (including slippage), on both sides of the
+            # provider zone. Rejection is terminal: never wait for a nicer price.
+            deviation = max(low-fill, fill-high, Decimal(0))
+            log(s,at,'MARKET_ENTRY_ATTEMPT',quote=price_text(entry),fill=price_text(fill),
+                deviation=price_text(deviation))
+            if deviation > number(scenario.max_entry_deviation_price_units):
+                s.update(status='NOT_EVALUATED',reason='ENTRY_DEVIATION_LIMIT')
+                return
         # A touch-market experiment treats the zone as the trigger, not a limit
         # on the slipped market fill. Both modes still require an observed touch.
         if scenario.entry_policy == "strict-zone" and not number(parsed["entry_low"]) <= fill <= number(parsed["entry_high"]):
@@ -225,8 +245,9 @@ def reconstruct(row, events, journal, quotes, scenario):
         state["equal_weight_net_price_units"] = str(sum(Decimal(l["net_price_units"])*Decimal("0.5") for l in state["legs"])) if closed and scenario.round_trip_cost_price_units is not None else None
     metadata = {"scenario":asdict(scenario), "initial_snapshot_edited":bool(obs["edited_at"]),
                 "entry_diagnostics":entry_diagnostics,
-                "entry_policy":("QUOTE_AND_SLIPPED_FILL_WITHIN_PROVIDER_ZONE" if scenario.entry_policy=="strict-zone"
-                                else "OBSERVED_ZONE_TOUCH_THEN_DECLARED_SLIPPED_MARKET_FILL"),
+                "entry_policy":({'strict-zone':'QUOTE_AND_SLIPPED_FILL_WITHIN_PROVIDER_ZONE',
+                                 'touch-market':'OBSERVED_ZONE_TOUCH_THEN_DECLARED_SLIPPED_MARKET_FILL',
+                                 'market-on-availability':'FIRST_ACTIONABLE_QUOTE_BOUNDED_SLIPPED_FILL'}[scenario.entry_policy]),
                 "provider_entry_width":str(number(parsed["entry_high"])-number(parsed["entry_low"])),
                 "source_revision":row["revision"], "timing_basis":"RETAINED_SOURCE_TIME_COUNTERFACTUAL_NOT_ORIGINAL_RECEIPTS",
                 "broker_acceptance_modeled":False, "account_risk_modeled":False, "net_pnl_usd":None}

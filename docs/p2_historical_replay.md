@@ -1,5 +1,15 @@
 # P2 managed historical replay
 
+## Bounded market-entry option (15 September 2026)
+
+Use --entry-policy market-on-availability with a required explicit
+--max-entry-deviation-price-units value; repeat that argument to compare caps.
+--entry-policy compare-market includes strict-zone and touch-market benchmarks.
+The original --entry-policy both remains the original two policies. First
+attempt rejection never waits for a better price. No live receipt/order policy
+is changed. Actual results and full commands: [p2_market_entry.md](p2_market_entry.md).
+
+
 Latest 10 September: longer bounded history and explicit entry-policy comparison
 are implemented. See [p2_extended_history.md](p2_extended_history.md) for current
 results, 251 tests and exact commands. `latest` now points to the five-hour child
