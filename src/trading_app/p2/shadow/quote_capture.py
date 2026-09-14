@@ -276,7 +276,7 @@ def materialize(directory):
 
 
 def capture(source, market_dir, *, seconds, interval, stop, clock=utcnow, monotonic=time.monotonic,
-            sleep=time.sleep, status_path=None, scenario=None):
+            sleep=time.sleep, status_path=None, scenario=None, on_started=None):
     if not 1 <= seconds <= 3600 or not 0.1 <= interval <= 5:
         raise CaptureError("P2_CAPTURE_BOUNDS_INVALID")
     if scenario is not None:
@@ -296,6 +296,8 @@ def capture(source, market_dir, *, seconds, interval, stop, clock=utcnow, monoto
                              "interval_seconds": interval, "duration_seconds": seconds,
                              **({'scenario_binding': binding} if binding is not None else {})})
         atomic_json(market_dir / "latest.json", {"run_id": directory.name})
+        if on_started is not None:
+            on_started(directory.name)  # Durable coordinator link before any sample.
         deadline = monotonic() + seconds
         attempts, failures = 0, 0
         while monotonic() < deadline and not stop.is_set():

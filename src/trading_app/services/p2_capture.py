@@ -52,7 +52,7 @@ def selected_run(root, run_id):
 
 
 def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expected_server=None, source_clock="utc",
-        scenario_file=None):
+        scenario_file=None, on_started=None):
     if not (root / "pyproject.toml").is_file():
         raise ValueError("P2_RUN_FROM_REPOSITORY_ROOT")
     if not 1 <= seconds <= 3600 or not 0.1 <= interval <= 5:
@@ -87,7 +87,7 @@ def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expec
                                   "orders_enabled": False, "paired_requested": not quotes_only})
         def job():
             return capture(source, local_path(root, "data/p2/market"), seconds=seconds,
-                           interval=interval, stop=stop, status_path=status_path, scenario=scenario)
+                           interval=interval, stop=stop, status_path=status_path, scenario=scenario,on_started=on_started)
         try:
             report = job() if quotes_only else asyncio.run(paired_jobs(
                 job, recorder.run(history_pages=0, live_seconds=seconds), stop, seconds))

@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+## P2 operational progress — 15 September 2026
+
+Bounded capture rotation and explicit restart/resume are implemented and tested.
+The real two-segment smoke rotated correctly but returned stale quotes, so no new
+signal outcome was evaluated. Next: verify fresh paired quotes, finish the explicit
+shadow assumptions and run an extended forward trial, then build the combined
+receipt-based report. Inline evaluation, automatic service restart and deployment
+remain future work. Exact evidence and commands: [p2_capture_loop.md](p2_capture_loop.md).
+
 ## P2 receipt-based market-entry integration — 15 September 2026
 
 Prospective captured-live-data replay now accepts explicit market-on-availability

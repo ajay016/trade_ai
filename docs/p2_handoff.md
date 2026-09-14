@@ -1,5 +1,19 @@
 # P2 continuation handoff
 
+## P2 capture rotation and explicit resume — 15 September 2026
+
+Implemented foreground bounded paired-capture rotation, durable exact run linkage,
+status and explicit remaining-budget resume. Interrupted attempts stay reviewable;
+rotation has gaps, no automatic shadow evaluation or Windows service. Six new
+unit tests; all 384 P2 tests passed. Real two-by-three-second loop
+20260914T215131Z-abc459d9 completed with review: six raw snapshots, both segments
+STALE_QUOTE, no eligible quote exports. Both saved logs verified; rotation gap
+1.263114s. No new trading outcome, orders, ML or P1 run. No .env edits. Earlier
+historical findings unchanged. Guide with files, commands, results and limits:
+[p2_capture_loop.md](p2_capture_loop.md). Next: fresh-quote short check, explicit
+shadow settings, then extended local collection and combined shadow report.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## P2 receipt-based market-entry integration — 15 September 2026
 
 Prospective captured-live-data replay now accepts explicit market-on-availability
