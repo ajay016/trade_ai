@@ -54,6 +54,8 @@ class Assumptions:
     max_quote_age_seconds: str
     max_quote_gap_seconds: str
     latency_seconds: str
+    entry_policy: str = 'strict-zone'
+    max_entry_deviation_price_units: str | None = None
 
     def __post_init__(self):
         if self.broker != "ICMarkets" or self.symbol != "XAUUSD" or self.evidence not in {
@@ -62,11 +64,19 @@ class Assumptions:
         start, end = timestamp(self.valid_from), timestamp(self.valid_until)
         if end <= start:
             raise ValueError("P2_REPLAY_ASSUMPTIONS_INVALID")
+        if self.entry_policy not in {'strict-zone','market-on-availability'}:
+            raise ValueError('P2_REPLAY_ENTRY_POLICY_INVALID')
+        if self.entry_policy == 'market-on-availability':
+            if self.max_entry_deviation_price_units is None:
+                raise ValueError('P2_ENTRY_DEVIATION_REQUIRED')
+            number(self.max_entry_deviation_price_units)
+        elif self.max_entry_deviation_price_units is not None:
+            raise ValueError('P2_ENTRY_DEVIATION_NOT_APPLICABLE')
         positive = {"contract_size", "lots_per_allocation", "volume_min", "volume_max",
                     "volume_step", "max_combined_risk_usd", "max_signal_age_seconds",
                     "max_quote_age_seconds", "max_quote_gap_seconds", "max_spread"}
         for item in fields(self):
-            if item.name not in {"broker", "symbol", "evidence", "valid_from", "valid_until"}:
+            if item.name not in {"broker", "symbol", "evidence", "valid_from", "valid_until",'entry_policy','max_entry_deviation_price_units'}:
                 number(getattr(self, item.name), positive=item.name in positive)
         lot, minimum, maximum, step = (number(getattr(self, name)) for name in
                                       ("lots_per_allocation", "volume_min", "volume_max", "volume_step"))

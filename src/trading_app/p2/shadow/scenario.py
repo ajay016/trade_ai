@@ -12,6 +12,7 @@ VERSION = 'p2-capture-scenario-1'
 FACTS = ('contract_size', 'volume_min', 'volume_max', 'volume_step',
          'stops_distance', 'freeze_distance')
 PARAMETERS = {f.name for f in fields(Assumptions)} - {'valid_from', 'valid_until'}
+ENTRY_FIELDS = {'entry_policy','max_entry_deviation_price_units'}
 
 
 def draft(provider, facts):
@@ -20,15 +21,19 @@ def draft(provider, facts):
     values = dict.fromkeys(sorted(PARAMETERS))
     values.update({k: facts[k] for k in FACTS})
     values.update(broker='ICMarkets', symbol='XAUUSD', evidence='UNVERIFIED_SCENARIO')
+    values.update(entry_policy='strict-zone',max_entry_deviation_price_units=None)
     return {'version': VERSION, 'provider': provider, 'scope': 'THIS_CAPTURE', 'parameters': values}
 
 
 def validate(plan, *, complete=True):
     if (set(plan) != {'version', 'provider', 'scope', 'parameters'} or plan['version'] != VERSION or
             plan['provider'] not in PROFILES or plan['scope'] != 'THIS_CAPTURE' or
-            set(plan['parameters']) != PARAMETERS):
+            set(plan['parameters']) not in (PARAMETERS, PARAMETERS-ENTRY_FIELDS)):
         raise ValueError('P2_SCENARIO_SCHEMA_INVALID')
-    missing = sorted(k for k, v in plan['parameters'].items() if v is None or v == '')
+    # Legacy plans retain strict-zone behavior and original binding bytes. A
+    # nullable cap is valid only for strict-zone, never an inferred market cap.
+    optional = {'max_entry_deviation_price_units'} if plan['parameters'].get('entry_policy','strict-zone')=='strict-zone' else set()
+    missing = sorted(k for k, v in plan['parameters'].items() if (v is None or v == '') and k not in optional)
     if missing:
         if complete:
             raise ValueError('P2_SCENARIO_INCOMPLETE')

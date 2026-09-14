@@ -1,5 +1,21 @@
 # P2: Telegram signal collection and evaluation
 
+## P2 receipt-based market-entry integration — 15 September 2026
+
+Prospective captured-live-data replay now accepts explicit market-on-availability
+with a slipped-fill distance cap; receipt+latency, freshness, spread, cancellation,
+broker geometry and combined-risk checks remain. Rejection never waits for a better
+quote. Legacy plans keep strict-zone; new fields freeze in the pre-capture binding.
+378 P2 tests passed (nine new). Actual local scenario check found the same nine
+unset operating values; file unchanged. No new market outcome, connection, orders,
+ML, P1 run or .env edit. Continuous capture/inline decisions are not implemented.
+Guide, exact already-run and future commands, files and limits:
+[p2_shadow_market_entry.md](p2_shadow_market_entry.md).
+Next: explicit settings plus capture rotation/recovery, then extended local shadow.
+Historical-context research remains parallel. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+
 ## Latest P2 bounded market-entry comparison (15 September 2026)
 
 Implemented historical market-on-availability and compare-market with mandatory,

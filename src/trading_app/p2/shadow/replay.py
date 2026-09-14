@@ -7,7 +7,7 @@ from decimal import Decimal
 from trading_app.p2.signals.lifecycle import operations
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp, validate_quotes
 
-VERSION = "p2-bid-ask-receipt-replay-1.0.0"
+VERSION = "p2-bid-ask-receipt-replay-1.1.0"
 ACTIVE = {"WAITING_FOR_ENTRY", "SHADOW_OPEN"}
 
 
@@ -240,19 +240,32 @@ def replay(journal, lifecycle, quotes, assumptions=None, *, synthetic=False):
             if event_at < activated or pending:
                 continue
             entry_quote = number(quote.ask if is_long(state) else quote.bid)
-            if not number(state["entry_low"]) <= entry_quote <= number(state["entry_high"]):
+            market_now = assumptions.entry_policy == 'market-on-availability'
+            low, high = number(state['entry_low']), number(state['entry_high'])
+            if not market_now and not low <= entry_quote <= high:
                 log(state, at, "ENTRY_PRICE_OUTSIDE_PROVIDER_ZONE")
                 continue
             if number(quote.ask) - number(quote.bid) > assumptions.d("max_spread"):
-                log(state, at, "ENTRY_SPREAD_REJECTED")
+                # A market-now attempt must not silently wait for a better
+                # spread. The existing strict-zone retry behavior is preserved.
+                if market_now:
+                    finish(state, at, 'REJECTED', 'ENTRY_SPREAD_REJECTED')
+                else:
+                    log(state, at, "ENTRY_SPREAD_REJECTED")
                 continue
             direction = Decimal(1) if is_long(state) else Decimal(-1)
             fill = entry_quote + direction * assumptions.d("adverse_slippage")
+            if market_now:
+                deviation = max(low-fill, fill-high, Decimal(0))
+                log(state, at, 'MARKET_ENTRY_ATTEMPT', price=str(fill), deviation=str(deviation))
+                if deviation > assumptions.d('max_entry_deviation_price_units'):
+                    finish(state, at, 'REJECTED', 'ENTRY_DEVIATION_LIMIT')
+                    continue
             stop = number(state["stop"])
             targets = [number(t[1]) for t in state["targets"][:2]]
             side = exit_side(state, quote)
             stop_distance = direction * (side - stop)
-            if fill <= 0 or not number(state["entry_low"]) <= fill <= number(state["entry_high"]):
+            if fill <= 0 or (not market_now and not low <= fill <= high):
                 finish(state, at, "REJECTED", "SLIPPAGE_OUTSIDE_ENTRY_ZONE")
                 continue
             if stop_distance <= 0 or stop_distance < assumptions.d("stops_distance") or any(
