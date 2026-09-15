@@ -1,5 +1,85 @@
 # P2: Telegram signal collection and evaluation
 
+## Current agreed plan: Exness demo, three bounded stages — 16 September 2026
+
+This section supersedes older P2 next-step and broker-selection notices below.
+The finish line is the first automatically placed, inspected **Exness demo** order
+from a fresh eligible Telegram signal, after verification and owner approval of
+the exact execution settings. This is a plan, not implemented execution or an
+authorization to place orders now. Real-money trading remains out of scope.
+
+### Stage 1 — Exness connection and available data
+
+Guide the owner through Exness MT5 demo setup; obtain account type and the exact
+server/symbol locally, never credentials in chat. Adapt the existing ICMarkets-only
+P2 reader/validation without changing P1. Verify fresh bid/ask, clock convention,
+contract size, lot steps, stop/freeze restrictions and relevant account costs/mode.
+Inventory accessible Telegram history and available Exness bid/ask history.
+
+**Deliverable:** successful short paired capture and explicit historical coverage.
+Current status: NOT STARTED. Exness account type and broker facts are unverified.
+Prior ICMarkets results remain evidence for that broker, not Exness fills/costs.
+
+### Stage 2 — One fixed original-SL versus moved-SL comparison
+
+Freeze one historical window of at most three months and at most 500 qualifying
+initial signals, selected chronologically before examining outcomes. Record exact
+dates and selection rules before the replay. Include missing/unresolved cases in
+the coverage report; do not select only winners or assume 500 usable signals exist.
+Unavailable edits or original message versions limit historical reconstruction.
+
+Use identical signals, entry assumptions, two equal allocations, costs and price
+paths for both policies: (A) keep the provider's original SL after TP1; (B) move
+the remaining allocation's SL to its actual entry after TP1. Policy A is the
+reference; policy B must demonstrate its benefit rather than being assumed safer.
+The owner's 4409-entry/4408.99-SL example means a 0.01 price offset, not a one-cent
+account loss. It is not an adopted default or a universal broker requirement.
+
+**Deliverable:** one report distinguishing original SL before TP1, TP1 then
+original SL versus TP2, premature moved-stop exits, avoided original-SL losses,
+simulated net results, drawdown and overlapping exposure. Report incomplete paths
+separately. A later TP2 touch is not an executed TP2 after a moved-stop exit.
+Choose a documented demo policy, or identify a concrete reason neither should
+proceed. Do not repeatedly tune or extend the sample until results look good.
+Current status: NOT STARTED. No new original-SL counterfactual result is established.
+
+### Stage 3 — Demo execution, verification and first eligible order
+
+Implement demo-only execution for the selected policy. Present one configuration
+covering account type, total size across both allocations, entry/expiry policy,
+maximum simultaneous exposure and demo loss limit. Verify broker acceptance,
+initial SL/TP, partial exits, rejects, duplicate prevention, stop switch and restart
+reconciliation. Complete recorder/simulator checks and one new signal through the
+live shadow workflow; no orders during that shadow verification. Test fault cases
+offline before enabling demo. After checks pass and the owner approves the exact
+settings, activate for the next eligible signal and inspect the actual order/fill.
+
+**Deliverable:** first verified demo order plus its management/monitoring record.
+Current status: NOT STARTED. There is no P2 execution component yet. The first order
+completes this implementation milestone, not profitability or real-money approval.
+
+### Scope, timing and blockers
+
+- Target three bounded implementation tasks, not necessarily three messages.
+  Planning estimate: 3–5 active working days after Exness setup, roughly one
+  calendar week if data, connectivity and tests cooperate. It is not a guaranteed
+  deadline; signal arrival and usage limits can delay completion.
+- Measure account usage before/after stages. No fixed percentage estimate or
+  promise that remaining Plus allowance covers the work. Run bulk replay in local
+  Python without LLM calls; an inactive chat does not develop or monitor software.
+- Preserve correctness checks for orders/risk. Name concrete blockers and the
+  required action promptly; do not add unrelated work while blocked or conceal a
+  schedule change. If evidence cannot support proceeding, explain why directly.
+- No ML, dashboards, VPS, paid APIs, extra strategies or P1 work on this path.
+  P1 profitability and guaranteed P2 profitability are not prerequisites for a
+  controlled demo experiment. Telegram-derived ML/training and automatic P1 joins
+  remain excluded; separate future research plans do not change those constraints.
+- Preserve P1's next step: `LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`.
+
+This update changes documentation only. Latest implemented baseline remains the
+quote-readiness/rotation work, with 389 P2 tests previously passed; no new tests,
+connections, analysis results, configuration changes or orders ran for this update.
+
 ## Quote readiness — 15 September 2026
 
 Readiness diagnostics and stop-on-bad-quotes rotation implemented; 389 tests pass.

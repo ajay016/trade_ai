@@ -1,5 +1,20 @@
 # P2 continuation handoff
 
+## Current direction: bounded Exness demo plan — 16 September 2026
+
+Owner selected Exness and requested a fixed path to the first demo order. The
+current agreed plan is now saved in [p2_plan.md](p2_plan.md): (1) Exness adaptation,
+short paired capture and history coverage; (2) one fixed <=3-month, <=500-signal
+original-SL versus moved-SL comparison; (3) demo execution, fault/recovery and
+shadow verification, approved settings, then first eligible demo order. All three
+stages are pending. Keeping original SL is the comparison reference; moving to
+entry after TP1 is no longer an assumed chosen policy. The 0.01 price offset is
+not a selected setting. No new original-SL counterfactual has been calculated.
+3–5 active working days is a conditional estimate, not a deadline or usage promise.
+No extra ML/dashboard/VPS/P1 stages. This was documentation only: no new tests,
+connections, .env changes or orders. Earlier 389-test result is historical.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## P2 quote-readiness update — 15 September 2026
 
 Added saved-window clock/quality diagnostics and terminal connection observations;
