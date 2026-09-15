@@ -37,6 +37,20 @@ class CaptureLoopTests(TestCase):
         self.assertEqual(self.calls,1);self.assertEqual(r['phase'],'COMPLETE_WITH_REVIEW')
         self.assertEqual(r['attempts'][0]['state'],'INTERRUPTED_REQUIRES_REVIEW')
 
+    def test_bad_quote_segment_stops_rotation_until_explicit_resume(self):
+        def stale(root, **kwargs):
+            return self.runner(root, **kwargs) | {'issues': ['STALE_QUOTE'], 'quotes_exported': False}
+        with self.assertRaisesRegex(ValueError, 'QUOTES_REQUIRE_REVIEW'):
+            run(self.root, segments=3, runner=stale)
+        saved = read_state(folder_for(self.root, 'latest'))
+        self.assertEqual(self.calls, 1)
+        self.assertEqual(saved['phase'], 'STOPPED_REQUIRES_REVIEW')
+        self.assertEqual(saved['attempts'][0]['state'], 'COMPLETED')
+        resumed = run(self.root, loop_id='latest', runner=self.runner)
+        self.assertEqual(self.calls, 3)
+        self.assertEqual(resumed['phase'], 'COMPLETE_WITH_REVIEW')
+        self.assertEqual(resumed['attempts'][0]['quote_issues'], ['STALE_QUOTE'])
+
     def test_interrupted_link_is_inspected_and_other_latest_is_not_used(self):
         def fail(root,**kwargs):kwargs['on_started']('20260915T120000Z-12345678');raise KeyboardInterrupt()
         with self.assertRaises(KeyboardInterrupt):run(self.root,segments=2,runner=fail)

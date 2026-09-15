@@ -103,6 +103,10 @@ def run(root,*,loop_id=None,segments=2,seconds=60,interval=1,scenario_file=None,
                 attempt.update(state='COMPLETED',started_at=report['started_at'],ended_at=report['ended_at'],
                                quote_issues=report['issues'],quotes_exported=report['quotes_exported'])
                 save(folder,state)
+                # Retain this completed attempt, but don't spend the rest of a
+                # long session collecting unusable prices without operator review.
+                if report['issues'] or not report['quotes_exported']:
+                    raise ValueError('P2_LOOP_QUOTES_REQUIRE_REVIEW')
             state['phase']='COMPLETE_WITH_REVIEW' if any(a['state']!='COMPLETED' or a.get('quote_issues') or not a.get('quotes_exported') for a in state['attempts']) else 'COMPLETE'
             save(folder,state)
         except BaseException:

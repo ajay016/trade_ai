@@ -1,5 +1,12 @@
 # P2: Telegram signal collection and evaluation
 
+## Quote readiness — 15 September 2026
+
+Readiness diagnostics and stop-on-bad-quotes rotation implemented; 389 tests pass.
+Current real check blocked by MT5 connection timeout. Next: restore connectivity,
+clean short capture, explicit shadow assumptions, then extended collection.
+No new trading outcome. [Guide and evidence](p2_capture_loop.md).
+
 ## P2 operational progress — 15 September 2026
 
 Bounded capture rotation and explicit restart/resume are implemented and tested.

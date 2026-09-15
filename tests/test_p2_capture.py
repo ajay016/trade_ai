@@ -33,6 +33,7 @@ class Module:
     def initialize(self, **kwargs): return True
     def shutdown(self): self.closed = True
     def account_info(self): return self.account
+    def terminal_info(self): return SimpleNamespace(connected=True)
     def symbol_info(self, symbol): return self.spec
     def symbol_select(self, symbol, selected): return True
     def symbol_info_tick(self, symbol):
@@ -77,6 +78,15 @@ class AdapterTests(TestCase):
         for changes in ({"allow_real_mt5": False}, {"broker_name": "Exness"}, {"broker_symbol": "BTCUSD"}):
             with self.assertRaises(CaptureError):
                 LocalMT5Source(replace(settings(), **changes), module=self.module)
+
+    def test_cached_fresh_quote_is_not_usable_without_connection(self):
+        for connected, quality in ((False, 'TERMINAL_DISCONNECTED'), (None, 'TERMINAL_CONNECTION_UNKNOWN')):
+            self.module.terminal_info = lambda: SimpleNamespace(connected=connected, private='SECRET')
+            sample = self.source.poll()
+            self.assertEqual(sample['quality'], quality)
+            self.assertEqual(sample['terminal_connected'], connected)
+            self.assertIsNotNone(sample['event_at'])
+            self.assertNotIn('SECRET', json.dumps(sample))
 
     def test_same_server_account_switch_is_detected_without_persistence(self):
         self.source.initialize()

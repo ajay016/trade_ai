@@ -1,5 +1,71 @@
 # P2 bounded capture rotation — 15 September 2026
 
+## Latest: quote readiness and stop-on-bad-quotes — 15 September 2026
+
+The coordinator now stops with `P2_LOOP_QUOTES_REQUIRE_REVIEW` after a segment
+has quote issues or no clean quote export. Its completed raw segment is retained,
+phase becomes `STOPPED_REQUIRES_REVIEW`, and later segments await explicit resume.
+Resuming keeps that bad segment in the record; it does not turn it into a clean
+capture. This supersedes the earlier behavior of continuing through stale segments.
+
+New `p2/shadow/quote_readiness.py: inspect_readiness()` verifies saved logs and
+reports source/receipt clocks, age including rejected samples, quality counts,
+connection counts, and whether an advancing clean quote window was observed.
+`services/p2_capture.py` exposes it through `readiness` and saves
+`data/p2/reports/quote_readiness.json`. Inspection regenerates existing derived
+capture exports/summary, under the quote lock, but leaves the raw log unchanged.
+`p2/shadow/quote_capture.py: LocalMT5Source.poll()` now records only the terminal's
+connection boolean; disconnected/unknown connections exclude even recent cached
+quotes. No account identifiers or terminal-info objects are saved. Old captures
+have UNKNOWN connection status; that does not prove disconnection.
+
+Already run in this implementation:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_capture record --seconds 10 --interval 1 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo --source-clock icmarkets-server
+.\venv\Scripts\python.exe -m trading_app.services.p2_capture readiness --run-id 20260914T215142Z-32d9901d
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+The ten-second command was attempted twice (normal and outside sandbox); both
+failed with `P2_MT5_CONNECTION_FAILED` before quote capture. A terminal process
+exists at the specified path, but that does not prove Python/account connectivity.
+Owner was asked to open MT5 and confirm connected, updating XAUUSD quotes. No
+longer session was started. Do not keep retrying before resolving terminal access.
+
+The readiness command inspected the actual saved second segment from the earlier
+smoke: 3 STALE_QUOTE snapshots, 0 usable quotes, source ages 3163.012109–3165.026920
+seconds (about 52 minutes 43–45 seconds), unchanged source timestamp throughout,
+and 3 UNKNOWN connection observations. It correctly returned
+`P2_CAPTURE_WINDOW_REQUIRES_REVIEW`. This establishes old quotes, not their cause.
+The report JSON was also reopened from disk. Earlier TP/SL findings are unchanged.
+
+**389 P2 tests passed in 20.094 seconds**. Five new tests cover cached quotes on
+disconnected/unknown terminals, stale-age explanation without modifying raw logs,
+clean-window scope, repeated snapshots without source advancement, and stopping
+rotation until explicit resume. No strategy result, orders, ML, P1 run or .env
+change. Existing ICMarkets and commented Exness settings remain intact.
+
+After MT5 is connected, run the short two-minute paired command below, then:
+
+```powershell
+python -m trading_app.services.p2_capture readiness --run-id latest
+```
+
+Use the run ID printed by that new capture when possible. If capture fails before
+START, `latest` still refers to an older capture; always check printed run ID and
+timestamps. `P2_CAPTURE_WINDOW_READY` means at least two distinct usable quotes in
+that saved window, not current connectivity, full Telegram coverage or approved
+shadow settings. CLI exit zero means inspection succeeded even if review is needed.
+`TERMINAL_DISCONNECTED` means the sampled terminal reported disconnected;
+`TERMINAL_CONNECTION_UNKNOWN` means that status could not be established. Do not
+increase quote-age limits or change clock offsets just to make stale data pass.
+
+Next remains a successful fresh short capture, explicit shadow assumptions, and
+then an extended local forward trial. Those shadow settings remain incomplete;
+no risk/commission defaults were invented. The commands and original rotation
+evidence below remain available; earlier successful smoke is historical evidence.
+
 P2 can now run several consecutive paired Telegram/MT5 recording segments from
 one foreground command, save each capture ID durably, and explicitly resume the
 remaining segment budget after interruption. This removes manual hourly restarts.

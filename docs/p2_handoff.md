@@ -1,5 +1,20 @@
 # P2 continuation handoff
 
+## P2 quote-readiness update — 15 September 2026
+
+Added saved-window clock/quality diagnostics and terminal connection observations;
+rotation now stops after a bad quote segment until explicit resume. 389 P2 tests
+passed (five new). Actual ten-second capture attempted twice, including outside
+sandbox: MT5 connection failed before quote recording. Terminal process exists;
+owner asked to confirm connected/updating XAUUSD. New readiness command inspected
+saved run 20260914T215142Z-32d9901d: three stale quotes aged 3163–3165 seconds,
+unknown historical connection status, no clean export. No new TP/SL outcome or
+change to historical findings. No orders, ML, P1 run, .env edits or long capture.
+Next: restore MT5 connectivity, verify a fresh short paired capture, complete
+shadow assumptions, then extended forward trial. Guide with code, exact commands,
+results and limits: [p2_capture_loop.md](p2_capture_loop.md). P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## P2 capture rotation and explicit resume — 15 September 2026
 
 Implemented foreground bounded paired-capture rotation, durable exact run linkage,

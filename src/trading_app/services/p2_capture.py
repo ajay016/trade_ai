@@ -125,15 +125,22 @@ def main(argv=None):
     commands.add_parser("status")
     inspect = commands.add_parser("inspect")
     inspect.add_argument("--run-id", default="latest")
+    readiness = commands.add_parser("readiness", help="Explain a saved capture's clocks and quote quality; no connection")
+    readiness.add_argument("--run-id", default="latest")
     args = parser.parse_args(argv)
     root = Path.cwd().resolve()
     try:
         if args.command == "status":
             report = {"quotes": read_status(local_path(root, "data/p2/state/quotes_status.json")),
                       "telegram": read_status(local_path(root, "data/p2/state/status.json"))}
-        elif args.command == "inspect":
+        elif args.command in {"inspect", "readiness"}:
             with WriterLock(local_path(root, ".secrets/p2/quotes.lock")):
-                report = materialize(selected_run(root, args.run_id))
+                if args.command == "readiness":
+                    from trading_app.p2.shadow.quote_readiness import inspect_readiness
+                    report = inspect_readiness(selected_run(root, args.run_id))
+                    atomic_json(local_path(root, "data/p2/reports/quote_readiness.json"), report)
+                else:
+                    report = materialize(selected_run(root, args.run_id))
         else:
             print("P2_CAPTURE_STARTING: read-only; status may run in another terminal; Ctrl+C stops both collectors.", flush=True)
             report = run(root, seconds=args.seconds, interval=args.interval,

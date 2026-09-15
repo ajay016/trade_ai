@@ -89,6 +89,7 @@ class LocalMT5Source:
 
     def poll(self):
         raw = self.module.symbol_info_tick(self.settings.broker_symbol)
+        connected = getattr(self.module.terminal_info(), "connected", None)
         received = self.clock()
         if raw is None:
             raise CaptureError("P2_MT5_QUOTE_UNAVAILABLE")
@@ -104,12 +105,17 @@ class LocalMT5Source:
             delta = icmarkets_us_dst_history_offset(received)
             source -= delta
             offset = int(delta.total_seconds())
-        sample = {"received_at": received.isoformat(), "raw_time_msc": raw_msc,
+        sample = {"received_at": received.isoformat(), "terminal_connected": connected if type(connected) is bool else None,
+                  "raw_time_msc": raw_msc,
                   "raw_time_seconds": raw_seconds, "event_at": source.isoformat() if source else None,
                   "original_source_at": original_source.isoformat() if original_source else None,
                   "source_clock_offset_seconds": offset,
                   "bid": str(getattr(raw, "bid", None)), "ask": str(getattr(raw, "ask", None))}
-        if source is None:
+        # A cached quote can look recent after disconnection. Preserve its clocks,
+        # but never certify that snapshot as a usable connected broker feed.
+        if connected is not True:
+            sample["quality"] = "TERMINAL_DISCONNECTED" if connected is False else "TERMINAL_CONNECTION_UNKNOWN"
+        elif source is None:
             sample["quality"] = "SOURCE_TIME_MISSING"
         elif source > received:
             sample["quality"] = "SOURCE_TIME_FUTURE"
