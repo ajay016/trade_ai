@@ -1,5 +1,11 @@
 # P2 Exness Stage 1 — 16 September 2026
 
+Update: historical count requests now succeeded for June 19, August 17 and
+September 15; Stage 1 access feasibility is complete. See
+[p2_exness_history.md](p2_exness_history.md) for verified batches and commands.
+The earlier timeout narrative below is historical; continuous coverage is still
+not established. The default history method is now count-limited, not range.
+
 Stage 1's **real connection and paired capture passed**. Historical availability
 remains unresolved: the bounded native tick-history request timed out. Read-only
 Exness capture and discovery are implemented; no further setup confirmation is

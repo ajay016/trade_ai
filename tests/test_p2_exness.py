@@ -38,6 +38,12 @@ class ExnessModule(Module):
         self.history_calls.append((symbol, start, end))
         return [1, 2]
 
+    def copy_ticks_from(self, symbol, start, count, flags):
+        from datetime import timedelta
+        self.history_calls.append((symbol, start, start+timedelta(minutes=1)))
+        return [{'time':int(start.timestamp()), 'time_msc':int(start.timestamp()*1000),
+                 'bid':3000, 'ask':3001, 'flags':6}]
+
 
 class ExnessTests(TestCase):
     def setUp(self):

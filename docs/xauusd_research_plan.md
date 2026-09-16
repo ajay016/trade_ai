@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 Stage 1 access complete — 16 September 2026
+
+3,000 verified Exness ticks at June 19/August 17/September 15 establish sampled
+history access. They do not establish full coverage or signal profitability.
+406 P2 tests pass; timestamp conflicts remain explicit. Next: fixed Stage 2
+original-SL/moved-SL comparison, then Stage 3 demo execution. No ML/P1 rerun.
+[Evidence](p2_exness_history.md). P1 next unchanged:
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Current P1/P2 coordination (6 September 2026)
 
 P1 is the graph-first research plan refined in the August sections below, with

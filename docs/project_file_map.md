@@ -1,5 +1,13 @@
 # Project file map
 
+## Exness historical batches — 16 September 2026
+
+p2/shadow/exness_history.py reads bounded batches, preserves actual receipt and
+raw conflicts, summarizes dates/quality and verifies stored hashes.
+services/p2_exness_check.py selects count/range and bounded historical dates;
+tests/test_p2_exness_history.py adds seven tests. Raw batches remain ignored under
+data/p2/market/exness_probes. [Guide and evidence](p2_exness_history.md).
+
 ## P2 additions (6 September 2026)
 
 All P2 domain code is under `src/trading_app/p2/`, within the existing package.

@@ -17,12 +17,12 @@ contract size, lot steps, stop/freeze restrictions and relevant account costs/mo
 Inventory accessible Telegram history and available Exness bid/ask history.
 
 **Deliverable:** successful short paired capture and explicit historical coverage.
-Current status: IN PROGRESS, with Exness connection/capture verified. Real USD
-demo/hedging XAUUSDm capture 20260916T151137Z-256e0551 passed with 15 distinct quotes;
-399 P2 tests pass. Historical tick probe timed out; history availability remains
-the specific blocker. Current Telegram inventory: 846 messages/850 backfill
-revisions, Sep 4–16 publications (not signal counts). No new trading outcome.
-Details and commands: [p2_exness_setup.md](p2_exness_setup.md).
+Current status: COMPLETE for connection and access feasibility. Exness live
+capture passed; 3,000 raw ticks saved/reverified at June 19, August 17 and September
+15. 406 P2 tests pass. This does not establish continuous three-month coverage;
+Stage 2 retrieves and audits the fixed cohort's full signal windows. Telegram
+inventory last observed 846 messages/850 backfill revisions, Sep 4–16 publications.
+No new trading outcome. [Evidence and commands](p2_exness_history.md).
 Prior ICMarkets results remain evidence for that broker, not Exness fills/costs.
 
 ### Stage 2 — One fixed original-SL versus moved-SL comparison

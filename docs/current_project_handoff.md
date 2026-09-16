@@ -1,5 +1,15 @@
 # Current project handoff
 
+## Latest P2: Stage 1 access complete — 16 September 2026
+
+Exness live capture was verified previously; now 3,000 historical ticks were saved
+and verified at June 19, August 17 and September 15. 406 P2 tests passed. This is
+sampled access, not a complete three-month dataset; timestamp conflicts retained.
+Next: Stage 2 fixed cohort/SL comparison, then Stage 3 demo execution. No new
+trading outcome, orders, ML or P1 run. Owner authorizes pushing implemented work;
+unrelated dirty P1 remains local. [Evidence/commands](p2_exness_history.md).
+P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Latest navigation: P2 scaffold and separate-chat handoff (6 September 2026)
 
 P2 now has an offline scaffold inside `src/trading_app/p2/` in this same repo.

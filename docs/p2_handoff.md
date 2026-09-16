@@ -1,5 +1,16 @@
 # P2 continuation handoff
 
+## Stage 1 closed: Exness historical access — 16 September 2026
+
+Count-limited retrieval saved/reverified 3,000 Exness ticks: 1,000 each from
+June 19, August 17 and September 15. Oldest request timed out then one retry
+succeeded. Same-millisecond conflicts retained (8/5/1 respectively), not sorted
+into invented chronology. 406 tests passed. Stage 1 connection/access feasibility
+complete, not continuous three-month coverage. Next is Stage 2's fixed signal
+cohort and original-SL/moved-SL comparison, then Stage 3 demo execution. No new
+trade outcomes, orders, ML, .env or P1 changes. Owner now authorizes git pushes.
+[Evidence, changed functions and commands](p2_exness_history.md).
+
 ## Exness Stage 1 implementation — 16 September 2026
 
 Exness USD demo/hedging and XAUUSDm verified. Real paired run

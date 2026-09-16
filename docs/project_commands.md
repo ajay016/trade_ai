@@ -1,5 +1,13 @@
 # Project command reference
 
+## Working Exness history retrieval — 16 September 2026
+
+p2_exness_check now defaults to count-limited requests and supports --history-days.
+June/August/September probes, saved-data verification and 406 tests ALREADY ran;
+no need to repeat. Exact commands and limits: [p2_exness_history.md](p2_exness_history.md).
+Existing live capture commands remain in p2_exness_setup.md. Older p2_history is
+still ICMarkets-only pending Stage 2 integration. No .env edits or orders.
+
 ## P2 scaffold: commands available now (6 September 2026)
 
 Use the existing repo root and VS Code interpreter `venv\Scripts\python.exe`.

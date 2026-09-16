@@ -6,20 +6,25 @@ import json
 import multiprocessing
 from pathlib import Path
 import re
+import uuid
 
 from trading_app.config import HistoryOffsetMode, load_settings
 from trading_app.p2.config import local_path
 from trading_app.p2.shadow.quote_capture import GOLD_SYMBOLS, LocalMT5Source
+from trading_app.p2.shadow.exness_history import read_batch, summarize, write_batch
 from trading_app.p2.storage.journal import WriterLock, atomic_json, utcnow
 
 
-def inspect_terminal(module, settings, *, broker_symbol=None, clock=utcnow, progress=lambda report: None, skip_history=False):
+def inspect_terminal(module, settings, *, broker_symbol=None, clock=utcnow, progress=lambda report: None, skip_history=False,
+                     history_method='count', history_days=(1, 30, 89), history_dir=None):
     now = clock()
     report = {'checked_at': now.isoformat(), 'broker': 'Exness', 'orders_enabled': False,
               'status': 'P2_EXNESS_CHECK_BLOCKED', 'history_probes': [],
-              'coverage': 'SPARSE_ONE_MINUTE_PROBES_NOT_THREE_MONTH_COVERAGE',
+              'coverage': 'SPARSE_PROBES_NOT_THREE_MONTH_COVERAGE',
               'account_pricing_confirmed': False}
     try:
+        if history_method not in {'range', 'count'} or not history_days or len(history_days)>3 or any(type(d) is not int or not 0<=d<=90 for d in history_days) or len(set(history_days)) != len(history_days):
+            raise ValueError('P2_HISTORY_PROBE_BOUNDS')
         report['phase'] = 'CONNECTING'; progress(report)
         options = {'timeout': 10000}
         if settings.mt5_terminal_path:
@@ -48,20 +53,31 @@ def inspect_terminal(module, settings, *, broker_symbol=None, clock=utcnow, prog
         report['specification'] = source.specification()
         report['latest_quote'] = source.poll()
         report['phase'] = 'QUOTE_CHECKED'; progress(report)
-        for days in (() if skip_history else (1, 30, 89)):
+        for days in (() if skip_history else history_days):
             start = (now-timedelta(days=days)).replace(hour=12, minute=0, second=0, microsecond=0)
             while start.weekday() >= 5:
                 start -= timedelta(days=1)
             source.check_identity()
             report['phase'] = f'HISTORY_{days}_DAYS'; progress(report)
-            raw = module.copy_ticks_range(symbol, start, start+timedelta(minutes=1), module.COPY_TICKS_ALL)
+            details = {}
+            if history_method == 'count':
+                page = read_batch(source, start)
+                details = summarize(page)
+                raw = page['rows']
+                if history_dir is not None:
+                    path = history_dir/f'd{days:02d}.json'
+                    write_batch(path, page)
+                    details['saved_batch'] = path.relative_to(history_dir.parent.parent.parent).as_posix()
+            else:
+                raw = module.copy_ticks_range(symbol, start, start+timedelta(minutes=1), module.COPY_TICKS_ALL)
             # Counts only: these probes establish availability at three points,
             # not completeness or permission to backdate historical receipts.
             source.check_identity()
-            report['history_probes'].append({'start_utc': start.isoformat(),
-                'end_utc': (start+timedelta(minutes=1)).isoformat(), 'received_at': clock().isoformat(),
+            report['history_probes'].append({'start_utc': start.isoformat(), 'method': history_method,
+                'end_utc': (start+timedelta(minutes=1)).isoformat() if history_method == 'range' else None,
+                'received_at': page['received_at'] if history_method == 'count' else clock().isoformat(),
                 'rows_returned': len(raw) if raw is not None else None,
-                'result': 'REQUEST_FAILED' if raw is None else 'ROWS_RETURNED' if len(raw) else 'EMPTY'})
+                'result': 'REQUEST_FAILED' if raw is None else 'ROWS_RETURNED' if len(raw) else 'EMPTY', **details})
             progress(report)
         report['status'] = ('P2_EXNESS_CHECK_OK' if report['latest_quote']['quality'] == 'OK'
                             else 'P2_EXNESS_QUOTES_REQUIRE_REVIEW')
@@ -74,10 +90,11 @@ def inspect_terminal(module, settings, *, broker_symbol=None, clock=utcnow, prog
     return report
 
 
-def _worker(settings, broker_symbol, path, skip_history):
+def _worker(settings, broker_symbol, path, skip_history, history_method, history_days, history_dir):
     import MetaTrader5 as module
     report = inspect_terminal(module, settings, broker_symbol=broker_symbol,
-                              progress=lambda value: atomic_json(path, value), skip_history=skip_history)
+                              progress=lambda value: atomic_json(path, value), skip_history=skip_history,
+                              history_method=history_method, history_days=history_days, history_dir=history_dir)
     atomic_json(path, report)
 
 
@@ -110,7 +127,8 @@ def bounded_worker(worker, path, timeout=60):
             worker.terminate(); worker.join()
 
 
-def run(root, *, terminal_path=None, broker_symbol=None, module=None, skip_history=False):
+def run(root, *, terminal_path=None, broker_symbol=None, module=None, skip_history=False,
+        history_method='count', history_days=(1,30,89)):
     if not (root/'pyproject.toml').is_file():
         raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
     settings = load_settings(root/'.env')
@@ -120,13 +138,17 @@ def run(root, *, terminal_path=None, broker_symbol=None, module=None, skip_histo
         settings = replace(settings, mt5_terminal_path=Path(terminal_path))
     with WriterLock(local_path(root, '.secrets/p2/quotes.lock')):
         path = local_path(root, 'data/p2/reports/exness_check.json')
+        history_dir = local_path(root, 'data/p2/market/exness_probes/'+utcnow().strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
+        if not skip_history and history_method == 'count':
+            history_dir.mkdir(parents=True, exist_ok=False)
         atomic_json(path, {'status': 'P2_EXNESS_CHECK_STARTING', 'phase': 'STARTING', 'orders_enabled': False})
         if module is None:
             worker = multiprocessing.get_context('spawn').Process(target=_worker,
-                args=(settings, broker_symbol, path, skip_history))
+                args=(settings, broker_symbol, path, skip_history, history_method, history_days, history_dir))
             report = bounded_worker(worker, path)
         else:
-            report = inspect_terminal(module, settings, broker_symbol=broker_symbol, skip_history=skip_history)
+            report = inspect_terminal(module, settings, broker_symbol=broker_symbol, skip_history=skip_history,
+                                      history_method=history_method, history_days=history_days, history_dir=history_dir)
             atomic_json(path, report)
     return report
 
@@ -136,6 +158,8 @@ def main(argv=None):
     parser.add_argument('--terminal-path')
     parser.add_argument('--broker-symbol')
     parser.add_argument('--skip-history', action='store_true', help='Check identity/current quote only')
+    parser.add_argument('--history-method', choices=('range','count'), default='count')
+    parser.add_argument('--history-days', nargs='+', type=int, default=[1,30,89])
     args = parser.parse_args(argv)
     try:
         report = run(Path.cwd().resolve(), **vars(args))
