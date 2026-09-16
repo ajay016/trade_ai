@@ -6,9 +6,9 @@ September 15; Stage 1 access feasibility is complete. See
 The earlier timeout narrative below is historical; continuous coverage is still
 not established. The default history method is now count-limited, not range.
 
-Stage 1's **real connection and paired capture passed**. Historical availability
-remains unresolved: the bounded native tick-history request timed out. Read-only
-Exness capture and discovery are implemented; no further setup confirmation is
+Stage 1's **real connection, paired capture and sampled history access passed**.
+Earlier range requests timed out; count-limited retrieval subsequently succeeded.
+Read-only Exness capture and discovery are implemented; no further setup confirmation is
 needed for the terminal/account used below.
 No demo orders, P1 runs, ML or new TP/SL outcomes occurred.
 
@@ -41,15 +41,16 @@ python -m trading_app.services.p2_exness_check --terminal-path "C:\Program Files
 
 Use your actual executable path if a separate Exness terminal is installed. This
 command checks the connected Exness USD demo identity, symbol facts, current quote
-and margin mode. Omit `--skip-history` to additionally probe three one-minute tick
-windows near 1, 30 and 89 days ago (weekday-adjusted). It saves
+and margin mode. Omit `--skip-history` to additionally request up to 1,000 ticks
+from noon UTC near 1, 30 and 89 days ago (weekday-adjusted). It saves
 `data/p2/reports/exness_check.json`. A child process enforces a 60-second total
 native-check limit, records the last phase and is terminated/joined before the
 parent releases the quote lock on timeout or interruption.
 It never calls an order-send function or retrieves account deal history.
 An OK result confirms that check's identity/quote, not complete price-history
 coverage, shadow approval or observed commission. Empty probes are not proof that
-all nearby history is unavailable. Raw returned history is not persisted by probes.
+all nearby history is unavailable. Successful count probes persist raw batches
+under `data/p2/market/exness_probes/`; actual returned timestamps define coverage.
 
 After `P2_EXNESS_CHECK_OK`, use the exact verified server/symbol from the local
 report to run a short paired capture (these variables contain no credentials):
