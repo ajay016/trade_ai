@@ -58,7 +58,7 @@ class Assumptions:
     max_entry_deviation_price_units: str | None = None
 
     def __post_init__(self):
-        if self.broker != "ICMarkets" or self.symbol != "XAUUSD" or self.evidence not in {
+        if self.broker not in {"ICMarkets", "Exness"} or self.symbol != "XAUUSD" or self.evidence not in {
                 "SYNTHETIC", "UNVERIFIED_SCENARIO", "MEASURED_LOCAL"}:
             raise ValueError("P2_REPLAY_ASSUMPTIONS_INVALID")
         start, end = timestamp(self.valid_from), timestamp(self.valid_until)
@@ -109,7 +109,7 @@ class Quote:
             raise ValueError("P2_REPLAY_QUOTE_CHRONOLOGY")
         if number(self.bid, positive=True) > number(self.ask, positive=True):
             raise ValueError("P2_REPLAY_CROSSED_QUOTE")
-        if self.broker != "ICMarkets" or self.symbol != "XAUUSD" or self.provenance not in {
+        if self.broker not in {"ICMarkets", "Exness"} or self.symbol != "XAUUSD" or self.provenance not in {
                 "SYNTHETIC", "LIVE_CAPTURE", "HISTORICAL_BACKFILL"}:
             raise ValueError("P2_REPLAY_QUOTE_SOURCE_INVALID")
         if any(type(getattr(self, name)) is not bool for name in

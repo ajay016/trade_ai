@@ -14,6 +14,8 @@ def combine(captures, quote_batches, provider):
     first = captures[0]
     plans, windows, boundaries, quotes = [], [], [], []
     for index, (cap, batch) in enumerate(zip(captures, quote_batches)):
+        if (cap.get('broker', 'ICMarkets'), cap.get('broker_symbol', 'XAUUSD')) != (first.get('broker', 'ICMarkets'), first.get('broker_symbol', 'XAUUSD')):
+            raise ValueError('P2_SERIES_BROKER_MISMATCH')
         start, end = timestamp(cap['started_at']), timestamp(cap['ended_at'] or cap['started_at'])
         if end < start or cap['quote_provenance'] != 'LIVE_CAPTURE':
             raise ValueError('P2_SERIES_CAPTURE_INVALID')

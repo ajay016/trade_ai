@@ -1,4 +1,4 @@
-"""Foreground paired Telegram/ICMarkets read-only collection. No order APIs."""
+"""Foreground paired Telegram/broker read-only collection. No order APIs."""
 
 import argparse
 import asyncio
@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 from threading import Event
 
-from trading_app.config import load_settings
+from trading_app.config import HistoryOffsetMode, load_settings
 from trading_app.p2.config import load_recorder_settings, local_path
 from trading_app.p2.recorder import Recorder, read_status
 from trading_app.p2.shadow.quote_capture import LocalMT5Source, capture, materialize
@@ -52,7 +52,7 @@ def selected_run(root, run_id):
 
 
 def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expected_server=None, source_clock="utc",
-        scenario_file=None, on_started=None):
+        scenario_file=None, on_started=None, broker=None, broker_symbol=None):
     if not (root / "pyproject.toml").is_file():
         raise ValueError("P2_RUN_FROM_REPOSITORY_ROOT")
     if not 1 <= seconds <= 3600 or not 0.1 <= interval <= 5:
@@ -62,6 +62,15 @@ def run(root, *, seconds, interval, quotes_only=False, terminal_path=None, expec
     if scenario is not None and quotes_only:
         raise ValueError('P2_SCENARIO_PAIRED_CAPTURE_REQUIRED')
     settings = load_settings(root / ".env")
+    if broker:
+        if broker not in {'ICMarkets', 'Exness'} or not expected_server or not broker_symbol:
+            raise ValueError('P2_BROKER_OVERRIDE_REQUIRES_SERVER_AND_SYMBOL')
+        settings = replace(settings, broker_name=broker, broker_symbol=broker_symbol)
+    elif broker_symbol:
+        raise ValueError('P2_BROKER_OVERRIDE_REQUIRES_SERVER_AND_SYMBOL')
+    # Overrides are confined to P2; the shared .env and P1 broker stay untouched.
+    if settings.broker_name == 'Exness':
+        settings = replace(settings, mt5_history_offset_mode=HistoryOffsetMode.FIXED, mt5_history_time_offset_hours=0)
     if terminal_path:
         settings = replace(settings, mt5_terminal_path=Path(terminal_path))
     if expected_server:
@@ -118,6 +127,8 @@ def main(argv=None):
     record.add_argument("--interval", type=float, default=0.25)
     record.add_argument("--quotes-only", action="store_true")
     record.add_argument('--scenario', dest='scenario_file', help='Complete pre-capture scenario under data/p2/market')
+    record.add_argument('--broker', choices=('ICMarkets', 'Exness'))
+    record.add_argument('--broker-symbol')
     record.add_argument("--terminal-path", help="Optional installed MT5 executable; no credentials")
     record.add_argument("--expected-server", help="Exact demo server override for this P2 run only")
     record.add_argument("--source-clock", choices=("utc", "icmarkets-server"), default="utc",
@@ -145,7 +156,8 @@ def main(argv=None):
             print("P2_CAPTURE_STARTING: read-only; status may run in another terminal; Ctrl+C stops both collectors.", flush=True)
             report = run(root, seconds=args.seconds, interval=args.interval,
                          quotes_only=args.quotes_only, terminal_path=args.terminal_path,
-                         expected_server=args.expected_server, source_clock=args.source_clock, scenario_file=args.scenario_file)
+                         expected_server=args.expected_server, source_clock=args.source_clock, scenario_file=args.scenario_file,
+                         broker=args.broker, broker_symbol=args.broker_symbol)
         print(json.dumps(report, indent=2))
         return 0
     except KeyboardInterrupt:

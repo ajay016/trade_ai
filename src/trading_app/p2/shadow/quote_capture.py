@@ -15,6 +15,7 @@ from trading_app.config import HistoryOffsetMode
 from trading_app.mt5_gateway.real import icmarkets_us_dst_history_offset
 
 VERSION = "p2-quote-capture-1.0.0"
+GOLD_SYMBOLS = {"ICMarkets": {"XAUUSD"}, "Exness": {"XAUUSD", "XAUUSDm", "XAUUSDr", "XAUUSDz"}}
 
 
 class CaptureError(RuntimeError):
@@ -28,15 +29,18 @@ class LocalMT5Source:
     terminal call and never replaces a missing/future source clock with receipt.
     """
 
+    allowed_brokers = frozenset(GOLD_SYMBOLS)
+
     def __init__(self, settings, *, module=None, clock=utcnow, source_clock="utc"):
         if (not settings.allow_real_mt5 or settings.account_type != "demo" or
-                settings.broker_name != "ICMarkets" or settings.canonical_symbol != "XAUUSD" or
-                settings.broker_symbol != "XAUUSD" or not settings.broker_server):
+                settings.broker_name not in self.allowed_brokers or
+                settings.canonical_symbol != "XAUUSD" or
+                settings.broker_symbol not in GOLD_SYMBOLS.get(settings.broker_name, set()) or not settings.broker_server):
             raise CaptureError("P2_CAPTURE_CONFIG_INVALID")
         if module is None:
             import MetaTrader5 as module
         self.module, self.settings, self.clock = module, settings, clock
-        if source_clock not in {"utc", "icmarkets-server"} or (source_clock == "icmarkets-server" and
+        if (settings.broker_name == "Exness" and source_clock != "utc") or source_clock not in {"utc", "icmarkets-server"} or (source_clock == "icmarkets-server" and
                 settings.mt5_history_offset_mode != HistoryOffsetMode.ICMARKETS_US_DST):
             raise CaptureError("P2_CAPTURE_SOURCE_CLOCK_CONFIG_INVALID")
         self.source_clock = source_clock
@@ -55,7 +59,7 @@ class LocalMT5Source:
         identity = self.module.account_info()
         server = getattr(identity, "server", None)
         if (getattr(identity, "trade_mode", None) != 0 or server != self.settings.broker_server or
-                not server or "icmarkets" not in server.lower() or
+                not server or self.settings.broker_name.lower() not in server.lower() or
                 getattr(identity, "currency", None) != "USD" or getattr(identity, "login", None) is None):
             raise CaptureError("P2_MT5_IDENTITY_MISMATCH")
         token = identity.login
@@ -72,11 +76,14 @@ class LocalMT5Source:
             raise CaptureError("P2_MT5_SYMBOL_UNAVAILABLE")
         if getattr(spec, "currency_profit", None) != "USD":
             raise CaptureError("P2_MT5_PROFIT_CURRENCY_UNSUPPORTED")
+        if self.settings.broker_name == "Exness" and getattr(spec, "currency_base", None) != "XAU":
+            raise CaptureError("P2_MT5_GOLD_CONTRACT_UNVERIFIED")
         def decimal(name, positive=True):
             return number(getattr(spec, name, None), positive=positive)
         point = decimal("point")
         # Whitelist scalar broker facts; exclude account identifiers and raw bags.
-        return {"observed_at": self.clock().isoformat(), "broker": "ICMarkets", "symbol": "XAUUSD",
+        return {"observed_at": self.clock().isoformat(), "broker": self.settings.broker_name, "symbol": "XAUUSD",
+                "broker_symbol": self.settings.broker_symbol,
                 "account_type": "demo", "currency_profit": "USD", "server_matches_config": True,
                 "contract_size": str(decimal("trade_contract_size")), "volume_min": str(decimal("volume_min")),
                 "volume_max": str(decimal("volume_max")), "volume_step": str(decimal("volume_step")),
@@ -202,7 +209,7 @@ def materialize(directory):
             continue
         try:
             quote = Quote(event_at=sample["event_at"], received_at=sample["received_at"],
-                          bid=sample["bid"], ask=sample["ask"], broker="ICMarkets", symbol="XAUUSD",
+                          bid=sample["bid"], ask=sample["ask"], broker=spec["broker"], symbol=spec["symbol"],
                           provenance=start["provenance"], tradable=spec["trade_enabled"],
                           reject_entry=False, reject_exit=False, reject_modify=False)
         except ValueError:
@@ -267,6 +274,7 @@ def materialize(directory):
                                         "volume_step", "stops_distance", "freeze_distance")},
               "coverage": "LATEST_TICK_POLLING_MISSED_INTERMEDIATE_TICKS_POSSIBLE",
               "source_clock": start.get("source_clock", "utc"),
+              "broker": spec["broker"], "broker_symbol": spec.get("broker_symbol", spec["symbol"]),
               "quote_provenance": start["provenance"],
               "commission_measured": False, "replay_assumptions_complete": scenario_binding is not None,
               "orders_enabled": False, "execution_eligible": False}

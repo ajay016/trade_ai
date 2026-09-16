@@ -75,7 +75,7 @@ class AdapterTests(TestCase):
                 source.initialize()
 
     def test_config_rejects_non_icmarkets_or_unapproved_connection(self):
-        for changes in ({"allow_real_mt5": False}, {"broker_name": "Exness"}, {"broker_symbol": "BTCUSD"}):
+        for changes in ({"allow_real_mt5": False}, {"broker_name": "Other"}, {"broker_symbol": "BTCUSD"}):
             with self.assertRaises(CaptureError):
                 LocalMT5Source(replace(settings(), **changes), module=self.module)
 

@@ -95,6 +95,7 @@ def assess(values, spec, measurements, account_mode, configured_pricing):
 
 
 class FeasibilitySource(LocalMT5Source):
+    allowed_brokers = {'ICMarkets'}  # Existing calculations use the ICMarkets contract.
     def connected(self):
         self.check_identity()
         if not getattr(self.module.terminal_info(), "connected", False):

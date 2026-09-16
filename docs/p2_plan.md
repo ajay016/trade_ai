@@ -17,7 +17,12 @@ contract size, lot steps, stop/freeze restrictions and relevant account costs/mo
 Inventory accessible Telegram history and available Exness bid/ask history.
 
 **Deliverable:** successful short paired capture and explicit historical coverage.
-Current status: NOT STARTED. Exness account type and broker facts are unverified.
+Current status: IN PROGRESS, with Exness connection/capture verified. Real USD
+demo/hedging XAUUSDm capture 20260916T151137Z-256e0551 passed with 15 distinct quotes;
+399 P2 tests pass. Historical tick probe timed out; history availability remains
+the specific blocker. Current Telegram inventory: 846 messages/850 backfill
+revisions, Sep 4–16 publications (not signal counts). No new trading outcome.
+Details and commands: [p2_exness_setup.md](p2_exness_setup.md).
 Prior ICMarkets results remain evidence for that broker, not Exness fills/costs.
 
 ### Stage 2 — One fixed original-SL versus moved-SL comparison
@@ -76,9 +81,8 @@ completes this implementation milestone, not profitability or real-money approva
   remain excluded; separate future research plans do not change those constraints.
 - Preserve P1's next step: `LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`.
 
-This update changes documentation only. Latest implemented baseline remains the
-quote-readiness/rotation work, with 389 P2 tests previously passed; no new tests,
-connections, analysis results, configuration changes or orders ran for this update.
+The initial plan update was documentation-only. Stage 1 code now includes Exness
+support as recorded above; no orders or new signal outcome have been produced.
 
 ## Quote readiness — 15 September 2026
 

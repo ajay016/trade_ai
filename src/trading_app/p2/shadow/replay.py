@@ -23,6 +23,8 @@ def replay(journal, lifecycle, quotes, assumptions=None, *, synthetic=False):
     validate_quotes(quotes)
     if quotes and assumptions is None:
         raise ValueError("P2_REPLAY_ASSUMPTIONS_REQUIRED")
+    if assumptions and any((q.broker, q.symbol) != (assumptions.broker, assumptions.symbol) for q in quotes):
+        raise ValueError("P2_REPLAY_BROKER_MISMATCH")
     if not synthetic and (any(q.provenance == "SYNTHETIC" for q in quotes) or
                           (assumptions and assumptions.evidence == "SYNTHETIC")):
         raise ValueError("P2_REPLAY_SYNTHETIC_REAL_MIX")

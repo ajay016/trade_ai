@@ -1,5 +1,19 @@
 # P2 continuation handoff
 
+## Exness Stage 1 implementation — 16 September 2026
+
+Exness USD demo/hedging and XAUUSDm verified. Real paired run
+20260916T151137Z-256e0551: 60 snapshots/15 distinct clean quotes, readiness READY;
+114 recovered Telegram revisions, zero live revisions. Raw log/export inspected.
+History check timed out at its first one-minute request; native worker now has a
+60-second limit and cleanup. History coverage remains unknown, not zero. 399 P2
+tests passed (ten Exness tests). Telegram inventory after recovery: 846 messages,
+850 backfill revisions, publications Sep 4–16 UTC; these are not signal counts.
+Stage 1 connection/capture passed; historical availability blocker remains.
+Next: bounded history retrieval and Stage 2 original-SL/moved-SL comparison;
+Stage 3 demo execution still unimplemented. No orders/ML/P1/.env changes.
+Guide/evidence/commands: [p2_exness_setup.md](p2_exness_setup.md).
+
 ## Current direction: bounded Exness demo plan — 16 September 2026
 
 Owner selected Exness and requested a fixed path to the first demo order. The

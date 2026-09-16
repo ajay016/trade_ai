@@ -60,7 +60,7 @@ def public_status(state):
 
 
 def run(root,*,loop_id=None,segments=2,seconds=60,interval=1,scenario_file=None,
-        terminal_path=None,expected_server=None,source_clock='utc',runner=capture_run):
+        terminal_path=None,expected_server=None,source_clock='utc',broker=None,broker_symbol=None,runner=capture_run):
     if not (root/'pyproject.toml').is_file():
         raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
     with WriterLock(local_path(root,'.secrets/p2/capture_loop.lock')):
@@ -68,7 +68,8 @@ def run(root,*,loop_id=None,segments=2,seconds=60,interval=1,scenario_file=None,
             folder=folder_for(root,loop_id);state=read_state(folder)
         else:
             config=dict(segments=segments,seconds=seconds,interval=interval,scenario_file=scenario_file,
-                        terminal_path=terminal_path,expected_server=expected_server,source_clock=source_clock)
+                        terminal_path=terminal_path,expected_server=expected_server,source_clock=source_clock,
+                        broker=broker,broker_symbol=broker_symbol)
             validate_config(config)
             policy=load_scenario(market_path(root,scenario_file)) if scenario_file else None
             ident=utcnow().strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8]
@@ -123,6 +124,8 @@ def main(argv=None):
     record.add_argument('--seconds',type=int,default=60)
     record.add_argument('--interval',type=float,default=1)
     record.add_argument('--scenario',dest='scenario_file')
+    record.add_argument('--broker',choices=('ICMarkets','Exness'))
+    record.add_argument('--broker-symbol')
     record.add_argument('--terminal-path');record.add_argument('--expected-server')
     record.add_argument('--source-clock',choices=('utc','icmarkets-server'),default='utc')
     for command in ('resume','status'):

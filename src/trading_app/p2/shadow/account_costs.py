@@ -53,6 +53,7 @@ def summarize(rows):
 
 
 class CostSource(LocalMT5Source):
+    allowed_brokers = {'ICMarkets'}  # Existing tariff/deal evidence is broker-specific.
     def connected_identity(self):
         self.check_identity()
         if not getattr(self.module.terminal_info(), "connected", False):

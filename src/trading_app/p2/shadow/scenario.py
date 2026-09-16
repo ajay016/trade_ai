@@ -20,7 +20,7 @@ def draft(provider, facts):
         raise ValueError('P2_SCENARIO_PROVIDER_INVALID')
     values = dict.fromkeys(sorted(PARAMETERS))
     values.update({k: facts[k] for k in FACTS})
-    values.update(broker='ICMarkets', symbol='XAUUSD', evidence='UNVERIFIED_SCENARIO')
+    values.update(broker=facts['broker'], symbol=facts['symbol'], evidence='UNVERIFIED_SCENARIO')
     values.update(entry_policy='strict-zone',max_entry_deviation_price_units=None)
     return {'version': VERSION, 'provider': provider, 'scope': 'THIS_CAPTURE', 'parameters': values}
 
@@ -61,6 +61,8 @@ def load(path):
 def bind(plan, spec, started_at):
     validate(plan)
     policy = resolve(plan, started_at, started_at)
+    if (policy.broker, policy.symbol) != (spec['broker'], spec['symbol']):
+        raise ValueError('P2_SCENARIO_BROKER_MISMATCH')
     if any(policy.d(k) != Decimal(str(spec[k])) for k in FACTS):
         raise ValueError('P2_SCENARIO_SYMBOL_FACTS_MISMATCH')
     # Round-trip makes an independent snapshot: later edits to the draft cannot

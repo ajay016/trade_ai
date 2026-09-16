@@ -19,6 +19,9 @@ MAX_EXTENDED_RUN_ROWS = 1250000
 
 
 class HistoricalSource(LocalMT5Source):
+    # Saved history still labels ICMarkets pages; adaptation is a separate step.
+    allowed_brokers = {'ICMarkets'}
+
     def read_page(self, start, end):
         if not 0 < (end-start).total_seconds() <= 60:
             raise ValueError("P2_HISTORY_PAGE_BOUNDS")
