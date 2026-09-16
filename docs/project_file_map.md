@@ -1,5 +1,13 @@
 # Project file map
 
+## Fixed Exness stop-study files — 17 September 2026
+
+p2/shadow/stop_study.py selects, collects and compares fixed signal windows;
+stop_study_report.py renders the managed timing table. services/p2_stop_study.py
+adds freeze/collect/report with bounded workers and source guards. Historical
+replay adds an explicit stop policy; live_report_cache scrubs study reports.
+tests/test_p2_stop_study.py adds eleven tests. [Guide](p2_stop_study.md).
+
 ## Exness historical batches — 16 September 2026
 
 p2/shadow/exness_history.py reads bounded batches, preserves actual receipt and

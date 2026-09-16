@@ -5,15 +5,20 @@ from pathlib import Path
 from trading_app.p2.config import local_path
 
 
-def folder(path):
+def folder(path, name='live_shadow'):
     path=Path(path)
     if path.name!='journal.jsonl' or path.parent.name!='raw' or path.parent.parent.name!='p2':
         return None
-    return local_path(path.parent.parent,'reports/live_shadow')
+    return local_path(path.parent.parent,'reports/'+name)
 
 
 def invalidate(path):
-    directory=folder(path)
+    for name in ('live_shadow','stop_study'):
+        _invalidate(path,name)
+
+
+def _invalidate(path,name):
+    directory=folder(path,name)
     if directory is None or not directory.exists():
         return
     for name in ('index.html','report.json','binding.json'):
@@ -24,7 +29,12 @@ def invalidate(path):
 
 
 def reconcile(path,source):
-    directory=folder(path)
+    for name in ('live_shadow','stop_study'):
+        _reconcile(path,source,name)
+
+
+def _reconcile(path,source,name):
+    directory=folder(path,name)
     if directory is None or not directory.exists():
         return
     try:
@@ -35,4 +45,4 @@ def reconcile(path,source):
     except (OSError,ValueError,KeyError,TypeError):
         valid=False
     if not valid:
-        invalidate(path)
+        _invalidate(path,name)

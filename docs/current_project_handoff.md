@@ -1,5 +1,17 @@
 # Current project handoff
 
+## Latest P2: fixed Exness stop study — 17 September 2026
+
+Implemented the fixed original-SL versus moved-SL study: 139 recognized initial
+signals selected chronologically within June 18–September 15 UTC, 655 saved
+Exness tick batches (~1.61 GB), timing report and resumable verified storage.
+417 P2 tests passed. Results, exact commands and remaining demo work are in
+[p2_stop_study.md](p2_stop_study.md). No orders, ML or P1 research ran.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+Final 99 usable completed pairs favor original SL in gross price units; 12 moved
+stops missed later TP2, nine original stops occurred before TP1. Proposed demo
+policy: keep original SL. Stage 3 execution/settings/shadow approval remains.
+
 ## Latest P2: Stage 1 access complete — 16 September 2026
 
 Exness live capture was verified previously; now 3,000 historical ticks were saved

@@ -21,8 +21,12 @@ class Scenario:
     round_trip_cost_price_units: str | None = None
     entry_policy: str = "strict-zone"
     max_entry_deviation_price_units: str | None = None
+    stop_policy: str = "move-after-tp1"
+    follow_provider_updates: bool = True
 
     def __post_init__(self):
+        if self.stop_policy not in {'keep-original', 'move-after-tp1'} or type(self.follow_provider_updates) is not bool:
+            raise ValueError('P2_STOP_POLICY_INVALID')
         if self.entry_policy not in {"strict-zone","touch-market","market-on-availability"}:
             raise ValueError("P2_HISTORICAL_ENTRY_POLICY_INVALID")
         if self.entry_policy == 'market-on-availability':
@@ -67,6 +71,8 @@ def reconstruct(row, events, journal, quotes, scenario):
         if at >= active_at:
             timeline.append((at, 0, list(group)))
     for event in events:
+        if not scenario.follow_provider_updates:
+            continue
         if event["signal_key"] == row["key"] and event["source_revision"] != row["revision"] and event["source_at"]:
             timeline.append((timestamp(event["source_at"])+latency, 1, event))
     timeline.sort(key=lambda item:(item[0],item[1]))
@@ -114,7 +120,7 @@ def reconstruct(row, events, journal, quotes, scenario):
             if all("exit" in leg for leg in s["legs"]):
                 s.update(status="CLOSED",reason="BOTH_ALLOCATIONS_CLOSED")
                 return
-            if tp1:
+            if tp1 and scenario.stop_policy == 'move-after-tp1':
                 s["pending"].append(["MOVE_SL_TO_ENTRY",None,(at+latency).isoformat()])
         pending = []
         for operation,value,ready in s["pending"]:
@@ -185,7 +191,14 @@ def reconstruct(row, events, journal, quotes, scenario):
     economic = lambda s: {k:v for k,v in s.items() if k != "audit"}
     states = [state]
     for at, kind, item in timeline:
+        if all(s['status'] not in {'WAITING','OPEN'} for s in states):
+            break
         if at < active_at or at > end:
+            continue
+        if kind == 0 and len(item) == 1 and len(states) == 1:
+            # The common unambiguous path needs neither permutations nor a
+            # repeated fingerprint of an unchanged accumulated audit trail.
+            quote_step(states[0], item[0], at)
             continue
         following = []
         for state in states:
@@ -206,6 +219,12 @@ def reconstruct(row, events, journal, quotes, scenario):
                 following.append(state)
                 continue
             group = item
+            if len(group) == 1:
+                # No unknown within-timestamp ordering to branch over. Preserve
+                # the same state transition without copying the entire audit.
+                quote_step(state, group[0], at)
+                following.append(state)
+                continue
             # Explore source-timestamp order only when it changes economic state.
             # Carry alternatives forward; do not discard a usable path or fabricate
             # an ordering. Limits make combinatorial ambiguity explicit.

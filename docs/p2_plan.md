@@ -46,7 +46,14 @@ simulated net results, drawdown and overlapping exposure. Report incomplete path
 separately. A later TP2 touch is not an executed TP2 after a moved-stop exit.
 Choose a documented demo policy, or identify a concrete reason neither should
 proceed. Do not repeatedly tune or extend the sample until results look good.
-Current status: NOT STARTED. No new original-SL counterfactual result is established.
+Current status: fixed comparison COMPLETE on 139 recognized initial signals.
+99 completed/usable paired cases: 77 both-policy TP1/TP2, 12 premature moved-stop
+exits before original-policy TP2, nine original-SL-before-TP1 cases, one TP1 then
+original SL. 40 remain outside paired completed P&L. Keeping original SL had higher
+gross result (94.8530 versus 82.3885 normalized price units). Proposed first demo
+policy: KEEP ORIGINAL SL. Exact execution settings remain subject to owner approval.
+417 P2 tests passed; 655 Exness batches and the timing report inspected.
+[Full results, limitations and commands](p2_stop_study.md). No orders or ML ran.
 
 ### Stage 3 — Demo execution, verification and first eligible order
 

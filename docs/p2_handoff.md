@@ -1,5 +1,20 @@
 # P2 continuation handoff
 
+## Fixed Exness stop comparison complete — 17 September 2026
+
+Run 20260916T180356Z-56750116 selected 139 recognized initial signals within
+June 18–September 15 UTC. Saved/reverified 655 Exness batches (~1.61 GB).
+Final 99 usable completed pairs: 77 both-policy TP1/TP2, 12 original-SL TP2
+versus premature moved stop, nine original SL before TP1, one TP1 then original
+SL (moving reduced the loss). 33 open/no-entry/ambiguous and seven coverage cases
+remain outside paired P&L. Gross normalized totals: original 94.8530 vs moved
+82.3885. Proposed first demo policy KEEP ORIGINAL SL. Stage 2 comparison complete;
+next Stage 3 demo executor, exact settings approval, fault/shadow checks and first
+approved demo order. No orders, ML, P1 or .env changes. 417 full-suite tests passed
+plus eleven targeted tests after a progress-output edit. Detailed report inspected.
+[Evidence, timing examples and all commands](p2_stop_study.md). P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Owner authorizes pushing code.
+
 ## Stage 1 closed: Exness historical access — 16 September 2026
 
 Count-limited retrieval saved/reverified 3,000 Exness ticks: 1,000 each from

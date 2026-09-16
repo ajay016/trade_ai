@@ -1,5 +1,13 @@
 # Project command reference
 
+## Fixed Exness stop study — 17 September 2026
+
+New p2_stop_study freeze/collect/report commands. The 139-signal selection and
+655-batch collection ALREADY ran; do not duplicate them. Open the existing
+local timing report or rebuild offline. Exact commands, resume conditions,
+failures and actual results: [p2_stop_study.md](p2_stop_study.md).
+No .env change; 417 P2 tests passed. Demo order execution is still pending.
+
 ## Working Exness history retrieval — 16 September 2026
 
 p2_exness_check now defaults to count-limited requests and supports --history-days.

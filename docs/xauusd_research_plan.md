@@ -1,5 +1,17 @@
 # XAUUSD research plan
 
+## P2 fixed Exness historical comparison — 17 September 2026
+
+The recognized-format cohort has 139 initial signals, selected before prices.
+655 Exness batches were saved; paired stop-policy comparison and timing reports
+are implemented. 417 P2 tests pass. See [results/limits](p2_stop_study.md); this
+is conditional historical evidence, not original live receipts or account profit.
+No ML or P1 rerun. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+Final 99 usable completed pairs favor original SL in gross price units; 12 moved
+stops missed later TP2, nine original stops occurred before TP1. Proposed demo
+policy: keep original SL. Stage 3 execution/settings/shadow approval remains.
+
 ## P2 Stage 1 access complete — 16 September 2026
 
 3,000 verified Exness ticks at June 19/August 17/September 15 establish sampled
