@@ -1,5 +1,16 @@
 # Current project handoff
 
+## Permission recheck - 18 September 2026 local time
+
+Owner reported enabling Algo Trading. Actual preflight at September 17 21:53 UTC
+still returned AUTOMATED_TRADING_DISABLED and STALE_QUOTE; zero checks/orders.
+Boolean-only diagnostic: connected=true, account trade_allowed/trade_expert=true,
+terminal tradeapi_disabled=false, terminal trade_allowed=false. Latest XAUUSDm
+quote approximately 55 minutes old; cause not established. Check Allow algorithmic
+trading in the exact terminal C:\Program Files\MetaTrader 5\terminal64.exe,
+then repeat preflight when quotes resume. No code or test changes, no strategy
+conclusion changed; previous 432-test result remains. P1 next step preserved.
+
 ## Connected-terminal follow-up - 17 September 2026
 
 Actual read-only preflight at 09:03:29 UTC connected to the expected Exness demo;
