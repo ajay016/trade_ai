@@ -1,5 +1,16 @@
 # Current project handoff
 
+## Connected-terminal follow-up - 17 September 2026
+
+Actual read-only preflight at 09:03:29 UTC connected to the expected Exness demo;
+XAUUSDm quote quality OK. Blocked only by AUTOMATED_TRADING_DISABLED; no order
+checks or orders sent. Separate boolean-only diagnostic confirmed account
+trade_allowed/trade_expert=true, terminal tradeapi_disabled=false, but terminal
+trade_allowed=false. Next: owner enables the terminal Algo Trading switch, then
+rerun the same preflight. Native submission remains unimplemented; proposal is
+unapproved. No code changes or new test run; previous 432 tests remain the last
+suite result. Historical findings and P1 next step remain unchanged.
+
 ## P2 demo core started — 17 September 2026
 
 Demo execution core/fake broker and proposal/read-only preflight implemented.

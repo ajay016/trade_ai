@@ -92,6 +92,17 @@ keys were needed; both ICMarkets and commented Exness blocks remain untouched.
   subset as sufficient for a controlled demo experiment; broader parser coverage
   remains a documented limitation, not another required bulk-history stage.
 
+## Connected-terminal follow-up - 17 September 2026
+
+Actual read-only preflight at 09:03:29 UTC connected to the expected Exness demo;
+XAUUSDm quote quality OK. Blocked only by AUTOMATED_TRADING_DISABLED; no order
+checks or orders sent. Separate boolean-only diagnostic confirmed account
+trade_allowed/trade_expert=true, terminal tradeapi_disabled=false, but terminal
+trade_allowed=false. Next: owner enables the terminal Algo Trading switch, then
+rerun the same preflight. Native submission remains unimplemented; proposal is
+unapproved. No code changes or new test run; previous 432 tests remain the last
+suite result. Historical findings and P1 next step remain unchanged.
+
 ## Commands
 
 Open the repository in VS Code and select `venv\Scripts\python.exe`.
@@ -100,7 +111,7 @@ Open the repository in VS Code and select `venv\Scripts\python.exe`.
 .\venv\Scripts\Activate.ps1
 # Already ran; shows/saves the draft, never approves it.
 python -m trading_app.services.p2_demo proposal
-# Already attempted twice. Retry only after Exness demo MT5 is connected.
+# Connection now verified. Retry after enabling the terminal Algo Trading switch.
 python -m trading_app.services.p2_demo preflight --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 # Optional focused run: 15 tests already covered by the full suite.
 python -m unittest discover -s tests -p "test_p2_demo.py" -q
