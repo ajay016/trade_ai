@@ -52,7 +52,9 @@ exits before original-policy TP2, nine original-SL-before-TP1 cases, one TP1 the
 original SL. 40 remain outside paired completed P&L. Keeping original SL had higher
 gross result (94.8530 versus 82.3885 normalized price units). Proposed first demo
 policy: KEEP ORIGINAL SL. Exact execution settings remain subject to owner approval.
-417 P2 tests passed; 655 Exness batches and the timing report inspected.
+Owner accepts this recognized subset as sufficient for controlled demo preparation;
+full parser coverage is a limitation, not another required bulk-history stage.
+417 P2 tests passed at study completion; 655 Exness batches and the timing report inspected.
 [Full results, limitations and commands](p2_stop_study.md). No orders or ML ran.
 
 ### Stage 3 — Demo execution, verification and first eligible order
@@ -67,8 +69,12 @@ offline before enabling demo. After checks pass and the owner approves the exact
 settings, activate for the next eligible signal and inspect the actual order/fill.
 
 **Deliverable:** first verified demo order plus its management/monitoring record.
-Current status: NOT STARTED. There is no P2 execution component yet. The first order
-completes this implementation milestone, not profitability or real-money approval.
+Current status: STARTED. Demo core/fake fault tests and read-only preflight are
+implemented; 432 P2 tests pass. Two real preflights failed MT5 connection. Native
+order submission, live coordinator and fresh-shadow verification remain pending.
+Unapproved settings draft saved; no orders enabled. [Guide](p2_demo_core.md).
+The first verified demo order completes the milestone, not profitability or
+real-money approval.
 
 ### Scope, timing and blockers
 

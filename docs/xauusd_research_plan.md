@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 demo implementation started — 17 September 2026
+
+432 P2 tests pass for execution core/fake failures and read-only preflight. Actual
+MT5 connection failed twice; no native order submission/live coordinator exists.
+No new market outcome or change to the 139-signal study. Owner accepts the
+recognized subset for controlled demo; no extra bulk-history gate. Next is native
+integration, fresh shadow and approved settings. [Guide](p2_demo_core.md).
+P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no P1/ML run.
+
 ## P2 fixed Exness historical comparison — 17 September 2026
 
 The recognized-format cohort has 139 initial signals, selected before prices.

@@ -1,5 +1,13 @@
 # Project command reference
 
+## Demo-core proposal and read-only preflight — 17 September 2026
+
+New p2_demo proposal/preflight commands; neither sends orders. Proposal ALREADY
+saved; real preflight failed twice with MT5 connection failure. Retry after
+Exness demo MT5 is connected. 432 tests ALREADY passed. Exact commands, draft
+values, failures and remaining activation work: [p2_demo_core.md](p2_demo_core.md).
+No .env edit or executable demo order command yet.
+
 ## Fixed Exness stop study — 17 September 2026
 
 New p2_stop_study freeze/collect/report commands. The 139-signal selection and

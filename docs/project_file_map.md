@@ -1,5 +1,13 @@
 # Project file map
 
+## P2 demo-core files — 17 September 2026
+
+p2/demo/engine.py: freshness, deterministic risk, durable intent, duplicate and
+restart reconciliation, persistent stop. demo/fake.py: invented broker faults.
+services/p2_demo.py: unapproved proposal and bounded read-only MT5 preflight.
+tests/test_p2_demo.py: fifteen tests. Native submission/coordinator remain pending.
+[Functions, evidence and commands](p2_demo_core.md).
+
 ## Fixed Exness stop-study files — 17 September 2026
 
 p2/shadow/stop_study.py selects, collects and compares fixed signal windows;

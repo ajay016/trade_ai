@@ -1,5 +1,16 @@
 # Current project handoff
 
+## P2 demo core started — 17 September 2026
+
+Demo execution core/fake broker and proposal/read-only preflight implemented.
+432 P2 tests pass (15 new). Both actual preflights, including outside sandbox,
+failed MT5 connection; zero orders. Unapproved draft: .01 lot each/.02 total,
+one signal pair, $50 estimated combined risk, $100 loss budget. No native order
+submission or live coordinator yet. Next: real preflight, native adapter/coordinator,
+fresh shadow, exact-settings approval, first demo order. No further bulk history
+required; owner accepted recognized cohort limitations. [Guide](p2_demo_core.md).
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Latest P2: fixed Exness stop study — 17 September 2026
 
 Implemented the fixed original-SL versus moved-SL study: 139 recognized initial
