@@ -103,6 +103,17 @@ rerun the same preflight. Native submission remains unimplemented; proposal is
 unapproved. No code changes or new test run; previous 432 tests remain the last
 suite result. Historical findings and P1 next step remain unchanged.
 
+## Exness real preflight passed - 18 September 2026 local time
+
+Saved report inspected: September 17 22:08:47 UTC, P2_DEMO_PREFLIGHT_READY,
+no blockers, fresh XAUUSDm quote and all four hypothetical native order_check
+requests passed (BUY/SELL, allocations 1/2). Zero orders sent. This resolves
+terminal permissions and stale-quote blockers from the preceding checks; it does
+not prove fills or enable execution. Next: native demo adapter/live coordinator,
+fresh-signal shadow, exact-settings approval, then first approved demo order.
+No runtime changes or tests rerun; last full P2 suite remains 432 passed.
+Historical study and P1 next step remain unchanged.
+
 ## Commands
 
 Open the repository in VS Code and select `venv\Scripts\python.exe`.
@@ -111,7 +122,7 @@ Open the repository in VS Code and select `venv\Scripts\python.exe`.
 .\venv\Scripts\Activate.ps1
 # Already ran; shows/saves the draft, never approves it.
 python -m trading_app.services.p2_demo proposal
-# Connection now verified. Retry after enabling the terminal Algo Trading switch.
+# Already passed: four hypothetical checks, zero orders. Optional repeat only.
 python -m trading_app.services.p2_demo preflight --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 # Optional focused run: 15 tests already covered by the full suite.
 python -m unittest discover -s tests -p "test_p2_demo.py" -q
@@ -130,7 +141,7 @@ beside a quote recorder holding the same lock. No process remains running.
 
 ## Remaining work to first demo order
 
-1. Complete the real preflight on the connected terminal.
+1. DONE: real preflight passed on the connected terminal (four checks, zero orders).
 2. Connect the native demo-only order/reconciliation adapter and foreground live
    Telegram coordinator to this core; verify broker request/result handling,
    combined margin and actual loss accounting. No historical message may trigger it.

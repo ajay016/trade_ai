@@ -1,5 +1,16 @@
 # Current project handoff
 
+## Exness real preflight passed - 18 September 2026 local time
+
+Saved report inspected: September 17 22:08:47 UTC, P2_DEMO_PREFLIGHT_READY,
+no blockers, fresh XAUUSDm quote and all four hypothetical native order_check
+requests passed (BUY/SELL, allocations 1/2). Zero orders sent. This resolves
+terminal permissions and stale-quote blockers from the preceding checks; it does
+not prove fills or enable execution. Next: native demo adapter/live coordinator,
+fresh-signal shadow, exact-settings approval, then first approved demo order.
+No runtime changes or tests rerun; last full P2 suite remains 432 passed.
+Historical study and P1 next step remain unchanged.
+
 ## Permission recheck - 18 September 2026 local time
 
 Owner reported enabling Algo Trading. Actual preflight at September 17 21:53 UTC
