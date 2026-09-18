@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 from contextlib import ExitStack
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import timedelta
 import json
 import multiprocessing
@@ -12,12 +12,12 @@ import time
 
 from trading_app.config import HistoryOffsetMode, load_settings
 from trading_app.p2.config import load_recorder_settings, local_path
-from trading_app.p2.demo.controller import DemoController, consent, unseal
+from trading_app.p2.demo.controller import DemoController, consent, seal, unseal
 from trading_app.p2.demo.engine import Engine, Settings
 from trading_app.p2.demo.native_broker import NativeBroker
 from trading_app.p2.demo.native_checks import NativeChecks
 from trading_app.p2.recorder import read_status
-from trading_app.p2.shadow.inputs import number
+from trading_app.p2.shadow.inputs import fingerprint, number
 from trading_app.p2.shadow.quote_capture import LocalMT5Source
 from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utcnow
 from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
@@ -58,6 +58,39 @@ def approve(root, digest):
     return {'status': 'P2_DEMO_SETTINGS_APPROVED', 'settings_digest': digest,
             'approved_at': value['approved_at'], 'orders_enabled': False,
             'interpretation': 'APPROVAL_SAVED_RUN_STILL_REQUIRES_ACCOUNT_AND_FRESH_SHADOW'}
+
+
+def revise_delivery(root, old_digest, seconds):
+    """Explicit owner-directed timing correction ONLY before any execution attempt."""
+    if seconds not in (60,120,300):
+        raise ValueError('P2_DEMO_DELIVERY_BOUND_NOT_TESTED')
+    p=paths(root)
+    with WriterLock(local_path(root,'.secrets/p2/demo.lock')):
+        proposal_path=local_path(root,'data/p2/demo/settings.proposed.json')
+        proposal=json.loads(proposal_path.read_text())
+        secret=p['key'].read_bytes(); approval=unseal(p['approval'],secret)
+        if (proposal['settings_digest']!=old_digest or fingerprint(proposal['proposal'])!=old_digest or
+                approval['settings_digest']!=old_digest or approval['settings']!=proposal['proposal']):
+            raise ValueError('P2_DEMO_SETTINGS_CHANGED')
+        if p['engine'].exists() or p['engine'].with_suffix('.stop').exists():
+            raise ValueError('P2_DEMO_TIMING_MIGRATION_REQUIRES_UNUSED_ACCOUNT')
+        ledger=json.loads(p['ledger'].read_text()) if p['ledger'].exists() else None
+        if ledger and (ledger['attempts'] or ledger['settings_digest']!=old_digest):
+            raise ValueError('P2_DEMO_TIMING_MIGRATION_REQUIRES_UNUSED_ACCOUNT')
+        settings=replace(Settings(**proposal['proposal']),max_signal_age_seconds=str(seconds),max_processing_age_seconds='10')
+        revised=approval | {'settings_digest':settings.digest,'settings':asdict(settings),
+            'timing_correction_at':utcnow().isoformat(),'previous_settings_digest':old_digest,
+            'correction_basis':'OWNER_REQUESTED_MINUTE_DELAY_SUPPORT_FIXED_DELAY_AUDIT'}
+        # Preserve the anchor, epoch, account binding and original consent. A crash
+        # between writes leaves mismatched digests and blocks entry, never resets risk.
+        atomic_json(p['approval'].with_name('approval.before_timing_correction.json'),seal(approval,secret))
+        if ledger:
+            atomic_json(p['ledger'],ledger | {'settings_digest':settings.digest})
+        atomic_json(p['approval'],seal(revised,secret))
+        atomic_json(proposal_path,proposal | {'proposal':asdict(settings),'settings_digest':settings.digest,
+            'proposal_approved':True,'native_submission_implemented':True,'orders_enabled':False})
+        return {'status':'P2_DEMO_DELIVERY_POLICY_REVISED','settings_digest':settings.digest,
+            'publication_age_seconds':seconds,'processing_age_seconds':10,'orders_enabled':False}
 
 
 def session(root, settings, telegram_settings, proposed, seconds):
@@ -155,13 +188,16 @@ def run(root, seconds, terminal_path=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop'))
+    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'revise-delivery'))
     parser.add_argument('--settings-digest')
     parser.add_argument('--seconds', type=int, default=60)
     parser.add_argument('--terminal-path')
+    parser.add_argument('--publication-age-seconds',type=int)
     args = parser.parse_args(argv); root = Path.cwd().resolve()
     try:
-        if args.command == 'approve':
+        if args.command == 'revise-delivery':
+            result = revise_delivery(root,args.settings_digest,args.publication_age_seconds)
+        elif args.command == 'approve':
             result = approve(root, args.settings_digest)
         elif args.command == 'run':
             print('P2_DEMO_RUN: may place approved DEMO orders after fresh rehearsal; status/stop in another terminal.', flush=True)
@@ -174,7 +210,7 @@ def main(argv=None):
             if result.get('state') in ('STALE_PROCESS', 'CLOCK_REGRESSION', 'NOT_STARTED'):
                 result['orders_enabled'] = False
         print(json.dumps(result, indent=2))
-        if args.command in ('approve', 'run', 'stop'):
+        if args.command in ('approve', 'run', 'stop','revise-delivery'):
             from trading_app.services.p2_account_report import build
             build(root)
         return 2 if result.get('state') == 'FAILED' else 0

@@ -1,5 +1,19 @@
 # Project file map
 
+## Delivery/revision correction files — 18 September 2026
+
+p2/shadow/entry_delay.py and services/p2_entry_delay.py: six fixed delay audit,
+prior barrier diagnostics, immutable retained-cohort validation and local report.
+storage/live_report_cache.py: delay report privacy invalidation. demo/engine.py:
+separate publication/processing deadlines. demo/coordinator.py conflicting_revision:
+parsed contract equality; controller.py: uses equality for proof/execution.
+telegram_gateway/telethon_source.py: reconnect source-time boundary. p2_demo_run.py:
+guarded timing-only migration before any execution; preserves signed approval and
+account/loss anchor. p2_demo.py/p2_account_report.py: corrected default/labels.
+test_p2_entry_delay.py and demo/recorder tests cover minute-delayed entry, ambiguity,
+privacy, equivalent/changed edits, backlog, processing age and migration guards.
+[Measured results](p2_entry_delay_correction.md).
+
 ## Approved demo controller files — 18 September 2026
 
 p2/demo/controller.py: signed consent, account binding, retained fresh-rehearsal

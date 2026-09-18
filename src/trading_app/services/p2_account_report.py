@@ -48,7 +48,8 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
         ('Maximum entry distance', draft.get('max_entry_deviation'), 'gold price units from the entry zone'),
         ('Adverse slippage allowance', draft.get('slippage_buffer'), 'gold price units'),
         ('Assumed cost buffer per signal', draft.get('cost_buffer_usd'), 'USD; not measured commission'),
-        ('Maximum signal age', draft.get('max_signal_age_seconds'), 'seconds'),
+        ('Maximum publication age at entry', draft.get('max_signal_age_seconds'), 'seconds; delivery allowance, not a prediction'),
+        ('Maximum processing time after receipt', draft.get('max_processing_age_seconds', '10'), 'seconds; separate from delivery delay'),
         ('Maximum quote age', draft.get('max_quote_age_seconds'), 'seconds'),
     ]
     rows = ''.join('<tr><th>' + text(row[0]) + '</th><td>' + text(row[1]) +

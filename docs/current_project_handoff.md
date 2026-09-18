@@ -1,5 +1,27 @@
 # Current project handoff
 
+## Delivery-delay and identical-edit correction — 18 September 2026
+
+Owner challenged unsupported ten-second publication cutoff. Fixed audit ran six
+additional delays (1/10/30/60/120/300s) on 127 of the frozen 139 sources; 12 are no
+longer retained and were not restored. At 60s: 67 TP1/TP2, six SL-before-TP1,
+49 fixed-entry-distance rejections and five unsupported/unresolved. Conditional
+price-path evidence only, not live receipt distribution/account backtest. Two
+30s common-outcome paths have ambiguous fill prices, excluded from exact P&L.
+Actual prior two rejection observations were ONE NEW+EDIT signal with identical
+parsed instructions, received ~9.88s after publication. Equivalent edits now do
+not block or double-count; changed/unparseable instructions still block.
+Saved publication allowance corrected to 300s, processing after receipt remains
+10s; same lot/SL/risk/spread/entry limits. Five minutes is tested experiment boundary,
+not optimal expiry. Guarded unused-account migration preserves approval/binding/
+loss anchor; new digest 168d4eab131e67aad7b8e37a0decc3675b67936cba04e57821dde47bfac77896.
+Reconnect backlog now stays historical. Full P2 505 passed, followed by focused
+50 recorder, 55 demo and seven final delay tests. Saved sources/report/config
+inspected. No orders/restart/.env changes. Continuous operation still pending;
+next is continuous controller/health and first inspected eligible demo pair.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+[Results, code, limits and commands](p2_entry_delay_correction.md).
+
 ## Approved demo controller and connected run — 18 September 2026
 
 Owner explicitly approved the recorded settings and requested autonomous continuation.

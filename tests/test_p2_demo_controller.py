@@ -12,7 +12,7 @@ from trading_app.p2.shadow.synthetic import message
 from trading_app.p2.signals.synthetic import CHAT, PROVIDER
 from trading_app.p2.storage.journal import Journal, atomic_json
 from trading_app.p2.telegram_gateway.fake_recorder import FakeRecorderSource
-from trading_app.services.p2_demo_run import approve, paths, run
+from trading_app.services.p2_demo_run import approve, paths, run, revise_delivery
 
 
 class ControllerTests(TestCase):
@@ -74,7 +74,8 @@ class ControllerTests(TestCase):
     def test_backfill_edit_and_pre_session_are_never_trades(self):
         self.rehearse()
         self.controller.persist([self.event(2, capture_mode=CaptureMode.BACKFILL)])
-        self.controller.persist([self.event(3), self.event(3, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())])
+        self.controller.persist([self.event(3), self.event(3, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now(),
+            body=message().text.replace('2990','2989'))])
         self.controller.persist([message(mid=4, observed_at=self.f.clock.now()-timedelta(seconds=1),
                                          published_at=self.f.clock.now()-timedelta(seconds=1))])
         self.assertFalse(self.f.sends)
@@ -123,6 +124,12 @@ class ControllerTests(TestCase):
         self.assertEqual(len(self.f.sends), 2)
         self.assertEqual(self.controller.execution_reasons['P2_DEMO_RECONCILIATION_REQUIRED'], 1)
 
+    def test_identical_edit_does_not_block_proof_or_duplicate_execution(self):
+        self.controller.persist([self.event(), self.event(kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())])
+        self.assertTrue(self.controller.proof_valid())
+        self.controller.persist([self.event(2), self.event(2, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())])
+        self.assertEqual(len(self.f.sends), 2)
+
     def test_second_send_rechecks_durable_stop(self):
         self.rehearse()
         send = self.f.m.order_send
@@ -150,6 +157,34 @@ class ControllerTests(TestCase):
     def test_invalid_duration_does_not_connect(self):
         for seconds in (0, 3601):
             with self.assertRaisesRegex(ValueError, 'DURATION_INVALID'): run(self.root, seconds)
+
+    def test_timing_correction_preserves_binding_and_anchor(self):
+        from dataclasses import asdict
+        (self.root/'pyproject.toml').touch()
+        atomic_json(self.root/'data/p2/demo/settings.proposed.json',
+                    {'proposal':asdict(self.settings),'settings_digest':self.settings.digest})
+        approve(self.root,self.settings.digest)
+        p=paths(self.root)
+        ledger=self.f.broker.read(); atomic_json(p['ledger'],ledger)
+        result=revise_delivery(self.root,self.settings.digest,300)
+        after=json.loads(p['ledger'].read_text())
+        self.assertEqual(after['epoch'],ledger['epoch'])
+        self.assertEqual(after['baseline_equity'],ledger['baseline_equity'])
+        approval=unseal(p['approval'],p['key'].read_bytes())
+        self.assertEqual(approval['previous_settings_digest'],self.settings.digest)
+        self.assertEqual(approval['settings']['max_signal_age_seconds'],'300')
+        self.assertEqual(approval['settings']['max_combined_risk_usd'],self.settings.max_combined_risk_usd)
+        self.assertFalse(result['orders_enabled'])
+
+    def test_timing_correction_refuses_any_execution_state(self):
+        from dataclasses import asdict
+        (self.root/'pyproject.toml').touch()
+        atomic_json(self.root/'data/p2/demo/settings.proposed.json',
+                    {'proposal':asdict(self.settings),'settings_digest':self.settings.digest})
+        approve(self.root,self.settings.digest)
+        paths(self.root)['engine'].touch()
+        with self.assertRaisesRegex(ValueError,'UNUSED_ACCOUNT'):
+            revise_delivery(self.root,self.settings.digest,300)
 
     def test_small_future_tick_waits_without_rewriting_receipt(self):
         captured = []

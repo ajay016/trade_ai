@@ -137,10 +137,16 @@ class CoordinatorTests(TestCase):
         self.assertFalse(self.calls)
 
     def test_edit_in_same_batch_supersedes_initial(self):
-        self.recorder.persist([message(), message(kind=MessageEventKind.EDIT, edited_at=self.now)])
+        self.recorder.persist([message(), message(kind=MessageEventKind.EDIT, edited_at=self.now,
+            body=message().text.replace('2990','2989'))])
         self.assertFalse(self.calls)
-        results = [r['demo_shadow'] for r in self.journal.rows.values()]
+        results = [r['demo_shadow'] for r in self.journal.rows.values() if 'demo_shadow' in r]
         self.assertTrue(all('P2_DEMO_REVISED_SIGNAL' in r['blockers'] for r in results))
+
+    def test_identical_instruction_edit_does_not_block_initial_or_count_twice(self):
+        self.recorder.persist([message(), message(kind=MessageEventKind.EDIT, edited_at=self.now)])
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.recorder.evaluated, 1)
 
     def test_stale_and_pre_session_signal(self):
         self.recorder.persist([message(seconds=-1)])

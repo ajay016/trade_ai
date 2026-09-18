@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import json
 
-from trading_app.p2.demo.coordinator import ShadowRecorder
+from trading_app.p2.demo.coordinator import ShadowRecorder, conflicting_revision
 from trading_app.p2.demo.engine import Engine
 from trading_app.p2.demo.native_broker import DemoPermit, signed
 from trading_app.p2.recorder import Recorder
@@ -89,7 +89,7 @@ class DemoController(ShadowRecorder):
         return (check.get('status') == 'PASSED_REQUEST_CHECKS' and
                 check.get('settings_digest') == self.settings.digest and
                 check.get('checked_at') == proof['checked_at'] and
-                sum(r['key'] == row['key'] for r in self.journal.rows.values()) == 1)
+                not conflicting_revision(self.journal, row))
 
     def guard(self):
         bind_consent(self.approval_path, self.settings, self.secret, self.broker)
@@ -167,7 +167,7 @@ class DemoController(ShadowRecorder):
             super().persist(events, cursors)
             for revision in sorted(self.passed_revisions & self.journal.rows.keys()):
                 row = self.journal.rows[revision]
-                if sum(r['key'] == row['key'] for r in self.journal.rows.values()) != 1:
+                if conflicting_revision(self.journal, row):
                     continue
                 proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
                          'revision': revision, 'checked_at': row['demo_shadow']['checked_at']}
@@ -178,7 +178,7 @@ class DemoController(ShadowRecorder):
         fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
         self.seen.update(self.journal.rows)
         for row in fresh:
-            if row['observation']['capture_mode'] != 'LIVE_CAPTURE':
+            if row['observation']['capture_mode'] != 'LIVE_CAPTURE' or row['observation']['kind'] != 'NEW':
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
@@ -188,7 +188,7 @@ class DemoController(ShadowRecorder):
             try:
                 if timestamp(row['observation']['observed_at']) < self.started_at:
                     raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
-                if sum(r['key'] == row['key'] for r in self.journal.rows.values()) != 1:
+                if conflicting_revision(self.journal, row):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
                 self.guard()
                 self.reconcile()

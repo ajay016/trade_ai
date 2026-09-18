@@ -446,6 +446,16 @@ class AdapterTests(IsolatedAsyncioTestCase):
         self.assertIsNone(deletion.published_at)
         self.assertEqual(deletion.kind, MessageEventKind.DELETE)
 
+    async def test_reconnect_backlog_is_historical_despite_new_receipt(self):
+        self.source.live_since = NOW + timedelta(seconds=1)
+        await self.source.on_update(self.types.UpdateNewChannelMessage(self.message(),1,1))
+        self.assertEqual((await self.source.poll(.01))[0].capture_mode,CaptureMode.BACKFILL)
+
+    async def test_delayed_post_from_connected_period_remains_live(self):
+        self.source.live_since = NOW - timedelta(minutes=2)
+        await self.source.on_update(self.types.UpdateNewChannelMessage(self.message(),1,1))
+        self.assertEqual((await self.source.poll(.01))[0].capture_mode,CaptureMode.LIVE)
+
     async def test_unallowlisted_and_chatless_deletions_never_enter_queue(self):
         types = self.types
         other = types.Message(id=42, peer_id=types.PeerChannel(43), date=NOW, message="PRIVATE")

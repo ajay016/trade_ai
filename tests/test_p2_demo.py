@@ -21,7 +21,7 @@ class DemoTests(TestCase):
         self.root=Path(self.tmp.name)
         j=Journal(self.root/'journal.jsonl',{CHAT:PROVIDER}); j.commit([message()]); parse_journal(j,PROVIDER)
         self.row=next(iter(j.rows.values()))
-        self.settings=proposed('Exness-Test','XAUUSDm'); self.now=NOW+timedelta(seconds=1)
+        self.settings=replace(proposed('Exness-Test','XAUUSDm'),max_signal_age_seconds='10'); self.now=NOW+timedelta(seconds=1)
         self.engine=Engine(self.root/'state.json',self.settings,lambda:self.now)
         self.facts={'broker':'Exness','server':'Exness-Test','symbol':'XAUUSDm','currency':'USD',
             'demo':True,'hedging':True,'connected':True,'trade_allowed':True,'loss_used_usd':'0',
@@ -49,6 +49,19 @@ class DemoTests(TestCase):
         self.execute()
         other=Engine(self.engine.path,replace(self.settings,max_combined_risk_usd='51'),lambda:self.now)
         with self.assertRaisesRegex(ValueError,'SETTINGS_CHANGED'): other.read()
+
+    def test_delivery_delay_is_distinct_from_processing_backlog(self):
+        settings=replace(self.settings,max_signal_age_seconds='300')
+        row=deepcopy(self.row)
+        row['observation']['published_at']=(self.now-timedelta(seconds=60)).isoformat()
+        row['observation']['observed_at']=self.now.isoformat()
+        result=candidate(row,self.now,settings)
+        self.assertEqual(result['valid_until'],(self.now+timedelta(seconds=10)).isoformat())
+        row['observation']['observed_at']=(self.now-timedelta(seconds=11)).isoformat()
+        with self.assertRaisesRegex(ValueError,'STALE_SIGNAL'): candidate(row,self.now,settings)
+        row['observation']['observed_at']=self.now.isoformat()
+        row['observation']['published_at']=(self.now-timedelta(seconds=301)).isoformat()
+        with self.assertRaisesRegex(ValueError,'STALE_SIGNAL'): candidate(row,self.now,settings)
 
     def test_backfill_edit_stale_and_expired_are_not_orders(self):
         for change in ({'capture_mode':'HISTORICAL_BACKFILL'},{'kind':'EDIT'},{'edited_at':at(0)}, {'published_at':at(-60)}, {'observed_at':at(2)}):

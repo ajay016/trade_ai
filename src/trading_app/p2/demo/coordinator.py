@@ -9,6 +9,21 @@ from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.storage.journal import atomic_json, utcnow
 
 
+def conflicting_revision(journal, row):
+    """Transport metadata/cosmetic edits cannot change a parsed trade contract."""
+    fields = ('status','action','symbol','side','entry_kind','entry_low','entry_high',
+              'stop_loss','targets','expires_at','operations')
+    def contract(r):
+        parsed = parse_observation(observation_from_row(r), r['provider_id'], r['revision']).to_dict()
+        if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
+            return None
+        return [parsed[k] for k in fields]
+    initial = contract(row)
+    return initial is None or any(contract(r) != initial or
+        r['observation']['published_at'] != row['observation']['published_at']
+        for r in journal.rows.values() if r['key'] == row['key'] and r['revision'] != row['revision'])
+
+
 class ShadowRecorder(Recorder):
     def __init__(self, *args, broker, settings, report_path, clock=utcnow, **kwargs):
         super().__init__(*args, **kwargs)
@@ -48,7 +63,7 @@ class ShadowRecorder(Recorder):
             observation = row['observation']
             # Recoveries stay historical; an existing row or edited version cannot
             # be promoted into a new candidate by reconnecting or rerunning.
-            if observation['capture_mode'] != 'LIVE_CAPTURE':
+            if observation['capture_mode'] != 'LIVE_CAPTURE' or observation['kind'] != 'NEW':
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
@@ -64,7 +79,7 @@ class ShadowRecorder(Recorder):
                     raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
                 # A later edit in the same committed batch invalidates its earlier
                 # NEW snapshot; evaluating the earlier text would ignore known data.
-                if any(r['key'] == row['key'] and r['revision'] != row['revision'] for r in self.journal.rows.values()):
+                if conflicting_revision(self.journal, row):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
                 signal = candidate(self.journal.rows[row['revision']], self.clock(), self.settings)
                 snapshot = self.broker.snapshot()

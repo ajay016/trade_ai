@@ -16,7 +16,7 @@ from trading_app.services.p2_exness_check import bounded_worker
 
 def proposed(server,symbol):
     # Reviewable demo proposal only. No approval or execution flag is created.
-    return Settings(server,symbol,'0.01','50','100','0.50','2.00','0.10','1.00','10','2')
+    return Settings(server,symbol,'0.01','50','100','0.50','2.00','0.10','1.00','300','2')
 
 
 def inspect(source):

@@ -1,5 +1,16 @@
 # Project command reference
 
+## Delayed-entry correction commands — 18 September 2026
+
+Offline `python -m trading_app.services.p2_entry_delay --run-id
+20260916T180356Z-56750116` ALREADY run (one line). It reused retained sources and
+saved Exness prices; do not redownload/re-freeze. Page:
+`data/p2/reports/entry_delay/index.html`. Timing migration ALREADY run through
+`p2_demo_run revise-delivery` with old exact digest and publication allowance300.
+Do not repeat the old-digest command. Current saved policy: 300s publication,
+10s processing. No .env edit or restarted controller. Status/report remain safe.
+[Full instructions, evidence and limitations](p2_entry_delay_correction.md).
+
 ## Approved demo controller — 18 September 2026
 
 New `python -m trading_app.services.p2_demo_run approve|run|status|stop`.

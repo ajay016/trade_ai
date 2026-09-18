@@ -26,6 +26,7 @@ class Settings:
     cost_buffer_usd: str
     max_signal_age_seconds: str
     max_quote_age_seconds: str
+    max_processing_age_seconds: str = '10'
 
     def __post_init__(self):
         from trading_app.p2.shadow.quote_capture import GOLD_SYMBOLS
@@ -53,11 +54,16 @@ def candidate(row, now, settings):
         raise ValueError('P2_DEMO_FRESH_INITIAL_SIGNAL_REQUIRED')
     for field in ('published_at','observed_at'):
         age=(now-timestamp(obs[field])).total_seconds()
-        if not 0<=age<=float(settings.max_signal_age_seconds):
+        limit = settings.max_signal_age_seconds if field == 'published_at' else settings.max_processing_age_seconds
+        if not 0<=age<=float(limit):
             raise ValueError('P2_DEMO_STALE_SIGNAL')
     if parsed.get('expires_at') and now>=timestamp(parsed['expires_at']):
         raise ValueError('P2_DEMO_EXPIRED_SIGNAL')
-    deadline = min(timestamp(obs[f]) for f in ('published_at', 'observed_at')) + timedelta(seconds=float(settings.max_signal_age_seconds))
+    # Provider delivery delay is different from our own processing backlog.
+    # A minute-old post can be actionable immediately on receipt; receipt must
+    # never reset the publication-age bound or allow an old queued callback.
+    deadline = min(timestamp(obs['published_at']) + timedelta(seconds=float(settings.max_signal_age_seconds)),
+                   timestamp(obs['observed_at']) + timedelta(seconds=float(settings.max_processing_age_seconds)))
     if parsed.get('expires_at'):
         deadline = min(deadline, timestamp(parsed['expires_at']))
     return {'key':fingerprint(row['key']), 'side':parsed['side'], 'entry_low':parsed['entry_low'],

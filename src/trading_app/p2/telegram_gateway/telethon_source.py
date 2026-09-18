@@ -80,6 +80,7 @@ class TelethonSource:
                                     base_logger=logger, device_model="trade_ai P2 local recorder")
             client.session.save_entities = False
         self.client, self.types = client, types
+        self.live_since = None
         self.client.add_event_handler(self.on_update)
 
     async def _call(self, awaitable):
@@ -130,6 +131,7 @@ class TelethonSource:
         return [(d.id, d.name) for d in dialogs if getattr(d.entity, "broadcast", False)]
 
     async def connect(self):
+        self.live_since = None
         await self._call(self.client.connect())
         if not await self._call(self.client.is_user_authorized()):
             raise SourceError("P2_LOGIN_REQUIRED")
@@ -143,6 +145,7 @@ class TelethonSource:
         if any(getattr(entity, "noforwards", False) for entity in self.entities.values()):
             raise SourceError("P2_CHANNEL_PROTECTED")
         await self._call(self.client.catch_up())
+        self.live_since = datetime.now(UTC)
 
     async def close(self):
         await self.client.disconnect()
@@ -201,7 +204,12 @@ class TelethonSource:
                     return
                 kind = (MessageEventKind.EDIT if isinstance(update, types.UpdateEditChannelMessage)
                         else MessageEventKind.NEW)
-                event = normalize_message(message, chat, CaptureMode.LIVE, received, kind)
+                source_at = (getattr(message, 'edit_date', None) if kind == MessageEventKind.EDIT else None) or message.date
+                # catch_up can dispatch through the same handler after reconnect.
+                # Receipt NOW is not proof the signal was posted while connected.
+                mode = (CaptureMode.LIVE if self.live_since is not None and
+                        source_at.astimezone(UTC) >= self.live_since else CaptureMode.BACKFILL)
+                event = normalize_message(message, chat, mode, received, kind)
                 self.queue.put_nowait(event)
             elif isinstance(update, types.UpdateDeleteChannelMessages):
                 chat = -(1000000000000 + update.channel_id)
