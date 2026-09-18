@@ -1,5 +1,29 @@
 # Current project handoff
 
+## Windows status-write failure fixed; missed message inspected — 18 September 2026
+
+Continuous worker failed15:05:31 UTC (21:05 Dhaka). New diagnostics identified
+PermissionError in DemoController.status -> atomic_json -> os.replace; no orders
+had been attempted. A brief Windows rename/delete-sharing denial can occur during
+status reads/scanning; the exact process holding the file was not identified.
+Added bounded retry of atomic replacement only: eight attempts, under1s total,
+no target deletion/truncation; permanent/non-permission disk errors still fail.
+Diagnostic code paths now use the final trading_app segment; numeric errno and
+winerror retained, message text/locals remain excluded. Four dedicated tests passed,
+including actual Win32 reader lock; full P2 regression539 passed in34.831s.
+Read-only resume confirmed flat bound demo, zero attempts/positions/pending/loss.
+Started ONE background continuous worker16:50:09 UTC (22:50 Dhaka). Connected,
+fresh heartbeat, quote OK, zero orders/$100, waiting for fresh rehearsal; no expiry.
+Do not start a duplicate. Verified seven post-failure retained snapshots recovered
+as HISTORICAL_BACKFILL. Post16:33:45 UTC (22:33:45 Dhaka), edited16:33:46, has
+reviewed NEW TRADE IDEA heading and known footer but one extra trailing line;
+strict parser returns UNPARSED/UNRECOGNIZED_SIGNAL_FOOTER. No original live version
+was captured. A16:37:41 reply parses as COMPOUND_UPDATE, not a new order or proof
+of broker TP execution. No stale post was traded; parser grammar not broadened.
+Next: review the unsupported suffix before any parser extension; continue waiting
+for an eligible fresh rehearsal/actual demo pair. No trading settings/.env change.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Startup failure investigated; continuous session restored — 18 September 2026
 
 Owner's 13:59 UTC attempt failed with generic P2_DEMO_SHADOW_FAILED. Recorder

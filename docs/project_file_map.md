@@ -1,5 +1,14 @@
 # Project file map
 
+## Windows atomic replacement fix — 18 September 2026
+
+`src/trading_app/p2/storage/journal.py`: replace_with_retry() preserves atomic
+JSON commits through transient Windows PermissionError; bounded retry, no target
+delete/truncate and no swallowed permanent fault. `services/p2_demo_run.py` under
+src/trading_app: precise relative stack locations and numeric OS/Windows codes.
+`tests/test_p2_atomic_replace.py`: transient/permanent/nonpermission fault tests
+and real Win32 file-handle sharing denial/release. Four new tests; full P2 539 pass.
+
 ## Startup exception diagnostics — 18 September 2026
 
 `services/p2_demo_run.py` (under src/trading_app): failure_diagnostics() records

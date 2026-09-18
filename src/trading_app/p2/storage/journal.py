@@ -7,6 +7,7 @@ No session credentials or unfiltered Telegram objects belong in this journal.
 import hashlib
 import json
 import os
+import time
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -25,6 +26,21 @@ def encode(value):
     return (json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n").encode()
 
 
+def replace_with_retry(temporary: Path, path: Path):
+    """Keep atomic replacement when Windows briefly denies rename/delete sharing."""
+    for attempt in range(8):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            # Readers/scanners can hold the destination without delete sharing.
+            # Never delete it or fall back to truncating a durable ledger. Retry
+            # only replacement, for under one second total; permanent faults fail.
+            if os.name != 'nt' or attempt == 7:
+                raise
+            time.sleep(min(0.025 * 2**attempt, 0.2))
+
+
 def atomic_json(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -32,7 +48,7 @@ def atomic_json(path: Path, value):
         stream.write(encode(value))
         stream.flush()
         os.fsync(stream.fileno())
-    os.replace(temporary, path)
+    replace_with_retry(temporary, path)
 
 
 class WriterLock:

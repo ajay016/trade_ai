@@ -1,5 +1,19 @@
 # Project command reference
 
+## Windows status-write recovery — 18 September 2026
+
+Assistant ALREADY ran checked resume and restarted ONE continuous background
+worker at16:50:09 UTC. Do not run a duplicate. Current checks/stop:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_demo_run stop
+```
+
+Tests already passed: `python -m unittest discover -s tests -p "test_p2_atomic_replace.py" -q`
+(four including real Win32 lock) and `python -m unittest discover -s tests -p "test_p2*.py" -q`
+(539). No .env edits. Recovered missed posts remain historical and cannot trade.
+
 ## Running background demo after startup investigation — 18 September 2026
 
 Assistant ALREADY started one continuous background session at14:17:03 UTC.

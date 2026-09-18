@@ -104,8 +104,11 @@ def failure_diagnostics(error):
     for frame in traceback.extract_tb(error.__traceback__):
         parts = Path(frame.filename).parts
         if 'trading_app' in parts:
-            locations.append('/'.join(parts[parts.index('trading_app'):]) + ':' + str(frame.lineno))
-    return {'error_type': type(error).__name__, 'code_locations': locations[-4:]}
+            module_index = len(parts)-1-list(reversed(parts)).index('trading_app')
+            locations.append('/'.join(parts[module_index:]) + ':' + str(frame.lineno))
+    return {'error_type': type(error).__name__, 'code_locations': locations[-4:],
+            'os_error_number': getattr(error, 'errno', None),
+            'windows_error_number': getattr(error, 'winerror', None)}
 
 
 def session(root, settings, telegram_settings, proposed, seconds, recovery=False):

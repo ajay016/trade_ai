@@ -86,6 +86,14 @@ not proof that a provider signal or strategy failed. The controller now includes
 printing exception text, credentials or local variables. Have the saved error and
 order ledger checked before restarting. Do not clear a halt by deleting files.
 
+18 September incident: a PermissionError at atomic status replacement stopped
+collection. JSON replacement now retries transient Windows sharing denials up to
+eight times (under one second total) without deleting/truncating the committed
+file. Persistent access/disk errors still fail safely. Diagnostics include numeric
+OS/Windows error codes. A real Windows locked-reader regression and full P2 tests
+passed. The assistant restarted one background continuous instance after recovery;
+use status before starting another. Missed messages remain historical, never orders.
+
 Only after the old process has ended:
 
 ```powershell
