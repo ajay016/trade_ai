@@ -1,0 +1,125 @@
+"""Build a private local HTML overview from saved P2 reports. No connections/orders."""
+from datetime import UTC, datetime
+from html import escape
+import json
+from pathlib import Path
+
+from trading_app.p2.config import local_path
+from trading_app.p2.storage.journal import WriterLock
+
+
+def saved(root, name):
+    path = local_path(root, 'data/p2/' + name)
+    if not path.exists():
+        return {}
+    if path.stat().st_size > 100_000:
+        raise ValueError('P2_REPORT_INPUT_TOO_LARGE')
+    value = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(value, dict):
+        raise ValueError('P2_REPORT_INPUT_INVALID')
+    return value
+
+
+def render(proposal, shadow, now):
+    """Whitelist display fields: no credentials, raw messages, login IDs or deals."""
+    def text(value):
+        return escape(str(value if value is not None else 'Not available'))
+
+    draft = proposal.get('proposal', {})
+    if not isinstance(draft, dict):
+        raise ValueError('P2_REPORT_PROPOSAL_INVALID')
+    settings = [
+        ('Broker / instrument', 'Exness demo / ' + str(draft.get('broker_symbol', 'Not configured'))),
+        ('Size per allocation', str(draft.get('lots_per_allocation', 'Not configured')) + ' lot; two equal allocations'),
+        ('Positions per signal', 'TP1 allocation + TP2 allocation; maximum one active signal'),
+        ('Stop policy', 'Keep the original provider SL on both allocations'),
+        ('Estimated combined stop-risk limit', draft.get('max_combined_risk_usd'), 'USD'),
+        ('Proposed loss budget', draft.get('loss_limit_usd'), 'USD; reset/accounting rules pending'),
+        ('Maximum quoted spread', draft.get('max_spread'), 'gold price units'),
+        ('Maximum entry distance', draft.get('max_entry_deviation'), 'gold price units from the entry zone'),
+        ('Adverse slippage allowance', draft.get('slippage_buffer'), 'gold price units'),
+        ('Assumed cost buffer per signal', draft.get('cost_buffer_usd'), 'USD; not measured commission'),
+        ('Maximum signal age', draft.get('max_signal_age_seconds'), 'seconds'),
+        ('Maximum quote age', draft.get('max_quote_age_seconds'), 'seconds'),
+    ]
+    rows = ''.join('<tr><th>' + text(row[0]) + '</th><td>' + text(row[1]) +
+                   (' ' + text(row[2]) if len(row) > 2 else '') + '</td></tr>' for row in settings)
+    metrics = [('Initial signals checked', shadow.get('evaluated_initial_signals')),
+               ('Passed request checks', shadow.get('passed_initial_signals')),
+               ('Orders sent in that run', shadow.get('orders_sent'))]
+    cards = ''.join('<article><span>' + text(label) + '</span><strong>' + text(value) + '</strong></article>'
+                    for label, value in metrics)
+    reasons = shadow.get('reasons', {})
+    if not isinstance(reasons, dict):
+        raise ValueError('P2_REPORT_REASONS_INVALID')
+    reason_rows = ''.join('<tr><th>' + text(k) + '</th><td>' + text(v) + '</td></tr>'
+                          for k, v in sorted(reasons.items()))
+    return '''<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>P2 · My demo account</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#192c3d;font:16px/1.6 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:36px 24px}header{border-bottom:1px solid #cdd6df;padding-bottom:22px}
+h1{font-size:36px;line-height:1.2;margin:12px 0}h2{font-size:22px;margin-top:0}p{margin:10px 0}
+.tag{display:inline-block;background:#dfeee8;color:#14583e;padding:5px 12px;border-radius:20px;font-size:13px}
+.muted,span{color:#526574}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0}
+article,section{background:white;border:1px solid #dce3e9;border-radius:12px;padding:22px}section{margin:20px 0}
+strong{display:block;font-size:32px}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid #e7ebef}
+th{font-weight:500;width:48%}.note{border-left:4px solid #a86a13;padding:12px 18px;background:#fff6e6}
+code{word-break:break-word;font-size:13px}@media(max-width:650px){.cards{grid-template-columns:1fr}main{padding:20px 12px}h1{font-size:29px}}
+</style><main><header><span class="tag">LOCAL · OWNER DEMO · READ ONLY</span>
+<h1>My demo account</h1><p class="muted">P2 signal checks and account reporting</p>
+<p>Generated ''' + text(now.isoformat()) + ''' · UTC</p></header>
+<p class="note">This is a saved snapshot, not a live monitor. No trading or approval buttons are enabled.
+Rebuild this page after a session to refresh it.</p><div class="cards">''' + cards + '''</div>
+<section><h2>Latest shadow session</h2><table>
+<tr><th>Recorded state</th><td>''' + text(shadow.get('state')) + '''</td></tr>
+<tr><th>Session started (UTC)</th><td>''' + text(shadow.get('started_at')) + '''</td></tr>
+<tr><th>Last saved heartbeat (UTC)</th><td>''' + text(shadow.get('heartbeat_at')) + '''</td></tr>
+<tr><th>Telegram connected at least once</th><td>''' + text(shadow.get('telegram_connected_once')) + '''</td></tr>
+<tr><th>Fresh-signal rehearsal verified</th><td>''' + text(shadow.get('fresh_signal_shadow_verified')) + '''</td></tr>
+<tr><th>Last reported error</th><td>''' + text(shadow.get('last_error') or 'None reported') + '''</td></tr></table>
+<p>Zero signals checked means this run has no signal decision evidence. Passing request checks does not mean a trade filled or won.</p>
+''' + ('<table>' + reason_rows + '</table>' if reason_rows else '') + '''</section>
+<section><h2>Actual trading results</h2><table>
+<tr><th>Realized trading profit / loss</th><td>Not available — actual execution reporting is not connected</td></tr>
+<tr><th>Open-position profit / loss</th><td>Not available</td></tr>
+<tr><th>Broker commission and fees</th><td>Not measured</td></tr>
+<tr><th>Swap / financing</th><td>Not measured</td></tr>
+<tr><th>Platform service charge</th><td>Not configured or collected</td></tr>
+<tr><th>Net result after all charges</th><td>Not calculated</td></tr></table>
+<p>Unknown charges are not zero. Historical simulations are separate evidence and are not displayed as account earnings.</p></section>
+<section><h2>Draft demo limits — not approved</h2><table>''' + rows + '''</table>
+<p>The saved size is per allocation. With 0.01 lot each, TP1 + TP2 total 0.02 lots.
+Risk estimates do not guarantee a maximum realized loss. This page cannot approve or activate trading.</p></section>
+<section><h2>What comes next</h2><p>Verify one fresh signal, implement and test demo submission and fill reconciliation,
+then approve the exact account-specific limits before the first demo trade.</p>
+<p>Later: each user gets a private account report, independent risk controls and execution records.
+One shared signal does not guarantee identical trades or returns across accounts.</p></section>
+<footer class="muted">Local report only · No external scripts, analytics or network requests</footer></main></html>'''
+
+
+def build(root):
+    if not (root / 'pyproject.toml').is_file():
+        raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
+    target = local_path(root, 'data/p2/reports/account/index.html')
+    with WriterLock(local_path(root, '.secrets/p2/account_report.lock')):
+        page = render(saved(root, 'demo/settings.proposed.json'), saved(root, 'reports/demo_shadow.json'), datetime.now(UTC))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix('.tmp')
+        temporary.write_text(page, encoding='utf-8')
+        temporary.replace(target)
+    return target
+
+
+def main():
+    try:
+        print('P2_ACCOUNT_REPORT_READY: ' + str(build(Path.cwd().resolve())))
+        return 0
+    except Exception:
+        print('P2_ACCOUNT_REPORT_FAILED: check saved reports; private details suppressed')
+        return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

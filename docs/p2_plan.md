@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+## Reporting/product clarification - 18 September 2026
+
+One-account local demo remains the immediate finish line. Owner requests a local
+report page now (implemented; see p2_account_report.md), and later automatic signal
+execution across opted-in users with private P&L, broker costs and service-charge
+reports. Preserve per-account risk/state/consent and billing isolation as described
+in deployment_and_multiuser_plan.md. Multi-account live execution and fee terms
+are not approved or implemented. Draft demo limits remain unapproved.
+
 ## Current agreed plan: Exness demo, three bounded stages — 16 September 2026
 
 This section supersedes older P2 next-step and broker-selection notices below.

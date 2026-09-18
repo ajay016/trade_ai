@@ -1,5 +1,14 @@
 # Project file map
 
+## Local owner report page - 18 September 2026
+
+services/p2_account_report.py: saved() bounds JSON input; render() whitelists and
+escapes display fields; build() writes the local HTML atomically under a report
+lock. tests/test_p2_account_report.py: missing/invalid inputs, escaping/private
+field exclusion and repeated generation. docs/p2_account_report.md: page commands
+and limitations. Future account isolation/billing boundaries documented in
+ deployment_and_multiuser_plan.md; neither is implemented by this page.
+
 ## Native request checks and live coordinator - 18 September 2026
 
 p2/demo/native_checks.py: native read-only account/quote/exposure snapshot and

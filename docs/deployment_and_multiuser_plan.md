@@ -1,5 +1,47 @@
 # Deployment, Hardware, VPS, and Multi-User Plan
 
+## P2 owner reporting and future multi-account requirement - 18 September 2026
+
+Owner clarification: the immediate execution milestone remains ONE Exness demo
+account on the owner's PC. The intended later product distributes a shared P2
+signal to multiple opted-in users' MT5 accounts automatically and gives each user
+a private view of their own profit/loss, broker charges and the owner's service
+charge. This is a future product requirement, not approval to trade real money
+or access any additional account now. No extra implementation gate is added to
+finishing the owner's single-account demo.
+
+Preserve these boundaries when adding native execution:
+- Separate provider signal identity from per-account execution identity. Each
+  decision/intent/fill/reconciliation/charge record must belong to an internal user
+  and account ID; never use public MT5 login numbers as application IDs.
+- Share signal collection/parsing, then validate fresh quotes, size, margin, risk,
+  exposure, symbol mapping and consent independently for every account. Some
+  accounts may reject a signal that others accept; fills and returns may differ.
+- Isolate each terminal/account worker, secrets, persistent state, lock, loss budget,
+  approval and emergency stop. Do not switch a single running terminal between
+  client logins. Failure or restart of one account must not resend others' trades.
+- Account access control must protect reports, exports and server queries. A UI
+  account selector alone is not isolation. Local owner HTML is not a multi-user
+  portal. Hosted authentication, infrastructure and multiple-demo-account tests
+  come before controlled multi-account real execution under separate approval.
+- Keep the broker ledger separate from service billing. Show realized gross P&L,
+  floating P&L separately, commission, broker fees, swap/financing, service charge
+  and net result after costs. Preserve source signs and explain cost conventions;
+  deposits/withdrawals are not trading profit. Charges need immutable source IDs
+  and idempotent reconciliation to avoid double counting.
+- Service pricing is NOT chosen: flat subscription versus performance fee, fee
+  basis, billing period, loss carry-forward/high-water mark if relevant, refund
+  rules and payment mechanism are later decisions. Do not charge, deduct funds or
+  calculate an invented owner fee now. Broker charges and owner charges remain
+  separate, and each user's accepted pricing version must be recorded.
+
+Immediate report page implemented: local saved HTML for one owner account, no
+server/login/billing and no trading controls. Actual profit/commission is shown as
+unavailable rather than invented zeros. See [p2_account_report.md](p2_account_report.md).
+This notice refines the older progression below: multi-account operation is an
+explicit later objective, with isolated execution/reporting designed into the
+single-account adapter; it is not automatically enabled by completing demo.
+
 ## P2 collection hosting clarification (6 September 2026)
 
 The P2 Telegram subsystem starts in this same local Windows repository.

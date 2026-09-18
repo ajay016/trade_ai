@@ -1,5 +1,17 @@
 # P2 continuation handoff
 
+## Owner report page and multi-account intent - 18 September 2026
+
+Built local `p2_account_report` page from saved shadow status and demo proposal.
+Four focused tests passed; generated HTML inspected for expected sections and
+opened via the app browser request. No broker/Telegram connection or order run.
+Actual earnings/costs are unavailable; service charge is unconfigured. Existing
+historical findings and P1 next step are unchanged. Settings remain unapproved.
+Future product: shared signals, independent user/account execution and private
+profit/commission/service-charge reporting. Immediate milestone remains one demo
+account. Detailed boundaries: deployment_and_multiuser_plan.md. Commands and page:
+[p2_account_report.md](p2_account_report.md). No .env changes.
+
 ## Fresh-signal demo rehearsal implemented - 18 September 2026
 
 New p2_demo_shadow foreground workflow links persisted live Telegram revisions to

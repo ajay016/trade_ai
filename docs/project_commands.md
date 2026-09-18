@@ -1,5 +1,12 @@
 # Project command reference
 
+## Local owner report page - 18 September 2026
+
+`python -m trading_app.services.p2_account_report` builds a saved HTML overview;
+ALREADY run. Open `data/p2/reports/account/index.html` in your browser. Rebuild and
+reload after a session; it is not a live monitor or an activation screen. No .env
+edits or server needed. Four new tests passed. [Guide](p2_account_report.md).
+
 ## Fresh-signal demo shadow commands - 18 September 2026
 
 New `python -m trading_app.services.p2_demo_shadow run --seconds 60` and `status`.
