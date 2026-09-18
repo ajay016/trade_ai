@@ -8,6 +8,7 @@ import json
 import multiprocessing
 from pathlib import Path
 import secrets
+import signal
 import time
 
 from trading_app.config import HistoryOffsetMode, load_settings
@@ -16,6 +17,7 @@ from trading_app.p2.demo.controller import DemoController, consent, seal, unseal
 from trading_app.p2.demo.engine import Engine, Settings
 from trading_app.p2.demo.native_broker import NativeBroker
 from trading_app.p2.demo.native_checks import NativeChecks
+from trading_app.p2.demo.run_control import recover_halt, supervise
 from trading_app.p2.recorder import read_status
 from trading_app.p2.shadow.inputs import fingerprint, number
 from trading_app.p2.shadow.quote_capture import LocalMT5Source
@@ -29,6 +31,8 @@ def paths(root):
         'key': '.secrets/p2/owner_demo.key', 'approval': 'data/p2/demo/owner_demo/approval.json',
         'proof': 'data/p2/demo/owner_demo/shadow_proof.json', 'ledger': 'data/p2/demo/owner_demo/native.json',
         'engine': 'data/p2/demo/owner_demo/engine.json', 'report': 'data/p2/reports/demo_controller.json',
+        'stop_request': 'data/p2/demo/owner_demo/stop_request.json',
+        'recovery': 'data/p2/reports/demo_restart.json',
     }.items()}
 
 
@@ -93,13 +97,17 @@ def revise_delivery(root, old_digest, seconds):
             'publication_age_seconds':seconds,'processing_age_seconds':10,'orders_enabled':False}
 
 
-def session(root, settings, telegram_settings, proposed, seconds):
+def session(root, settings, telegram_settings, proposed, seconds, recovery=False):
+    # Parent owns Ctrl+C: request cooperative shutdown before forced termination.
+    # Ignore console SIGINT only in the spawned worker, never in the owner shell.
+    if multiprocessing.parent_process() is not None:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
     p = paths(root)
     source = LocalMT5Source(settings, source_clock='utc')
     controller = None
     try:
         source.initialize()
-        facts = NativeChecks(source).snapshot()
+        facts = NativeChecks(source).snapshot(require_fresh_quote=False)
         if not all(facts[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
             raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
         if not p['ledger'].exists():
@@ -109,6 +117,13 @@ def session(root, settings, telegram_settings, proposed, seconds):
                 raise ValueError('P2_DEMO_INITIAL_ACCOUNT_NOT_EMPTY_100')
         secret = p['key'].read_bytes()
         broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret)
+        if recovery:
+            result = recover_halt(broker, proposed, p['approval'], secret, p['recovery'], utcnow)
+            atomic_json(p['report'], {'status': 'P2_DEMO_READY_TO_START', 'state': 'STOPPED',
+                'mode': 'READY_TO_START', 'heartbeat_at': utcnow().isoformat(), 'orders_enabled': False,
+                'settings_digest': proposed.digest, 'owner_approved': True, 'last_error': None,
+                'submission_attempts_total': result['tracked_attempts']})
+            return
         journal = Journal(local_path(root, 'data/p2/raw/journal.jsonl'), telegram_settings.providers)
         if set(telegram_settings.providers.values()) & journal.blocked:
             raise ValueError('P2_PROVIDER_BLOCKED')
@@ -117,13 +132,14 @@ def session(root, settings, telegram_settings, proposed, seconds):
         controller = DemoController(telegram, journal, local_path(root, 'data/p2/state/status.json'),
             telegram_settings.retention_days, broker=broker, settings=proposed, report_path=p['report'],
             approval_path=p['approval'], proof_path=p['proof'], secret=secret,
-            expires_at=(utcnow()+timedelta(seconds=seconds)).isoformat())
+            expires_at=(utcnow()+timedelta(seconds=seconds)).isoformat() if seconds else None,
+            stop_path=p['stop_request'])
         controller.reconcile()
-        asyncio.run(controller.run(history_pages=0, live_seconds=seconds))
+        asyncio.run(supervise(controller, seconds))
     except Exception as error:
         if controller:
             controller.fail(error)
-        atomic_json(p['report'], {'status': 'P2_DEMO_CONTROLLER_BLOCKED', 'state': 'FAILED',
+        atomic_json(p['recovery'] if recovery else p['report'], {'status': 'P2_DEMO_RESTART_BLOCKED' if recovery else 'P2_DEMO_CONTROLLER_BLOCKED', 'state': 'FAILED',
             'heartbeat_at': utcnow().isoformat(), 'last_error': safe_code(error), 'orders_enabled': False,
             'submission_attempts_total': None, 'owner_approved': True,
             'interpretation': 'CHECK_PERSISTENT_LEDGER_NEVER_ASSUME_NO_FILL_AFTER_FAILURE'})
@@ -133,8 +149,14 @@ def session(root, settings, telegram_settings, proposed, seconds):
         source.close()
 
 
-def run(root, seconds, terminal_path=None):
-    if not 1 <= seconds <= 3600:
+def request_stop(root):
+    atomic_json(paths(root)['stop_request'], {'requested_at': utcnow().isoformat()})
+    return {'status': 'P2_DEMO_STOP_REQUESTED', 'orders_enabled': False,
+            'interpretation': 'WAIT_FOR_STOPPED_DOES_NOT_CLOSE_POSITIONS'}
+
+
+def run(root, seconds=None, terminal_path=None, *, recovery=False):
+    if seconds is not None and not 1 <= seconds <= 3600:
         raise ValueError('P2_DEMO_RUN_DURATION_INVALID')
     proposed = draft(root); p = paths(root)
     with ExitStack() as stack:
@@ -143,31 +165,63 @@ def run(root, seconds, terminal_path=None):
         approval = unseal(p['approval'], p['key'].read_bytes())
         if approval['settings_digest'] != proposed.digest:
             raise ValueError('P2_DEMO_SETTINGS_CHANGED')
-        if p['engine'].with_suffix('.stop').exists():
+        if not recovery and p['engine'].with_suffix('.stop').exists():
             raise ValueError('P2_DEMO_HALTED')
-        telegram_settings = load_recorder_settings(root)
+        telegram_settings = None if recovery else load_recorder_settings(root)
         settings = replace(load_settings(root/'.env'), broker_name='Exness', broker_server=proposed.expected_server,
             broker_symbol=proposed.broker_symbol, mt5_history_offset_mode=HistoryOffsetMode.FIXED,
             mt5_history_time_offset_hours=0)
         if terminal_path:
             settings = replace(settings, mt5_terminal_path=Path(terminal_path))
-        atomic_json(p['report'], {'status': 'P2_DEMO_CONTROLLER_STARTING', 'state': 'STARTING',
+        target = p['recovery'] if recovery else p['report']
+        if not recovery:
+            p['stop_request'].unlink(missing_ok=True)
+        atomic_json(target, {'status': 'P2_DEMO_RESTART_CHECKING' if recovery else 'P2_DEMO_CONTROLLER_STARTING', 'state': 'STARTING',
             'heartbeat_at': utcnow().isoformat(), 'owner_approved': True, 'orders_enabled': False})
         worker = multiprocessing.get_context('spawn').Process(
-            target=session, args=(root, settings, telegram_settings, proposed, seconds))
+            target=session, args=(root, settings, telegram_settings, proposed, seconds, recovery))
         worker.start()
         try:
-            deadline = time.monotonic()+seconds+45
-            progress, mtime = time.monotonic(), p['report'].stat().st_mtime_ns
+            deadline = time.monotonic()+45 if recovery else time.monotonic()+seconds+45 if seconds else float('inf')
+            progress, mtime = time.monotonic(), target.stat().st_mtime_ns
+            stopping_at = None
+            next_report = 0
             while worker.is_alive() and time.monotonic() < deadline:
                 worker.join(1)
-                current = p['report'].stat().st_mtime_ns
+                current = target.stat().st_mtime_ns
                 if current != mtime:
                     progress, mtime = time.monotonic(), current
                 if time.monotonic()-progress > 45:
                     break
+                if not recovery and time.monotonic() >= next_report:
+                    # Report failure never authorizes orders or stops supervision.
+                    try:
+                        from trading_app.services.p2_account_report import build
+                        build(root)
+                    except Exception:
+                        pass
+                    next_report = time.monotonic()+15
+                if not recovery and p['stop_request'].exists():
+                    stopping_at = stopping_at or time.monotonic()
+                    if time.monotonic()-stopping_at > 45:
+                        break
             if worker.is_alive() or worker.exitcode != 0:
                 raise RuntimeError('P2_DEMO_CONTROLLER_WORKER_FAILED')
+        except KeyboardInterrupt:
+            request_stop(root)
+            try:
+                worker.join(45)
+            except BaseException:
+                # A second Ctrl+C must not bypass the uncertain-outcome halt.
+                pass
+            if worker.is_alive() or worker.exitcode != 0:
+                atomic_json(p['engine'].with_suffix('.stop'), {'stopped': True})
+                if worker.is_alive():
+                    worker.terminate()
+                worker.join()
+                atomic_json(target, {'status': 'P2_DEMO_CONTROLLER_INTERRUPTED', 'state': 'FAILED',
+                    'heartbeat_at': utcnow().isoformat(), 'orders_enabled': False,
+                    'last_error': 'P2_DEMO_RECONCILIATION_REQUIRED'})
         except BaseException:
             # Killing a hung native call cannot prove it did not fill. A durable
             # stop survives the worker; only read-only reconciliation follows.
@@ -175,7 +229,7 @@ def run(root, seconds, terminal_path=None):
             if worker.is_alive():
                 worker.terminate()
             worker.join()
-            atomic_json(p['report'], {'status': 'P2_DEMO_CONTROLLER_INTERRUPTED', 'state': 'FAILED',
+            atomic_json(target, {'status': 'P2_DEMO_CONTROLLER_INTERRUPTED', 'state': 'FAILED',
                 'heartbeat_at': utcnow().isoformat(), 'orders_enabled': False, 'owner_approved': True,
                 'submission_attempts_total': None, 'last_error': 'P2_DEMO_RECONCILIATION_REQUIRED'})
             raise
@@ -183,14 +237,14 @@ def run(root, seconds, terminal_path=None):
             if worker.is_alive():
                 worker.terminate()
             worker.join()
-        return json.loads(p['report'].read_text())
+        return json.loads(target.read_text())
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'revise-delivery'))
+    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery'))
     parser.add_argument('--settings-digest')
-    parser.add_argument('--seconds', type=int, default=60)
+    parser.add_argument('--seconds', type=int, help='Optional bounded check (1–3600 seconds); omit to run until stopped')
     parser.add_argument('--terminal-path')
     parser.add_argument('--publication-age-seconds',type=int)
     args = parser.parse_args(argv); root = Path.cwd().resolve()
@@ -203,14 +257,17 @@ def main(argv=None):
             print('P2_DEMO_RUN: may place approved DEMO orders after fresh rehearsal; status/stop in another terminal.', flush=True)
             result = run(root, args.seconds, args.terminal_path)
         elif args.command == 'stop':
-            Engine(paths(root)['engine'], draft(root), utcnow).stop()
-            result = {'status': 'P2_DEMO_STOP_SAVED', 'interpretation': 'BLOCKS_NEW_ORDERS_DOES_NOT_CLOSE_POSITIONS'}
+            result = request_stop(root)
+        elif args.command == 'resume':
+            result = run(root, terminal_path=args.terminal_path, recovery=True)
         else:
             result = read_status(paths(root)['report'])
             if result.get('state') in ('STALE_PROCESS', 'CLOCK_REGRESSION', 'NOT_STARTED'):
                 result['orders_enabled'] = False
+            if paths(root)['stop_request'].exists():
+                result.update(stop_requested=True, orders_enabled=False)
         print(json.dumps(result, indent=2))
-        if args.command in ('approve', 'run', 'stop','revise-delivery'):
+        if args.command in ('approve', 'run', 'stop', 'resume','revise-delivery'):
             from trading_app.services.p2_account_report import build
             build(root)
         return 2 if result.get('state') == 'FAILED' else 0

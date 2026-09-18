@@ -1,5 +1,15 @@
 # Approved foreground demo controller — 18 September 2026
 
+## Current operational update — 18 September 2026
+
+Continuous operation, graceful stop/Ctrl+C and checked recovery are now implemented.
+Use [the operator guide](p2_demo_operator_guide.md) for current commands. Older
+bounded-run and stop behavior below describes the first implementation only.
+Publication age is now 300s, processing remains 10s after receipt. The owner
+approval persists; do not repeat the historical approval command below.
+Full P2 regression531 passed; final continuous tests16 passed. Actual restart
+check passed with no exposure/attempts. Application left stopped, ready to start.
+
 The owner explicitly confirmed approval of the recorded final settings and asked
 that implementation proceed while away. This supersedes the older notices saying
 risk approval is outstanding. No additional approval is requested for those same

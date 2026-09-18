@@ -1,5 +1,26 @@
 # Project command reference
 
+## Continuous demo commands — 18 September 2026
+
+[Current operator guide](p2_demo_operator_guide.md) supersedes older one-hour and
+persistent-stop instructions below. Existing venv; no .env change.
+
+```powershell
+# Start until stopped; can place approved demo orders. NOT started by assistant.
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Use another terminal:
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_demo_run stop
+# Only when a previous fault/interruption left a halt; read-only, does not start.
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+python -m trading_app.services.p2_account_report
+Start-Process .\data\p2\reports\account\index.html
+```
+
+Resume ALREADY passed for the old Ctrl+C halt; no need to repeat for that halt.
+Status now STOPPED/READY_TO_START. Optional --seconds requests bounded operation.
+Tests already run: full test_p2*.py (531), final test_p2_demo_continuous.py (16).
+
 ## Entry-distance comparison — 18 September 2026
 
 Already executed; no need to repeat the saved-data calculation:

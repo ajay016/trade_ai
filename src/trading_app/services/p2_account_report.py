@@ -6,6 +6,7 @@ from pathlib import Path
 
 from trading_app.p2.config import local_path
 from trading_app.p2.storage.journal import WriterLock
+from trading_app.p2.recorder import read_status
 
 
 def saved(root, name):
@@ -27,7 +28,7 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
 
     account = account or {}
     controller = controller or {}
-    if controller.get('last_reconciled_at'):
+    if controller.get('last_reconciled_at') and controller['last_reconciled_at'] >= account.get('checked_at', ''):
         account = account | {k: controller.get(k) for k in (
             'balance_usd', 'equity_usd', 'realized_net_usd', 'tracked_profit_usd',
             'tracked_commission_usd', 'tracked_swap_usd', 'tracked_fee_usd')}
@@ -81,11 +82,15 @@ code{word-break:break-word;font-size:13px}@media(max-width:650px){.cards{grid-te
 <h1>My demo account</h1><p class="muted">P2 signal checks and account reporting</p>
 <p>Generated ''' + text(now.isoformat()) + ''' · UTC</p></header>
 <p class="note">This is a saved snapshot, not a live monitor. No trading or approval buttons are enabled.
-Rebuild this page after a session to refresh it.</p><div class="cards">''' + cards + '''</div>
+Refresh your browser to read the latest saved page. While running, the controller rebuilds it about every 15 seconds.</p><div class="cards">''' + cards + '''</div>
 <section><h2>Automatic demo controller</h2><table>
 <tr><th>Settings approval</th><td>''' + ('Approved' if approved else 'Not approved') + '''</td></tr>
 <tr><th>Last recorded state</th><td>''' + text(controller.get('state')) + '''</td></tr>
 <tr><th>Mode</th><td>''' + text(controller.get('mode')) + '''</td></tr>
+<tr><th>Run duration</th><td>''' + text('Until stopped (or a fault)' if controller.get('run_mode') == 'CONTINUOUS' else controller.get('session_expires_at')) + '''</td></tr>
+<tr><th>Heartbeat age at page generation (seconds)</th><td>''' + text(controller.get('heartbeat_age_seconds')) + '''</td></tr>
+<tr><th>New orders enabled at page generation</th><td>''' + text(controller.get('orders_enabled', False)) + '''</td></tr>
+<tr><th>Stop requested</th><td>''' + text(controller.get('stop_requested', False)) + '''</td></tr>
 <tr><th>Last controller heartbeat (UTC)</th><td>''' + text(controller.get('heartbeat_at')) + '''</td></tr>
 <tr><th>Submission attempts (cumulative)</th><td>''' + text(controller.get('submission_attempts_total')) + '''</td></tr>
 <tr><th>Controller issue</th><td>''' + text(controller.get('last_error') or 'None reported') + '''</td></tr>
@@ -138,8 +143,13 @@ def build(root):
             from trading_app.p2.demo.controller import unseal
             value = unseal(approval_path, local_path(root, '.secrets/p2/owner_demo.key').read_bytes())
             approved = value.get('settings_digest') == proposal.get('settings_digest')
+        controller = read_status(local_path(root, 'data/p2/reports/demo_controller.json'))
+        if controller.get('state') not in ('CONNECTED_IDLE', 'RECORDING'):
+            controller['orders_enabled'] = False
+        if local_path(root, 'data/p2/demo/owner_demo/stop_request.json').exists():
+            controller.update(stop_requested=True, orders_enabled=False)
         page = render(proposal, saved(root, 'reports/demo_shadow.json'), datetime.now(UTC),
-                      saved(root, 'reports/demo_account.json'), saved(root, 'reports/demo_controller.json'), approved)
+                      saved(root, 'reports/demo_account.json'), controller, approved)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix('.tmp')
         temporary.write_text(page, encoding='utf-8')

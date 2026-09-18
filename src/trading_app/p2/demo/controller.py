@@ -4,6 +4,7 @@ from dataclasses import asdict
 import hashlib
 import hmac
 import json
+from datetime import timedelta
 
 from trading_app.p2.demo.coordinator import ShadowRecorder, conflicting_revision
 from trading_app.p2.demo.engine import Engine
@@ -62,10 +63,11 @@ def bind_consent(path, settings, secret, broker):
 
 
 class DemoController(ShadowRecorder):
-    def __init__(self, *args, approval_path, proof_path, secret, expires_at, **kwargs):
+    def __init__(self, *args, approval_path, proof_path, secret, expires_at, stop_path=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.approval_path, self.proof_path, self.secret = approval_path, proof_path, secret
         self.expires_at = expires_at
+        self.stop_path = stop_path
         self.engine = Engine(self.broker.engine_path, self.settings, self.clock)
         self.execution_reasons = Counter()
         self.execution_error = None
@@ -75,6 +77,12 @@ class DemoController(ShadowRecorder):
         # Authorization is checked again immediately before EACH native send.
         self.broker.authorization_guard = self.guard
         bind_consent(approval_path, self.settings, secret, self.broker)
+
+    def stopping(self):
+        return bool(self.stop_path and self.stop_path.exists())
+
+    def expired(self):
+        return self.expires_at is not None and self.clock() >= timestamp(self.expires_at)
 
     def proof_valid(self):
         if not self.proof_path.exists():
@@ -95,7 +103,9 @@ class DemoController(ShadowRecorder):
         bind_consent(self.approval_path, self.settings, self.secret, self.broker)
         if self.engine.read()['halted']:
             raise ValueError('P2_DEMO_HALTED')
-        if self.clock() >= timestamp(self.expires_at):
+        if self.stopping():
+            raise ValueError('P2_DEMO_STOP_REQUESTED')
+        if self.expired():
             raise ValueError('P2_DEMO_SESSION_EXPIRED')
         if not self.proof_valid():
             raise ValueError('P2_DEMO_FRESH_SHADOW_REQUIRED')
@@ -103,10 +113,10 @@ class DemoController(ShadowRecorder):
     def reconcile(self):
         native = self.broker.reconcile()
         if self.broker.engine_path.exists():
-            state = self.engine.reconcile(self.broker)
+            state = self.engine.reconcile(self.broker, monitoring=True)
             if state['halted']:
                 raise ValueError('P2_DEMO_HALTED')
-        self.result = self.broker.snapshot()
+        self.result = self.broker.snapshot(require_fresh_quote=False)
         self.last_reconciled = self.clock().isoformat()
         return native
 
@@ -136,7 +146,8 @@ class DemoController(ShadowRecorder):
             'settings_digest': self.settings.digest, 'owner_approved': True,
             'fresh_signal_shadow_verified': verified, 'last_reconciled_at': self.last_reconciled,
             'mode': 'HALTED' if self.execution_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
-            'orders_enabled': verified and not self.execution_error and state not in ('STOPPED', 'FAILED'),
+            'orders_enabled': verified and not self.execution_error and not self.stopping() and
+                state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
             'submission_attempts_total': len(native['attempts']),
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.execution_reasons),
@@ -146,6 +157,9 @@ class DemoController(ShadowRecorder):
             'loss_used_usd': self.result.get('loss_used_usd'), 'realized_net_usd': self.result.get('realized_net_usd'),
             'open_position_count': len(self.result.get('positions', [])),
             'session_expires_at': self.expires_at,
+            'run_mode': 'CONTINUOUS' if self.expires_at is None else 'BOUNDED',
+            'stop_requested': self.stopping(),
+            'quote_quality': self.result.get('quote_quality'),
             **costs,
             'interpretation': 'DEMO_ONLY_SERVER_STOPS_REMAIN_AFTER_PROCESS_STOPS',
         })
@@ -157,14 +171,24 @@ class DemoController(ShadowRecorder):
         self.engine.stop()
 
     def persist(self, events, cursors=None):
-        if self.execution_error or self.clock() >= timestamp(self.expires_at) or self.engine.read()['halted']:
+        if self.execution_error or self.expired() or self.stopping() or self.engine.read()['halted']:
+            previous = set(self.journal.rows)
             Recorder.persist(self, events, cursors)
+            for revision in self.journal.rows.keys() - previous:
+                row = self.journal.rows[revision]
+                if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
+                    self.record_decision(row, 'SESSION_NOT_ACCEPTING_ORDERS')
             self.seen.update(self.journal.rows)
             return
         if not self.proof_valid():
             # This entire batch remains a no-order rehearsal. Even the qualifying
             # signal is never reused as the first order after switching modes.
+            previous = set(self.journal.rows)
             super().persist(events, cursors)
+            for revision in self.journal.rows.keys() - previous:
+                row = self.journal.rows[revision]
+                if row.get('demo_shadow'):
+                    self.record_decision(row, 'REHEARSAL_' + row['demo_shadow']['status'])
             for revision in sorted(self.passed_revisions & self.journal.rows.keys()):
                 row = self.journal.rows[revision]
                 if conflicting_revision(self.journal, row):
@@ -179,10 +203,13 @@ class DemoController(ShadowRecorder):
         self.seen.update(self.journal.rows)
         for row in fresh:
             if row['observation']['capture_mode'] != 'LIVE_CAPTURE' or row['observation']['kind'] != 'NEW':
+                if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
+                    self.record_decision(row, 'NOT_NEW_SIGNAL_MESSAGE')
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
+                self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL')
                 continue
             self.evaluated += 1
             try:
@@ -193,14 +220,24 @@ class DemoController(ShadowRecorder):
                 self.guard()
                 self.reconcile()
                 self.broker.permit = DemoPermit(self.broker.account_key(), self.settings.digest,
-                                               self.expires_at, True, True)
+                    # Continuous supervision does not create an unlimited native
+                    # send permit. Every signal still gets a short-lived permit.
+                    min(self.clock()+timedelta(seconds=30), timestamp(self.expires_at)).isoformat()
+                    if self.expires_at else (self.clock()+timedelta(seconds=30)).isoformat(), True, True)
                 result = self.engine.execute(self.journal.rows[row['revision']], self.broker, self.settings.digest)
                 self.execution_reasons[result['state']] += 1
+                self.record_decision(row, result['state'])
             except Exception as error:
                 from trading_app.services.p2_demo_shadow import safe_code
                 self.execution_reasons[safe_code(error)] += 1
+                self.record_decision(row, safe_code(error))
                 if self.engine.read()['halted']:
                     self.fail(error)
                     break
             finally:
                 self.broker.permit = None
+
+    def record_decision(self, row, outcome):
+        self.journal.save_demo_decision(row['revision'], {
+            'decided_at': self.clock().isoformat(), 'session_started_at': self.started_at.isoformat(),
+            'settings_digest': self.settings.digest, 'outcome': outcome})

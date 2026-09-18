@@ -10,7 +10,7 @@ class NativeChecks:
         self.source = source
         self.initial_equity = None
 
-    def snapshot(self):
+    def snapshot(self, *, require_fresh_quote=True):
         source = self.source
         source.check_identity()
         spec, quote = source.specification(), source.poll()
@@ -29,7 +29,10 @@ class NativeChecks:
                 time.sleep(ahead + 0.01)
             age = (source.clock() - timestamp(quote['event_at'])).total_seconds()
             settled = ahead <= 1 and 0 <= age <= source.settings.mt5_max_tick_age_seconds
-        if quote['quality'] != 'OK' and not settled:
+        # A closed market can have an old quote while account/deal reconciliation
+        # remains valid. Entry checks always keep the default fresh-quote rule.
+        monitoring_stale = not require_fresh_quote and quote['quality'] == 'STALE_QUOTE'
+        if quote['quality'] != 'OK' and not settled and not monitoring_stale:
             raise ValueError('P2_DEMO_' + quote['quality'])
         equity = number(getattr(account, 'equity', None), positive=True)
         if self.initial_equity is None:
@@ -53,6 +56,7 @@ class NativeChecks:
             'margin_free': str(number(getattr(account, 'margin_free', None))),
             'quote_at': quote['event_at'], 'quote_received_at': quote['received_at'],
             'quote_quality_at_receipt': quote['quality'],
+            'quote_quality': 'OK' if settled else quote['quality'],
             'bid': quote['bid'], 'ask': quote['ask'],
             **{k: spec[k] for k in ('volume_min', 'volume_max', 'volume_step',
                                    'stops_distance', 'tick_size', 'contract_size', 'point')},

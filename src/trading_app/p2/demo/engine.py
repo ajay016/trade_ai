@@ -207,9 +207,10 @@ class Engine:
             atomic_json(self.path,state)
             return record
 
-    def reconcile(self,broker):
+    def reconcile(self,broker,*,monitoring=False):
         with WriterLock(self.path.with_suffix('.lock')):
-            state=self.read(); snapshot=broker.snapshot()
+            state=self.read()
+            snapshot=broker.snapshot(require_fresh_quote=False) if monitoring else broker.snapshot()
             if state['account_key']!=snapshot['account_key'] or snapshot['demo'] is not True:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             for record in state['signals'].values():

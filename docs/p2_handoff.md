@@ -1,5 +1,27 @@
 # P2 continuation handoff
 
+## Continuous demo operation implemented — 18 September 2026
+
+Normal `p2_demo_run run` now has NO scheduled expiry; optional --seconds retains
+bounded checks. stop/Ctrl+C requests cooperative shutdown; a 45s watchdog/hung
+native call or partial/uncertain pair preserves a hard halt. New read-only resume
+checks the bound demo account is flat and all attempts reconciled before clearing
+a halt; preserves settings, identity, loss anchor and duplicate records. Run must
+be started separately. Native permits stay short-lived; stale weekend quotes may
+be monitored but cannot authorize entries. Existing 300s publication/10s processing,
+$2 deviation, original SL, .01+.01 and all approved risk settings unchanged.
+Execution/rejection decisions attach to retained revisions (privacy expiry applies).
+Report rebuilds about every15s while running, with continuous mode, fresh/stale
+status and order eligibility; browser refresh still required. No auto OS startup.
+531 P2 tests passed in28.051s; final16 focused continuous tests in3.637s. Read-only
+actual Exness resume/reconciliation succeeded twice (including ready-status check):
+zero attempts/positions/pending orders/loss. Old Ctrl+C halt cleared; application
+LEFT STOPPED, READY_TO_START. No orders, ML, new historical replay or .env edits.
+Next: owner starts continuous session; inspect first eligible actual demo pair and
+broker-confirmed closure/costs. Historical findings unchanged. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+[Start/stop/Monday instructions](p2_demo_operator_guide.md).
+
 ## Entry-distance comparison completed — 18 September 2026
 
 Implemented and ran flat $2/$3/$4 plus 0.05%/0.10%/0.15% of provider entry

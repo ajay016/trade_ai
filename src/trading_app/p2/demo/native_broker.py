@@ -86,8 +86,8 @@ class NativeBroker(NativeChecks):
         if self.engine_path.with_suffix('.stop').exists():
             raise ValueError('P2_DEMO_HALTED')
 
-    def snapshot(self):
-        facts = super().snapshot()
+    def snapshot(self, *, require_fresh_quote=True):
+        facts = super().snapshot(require_fresh_quote=require_fresh_quote)
         state = self.read()
         positions = self.source.module.positions_get()
         if positions is None:

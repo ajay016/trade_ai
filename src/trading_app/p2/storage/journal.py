@@ -258,6 +258,14 @@ class Journal:
         if 'demo_shadow' not in row:
             self._append({'version': 1, 'rows': [{**row, 'demo_shadow': result}]})
 
+    def save_demo_decision(self, revision, result):
+        """Retain the first execution decision with its source, including privacy expiry."""
+        row = self.rows.get(revision)
+        if row is None:
+            raise ValueError('P2_DEMO_DECISION_SOURCE_MISSING')
+        if 'demo_decision' not in row:
+            self._append({'version': 1, 'rows': [{**row, 'demo_decision': result}]})
+
     def source_fingerprint(self):
         return hashlib.sha256(encode({"rows": self.rows, "suppressed": sorted(self.suppressed),
                                       "bindings": self.bindings, "blocked": sorted(self.blocked)})).hexdigest()

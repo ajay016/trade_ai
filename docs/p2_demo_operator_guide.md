@@ -1,0 +1,153 @@
+# P2 demo trading: start, check, report and stop
+
+Updated 18 September 2026. **Continuous operation is now implemented.** The
+normal start command runs until you stop it or a fault requires attention.
+It has no one-hour expiry. Your PC must stay awake with internet and MT5 running.
+Closing this chat does not stop the application; shutting down the PC does.
+There is no automatic Windows startup or VPS deployment.
+
+## Start now or on Monday
+
+Open the repository in VS Code, select `venv\Scripts\python.exe`, open a
+PowerShell terminal at the repository root, and open MT5 connected to the
+approved Exness demo account with Algo Trading enabled.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run status
+
+# Start continuously. Leave this terminal open. CAN place approved demo orders.
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Do not add `--seconds 3600` for normal use: that explicitly requests a one-hour
+session. `--seconds 60` remains available for an intentional short check.
+Do not start a second controller if one is already running.
+
+Your existing settings/approval persist. No .env edits or repeat approval needed.
+Two positions per eligible signal: 0.01 lot to TP1 and 0.01 to TP2, original SL
+on both. Entry distance $2 outside the entry range, publication allowance 300s,
+processing allowance 10s after receipt; all approved risk/broker limits remain.
+An entry-distance limit is not a stop-loss distance.
+
+If no valid rehearsal exists, the first qualifying signal/batch checks the broker
+requests without placing orders. Later eligible signals can execute. The rehearsal
+signal is not recycled. No backfilled or pre-session signals become new orders.
+
+## Check whether it is running
+
+In a SECOND project terminal:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run status
+```
+
+- `run_mode: CONTINUOUS`, `session_expires_at: null`: no scheduled expiry.
+- `CONNECTED_IDLE` or `RECORDING`, recent heartbeat: connected/listening.
+- `WAITING_FOR_FRESH_SHADOW`: qualifying no-order rehearsal still pending.
+- `DEMO_EXECUTION`, fresh connected status, `orders_enabled: true`: eligible
+  subsequent signals can place demo orders. This does not guarantee an order.
+- `quote_quality: STALE_QUOTE`: monitoring continues, but entries require a fresh
+  quote. An old weekend quote is not silently accepted for trading.
+- `STOPPED`: this session is no longer collecting or trading.
+- `STALE_PROCESS`, `FAILED`, `HALTED`: inspect; do not assume it is operating.
+- `submission_attempts_total` counts attempted allocations; confirmed fills are
+  separate. An open MT5 window or old report alone is not proof of operation.
+
+Transient Telegram retries remain bounded; exhausted retries, disconnected MT5,
+unknown fills, identity changes and watchdog faults can stop the service. Continuous
+means no preset expiry, not a promise that faults cannot happen.
+
+## Normal stop
+
+In the second terminal:
+
+```powershell
+python -m trading_app.services.p2_demo_run stop
+python -m trading_app.services.p2_demo_run status
+```
+
+`STOP_REQUESTED` means the request was saved. Wait for `STOPPED` before shutting
+down. The worker exits cooperatively, closes collection and reconciles broker
+records. It normally takes seconds; a hung call has a watchdog deadline.
+**Stop does not close positions or undo an order already in flight.** If a stop
+arrives between the two allocations, a partial pair can require manual review.
+
+Ctrl+C now requests the same graceful shutdown. A normal clean stop permits the
+same start command later. If interruption/fault leaves an uncertain request,
+the durable halt remains. Do not delete files to clear it.
+
+## Checked recovery after a halt
+
+Only after the old process has ended:
+
+```powershell
+# Read-only broker check; does NOT start trading, submit or close orders.
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Success is `P2_DEMO_RESTART_CHECK_PASSED`; status then says `STOPPED` and
+`READY_TO_START`. Use the normal start command separately. Recovery requires a
+flat connected approved demo account, reconciled closed orders, matching saved
+identity/settings and an unexhausted loss budget. Unknown fills, incomplete pairs,
+open positions, missing execution records or changed accounts remain blocked.
+It preserves loss totals, order identities, approval and duplicate prevention.
+If blocked, ask for inspection instead of deleting ledger/stop/approval files.
+
+The old Ctrl+C halt was already checked and cleared during this implementation:
+zero attempts/positions/pending orders and zero loss. **No need to repeat resume
+for that old halt. The application was left stopped.**
+
+## Reports and later analysis
+
+```powershell
+python -m trading_app.services.p2_account_report
+Start-Process ".\data\p2\reports\account\index.html"
+```
+
+While the controller runs, it rebuilds the saved report about every 15 seconds.
+Refresh the browser to see the latest file. It shows run duration, heartbeat,
+order eligibility, attempts and available broker results/costs. A saved page is
+not a live connection: check the generation and heartbeat times. The manual
+report command also works while stopped.
+
+Execution decisions now persist alongside retained source revisions, with decision
+time, session time, settings version and result/rejection code. Rehearsal evidence
+is also saved. Source deletion/retention applies to the attached decisions. Order
+attempts and broker fill/closure/cost evidence remain in the execution ledger.
+A complete per-trade visual timeline and billing/multi-user reporting are not
+implemented. A crash can leave a decision incomplete; the order ledger is the
+source for reconciliation, never an excuse to blindly resend.
+
+Ask: "Analyze P2 demo results from Monday through today: signals, skipped/traded
+reasons, entries/exits, TP/SL outcomes, profit and broker charges; identify gaps."
+The assistant can inspect saved files. Do not paste credentials. An inactive chat
+does not monitor the service; the running Python application does.
+
+## Weekend and Monday
+
+You can turn the PC off over the weekend. Stop gracefully and check MT5 for any
+remaining positions first. Broker-accepted SL/TP stay at the broker; this app does
+not monitor while the PC is off. On Monday, open MT5 and run the normal start
+command. Run `resume` only if a previous interruption left a halt. Restart
+reconciles existing execution records and does not trade missed historical posts.
+
+## Verification and limits
+
+Full P2 regression: **531 tests passed in 28.051s**. Final focused continuous-run
+checks: **16 passed in 3.637s**. Invented-data tests cover execution after two hours,
+short-lived native permits, stop between allocations, stale weekend quotes,
+decision persistence/privacy, loss-preserving recovery, uncertain/open orders,
+Ctrl+C, watchdog termination and stale report status. Tests do not establish
+profitability or prove a real demo fill. Read-only actual MT5 recovery succeeded;
+no orders were submitted and no historical strategy result changed.
+
+```powershell
+# Already run; optional repeats. No real native orders in these tests.
+python -m unittest discover -s tests -p "test_p2_demo_continuous.py" -q
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+First actual eligible demo pair and its broker-confirmed closure are still to be
+observed. Live-money trading, multiple accounts and server deployment remain off.

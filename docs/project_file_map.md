@@ -1,5 +1,25 @@
 # Project file map
 
+## Continuous demo files — 18 September 2026
+
+- `src/trading_app/p2/demo/run_control.py`: cooperative async supervisor and
+  conservative read-only, flat-account recovery; preserves uncertain-order halts.
+- `services/p2_demo_run.py`: default continuous launcher, stop request, resume,
+  Ctrl+C cleanup, watchdog and periodic report rebuild (under src/trading_app).
+- `p2/demo/controller.py`: optional session deadline, bounded per-signal permits,
+  stop guards, accurate eligibility status and retained per-revision decisions.
+- `p2/demo/engine.py`, `native_broker.py`, `native_checks.py`: monitoring can use
+  stale quotes while order entry still requires fresh quotes (under src/trading_app).
+- `p2/storage/journal.py`: first demo decision retained with deletable source.
+- `services/p2_account_report.py`: duration/heartbeat/stop/eligibility display;
+  newer account inspection wins over an older controller snapshot.
+- `tests/test_p2_demo_continuous.py`: 16 fake-native/supervisor/recovery tests.
+- `docs/p2_demo_operator_guide.md`: current owner start/stop/report/Monday guide.
+- Ignored `data/p2/demo/owner_demo/stop_request.json`: graceful stop request;
+  `data/p2/reports/demo_restart.json`: latest checked-recovery result.
+
+No Windows autostart, VPS or multi-account execution added. No .env edits.
+
 ## Entry-distance comparison files — 18 September 2026
 
 - `p2/shadow/entry_distance.py`: flat/percentage grid, midpoint conversion,
