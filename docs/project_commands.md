@@ -1,5 +1,24 @@
 # Project command reference
 
+## Entry-distance comparison — 18 September 2026
+
+Already executed; no need to repeat the saved-data calculation:
+
+```powershell
+python -m trading_app.services.p2_entry_delay --run-id 20260916T180356Z-56750116 --entry-grid --delay 60
+```
+
+View its saved result without another replay:
+
+```powershell
+Start-Process .\data\p2\reports\entry_distance\index.html
+```
+
+Already passed: `python -m unittest discover -s tests -p "test_p2_entry*.py" -q`
+(21 tests). No .env edits; use existing venv. Six caps share the same 60-second
+scenario, original SL and retained sources. Does not change demo policy or place
+orders. See [results, assumptions and failures](p2_entry_distance_comparison.md).
+
 ## Delayed-entry correction commands — 18 September 2026
 
 Offline `python -m trading_app.services.p2_entry_delay --run-id

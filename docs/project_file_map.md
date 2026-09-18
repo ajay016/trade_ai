@@ -1,5 +1,20 @@
 # Project file map
 
+## Entry-distance comparison files — 18 September 2026
+
+- `p2/shadow/entry_distance.py`: flat/percentage grid, midpoint conversion,
+  exact first-attempt acceptance-mask reuse, extra-entry outcome summaries.
+- `p2/shadow/entry_delay.py`: records simulated/possible entry presence.
+- `services/p2_entry_delay.py`: `--entry-grid --delay 60` and six-cap HTML/JSON.
+- `p2/storage/live_report_cache.py`: privacy/source invalidation for this report.
+- `tests/test_p2_entry_distance.py`: nine offline tests, including direct replay
+  equivalence and complete fake service/report generation.
+- `docs/p2_entry_distance_comparison.md`: experiment, measured results, commands.
+- Ignored `data/p2/reports/entry_distance/`: saved report, HTML and source binding.
+
+Python module paths above are relative to `src/trading_app/`. No trading settings
+changed. 21 focused entry tests passed; the real comparison has 127/139 sources.
+
 ## Delivery/revision correction files — 18 September 2026
 
 p2/shadow/entry_delay.py and services/p2_entry_delay.py: six fixed delay audit,

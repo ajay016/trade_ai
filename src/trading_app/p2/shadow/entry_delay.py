@@ -45,6 +45,7 @@ def evaluate(row, journal, quotes, coverage, plan, delay):
                 'SL_BEFORE_TP1' if reasons==['STOP','STOP'] else
                 'TP1_THEN_SL' if reasons==['TP1','STOP'] else result['status']+':'+result['reason'])
     return {'delay_seconds':delay,'category':category,'prior_barriers':prior,
+            'entered':bool(result.get('entry_at')) or any(a.get('entry_at') for a in result.get('alternatives',[])),
             'closed_usable':usable and result['status']=='CLOSED',
             'gross_price_units':result.get('equal_weight_gross_price_units') if usable and result['status']=='CLOSED' else None}
 

@@ -1,5 +1,23 @@
 # P2: Telegram signal collection and evaluation
 
+## Entry-distance comparison completed — 18 September 2026
+
+Implemented and ran flat $2/$3/$4 plus 0.05%/0.10%/0.15% of provider entry
+midpoint at the SAME 60-second source-time delay and original SL/TP1/TP2.
+127/139 frozen sources retained; 12 unavailable, no replacements or downloads.
+Both-target counts: 67/83/93/70/93/94 respectively; SL-before-TP1:
+6/10/12/7/12/12. $3 adds 23 entries (16 both targets, four initial SL,
+one TP1 then SL, two open); $4 adds 36 (26/six/two/two).
+Completed additional gross totals are negative for every alternative; more
+entries did not improve this scenario's completed gross result. Unresolved,
+earlier target touches and ambiguous prices remain explicit. Not an account
+backtest or proof of optimality. 21 focused entry tests passed in 0.584s;
+saved JSON/HTML inspected. Demo entry cap remains $2; no orders or .env edits.
+Details and commands: [comparison guide](p2_entry_distance_comparison.md).
+Next operational milestone remains continuous demo controller/health and first
+inspected eligible demo pair. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Delivery-delay and identical-edit correction — 18 September 2026
 
 Owner challenged unsupported ten-second publication cutoff. Fixed audit ran six
