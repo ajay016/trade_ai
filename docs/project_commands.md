@@ -1,5 +1,14 @@
 # Project command reference
 
+## Native demo account inspection - 18 September 2026
+
+`python -m trading_app.services.p2_demo_account inspect --terminal-path
+"C:\Program Files\MetaTrader 5\terminal64.exe"` (one command line) is read-only;
+`status` reads its saved result. Both real attempts failed connection; retry after
+MT5 restart. No activation/send command exists. Page rebuild already run; tests
+475 full + final 21 native passed. [Exact commands and limits](p2_native_demo.md).
+Owner chooses $100 and .01+.01 lots; risk/loss limits still unapproved. No .env edit.
+
 ## Local owner report page - 18 September 2026
 
 `python -m trading_app.services.p2_account_report` builds a saved HTML overview;

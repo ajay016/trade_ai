@@ -1,10 +1,10 @@
 """Deterministic two-allocation executor against an injected broker boundary.
 
-Only the fake broker is supplied in this slice. No native order API is imported.
+Broker adapters are injected. No native order API is imported here.
 Caller approval is an exact-settings digest, not an enable flag in a message.
 """
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 import json
 
@@ -57,7 +57,11 @@ def candidate(row, now, settings):
             raise ValueError('P2_DEMO_STALE_SIGNAL')
     if parsed.get('expires_at') and now>=timestamp(parsed['expires_at']):
         raise ValueError('P2_DEMO_EXPIRED_SIGNAL')
+    deadline = min(timestamp(obs[f]) for f in ('published_at', 'observed_at')) + timedelta(seconds=float(settings.max_signal_age_seconds))
+    if parsed.get('expires_at'):
+        deadline = min(deadline, timestamp(parsed['expires_at']))
     return {'key':fingerprint(row['key']), 'side':parsed['side'], 'entry_low':parsed['entry_low'],
+            'valid_until':deadline.isoformat(),
             'entry_high':parsed['entry_high'], 'sl':parsed['stop_loss'], 'targets':dict(parsed['targets'])}
 
 
@@ -101,7 +105,7 @@ def plans(signal, snapshot, settings, now):
              'allocation':i,'side':signal['side'],'symbol':settings.broker_symbol,
              'volume':str(lot),'price':str(entry),'sl':str(sl),'tp':str(targets[i-1]),
              'combined_risk_usd':str(risk),'slippage_buffer':settings.slippage_buffer,
-             'contract_size':snapshot['contract_size']} for i in (1,2)]
+             'contract_size':snapshot['contract_size'], 'valid_until':signal['valid_until']} for i in (1,2)]
 
 
 def confirmed(request, evidence):
@@ -163,7 +167,8 @@ class Engine:
                     if fresh['account_key']!=state['account_key']:
                         raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
                     candidate(row,self.clock(),self.settings)
-                    request=plans(signal,fresh,self.settings,self.clock())[index]
+                    current_requests=plans(signal,fresh,self.settings,self.clock())
+                    request=current_requests[index]
                     if index and not confirmed(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):
                         raise ValueError('P2_DEMO_FIRST_LEG_NOT_PROTECTED')
                     if index:
@@ -172,6 +177,10 @@ class Engine:
                         combined=actual_risk+(number(request['combined_risk_usd'])-number(self.settings.cost_buffer_usd))/2+number(self.settings.cost_buffer_usd)
                         if combined>number(self.settings.max_combined_risk_usd) or combined+number(fresh['loss_used_usd'])>number(self.settings.loss_limit_usd):
                             raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
+                    if hasattr(broker, 'prepare_pair'):
+                        if index:
+                            current_requests[0] = record['legs'][0]['request']
+                        broker.prepare_pair(current_requests)
                     if broker.check(request) is not True:
                         raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
                     leg={'request':request,'status':'SUBMITTING'}

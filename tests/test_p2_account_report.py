@@ -41,3 +41,13 @@ class AccountReportTests(TestCase):
             root = Path(tmp); path = root/'data/p2/reports/bad.json'
             path.parent.mkdir(parents=True); path.write_text('[]')
             with self.assertRaises(ValueError): saved(root, 'reports/bad.json')
+
+    def test_native_account_fields_are_labeled_and_escaped(self):
+        page = render({}, {}, datetime.now(UTC), {'status': 'P2_DEMO_ACCOUNT_INSPECTED',
+                      'balance_usd': '100', 'tracked_commission_usd': '-0.20',
+                      'error': '<script>private</script>', 'account_number': 'DO_NOT_SHOW'})
+        self.assertIn('Owner-selected starting balance', page)
+        self.assertIn('Tracked broker commission (signed USD)', page)
+        self.assertIn('-0.20', page)
+        self.assertNotIn('<script>', page)
+        self.assertNotIn('DO_NOT_SHOW', page)

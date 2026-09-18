@@ -396,6 +396,10 @@ class RecorderTests(IsolatedAsyncioTestCase):
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call):
                     name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+                    # The explicit demo adapter is the sole submission boundary;
+                    # recorder/parser/shadow modules remain receive-only.
+                    if name == 'order_send' and path == root / 'demo' / 'native_broker.py':
+                        continue
                     self.assertNotIn(name, forbidden, str(path))
 
     async def test_access_loss_purges_and_blocks_provider(self):

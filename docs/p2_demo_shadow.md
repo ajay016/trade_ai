@@ -1,5 +1,11 @@
 # P2 fresh-signal request rehearsal - 18 September 2026
 
+Latest 18 September update: native demo adapter and persistent broker
+reconciliation are implemented but disarmed; no submission CLI or actual sends.
+Owner keeps $100 and two .01-lot trades. New read-only account inspection/report
+fields, tests and remaining controller/approval work: [p2_native_demo.md](p2_native_demo.md).
+Older slice descriptions below are retained as historical implementation evidence.
+
 This adds the foreground link from the Telegram recorder to the demo engine's
 candidate/risk checks and native Exness request checks. It does not submit orders.
 The earlier real preflight passed four hypothetical requests; this workflow checks

@@ -78,12 +78,14 @@ offline before enabling demo. After checks pass and the owner approves the exact
 settings, activate for the next eligible signal and inspect the actual order/fill.
 
 **Deliverable:** first verified demo order plus its management/monitoring record.
-Current status: STARTED. Core/fake tests, real Exness preflight and foreground
-fresh-signal request rehearsal are implemented. The latter checks actual live
-receipts with native margin/profit calculations and order_check, without sending
-orders. Native submission, persistent deal/loss reconciliation, one successful
-fresh-signal rehearsal and owner approval remain. No new bulk-history gate.
-[Current workflow, commands and evidence](p2_demo_shadow.md).
+Current status: STARTED. Core, real Exness preflight, foreground fresh-signal
+rehearsal and guarded native demo adapter are implemented. Native sends were
+exercised ONLY with fake broker responses. Persistent loss/deal reconciliation and
+read-only account inspection are added. Foreground activation/approval controller,
+one successful fresh-signal rehearsal and exact risk/loss approval remain.
+Owner chooses a $100 start and two .01-lot trades; original SL, TP1/TP2. Existing
+$50 combined-risk/$100 loss draft is unchanged and unapproved. No more bulk-history
+gate. [Current native workflow and evidence](p2_native_demo.md).
 The first verified demo order completes the milestone, not profitability or
 real-money approval.
 

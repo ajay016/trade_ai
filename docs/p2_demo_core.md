@@ -1,5 +1,11 @@
 # P2 demo execution core — 17 September 2026
 
+Latest 18 September update: native demo adapter and persistent broker
+reconciliation are implemented but disarmed; no submission CLI or actual sends.
+Owner keeps $100 and two .01-lot trades. New read-only account inspection/report
+fields, tests and remaining controller/approval work: [p2_native_demo.md](p2_native_demo.md).
+Older slice descriptions below are retained as historical implementation evidence.
+
 Stage 3 is started, not complete. This slice implements and tests the deterministic
 two-allocation engine against a fake broker and adds an actual read-only MT5
 preflight. Follow-up: the read-only live signal coordinator is now implemented;

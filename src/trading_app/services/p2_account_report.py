@@ -20,16 +20,18 @@ def saved(root, name):
     return value
 
 
-def render(proposal, shadow, now):
+def render(proposal, shadow, now, account=None):
     """Whitelist display fields: no credentials, raw messages, login IDs or deals."""
     def text(value):
         return escape(str(value if value is not None else 'Not available'))
 
+    account = account or {}
     draft = proposal.get('proposal', {})
     if not isinstance(draft, dict):
         raise ValueError('P2_REPORT_PROPOSAL_INVALID')
     settings = [
         ('Broker / instrument', 'Exness demo / ' + str(draft.get('broker_symbol', 'Not configured'))),
+        ('Owner-selected starting balance', '100 USD; broker balance checked separately'),
         ('Size per allocation', str(draft.get('lots_per_allocation', 'Not configured')) + ' lot; two equal allocations'),
         ('Positions per signal', 'TP1 allocation + TP2 allocation; maximum one active signal'),
         ('Stop policy', 'Keep the original provider SL on both allocations'),
@@ -82,18 +84,27 @@ Rebuild this page after a session to refresh it.</p><div class="cards">''' + car
 <p>Zero signals checked means this run has no signal decision evidence. Passing request checks does not mean a trade filled or won.</p>
 ''' + ('<table>' + reason_rows + '</table>' if reason_rows else '') + '''</section>
 <section><h2>Actual trading results</h2><table>
-<tr><th>Realized trading profit / loss</th><td>Not available — actual execution reporting is not connected</td></tr>
+<tr><th>Last account inspection</th><td>''' + text(account.get('status')) + ' · ' + text(account.get('checked_at')) + '''</td></tr>
+<tr><th>Inspection issue</th><td>''' + text(account.get('error') or 'None reported') + '''</td></tr>
+<tr><th>Observed balance (USD)</th><td>''' + text(account.get('balance_usd')) + '''</td></tr>
+<tr><th>Matches requested $100 starting balance</th><td>''' + text(account.get('balance_matches_requested_start')) + '''</td></tr>
+<tr><th>Tracked realized trading profit / loss (USD)</th><td>''' + text(account.get('tracked_profit_usd')) + '''</td></tr>
 <tr><th>Open-position profit / loss</th><td>Not available</td></tr>
-<tr><th>Broker commission and fees</th><td>Not measured</td></tr>
-<tr><th>Swap / financing</th><td>Not measured</td></tr>
+<tr><th>Tracked broker commission (signed USD)</th><td>''' + text(account.get('tracked_commission_usd')) + '''</td></tr>
+<tr><th>Tracked broker fees (signed USD)</th><td>''' + text(account.get('tracked_fee_usd')) + '''</td></tr>
+<tr><th>Tracked swap / financing (signed USD)</th><td>''' + text(account.get('tracked_swap_usd')) + '''</td></tr>
+<tr><th>Tracked net broker result, before service charge (USD)</th><td>''' + text(account.get('realized_net_usd')) + '''</td></tr>
 <tr><th>Platform service charge</th><td>Not configured or collected</td></tr>
 <tr><th>Net result after all charges</th><td>Not calculated</td></tr></table>
-<p>Unknown charges are not zero. Historical simulations are separate evidence and are not displayed as account earnings.</p></section>
+<p>Unknown charges are not zero. Not measured until broker execution evidence exists.
+Negative signed broker amounts are debits. Only this program's tracked deals are reported.
+Historical simulations are separate evidence and are not displayed as account earnings.</p></section>
 <section><h2>Draft demo limits — not approved</h2><table>''' + rows + '''</table>
 <p>The saved size is per allocation. With 0.01 lot each, TP1 + TP2 total 0.02 lots.
 Risk estimates do not guarantee a maximum realized loss. This page cannot approve or activate trading.</p></section>
-<section><h2>What comes next</h2><p>Verify one fresh signal, implement and test demo submission and fill reconciliation,
-then approve the exact account-specific limits before the first demo trade.</p>
+<section><h2>What comes next</h2><p>The native demo adapter is implemented but disarmed.
+Verify one fresh signal, finalize the loss limits and connect durable approval/activation
+before the first demo trade. No submission CLI is available yet.</p>
 <p>Later: each user gets a private account report, independent risk controls and execution records.
 One shared signal does not guarantee identical trades or returns across accounts.</p></section>
 <footer class="muted">Local report only · No external scripts, analytics or network requests</footer></main></html>'''
@@ -104,7 +115,8 @@ def build(root):
         raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
     target = local_path(root, 'data/p2/reports/account/index.html')
     with WriterLock(local_path(root, '.secrets/p2/account_report.lock')):
-        page = render(saved(root, 'demo/settings.proposed.json'), saved(root, 'reports/demo_shadow.json'), datetime.now(UTC))
+        page = render(saved(root, 'demo/settings.proposed.json'), saved(root, 'reports/demo_shadow.json'), datetime.now(UTC),
+                      saved(root, 'reports/demo_account.json'))
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix('.tmp')
         temporary.write_text(page, encoding='utf-8')

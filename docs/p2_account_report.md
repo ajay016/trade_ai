@@ -1,5 +1,11 @@
 # Local P2 owner report page
 
+Latest 18 September update: native demo adapter and persistent broker
+reconciliation are implemented but disarmed; no submission CLI or actual sends.
+Owner keeps $100 and two .01-lot trades. New read-only account inspection/report
+fields, tests and remaining controller/approval work: [p2_native_demo.md](p2_native_demo.md).
+Older slice descriptions below are retained as historical implementation evidence.
+
 The owner asked to see reports on a page now and preserve room for later
 multi-user execution/reporting. The current page is a private local HTML file:
 `data/p2/reports/account/index.html`. Open it in a browser; no web server is needed.

@@ -1,5 +1,21 @@
 # Current project handoff
 
+## Native demo adapter implemented, still disarmed - 18 September 2026
+
+Owner settled $100 starting balance and TWO separate 0.01-lot trades (.02 total),
+TP1/TP2, original provider SL retained. Dollar risk/loss limits remain unapproved;
+saved $50/$100 draft unchanged, so a $30 stop distance would still be rejected.
+NativeBroker now implements guarded demo send, durable per-account attempts,
+order/position/deal evidence and restart-persistent loss accounting. No submission
+CLI/activation issuer yet; only fake-native tests exercised sends. Actual read-only
+account inspection failed twice with MT5 connection failure (also outside sandbox).
+No orders or new strategy outcomes. Page rebuilt with inspection/cost fields.
+Full suite 475 passed; final scoped-inspection integration/regression: 21 native
+tests passed. [Details, commands, limitations](p2_native_demo.md).
+Next: foreground execution/approval controller, fresh eligible shadow signal,
+final loss-limit approval, first inspected demo order. No additional history gate.
+P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No .env changes.
+
 ## Owner report page and multi-account intent - 18 September 2026
 
 Built local `p2_account_report` page from saved shadow status and demo proposal.

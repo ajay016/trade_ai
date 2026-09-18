@@ -1,5 +1,16 @@
 # Project file map
 
+## Native demo adapter files - 18 September 2026
+
+p2/demo/native_broker.py: explicit disarmed demo adapter, permit/account/intent
+checks, at-most-once send attempts, stable position/deal evidence, persistent loss
+budget. engine.py: carries source expiry and prepares both native request plans.
+services/p2_demo_account.py: bounded read-only inspection and scoped reconciliation.
+p2_account_report.py: observed balance and tracked signed cost fields.
+tests/test_p2_native_broker.py: 21 fake-native lifecycle/failure/inspection tests;
+recorder AST guard permits order_send only inside the explicit demo adapter.
+[p2_native_demo.md](p2_native_demo.md): current commands, evidence and remaining work.
+
 ## Local owner report page - 18 September 2026
 
 services/p2_account_report.py: saved() bounds JSON input; render() whitelists and

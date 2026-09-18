@@ -1,0 +1,290 @@
+"""Account-bound DEMO broker adapter. Disarmed unless given an explicit permit.
+
+Only this module may call the native submission API. No CLI issues a permit yet.
+Uncertain sends are never retried; reconciliation reads broker evidence only.
+"""
+from dataclasses import dataclass
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
+import hashlib
+import hmac
+import json
+import uuid
+
+from trading_app.p2.demo.engine import confirmed
+from trading_app.p2.demo.native_checks import NativeChecks
+from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
+from trading_app.p2.storage.journal import WriterLock, atomic_json, utcnow
+
+
+def signed(value):
+    try:
+        if isinstance(value, bool):
+            raise ValueError()
+        result = Decimal(str(value))
+        if not result.is_finite():
+            raise ValueError()
+        return result
+    except (InvalidOperation, ValueError):
+        raise ValueError('P2_DEMO_INVALID_BROKER_NUMBER') from None
+
+
+@dataclass(frozen=True)
+class DemoPermit:
+    account_key: str
+    settings_digest: str
+    expires_at: str
+    fresh_shadow_verified: bool
+    # These are mandatory caller assertions; durable owner consent UI is pending.
+    owner_approved: bool
+
+
+class NativeBroker(NativeChecks):
+    def __init__(self, source, settings, ledger_path, engine_path, identity_secret, *, clock=utcnow, permit=None):
+        super().__init__(source)
+        if len(identity_secret) < 32:
+            raise ValueError('P2_DEMO_IDENTITY_SECRET_INVALID')
+        self.settings, self.path, self.engine_path = settings, ledger_path, engine_path
+        self.secret, self.clock, self.permit = identity_secret, clock, permit
+        self.pairs = {}
+        source.check_identity()
+        account = source.module.account_info()
+        token = hmac.new(identity_secret, str([account.login, account.server]).encode(), hashlib.sha256).hexdigest()
+        self.binding = token
+        with WriterLock(self.path.with_suffix('.lock')):
+            if not self.path.exists():
+                # A new ledger epoch changes the engine binding. Deleting a ledger
+                # cannot reset loss limits behind an existing engine's back.
+                state = {'version': 1, 'binding': token, 'epoch': uuid.uuid4().hex,
+                         'settings_digest': settings.digest, 'scope': 'owner_demo',
+                         'started_at': clock().isoformat(), 'baseline_equity': str(number(account.equity, positive=True)),
+                         'starting_balance': str(number(account.balance, positive=True)), 'attempts': {}}
+                atomic_json(self.path, state)
+            self.read()
+
+    def read(self):
+        state = json.loads(self.path.read_text())
+        if state['version'] != 1 or state['binding'] != self.binding or state['settings_digest'] != self.settings.digest:
+            raise ValueError('P2_DEMO_LEDGER_BINDING_CHANGED')
+        return state
+
+    def account_key(self):
+        state = self.read()
+        return fingerprint([state['binding'], state['epoch']])
+
+    def authorized(self):
+        p = self.permit
+        if (p is None or p.owner_approved is not True or p.fresh_shadow_verified is not True or
+                p.account_key != self.account_key() or p.settings_digest != self.settings.digest or
+                self.clock() >= timestamp(p.expires_at)):
+            raise ValueError('P2_DEMO_NATIVE_NOT_ARMED')
+        if number(self.read()['starting_balance']) != Decimal('100'):
+            raise ValueError('P2_DEMO_EXPECTED_100_START_BALANCE')
+        self.source.check_identity()
+        if self.engine_path.with_suffix('.stop').exists():
+            raise ValueError('P2_DEMO_HALTED')
+
+    def snapshot(self):
+        facts = super().snapshot()
+        state = self.read()
+        positions = self.source.module.positions_get()
+        if positions is None:
+            raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
+        known = {a.get('position_id'): a for a in state['attempts'].values() if a.get('position_id')}
+        facts['positions'] = [{'signal_key': known[p.identifier]['request']['signal_key']
+                               if p.identifier in known else 'EXISTING_EXPOSURE'} for p in positions]
+        # Persisted anchor survives restart. Also count losses on known deals;
+        # profits/deposits cannot erase that gross loss budget. Cash movements
+        # that do not reconcile to our known trading ledger block later entries.
+        account = self.source.module.account_info()
+        equity = number(account.equity, positive=True)
+        closed_net = Decimal(0); spent = Decimal(0)
+        for attempt in state['attempts'].values():
+            evidence = self.evidence(attempt['request'])
+            if evidence['status'] == 'UNKNOWN':
+                raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+            net = signed(evidence['net_realized_usd'])
+            closed_net += net
+            spent += max(Decimal(0), -net)
+        floating_loss = sum(max(Decimal(0), -(signed(p.profit) + signed(p.swap))) for p in positions)
+        if abs(signed(account.balance) - signed(state['starting_balance']) - closed_net) > Decimal('0.02'):
+            raise ValueError('P2_DEMO_UNRECONCILED_BALANCE_CHANGE')
+        facts.update(account_key=self.account_key(), balance_usd=str(account.balance), equity_usd=str(equity),
+                     loss_used_usd=str(max(spent + floating_loss, number(state['baseline_equity']) - equity, Decimal(0))),
+                     loss_basis='PERSISTENT_ANCHOR_AND_KNOWN_DEAL_LOSSES', realized_net_usd=str(closed_net))
+        return facts
+
+    def prepare_pair(self, requests):
+        if len(requests) != 2 or [r['allocation'] for r in requests] != [1, 2]:
+            raise ValueError('P2_DEMO_PAIR_INVALID')
+        self.pairs[requests[0]['signal_key']] = requests
+
+    def check(self, request):
+        """Recheck every native precondition; approval is enforced only at send."""
+        snapshot = self.snapshot()
+        s, m = self.settings, self.source.module
+        if not all(snapshot[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
+            raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
+        if snapshot['server'] != s.expected_server or snapshot['symbol'] != s.broker_symbol or snapshot['currency'] != 'USD':
+            raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
+        if snapshot['pending_orders'] or any(p['signal_key'] != request['signal_key'] for p in snapshot['positions']):
+            raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
+        if not 0 <= (self.clock() - timestamp(snapshot['quote_at'])).total_seconds() <= float(s.max_quote_age_seconds):
+            raise ValueError('P2_DEMO_STALE_QUOTE')
+        if self.clock() > timestamp(request['valid_until']):
+            raise ValueError('P2_DEMO_STALE_SIGNAL')
+        side = m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL
+        direction = 1 if request['side'] == 'BUY' else -1
+        bid, ask = number(snapshot['bid'], positive=True), number(snapshot['ask'], positive=True)
+        price = ask if direction == 1 else bid
+        exit_price = bid if direction == 1 else ask
+        if ask < bid or ask - bid > number(s.max_spread):
+            raise ValueError('P2_DEMO_SPREAD_LIMIT')
+        if abs(price - number(request['price'])) > number(s.slippage_buffer):
+            raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
+        lot = number(request['volume'], positive=True)
+        if (request['symbol'] != s.broker_symbol or lot != number(s.lots_per_allocation) or
+                not number(snapshot['volume_min']) <= lot <= number(snapshot['volume_max']) or lot % number(snapshot['volume_step'])):
+            raise ValueError('P2_DEMO_VOLUME_INVALID')
+        raw = m.symbol_info(s.broker_symbol)
+        if not getattr(raw, 'filling_mode', 0) & 1:
+            raise ValueError('P2_DEMO_FOK_NOT_SUPPORTED')
+        tick = number(snapshot['tick_size'], positive=True)
+        sl, tp = number(request['sl'], positive=True), number(request['tp'], positive=True)
+        if (sl % tick or tp % tick or direction * (exit_price-sl) <= 0 or
+                direction * (exit_price-sl) < number(snapshot['stops_distance']) or
+                direction * (tp-exit_price) < number(snapshot['stops_distance']) or
+                direction * (tp-price) <= number(s.slippage_buffer)):
+            raise ValueError('P2_DEMO_PROTECTION_INVALID')
+        pair = self.pairs.get(request['signal_key'])
+        if pair is None:
+            raise ValueError('P2_DEMO_PAIR_NOT_PREPARED')
+        risk = number(s.cost_buffer_usd); margin = Decimal(0)
+        state = self.read()
+        for plan in pair:
+            previous = state['attempts'].get(plan['client_key'])
+            if previous:
+                evidence = self.evidence(plan)
+                if not confirmed(plan, evidence):
+                    raise ValueError('P2_DEMO_FIRST_LEG_NOT_PROTECTED')
+                start = float(evidence['price'])
+            else:
+                start = float(price + direction * number(s.slippage_buffer))
+                needed = m.order_calc_margin(side, s.broker_symbol, float(lot), start)
+                if needed is None:
+                    raise ValueError('P2_DEMO_BROKER_CALCULATION_UNAVAILABLE')
+                margin += number(needed)
+            loss = m.order_calc_profit(side, s.broker_symbol, float(lot), start, float(plan['sl']))
+            if loss is None or signed(loss) >= 0:
+                raise ValueError('P2_DEMO_BROKER_CALCULATION_UNAVAILABLE')
+            risk -= signed(loss)
+        if risk > number(s.max_combined_risk_usd) or risk + number(snapshot['loss_used_usd']) > number(s.loss_limit_usd):
+            raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
+        if margin + risk > number(snapshot['margin_free']):
+            raise ValueError('P2_DEMO_COMBINED_MARGIN_LIMIT')
+        return getattr(m.order_check(self.native_request(request, snapshot)), 'retcode', None) == 0
+
+    def native_request(self, request, snapshot):
+        m = self.source.module
+        return {'action': m.TRADE_ACTION_DEAL, 'symbol': self.settings.broker_symbol,
+                'volume': float(request['volume']), 'price': float(request['price']),
+                'type': m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL,
+                'sl': float(request['sl']), 'tp': float(request['tp']),
+                'deviation': int(number(self.settings.slippage_buffer) / number(snapshot['point'], positive=True)),
+                'type_filling': m.ORDER_FILLING_FOK, 'type_time': m.ORDER_TIME_GTC,
+                'magic': 26091801, 'comment': 'p2:' + request['client_key'][:24]}
+
+    def submit(self, request):
+        with WriterLock(self.path.with_suffix('.lock')):
+            self.authorized()
+            state = self.read()
+            if request['client_key'] in state['attempts']:
+                raise ValueError('P2_DEMO_ALREADY_ATTEMPTED')
+            engine = json.loads(self.engine_path.read_text())
+            record = engine['signals'].get(request['signal_key'], {})
+            if (engine['account_key'] != self.account_key() or engine['settings_digest'] != self.settings.digest or
+                    engine['halted'] or record.get('state') != 'SUBMITTING' or
+                    not any(leg['status'] == 'SUBMITTING' and leg['request'] == request for leg in record.get('legs', []))):
+                raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
+            if self.check(request) is not True:
+                raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
+            native = self.native_request(request, self.snapshot())
+            self.authorized()
+            if self.clock() > timestamp(request['valid_until']):
+                raise ValueError('P2_DEMO_STALE_SIGNAL')
+            attempt = {'request': request, 'attempted_at': self.clock().isoformat(), 'status': 'UNCERTAIN',
+                       'order_ticket': None, 'position_id': None}
+            state['attempts'][request['client_key']] = attempt
+            # The second journal protects even direct adapter calls and a crash
+            # after the native side effect but before its response is persisted.
+            atomic_json(self.path, state)
+            result = self.source.module.order_send(native)
+            attempt['retcode'] = getattr(result, 'retcode', None)
+            attempt['order_ticket'] = getattr(result, 'order', 0) or None
+            atomic_json(self.path, state)
+            # A successful retcode alone is insufficient: check actual broker
+            # deals, position size and server-side SL/TP before leg two.
+            evidence = self.evidence(request)
+            attempt['position_id'] = evidence.get('position_id')
+            attempt['evidence'] = evidence
+            attempt['status'] = evidence['status']
+            atomic_json(self.path, state)
+            return evidence
+
+    def evidence(self, request):
+        self.source.check_identity()
+        state = self.read(); attempt = state['attempts'].get(request['client_key'])
+        unknown = {'status': 'UNKNOWN', 'client_key': request['client_key']}
+        if not attempt or attempt['request'] != request or not attempt.get('order_ticket'):
+            return unknown
+        m = self.source.module
+        entries = m.history_deals_get(ticket=attempt['order_ticket'])
+        if entries is None or len(entries) != 1:
+            return unknown
+        entry = entries[0]
+        expected_side = m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL
+        if (entry.order != attempt['order_ticket'] or entry.entry != 0 or entry.type != expected_side or
+                entry.symbol != request['symbol'] or entry.magic != 26091801 or
+                number(entry.volume) != number(request['volume']) or entry.position_id <= 0):
+            return unknown
+        attempt['position_id'] = entry.position_id
+        # No write here: callers may hold the ledger lock. The mapping is persisted
+        # with an explicit read-only reconcile, or immediately after a send.
+        deals = m.history_deals_get(position=entry.position_id)
+        positions = m.positions_get()
+        if deals is None or positions is None or len(deals) > 100 or len({d.ticket for d in deals}) != len(deals):
+            return unknown
+        if any(d.position_id != entry.position_id or d.symbol != request['symbol'] or d.entry not in (0, 1) for d in deals):
+            return unknown
+        opening = [d for d in deals if d.entry == 0]; closing = [d for d in deals if d.entry == 1]
+        if len(opening) != 1 or opening[0].ticket != entry.ticket or any(d.type != 1-expected_side for d in closing):
+            return unknown
+        exit_volume = sum(number(d.volume) for d in closing)
+        costs = {k: str(sum(signed(getattr(d, k, None)) for d in deals)) for k in ('profit', 'commission', 'swap', 'fee')}
+        net = str(sum(signed(value) for value in costs.values()))
+        present = [p for p in positions if p.identifier == entry.position_id]
+        self.source.check_identity()
+        base = {'client_key': request['client_key'], 'position_id': entry.position_id,
+                'net_realized_usd': net, 'broker_amounts_signed': costs,
+                'deal_tickets': sorted(d.ticket for d in deals)}
+        if not present and exit_volume == number(request['volume']):
+            return base | {'status': 'CLOSED', 'history_verified': True}
+        if len(present) != 1 or exit_volume != 0:
+            return unknown
+        p = present[0]
+        def canonical(name, value):
+            return request[name] if number(value) == number(request[name]) else str(number(value))
+        return base | {'status': 'FILLED', 'side': 'BUY' if p.type == m.ORDER_TYPE_BUY else 'SELL',
+                       'symbol': p.symbol, 'volume': canonical('volume', p.volume), 'price': str(number(p.price_open)),
+                       'sl': canonical('sl', p.sl), 'tp': canonical('tp', p.tp)}
+
+    def reconcile(self):
+        with WriterLock(self.path.with_suffix('.lock')):
+            state = self.read()
+            for attempt in state['attempts'].values():
+                evidence = self.evidence(attempt['request'])
+                attempt['evidence'] = evidence
+                attempt['position_id'] = evidence.get('position_id')
+                attempt['status'] = evidence['status']
+            atomic_json(self.path, state)
+            return state
