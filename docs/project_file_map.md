@@ -1,5 +1,17 @@
 # Project file map
 
+## Opposite-signal review artifacts — 18 September 2026
+
+- `docs/p2_opposite_signal_review.md`: evidence, conditional four-case comparison,
+  unchanged execution policy and commands.
+- Ignored `data/p2/reports/opposite_signals/`: HTML/JSON and source binding from
+  the bounded saved-data analysis; no new service/collection command added.
+- `src/trading_app/p2/storage/live_report_cache.py`: invalidates that report on
+  source changes/privacy deletion.
+- `tests/test_p2_opposite_report_privacy.py`: two passing invalidation tests.
+
+No order-closing/reversal functions or changed execution settings in this task.
+
 ## Continuous demo files — 18 September 2026
 
 - `src/trading_app/p2/demo/run_control.py`: cooperative async supervisor and

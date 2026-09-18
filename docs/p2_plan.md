@@ -1,5 +1,24 @@
 # P2: Telegram signal collection and evaluation
 
+## Opposite-signal review — 18 September 2026
+
+Owner asked whether to close/reverse an open pair on a new opposite signal,
+implementing only if better. Targeted saved-data analysis: 127/139 retained;
+16 adjacent opposite pairs within5h; seven old signals never entered, five
+already closed, four still open under $2/60s/original-SL scenario. One replacement
+failed entry distance. Three eligible comparisons: switch improved one/worsened
+two; hold gross -13.3200 versus switch -7.4930, delta +5.8270 normalized units.
+Conditional pair results only, not account dollars or full sequential portfolio;
+closure/reentry assumed, unknown commission and account risk/margin not applied.
+No basis to declare unconditional reversal better. CURRENT EXECUTION UNCHANGED:
+one active pair, original SL/TP; no new close/reverse native call, settings/.env or
+approval change. Created local opposite_signals report; privacy/source invalidation
+added with two focused passing tests (0.030s). No full regression repeated.
+Status inspected STOPPED/READY_TO_START; no session start/stop/order/ML/download.
+Next remains first eligible actual demo pair; reversal review adds no demo gate.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+[Full review and commands](p2_opposite_signal_review.md).
+
 ## Continuous demo operation implemented — 18 September 2026
 
 Normal `p2_demo_run run` now has NO scheduled expiry; optional --seconds retains

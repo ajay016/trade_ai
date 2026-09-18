@@ -1,5 +1,19 @@
 # Project command reference
 
+## Opposite-signal review — 18 September 2026
+
+Saved analysis already run; open without recalculating:
+
+```powershell
+Start-Process .\data\p2\reports\opposite_signals\index.html
+# Already passed: two report-privacy tests, no trading calls.
+python -m unittest discover -s tests -p "test_p2_opposite_report_privacy.py" -q
+```
+
+[Results and limits](p2_opposite_signal_review.md). No reversal enabled, no .env
+changes. Existing continuous demo start/status/stop commands remain unchanged.
+The report is invalidated when retained source data changes.
+
 ## Continuous demo commands — 18 September 2026
 
 [Current operator guide](p2_demo_operator_guide.md) supersedes older one-hour and
