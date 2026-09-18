@@ -1,5 +1,26 @@
 # P2 continuation handoff
 
+## Startup failure investigated; continuous session restored — 18 September 2026
+
+Owner's 13:59 UTC attempt failed with generic P2_DEMO_SHADOW_FAILED. Recorder
+had connected/recovered two pages before a redacted local exception; original
+exception details were not saved, so root cause remains unproven. Native ledger
+had zero attempts, no engine signal state. Read-only resume confirmed flat $100
+demo, zero positions/pending orders/loss, and cleared the fault halt.
+Added safe error_type and repository-relative code_locations to worker failures;
+never exception text/locals/credentials. Twenty controller tests passed in2.987s,
+including diagnostic redaction assertions. Real 15s bounded check succeeded;
+then continuous foreground check succeeded and stopped gracefully with zero orders.
+Started ONE hidden background continuous process at14:17:03 UTC (20:17 Dhaka),
+no scheduled expiry. Initial verified status CONNECTED_IDLE, fresh heartbeat,
+quote OK, no error, waiting for fresh rehearsal, zero attempts/positions, $100.
+Do not launch a duplicate. Use status/stop from a terminal; Ctrl+C in an unrelated
+terminal does not stop the background worker. Ignored logs: data/p2/logs/.
+Not a Windows service/autostart or unattended chat monitor. Fault may recur;
+new diagnostics should expose its code location. No root-cause fix claimed,
+no changed approval/settings/.env/P1 plan. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Opposite-signal review — 18 September 2026
 
 Owner asked whether to close/reverse an open pair on a new opposite signal,

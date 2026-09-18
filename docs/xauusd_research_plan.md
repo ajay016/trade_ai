@@ -1,5 +1,15 @@
 # XAUUSD research plan
 
+## P2 operating status — 18 September 2026
+
+Generic startup exception investigated; root cause not established because original
+exception details were redacted. Safe type/code-location diagnostics added, twenty
+controller tests passed. Actual flat-demo recovery, short run and graceful stop
+verified. One continuous background session started14:17:03 UTC, awaiting fresh
+rehearsal with no orders at initial inspection. This is operational evidence only;
+no historical outcome/model/ML/P1 result changed. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Opposite-signal review — 18 September 2026
 
 Owner asked whether to close/reverse an open pair on a new opposite signal,

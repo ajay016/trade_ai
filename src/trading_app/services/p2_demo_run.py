@@ -9,6 +9,7 @@ import multiprocessing
 from pathlib import Path
 import secrets
 import signal
+import traceback
 import time
 
 from trading_app.config import HistoryOffsetMode, load_settings
@@ -97,6 +98,16 @@ def revise_delivery(root, old_digest, seconds):
             'publication_age_seconds':seconds,'processing_age_seconds':10,'orders_enabled':False}
 
 
+def failure_diagnostics(error):
+    """Expose code locations only; exception text/locals can contain credentials."""
+    locations = []
+    for frame in traceback.extract_tb(error.__traceback__):
+        parts = Path(frame.filename).parts
+        if 'trading_app' in parts:
+            locations.append('/'.join(parts[parts.index('trading_app'):]) + ':' + str(frame.lineno))
+    return {'error_type': type(error).__name__, 'code_locations': locations[-4:]}
+
+
 def session(root, settings, telegram_settings, proposed, seconds, recovery=False):
     # Parent owns Ctrl+C: request cooperative shutdown before forced termination.
     # Ignore console SIGINT only in the spawned worker, never in the owner shell.
@@ -142,6 +153,7 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         atomic_json(p['recovery'] if recovery else p['report'], {'status': 'P2_DEMO_RESTART_BLOCKED' if recovery else 'P2_DEMO_CONTROLLER_BLOCKED', 'state': 'FAILED',
             'heartbeat_at': utcnow().isoformat(), 'last_error': safe_code(error), 'orders_enabled': False,
             'submission_attempts_total': None, 'owner_approved': True,
+            **failure_diagnostics(error),
             'interpretation': 'CHECK_PERSISTENT_LEDGER_NEVER_ASSUME_NO_FILL_AFTER_FAILURE'})
     finally:
         if controller:

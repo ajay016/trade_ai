@@ -1,5 +1,13 @@
 # Project file map
 
+## Startup exception diagnostics — 18 September 2026
+
+`services/p2_demo_run.py` (under src/trading_app): failure_diagnostics() records
+exception class and repository-relative stack locations, excluding exception text
+and locals. `tests/test_p2_demo_controller.py` checks locations/type are available
+without leaking private error text or temporary paths. Twenty controller tests
+passed. Operator guide explains generic P2_DEMO_SHADOW_FAILED and checked recovery.
+
 ## Opposite-signal review artifacts — 18 September 2026
 
 - `docs/p2_opposite_signal_review.md`: evidence, conditional four-case comparison,

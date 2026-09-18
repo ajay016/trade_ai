@@ -80,6 +80,12 @@ the durable halt remains. Do not delete files to clear it.
 
 ## Checked recovery after a halt
 
+If status reports `P2_DEMO_SHADOW_FAILED`, that is a redacted generic exception,
+not proof that a provider signal or strategy failed. The controller now includes
+`error_type` and repository-relative `code_locations` for diagnosis, without
+printing exception text, credentials or local variables. Have the saved error and
+order ledger checked before restarting. Do not clear a halt by deleting files.
+
 Only after the old process has ended:
 
 ```powershell

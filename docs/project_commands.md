@@ -1,5 +1,20 @@
 # Project command reference
 
+## Running background demo after startup investigation — 18 September 2026
+
+Assistant ALREADY started one continuous background session at14:17:03 UTC.
+Do not repeat run while its heartbeat is fresh. Use:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_demo_run stop
+```
+
+Stop is for when the owner wants it stopped. Ctrl+C in another terminal has no
+effect on this background process. Normal foreground run remains in the operator
+guide. Read-only recovery and short diagnostic run already passed; do not repeat
+unless a later failure requires it. Twenty controller tests passed. No .env edit.
+
 ## Opposite-signal review — 18 September 2026
 
 Saved analysis already run; open without recalculating:
