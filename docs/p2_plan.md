@@ -69,10 +69,12 @@ offline before enabling demo. After checks pass and the owner approves the exact
 settings, activate for the next eligible signal and inspect the actual order/fill.
 
 **Deliverable:** first verified demo order plus its management/monitoring record.
-Current status: STARTED. Demo core/fake fault tests and read-only preflight are
-implemented; 432 P2 tests pass. Two real preflights failed MT5 connection. Native
-order submission, live coordinator and fresh-shadow verification remain pending.
-Unapproved settings draft saved; no orders enabled. [Guide](p2_demo_core.md).
+Current status: STARTED. Core/fake tests, real Exness preflight and foreground
+fresh-signal request rehearsal are implemented. The latter checks actual live
+receipts with native margin/profit calculations and order_check, without sending
+orders. Native submission, persistent deal/loss reconciliation, one successful
+fresh-signal rehearsal and owner approval remain. No new bulk-history gate.
+[Current workflow, commands and evidence](p2_demo_shadow.md).
 The first verified demo order completes the milestone, not profitability or
 real-money approval.
 

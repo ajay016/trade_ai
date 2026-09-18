@@ -1,5 +1,13 @@
 # Project command reference
 
+## Fresh-signal demo shadow commands - 18 September 2026
+
+New `python -m trading_app.services.p2_demo_shadow run --seconds 60` and `status`.
+Use the explicit terminal path shown in [p2_demo_shadow.md](p2_demo_shadow.md).
+Optional one-hour session runs instead of other Telegram/quote writers. No .env
+changes or orders; proposal/preflight need not be repeated. See that guide for
+commands already run, inspected real results, failures and test limits.
+
 ## Demo-core proposal and read-only preflight — 17 September 2026
 
 New p2_demo proposal/preflight commands; neither sends orders. Proposal ALREADY

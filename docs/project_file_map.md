@@ -1,5 +1,15 @@
 # Project file map
 
+## Native request checks and live coordinator - 18 September 2026
+
+p2/demo/native_checks.py: native read-only account/quote/exposure snapshot and
+combined margin/SL-risk calculations plus two order_check calls. demo/coordinator.py:
+ShadowRecorder links new live receipts to candidate/plans and saves decisions.
+storage/journal.py save_demo_check: first decision retained/scrubbed with its source.
+services/p2_demo_shadow.py: bounded foreground run/status, writer locks and watchdog.
+tests/test_p2_demo_shadow.py: native/arrival/privacy fault fixtures. Guide:
+[p2_demo_shadow.md](p2_demo_shadow.md). Actual submission remains unimplemented.
+
 ## P2 demo-core files — 17 September 2026
 
 p2/demo/engine.py: freshness, deterministic risk, durable intent, duplicate and

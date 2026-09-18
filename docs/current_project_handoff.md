@@ -1,5 +1,24 @@
 # Current project handoff
 
+## Fresh-signal demo rehearsal implemented - 18 September 2026
+
+New p2_demo_shadow foreground workflow links persisted live Telegram revisions to
+the existing candidate/risk gates and native Exness two-allocation request checks.
+Combined broker margin and modeled SL loss are checked; no native submission.
+Decisions remain inside source journal rows for deletion/retention. Backfills,
+edits, duplicates, stale signals/quotes and existing exposure cannot pass.
+The short real check and test evidence are in [p2_demo_shadow.md](p2_demo_shadow.md).
+Next: one fresh eligible signal through this workflow, native demo submission and
+persistent broker reconciliation/loss accounting, exact-settings approval, then
+first inspected demo order. No additional bulk-history gate, P1 run or ML.
+P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Actual verification: full P2 suite 449 passed; final status fix/regression 33
+focused tests passed (18 new total). After MT5 restart, 60s and final 15s connected
+runs completed without reconnects. Saved report/journal inspected: 6,875 retained
+revisions, zero fresh initial signals/checks/orders. Fresh-signal gate still open.
+No foreground collector remains running. Commands need no .env edits.
+
 ## Exness real preflight passed - 18 September 2026 local time
 
 Saved report inspected: September 17 22:08:47 UTC, P2_DEMO_PREFLIGHT_READY,

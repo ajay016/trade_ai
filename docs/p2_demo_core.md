@@ -2,8 +2,8 @@
 
 Stage 3 is started, not complete. This slice implements and tests the deterministic
 two-allocation engine against a fake broker and adds an actual read-only MT5
-preflight. Native submission and the live Telegram-to-engine coordinator are NOT
-implemented. No order-send API is imported or called by this slice. The existing
+preflight. Follow-up: the read-only live signal coordinator is now implemented;
+see [p2_demo_shadow.md](p2_demo_shadow.md). Native submission remains unimplemented. No order-send API is imported or called by this slice. The existing
 AST prohibition on order submission across P2 remains passing.
 
 ## What works

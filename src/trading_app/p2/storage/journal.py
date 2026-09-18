@@ -249,6 +249,15 @@ class Journal:
             self._append({"version": 1, "rows": rows})
         return len(rows)
 
+    def save_demo_check(self, revision, result):
+        """Keep derived request/quote evidence with its deletable source revision."""
+        row = self.rows.get(revision)
+        if row is None or result.get('execution_eligible') is not False or result.get('orders_sent') != 0:
+            raise ValueError('P2_DEMO_SHADOW_SOURCE_MISMATCH')
+        # Never replace an earlier arrival-time decision with a later quote.
+        if 'demo_shadow' not in row:
+            self._append({'version': 1, 'rows': [{**row, 'demo_shadow': result}]})
+
     def source_fingerprint(self):
         return hashlib.sha256(encode({"rows": self.rows, "suppressed": sorted(self.suppressed),
                                       "bindings": self.bindings, "blocked": sorted(self.blocked)})).hexdigest()
