@@ -323,6 +323,16 @@ class RecorderTests(IsolatedAsyncioTestCase):
         self.assertEqual(source.connect_calls, 2)
         self.assertEqual(read_status(recorder.status_path)["state"], "STOPPED")
 
+    async def test_continuous_retries_more_than_five_and_clears_error(self):
+        source = FakeRecorderSource(failures=[RetryableSourceError()] * 8 + [None])
+        recorder = self.recorder(source)
+        await recorder.run(history_pages=0, history_only=True, max_reconnects=None)
+        self.assertEqual(source.connect_calls, 9)
+        self.assertEqual(recorder.reconnects, 8)
+        self.assertIsNone(recorder.last_error)
+        self.assertEqual(read_status(recorder.status_path)["state"], "STOPPED")
+        self.assertTrue(list((recorder.status_path.parent / 'logs').glob('errors-*.jsonl')))
+
     async def test_disconnect_and_retry_exhaustion_produce_failure(self):
         source = FakeRecorderSource(failures=[RetryableSourceError()] * 3)
         recorder = self.recorder(source)

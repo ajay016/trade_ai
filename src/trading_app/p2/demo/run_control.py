@@ -8,7 +8,8 @@ from trading_app.p2.storage.journal import atomic_json
 
 
 async def supervise(controller, seconds):
-    task = asyncio.create_task(controller.run(history_pages=0, live_seconds=seconds))
+    task = asyncio.create_task(controller.run(history_pages=0, live_seconds=seconds,
+                                               max_reconnects=None if seconds is None else 5))
     try:
         while not task.done():
             if controller.stopping() or controller.execution_error:

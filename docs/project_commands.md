@@ -1,5 +1,28 @@
 # Project command reference
 
+## Recovery/logging update — 18 September 2026
+
+Already run by assistant: full P2 tests (546 passed), targeted saved-message
+parse, read-only resume, and ONE continuous background start at17:06:31 UTC.
+Do not start a second instance or repeat resume while it is running. No .env edit.
+
+```powershell
+# Safe status check; does not submit orders.
+python -m trading_app.services.p2_demo_run status
+# Inspect content-free incident history, if any incidents have occurred.
+Get-ChildItem .\data\p2\logs\errors-*.jsonl | ForEach-Object { Get-Content -LiteralPath $_.FullName }
+# Only when you want to stop the background controller:
+python -m trading_app.services.p2_demo_run stop
+# Offline regression (already run):
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+CONNECTED_IDLE/RECORDING with fresh heartbeat indicates connected collection.
+DISCONNECTED/RATE_LIMITED with retry_in_seconds indicates recovery, not ready
+for entry. FAILED/STALE_PROCESS needs investigation. Empty error-file listing
+means no incident logged by the new code, not proof the old session had none.
+Normal foreground start after stopping/reconciliation remains in the operator guide.
+
 ## Windows status-write recovery — 18 September 2026
 
 Assistant ALREADY ran checked resume and restarted ONE continuous background

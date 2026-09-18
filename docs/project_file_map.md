@@ -1,5 +1,19 @@
 # Project file map
 
+## Parser suffix and durable diagnostics — 18 September 2026
+
+- p2/signals/parser.py: reviewed DOUBLE LOTSIZE suffix metadata; fixed owner lots unchanged.
+- p2/storage/diagnostics.py: content-free independent append-only per-process error logs,
+  runtime file/operation and causal OS details, rotation and stderr fallback.
+- p2/storage/journal.py: atomic_json annotates/logs file errors; status_json tolerates
+  exhausted PermissionError only for display snapshots, never financial commits.
+- p2/recorder.py: operation/error history, optional unlimited reconnects with bounded
+  backoff and reset on recovery. p2/demo/run_control.py selects that policy for continuous.
+- p2/demo/controller.py: status-only writes, reconnect visibility and fault logging.
+- services/p2_demo_run.py: session/command/report errors use persistent diagnostics.
+- tests/test_p2_diagnostics.py plus parser/recorder/controller regression: seven new
+  cases; full546 pass. Source modules are under src/trading_app/.
+
 ## Windows atomic replacement fix — 18 September 2026
 
 `src/trading_app/p2/storage/journal.py`: replace_with_retry() preserves atomic

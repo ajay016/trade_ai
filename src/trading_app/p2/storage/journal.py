@@ -42,13 +42,35 @@ def replace_with_retry(temporary: Path, path: Path):
 
 
 def atomic_json(path: Path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("wb") as stream:
-        stream.write(encode(value))
-        stream.flush()
-        os.fsync(stream.fileno())
-    replace_with_retry(temporary, path)
+    operation = 'create_directory'
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        operation = 'write_flush_fsync_temporary'
+        with temporary.open("wb") as stream:
+            stream.write(encode(value))
+            stream.flush()
+            os.fsync(stream.fileno())
+        operation = 'atomic_replace'
+        replace_with_retry(temporary, path)
+    except OSError as error:
+        error.p2_path, error.p2_operation = path, operation
+        from trading_app.p2.storage.diagnostics import record_error, log_directory
+        record_error(log_directory(path), operation, error)
+        raise
+
+
+def status_json(path: Path, value):
+    """A locked display snapshot must not terminate otherwise healthy recording.
+
+    Financial ledgers still use atomic_json and propagate every failure. A
+    persistently stale controller report still trips the parent's watchdog.
+    """
+    try:
+        atomic_json(path, value)
+        return True
+    except PermissionError:
+        return False
 
 
 class WriterLock:

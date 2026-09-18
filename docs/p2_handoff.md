@@ -1,5 +1,41 @@
 # P2 continuation handoff
 
+## Signal suffix, error history and continuous recovery fixed — 18 September 2026
+
+The 16:33:45 UTC historical signal's extra line was DOUBLE LOTSIZE. Parser 1.3.0
+now accepts exactly this reviewed suffix after the known footer and records
+provider_size_instruction=DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED. Owner-approved
+0.01+0.01 lots remain authoritative; unknown/duplicate extra directives reject.
+Read-only inspection confirmed PARSED/NEW_SIGNAL; one corrected source-attached
+parse saved under process lock. It remains HISTORICAL_BACKFILL and cannot trade.
+
+A second real shutdown at16:56:59 UTC was P2_RECONNECT_LIMIT_REACHED (six failures),
+not another proven file lock. The underlying network cause was not retained.
+Continuous demo now retries recoverable source errors indefinitely with bounded
+backoff (Telegram flood waits honored); successful recovery resets consecutive
+attempts/error. Bounded runs retain retry limits. Authentication/access/privacy,
+ledger and uncertain execution faults still stop; no blind order retry added.
+
+New content-free error history: data/p2/logs/errors-<PID>.jsonl (per-process,
+2MB rotation to .previous.jsonl). Records UTC, operation, source error code,
+exception/cause types, code locations, OS/Windows codes and runtime target file
+for atomic writes. No exception text, locals, credentials or message bodies.
+Append+fsync is independent of status replacement; stderr fallback if log fails.
+Status-only PermissionError after bounded retries skips that snapshot; financial
+commits still fail. Persistent stale controller status still triggers45s watchdog.
+
+Validation:546 P2 tests passed in36.812s, including approved lots despite sizing
+suffix, >5 reconnects, error-file persistence/redaction, status vs ledger failures,
+real Windows file lock and existing regression. First test run had one Windows
+OSError-subclass expectation failure; corrected test, final full run passed.
+Real read-only resume17:06:11 UTC confirmed flat account/zero attempts and loss.
+ONE background continuous controller restarted17:06:31 UTC; connected fresh
+heartbeat/quote OK, zero orders, waiting for fresh rehearsal. Do not duplicate.
+No .env/settings/approval/P1 changes. Tests establish behavior, not profitability.
+Next: inspect first fresh rehearsal and later eligible actual demo execution;
+review persistent logs if a fault occurs. No live-money/multi-user enablement.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Windows status-write failure fixed; missed message inspected — 18 September 2026
 
 Continuous worker failed15:05:31 UTC (21:05 Dhaka). New diagnostics identified

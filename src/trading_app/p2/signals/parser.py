@@ -13,7 +13,7 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.2.0"
+PARSER_VERSION = "gold-explicit-1.3.0"
 PROFILES = {"fxtradingvision": "gold-explicit-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
 SIGNAL_FOOTER = "TRADE ACCORDINGLY AND ONLY TRADE WITH MONEY YOU CAN AFFORD TO LOSE."
@@ -45,6 +45,7 @@ class ParseResult:
     reply_target_key: str | None = None
     link_status: str = "NOT_APPLICABLE"
     parser_version: str = PARSER_VERSION
+    provider_size_instruction: str | None = None
     execution_eligible: bool = False
 
     def to_dict(self):
@@ -140,6 +141,12 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
         cue = re.search(r"\b(?:BUY|SELL|GOLD|XAUUSD|SL|TP\d*|TARGET|STOP|CLOSE|CANCEL|ENTRY)\b", text)
         return result("UNPARSED" if cue else "IRRELEVANT",
                       "MISSING_SIGNAL_ENVELOPE" if cue else "NO_SUPPORTED_INSTRUCTION")
+    size_instruction = None
+    # Reviewed provider suffix is recorded, never allowed to override owner lots.
+    # Do not discard arbitrary trailing text or accept a second sizing directive.
+    if len(lines) >= 2 and lines[-2:] == [SIGNAL_FOOTER, "DOUBLE LOTSIZE"]:
+        size_instruction = "DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED"
+        lines = lines[:-1]
     if len(lines) < 3 or lines[-1] != SIGNAL_FOOTER:
         return result("UNPARSED", "UNRECOGNIZED_SIGNAL_FOOTER")
     lines = lines[1:-1]
@@ -203,6 +210,7 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
         return result("UNPARSED", "INVALID_PRICE_OR_DATE")
     return result("PARSED", "EXPLICIT_SIGNAL_SNAPSHOT", action="NEW_SIGNAL", symbol="XAUUSD",
                   side=side, entry_kind=order_kind or "PROVIDER_PRICE",
+                  provider_size_instruction=size_instruction,
                   entry_low=str(low), entry_high=str(high), stop_loss=str(stop),
                   targets=tuple((i, str(targets[i])) for i in sorted(targets)),
                   expires_at=expiry.isoformat() if expiry else None,

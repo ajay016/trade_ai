@@ -13,7 +13,7 @@ from trading_app.p2.recorder import Recorder
 from trading_app.p2.shadow.inputs import timestamp
 from trading_app.p2.signals.parser import parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
-from trading_app.p2.storage.journal import atomic_json, utcnow
+from trading_app.p2.storage.journal import atomic_json, status_json, utcnow
 
 
 def seal(value, secret):
@@ -140,7 +140,7 @@ class DemoController(ShadowRecorder):
                        for a in native['attempts'].values()]
             costs['tracked_' + field + '_usd'] = (str(sum(signed(v) for v in amounts))
                 if amounts and all(v is not None for v in amounts) else None)
-        atomic_json(self.report_path, {
+        status_json(self.report_path, {
             'status': 'P2_DEMO_CONTROLLER_' + state, 'state': state,
             'heartbeat_at': self.clock().isoformat(), 'started_at': self.started_at.isoformat(),
             'settings_digest': self.settings.digest, 'owner_approved': True,
@@ -153,6 +153,9 @@ class DemoController(ShadowRecorder):
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.execution_reasons),
             'last_error': self.execution_error or self.last_error,
             'telegram_connected_once': self.last_roundtrip is not None,
+            'reconnects': self.reconnects,
+            'last_telegram_roundtrip_at': self.last_roundtrip,
+            'retry_in_seconds': extra.get('retry_in_seconds'),
             'balance_usd': self.result.get('balance_usd'), 'equity_usd': self.result.get('equity_usd'),
             'loss_used_usd': self.result.get('loss_used_usd'), 'realized_net_usd': self.result.get('realized_net_usd'),
             'open_position_count': len(self.result.get('positions', [])),
@@ -166,6 +169,8 @@ class DemoController(ShadowRecorder):
 
     def fail(self, error):
         from trading_app.services.p2_demo_shadow import safe_code
+        from trading_app.p2.storage.diagnostics import record_error, log_directory
+        record_error(log_directory(self.report_path), 'demo_controller', error)
         self.execution_error = safe_code(error)
         self.broker.permit = None
         self.engine.stop()

@@ -1,5 +1,28 @@
 # P2 demo trading: start, check, report and stop
 
+## Latest repair and error logs — 18 September 2026
+
+One background continuous instance was restarted at17:06:31 UTC (23:06 Dhaka).
+Do not launch another. Use status/stop below; Ctrl+C in another terminal has no
+control over this background instance. No .env changes required.
+
+Recoverable Telegram disconnects now retry continuously with backoff; status
+shows reconnects/retry_in_seconds. Login/access faults and uncertain orders
+still halt. Locked display-status snapshots may be skipped; persistent stale
+status still triggers the watchdog. Financial ledger write failures always halt.
+
+Errors are saved independently to `data/p2/logs/errors-<PID>.jsonl`, capped at
+approximately2MB per file plus one rotated `.previous.jsonl`. They record UTC,
+operation, affected runtime file, code location, exception/cause and OS codes,
+without secrets or message bodies. If writing the error log fails, sanitized
+records go to redirected stderr (`data/p2/logs/<launch>.err.log`). An error log
+identifies the failed operation/file; it does not identify which external process
+held a file lock. Do not assume persistent storage/network faults are fixed.
+
+The recognized DOUBLE LOTSIZE provider note is recorded but cannot increase the
+approved 0.01+0.01 lot pair. Recovered old signals remain historical and cannot
+become live orders. Current session still requires its first fresh rehearsal.
+
 Updated 18 September 2026. **Continuous operation is now implemented.** The
 normal start command runs until you stop it or a fault requires attention.
 It has no one-hour expiry. Your PC must stay awake with internet and MT5 running.

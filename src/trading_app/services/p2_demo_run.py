@@ -9,7 +9,6 @@ import multiprocessing
 from pathlib import Path
 import secrets
 import signal
-import traceback
 import time
 
 from trading_app.config import HistoryOffsetMode, load_settings
@@ -22,6 +21,7 @@ from trading_app.p2.demo.run_control import recover_halt, supervise
 from trading_app.p2.recorder import read_status
 from trading_app.p2.shadow.inputs import fingerprint, number
 from trading_app.p2.shadow.quote_capture import LocalMT5Source
+from trading_app.p2.storage.diagnostics import failure_diagnostics, record_error
 from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utcnow
 from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
 from trading_app.services.p2_demo_shadow import safe_code
@@ -98,18 +98,6 @@ def revise_delivery(root, old_digest, seconds):
             'publication_age_seconds':seconds,'processing_age_seconds':10,'orders_enabled':False}
 
 
-def failure_diagnostics(error):
-    """Expose code locations only; exception text/locals can contain credentials."""
-    locations = []
-    for frame in traceback.extract_tb(error.__traceback__):
-        parts = Path(frame.filename).parts
-        if 'trading_app' in parts:
-            module_index = len(parts)-1-list(reversed(parts)).index('trading_app')
-            locations.append('/'.join(parts[module_index:]) + ':' + str(frame.lineno))
-    return {'error_type': type(error).__name__, 'code_locations': locations[-4:],
-            'os_error_number': getattr(error, 'errno', None),
-            'windows_error_number': getattr(error, 'winerror', None)}
-
 
 def session(root, settings, telegram_settings, proposed, seconds, recovery=False):
     # Parent owns Ctrl+C: request cooperative shutdown before forced termination.
@@ -151,6 +139,7 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         controller.reconcile()
         asyncio.run(supervise(controller, seconds))
     except Exception as error:
+        record_error(root/'data/p2/logs', 'demo_session', error)
         if controller:
             controller.fail(error)
         atomic_json(p['recovery'] if recovery else p['report'], {'status': 'P2_DEMO_RESTART_BLOCKED' if recovery else 'P2_DEMO_CONTROLLER_BLOCKED', 'state': 'FAILED',
@@ -213,8 +202,8 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False):
                     try:
                         from trading_app.services.p2_account_report import build
                         build(root)
-                    except Exception:
-                        pass
+                    except Exception as error:
+                        record_error(root/'data/p2/logs', 'account_report_refresh', error)
                     next_report = time.monotonic()+15
                 if not recovery and p['stop_request'].exists():
                     stopping_at = stopping_at or time.monotonic()
@@ -290,6 +279,7 @@ def main(argv=None):
         print('P2_DEMO_INTERRUPTED: stop saved; inspect broker positions before restarting')
         return 130
     except Exception as error:
+        record_error(root/'data/p2/logs', 'demo_command', error)
         print(safe_code(error)+': see docs/p2_demo_controller.md; private details suppressed')
         return 2
 

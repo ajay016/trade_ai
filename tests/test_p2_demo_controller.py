@@ -34,6 +34,14 @@ class ControllerTests(TestCase):
     def event(self, mid=1, **kw):
         return message(mid=mid, observed_at=self.f.clock.now(), published_at=self.f.clock.now(), **kw)
 
+    def test_provider_double_size_note_does_not_change_approved_lots(self):
+        self.rehearse()
+        event = self.event(2)
+        event = replace(event, text=event.text + "\nDOUBLE LOTSIZE")
+        self.controller.persist([event])
+        self.assertEqual(len(self.f.sends), 2)
+        self.assertEqual([request['volume'] for request in self.f.sends], [0.01, 0.01])
+
     def rehearse(self):
         self.controller.persist([self.event()])
         self.assertTrue(self.controller.proof_valid())

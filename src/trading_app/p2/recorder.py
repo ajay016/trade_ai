@@ -4,7 +4,7 @@ import asyncio
 import json
 from datetime import UTC, datetime
 
-from trading_app.p2.storage.journal import atomic_json, utcnow
+from trading_app.p2.storage.journal import status_json, utcnow
 from trading_app.p2.telegram_gateway.recorder_source import RetryableSourceError, SourceError
 
 
@@ -36,9 +36,10 @@ class Recorder:
         self.filtered = 0
         self.verify_offsets = {}
         self.pages_used = {}
+        self.operation = "startup"
 
     def status(self, state, **extra):
-        atomic_json(self.status_path, {
+        status_json(self.status_path, {
             "state": state, "heartbeat_at": utcnow().isoformat(),
             "last_server_roundtrip_at": self.last_roundtrip,
             "last_observation_at": self.last_observation, "last_error": self.last_error,
@@ -75,6 +76,7 @@ class Recorder:
                 continue
             remaining = pages if recovery else max(0, pages - self.pages_used.get(alias, 0))
             for _ in range(remaining):
+                self.operation = "telegram_history"
                 page = await self.source.history(chat, before, 100)
                 if not page.exhausted and (page.next_before <= 0 or
                                           (before and page.next_before >= before)):
@@ -142,6 +144,7 @@ class Recorder:
             self.journal.expire(self.retention_days)
             while True:
                 try:
+                    self.operation = "telegram_connect"
                     await self.source.connect()
                     self.last_roundtrip = utcnow().isoformat()
                     # Restart head scan is deliberately independent of the older-history cursor.
@@ -149,34 +152,45 @@ class Recorder:
                     if not history_only:
                         await self.history(2, recovery=True)
                     await self.history(history_pages)
+                    self.operation = "telegram_health"
                     await self.source.health()
+                    self.operation = "verify_retained"
                     await self.verify_retained()
+                    # Count consecutive failures, not a lifetime budget consumed
+                    # by harmless outages across a multi-day continuous run.
+                    attempts = 0
+                    self.last_error = None
                     self.status("CONNECTED_IDLE")
                     if history_only:
                         break
                     next_health = loop.time()
                     while deadline is None or loop.time() < deadline:
+                        self.operation = "telegram_poll"
                         batch = await self.source.poll(1)
                         if batch:
                             self.persist(batch)
                         if loop.time() >= next_health:
+                            self.operation = "telegram_health"
                             await self.source.health()
                             self.last_roundtrip = utcnow().isoformat()
+                            self.operation = "verify_retained"
                             await self.verify_retained()
                             self.journal.expire(self.retention_days)
                             next_health = loop.time() + 15
                         self.status("RECORDING" if batch else "CONNECTED_IDLE")
                     break
                 except RetryableSourceError as exc:
+                    from trading_app.p2.storage.diagnostics import record_error, log_directory
+                    record_error(log_directory(self.status_path), self.operation, exc)
                     attempts += 1
                     self.reconnects += 1
                     self.last_error = exc.code
                     await self.source.close()
-                    if attempts > max_reconnects:
+                    if max_reconnects is not None and attempts > max_reconnects:
                         raise SourceError("P2_RECONNECT_LIMIT_REACHED") from None
                     if deadline is not None and loop.time() >= deadline:
                         break
-                    if not await self.backoff(max(exc.retry_after, min(2 ** attempts, 30)),
+                    if not await self.backoff(max(exc.retry_after, min(2 ** min(attempts, 5), 30)),
                                               exc.code, deadline):
                         break
             await self.drain()
@@ -186,6 +200,8 @@ class Recorder:
             self.status("STOPPED", stop_reason="INTERRUPTED_RECOVERY_REQUIRED")
             raise
         except Exception as exc:
+            from trading_app.p2.storage.diagnostics import record_error, log_directory
+            record_error(log_directory(self.status_path), self.operation, exc)
             if isinstance(exc, SourceError) and str(exc) in (
                 "P2_ACCESS_LOST", "P2_CHANNEL_PROTECTED", "P2_ACCESS_OR_PROTECTION_CHANGED",
                 "P2_CHANNEL_NOT_ACCESSIBLE_IN_BOUNDED_DIALOG_LIST",

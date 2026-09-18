@@ -54,6 +54,16 @@ class GrammarTests(TestCase):
                 self.assertEqual((result.status, result.action), (status, action))
                 self.assertFalse(result.execution_eligible)
 
+    def test_reviewed_size_suffix_is_metadata_not_lot_authority(self):
+        result = parse_observation(observation(text=envelope(BUY) + "\nDOUBLE LOTSIZE"), PROVIDER, "a" * 64)
+        self.assertEqual(result.status, "PARSED")
+        self.assertEqual(result.provider_size_instruction, "DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED")
+        self.assertEqual(result.targets, parse().targets)
+        self.assertFalse(result.execution_eligible)
+        for suffix in ("DOUBLE LOTSIZE\nCANCEL", "DOUBLE LOTSIZE NOW", "DOUBLE LOTSIZE\nDOUBLE LOTSIZE"):
+            self.assertEqual(parse_observation(observation(text=envelope(BUY)+"\n"+suffix),
+                             PROVIDER, "a"*64).status, "UNPARSED")
+
     def test_buy_exact_fields(self):
         result = parse()
         self.assertEqual((result.symbol, result.side, result.entry_low, result.entry_high,
