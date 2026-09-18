@@ -1,7 +1,8 @@
 """Read-only native demo boundary. Deliberately has no submission method."""
 from decimal import Decimal
+import time
 
-from trading_app.p2.shadow.inputs import number
+from trading_app.p2.shadow.inputs import number, timestamp
 
 
 class NativeChecks:
@@ -18,7 +19,17 @@ class NativeChecks:
         positions, orders = module.positions_get(), module.orders_get()
         if positions is None or orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
-        if quote['quality'] != 'OK':
+        settled = False
+        if quote['quality'] == 'SOURCE_TIME_FUTURE':
+            ahead = (timestamp(quote['event_at']) - source.clock()).total_seconds()
+            # Small clock skew is observed locally. Wait in REAL time until the
+            # captured tick is no longer future-dated; never shift its timestamps
+            # or accept a negative quote age. Larger skew still blocks immediately.
+            if 0 < ahead <= 1:
+                time.sleep(ahead + 0.01)
+            age = (source.clock() - timestamp(quote['event_at'])).total_seconds()
+            settled = ahead <= 1 and 0 <= age <= source.settings.mt5_max_tick_age_seconds
+        if quote['quality'] != 'OK' and not settled:
             raise ValueError('P2_DEMO_' + quote['quality'])
         equity = number(getattr(account, 'equity', None), positive=True)
         if self.initial_equity is None:
@@ -41,6 +52,7 @@ class NativeChecks:
             'loss_basis': 'SHADOW_SESSION_EQUITY_DECLINE_ONLY',
             'margin_free': str(number(getattr(account, 'margin_free', None))),
             'quote_at': quote['event_at'], 'quote_received_at': quote['received_at'],
+            'quote_quality_at_receipt': quote['quality'],
             'bid': quote['bid'], 'ask': quote['ask'],
             **{k: spec[k] for k in ('volume_min', 'volume_max', 'volume_step',
                                    'stops_distance', 'tick_size', 'contract_size', 'point')},

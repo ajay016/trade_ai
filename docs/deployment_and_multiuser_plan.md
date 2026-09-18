@@ -1,5 +1,19 @@
 # Deployment, Hardware, VPS, and Multi-User Plan
 
+## Linux hosting preference — 18 September 2026
+
+Owner intends Linux server hosting for eventual live deployment. Keep collection,
+parsing/storage/reporting separated from the MT5 execution worker. Official
+MetaTrader5 Python wheels currently target Windows; MetaQuotes documents MT5 on
+Linux through Wine. Initial recommendation: Linux application with an isolated
+Windows MT5 worker. All-Linux Wine remains an alternative requiring actual Python
+bridge, reconnect, restart and demo-order validation; current code is not claimed
+Linux-verified. No purchase/deployment or additional gate for local demo now.
+Sources: https://pypi.org/project/MetaTrader5/ and
+https://www.metatrader5.com/en/terminal/help/start_advanced/install_linux .
+Owner approved current single-account demo settings; this does not approve
+multi-account access, live money or billing. See p2_demo_controller.md.
+
 ## P2 owner reporting and future multi-account requirement - 18 September 2026
 
 Owner clarification: the immediate execution milestone remains ONE Exness demo

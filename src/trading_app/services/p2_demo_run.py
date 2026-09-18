@@ -1,0 +1,190 @@
+"""Approved single-account foreground demo controller. Never a real-money service."""
+import argparse
+import asyncio
+from contextlib import ExitStack
+from dataclasses import replace
+from datetime import timedelta
+import json
+import multiprocessing
+from pathlib import Path
+import secrets
+import time
+
+from trading_app.config import HistoryOffsetMode, load_settings
+from trading_app.p2.config import load_recorder_settings, local_path
+from trading_app.p2.demo.controller import DemoController, consent, unseal
+from trading_app.p2.demo.engine import Engine, Settings
+from trading_app.p2.demo.native_broker import NativeBroker
+from trading_app.p2.demo.native_checks import NativeChecks
+from trading_app.p2.recorder import read_status
+from trading_app.p2.shadow.inputs import number
+from trading_app.p2.shadow.quote_capture import LocalMT5Source
+from trading_app.p2.storage.journal import Journal, WriterLock, atomic_json, utcnow
+from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
+from trading_app.services.p2_demo_shadow import safe_code
+
+
+def paths(root):
+    return {name: local_path(root, value) for name, value in {
+        'key': '.secrets/p2/owner_demo.key', 'approval': 'data/p2/demo/owner_demo/approval.json',
+        'proof': 'data/p2/demo/owner_demo/shadow_proof.json', 'ledger': 'data/p2/demo/owner_demo/native.json',
+        'engine': 'data/p2/demo/owner_demo/engine.json', 'report': 'data/p2/reports/demo_controller.json',
+    }.items()}
+
+
+def draft(root):
+    if not (root/'pyproject.toml').is_file():
+        raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
+    value = json.loads(local_path(root, 'data/p2/demo/settings.proposed.json').read_text())
+    settings = Settings(**value['proposal'])
+    if value['settings_digest'] != settings.digest:
+        raise ValueError('P2_DEMO_SETTINGS_CHANGED')
+    return settings
+
+
+def approve(root, digest):
+    settings = draft(root)
+    if digest != settings.digest:
+        raise ValueError('P2_DEMO_SETTINGS_NOT_APPROVED')
+    p = paths(root)
+    with WriterLock(local_path(root, '.secrets/p2/demo.lock')):
+        if not p['key'].exists():
+            if any(p[k].exists() for k in ('approval', 'proof', 'ledger', 'engine')):
+                raise ValueError('P2_DEMO_IDENTITY_KEY_MISSING')
+            p['key'].parent.mkdir(parents=True, exist_ok=True)
+            with p['key'].open('xb') as handle:
+                handle.write(secrets.token_bytes(32))
+        value = consent(p['approval'], settings, p['key'].read_bytes(), utcnow(), digest)
+    return {'status': 'P2_DEMO_SETTINGS_APPROVED', 'settings_digest': digest,
+            'approved_at': value['approved_at'], 'orders_enabled': False,
+            'interpretation': 'APPROVAL_SAVED_RUN_STILL_REQUIRES_ACCOUNT_AND_FRESH_SHADOW'}
+
+
+def session(root, settings, telegram_settings, proposed, seconds):
+    p = paths(root)
+    source = LocalMT5Source(settings, source_clock='utc')
+    controller = None
+    try:
+        source.initialize()
+        facts = NativeChecks(source).snapshot()
+        if not all(facts[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
+            raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
+        if not p['ledger'].exists():
+            # Do not create an unusable permanent loss anchor on the wrong starting
+            # balance or an account already carrying someone else's positions.
+            if number(source.module.account_info().balance) != 100 or facts['positions'] or facts['pending_orders']:
+                raise ValueError('P2_DEMO_INITIAL_ACCOUNT_NOT_EMPTY_100')
+        secret = p['key'].read_bytes()
+        broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret)
+        journal = Journal(local_path(root, 'data/p2/raw/journal.jsonl'), telegram_settings.providers)
+        if set(telegram_settings.providers.values()) & journal.blocked:
+            raise ValueError('P2_PROVIDER_BLOCKED')
+        journal.record_policy(telegram_settings.retention_days, telegram_settings.terms_reviewed_on)
+        telegram = TelethonSource(telegram_settings, local_path(root, '.secrets/p2/user'))
+        controller = DemoController(telegram, journal, local_path(root, 'data/p2/state/status.json'),
+            telegram_settings.retention_days, broker=broker, settings=proposed, report_path=p['report'],
+            approval_path=p['approval'], proof_path=p['proof'], secret=secret,
+            expires_at=(utcnow()+timedelta(seconds=seconds)).isoformat())
+        controller.reconcile()
+        asyncio.run(controller.run(history_pages=0, live_seconds=seconds))
+    except Exception as error:
+        if controller:
+            controller.fail(error)
+        atomic_json(p['report'], {'status': 'P2_DEMO_CONTROLLER_BLOCKED', 'state': 'FAILED',
+            'heartbeat_at': utcnow().isoformat(), 'last_error': safe_code(error), 'orders_enabled': False,
+            'submission_attempts_total': None, 'owner_approved': True,
+            'interpretation': 'CHECK_PERSISTENT_LEDGER_NEVER_ASSUME_NO_FILL_AFTER_FAILURE'})
+    finally:
+        if controller:
+            controller.broker.permit = None
+        source.close()
+
+
+def run(root, seconds, terminal_path=None):
+    if not 1 <= seconds <= 3600:
+        raise ValueError('P2_DEMO_RUN_DURATION_INVALID')
+    proposed = draft(root); p = paths(root)
+    with ExitStack() as stack:
+        for name in ('demo', 'quotes', 'process'):
+            stack.enter_context(WriterLock(local_path(root, f'.secrets/p2/{name}.lock')))
+        approval = unseal(p['approval'], p['key'].read_bytes())
+        if approval['settings_digest'] != proposed.digest:
+            raise ValueError('P2_DEMO_SETTINGS_CHANGED')
+        if p['engine'].with_suffix('.stop').exists():
+            raise ValueError('P2_DEMO_HALTED')
+        telegram_settings = load_recorder_settings(root)
+        settings = replace(load_settings(root/'.env'), broker_name='Exness', broker_server=proposed.expected_server,
+            broker_symbol=proposed.broker_symbol, mt5_history_offset_mode=HistoryOffsetMode.FIXED,
+            mt5_history_time_offset_hours=0)
+        if terminal_path:
+            settings = replace(settings, mt5_terminal_path=Path(terminal_path))
+        atomic_json(p['report'], {'status': 'P2_DEMO_CONTROLLER_STARTING', 'state': 'STARTING',
+            'heartbeat_at': utcnow().isoformat(), 'owner_approved': True, 'orders_enabled': False})
+        worker = multiprocessing.get_context('spawn').Process(
+            target=session, args=(root, settings, telegram_settings, proposed, seconds))
+        worker.start()
+        try:
+            deadline = time.monotonic()+seconds+45
+            progress, mtime = time.monotonic(), p['report'].stat().st_mtime_ns
+            while worker.is_alive() and time.monotonic() < deadline:
+                worker.join(1)
+                current = p['report'].stat().st_mtime_ns
+                if current != mtime:
+                    progress, mtime = time.monotonic(), current
+                if time.monotonic()-progress > 45:
+                    break
+            if worker.is_alive() or worker.exitcode != 0:
+                raise RuntimeError('P2_DEMO_CONTROLLER_WORKER_FAILED')
+        except BaseException:
+            # Killing a hung native call cannot prove it did not fill. A durable
+            # stop survives the worker; only read-only reconciliation follows.
+            atomic_json(p['engine'].with_suffix('.stop'), {'stopped': True})
+            if worker.is_alive():
+                worker.terminate()
+            worker.join()
+            atomic_json(p['report'], {'status': 'P2_DEMO_CONTROLLER_INTERRUPTED', 'state': 'FAILED',
+                'heartbeat_at': utcnow().isoformat(), 'orders_enabled': False, 'owner_approved': True,
+                'submission_attempts_total': None, 'last_error': 'P2_DEMO_RECONCILIATION_REQUIRED'})
+            raise
+        finally:
+            if worker.is_alive():
+                worker.terminate()
+            worker.join()
+        return json.loads(p['report'].read_text())
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop'))
+    parser.add_argument('--settings-digest')
+    parser.add_argument('--seconds', type=int, default=60)
+    parser.add_argument('--terminal-path')
+    args = parser.parse_args(argv); root = Path.cwd().resolve()
+    try:
+        if args.command == 'approve':
+            result = approve(root, args.settings_digest)
+        elif args.command == 'run':
+            print('P2_DEMO_RUN: may place approved DEMO orders after fresh rehearsal; status/stop in another terminal.', flush=True)
+            result = run(root, args.seconds, args.terminal_path)
+        elif args.command == 'stop':
+            Engine(paths(root)['engine'], draft(root), utcnow).stop()
+            result = {'status': 'P2_DEMO_STOP_SAVED', 'interpretation': 'BLOCKS_NEW_ORDERS_DOES_NOT_CLOSE_POSITIONS'}
+        else:
+            result = read_status(paths(root)['report'])
+            if result.get('state') in ('STALE_PROCESS', 'CLOCK_REGRESSION', 'NOT_STARTED'):
+                result['orders_enabled'] = False
+        print(json.dumps(result, indent=2))
+        if args.command in ('approve', 'run', 'stop'):
+            from trading_app.services.p2_account_report import build
+            build(root)
+        return 2 if result.get('state') == 'FAILED' else 0
+    except KeyboardInterrupt:
+        print('P2_DEMO_INTERRUPTED: stop saved; inspect broker positions before restarting')
+        return 130
+    except Exception as error:
+        print(safe_code(error)+': see docs/p2_demo_controller.md; private details suppressed')
+        return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

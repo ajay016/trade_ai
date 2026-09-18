@@ -51,3 +51,13 @@ class AccountReportTests(TestCase):
         self.assertIn('-0.20', page)
         self.assertNotIn('<script>', page)
         self.assertNotIn('DO_NOT_SHOW', page)
+
+    def test_controller_approval_and_costs_are_visible_not_live_claim(self):
+        page = render({}, {}, datetime.now(UTC), controller={
+            'state': 'STOPPED', 'last_reconciled_at': '2026-09-18T00:00:00+00:00',
+            'tracked_commission_usd': '-0.2', 'mode': '<unsafe>', 'account_key': 'PRIVATE'}, approved=True)
+        self.assertIn('Demo limits — approved', page)
+        self.assertIn('-0.2', page)
+        self.assertIn('&lt;unsafe&gt;', page)
+        self.assertNotIn('PRIVATE', page)
+        self.assertIn('does not prove the process is currently running', page)

@@ -1,5 +1,16 @@
 # Project command reference
 
+## Approved demo controller — 18 September 2026
+
+New `python -m trading_app.services.p2_demo_run approve|run|status|stop`.
+Approval ALREADY saved; no repeat needed. Connected 60s check completed and one-hour
+run ALREADY started 08:20:11 UTC, expiry 09:20:11 UTC. Do not launch another writer.
+`status` and `p2_account_report` are safe while it runs. `stop` blocks new orders,
+does not close positions, and persists until reviewed. Subsequent `run --seconds
+3600 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"` may send DEMO orders
+after the fresh rehearsal; this is no longer a read-only collection command.
+No .env edits. [Exact commands, expected results and failures](p2_demo_controller.md).
+
 ## Native demo account inspection - 18 September 2026
 
 `python -m trading_app.services.p2_demo_account inspect --terminal-path

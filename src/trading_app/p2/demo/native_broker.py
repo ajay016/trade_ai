@@ -1,6 +1,6 @@
 """Account-bound DEMO broker adapter. Disarmed unless given an explicit permit.
 
-Only this module may call the native submission API. No CLI issues a permit yet.
+Only this module may call the native submission API. The controller issues permits.
 Uncertain sends are never retried; reconciliation reads broker evidence only.
 """
 from dataclasses import dataclass
@@ -35,7 +35,7 @@ class DemoPermit:
     settings_digest: str
     expires_at: str
     fresh_shadow_verified: bool
-    # These are mandatory caller assertions; durable owner consent UI is pending.
+    # The controller validates signed local consent and retained rehearsal evidence.
     owner_approved: bool
 
 
@@ -73,6 +73,8 @@ class NativeBroker(NativeChecks):
         return fingerprint([state['binding'], state['epoch']])
 
     def authorized(self):
+        if hasattr(self, 'authorization_guard'):
+            self.authorization_guard()
         p = self.permit
         if (p is None or p.owner_approved is not True or p.fresh_shadow_verified is not True or
                 p.account_key != self.account_key() or p.settings_digest != self.settings.digest or

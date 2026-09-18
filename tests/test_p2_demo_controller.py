@@ -1,0 +1,191 @@
+"""Complete foreground logic against invented signals and fake native responses."""
+from dataclasses import replace
+from datetime import timedelta
+import json
+from unittest import TestCase
+from unittest.mock import patch
+
+import test_p2_native_broker as fixtures
+from trading_app.p2.demo.controller import DemoController, bind_consent, consent, seal, unseal
+from trading_app.p2.schemas import CaptureMode, MessageEventKind
+from trading_app.p2.shadow.synthetic import message
+from trading_app.p2.signals.synthetic import CHAT, PROVIDER
+from trading_app.p2.storage.journal import Journal, atomic_json
+from trading_app.p2.telegram_gateway.fake_recorder import FakeRecorderSource
+from trading_app.services.p2_demo_run import approve, paths, run
+
+
+class ControllerTests(TestCase):
+    def setUp(self):
+        self.f = fixtures.NativeBrokerTests(); self.f.setUp(); self.addCleanup(self.f.doCleanups)
+        self.root, self.settings = self.f.root, self.f.settings
+        self.secret = b'invented-private-key-for-tests-only'
+        self.approval, self.proof = self.root/'approval.json', self.root/'proof.json'
+        self.journal = Journal(self.root/'controller.jsonl', {CHAT: PROVIDER})
+        consent(self.approval, self.settings, self.secret, self.f.clock.now(), self.settings.digest)
+        self.controller = self.make_controller()
+
+    def make_controller(self):
+        return DemoController(FakeRecorderSource(), self.journal, self.root/'recorder_status.json', 10,
+            broker=self.f.broker, settings=self.settings, report_path=self.root/'controller_report.json',
+            clock=self.f.clock.now, approval_path=self.approval, proof_path=self.proof, secret=self.secret,
+            expires_at=(self.f.clock.now()+timedelta(hours=1)).isoformat())
+
+    def event(self, mid=1, **kw):
+        return message(mid=mid, observed_at=self.f.clock.now(), published_at=self.f.clock.now(), **kw)
+
+    def rehearse(self):
+        self.controller.persist([self.event()])
+        self.assertTrue(self.controller.proof_valid())
+        self.assertEqual(self.f.sends, [])
+
+    def test_first_signal_shadow_next_executes_two_protected_legs(self):
+        self.rehearse()
+        self.controller.persist([self.event(2)])
+        self.assertEqual(len(self.f.sends), 2)
+        self.assertEqual([r['tp'] for r in self.f.sends], [3010,3020])
+        self.assertTrue(all(r['sl'] == 2990 and r['volume'] == .01 for r in self.f.sends))
+        self.controller.last_roundtrip = self.f.clock.now().isoformat()
+        self.controller.status('CONNECTED_IDLE')
+        self.assertEqual(json.loads(self.controller.report_path.read_text())['submission_attempts_total'], 2)
+
+    def test_batch_that_passes_shadow_does_not_also_execute(self):
+        self.controller.persist([self.event(), self.event(2)])
+        self.assertTrue(self.controller.proof_valid())
+        self.assertFalse(self.f.sends)
+
+    def test_restart_deduplication_and_loss_reconciliation(self):
+        self.rehearse(); self.controller.persist([self.event(2)])
+        self.f.close(0, -11); self.f.close(0, -11)
+        restarted = self.make_controller()
+        restarted.reconcile()
+        self.assertGreater(float(restarted.result['loss_used_usd']), 22)
+        self.assertEqual(next(iter(restarted.engine.read()['signals'].values()))['state'], 'SETTLED')
+        restarted.persist([self.event(2)])
+        self.assertEqual(len(self.f.sends), 2)
+
+    def test_deleted_rehearsal_disarms_and_next_signal_rehearses_only(self):
+        self.rehearse()
+        self.journal.redact([next(iter(self.journal.rows.values()))['key']])
+        self.assertFalse(self.controller.proof_valid())
+        self.controller.persist([self.event(2)])
+        self.assertFalse(self.f.sends)
+
+    def test_backfill_edit_and_pre_session_are_never_trades(self):
+        self.rehearse()
+        self.controller.persist([self.event(2, capture_mode=CaptureMode.BACKFILL)])
+        self.controller.persist([self.event(3), self.event(3, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())])
+        self.controller.persist([message(mid=4, observed_at=self.f.clock.now()-timedelta(seconds=1),
+                                         published_at=self.f.clock.now()-timedelta(seconds=1))])
+        self.assertFalse(self.f.sends)
+
+    def test_approval_tampering_and_settings_changes_block(self):
+        value = unseal(self.approval, self.secret)
+        value['settings_digest'] = 'changed'
+        atomic_json(self.approval, {'value': value, 'signature': '0'*64})
+        with self.assertRaisesRegex(ValueError, 'APPROVAL_INVALID'): self.make_controller()
+        with self.assertRaisesRegex(ValueError, 'NOT_APPROVED'):
+            consent(self.root/'bad.json', self.settings, self.secret, self.f.clock.now(), 'bad')
+
+    def test_account_binding_and_repeated_approval_preserved(self):
+        value = consent(self.approval, self.settings, self.secret, self.f.clock.now(), self.settings.digest)
+        self.assertEqual(value['account_key'], self.f.broker.account_key())
+        value['account_key'] = 'different'
+        atomic_json(self.approval, seal(value, self.secret))
+        with self.assertRaisesRegex(ValueError, 'ACCOUNT_CHANGED'): self.make_controller()
+
+    def test_stop_and_session_expiry_prevent_sends(self):
+        self.rehearse()
+        self.controller.expires_at = self.f.clock.now().isoformat()
+        self.controller.persist([self.event(2)])
+        self.controller = self.make_controller()
+        self.controller.engine.stop()
+        self.controller.persist([self.event(3)])
+        self.assertFalse(self.f.sends)
+
+    def test_lost_ack_halts_no_restart_resend(self):
+        self.rehearse(); self.f.behaviors = ['lost_ack']
+        self.controller.persist([self.event(2)])
+        self.assertEqual(len(self.f.sends), 1)
+        self.assertTrue(self.controller.engine.read()['halted'])
+        self.make_controller().persist([self.event(3)])
+        self.assertEqual(len(self.f.sends), 1)
+
+    def test_proof_tampering_cannot_arm(self):
+        self.rehearse()
+        value = json.loads(self.proof.read_text()); value['signature'] = '0'*64
+        atomic_json(self.proof, value)
+        with self.assertRaisesRegex(ValueError, 'APPROVAL_INVALID'): self.controller.guard()
+        self.assertFalse(self.f.sends)
+
+    def test_pending_pair_blocks_another_signal(self):
+        self.rehearse(); self.controller.persist([self.event(2), self.event(3)])
+        self.assertEqual(len(self.f.sends), 2)
+        self.assertEqual(self.controller.execution_reasons['P2_DEMO_RECONCILIATION_REQUIRED'], 1)
+
+    def test_second_send_rechecks_durable_stop(self):
+        self.rehearse()
+        send = self.f.m.order_send
+        def stop_after_first(request):
+            result = send(request)
+            self.controller.engine.stop()
+            return result
+        self.f.m.order_send = stop_after_first
+        self.controller.persist([self.event(2)])
+        self.assertEqual(len(self.f.sends), 1)
+
+    def test_cli_approval_no_ledger_and_missing_key_not_recreated(self):
+        (self.root/'pyproject.toml').touch()
+        from dataclasses import asdict
+        atomic_json(self.root/'data/p2/demo/settings.proposed.json',
+                    {'proposal': asdict(self.settings), 'settings_digest': self.settings.digest})
+        result = approve(self.root, self.settings.digest)
+        self.assertFalse(result['orders_enabled'])
+        p = paths(self.root)
+        self.assertFalse(p['ledger'].exists())
+        self.assertEqual(approve(self.root, self.settings.digest), result)
+        p['key'].unlink()
+        with self.assertRaisesRegex(ValueError, 'KEY_MISSING'): approve(self.root, self.settings.digest)
+
+    def test_invalid_duration_does_not_connect(self):
+        for seconds in (0, 3601):
+            with self.assertRaisesRegex(ValueError, 'DURATION_INVALID'): run(self.root, seconds)
+
+    def test_small_future_tick_waits_without_rewriting_receipt(self):
+        captured = []
+        original = self.f.source.poll
+        def poll():
+            result = original()
+            captured.append(result)
+            return result
+        self.f.m.raw.time_msc += 170
+        with patch.object(self.f.source, 'poll', side_effect=poll), \
+             patch('trading_app.p2.demo.native_checks.time.sleep', side_effect=self.f.clock.sleep) as sleeper:
+            facts = self.f.broker.snapshot()
+        self.assertEqual(sleeper.call_count, 1)
+        self.assertEqual(facts['quote_received_at'], captured[0]['received_at'])
+        self.assertEqual(facts['quote_quality_at_receipt'], 'SOURCE_TIME_FUTURE')
+        from trading_app.p2.shadow.inputs import timestamp
+        self.assertLessEqual(timestamp(facts['quote_at']), self.f.clock.now())
+
+    def test_large_future_tick_or_clock_not_advancing_stays_blocked(self):
+        self.f.m.raw.time_msc += 30000
+        with patch('trading_app.p2.demo.native_checks.time.sleep') as sleeper:
+            with self.assertRaisesRegex(ValueError, 'SOURCE_TIME_FUTURE'): self.f.broker.snapshot()
+            sleeper.assert_not_called()
+        self.f.m.raw.time_msc -= 29830
+        with patch('trading_app.p2.demo.native_checks.time.sleep'):
+            with self.assertRaisesRegex(ValueError, 'SOURCE_TIME_FUTURE'): self.f.broker.snapshot()
+
+    def test_cli_worker_failure_suppresses_private_error_and_closes_source(self):
+        from trading_app.services.p2_demo_run import session
+        from types import SimpleNamespace
+        source = SimpleNamespace(initialize=lambda: (_ for _ in ()).throw(RuntimeError('PRIVATE_LOGIN')),
+                                 close=lambda: None)
+        with patch('trading_app.services.p2_demo_run.LocalMT5Source', return_value=source), \
+             patch.object(source, 'close') as closed:
+            session(self.root, None, None, self.settings, 60)
+        closed.assert_called_once()
+        result = paths(self.root)['report'].read_text()
+        self.assertNotIn('PRIVATE_LOGIN', result)
+        self.assertFalse(json.loads(result)['orders_enabled'])

@@ -1,5 +1,27 @@
 # P2 continuation handoff
 
+## Approved demo controller and connected run — 18 September 2026
+
+Owner explicitly approved the recorded settings and requested autonomous continuation.
+Approval is saved for $100 start, .01+.01 lots, original SL, $50 combined estimated
+risk/$100 persistent loss budget, spread .50, entry distance 2, slippage .10,
+cost buffer $1, signal age 10s and quote age 2s. No repeat approval is needed for
+these values. Native controller/consent/rehearsal/reconciliation now implemented;
+first qualifying fresh signal is shadow only, later eligible signals may execute.
+494 P2 tests passed. Actual Exness inspection confirmed $100, demo/hedging,
+permissions, no exposure. First run hit slightly future quote time; bounded actual
+waiting now preserves timestamps and requires nonnegative age (larger skew blocks).
+Clean real run 08:17:03–08:18:04 UTC: connected Telegram+MT5, zero initial signals,
+zero attempts, $100 unchanged. Signed consent/account binding, empty execution
+ledger and generated approved-state HTML inspected. One-hour run started at
+08:20:11 UTC (14:20:11 Dhaka), expires 09:20:11 UTC (15:20:11 Dhaka); latest inspected
+08:20:28 UTC connected/idle, no attempts, waiting for fresh rehearsal. This is a
+snapshot, not a claim of ongoing health; use p2_demo_run status. Do not start a
+second writer. No strategy result/ML/live-money trade. P1 next preserved:
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No .env changes.
+Next: fresh rehearsal and first inspected eligible demo pair under saved approval.
+[Commands, files, tests and limits](p2_demo_controller.md). Older notices below are historical.
+
 ## Native demo adapter implemented, still disarmed - 18 September 2026
 
 Owner settled $100 starting balance and TWO separate 0.01-lot trades (.02 total),

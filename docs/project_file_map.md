@@ -1,5 +1,18 @@
 # Project file map
 
+## Approved demo controller files — 18 September 2026
+
+p2/demo/controller.py: signed consent, account binding, retained fresh-rehearsal
+proof, durable execution engine dispatch, periodic reconciliation and status.
+services/p2_demo_run.py: approve/run/status/stop, single-writer locks, bounded
+worker/watchdog and report refresh. native_broker.py: rechecks controller guard
+before native sends. native_checks.py: bounded real-time wait for small future
+quote timestamps; original clocks retained, no negative age accepted.
+p2_account_report.py: approved settings, controller heartbeat/mode/attempts/costs.
+tests/test_p2_demo_controller.py: 17 synthetic controller/fault/clock tests;
+test_p2_account_report.py adds approval/controller escaping test. Full P2: 494 pass.
+[Operational guide](p2_demo_controller.md). Existing P1 files remain untouched.
+
 ## Native demo adapter files - 18 September 2026
 
 p2/demo/native_broker.py: explicit disarmed demo adapter, permit/account/intent

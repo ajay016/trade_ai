@@ -20,12 +20,19 @@ def saved(root, name):
     return value
 
 
-def render(proposal, shadow, now, account=None):
+def render(proposal, shadow, now, account=None, controller=None, approved=False):
     """Whitelist display fields: no credentials, raw messages, login IDs or deals."""
     def text(value):
         return escape(str(value if value is not None else 'Not available'))
 
     account = account or {}
+    controller = controller or {}
+    if controller.get('last_reconciled_at'):
+        account = account | {k: controller.get(k) for k in (
+            'balance_usd', 'equity_usd', 'realized_net_usd', 'tracked_profit_usd',
+            'tracked_commission_usd', 'tracked_swap_usd', 'tracked_fee_usd')}
+        account.update(status=controller.get('status'), checked_at=controller['last_reconciled_at'],
+                       error=controller.get('last_error'))
     draft = proposal.get('proposal', {})
     if not isinstance(draft, dict):
         raise ValueError('P2_REPORT_PROPOSAL_INVALID')
@@ -36,7 +43,7 @@ def render(proposal, shadow, now, account=None):
         ('Positions per signal', 'TP1 allocation + TP2 allocation; maximum one active signal'),
         ('Stop policy', 'Keep the original provider SL on both allocations'),
         ('Estimated combined stop-risk limit', draft.get('max_combined_risk_usd'), 'USD'),
-        ('Proposed loss budget', draft.get('loss_limit_usd'), 'USD; reset/accounting rules pending'),
+        ('Persistent loss budget', draft.get('loss_limit_usd'), 'USD; persists across restarts, no automatic reset'),
         ('Maximum quoted spread', draft.get('max_spread'), 'gold price units'),
         ('Maximum entry distance', draft.get('max_entry_deviation'), 'gold price units from the entry zone'),
         ('Adverse slippage allowance', draft.get('slippage_buffer'), 'gold price units'),
@@ -74,6 +81,14 @@ code{word-break:break-word;font-size:13px}@media(max-width:650px){.cards{grid-te
 <p>Generated ''' + text(now.isoformat()) + ''' · UTC</p></header>
 <p class="note">This is a saved snapshot, not a live monitor. No trading or approval buttons are enabled.
 Rebuild this page after a session to refresh it.</p><div class="cards">''' + cards + '''</div>
+<section><h2>Automatic demo controller</h2><table>
+<tr><th>Settings approval</th><td>''' + ('Approved' if approved else 'Not approved') + '''</td></tr>
+<tr><th>Last recorded state</th><td>''' + text(controller.get('state')) + '''</td></tr>
+<tr><th>Mode</th><td>''' + text(controller.get('mode')) + '''</td></tr>
+<tr><th>Last controller heartbeat (UTC)</th><td>''' + text(controller.get('heartbeat_at')) + '''</td></tr>
+<tr><th>Submission attempts (cumulative)</th><td>''' + text(controller.get('submission_attempts_total')) + '''</td></tr>
+<tr><th>Controller issue</th><td>''' + text(controller.get('last_error') or 'None reported') + '''</td></tr>
+</table><p>The first qualifying fresh signal completes a no-order rehearsal. Later eligible signals may place demo orders while the approved controller runs. This saved page does not prove the process is currently running.</p></section>
 <section><h2>Latest shadow session</h2><table>
 <tr><th>Recorded state</th><td>''' + text(shadow.get('state')) + '''</td></tr>
 <tr><th>Session started (UTC)</th><td>''' + text(shadow.get('started_at')) + '''</td></tr>
@@ -99,12 +114,12 @@ Rebuild this page after a session to refresh it.</p><div class="cards">''' + car
 <p>Unknown charges are not zero. Not measured until broker execution evidence exists.
 Negative signed broker amounts are debits. Only this program's tracked deals are reported.
 Historical simulations are separate evidence and are not displayed as account earnings.</p></section>
-<section><h2>Draft demo limits — not approved</h2><table>''' + rows + '''</table>
+<section><h2>Demo limits — ''' + ('approved' if approved else 'not approved') + '''</h2><table>''' + rows + '''</table>
 <p>The saved size is per allocation. With 0.01 lot each, TP1 + TP2 total 0.02 lots.
 Risk estimates do not guarantee a maximum realized loss. This page cannot approve or activate trading.</p></section>
-<section><h2>What comes next</h2><p>The native demo adapter is implemented but disarmed.
-Verify one fresh signal, finalize the loss limits and connect durable approval/activation
-before the first demo trade. No submission CLI is available yet.</p>
+<section><h2>What comes next</h2><p>The foreground demo controller is implemented.
+Connect the approved demo account, complete the fresh-signal rehearsal and inspect
+the first subsequent eligible demo trade. No live-money execution is enabled.</p>
 <p>Later: each user gets a private account report, independent risk controls and execution records.
 One shared signal does not guarantee identical trades or returns across accounts.</p></section>
 <footer class="muted">Local report only · No external scripts, analytics or network requests</footer></main></html>'''
@@ -115,8 +130,15 @@ def build(root):
         raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
     target = local_path(root, 'data/p2/reports/account/index.html')
     with WriterLock(local_path(root, '.secrets/p2/account_report.lock')):
-        page = render(saved(root, 'demo/settings.proposed.json'), saved(root, 'reports/demo_shadow.json'), datetime.now(UTC),
-                      saved(root, 'reports/demo_account.json'))
+        approval_path = local_path(root, 'data/p2/demo/owner_demo/approval.json')
+        proposal = saved(root, 'demo/settings.proposed.json')
+        approved = False
+        if approval_path.exists():
+            from trading_app.p2.demo.controller import unseal
+            value = unseal(approval_path, local_path(root, '.secrets/p2/owner_demo.key').read_bytes())
+            approved = value.get('settings_digest') == proposal.get('settings_digest')
+        page = render(proposal, saved(root, 'reports/demo_shadow.json'), datetime.now(UTC),
+                      saved(root, 'reports/demo_account.json'), saved(root, 'reports/demo_controller.json'), approved)
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_suffix('.tmp')
         temporary.write_text(page, encoding='utf-8')

@@ -1,0 +1,206 @@
+"""Account-scoped consent and fresh-signal demo controller. No native API calls."""
+from collections import Counter
+from dataclasses import asdict
+import hashlib
+import hmac
+import json
+
+from trading_app.p2.demo.coordinator import ShadowRecorder
+from trading_app.p2.demo.engine import Engine
+from trading_app.p2.demo.native_broker import DemoPermit, signed
+from trading_app.p2.recorder import Recorder
+from trading_app.p2.shadow.inputs import timestamp
+from trading_app.p2.signals.parser import parse_observation
+from trading_app.p2.signals.pipeline import observation_from_row
+from trading_app.p2.storage.journal import atomic_json, utcnow
+
+
+def seal(value, secret):
+    body = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
+    return {'value': value, 'signature': hmac.new(secret, body, hashlib.sha256).hexdigest()}
+
+
+def unseal(path, secret):
+    data = json.loads(path.read_text(encoding='utf-8'))
+    expected = seal(data['value'], secret)['signature']
+    if not hmac.compare_digest(data['signature'], expected):
+        raise ValueError('P2_DEMO_APPROVAL_INVALID')
+    return data['value']
+
+
+def consent(path, settings, secret, now, digest):
+    if digest != settings.digest:
+        raise ValueError('P2_DEMO_SETTINGS_NOT_APPROVED')
+    if path.exists():
+        # Repeating approval must not erase the account binding or reset a halt.
+        value = unseal(path, secret)
+        if value['settings_digest'] != digest:
+            raise ValueError('P2_DEMO_SETTINGS_CHANGED')
+        return value
+    value = {'version': 1, 'scope': 'owner_demo', 'approved_at': now.isoformat(),
+             'settings_digest': digest, 'settings': asdict(settings), 'account_key': None,
+             'starting_balance_usd': '100', 'stop_policy': 'KEEP_ORIGINAL_SL'}
+    atomic_json(path, seal(value, secret))
+    return value
+
+
+def bind_consent(path, settings, secret, broker):
+    value = unseal(path, secret)
+    if (value['version'] != 1 or value['scope'] != 'owner_demo' or
+            value['settings_digest'] != settings.digest or value['settings'] != asdict(settings)):
+        raise ValueError('P2_DEMO_APPROVAL_INVALID')
+    if value['account_key'] is None:
+        facts = broker.snapshot()
+        if (facts['positions'] or facts['pending_orders'] or
+                float(facts['balance_usd']) != 100 or broker.read()['attempts']):
+            raise ValueError('P2_DEMO_INITIAL_ACCOUNT_NOT_EMPTY_100')
+        value['account_key'] = broker.account_key()
+        atomic_json(path, seal(value, secret))
+    if value['account_key'] != broker.account_key():
+        raise ValueError('P2_DEMO_APPROVED_ACCOUNT_CHANGED')
+    return value
+
+
+class DemoController(ShadowRecorder):
+    def __init__(self, *args, approval_path, proof_path, secret, expires_at, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.approval_path, self.proof_path, self.secret = approval_path, proof_path, secret
+        self.expires_at = expires_at
+        self.engine = Engine(self.broker.engine_path, self.settings, self.clock)
+        self.execution_reasons = Counter()
+        self.execution_error = None
+        self.last_reconciled = None
+        self.result = {}
+        self.broker.permit = None
+        # Authorization is checked again immediately before EACH native send.
+        self.broker.authorization_guard = self.guard
+        bind_consent(approval_path, self.settings, secret, self.broker)
+
+    def proof_valid(self):
+        if not self.proof_path.exists():
+            return False
+        proof = unseal(self.proof_path, self.secret)
+        if proof['account_key'] != self.broker.account_key() or proof['settings_digest'] != self.settings.digest:
+            return False
+        row = self.journal.rows.get(proof['revision'])
+        if not row or row['provider_id'] in self.journal.blocked:
+            return False
+        check = row.get('demo_shadow', {})
+        return (check.get('status') == 'PASSED_REQUEST_CHECKS' and
+                check.get('settings_digest') == self.settings.digest and
+                check.get('checked_at') == proof['checked_at'] and
+                sum(r['key'] == row['key'] for r in self.journal.rows.values()) == 1)
+
+    def guard(self):
+        bind_consent(self.approval_path, self.settings, self.secret, self.broker)
+        if self.engine.read()['halted']:
+            raise ValueError('P2_DEMO_HALTED')
+        if self.clock() >= timestamp(self.expires_at):
+            raise ValueError('P2_DEMO_SESSION_EXPIRED')
+        if not self.proof_valid():
+            raise ValueError('P2_DEMO_FRESH_SHADOW_REQUIRED')
+
+    def reconcile(self):
+        native = self.broker.reconcile()
+        if self.broker.engine_path.exists():
+            state = self.engine.reconcile(self.broker)
+            if state['halted']:
+                raise ValueError('P2_DEMO_HALTED')
+        self.result = self.broker.snapshot()
+        self.last_reconciled = self.clock().isoformat()
+        return native
+
+    def status(self, state, **extra):
+        Recorder.status(self, state, **extra)
+        try:
+            if self.last_reconciled is None or (self.clock()-timestamp(self.last_reconciled)).total_seconds() >= 5 or state == 'STOPPED':
+                self.reconcile()
+            verified = self.proof_valid()
+        except Exception as error:
+            self.fail(error)
+            verified = False
+        if state == 'STOPPED' and self.last_roundtrip is None:
+            state = 'FAILED'
+        if self.execution_error:
+            state = 'FAILED'
+        native = self.broker.read()
+        costs = {}
+        for field in ('profit', 'commission', 'swap', 'fee'):
+            amounts = [a.get('evidence', {}).get('broker_amounts_signed', {}).get(field)
+                       for a in native['attempts'].values()]
+            costs['tracked_' + field + '_usd'] = (str(sum(signed(v) for v in amounts))
+                if amounts and all(v is not None for v in amounts) else None)
+        atomic_json(self.report_path, {
+            'status': 'P2_DEMO_CONTROLLER_' + state, 'state': state,
+            'heartbeat_at': self.clock().isoformat(), 'started_at': self.started_at.isoformat(),
+            'settings_digest': self.settings.digest, 'owner_approved': True,
+            'fresh_signal_shadow_verified': verified, 'last_reconciled_at': self.last_reconciled,
+            'mode': 'HALTED' if self.execution_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
+            'orders_enabled': verified and not self.execution_error and state not in ('STOPPED', 'FAILED'),
+            'submission_attempts_total': len(native['attempts']),
+            'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
+            'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.execution_reasons),
+            'last_error': self.execution_error or self.last_error,
+            'telegram_connected_once': self.last_roundtrip is not None,
+            'balance_usd': self.result.get('balance_usd'), 'equity_usd': self.result.get('equity_usd'),
+            'loss_used_usd': self.result.get('loss_used_usd'), 'realized_net_usd': self.result.get('realized_net_usd'),
+            'open_position_count': len(self.result.get('positions', [])),
+            'session_expires_at': self.expires_at,
+            **costs,
+            'interpretation': 'DEMO_ONLY_SERVER_STOPS_REMAIN_AFTER_PROCESS_STOPS',
+        })
+
+    def fail(self, error):
+        from trading_app.services.p2_demo_shadow import safe_code
+        self.execution_error = safe_code(error)
+        self.broker.permit = None
+        self.engine.stop()
+
+    def persist(self, events, cursors=None):
+        if self.execution_error or self.clock() >= timestamp(self.expires_at) or self.engine.read()['halted']:
+            Recorder.persist(self, events, cursors)
+            self.seen.update(self.journal.rows)
+            return
+        if not self.proof_valid():
+            # This entire batch remains a no-order rehearsal. Even the qualifying
+            # signal is never reused as the first order after switching modes.
+            super().persist(events, cursors)
+            for revision in sorted(self.passed_revisions & self.journal.rows.keys()):
+                row = self.journal.rows[revision]
+                if sum(r['key'] == row['key'] for r in self.journal.rows.values()) != 1:
+                    continue
+                proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
+                         'revision': revision, 'checked_at': row['demo_shadow']['checked_at']}
+                atomic_json(self.proof_path, seal(proof, self.secret))
+                break
+            return
+        Recorder.persist(self, events, cursors)
+        fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
+        self.seen.update(self.journal.rows)
+        for row in fresh:
+            if row['observation']['capture_mode'] != 'LIVE_CAPTURE':
+                continue
+            parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
+            self.journal.save_signal_parses({row['revision']: parsed})
+            if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
+                continue
+            self.evaluated += 1
+            try:
+                if timestamp(row['observation']['observed_at']) < self.started_at:
+                    raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
+                if sum(r['key'] == row['key'] for r in self.journal.rows.values()) != 1:
+                    raise ValueError('P2_DEMO_REVISED_SIGNAL')
+                self.guard()
+                self.reconcile()
+                self.broker.permit = DemoPermit(self.broker.account_key(), self.settings.digest,
+                                               self.expires_at, True, True)
+                result = self.engine.execute(self.journal.rows[row['revision']], self.broker, self.settings.digest)
+                self.execution_reasons[result['state']] += 1
+            except Exception as error:
+                from trading_app.services.p2_demo_shadow import safe_code
+                self.execution_reasons[safe_code(error)] += 1
+                if self.engine.read()['halted']:
+                    self.fail(error)
+                    break
+            finally:
+                self.broker.permit = None
