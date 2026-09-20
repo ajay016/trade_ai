@@ -1,5 +1,22 @@
 # P2 demo trading: start, check, report and stop
 
+## If start prints P2_DEMO_HALTED
+
+A previous fault left a durable halt. Repeating run cannot clear it. With MT5
+connected to the approved Exness demo, and the previous controller stopped:
+
+```powershell
+# Read-only reconciliation; no orders placed or closed.
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Only after P2_DEMO_RESTART_CHECK_PASSED, start continuous operation.
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+If resume refuses, inspect its reason; do not delete halt/ledger/approval files.
+On21 September the assistant ALREADY recovered the previous identity-check halt
+and started ONE background instance at03:03:52 Dhaka. Check status now; do not
+repeat either command while it is running. This dated notice is not live status.
+
 ## Latest repair and error logs — 18 September 2026
 
 One background continuous instance was restarted at17:06:31 UTC (23:06 Dhaka).
@@ -78,8 +95,9 @@ python -m trading_app.services.p2_demo_run status
 - `submission_attempts_total` counts attempted allocations; confirmed fills are
   separate. An open MT5 window or old report alone is not proof of operation.
 
-Transient Telegram retries remain bounded; exhausted retries, disconnected MT5,
-unknown fills, identity changes and watchdog faults can stop the service. Continuous
+Continuous Telegram recovery has no attempt-count expiry; bounded checks retain
+retry limits. Disconnected MT5, unknown fills, identity changes and watchdog
+faults can still stop the service. Continuous
 means no preset expiry, not a promise that faults cannot happen.
 
 ## Normal stop
@@ -132,9 +150,8 @@ open positions, missing execution records or changed accounts remain blocked.
 It preserves loss totals, order identities, approval and duplicate prevention.
 If blocked, ask for inspection instead of deleting ledger/stop/approval files.
 
-The old Ctrl+C halt was already checked and cleared during this implementation:
-zero attempts/positions/pending orders and zero loss. **No need to repeat resume
-for that old halt. The application was left stopped.**
+Recovery applies to the particular halt inspected. A later fault can create a
+new halt and require checked recovery again. Always read current status.
 
 ## Reports and later analysis
 

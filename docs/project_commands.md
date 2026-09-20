@@ -1,5 +1,23 @@
 # Project command reference
 
+## Monday startup halt recovered — 21 September 2026
+
+Owner's run command refused P2_DEMO_HALTED. Inspected prior status/error history:
+last session failed at2026-09-18 20:06:07 UTC with P2_MT5_IDENTITY_MISMATCH.
+The check combines missing account_info and invalid demo/server/currency fields;
+old evidence does not establish an account switch versus unavailable information.
+Read-only resume actually passed2026-09-20 21:03:19 UTC (Monday03:03 Dhaka):
+approved account/consent matched, zero attempts, open/pending positions and loss.
+Existing halt cleared through recovery checks; no files manually deleted.
+ONE continuous background run started21:03:52 UTC. Status21:04:27 UTC
+confirmed CONNECTED_IDLE, heartbeat0.5s, no error, zero attempts; STALE_QUOTE
+and fresh rehearsal pending keep orders disabled. No runtime code/settings or
+.env changes; no software tests rerun for this operational recovery. Saved status
+and actual native reconciliation were checked. Historical trades not replayed.
+Use status before starting another instance. Future P2_DEMO_HALTED requires the
+checked resume command first; it does not mean the run command is unsupported.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Recovery/logging update — 18 September 2026
 
 Already run by assistant: full P2 tests (546 passed), targeted saved-message
