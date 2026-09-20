@@ -1,5 +1,13 @@
 # Current project handoff
 
+## Owner controls startup — 21 September 2026
+
+Owner clarified they will start P2 themselves from the VS Code terminal.
+Do not start/restart a controller on their behalf without an explicit request.
+Assistant stopped its background instance; verified STOPPED at21:05:28 UTC,
+zero submission attempts/open positions, no error. Recovery already completed;
+normal run is the next owner command. No need to repeat resume for this stop.
+
 ## Monday startup halt recovered — 21 September 2026
 
 Owner's run command refused P2_DEMO_HALTED. Inspected prior status/error history:
