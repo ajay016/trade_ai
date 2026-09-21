@@ -1,5 +1,26 @@
 # Project command reference
 
+## Daily audit commands — 21 September 2026
+
+See [p2_daily_audit.md](p2_daily_audit.md) for the findings, assumptions and full
+run/status/stop/report commands. Assistant already downloaded today's ticks and
+built the report; no repeat download is needed. No .env or installation change.
+
+```powershell
+# Open the already-generated visual audit.
+Start-Process ".\data\p2\reports\day_audit\index.html"
+# Optional offline regeneration from saved ticks (no native connection).
+python -m trading_app.services.p2_day_audit --date 2026-09-21
+# Optional read-only tick refresh; do not run a second Telegram recorder.
+python -m trading_app.services.p2_day_audit --date 2026-09-21 --collect --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Offline regressions, no orders.
+python -m unittest discover -s tests -p "test_p2_day_audit.py" -v
+```
+
+Report publication refuses an occupied recorder lock rather than stopping the
+controller. Audit generation never enables trading. Existing approved demo startup
+remains in [p2_demo_operator_guide.md](p2_demo_operator_guide.md).
+
 ## Fill-confirmation repair commands — 21 September 2026
 
 Assistant ALREADY ran read-only resume successfully and rebuilt the report.

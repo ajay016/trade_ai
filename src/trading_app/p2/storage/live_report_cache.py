@@ -13,7 +13,7 @@ def folder(path, name='live_shadow'):
 
 
 def invalidate(path):
-    for name in ('live_shadow','stop_study','entry_delay','entry_distance','opposite_signals'):
+    for name in ('live_shadow','stop_study','entry_delay','entry_distance','opposite_signals','day_audit'):
         _invalidate(path,name)
 
 
@@ -29,7 +29,7 @@ def _invalidate(path,name):
 
 
 def reconcile(path,source):
-    for name in ('live_shadow','stop_study','entry_delay','entry_distance','opposite_signals'):
+    for name in ('live_shadow','stop_study','entry_delay','entry_distance','opposite_signals','day_audit'):
         _reconcile(path,source,name)
 
 

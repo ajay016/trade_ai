@@ -1,5 +1,21 @@
 # Project file map
 
+## Daily audit files — 21 September 2026
+
+- `src/trading_app/p2/shadow/day_audit.py`: `simulate` reuses deterministic risk
+  checks for chronological hypothetical portfolios; `pending_paths` separates
+  pending-entry quote touches from unsupported executable orders.
+- `src/trading_app/services/p2_day_audit.py`: read-only journal snapshot, retained
+  signal selection, bounded MT5 history download, scenario replay and HTML charts.
+- `src/trading_app/p2/storage/live_report_cache.py`: also invalidates the daily
+  report on source changes/deletion; embedded charts share report lifetime.
+- `tests/test_p2_day_audit.py`: 15 chronology, timing, policy and privacy regressions.
+- `docs/p2_daily_audit.md`: measured 21 September findings, assumptions, commands
+  and the next pending-entry comparison/parallel research plan.
+- Ignored `data/p2/market/day_audit/YYYY-MM-DD/`: broker ticks and collection metadata.
+- Ignored `data/p2/reports/day_audit/`: report.json, source binding and index.html
+  with eight embedded charts; no separate image survives privacy invalidation.
+
 ## Fill-confirmation repair — 21 September 2026
 
 Source paths below are under src/trading_app/:

@@ -1,5 +1,28 @@
 # Current project handoff
 
+## Daily signal audit — 21 September 2026
+
+Built a read-only daily portfolio/timeline audit; see [p2_daily_audit.md](p2_daily_audit.md).
+Inspected 94 accessible messages, eight initial gold signals (five immediate,
+three SELL LIMIT) and 105,394 Exness bid/ask ticks through 22:26:07 Bangladesh time.
+Actual recorded result remains one allocation, -$20.47; no order sent in this audit.
+Conditional two-allocation replay with first signal skipped for rehearsal:
+current rule -$34.004; opposite-only replacement -$34.004; replace on any eligible
+new immediate signal -$38.208; overlapping immediate signals -$59.088.
+Including the first BUY, current rule is -$74.052. That BUY hit original SL before
+TP1/TP2; intervening immediate signals included both a winner and a loser.
+Two unsupported SELL LIMIT paths reached both targets; one remains unresolved at
+the cutoff. Later signals all SELL; no evidence of provider foreknowledge.
+Six signal snapshots are backfilled, so original delivery/revisions are unknown.
+Totals assume fills, current margin/specifications and costs described in the audit;
+no stop-out simulation, no claim of final-day performance or strategy profitability.
+570 P2 tests passed in 29.437s; real read-only tick download, replay and chart checked.
+Controller observed STOPPED/READY_TO_START; owner controls startup. No controller,
+.env, approval or risk-policy change; no ML training. Keep demo development and
+research parallel. Next: verify a real complete pair, then compare pending-entry
+handling over the retained broader sample before implementing that capability.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Fill confirmation repaired and closed partial pair recovered — 21 September 2026
 
 Fixed NativeBroker.evidence: when order-ticket history is unavailable/empty,
