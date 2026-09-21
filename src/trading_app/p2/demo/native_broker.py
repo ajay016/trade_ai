@@ -12,7 +12,9 @@ import json
 import time
 import uuid
 
-from trading_app.p2.demo.engine import confirmed
+from trading_app.p2.demo.engine import confirmed, accepted
+from trading_app.p2.demo.pending import (POLICY, native_limit_request, verify_limit_order,
+    check_limit_pair, pending_confirmed, terminal_confirmed)
 from trading_app.p2.demo.native_checks import NativeChecks
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.storage.journal import WriterLock, atomic_json, utcnow
@@ -41,13 +43,14 @@ class DemoPermit:
 
 
 class NativeBroker(NativeChecks):
-    def __init__(self, source, settings, ledger_path, engine_path, identity_secret, *, clock=utcnow, permit=None):
+    def __init__(self, source, settings, ledger_path, engine_path, identity_secret, *, clock=utcnow, permit=None, pending_enabled=False):
         super().__init__(source)
         if len(identity_secret) < 32:
             raise ValueError('P2_DEMO_IDENTITY_SECRET_INVALID')
         self.settings, self.path, self.engine_path = settings, ledger_path, engine_path
         self.secret, self.clock, self.permit = identity_secret, clock, permit
         self.pairs = {}
+        self.pending_enabled = pending_enabled
         source.check_identity()
         account = source.module.account_info()
         token = hmac.new(identity_secret, str([account.login, account.server]).encode(), hashlib.sha256).hexdigest()
@@ -76,6 +79,8 @@ class NativeBroker(NativeChecks):
     def authorized(self):
         if hasattr(self, 'authorization_guard'):
             self.authorization_guard()
+        if hasattr(self,'pending_guard'):
+            self.pending_guard()
         p = self.permit
         if (p is None or p.owner_approved is not True or p.fresh_shadow_verified is not True or
                 p.account_key != self.account_key() or p.settings_digest != self.settings.digest or
@@ -96,6 +101,12 @@ class NativeBroker(NativeChecks):
         known = {a.get('position_id'): a for a in state['attempts'].values() if a.get('position_id')}
         facts['positions'] = [{'signal_key': known[p.identifier]['request']['signal_key']
                                if p.identifier in known else 'EXISTING_EXPOSURE'} for p in positions]
+        orders=self.source.module.orders_get()
+        if orders is None:
+            raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
+        known_orders={a.get('order_ticket'):a for a in state['attempts'].values() if a.get('order_ticket')}
+        facts['pending_orders']=[{'signal_key':known_orders[o.ticket]['request']['signal_key']
+            if o.ticket in known_orders else 'EXISTING_EXPOSURE'} for o in orders]
         # Persisted anchor survives restart. Also count losses on known deals;
         # profits/deposits cannot erase that gross loss budget. Cash movements
         # that do not reconcile to our known trading ledger block later entries.
@@ -125,6 +136,28 @@ class NativeBroker(NativeChecks):
     def check(self, request):
         """Recheck every native precondition; approval is enforced only at send."""
         snapshot = self.snapshot()
+        if request.get('entry_kind')=='LIMIT':
+            if not self.pending_enabled or request.get('pending_policy')!=POLICY:
+                raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')
+            pair=self.pairs.get(request['signal_key'])
+            if not pair:
+                raise ValueError('P2_DEMO_PAIR_NOT_PREPARED')
+            from trading_app.p2.demo.pending import limit_plans
+            signal={'key':request['signal_key'],'side':request['side'],'entry_low':request['price'],
+                    'entry_high':request['price'],'sl':request['sl'],
+                    'targets':{r['allocation']:r['tp'] for r in pair},'valid_until':request['valid_until'],
+                    'pending_expires_at':request['expires_at']}
+            if self.clock()>timestamp(request['valid_until']):
+                raise ValueError('P2_DEMO_STALE_SIGNAL')
+            computed=limit_plans(signal,snapshot,self.settings,self.clock())
+            if request not in pair or len(pair)!=2 or any(
+                    any(r.get(k)!=c.get(k) for k in ('symbol','side','price','sl','tp','volume','expires_at','pending_policy'))
+                    for r,c in zip(pair,computed)):
+                raise ValueError('P2_DEMO_PAIR_INVALID')
+            if timestamp(request['expires_at'])>self.clock()+timedelta(hours=1):
+                raise ValueError('P2_DEMO_PENDING_POLICY_INVALID')
+            reserved={r['client_key'] for r in pair if pending_confirmed(r,self.evidence(r))}
+            return not check_limit_pair(self,pair,snapshot,self.settings,reserved=reserved)['blockers']
         s, m = self.settings, self.source.module
         if not all(snapshot[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
             raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
@@ -189,6 +222,8 @@ class NativeBroker(NativeChecks):
 
     def native_request(self, request, snapshot):
         m = self.source.module
+        if request.get('entry_kind')=='LIMIT':
+            return native_limit_request(m,request)
         return {'action': m.TRADE_ACTION_DEAL, 'symbol': self.settings.broker_symbol,
                 'volume': float(request['volume']), 'price': float(request['price']),
                 'type': m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL,
@@ -251,6 +286,10 @@ class NativeBroker(NativeChecks):
         if not attempt or attempt['request'] != request or not attempt.get('order_ticket'):
             return unknown
         m = self.source.module
+        if request.get('entry_kind')=='LIMIT':
+            order_evidence=self.limit_evidence(request,attempt)
+            if order_evidence is not None:
+                return order_evidence
         lookup, lookup_error = 'ORDER_TICKET', None
         cached_deals = None
         if attempt.get('position_id'):
@@ -269,7 +308,8 @@ class NativeBroker(NativeChecks):
             # lookup, never a guess based on nearest price/time or latest trade.
             cached_deals = None
             sent = timestamp(attempt['attempted_at'])
-            window = m.history_deals_get(sent-timedelta(minutes=5), sent+timedelta(minutes=5))
+            end=timestamp(request['expires_at']) if request.get('entry_kind')=='LIMIT' else sent
+            window = m.history_deals_get(sent-timedelta(minutes=5), end+timedelta(minutes=5))
             lookup = 'ORDER_TIME_WINDOW'
             if window is None or len(window) > 10000:
                 return unknown | {'reason': 'P2_DEMO_HISTORY_UNAVAILABLE',
@@ -315,6 +355,88 @@ class NativeBroker(NativeChecks):
         return base | {'status': 'FILLED', 'side': 'BUY' if p.type == m.ORDER_TYPE_BUY else 'SELL',
                        'symbol': p.symbol, 'volume': canonical('volume', p.volume), 'price': str(number(p.price_open)),
                        'sl': canonical('sl', p.sl), 'tp': canonical('tp', p.tp)}
+
+    def limit_evidence(self,request,attempt):
+        """Exact ticket + unchanged native contract; absence alone proves nothing."""
+        m=self.source.module
+        unknown={'status':'UNKNOWN','client_key':request['client_key']}
+        live=m.orders_get()
+        if live is None:
+            return unknown
+        matching=[o for o in live if o.ticket==attempt['order_ticket']]
+        if matching:
+            if len(matching)!=1 or not verify_limit_order(m,matching[0],request):
+                return unknown
+            o=matching[0]
+            if o.state!=m.ORDER_STATE_PLACED or number(o.volume_current)!=number(request['volume']):
+                return unknown | {'reason':'P2_DEMO_PARTIAL_PENDING_REQUIRES_REVIEW'}
+            return {'status':'PENDING','client_key':request['client_key'],'pending_verified':True,
+                    'net_realized_usd':'0','broker_amounts_signed':dict.fromkeys(('profit','commission','swap','fee'),'0')}
+        history=m.history_orders_get(ticket=int(attempt['order_ticket']))
+        if not history:
+            history=m.history_orders_get(timestamp(attempt['attempted_at'])-timedelta(minutes=5),
+                                         timestamp(request['expires_at'])+timedelta(minutes=5))
+            if history is not None:
+                history=[o for o in history if o.ticket==attempt['order_ticket']] if len(history)<=10000 else None
+        if history is None or len(history)!=1 or history[0].ticket!=attempt['order_ticket'] or not verify_limit_order(m,history[0],request):
+            return unknown
+        o=history[0]
+        if o.state==m.ORDER_STATE_FILLED:
+            # Fill may be hours after placement. Main deal lookup uses the entire
+            # bounded resting lifetime, then exact order and position identity.
+            return None
+        statuses={m.ORDER_STATE_CANCELED:'CANCELED',m.ORDER_STATE_EXPIRED:'EXPIRED',m.ORDER_STATE_REJECTED:'REJECTED'}
+        if o.state not in statuses or getattr(o,'position_id',0)!=0 or number(o.volume_current)!=number(request['volume']):
+            return unknown
+        deals=m.history_deals_get(timestamp(attempt['attempted_at'])-timedelta(minutes=5),
+                                  timestamp(request['expires_at'])+timedelta(minutes=5))
+        if deals is None or len(deals)>10000 or any(d.order==attempt['order_ticket'] for d in deals):
+            return unknown
+        self.source.check_identity()
+        return {'status':statuses[o.state],'client_key':request['client_key'],'history_verified':True,
+                'net_realized_usd':'0','broker_amounts_signed':dict.fromkeys(('profit','commission','swap','fee'),'0')}
+
+    def cancel(self,request):
+        with WriterLock(self.path.with_suffix('.lock')):
+            self.authorized()
+            if not self.pending_enabled or request.get('pending_policy')!=POLICY:
+                raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')
+            state=self.read(); attempt=state['attempts'].get(request['client_key'])
+            engine=json.loads(self.engine_path.read_text())
+            record=engine['signals'].get(request['signal_key'],{})
+            if (not attempt or attempt['request']!=request or engine['account_key']!=self.account_key()
+                    or record.get('state')!='CANCELING'
+                    or not any(l['request']==request for l in record.get('legs',[]))):
+                raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
+            evidence=self.evidence(request)
+            if not pending_confirmed(request,evidence):
+                return evidence
+            if attempt.get('cancel_attempted_at'):
+                raise ValueError('P2_DEMO_CANCEL_ALREADY_ATTEMPTED')
+            snapshot=self.snapshot()
+            raw=self.source.module.symbol_info(request['symbol'])
+            freeze=number(getattr(raw,'trade_freeze_level',0))*number(snapshot['point'])
+            quote=number(snapshot['ask' if request['side']=='BUY' else 'bid'])
+            if freeze and abs(quote-number(request['price']))<=freeze:
+                raise ValueError('P2_DEMO_PENDING_FROZEN')
+            # The intent survives a lost response. Never resend REMOVE on restart.
+            attempt['cancel_attempted_at']=self.clock().isoformat()
+            atomic_json(self.path,state)
+            self.authorized()
+            result=self.source.module.order_send({'action':self.source.module.TRADE_ACTION_REMOVE,
+                                                   'order':int(attempt['order_ticket'])})
+            attempt['cancel_retcode']=getattr(result,'retcode',None)
+            atomic_json(self.path,state)
+            evidence=self.evidence(request)
+            for delay in (0.1,0.2,0.4):
+                if terminal_confirmed(request,evidence) or confirmed(request,evidence):
+                    break
+                time.sleep(delay)
+                evidence=self.evidence(request)
+            attempt['evidence']=evidence; attempt['status']=evidence['status']
+            attempt['position_id']=evidence.get('position_id')
+            atomic_json(self.path,state)
+            return evidence
 
     def reconcile(self):
         with WriterLock(self.path.with_suffix('.lock')):

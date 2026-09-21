@@ -1,5 +1,26 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Explicit phases and subphases — 22 September 2026
+
+This is the complete planned breakdown, including the previously omitted subphases.
+A subphase is part of its phase, not permission to invent additional packages.
+
+| Phase | Subphases | Exit |
+|---|---|---|
+| 1 Pending support | 1.1 Replay/policy DONE; 1.2 Native lifecycle/tests DONE, real read-only checks passed | Implementation complete; actual fills observed in Phase2 |
+| 2 Operational release | 2.1 Demo observation/reconciliation; 2.2 Acceptance report/P1 findings | 10 active market days, target10 complete pairs; PASS/FAIL/INSUFFICIENT |
+| 3 ML preparation | 3.1 Eligible dataset/readiness; 3.2 Frozen question/features/labels/splits/criteria | One bounded package; READY/NOT_READY |
+| 4 ML evaluation | 4.1 Predeclared candidates; 4.2 Untouched later test/selection | Two families,12 TOTAL fits; candidate/reject/inconclusive |
+| 5 ML shadow | 5.1 Recommendations only; 5.2 Paired evaluation/decision | 10 market days; adopt-for-demo/reject/inconclusive ends first experiment |
+| 6 Optional ML demo | 6.1 Approved frozen policy/fallback; 6.2 Controlled evaluation | 10 market days; keep/rollback/inconclusive, no retraining |
+| 7 Hosted single demo | 7.1 Linux/MT5 worker feasibility; 7.2 Supervision, secrets, backup/recovery drills | Can start after Phase2, independently of ML |
+| 8 Multi-user demo | 8.1 Two isolated demo accounts; 8.2 Private broker/service accounting; 8.3 Access/execution/failure isolation | Two-account pilot; wider rollout/payments separate |
+| 9 Real-money release | 9.1 Readiness decision; 9.2 Explicitly approved bounded deployment | Agreed accounts/exposure only; not authorized now |
+
+No planned1.3. Unexpected execution defects require explicit scoped repairs, not
+unnamed phases. See [p2_native_pending.md](p2_native_pending.md) for Phase1.2 evidence.
+Phase2 operational acceptance does not require a successful ML model or P1 profit.
+
 ## Progress — 22 September 2026
 
 Phase1/package1 (pending-entry replay and concrete policy proposal) is complete;

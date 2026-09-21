@@ -30,11 +30,23 @@ from trading_app.services.p2_demo_shadow import safe_code
 def paths(root):
     return {name: local_path(root, value) for name, value in {
         'key': '.secrets/p2/owner_demo.key', 'approval': 'data/p2/demo/owner_demo/approval.json',
+        'pending_approval': 'data/p2/demo/owner_demo/pending_approval.json',
         'proof': 'data/p2/demo/owner_demo/shadow_proof.json', 'ledger': 'data/p2/demo/owner_demo/native.json',
         'engine': 'data/p2/demo/owner_demo/engine.json', 'report': 'data/p2/reports/demo_controller.json',
         'stop_request': 'data/p2/demo/owner_demo/stop_request.json',
         'recovery': 'data/p2/reports/demo_restart.json',
     }.items()}
+
+
+def pending_approved(p,settings,secret):
+    if not p['pending_approval'].exists():
+        return False
+    value=unseal(p['pending_approval'],secret)
+    if (value.get('policy')!='PENDING_V1' or value.get('settings_digest')!=settings.digest or
+            value.get('scope')!='owner_demo' or value.get('expiry_seconds')!=3600 or
+            value.get('entry_endpoint')!='near'):
+        raise ValueError('P2_DEMO_PENDING_APPROVAL_INVALID')
+    return True
 
 
 def draft(root):
@@ -118,7 +130,13 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
             if number(source.module.account_info().balance) != 100 or facts['positions'] or facts['pending_orders']:
                 raise ValueError('P2_DEMO_INITIAL_ACCOUNT_NOT_EMPTY_100')
         secret = p['key'].read_bytes()
-        broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret)
+        broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret,
+                              pending_enabled=pending_approved(p,proposed,secret))
+        if broker.pending_enabled:
+            def pending_guard():
+                if not pending_approved(p,proposed,secret):
+                    raise ValueError('P2_DEMO_PENDING_APPROVAL_INVALID')
+            broker.pending_guard=pending_guard
         if recovery:
             result = recover_halt(broker, proposed, p['approval'], secret, p['recovery'], utcnow)
             atomic_json(p['report'], {'status': 'P2_DEMO_READY_TO_START', 'state': 'STOPPED',
@@ -161,7 +179,7 @@ def request_stop(root):
             'interpretation': 'WAIT_FOR_STOPPED_DOES_NOT_CLOSE_POSITIONS'}
 
 
-def run(root, seconds=None, terminal_path=None, *, recovery=False):
+def run(root, seconds=None, terminal_path=None, *, recovery=False, pending_policy=None):
     if seconds is not None and not 1 <= seconds <= 3600:
         raise ValueError('P2_DEMO_RUN_DURATION_INVALID')
     proposed = draft(root); p = paths(root)
@@ -171,6 +189,14 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False):
         approval = unseal(p['approval'], p['key'].read_bytes())
         if approval['settings_digest'] != proposed.digest:
             raise ValueError('P2_DEMO_SETTINGS_CHANGED')
+        if pending_policy:
+            if recovery or pending_policy!='PENDING_V1':
+                raise ValueError('P2_DEMO_PENDING_POLICY_INVALID')
+            # An additive signed policy preserves account binding, rehearsal proof,
+            # original loss anchor and all attempts; no ledger migration/reset.
+            atomic_json(p['pending_approval'],seal({'policy':pending_policy,
+                'settings_digest':proposed.digest,'approved_at':utcnow().isoformat(),
+                'scope':'owner_demo','expiry_seconds':3600,'entry_endpoint':'near'},p['key'].read_bytes()))
         if not recovery and p['engine'].with_suffix('.stop').exists():
             raise ValueError('P2_DEMO_HALTED')
         telegram_settings = None if recovery else load_recorder_settings(root)
@@ -253,6 +279,7 @@ def main(argv=None):
     parser.add_argument('--seconds', type=int, help='Optional bounded check (1–3600 seconds); omit to run until stopped')
     parser.add_argument('--terminal-path')
     parser.add_argument('--publication-age-seconds',type=int)
+    parser.add_argument('--pending-policy',choices=['PENDING_V1'],help='Adopt near-entry LIMIT orders with one-hour server expiry; saved for future runs')
     args = parser.parse_args(argv); root = Path.cwd().resolve()
     try:
         if args.command == 'revise-delivery':
@@ -261,7 +288,7 @@ def main(argv=None):
             result = approve(root, args.settings_digest)
         elif args.command == 'run':
             print('P2_DEMO_RUN: may place approved DEMO orders after fresh rehearsal; status/stop in another terminal.', flush=True)
-            result = run(root, args.seconds, args.terminal_path)
+            result = run(root, args.seconds, args.terminal_path, pending_policy=args.pending_policy)
         elif args.command == 'stop':
             result = request_stop(root)
         elif args.command == 'resume':

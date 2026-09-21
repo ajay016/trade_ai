@@ -41,14 +41,14 @@ class Settings:
         return fingerprint(asdict(self))
 
 
-def candidate(row, now, settings):
+def candidate(row, now, settings, *, pending_enabled=False):
     obs, parsed = row['observation'], row['signal_parse']
     if (parsed.get('parser_version')!=PARSER_VERSION or row['provider_id'] not in PROFILES or
             parsed.get('provider_id')!=row['provider_id'] or parsed.get('source_revision')!=row['revision'] or
             parsed.get('source_key')!=row['key']):
         raise ValueError('P2_DEMO_PARSE_SOURCE_MISMATCH')
     if (obs['capture_mode']!='LIVE_CAPTURE' or obs['kind']!='NEW' or obs['edited_at'] or
-            parsed['status']!='PARSED' or parsed['action']!='NEW_SIGNAL' or parsed['entry_kind']!='PROVIDER_PRICE' or
+            parsed['status']!='PARSED' or parsed['action']!='NEW_SIGNAL' or parsed['entry_kind'] not in ({'PROVIDER_PRICE','LIMIT'} if pending_enabled else {'PROVIDER_PRICE'}) or
             parsed['symbol']!='XAUUSD' or parsed['side'] not in {'BUY','SELL'} or
             not {1,2} <= dict(parsed['targets']).keys()):
         raise ValueError('P2_DEMO_FRESH_INITIAL_SIGNAL_REQUIRED')
@@ -67,12 +67,16 @@ def candidate(row, now, settings):
     if parsed.get('expires_at'):
         deadline = min(deadline, timestamp(parsed['expires_at']))
     return {'key':fingerprint(row['key']), 'side':parsed['side'], 'entry_low':parsed['entry_low'],
-            'valid_until':deadline.isoformat(),
+            'valid_until':deadline.isoformat(), 'entry_kind':parsed['entry_kind'],
+            'provider_expires_at':parsed.get('expires_at'),
             'entry_high':parsed['entry_high'], 'sl':parsed['stop_loss'], 'targets':dict(parsed['targets'])}
 
 
 def plans(signal, snapshot, settings, now):
     """Revalidate combined risk and broker geometry before either allocation."""
+    if signal.get('entry_kind') == 'LIMIT':
+        from trading_app.p2.demo.pending import limit_plans
+        return limit_plans(dict(signal, entry_kind='LIMIT_GEOMETRY'), snapshot, settings, now)
     if (snapshot['broker']!='Exness' or snapshot['server']!=settings.expected_server or
             snapshot['symbol']!=settings.broker_symbol or snapshot['currency']!='USD' or
             snapshot['demo'] is not True or snapshot['hedging'] is not True or
@@ -124,9 +128,15 @@ def confirmed(request, evidence):
             all(evidence.get(k)==request[k] for k in ('side','symbol','volume','sl','tp')))
 
 
+def accepted(request,evidence):
+    from trading_app.p2.demo.pending import pending_confirmed
+    return confirmed(request,evidence) or pending_confirmed(request,evidence)
+
+
 class Engine:
-    def __init__(self,path,settings,clock):
+    def __init__(self,path,settings,clock, *, pending_enabled=False):
         self.path,self.settings,self.clock=path,settings,clock
+        self.pending_enabled=pending_enabled
 
     def read(self):
         state=json.loads(self.path.read_text()) if self.path.exists() else {
@@ -149,18 +159,35 @@ class Engine:
                 raise ValueError('P2_DEMO_SETTINGS_NOT_APPROVED')
             if state['halted']:
                 raise ValueError('P2_DEMO_HALTED')
-            signal=candidate(row,self.clock(),self.settings)
+            signal=candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             key=signal['key']
             if key in state['signals']:
                 return state['signals'][key]
-            if any(s['state']!='SETTLED' for s in state['signals'].values()):
-                raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+            active = [r for r in state['signals'].values() if r['state']!='SETTLED']
+            if active:
+                if not self.pending_enabled or len(active)!=1 or active[0]['state']!='PENDING_PAIR':
+                    raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+                # Validate the incoming instruction BEFORE retiring a valid old pair.
+                snapshot=broker.snapshot()
+                if state['account_key']!=snapshot['account_key']:
+                    raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
+                allowed={leg['request']['signal_key'] for leg in active[0]['legs']}
+                if snapshot['positions'] or any(p.get('signal_key') not in allowed for p in snapshot['pending_orders']):
+                    raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
+                preview=plans(signal,dict(snapshot,pending_orders=[]),self.settings,self.clock())
+                if broker.check_pair(preview,dict(snapshot,pending_orders=[]),self.settings)['blockers']:
+                    raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
+                self._cancel_record(state,active[0],broker)
+                if active[0]['state']!='SETTLED':
+                    raise ValueError('P2_DEMO_PENDING_ACTIVATED')
             snapshot=broker.snapshot()
             if state['account_key'] and snapshot['account_key']!=state['account_key']:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             requests=plans(signal,snapshot,self.settings,self.clock())
             if snapshot['positions']:
                 raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
+            if signal.get('entry_kind')=='LIMIT':
+                signal['pending_expires_at']=requests[0]['expires_at']
             state['account_key']=snapshot['account_key']
             record={'state':'PREPARED','legs':[]}
             state['signals'][key]=record
@@ -172,12 +199,12 @@ class Engine:
                     fresh=broker.snapshot()
                     if fresh['account_key']!=state['account_key']:
                         raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
-                    candidate(row,self.clock(),self.settings)
+                    candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
                     current_requests=plans(signal,fresh,self.settings,self.clock())
                     request=current_requests[index]
-                    if index and not confirmed(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):
+                    if index and not accepted(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):
                         raise ValueError('P2_DEMO_FIRST_LEG_NOT_PROTECTED')
-                    if index:
+                    if index and signal.get('entry_kind')!='LIMIT':
                         first=record['legs'][0]['request']; fill=broker.evidence(first)
                         actual_risk=abs(number(fill['price'])-number(first['sl']))*number(first['volume'])*number(first['contract_size'])
                         combined=actual_risk+(number(request['combined_risk_usd'])-number(self.settings.cost_buffer_usd))/2+number(self.settings.cost_buffer_usd)
@@ -195,17 +222,55 @@ class Engine:
                     # crash here is uncertain, never permission to resend.
                     atomic_json(self.path,state)
                     evidence=broker.submit(request)
-                    if not confirmed(request,evidence):
+                    if not accepted(request,evidence):
                         raise ValueError('P2_DEMO_FILL_UNCONFIRMED')
-                    leg['status']='FILLED'
+                    leg['status']=evidence['status']
                     atomic_json(self.path,state)
-                record['state']='OPEN_PAIR'
+                record['state']='PENDING_PAIR' if all(l['status']=='PENDING' for l in record['legs']) else 'OPEN_PAIR'
             except Exception:
                 state['halted']=True; record['state']='REQUIRES_REVIEW'
                 atomic_json(self.path,state)
                 raise
             atomic_json(self.path,state)
             return record
+
+    def _cancel_record(self,state,record,broker):
+        from trading_app.p2.demo.pending import pending_confirmed, terminal_confirmed
+        requests=[leg['request'] for leg in record['legs']]
+        if len(requests)!=2 or not all(pending_confirmed(r,broker.evidence(r)) for r in requests):
+            raise ValueError('P2_DEMO_PENDING_ACTIVATED')
+        record['state']='CANCELING'
+        atomic_json(self.path,state)
+        try:
+            for leg in record['legs']:
+                # A fill can win after the first cancellation. Never open a replacement
+                # or close that filled position to manufacture an atomic pair.
+                evidence=broker.cancel(leg['request'])
+                leg['status']=evidence['status']
+                atomic_json(self.path,state)
+                if confirmed(leg['request'],evidence):
+                    record['state']='OPEN_PAIR'
+                    atomic_json(self.path,state)
+                    return
+                if not terminal_confirmed(leg['request'],evidence):
+                    raise ValueError('P2_DEMO_CANCEL_UNCONFIRMED')
+            record['state']='SETTLED'
+            atomic_json(self.path,state)
+        except Exception:
+            state['halted']=True; record['state']='REQUIRES_REVIEW'
+            atomic_json(self.path,state)
+            raise
+
+    def cancel_pending(self,key,broker,approved_digest):
+        with WriterLock(self.path.with_suffix('.lock')):
+            state=self.read()
+            if not self.pending_enabled or approved_digest!=self.settings.digest or state['halted']:
+                raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')
+            record=state['signals'].get(fingerprint(key))
+            if not record or record['state']!='PENDING_PAIR':
+                return 'P2_DEMO_NO_UNFILLED_LINKED_PAIR'
+            self._cancel_record(state,record,broker)
+            return record['state']
 
     def reconcile(self,broker,*,monitoring=False):
         with WriterLock(self.path.with_suffix('.lock')):
@@ -217,17 +282,20 @@ class Engine:
                 statuses=[]
                 for leg in record['legs']:
                     evidence=broker.evidence(leg['request'])
-                    closed=evidence.get('status')=='CLOSED' and evidence.get('client_key')==leg['request']['client_key'] and evidence.get('history_verified') is True
-                    statuses.append('CLOSED' if closed else 'FILLED' if confirmed(leg['request'],evidence) else 'UNKNOWN')
+                    from trading_app.p2.demo.pending import terminal_confirmed
+                    status=(evidence['status'] if terminal_confirmed(leg['request'],evidence) or
+                            accepted(leg['request'],evidence) else 'UNKNOWN')
+                    leg['status']=status
+                    statuses.append(status)
                 # Checked recovery may retire one already-closed allocation.
                 # Keep that explicit partial outcome across later reconciliations;
                 # an unreviewed one-leg record still cannot clear itself.
                 recovered_partial = (len(statuses)==1 and
-                                     record.get('completion')=='PARTIAL_PAIR_CLOSED')
-                if (len(statuses)==2 or recovered_partial) and all(s=='CLOSED' for s in statuses):
+                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED'})
+                if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED'} for s in statuses):
                     record['state']='SETTLED'
-                elif len(statuses)==2 and all(s in {'CLOSED','FILLED'} for s in statuses):
-                    record['state']='OPEN_PAIR'
+                elif len(statuses)==2 and all(s in {'CLOSED','FILLED','PENDING','CANCELED','EXPIRED','REJECTED'} for s in statuses):
+                    record['state']='PENDING_PAIR' if all(s=='PENDING' for s in statuses) else 'OPEN_PAIR'
                 else:
                     record['state']='REQUIRES_REVIEW'; state['halted']=True
             # Reconciliation reports evidence; it never clears the stop switch

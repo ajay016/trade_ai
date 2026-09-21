@@ -1,5 +1,28 @@
 # P2 continuation handoff
 
+## Native pending demo support — 22 September 2026
+
+Phase 1.2 implemented; see [p2_native_pending.md](p2_native_pending.md).
+Fresh explicit BUY/SELL LIMIT instructions can create two protected 0.01-lot
+pending orders under the signed PENDING_V1 addendum: near endpoint, one-hour
+server expiry (provider expiry can shorten), original SL, TP1/TP2 and existing
+risk/loss limits. Unfilled pairs reserve the slot. Eligible replacements and exact
+fresh linked CANCEL use durable cancellation intents and broker confirmation;
+fills/uncertainty prevent replacement. Partial volumes halt for review, never resize
+or resend. Native order/deal evidence supports restart and expired/cancelled records.
+Status/account page expose pending policy/count. Existing market consent, anchor,
+proof and attempts are preserved. Running processes were not restarted or stopped.
+Owner activates with p2_demo_run run --pending-policy PENDING_V1; no .env change.
+624 P2 tests passed in 36.310s; final 31 focused pending tests passed in 5.112s.
+Real read-only probe at 2026-09-21T20:01:24Z passed both order_check calls (retcode0),
+combined hypothetical risk11.00 USD and margin4.34 USD. Orders sent:0.
+Saved controller status inspected: STOPPED/READY_TO_START, not active collection.
+No new trading P&L or actual pending-fill evidence. Next Phase2: 10 active market
+days, target10 reconciled pairs; acceptance PASS/FAIL/INSUFFICIENT, then P1 findings.
+No hidden Phase1.3; demonstrated defects would be named repairs. ML remains bounded
+Phases3–6; hosting7, multi-user8, live-release9. P1 next step is unchanged:
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Pending-entry replay and policy proposal — 22 September 2026
 
 Phase1/package1 delivered; see [p2_pending_entry_plan.md](p2_pending_entry_plan.md).

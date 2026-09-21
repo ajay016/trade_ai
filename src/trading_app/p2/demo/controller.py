@@ -68,7 +68,8 @@ class DemoController(ShadowRecorder):
         self.approval_path, self.proof_path, self.secret = approval_path, proof_path, secret
         self.expires_at = expires_at
         self.stop_path = stop_path
-        self.engine = Engine(self.broker.engine_path, self.settings, self.clock)
+        self.engine = Engine(self.broker.engine_path, self.settings, self.clock,
+                             pending_enabled=getattr(self.broker,'pending_enabled',False))
         self.execution_reasons = Counter()
         self.execution_error = None
         self.last_reconciled = None
@@ -159,6 +160,8 @@ class DemoController(ShadowRecorder):
             'balance_usd': self.result.get('balance_usd'), 'equity_usd': self.result.get('equity_usd'),
             'loss_used_usd': self.result.get('loss_used_usd'), 'realized_net_usd': self.result.get('realized_net_usd'),
             'open_position_count': len(self.result.get('positions', [])),
+            'pending_order_count': len(self.result.get('pending_orders', [])),
+            'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
             'session_expires_at': self.expires_at,
             'run_mode': 'CONTINUOUS' if self.expires_at is None else 'BOUNDED',
             'stop_requested': self.stopping(),
@@ -213,6 +216,27 @@ class DemoController(ShadowRecorder):
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
+            if parsed['status']=='PARSED' and parsed['action']=='CANCEL' and self.engine.pending_enabled:
+                try:
+                    obs=row['observation']
+                    if (not parsed.get('reply_target_key') or obs.get('edited_at') or
+                            any(r['key']==row['key'] and r['revision']!=row['revision'] for r in self.journal.rows.values()) or
+                            timestamp(obs['observed_at'])<self.started_at or
+                            any(not 0<=(self.clock()-timestamp(obs[k])).total_seconds()<=float(limit)
+                                for k,limit in [('published_at',self.settings.max_signal_age_seconds),
+                                                ('observed_at',self.settings.max_processing_age_seconds)])):
+                        raise ValueError('P2_DEMO_FRESH_LINKED_CANCEL_REQUIRED')
+                    self.guard(); self.reconcile(); self.arm()
+                    outcome=self.engine.cancel_pending(parsed['reply_target_key'],self.broker,self.settings.digest)
+                    self.record_decision(row,outcome)
+                except Exception as error:
+                    from trading_app.services.p2_demo_shadow import safe_code
+                    self.record_decision(row,safe_code(error))
+                    if self.engine.read()['halted']:
+                        self.fail(error)
+                finally:
+                    self.broker.permit=None
+                continue
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
                 self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL')
                 continue
@@ -224,11 +248,7 @@ class DemoController(ShadowRecorder):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
                 self.guard()
                 self.reconcile()
-                self.broker.permit = DemoPermit(self.broker.account_key(), self.settings.digest,
-                    # Continuous supervision does not create an unlimited native
-                    # send permit. Every signal still gets a short-lived permit.
-                    min(self.clock()+timedelta(seconds=30), timestamp(self.expires_at)).isoformat()
-                    if self.expires_at else (self.clock()+timedelta(seconds=30)).isoformat(), True, True)
+                self.arm()
                 result = self.engine.execute(self.journal.rows[row['revision']], self.broker, self.settings.digest)
                 self.execution_reasons[result['state']] += 1
                 self.record_decision(row, result['state'])
@@ -241,6 +261,13 @@ class DemoController(ShadowRecorder):
                     break
             finally:
                 self.broker.permit = None
+
+    def arm(self):
+        deadline=self.clock()+timedelta(seconds=30)
+        if self.expires_at:
+            deadline=min(deadline,timestamp(self.expires_at))
+        self.broker.permit=DemoPermit(self.broker.account_key(),self.settings.digest,
+                                     deadline.isoformat(),True,True)
 
     def record_decision(self, row, outcome):
         self.journal.save_demo_decision(row['revision'], {

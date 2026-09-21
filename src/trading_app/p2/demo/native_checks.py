@@ -67,6 +67,9 @@ class NativeChecks:
         }
 
     def check_pair(self, requests, snapshot, settings):
+        if requests[0].get('entry_kind')=='LIMIT':
+            from trading_app.p2.demo.pending import check_limit_pair
+            return check_limit_pair(self,requests,snapshot,settings)
         module = self.source.module
         raw = module.symbol_info(settings.broker_symbol)
         if not getattr(raw, 'filling_mode', 0) & 1:

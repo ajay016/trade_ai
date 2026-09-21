@@ -1,5 +1,13 @@
 # Pending-entry replay and demo policy proposal
 
+## Implementation update — 22 September 2026
+
+Phase1.2 native LIMIT execution/reconciliation is now implemented and read-only
+broker checks passed. See [p2_native_pending.md](p2_native_pending.md). The policy
+below remains the design basis; owner startup explicitly adopts its signed addendum.
+No native pending orders were sent during implementation. Next is Phase2 observation,
+not another pending implementation package. Historical replay results below unchanged.
+
 22 September 2026. Phase 1, package 1 of [p2_delivery_roadmap.md](p2_delivery_roadmap.md)
 is implemented: offline replay, measured comparison and a concrete policy proposal.
 Package 2 (native pending execution/reconciliation) remains next. No pending orders

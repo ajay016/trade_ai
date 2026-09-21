@@ -93,6 +93,8 @@ Refresh your browser to read the latest saved page. While running, the controlle
 <tr><th>Stop requested</th><td>''' + text(controller.get('stop_requested', False)) + '''</td></tr>
 <tr><th>Last controller heartbeat (UTC)</th><td>''' + text(controller.get('heartbeat_at')) + '''</td></tr>
 <tr><th>Submission attempts (cumulative)</th><td>''' + text(controller.get('submission_attempts_total')) + '''</td></tr>
+<tr><th>Pending entry policy</th><td>''' + text(controller.get('pending_policy', 'DISABLED')) + '''</td></tr>
+<tr><th>Pending orders waiting at broker</th><td>''' + text(controller.get('pending_order_count')) + '''</td></tr>
 <tr><th>Controller issue</th><td>''' + text(controller.get('last_error') or 'None reported') + '''</td></tr>
 </table><p>The first qualifying fresh signal completes a no-order rehearsal. Later eligible signals may place demo orders while the approved controller runs. This saved page does not prove the process is currently running.</p></section>
 <section><h2>Latest shadow session</h2><table>

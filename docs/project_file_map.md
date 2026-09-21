@@ -1,5 +1,24 @@
 # Project file map
 
+## Native pending lifecycle — 22 September 2026
+
+- `p2/demo/pending.py`: fixed PENDING_V1 geometry, native LIMIT request construction,
+  combined broker risk/margin checks and evidence predicates; no sends.
+- `p2/demo/engine.py`: pending reservation, eligible unfilled replacement, durable
+  cancellation and restart states; fills block replacement.
+- `p2/demo/native_broker.py`: exact-ticket live/history evidence, bounded late-fill
+  lookup, protected pending placement and durable REMOVE; no blind retries.
+- `p2/demo/native_checks.py`, `coordinator.py`: read-only LIMIT rehearsal checks.
+- `p2/demo/controller.py`: fresh linked cancellation, policy/count status; no reversal.
+- `p2/demo/run_control.py`: verified terminal pending/partial recovery without reset.
+- `services/p2_demo_run.py`: signed additive pending policy activation on owner startup.
+- `services/p2_pending_check.py`: bounded read-only broker capability command; no ledger writes/orders.
+- `services/p2_account_report.py`: pending policy/count displayed in existing account page.
+- `tests/test_p2_pending_native.py`:31 native-shaped/controller/lifecycle/failure regressions.
+- `docs/p2_native_pending.md`: current instructions, findings, failures and Phase2 next step.
+- Ignored `data/p2/demo/owner_demo/pending_approval.json`: signed policy, existing settings
+  binding; `data/p2/reports/pending_check.json`: sanitized read-only capability report.
+
 ## Pending-entry replay files — 22 September 2026
 
 Under `src/trading_app/`:

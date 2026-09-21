@@ -1,5 +1,18 @@
 # Project command reference
 
+## Native pending demo commands — 22 September 2026
+
+Full runbook and already-run checks: [p2_native_pending.md](p2_native_pending.md).
+- First adoption/start: `python -m trading_app.services.p2_demo_run run --pending-policy PENDING_V1 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+- Later starts use the normal run command; signed pending policy persists.
+- `python -m trading_app.services.p2_demo_run status` now shows pending policy/count.
+- `python -m trading_app.services.p2_demo_run stop` stops entries; broker pending
+  orders can still activate until cancellation/server expiry. Positions retain SL/TP.
+- ALREADY RUN: `python -m trading_app.services.p2_pending_check --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`: no sends, both broker checks passed.
+- ALREADY RUN: `python -m unittest discover -s tests -p "test_p2_pending_native.py" -q` (31 passed) and full P2 suite (624 passed before final focused additions).
+- Owner controls restarts; never run a duplicate controller or standalone Telegram
+  recorder alongside it. No .env edits/install needed. Reporter stays separate.
+
 ## Pending replay commands — 22 September 2026
 
 See [p2_pending_entry_plan.md](p2_pending_entry_plan.md) for full commands/results.

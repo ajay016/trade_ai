@@ -81,13 +81,15 @@ class ShadowRecorder(Recorder):
                 # NEW snapshot; evaluating the earlier text would ignore known data.
                 if conflicting_revision(self.journal, row):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
-                signal = candidate(self.journal.rows[row['revision']], self.clock(), self.settings)
+                signal = candidate(self.journal.rows[row['revision']], self.clock(), self.settings,
+                                   pending_enabled=getattr(self.broker,'pending_enabled',False))
                 snapshot = self.broker.snapshot()
                 requests = plans(signal, snapshot, self.settings, self.clock())
                 result.update(snapshot=snapshot, requests=requests)
                 result.update(self.broker.check_pair(requests, snapshot, self.settings))
                 # A slow native call cannot certify a request that expired meanwhile.
-                candidate(self.journal.rows[row['revision']], self.clock(), self.settings)
+                candidate(self.journal.rows[row['revision']], self.clock(), self.settings,
+                                   pending_enabled=getattr(self.broker,'pending_enabled',False))
                 plans(signal, snapshot, self.settings, self.clock())
                 if not result['blockers']:
                     result['status'] = 'PASSED_REQUEST_CHECKS'

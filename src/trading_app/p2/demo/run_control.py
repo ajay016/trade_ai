@@ -44,7 +44,7 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
         raise ValueError('P2_DEMO_LOSS_LIMIT')
     engine = Engine(broker.engine_path, settings, clock)
     state = engine.reconcile(broker, monitoring=True) if engine.path.exists() else None
-    if any(a['status'] != 'CLOSED' for a in native['attempts'].values()):
+    if any(a['status'] not in {'CLOSED','CANCELED','EXPIRED','REJECTED'} for a in native['attempts'].values()):
         raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
     if native['attempts'] and state is None:
         raise ValueError('P2_DEMO_EXECUTION_STATE_MISSING')
@@ -59,15 +59,16 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
                 request = leg['request']; key = request['client_key']
                 attempt = native['attempts'].get(key)
                 if (key in covered or not attempt or attempt['request'] != request or
-                        attempt['status'] != 'CLOSED'):
+                        attempt['status'] not in {'CLOSED','CANCELED','EXPIRED','REJECTED'}):
                     raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
                 covered.add(key)
-                leg['status'] = 'CLOSED'
+                leg['status'] = attempt['status']
             # A one-leg pair is NOT a successful two-leg execution. It can be
             # retired only after exact native history proves every sent leg
             # closed and the account is flat. Never submit its missing leg.
             if len(legs) == 1:
-                record['completion'] = 'PARTIAL_PAIR_CLOSED'
+                record['completion'] = ('PARTIAL_PENDING_RETIRED' if legs[0]['request'].get('entry_kind')=='LIMIT'
+                                        else 'PARTIAL_PAIR_CLOSED')
                 recovered_partial_pairs += 1
             record['state'] = 'SETTLED'
         if covered != set(native['attempts']):
