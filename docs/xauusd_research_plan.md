@@ -1,5 +1,23 @@
 # XAUUSD research plan
 
+## Automatic daily report — 21 September 2026
+
+Implemented separate local reporting process; see [p2_automatic_report.md](p2_automatic_report.md).
+`python -m trading_app.services.p2_day_report` serves http://127.0.0.1:8766/,
+rebuilds every five minutes, refreshes the browser every30s and follows Bangladesh
+date rollover. Uses incremental read-only MT5 history plus saved Telegram messages;
+no AI usage, trading commands, duplicate Telegram client or execution-process lock.
+Source/settings changes, deletion and retention expiry hide outdated derived content.
+Reports remain in memory, broker ticks on disk; raw exception text is never displayed.
+26 focused tests passed0.756s. Actual temporary HTTP server/chart/JSON check passed;
+real MT5 refresh reached110,269 ticks through23:00:32 Dhaka. Same recorded eight
+signal paths:4 both-target,3 original-stop,1 unresolved. No new Telegram backfill.
+Actual executed result remains distinct from these hypothetical signal outcomes.
+No continuous reporter was left running; owner starts it beside the demo terminal.
+No .env, trading settings, controller start/stop or P1 change. Next trading work:
+pending-entry comparison and supported cancellation/expiry/exposure handling.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Daily signal audit — 21 September 2026
 
 Built a read-only daily portfolio/timeline audit; see [p2_daily_audit.md](p2_daily_audit.md).

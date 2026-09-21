@@ -1,5 +1,11 @@
 # Daily signal and portfolio audit
 
+## Automatic page now available
+
+Use [p2_automatic_report.md](p2_automatic_report.md) to start a local page that
+rebuilds every five minutes without an assistant. The commands below still work
+for a one-off static snapshot. The dated findings below retain their original cutoff.
+
 ## 21 September 2026: measured findings
 
 This is a partial-day reconstruction through **22:26:07 Bangladesh time**, not a

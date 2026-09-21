@@ -1,5 +1,19 @@
 # Project file map
 
+## Automatic daily report files — 21 September 2026
+
+- `services/p2_day_report.py` (under `src/trading_app/`): separate read-only
+  loopback HTTP page, automatic refresh worker, date rollover, safe errors and
+  retained-source validation; no execution or Telegram collection endpoints.
+- `services/p2_day_audit.py`: reusable `build` without the controller lock,
+  incremental history overlap replacement, dynamic receipt counts/outcome summary.
+  Existing `run` still publishes a one-off static report with its original lock.
+- `tests/test_p2_day_report.py`:11 additional HTTP, privacy, rollover, failure,
+  lock-isolation, outcome-count and incremental-collection regressions.
+- `docs/p2_automatic_report.md`: owner commands, capabilities/limits and checks.
+- Ignored `.secrets/p2/day_report.lock` and `day_audit.lock`: reporter singleton
+  and analysis/cache ownership; independent of demo/recorder process.lock.
+
 ## Daily audit files — 21 September 2026
 
 - `src/trading_app/p2/shadow/day_audit.py`: `simulate` reuses deterministic risk

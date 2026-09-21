@@ -1,5 +1,23 @@
 # Project command reference
 
+## Automatic report commands — 21 September 2026
+
+See [p2_automatic_report.md](p2_automatic_report.md). No .env/install change.
+Start in a SECOND terminal, alongside the existing demo controller:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_day_report --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Open http://127.0.0.1:8766/ in the browser.
+# Ctrl+C here stops reporting only; demo trading is a separate process.
+```
+
+Defaults:5-minute analysis rebuild,30-second page refresh, current Bangladesh date.
+Use `--date 2026-09-21` for a fixed day; `--saved-only` is offline and cannot fetch
+new prices. Tests: `python -m unittest discover -s tests -p "test_p2_day*.py" -v`.
+Assistant already ran a temporary HTTP check and one real read-only price refresh;
+no repeat verification needed. Owner starts continuous reporting when desired.
+
 ## Daily audit commands — 21 September 2026
 
 See [p2_daily_audit.md](p2_daily_audit.md) for the findings, assumptions and full

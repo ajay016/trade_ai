@@ -71,6 +71,17 @@ def collect(root, day, signals, settings, directory, terminal):
         start=datetime.fromisoformat(signals[0]['published_at'])-timedelta(minutes=1)
         end=min(datetime.now(UTC),datetime.combine(day+timedelta(days=1),time(),LOCAL).astimezone(UTC))
         cursor=start
+        # Re-download a short overlap, replacing it rather than duplicating it.
+        # A newly discovered earlier signal or changed settings requires a full
+        # bounded refresh. Original page receipt timestamps remain separate.
+        old_path=directory/'metadata.json'
+        if old_path.exists() and (directory/'ticks.npz').exists():
+            old=json.loads(old_path.read_text())
+            if old.get('settings_digest')==settings.digest and old.get('start')==start.isoformat():
+                cursor=max(start,min(end,datetime.fromisoformat(old['end']))-timedelta(seconds=2))
+                with np.load(directory/'ticks.npz',allow_pickle=False) as saved:
+                    chunks.append(saved['ticks'][saved['ticks']['time_msc']<cursor.timestamp()*1000])
+                pages=old.get('pages',[])
         while cursor<end:
             stop=min(cursor+timedelta(minutes=10),end)
             raw=m.copy_ticks_range(settings.broker_symbol,cursor,stop,m.COPY_TICKS_ALL)
@@ -93,10 +104,11 @@ def collect(root, day, signals, settings, directory, terminal):
             margins.append(float(margin))
         # Store broker data separately; no Telegram bodies/levels in market files.
         directory.mkdir(parents=True,exist_ok=True)
-        np.savez_compressed(directory/'ticks.npz',ticks=ticks)
+        np.savez_compressed(directory/'ticks.tmp.npz',ticks=ticks)
+        (directory/'ticks.tmp.npz').replace(directory/'ticks.npz')
         atomic_json(directory/'metadata.json',{'start':start.isoformat(),'end':end.isoformat(),'pages':pages,
             'spec':spec,'margin_per_leg':margins,'signal_revision_order':[s['source_revision'] for s in signals],
-            'provenance':'HISTORICAL_BACKFILL','tick_count':len(ticks)})
+            'provenance':'HISTORICAL_BACKFILL','tick_count':len(ticks),'settings_digest':settings.digest})
     finally:source.close()
 
 
@@ -141,10 +153,40 @@ def render(report, ticks):
                 lines.append(f"Entry {path['entry_level']} touched {local(path['entry_touch_at'])}; "+'; '.join(f'{k}: {local(v)}' for k,v in path['first_touches'].items()))
         chronology+='<tr>'+''.join('<td>'+html.escape(str(v))+'</td>' for v in [n,local(s['published_at']),s['parsed']['side'],s['parsed']['entry_kind'],'; '.join(lines)])+'</tr>'
     coverage=html.escape(json.dumps(report['coverage']))
-    return '<!doctype html><meta charset="utf-8"><title>P2 daily audit</title><style>body{font:16px system-ui;max-width:1200px;margin:35px auto;padding:20px}td,th{padding:9px;border-bottom:1px solid #ddd}img{width:100%}pre{white-space:pre-wrap}</style><h1>P2 daily audit — '+report['date']+'</h1><p>Conditional reconstruction; no orders sent. Chart/table times are Bangladesh time; machine details use UTC. Starting equity $100. Current specs/margin, zero commission/swap scenario; observed spread, stated slippage. Two first signals use recorded live receipts; six backfilled snapshots use edit/publication time plus 10 seconds, with unknown original receipt/revision history. Broker acceptance and historical margin cannot be proven. Stops stay original; provider updates are not applied. Broker stop-out is not simulated; capital-exhausted paths are not viable account forecasts.</p><p>Coverage: '+coverage+'</p><table><tr><th>Scenario</th><th>Realized $</th><th>Floating $</th><th>Max drawdown $</th><th>Peak legs</th><th>Peak initial SL risk $</th><th>Validity</th></tr>'+table+'</table><h2>Individual signal chronology</h2><p>Pending-entry rows show quote touches only, through the data cutoff. They are unsupported by the controller and excluded from current-policy P&amp;L. A target touched after a stop is not a winning trade.</p><table><tr><th>Signal</th><th>Posted</th><th>Side</th><th>Instruction</th><th>Broker path</th></tr>'+chronology+'</table><p>Independent charts ignore overlap to show each signal’s path. Trade outcome calculations use every saved tick; charts show minute ranges.</p><img src="data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode()+'">'+details
+    live=sum(s.get('live_received_at') is not None for s in signals)
+    names={'both_targets':'Both targets reached','stop_before_both_targets':'Stop before both targets',
+           'unresolved':'Unresolved','range_dependent':'Depends on entry within the range','not_entered':'No entry'}
+    counts=' · '.join(html.escape(names[k])+': '+str(v) for k,v in report['signal_outcomes'].items())
+    return '<!doctype html><meta charset="utf-8"><title>P2 daily audit</title><style>body{font:16px system-ui;max-width:1200px;margin:35px auto;padding:20px}td,th{padding:9px;border-bottom:1px solid #ddd}img{width:100%}pre{white-space:pre-wrap}</style><h1>P2 daily audit — '+report['date']+'</h1><p>Conditional reconstruction; no orders sent. Chart/table times are Bangladesh time; machine details use UTC. Starting equity $100. Current specs/margin, zero commission/swap scenario; observed spread, stated slippage. '+str(live)+' signals use recorded live receipts; '+str(len(signals)-live)+' backfilled snapshots use edit/publication time plus 10 seconds, with unknown original receipt/revision history. Broker acceptance and historical margin cannot be proven. Stops stay original; provider updates are not applied. Broker stop-out is not simulated; capital-exhausted paths are not viable account forecasts.</p><p>Independent signal outcomes (not actual account trades): '+counts+'</p><p>Coverage: '+coverage+'</p><table><tr><th>Scenario</th><th>Realized $</th><th>Floating $</th><th>Max drawdown $</th><th>Peak legs</th><th>Peak initial SL risk $</th><th>Validity</th></tr>'+table+'</table><h2>Individual signal chronology</h2><p>Pending-entry rows show quote touches only, through the data cutoff. They are unsupported by the controller and excluded from current-policy P&amp;L. A target touched after a stop is not a winning trade.</p><table><tr><th>Signal</th><th>Posted</th><th>Side</th><th>Instruction</th><th>Broker path</th></tr>'+chronology+'</table><p>Independent charts ignore overlap to show each signal’s path. Trade outcome calculations use every saved tick; charts show minute ranges.</p><img src="data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode()+'">'+details
 
 
-def run(root, day, download=False, terminal=r'C:\Program Files\MetaTrader 5\terminal64.exe'):
+def outcome_counts(independent,paths):
+    counts=Counter()
+    for n,result in enumerate(independent,1):
+        pending=[p for p in paths if p['signal']==n]
+        if pending:
+            results=set()
+            for p in pending:
+                touches=p['first_touches'];sl=touches.get('SL');tp=touches.get('TP2')
+                results.add('both_targets' if tp and (not sl or tp<sl) else
+                            'stop_before_both_targets' if sl else 'unresolved')
+            label=next(iter(results)) if len(results)==1 else 'range_dependent'
+        else:
+            legs=result['legs']
+            label=('both_targets' if len(legs)==2 and all(l.get('outcome')=='TP' for l in legs) else
+                   'stop_before_both_targets' if any(l.get('outcome')=='SL' for l in legs) else
+                   'unresolved' if legs else 'not_entered')
+        counts[label]+=1
+    return dict(counts)
+
+
+def build(root,day,download=False,terminal=r'C:\Program Files\MetaTrader 5\terminal64.exe'):
+    # Separate report-only lock: never waits for or changes controller ownership.
+    with WriterLock(local_path(root,'.secrets/p2/day_audit.lock')):
+        return _build(root,day,download,terminal)
+
+
+def _build(root, day, download=False, terminal=r'C:\Program Files\MetaTrader 5\terminal64.exe'):
     # Respect retention without opening a mutating Journal or purging a running
     # collector. Expired source days cannot create fresh derived reports.
     if datetime.combine(day,time(),LOCAL)<datetime.now(UTC)-timedelta(days=load_retention_days(root)):
@@ -177,7 +219,16 @@ def run(root, day, download=False, terminal=r'C:\Program Files\MetaTrader 5\term
         'max_tick_gap_seconds':float(np.max(np.diff(ticks['time_msc']))/1000),
         'same_millisecond_pairs':int(np.sum(np.diff(ticks['time_msc'])==0)),
         'execution_eligible':False,'orders_sent':0,'ml_training_performed':False}
+    report['signal_outcomes']=outcome_counts(independent,report['pending_paths'])
+    report['settings_digest']=settings.digest
     markup=render(report,ticks)
+    if snapshot(raw)[1]!=binding:raise ValueError('P2_DAY_SOURCE_CHANGED')
+    return report,markup
+
+
+def run(root,day,download=False,terminal=r'C:\Program Files\MetaTrader 5\terminal64.exe'):
+    report,markup=build(root,day,download,terminal)
+    raw=local_path(root,'data/p2/raw/journal.jsonl');binding=report['source_fingerprint']
     # Brief lock only to publish a source-bound report. Never stop an active
     # controller to obtain it; if busy, the command fails and leaves it alone.
     with WriterLock(root/'.secrets/p2/process.lock'):
@@ -185,7 +236,7 @@ def run(root, day, download=False, terminal=r'C:\Program Files\MetaTrader 5\term
         target=local_path(root,'data/p2/reports/day_audit');target.mkdir(parents=True,exist_ok=True)
         atomic_json(target/'report.json',report);atomic_json(target/'binding.json',{'source_fingerprint':binding})
         (target/'index.html').write_text(markup,encoding='utf-8')
-    return {k:report[k] for k in ('date','coverage','max_tick_gap_seconds','same_millisecond_pairs')}|{'scenarios':[{k:x[k] for k in ('label','realized_pnl','floating_pnl','max_drawdown','peak_legs')} for x in scenarios]}
+    return {k:report[k] for k in ('date','coverage','max_tick_gap_seconds','same_millisecond_pairs','signal_outcomes')}|{'scenarios':[{k:x[k] for k in ('label','realized_pnl','floating_pnl','max_drawdown','peak_legs')} for x in report['scenarios']]}
 
 
 if __name__=='__main__':
