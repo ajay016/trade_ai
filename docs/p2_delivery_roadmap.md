@@ -1,5 +1,12 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Progress — 22 September 2026
+
+Phase1/package1 (pending-entry replay and concrete policy proposal) is complete;
+see [p2_pending_entry_plan.md](p2_pending_entry_plan.md). Evidence is three usable
+LIMIT signals; no optimal-expiry claim. Next is package2 native pending execution
+and reconciliation. Pending trading is not enabled. Other phase budgets unchanged.
+
 Recorded 21 September 2026 at the owner's request. This is the current delivery
 sequence; older dated next-step notices are historical. The blueprint remains
 authoritative. This plan changes no running process, approval, risk setting or

@@ -1,5 +1,21 @@
 # Project command reference
 
+## Pending replay commands — 22 September 2026
+
+See [p2_pending_entry_plan.md](p2_pending_entry_plan.md) for full commands/results.
+Assistant already ran replay and597 P2 tests; repeats are optional, no .env edits.
+
+```powershell
+python -m trading_app.services.p2_pending_study --date 2026-09-21
+python -m unittest discover -s tests -p "test_p2_pending_study.py" -v
+```
+
+To view the new section, Ctrl+C ONLY in the reporting terminal, then run
+`python -m trading_app.services.p2_day_report --date 2026-09-21 --saved-only`
+and open http://127.0.0.1:8766/. Do not restart the demo controller for this.
+Use the ordinary date-free reporting command instead for automatic current-day
+updates. Run one reporter at a time; no pending orders are enabled by either mode.
+
 ## Automatic report commands — 21 September 2026
 
 See [p2_automatic_report.md](p2_automatic_report.md). No .env/install change.

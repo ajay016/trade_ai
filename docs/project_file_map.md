@@ -1,5 +1,17 @@
 # Project file map
 
+## Pending-entry replay files — 22 September 2026
+
+Under `src/trading_app/`:
+- `p2/shadow/day_audit.py`: optional pending reservation/activation/expiry/cancel
+  state in the shared offline replay; existing default market-only policy retained.
+- `p2/shadow/pending_study.py`: fixed near/far x1h/4h grid and independent cases.
+- `services/p2_pending_study.py`: retained-cohort inventory plus saved-data CLI.
+- `services/p2_day_audit.py`: linked-cancel chronology and pending comparison tables
+  in the existing source-bound report, with existing deletion/retention guards.
+Other files: `tests/test_p2_pending_study.py` (16 regressions) and
+`docs/p2_pending_entry_plan.md` (results, proposal, commands, next native package).
+
 ## Finite roadmap — 21 September 2026
 
 `docs/p2_delivery_roadmap.md` defines nine delivery phases, separate operational

@@ -1,5 +1,25 @@
 # P2: Telegram signal collection and evaluation
 
+## Pending-entry replay and policy proposal — 22 September 2026
+
+Phase1/package1 delivered; see [p2_pending_entry_plan.md](p2_pending_entry_plan.md).
+Optional pending replay now covers reserved one-pair exposure, near/far range
+entry,1h/4h expiry, exact linked cancellation, qualifying unfilled replacement,
+activation and original SL/TP chronology. Default market-only execution unchanged.
+Current retention10 days: of139 frozen revisions,12 eligible,97 outside window,
+30 unavailable; eligible older cohort has no LIMIT. Three21 September LIMITs
+replayed with110,269 saved ticks through23:00:32 Dhaka; no new collection/orders.
+With first rehearsal skipped: baseline-$34.004 closed; pending-$30.104 closed plus
+$4.268 floating, equity improvement$8.168; max drawdown rises48.594 to59.420.
+All four pending variants tie in the portfolio. Sample cannot establish best expiry.
+597 P2 tests passed39.984s; final16 pending regressions passed0.008s; saved-data command and separate temporary HTTP page
+verified10 portfolio/12 independent cases. Existing processes untouched.
+Proposal: near endpoint,1h owner timeout, cancel unfilled only for qualifying new
+signal or exact linked cancellation; filled exposure is not reversed. Proposal is
+not enabled/approved by this change. Next: Phase1/package2 native pending adapter,
+ledger/reconciliation and broker feasibility. No .env or P1 change; P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. ML phases remain bounded/later.
+
 ## Finite P2 delivery roadmap — 21 September 2026
 
 Owner requested explicit phases and an end to open-ended ML development.

@@ -13,6 +13,7 @@ import numpy as np
 from trading_app.p2.demo.engine import Settings
 from trading_app.p2.config import load_retention_days, local_path
 from trading_app.p2.shadow.day_audit import simulate, pending_paths, iso
+from trading_app.p2.shadow.pending_study import compare as compare_pending
 from trading_app.p2.signals.parser import parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.shadow.inputs import fingerprint
@@ -52,7 +53,10 @@ def select(rows, day):
         elif parsed['action']!='NONE':
             updates.append({'published_at':obs['published_at'],'action':parsed['action'],
                             'parse_status':parsed['status'],'reason':parsed['reason'],
-                            'operations':parsed['operations'],'native_reply_present':obs.get('reply_to_message_id') is not None})
+                            'operations':parsed['operations'],'native_reply_present':obs.get('reply_to_message_id') is not None,
+                            'cancel_key':parsed.get('reply_target_key'),
+                            'available_at':obs['observed_at'] if obs['kind']=='NEW' and obs['capture_mode']=='LIVE_CAPTURE' else
+                                (datetime.fromisoformat(obs['edited_at'] or obs['published_at'])+timedelta(seconds=10)).isoformat()})
     if not 1<=len(signals)<=64: raise ValueError('P2_DAY_SIGNAL_COUNT')
     return signals,{'messages':len(groups),'parse_counts':dict(counts),'updates':updates}
 
@@ -143,6 +147,15 @@ def render(report, ticks):
     fig.tight_layout();buffer=io.BytesIO();fig.savefig(buffer,format='png',dpi=105);plt.close(fig)
     table=''.join('<tr>'+''.join('<td>'+html.escape(str(v))+'</td>' for v in [x['label'],x['realized_pnl'],x['floating_pnl'],x['max_drawdown'],x['peak_legs'],x['peak_initial_sl_risk'],'CAPITAL EXHAUSTED' if x['capital_exhausted'] else 'Conditional'])+'</tr>' for x in report['scenarios'])
     details=''.join(f'<h3>{html.escape(x["label"])}</h3><pre>{html.escape(json.dumps(x["events"],indent=2))}</pre>' for x in report['scenarios'])
+    study=report['pending_study']
+    rows=''.join('<tr>'+''.join('<td>'+html.escape(str(v))+'</td>' for v in [
+        x['label'],'Yes' if x['first_rehearsal_skipped'] else 'No',x['realized_pnl'],x['floating_pnl'],
+        round(x['realized_pnl']+x['floating_pnl'],4),x.get('equity_difference_from_baseline',0),
+        x['open_legs'],x['pending_legs_at_cutoff']])+'</tr>' for x in study['portfolios'])
+    individual=''.join('<tr>'+''.join('<td>'+html.escape(str(v))+'</td>' for v in [
+        x['cohort_signal'],x['label'],x['realized_pnl'],x['floating_pnl'],
+        ', '.join(p['status'] for p in x['pending_records']) or x['events'][0]['decision']])+'</tr>' for x in study['independent_limits'])
+    details='<h2>Pending-entry experiment — not enabled for trading</h2><p>Near uses the nearer range endpoint; far uses the other endpoint. 1H/4H are tested owner timeouts, not provider instructions. Pending pairs reserve the single pair slot. A qualifying new signal cancels an unfilled pair; it never closes an already filled position. Quote touches assume both limit legs fill; broker acceptance and cancellation latency are unverified. Floating profit is not booked profit.</p><table><tr><th>Rule</th><th>First rehearsal skipped</th><th>Closed $</th><th>Floating $</th><th>Combined $</th><th>Difference vs baseline $</th><th>Open legs</th><th>Pending legs</th></tr>'+rows+'</table><h3>Independent limit signals (overlap ignored)</h3><table><tr><th>Signal</th><th>Rule</th><th>Closed $</th><th>Floating $</th><th>Pending outcome</th></tr>'+individual+'</table>'+details
     def local(value):
         return datetime.fromisoformat(value).astimezone(LOCAL).strftime('%H:%M:%S') if value else 'Not touched'
     chronology=''
@@ -221,6 +234,8 @@ def _build(root, day, download=False, terminal=r'C:\Program Files\MetaTrader 5\t
         'execution_eligible':False,'orders_sent':0,'ml_training_performed':False}
     report['signal_outcomes']=outcome_counts(independent,report['pending_paths'])
     report['settings_digest']=settings.digest
+    cancellations=[u for u in summary['updates'] if u['action']=='CANCEL' and u['parse_status']=='PARSED' and u['cancel_key']]
+    report['pending_study']=compare_pending(signals,ticks,settings,facts,cancellations)
     markup=render(report,ticks)
     if snapshot(raw)[1]!=binding:raise ValueError('P2_DAY_SOURCE_CHANGED')
     return report,markup
