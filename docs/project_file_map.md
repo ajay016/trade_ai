@@ -1,5 +1,17 @@
 # Project file map
 
+## Fill-confirmation repair — 21 September 2026
+
+Source paths below are under src/trading_app/:
+- p2/demo/native_broker.py: exact-order bounded history fallback, verified position
+  lookup, read-only confirmation retries, preserved initial lookup diagnostics.
+- p2/demo/run_control.py: closed partial-pair recovery with exact ledger mapping,
+  no missing-leg resend, preserved losses and updated account metrics.
+- p2/demo/engine.py: preserve reviewed PARTIAL_PAIR_CLOSED settlement on restart.
+- services/p2_demo_run.py: recovered financial status and actionable halt message.
+- tests/test_p2_fill_confirmation.py: nine failure/recovery regressions; existing
+  native fixture supports documented interval and keyword history signatures.
+
 ## Parser suffix and durable diagnostics — 18 September 2026
 
 - p2/signals/parser.py: reviewed DOUBLE LOTSIZE suffix metadata; fixed owner lots unchanged.

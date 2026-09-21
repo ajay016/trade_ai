@@ -219,7 +219,12 @@ class Engine:
                     evidence=broker.evidence(leg['request'])
                     closed=evidence.get('status')=='CLOSED' and evidence.get('client_key')==leg['request']['client_key'] and evidence.get('history_verified') is True
                     statuses.append('CLOSED' if closed else 'FILLED' if confirmed(leg['request'],evidence) else 'UNKNOWN')
-                if len(statuses)==2 and all(s=='CLOSED' for s in statuses):
+                # Checked recovery may retire one already-closed allocation.
+                # Keep that explicit partial outcome across later reconciliations;
+                # an unreviewed one-leg record still cannot clear itself.
+                recovered_partial = (len(statuses)==1 and
+                                     record.get('completion')=='PARTIAL_PAIR_CLOSED')
+                if (len(statuses)==2 or recovered_partial) and all(s=='CLOSED' for s in statuses):
                     record['state']='SETTLED'
                 elif len(statuses)==2 and all(s in {'CLOSED','FILLED'} for s in statuses):
                     record['state']='OPEN_PAIR'

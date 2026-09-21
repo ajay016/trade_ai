@@ -21,7 +21,7 @@ class NativeBrokerTests(TestCase):
         self.m.raw.bid = 3000.8; self.m.raw.ask = 3001
         self.positions = []; self.deals = []; self.sends = []; self.behaviors = []
         self.m.positions_get = lambda: tuple(self.positions)
-        self.m.history_deals_get = lambda **kw: tuple(d for d in self.deals if
+        self.m.history_deals_get = lambda *args, **kw: tuple(d for d in self.deals if
             ('ticket' not in kw or d.order == kw['ticket']) and
             ('position' not in kw or d.position_id == kw['position']))
         self.m.order_send = self.send
@@ -136,7 +136,7 @@ class NativeBrokerTests(TestCase):
 
     def test_missing_history_or_duplicate_deal_is_not_closed(self):
         self.execute(); request = next(iter(self.broker.read()['attempts'].values()))['request']
-        self.m.history_deals_get = lambda **kw: None
+        self.m.history_deals_get = lambda *args, **kw: None
         self.assertEqual(self.broker.evidence(request)['status'], 'UNKNOWN')
         self.assertEqual(len(self.sends), 2)
 

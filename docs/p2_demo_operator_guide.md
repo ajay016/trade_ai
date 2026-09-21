@@ -1,5 +1,31 @@
 # P2 demo trading: start, check, report and stop
 
+## Fill-confirmation repair commands — 21 September 2026
+
+Assistant ALREADY ran read-only resume successfully and rebuilt the report.
+Balance79.53, recorded loss20.47; controller STOPPED. No repeat resume needed for
+this recovered halt. Owner controls startup; no .env or approval change.
+
+```powershell
+# VS Code, existing venv interpreter, project-root PowerShell:
+.\venv\Scripts\Activate.ps1
+# OWNER starts continuous demo execution; keep this terminal open.
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# In another terminal: read status or request stop.
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_demo_run stop
+# Open report already refreshed by recovery:
+Start-Process ".\data\p2\reports\account\index.html"
+# Optional verification, already run by assistant:
+python -m unittest discover -s tests -p "test_p2_fill_confirmation.py" -q
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+Retained rehearsal is valid; no new rehearsal was imposed by this repair.
+Fresh connected DEMO_EXECUTION/eligible quote enables qualifying signals.
+If halted again, inspect the saved cause. Resume does not start collection or
+send orders; open/uncertain exposures still block recovery. Never delete state.
+
 ## Owner controls startup — 21 September 2026
 
 Owner clarified they will start P2 themselves from the VS Code terminal.

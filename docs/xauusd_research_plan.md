@@ -1,5 +1,35 @@
 # XAUUSD research plan
 
+## Fill confirmation repaired and closed partial pair recovered — 21 September 2026
+
+Fixed NativeBroker.evidence: when order-ticket history is unavailable/empty,
+query a bounded10-minute UTC window around submission and match the EXACT saved
+order; then validate opening deal, position history, volume/side/symbol/magic and
+protection. Verified position mapping is reused. No nearest-trade matching or
+blind order retry. submit retries UNKNOWN evidence reads for0.1/0.2/0.4s only,
+and saves initial lookup/error diagnostics plus response deal ticket.
+
+Checked resume now retires a closed one-allocation pair only with flat approved
+account, every native attempt CLOSED, and exact one-to-one engine/native mapping.
+It retains PARTIAL_PAIR_CLOSED, original attempts, loss budget and duplicate keys;
+never submits the missing allocation. Engine reconciliation preserves this reviewed
+outcome across restart. Recovery status now includes actual balance/P&L/loss;
+halted-start console output explains checked resume instead of generic failure.
+
+Tests:555 P2 tests passed37.444s; after final partial-state persistence adjustment,
+9 targeted failure regressions passed0.845s and72 demo tests passed7.778s.
+Regressions cover ticket query None/error-2 with large synthetic tickets, two
+protected fake fills, delayed history/read-only retries, wrong/duplicate opening
+records, missing protection, closed-partial restart, open-partial/missing mappings.
+Real read-only resume PASSED15:34:11 UTC: actual saved order verified CLOSED via
+ORDER_TIME_WINDOW; balance/equity79.53, realized/loss-20.47/20.47 USD, positions0,
+pending0, recovered partial pairs1. Retained rehearsal evidence still valid.
+Controller LEFT STOPPED/READY_TO_START; owner alone starts it from VS Code.
+No new native order submitted, no .env/approval/lot/risk change. No profitability
+or error-free claim. A new real two-allocation execution remains unverified.
+Next: owner starts normal continuous run; inspect first eligible actual pair.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Monday startup halt recovered — 21 September 2026
 
 Owner's run command refused P2_DEMO_HALTED. Inspected prior status/error history:

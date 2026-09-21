@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
 import json
+import time
 import uuid
 
 from trading_app.p2.demo.engine import confirmed
@@ -223,12 +224,22 @@ class NativeBroker(NativeChecks):
             result = self.source.module.order_send(native)
             attempt['retcode'] = getattr(result, 'retcode', None)
             attempt['order_ticket'] = getattr(result, 'order', 0) or None
+            attempt['deal_ticket'] = getattr(result, 'deal', 0) or None
             atomic_json(self.path, state)
             # A successful retcode alone is insufficient: check actual broker
             # deals, position size and server-side SL/TP before leg two.
             evidence = self.evidence(request)
+            # Broker history may lag the send response. Retry reads only, never
+            # order_send. The second allocation still rechecks freshness/consent.
+            for delay in (0.1, 0.2, 0.4):
+                if evidence['status'] != 'UNKNOWN':
+                    break
+                time.sleep(delay)
+                evidence = self.evidence(request)
             attempt['position_id'] = evidence.get('position_id')
             attempt['evidence'] = evidence
+            attempt['initial_confirmation'] = {k: evidence.get(k) for k in
+                ('status', 'reason', 'history_lookup', 'history_error_code')}
             attempt['status'] = evidence['status']
             atomic_json(self.path, state)
             return evidence
@@ -240,9 +251,33 @@ class NativeBroker(NativeChecks):
         if not attempt or attempt['request'] != request or not attempt.get('order_ticket'):
             return unknown
         m = self.source.module
-        entries = m.history_deals_get(ticket=attempt['order_ticket'])
-        if entries is None or len(entries) != 1:
-            return unknown
+        lookup, lookup_error = 'ORDER_TICKET', None
+        cached_deals = None
+        if attempt.get('position_id'):
+            cached_deals = m.history_deals_get(position=int(attempt['position_id']))
+        if cached_deals is not None:
+            lookup = 'POSITION'
+            entries = [d for d in cached_deals if d.order == attempt['order_ticket']]
+        else:
+            entries = m.history_deals_get(ticket=int(attempt['order_ticket']))
+        if entries is None or not entries:
+            if entries is None:
+                last_error = getattr(m, 'last_error', lambda: (None,))()
+                lookup_error = last_error[0]
+            # Some installed bridges reject valid order-ticket arguments. A
+            # narrow UTC window plus EXACT order identity is an independent
+            # lookup, never a guess based on nearest price/time or latest trade.
+            cached_deals = None
+            sent = timestamp(attempt['attempted_at'])
+            window = m.history_deals_get(sent-timedelta(minutes=5), sent+timedelta(minutes=5))
+            lookup = 'ORDER_TIME_WINDOW'
+            if window is None or len(window) > 10000:
+                return unknown | {'reason': 'P2_DEMO_HISTORY_UNAVAILABLE',
+                                  'history_lookup': lookup, 'history_error_code': lookup_error}
+            entries = [d for d in window if d.order == attempt['order_ticket']]
+        if len(entries) != 1:
+            return unknown | {'reason': 'P2_DEMO_OPENING_DEAL_NOT_UNIQUE',
+                              'history_lookup': lookup, 'history_error_code': lookup_error}
         entry = entries[0]
         expected_side = m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL
         if (entry.order != attempt['order_ticket'] or entry.entry != 0 or entry.type != expected_side or
@@ -252,7 +287,7 @@ class NativeBroker(NativeChecks):
         attempt['position_id'] = entry.position_id
         # No write here: callers may hold the ledger lock. The mapping is persisted
         # with an explicit read-only reconcile, or immediately after a send.
-        deals = m.history_deals_get(position=entry.position_id)
+        deals = cached_deals if cached_deals is not None else m.history_deals_get(position=int(entry.position_id))
         positions = m.positions_get()
         if deals is None or positions is None or len(deals) > 100 or len({d.ticket for d in deals}) != len(deals):
             return unknown
@@ -268,7 +303,8 @@ class NativeBroker(NativeChecks):
         self.source.check_identity()
         base = {'client_key': request['client_key'], 'position_id': entry.position_id,
                 'net_realized_usd': net, 'broker_amounts_signed': costs,
-                'deal_tickets': sorted(d.ticket for d in deals)}
+                'deal_tickets': sorted(d.ticket for d in deals),
+                'history_lookup': lookup, 'history_error_code': lookup_error}
         if not present and exit_volume == number(request['volume']):
             return base | {'status': 'CLOSED', 'history_verified': True}
         if len(present) != 1 or exit_volume != 0:

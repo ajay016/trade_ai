@@ -124,7 +124,9 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
             atomic_json(p['report'], {'status': 'P2_DEMO_READY_TO_START', 'state': 'STOPPED',
                 'mode': 'READY_TO_START', 'heartbeat_at': utcnow().isoformat(), 'orders_enabled': False,
                 'settings_digest': proposed.digest, 'owner_approved': True, 'last_error': None,
-                'submission_attempts_total': result['tracked_attempts']})
+                'submission_attempts_total': result['tracked_attempts'],
+                **{k: result[k] for k in ('balance_usd', 'equity_usd', 'realized_net_usd',
+                                          'loss_used_usd', 'open_position_count', 'recovered_partial_pairs')}})
             return
         journal = Journal(local_path(root, 'data/p2/raw/journal.jsonl'), telegram_settings.providers)
         if set(telegram_settings.providers.values()) & journal.blocked:
@@ -280,7 +282,13 @@ def main(argv=None):
         return 130
     except Exception as error:
         record_error(root/'data/p2/logs', 'demo_command', error)
-        print(safe_code(error)+': see docs/p2_demo_controller.md; private details suppressed')
+        code = safe_code(error)
+        if code == 'P2_DEMO_HALTED':
+            print('P2_DEMO_HALTED: previous fault remains saved. Run status to inspect it; '
+                  'use p2_demo_run resume for read-only reconciliation before run. '
+                  'Do not delete the halt or ledger files.')
+        else:
+            print(code+': see docs/p2_demo_controller.md; private details suppressed')
         return 2
 
 

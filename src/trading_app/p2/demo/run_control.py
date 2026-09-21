@@ -48,10 +48,35 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
         raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
     if native['attempts'] and state is None:
         raise ValueError('P2_DEMO_EXECUTION_STATE_MISSING')
-    if state and any(r['state'] != 'SETTLED' for r in state['signals'].values()):
-        raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+    recovered_partial_pairs = 0
+    if state:
+        covered = set()
+        for record in state['signals'].values():
+            legs = record.get('legs', [])
+            if not 1 <= len(legs) <= 2:
+                raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+            for leg in legs:
+                request = leg['request']; key = request['client_key']
+                attempt = native['attempts'].get(key)
+                if (key in covered or not attempt or attempt['request'] != request or
+                        attempt['status'] != 'CLOSED'):
+                    raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+                covered.add(key)
+                leg['status'] = 'CLOSED'
+            # A one-leg pair is NOT a successful two-leg execution. It can be
+            # retired only after exact native history proves every sent leg
+            # closed and the account is flat. Never submit its missing leg.
+            if len(legs) == 1:
+                record['completion'] = 'PARTIAL_PAIR_CLOSED'
+                recovered_partial_pairs += 1
+            record['state'] = 'SETTLED'
+        if covered != set(native['attempts']):
+            raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
     report = {'status': 'P2_DEMO_RESTART_CHECK_PASSED', 'checked_at': clock().isoformat(),
               'orders_enabled': False, 'orders_sent_this_command': 0,
+              'recovered_partial_pairs': recovered_partial_pairs,
+              'balance_usd': facts['balance_usd'], 'equity_usd': facts['equity_usd'],
+              'realized_net_usd': facts['realized_net_usd'],
               'tracked_attempts': len(native['attempts']), 'loss_used_usd': facts['loss_used_usd'],
               'open_position_count': 0, 'pending_order_count': 0,
               'interpretation': 'HALT_CLEARED_AFTER_FLAT_RECONCILIATION_START_SEPARATELY'}
