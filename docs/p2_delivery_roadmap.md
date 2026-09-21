@@ -1,0 +1,203 @@
+# P2 delivery roadmap: finite phases and completion criteria
+
+Recorded 21 September 2026 at the owner's request. This is the current delivery
+sequence; older dated next-step notices are historical. The blueprint remains
+authoritative. This plan changes no running process, approval, risk setting or
+training-data permission. It authorizes no real-money trading or VPS purchase.
+
+## Goal and separate completion points
+
+Deliver dependable, explainable gold-signal execution on the owner's Exness demo,
+then a hosted service and eventually isolated user accounts. Investigate whether
+market-data ML improves decisions, without making ML success a prerequisite for
+the working P2 service. Profitability is an empirical question, not a required
+answer that the tests must manufacture.
+
+**P2 operational v1 is complete at Phase 2** if its acceptance checks pass. That
+means the supported instruction types, execution/recovery and reporting work on
+one demo account. It does not mean profitable, ready for live money or error-free.
+
+**The first ML experiment ends at Phase 5**, with ADOPT_FOR_DEMO, REJECT or
+INCONCLUSIVE. REJECT/INCONCLUSIVE closes the experiment and retains the baseline;
+it does not trigger another model, more tuning or indefinite collection.
+
+Operational work, automatic reporting and market research proceed in parallel.
+The owner controls demo startup. Planned restarts should be short and announced;
+uncertain fills/storage/account faults still require a halt and reconciliation.
+Research never justifies leaving a known execution fault unattended.
+
+## Phase 1 — Finish pending-entry behavior
+
+Deliverable: support the channel's explicit SELL LIMIT instructions, with a
+tested lifecycle, rather than silently treating them as immediate market orders.
+
+- Replay the retained broader sample once, including original SL, TP1/TP2,
+  entry-range endpoints, spread/costs, overlapping signals and unresolved cases.
+- Freeze entry selection, expiry/cancellation and exposure accounting before
+  implementation. Do not invent provider expiry or choose a range endpoint after
+  seeing the result. Identify any actual owner policy choice explicitly.
+- Implement pending placement, fill/reject/cancel/expiry reconciliation, restart
+  recovery and partial-pair handling. Pending exposure counts against the approved
+  account limits. No automatic reversal, stop widening or risk increase.
+- Test ambiguous responses, one-leg-only fills, duplicate delivery and restart.
+
+Work budget: **two implementation packages**: replay/policy specification, then
+adapter/ledger/tests. Stop at a concrete review if unresolved requirements or
+defects prevent completion; do not add ML or unrelated infrastructure here.
+Pass: measured replay plus required execution/failure tests, with every supported
+instruction classified and no silent conversion of pending to market execution.
+If native feasibility fails, explicitly keep that instruction unsupported while
+the already-supported demo continues; do not declare pending support complete.
+
+## Phase 2 — Close the single-account operational release
+
+Deliverable: reconciled demo evidence and an operational acceptance report.
+Observe **10 active gold-market days** after Phase 1 release, using the automatic
+reports. Review earlier on a material execution fault. Target at least **10 fully
+reconciled two-allocation trades**; do not force trades to reach the target.
+
+Pass requires: evidence of the supported market/pending lifecycle; every recorded
+signal has a decision and reason; attempted/filled/closed orders and broker costs
+reconcile; no unexplained missed eligible orders, duplicate fills or unresolved
+submission state; restart/stop behavior passes. An explained risk rejection is
+not a software miss. Report losses and drawdown, not only target counts.
+
+At day 10, publish PASS, FAIL or INSUFFICIENT_OBSERVATIONS. Too few trades cannot
+be called a pass. Fix demonstrated defects in a scoped repair and retest affected
+behavior; any extra observation window is an explicit new decision, not an
+automatic extension. These are operational checks, not statistical proof of edge.
+
+On PASS, close P2 operational v1 and produce a P1 findings handoff: coverage,
+costs, chronology, baseline results, uncertainties and candidate causal features.
+P1 need not be profitable first. No automatic training-data join or P1 rerun.
+Hosting preparation may begin here, without waiting for Phases 3–6.
+
+## Phase 3 — Freeze one ML question and dataset
+
+This may run alongside Phase 2. Deliverable: one versioned experiment protocol
+and a data-readiness decision, in **one implementation package**.
+
+Question: can information available at decision time improve the choice between
+holding an existing position and replacing it when another eligible setup occurs?
+No general-purpose prediction engine, news model, DL or RL in this experiment.
+
+- Use training-eligible data with explicit provenance. Broker-only features and
+  independently defined market labels remain separate from provider-derived
+  selections/labels. Existing dataset eligibility boundaries in
+  p1_p2_six_month_research_plan.md remain in force; this roadmap is not permission
+  to train on every stored message. A broker-only market experiment is the fallback.
+- Freeze decision times, available features, action/outcome labels, realistic costs,
+  baseline, chronological splits, overlap exclusions and evaluation thresholds.
+- Start with usable retained history. Inventory accessible history once; extend
+  toward one year only through a bounded acquisition job with explicit coverage
+  and size limits. One year of data is not a prerequisite for demo progress.
+- Include losses, unresolved cases, no-action cases and missing-data flags.
+  Recovered message timestamps cannot substitute for unknown original receipts.
+- Pre-register the minimum independent sample requirement using the observed
+  decision frequency and uncertainty target, before opening the final test set.
+
+Exit: READY or NOT_READY. NOT_READY records the missing evidence and closes the
+current attempt. It cannot consume unlimited time collecting/repairing history;
+P2 proceeds using the deterministic baseline.
+
+## Phase 4 — Train and test a small, fixed model set
+
+Deliverable: a reproducible comparison and candidate-or-no-candidate decision,
+in **one implementation package** after Phase 3 is READY.
+
+Maximum **two model families**: a simple linear/logistic baseline and a small
+gradient-boosted tree model. Maximum **12 training fits total**, including
+validation fits and the final refit; predeclare their allocation. No architecture
+search, automatic feature proliferation or extra tuning after inspecting outcomes.
+
+Use chronological validation and open the final untouched test once. Compare net
+results, drawdown, downside, decision coverage and uncertainty against the frozen
+deterministic rule. Accuracy/TP frequency alone cannot pass. Candidate promotion
+requires the pre-registered sample requirement, positive net improvement on the
+untouched period and no greater maximum drawdown at the same risk budget, plus
+the frozen uncertainty/stability criteria. The protocol must state those numeric
+criteria before training; they cannot be relaxed to rescue a failing model.
+
+Exit: one frozen shadow candidate, REJECT or INCONCLUSIVE. The latter two close
+this model cycle. No third model or fresh holdout is added within this plan.
+
+## Phase 5 — Shadow the frozen candidate and decide
+
+Only if Phase 4 produced a candidate. Deliverable: live-time recommendations,
+paired counterfactual outcomes and a written decision after **10 active market
+days**. The existing deterministic demo continues placing its approved trades;
+ML advice cannot send orders or alter positions in this phase.
+
+Record features available then, recommendation, timing, both alternatives' outcomes
+and costs. Use the same pre-registered evaluation/sample requirements. At the
+deadline choose ADOPT_FOR_DEMO, REJECT or INCONCLUSIVE. Insufficient observations
+mean inconclusive, not an automatic extension. No live retraining or tuning.
+
+This ends the first ML research experiment. A later experiment requires a new,
+specific hypothesis and work budget; it is not the default next task.
+
+## Phase 6 — Optional controlled ML-assisted demo
+
+Only for ADOPT_FOR_DEMO and explicit approval of the changed decision policy.
+Keep account/lot/risk controls outside ML and retain a deterministic fallback.
+Run **10 active market days**, then publish KEEP, ROLLBACK or INCONCLUSIVE using
+the frozen cost/risk/performance checks and actual fills. Roll back on a safety
+violation; do not train a replacement during the trial. No increase in stakes.
+If skipped or unsuccessful, the deterministic P2 service remains the product.
+
+## Phase 7 — Deploy one account for continuous demo operation
+
+Can proceed after Phase 2, independently of ML. Deliverable: a supervised hosted
+single-account demo with health alerts, protected secrets, restart recovery,
+backups, an operator runbook and an explicit stop procedure.
+
+Use the owner's Linux application-host preference. Validate the MT5 worker/bridge
+arrangement separately; keep the existing Windows worker boundary available.
+First assess deployment feasibility in one package; then deploy and run the
+restart/disconnect/recovery acceptance checks in one package after hosting choice.
+Do not purchase infrastructure or move credentials through chat automatically.
+Failure closes a documented feasibility result rather than an indefinite port.
+Pass means demo service survives the defined failure drills with reconciled orders,
+not that its strategy is profitable or that hosting requires a new ML model.
+
+## Phase 8 — Multi-user demo and private accounting
+
+Deliverable: isolated execution on **two test demo accounts** first, with account
+consent, separate credentials/limits/ledgers, duplicate protection, private reports
+and failure isolation. Shared signal collection must not imply shared account state.
+Reports separate gross P&L, broker commission/swap/fees and the service charge.
+Choose the service-pricing policy before calculating fees; do not invent a rate.
+Test access isolation, independent rejects/fills, idempotent costs and one-worker
+failure without resending another account's trades. Release this finite two-account
+pilot before expanding users. Billing/payment collection is separately scoped.
+
+## Phase 9 — Explicit real-money release decision
+
+Deliverable: GO, NO_GO or DEFER with the evidence and remaining limitations.
+Require reconciled operational/demo evidence, actual costs, accepted risk limits,
+account permissions, monitoring/recovery and explicit owner approval for real money.
+Evaluate strategy evidence separately from software reliability. Successful demo
+execution or the passage of a month is not automatic live approval.
+Start only with the explicitly approved accounts and exposure; expansion is a later
+decision. ML is optional. Do not re-open ML just to avoid issuing a release decision.
+
+## Scope control and next action
+
+The next implementation is Phase 1's pending-entry replay and policy specification.
+After each phase, write: delivered artifacts, commands/tests actually run, measured
+result, PASS/FAIL/INCONCLUSIVE, and the next phase. No phase is silently extended.
+Implementation packages are scope budgets, not guaranteed wall-clock durations or
+ChatGPT usage percentages. External broker access and signal frequency affect
+calendar time; report them as dependencies rather than doing unrelated extra work.
+
+Phase 2 has one 10-market-day review; optional ML shadow and demo add up to another
+20 market days, with operational work continuing in parallel. A data/model failure
+can close ML earlier. This is a finite evaluation schedule, not a promise of edge.
+
+An independent combined P1/P2 model replacing Telegram is a **separate future
+project**, not a hidden prerequisite for completing any P2 release above. Handoff
+findings at Phase 2; preserve P1's causal graph/setup design and saved next step
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Do not open P1 sealed outcomes.
+
+Documentation-only change: no code, environment variables, commands, processes,
+models, orders or settings were changed or executed by adopting this roadmap.

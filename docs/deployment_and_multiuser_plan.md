@@ -1,5 +1,14 @@
 # Deployment, Hardware, VPS, and Multi-User Plan
 
+## Bounded P2 delivery sequence — 21 September 2026
+
+See [p2_delivery_roadmap.md](p2_delivery_roadmap.md), Phases7–9. Single-account
+hosted demo may proceed after operational acceptance without waiting for ML.
+Validate Linux application/MT5 worker feasibility, then a two-demo-account isolated
+pilot with private accounting, then an explicit real-money release decision.
+No infrastructure purchase, credential transfer or deployment occurred in this
+planning update. Existing account consent, pricing and isolation requirements remain.
+
 ## Linux hosting preference — 18 September 2026
 
 Owner intends Linux server hosting for eventual live deployment. Keep collection,

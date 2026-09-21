@@ -1,5 +1,21 @@
 # Six-month research plan: P2 findings and an independent P1 gold model
 
+## Finite P2 delivery roadmap — 21 September 2026
+
+Owner requested explicit phases and an end to open-ended ML development.
+Current sequence and exit criteria: [p2_delivery_roadmap.md](p2_delivery_roadmap.md).
+1 pending-entry replay/implementation;2 operational demo acceptance and P1 findings;
+3 bounded ML dataset/protocol;4 at most two model families/12 candidate fits;
+5 fixed10-market-day shadow decision;6 optional10-day ML demo;7 hosted single-demo
+operation;8 isolated two-account demo/private accounting;9 explicit live-release decision.
+Operational v1 closes at Phase2 independently of ML. ML closes with adopt/reject/
+inconclusive, no automatic extra models or extended observation windows. Phase2
+has a10-market-day review, with insufficient observations reported honestly.
+Next implementation: Phase1 pending-entry replay and policy specification.
+No running process/settings/data permissions changed. No new research result,
+training, test run or broker call; this update is documentation only.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 Latest implementation update, 10 September: the automatic signal-path report is
 now built and verified (267 tests); see [p2_signal_report.md](p2_signal_report.md).
 Next implementation is account-cost evidence, then broker/risk constraints and

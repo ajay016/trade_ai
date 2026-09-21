@@ -1,5 +1,12 @@
 # Project file map
 
+## Finite roadmap — 21 September 2026
+
+`docs/p2_delivery_roadmap.md` defines nine delivery phases, separate operational
+and ML completion points, bounded model fits/observation windows, phase exit
+criteria, parallel hosting progression, and the P1 findings handoff. Existing
+operator commands remain unchanged; this is a documentation-only update.
+
 ## Automatic daily report files — 21 September 2026
 
 - `services/p2_day_report.py` (under `src/trading_app/`): separate read-only
