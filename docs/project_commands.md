@@ -1,5 +1,16 @@
 # Project command reference
 
+## Quote-refresh repair restart — 22 September 2026
+
+See [p2_quote_refresh_repair.md](p2_quote_refresh_repair.md). To load the repaired
+code: Ctrl+C in the existing demo terminal, wait for the prompt, then run ONCE:
+`python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+The saved PENDING_V1 policy persists; do not launch a second controller.
+Another terminal: `python -m trading_app.services.p2_demo_run status`.
+Already run: `python -m unittest discover -s tests -p "test_p2_*.py" -q` (636 passed).
+Focused optional reproduction: `python -m unittest discover -s tests -p "test_p2_quote_refresh.py" -q`.
+No .env edits, approval reset, ledger deletion or historical trade replay required.
+
 ## Native pending demo commands — 22 September 2026
 
 Full runbook and already-run checks: [p2_native_pending.md](p2_native_pending.md).

@@ -1,5 +1,20 @@
 # Project file map
 
+## Quote-refresh and rejection evidence — 22 September 2026
+
+- `p2/demo/quote_guard.py`: bounded current-quote reads and DecisionRejected numeric
+  diagnostics; no history substitution, order retry or freshness-limit increase.
+- `native_checks.py` / `native_broker.py`: approved execution age, late quote refresh
+  after slow account/history queries; stale monitoring stays read-only/nontradable.
+- `engine.py`: numeric quote/distance rejection details and post-wait signal deadline.
+- `controller.py`: attaches whitelisted quote evidence to source-bound demo_decision;
+  journal retention/deletion governs it. `coordinator.py`: rehearsal age binding.
+- `tests/test_p2_quote_refresh.py`:8 staleness, recovery, latency, deadline,
+  disconnection, duplicate-send and diagnostic-persistence tests.
+- `docs/p2_quote_refresh_repair.md`: incident evidence, uncertainty and restart steps.
+- Ignored `data/p2/reports/missed_signal_quotes_20260922.json`: two bounded read-only
+  broker-history windows, explicitly not the original runtime quote or fill evidence.
+
 ## Native pending lifecycle — 22 September 2026
 
 - `p2/demo/pending.py`: fixed PENDING_V1 geometry, native LIMIT request construction,

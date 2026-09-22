@@ -210,6 +210,7 @@ class DemoController(ShadowRecorder):
         fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
         self.seen.update(self.journal.rows)
         for row in fresh:
+            self.broker.last_quote_diagnostics={}
             if row['observation']['capture_mode'] != 'LIVE_CAPTURE' or row['observation']['kind'] != 'NEW':
                 if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
                     self.record_decision(row, 'NOT_NEW_SIGNAL_MESSAGE')
@@ -255,7 +256,7 @@ class DemoController(ShadowRecorder):
             except Exception as error:
                 from trading_app.services.p2_demo_shadow import safe_code
                 self.execution_reasons[safe_code(error)] += 1
-                self.record_decision(row, safe_code(error))
+                self.record_decision(row, safe_code(error), error=error)
                 if self.engine.read()['halted']:
                     self.fail(error)
                     break
@@ -269,7 +270,11 @@ class DemoController(ShadowRecorder):
         self.broker.permit=DemoPermit(self.broker.account_key(),self.settings.digest,
                                      deadline.isoformat(),True,True)
 
-    def record_decision(self, row, outcome):
+    def record_decision(self, row, outcome, *, error=None):
+        from trading_app.p2.demo.quote_guard import DecisionRejected
+        diagnostics=dict(getattr(self.broker,'last_quote_diagnostics',{}) or {})
+        if isinstance(error,DecisionRejected):
+            diagnostics.update(error.diagnostics)
         self.journal.save_demo_decision(row['revision'], {
             'decided_at': self.clock().isoformat(), 'session_started_at': self.started_at.isoformat(),
-            'settings_digest': self.settings.digest, 'outcome': outcome})
+            'settings_digest': self.settings.digest, 'outcome': outcome, 'diagnostics':diagnostics})

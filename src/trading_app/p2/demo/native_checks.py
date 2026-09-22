@@ -13,27 +13,12 @@ class NativeChecks:
     def snapshot(self, *, require_fresh_quote=True):
         source = self.source
         source.check_identity()
-        spec, quote = source.specification(), source.poll()
+        spec = source.specification()
         module = source.module
         account, terminal = module.account_info(), module.terminal_info()
         positions, orders = module.positions_get(), module.orders_get()
         if positions is None or orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
-        settled = False
-        if quote['quality'] == 'SOURCE_TIME_FUTURE':
-            ahead = (timestamp(quote['event_at']) - source.clock()).total_seconds()
-            # Small clock skew is observed locally. Wait in REAL time until the
-            # captured tick is no longer future-dated; never shift its timestamps
-            # or accept a negative quote age. Larger skew still blocks immediately.
-            if 0 < ahead <= 1:
-                time.sleep(ahead + 0.01)
-            age = (source.clock() - timestamp(quote['event_at'])).total_seconds()
-            settled = ahead <= 1 and 0 <= age <= source.settings.mt5_max_tick_age_seconds
-        # A closed market can have an old quote while account/deal reconciliation
-        # remains valid. Entry checks always keep the default fresh-quote rule.
-        monitoring_stale = not require_fresh_quote and quote['quality'] == 'STALE_QUOTE'
-        if quote['quality'] != 'OK' and not settled and not monitoring_stale:
-            raise ValueError('P2_DEMO_' + quote['quality'])
         equity = number(getattr(account, 'equity', None), positive=True)
         if self.initial_equity is None:
             self.initial_equity = equity
@@ -54,10 +39,7 @@ class NativeChecks:
             'loss_used_usd': str(max(Decimal(0), self.initial_equity - equity)),
             'loss_basis': 'SHADOW_SESSION_EQUITY_DECLINE_ONLY',
             'margin_free': str(number(getattr(account, 'margin_free', None))),
-            'quote_at': quote['event_at'], 'quote_received_at': quote['received_at'],
-            'quote_quality_at_receipt': quote['quality'],
-            'quote_quality': 'OK' if settled else quote['quality'],
-            'bid': quote['bid'], 'ask': quote['ask'],
+            **self.quote_snapshot(require_fresh_quote=require_fresh_quote),
             **{k: spec[k] for k in ('volume_min', 'volume_max', 'volume_step',
                                    'stops_distance', 'tick_size', 'contract_size', 'point')},
             # Any existing account exposure blocks this first-pair rehearsal. Never
@@ -65,6 +47,18 @@ class NativeChecks:
             'positions': [{'signal_key': 'EXISTING_EXPOSURE'} for _ in positions],
             'pending_orders': [True for _ in orders],
         }
+
+    def quote_snapshot(self, *, require_fresh_quote=True):
+        from trading_app.p2.demo.quote_guard import quote_facts,DecisionRejected
+        settings=getattr(self,'settings',None)
+        max_age=float(settings.max_quote_age_seconds) if settings else float(
+            getattr(self,'quote_age_limit',self.source.settings.mt5_max_tick_age_seconds))
+        try:
+            facts,self.last_quote_diagnostics=quote_facts(self.source,max_age,require_fresh_quote,time.sleep)
+            return facts
+        except DecisionRejected as error:
+            self.last_quote_diagnostics=error.diagnostics
+            raise
 
     def check_pair(self, requests, snapshot, settings):
         if requests[0].get('entry_kind')=='LIMIT':

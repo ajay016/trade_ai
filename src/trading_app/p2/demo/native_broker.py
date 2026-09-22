@@ -126,6 +126,10 @@ class NativeBroker(NativeChecks):
         facts.update(account_key=self.account_key(), balance_usd=str(account.balance), equity_usd=str(equity),
                      loss_used_usd=str(max(spent + floating_loss, number(state['baseline_equity']) - equity, Decimal(0))),
                      loss_basis='PERSISTENT_ANCHOR_AND_KNOWN_DEAL_LOSSES', realized_net_usd=str(closed_net))
+        # Deal/account reconciliation can outlive the sampled tick. Refresh at
+        # this boundary, before plans use it, without repeating any submission.
+        if require_fresh_quote and (self.clock()-timestamp(facts['quote_at'])).total_seconds()>float(self.settings.max_quote_age_seconds):
+            facts.update(self.quote_snapshot(require_fresh_quote=True))
         return facts
 
     def prepare_pair(self, requests):

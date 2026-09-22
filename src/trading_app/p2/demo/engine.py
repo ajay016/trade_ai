@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import json
 
+from trading_app.p2.demo.quote_guard import DecisionRejected
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
 from trading_app.p2.storage.journal import WriterLock, atomic_json
@@ -86,7 +87,9 @@ def plans(signal, snapshot, settings, now):
         raise ValueError('P2_DEMO_LOSS_LIMIT')
     age=(now-timestamp(snapshot['quote_at'])).total_seconds()
     if not 0<=age<=float(settings.max_quote_age_seconds):
-        raise ValueError('P2_DEMO_STALE_QUOTE')
+        raise DecisionRejected('P2_DEMO_STALE_QUOTE',{'quote_at':snapshot['quote_at'],
+            'quote_age_seconds':age,'max_quote_age_seconds':float(settings.max_quote_age_seconds),
+            'bid':snapshot['bid'],'ask':snapshot['ask']})
     bid,ask=number(snapshot['bid'],positive=True),number(snapshot['ask'],positive=True)
     if ask<bid or ask-bid>number(settings.max_spread):
         raise ValueError('P2_DEMO_SPREAD_LIMIT')
@@ -96,8 +99,12 @@ def plans(signal, snapshot, settings, now):
     long=signal['side']=='BUY'; direction=Decimal(1) if long else Decimal(-1)
     entry=ask if long else bid; exit_price=bid if long else ask
     worst=entry+direction*number(settings.slippage_buffer)
-    if max(number(signal['entry_low'])-worst,worst-number(signal['entry_high']),Decimal(0))>number(settings.max_entry_deviation):
-        raise ValueError('P2_DEMO_ENTRY_DISTANCE')
+    distance=max(number(signal['entry_low'])-worst,worst-number(signal['entry_high']),Decimal(0))
+    if distance>number(settings.max_entry_deviation):
+        raise DecisionRejected('P2_DEMO_ENTRY_DISTANCE',{'quote_at':snapshot['quote_at'],
+            'quote_age_seconds':age,'bid':str(bid),'ask':str(ask),'entry_low':signal['entry_low'],
+            'entry_high':signal['entry_high'],'checked_entry':str(worst),'entry_distance':str(distance),
+            'max_entry_deviation':settings.max_entry_deviation,'slippage_buffer':settings.slippage_buffer})
     sl=number(signal['sl'],positive=True)
     minimum=number(snapshot['stops_distance'])
     tick=number(snapshot['tick_size'],positive=True)
@@ -184,6 +191,8 @@ class Engine:
             if state['account_key'] and snapshot['account_key']!=state['account_key']:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             requests=plans(signal,snapshot,self.settings,self.clock())
+            # A bounded quote wait must not outlive the original receipt deadline.
+            candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             if snapshot['positions']:
                 raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
             if signal.get('entry_kind')=='LIMIT':

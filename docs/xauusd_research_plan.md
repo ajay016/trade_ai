@@ -1,5 +1,27 @@
 # XAUUSD research plan
 
+## Missed-signal diagnosis and quote refresh repair — 22 September 2026
+
+Inspected the running controller, read-only journal/ledger and two bounded broker
+history windows. Controller remained CONNECTED_IDLE/DEMO_EXECUTION; both initial
+signals were received, no new submission attempted. At14:58:13 Dhaka SELL was
+rejected ENTRY_DISTANCE; at19:49:40 BUY was rejected STALE_QUOTE. Original quote
+prices/ages were not saved, so exact terminal-cache cause is unproven. Retrieved
+history (85 ticks total) had a fresh quote at each decision; both corresponding
+entries would exceed the unchanged2.00 distance limit (with buffer:3.813/3.061).
+History is NOT original runtime quote evidence or proof that retry would fill.
+Repair: execution quotes use approved2s age independent of general recorder300s;
+up to10 current-quote re-reads with0.1s waits for staleness only; late snapshot
+refresh after account/deal work; signal deadline rechecked before durable intent.
+Structured quote age/price/threshold/refresh evidence is saved in source-bound
+journal demo_decision. No order-send retry, age/risk relaxation or historical entry.
+636 P2 tests passed39.996s, including8 new regressions. Running terminal was left
+untouched; owner must Ctrl+C, wait for exit, then run the normal continuous command
+ONCE to load this code. Existing pending policy persists. No .env or P1 changes.
+Details: [p2_quote_refresh_repair.md](p2_quote_refresh_repair.md).
+Next remains Phase2 operational observation/acceptance, not a new roadmap phase.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
 ## Native pending demo support — 22 September 2026
 
 Phase 1.2 implemented; see [p2_native_pending.md](p2_native_pending.md).

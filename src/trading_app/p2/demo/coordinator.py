@@ -28,6 +28,7 @@ class ShadowRecorder(Recorder):
     def __init__(self, *args, broker, settings, report_path, clock=utcnow, **kwargs):
         super().__init__(*args, **kwargs)
         self.broker, self.settings, self.report_path, self.clock = broker, settings, report_path, clock
+        self.broker.quote_age_limit=float(settings.max_quote_age_seconds)
         self.started_at = clock()
         self.seen = set(self.journal.rows)
         self.reasons = Counter()
