@@ -1,5 +1,23 @@
 # P2 continuation handoff
 
+## P1 setup component continuation — 22 September 2026
+
+P1 implemented repeated levels/separated third touches, channel touches and six
+independent LONG/SHORT descriptive setup-state machines on saved ICMarkets data.
+See `docs/p1_setup_component.md` for build/test results. No trained/approved P1
+model or trading decision resulted.34 new/85 related P1 tests passed, not a P2
+suite run. Next P1: path/geometry/wait labels and stop-bounded supervision within
+the existing finite dataset phase. No automatic Telegram-to-P1 training join.
+Real P1 build completed/inspected:999527 candles,313826 snapshots,7531824 setup
+states,103346 overlapping trigger transitions;0 invariant failures and verified
+hashes. These are descriptive counts, not P2 signals/orders or profitability.
+
+No P2 execution code/runtime data/process/settings/account or MT5 was accessed
+or modified. Running loaded version remains unverified; no restart requested.
+P2 next stays observation/reconciliation, acceptance report and P1 findings.
+Coordinate edit ownership before resuming P2 changes. Existing owner venv is
+activated, so new user-facing instructions use `python` without a path prefix.
+
 ## P1 Phase1.1 runtime handoff — 22 September 2026
 
 P1 built an offline graph-feature component on its bound saved ICMarkets candles:

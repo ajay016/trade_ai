@@ -18,14 +18,17 @@ profitable executable policy. Each phase must make that distinction explicit.
 
 1.1 Causal chart measurements: raw path/volatility, delayed swings, developing
 turns, HH/HL/LH/LL, repeated levels/third-touch, channels, breakout/retest and
-compact indicators. **In progress:** streaming chart core and its real-data build
-are implemented; see `p1_chart_component.md` for the inspected result. Repeated
-zone/touch logic is NOT implemented by that component.
+compact indicators. **Implemented components:** streaming chart core
+(`p1_chart_component.md`) and repeated zones/separated touches/channel-touch
+history (`p1_setup_component.md`). Calendar-dependent higher context is still
+missing. Neither component is the complete model-ready episode dataset.
 
 1.2 Six explicit setup-state families, independent LONG/SHORT: trend pullback,
 zone/channel rejection, breakout/retest, failed-break reclaim, range reversal,
 structural transition. Describe forming/triggered/failed/invalidated/expired
 states without claiming profitable entries. No mandatory timeframe agreement.
+**Implemented** on complete M5/M15/M30/H1, with k2/k5 retained separately and
+independent LONG/SHORT. H4/D1 explicitly unavailable pending calendar support.
 
 1.3 Separate future labels: favorable/adverse movement, event ordering and
 horizons, alternative stop/zone geometry, waiting, and remaining opportunity
@@ -41,9 +44,10 @@ and no extra capacity-audit stage.** Intermediate feature artifacts must say tha
 they are incomplete and not model-ready. Chunked coding deliveries do not create
 new research phases or justify another round of strategy experiments.
 
-Next coding delivery after the chart core: repeated zones, separated second/third
-touches, channel contacts, and six two-sided setup-state machines with synthetic
-fixtures and historical counts. Then finish 1.3–1.4, not another protocol-only loop.
+Next coding delivery is Phase1.3: separate two-sided path/geometry/wait outcomes
+and stop-bounded position supervision, followed by assembly and admission in1.4.
+The setup-state delivery completes the previously named coding step; no new
+capacity-audit stage or research hypothesis has been inserted.
 
 ## Phase 2 — understandable reference comparisons
 

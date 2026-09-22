@@ -1,5 +1,46 @@
 # Current project handoff
 
+## P1 zones/touches and two-sided setup implementation — 22 September 2026
+
+Phase1.1–1.2 runtime continuation: `docs/p1_setup_component.md` records the exact
+algorithm choices, commands, verification and actual build result. New isolated
+`setup_states.py`/`setup_dataset.py` plus `services.decision_episode_setup_dataset`.
+Repeated zones use last20 confirmed pivots and confirmation-time scale; separated
+touches require3 bars plus an earlier0.5V departure beyond the band. Third-touch
+rejection is detected without future confirmation of that third high/low.
+Six families run independently LONG/SHORT, k2/k5, on complete M5/M15/M30/H1.
+Active levels/V/origins freeze, transitions include invalidation/failure/expiry;
+unknown gaps reset. Historical touches are CURRENT-asof geometry reconstructions,
+not a claim each level/line was already known at each earlier touch.
+
+One compact frame snapshot holds24 states; rows join by checkpoint+timeframe.
+Later assembly must not forward-fill over incomplete expected buckets. H4/D1
+remain UNBOUND_TRADING_CALENDAR. The new component is still NOT model-ready;
+TRIGGERED is a chart description, not an order, profitable trade or probability.
+Future labels, wait/geometry, stop-bounded POSITION supervision and episode
+admission remain next. This is setup lifecycle, not open-position management.
+34 new tests/85 related tests passed3.348s; pip check and isolated import check
+passed. No P2 suite/runtime, MT5, ticks, sealed outcomes, training or P&L accessed.
+
+Real build completed AND saved report/manifest inspected, all shards hash-verified:
+`data/features/xauusd/decision_episode_setups/icmarkets-xauusd-decision-setups-v1-20260922-01`.
+999,527 candles/313,826 frame snapshots/7,531,824 states/103,346 trigger transitions;
+invariant failures0;35 monthly shards/~252MiB. M5=199,353/M15=65,953/M30=32,600/
+H1=15,920. Family LONG/SHORT transitions: pullback5373/4858, zone-channel18169/
+17755, breakout9040/7444, reclaim16826/17908, range1876/1874, transition1085/1138.
+Overlapping patterns, not independent trades or win rates. Warmup/missingness
+remains significant (volatility1,430,904 state observations, structure/EMA309,688).
+The creation ID already exists: INSPECT only; do not rerun build with that ID.
+
+Next: Phase1.3 two-sided path/geometry/wait and supervision; then1.4 assembly,
+calendar/reference/tick-context handling and complete quality. Same finite
+roadmap, no extra capacity gate. See component guide for the real artifact
+inspection rather than inferring research success from synthetic tests.
+Owner's venv is ALREADY activated: user-facing commands now use `python`.
+`.env`/example and both broker blocks unchanged. P2 operational observation and
+acceptance remain independent; no account switch or restart requested. Preserve
+all prior dirty work; this P1 chat retains editing ownership until coordination.
+
 ## P1 chart component built on real history — 22 September 2026
 
 Phase1.1 implementation, NOT the complete episode dataset. See

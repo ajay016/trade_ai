@@ -1,5 +1,27 @@
 # Project file map
 
+## P1 repeated levels and setup states — 22 September 2026
+
+- `src/trading_app/decision_episodes/setup_states.py`: `cluster_levels()` groups
+  confirmed pivots using confirmation-time V; `separated_touches()` counts visits
+  with spacing/departure; `LevelEvidence.update()` reconstructs asof zone/channel
+  history; `SetupMachine.step()` evaluates one side/family; `SetupFrame.push()`
+  handles24 independent states and gap resets; `SetupStream.push()` complete frames.
+- `src/trading_app/decision_episodes/setup_dataset.py`: `build_setup_dataset()`
+  verifies existing bound source, streams immutable monthly setup snapshots and
+  reports transitions/missingness; `inspect_setup_dataset()` verifies artifacts.
+- `src/trading_app/services/decision_episode_setup_dataset.py`: `main()` build/
+  inspect CLI with readable side/family counts and first chronological examples.
+- `tests/test_decision_episode_setups.py`:34 synthetic setup/third-touch/causality/
+  mirrored-side/precedence/gap/immutability/failure tests.
+- `docs/p1_setup_component.md`: formulas, explanation, commands, inspected results.
+- `docs/p1_delivery_roadmap.md`: updated Phase1.1–1.2 progress;1.3 outcomes next.
+
+Ignored output root:`data/features/xauusd/decision_episode_setups/`, with monthly
+`YYYY-MM.setups.jsonl.gz`, `quality_report.json`, `manifest.json`. One frame row
+contains24 states, both scales and sides; composite key checkpoint+timeframe.
+No outcome labels, learned score, P&L or automatic execution are supplied here.
+
 ## P1 Phase1.1 chart runtime component — 22 September 2026
 
 - `src/trading_app/decision_episodes/chart_features.py`: `Bar` validation;

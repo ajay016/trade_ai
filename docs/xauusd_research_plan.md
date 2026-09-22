@@ -1,5 +1,29 @@
 # XAUUSD research plan
 
+## Repeated levels/third touch and setup machines delivered — 22 September 2026
+
+See `docs/p1_setup_component.md` for implementation and saved-data evidence.
+Six specified families now run independently for LONG/SHORT at k2/k5 on complete
+M5/M15/M30/H1. Repeated zone touches require separation/departure; causal line/
+zone history is reconstructed at the current checkpoint without rewriting past
+rows. Third rejection can trigger before that third peak is confirmed. No
+mandatory higher-timeframe agreement. All patterns remain descriptive inputs.
+
+34 new/85 related tests passed. No new model, selected strategy, probability,
+P&L or trading approval. Counts of triggers/third-touch snapshots are not trades
+and overlap across frames/scales/families. H4/D1 remain unavailable without bound
+calendar; unknown-gap resets and longer-frame warmup limitations remain explicit.
+Real build/report inspected:999527 candles,313826 complete-frame snapshots,
+7531824 states,103346 trigger transitions,0 invariant failures; hashes verified.
+All six families have both LONG/SHORT triggers. This establishes runtime coverage,
+not a ranking of profitable patterns or evidence of improved accuracy.
+
+Next is Phase1.3 path/geometry/wait and stop-bounded position supervision, followed
+by1.4 full assembly, chronology admission and remaining context/quality. The six
+finite phases and candidate/revision limits in `p1_delivery_roadmap.md` are
+unchanged. No extra capacity-audit stage, P2 changes, Telegram joins, paid data,
+sealed outcomes or MT5 runtime access. User-facing commands use activated `python`.
+
 ## Graph runtime component delivered; Phase1 still open — 22 September 2026
 
 The agreed finite plan is now in `docs/p1_delivery_roadmap.md` (six phases,

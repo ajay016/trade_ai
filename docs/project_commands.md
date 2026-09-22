@@ -1,5 +1,39 @@
 # Project command reference
 
+## P1 setup component — active venv, use python — 22 September 2026
+
+Owner already activated `venv`; no reactivation or interpreter prefix needed.
+Open a separate VS Code PowerShell terminal from P2, at this repository root.
+No `.env`, account or MT5 changes. After the build recorded in
+`docs/p1_setup_component.md`, inspect (repeatable) and test:
+
+```powershell
+python -m trading_app.services.decision_episode_setup_dataset inspect --dataset "data\features\xauusd\decision_episode_setups\icmarkets-xauusd-decision-setups-v1-20260922-01" --verify-shards
+python -m trading_app.services.decision_episode_setup_dataset inspect --dataset "data\features\xauusd\decision_episode_setups\icmarkets-xauusd-decision-setups-v1-20260922-01" --examples
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Expected: SETUP_COMPONENT_COMPLETE_EPISODE_DATASET_INCOMPLETE,
+invariant_failures=0, shard_hashes_verified=True with verification option;
+targets/model_ready/training/orders/mt5/p2=False.85 related tests passed.
+Build already completed:999527 bars/313826 frame snapshots/7531824 setup states,
+103346 overlapping trigger transitions. Saved report and hashes inspected.
+Do not rerun the creation command below with that existing ID.
+Family counts are overlapping setup transitions, NOT trades or profitability.
+Examples are first chronological occurrences, not outcome-selected winners.
+
+Creation command for record only; an existing ID must be INSPECTED, not rebuilt:
+
+```powershell
+python -m trading_app.services.decision_episode_setup_dataset build --protocol "data\research_protocols\xauusd\decision_episode_build\icmarkets-xauusd-decision-episode-build-v1-20260922-01" --dataset-id icmarkets-xauusd-decision-setups-v1-20260922-01
+```
+
+The literal ID names the output folder; it is not an account identifier or secret.
+Full explanation, actual counts and limitations: `docs/p1_setup_component.md`.
+Older sections' explicit venv path is still valid but not needed in activated venv.
+
 ## P1 chart component: inspect the completed build — 22 September 2026
 
 Open this root in VS Code; select `venv\Scripts\python.exe`. Use a separate terminal
