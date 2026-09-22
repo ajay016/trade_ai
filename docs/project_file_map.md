@@ -1,5 +1,27 @@
 # Project file map
 
+## P1 Phase1.1 chart runtime component — 22 September 2026
+
+- `src/trading_app/decision_episodes/chart_features.py`: `Bar` validation;
+  `FrameAggregator.push()` complete causal OHLC buckets; `ChartState.push()`
+  indicator updates and delayed pivot confirmation; `snapshot()` raw/structure/
+  channel-line/RSI-divergence values; `GraphFeatureStream.push()` broad M5 rows.
+  No repeated-zone count/setup-state/label implementation is claimed here.
+- `src/trading_app/decision_episodes/chart_dataset.py`: `source_chunks()` verifies
+  bound M1 metadata/payloads; `iter_bars()` validates records/chronology;
+  `build_chart_dataset()` immutable monthly feature-only shards and quality;
+  `inspect_chart_dataset()` report/hash verification without raw source reads.
+- `src/trading_app/services/decision_episode_chart_dataset.py`: `main()` CLI
+  build/inspect, explicit partial/nontraining status, safe errors.
+- `tests/test_decision_episode_chart.py`:24 synthetic math/causality/source/
+  persistence/failure tests; no real MT5 or P2 needed.
+- `docs/p1_chart_component.md`: real result, limitations, commands and examples.
+- `docs/p1_delivery_roadmap.md`: six-phase finite plan, subphases and stopping rules.
+
+Generated ignored directory:`data/features/xauusd/decision_episode_chart/` holds
+monthly `YYYY-MM.features.jsonl.gz`, `folds.json` (intervals only, not admission),
+`quality_report.json`, `manifest.json`. Never treat partial features as model-ready.
+
 ## P1 decision-episode build protocol — 22 September 2026
 
 - `decision_episodes/__init__.py`: isolated offline P1 package, no MT5/P2 imports.

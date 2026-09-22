@@ -1,5 +1,27 @@
 # XAUUSD research plan
 
+## Graph runtime component delivered; Phase1 still open — 22 September 2026
+
+The agreed finite plan is now in `docs/p1_delivery_roadmap.md` (six phases,
+subphases, at most12 initial candidate configurations, one revision round with
+at most4 additional configurations, fixed10-active-day shadow review). No model
+grid was selected or trained in this task. This records the agreed plan, not a
+replacement hypothesis or authorization to open sealed outcomes.
+
+Phase1.1 now has a runnable, source-bound chart feature component: see
+`docs/p1_chart_component.md`. Real build:999,527 candles/199,353 broad M5 snapshots,
+35 monthly shards, all hashes checked, invariant failures0.24 new/51 related
+tests passed; no predictive results. M5 k2 UP51,928/DOWN46,886/MIXED84,019 describe
+structures, not returns. H4/D1 lack calendar support; longer-frame warmup is
+substantial because unknown gaps reset history. Artifact is explicitly partial,
+model_ready=False; raw source is reconstructed history, not recorded arrival parity.
+
+Next: repeated levels, separated touches/third-touch and six LONG/SHORT setup
+state machines; then label/geometry/wait/supervision, calendar context and complete
+episode fold admission. These complete the same dataset-build step, not a new
+capacity/profitability gate. No P1 trading approval, MT5/P2/settings changes,
+Telegram joins or sealed outcomes. Broker example blocks remain unchanged.
+
 ## P1 development-build protocol completed — 22 September 2026
 
 The graph-first hypothesis now has a source-bound builder specification:

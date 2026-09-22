@@ -1,5 +1,38 @@
 # Current project handoff
 
+## P1 chart component built on real history — 22 September 2026
+
+Phase1.1 implementation, NOT the complete episode dataset. See
+`docs/p1_chart_component.md` and finite six-phase `docs/p1_delivery_roadmap.md`.
+New standalone chart_features/chart_dataset modules plus
+`services.decision_episode_chart_dataset` build/inspect CLI. Implements causal
+M1/M5/M15/M30/H1 candle/indicator/developing-turn, delayed k2/k5 pivot, structure,
+channel-line and RSI-divergence measurements. Repeated zones/third-touch counts,
+six setup states, paths/geometry/wait/supervision and episode admission are NOT done.
+No source-bound calendar: H4/D1/reference levels unavailable; unknown gaps reset
+technical histories and cause substantial longer-frame warmup missingness.
+
+Real build completed and all shard hashes verified:
+`data/features/xauusd/decision_episode_chart/icmarkets-xauusd-decision-chart-v1-20260922-01`.
+999,527 M1 bars;199,353 checkpoints;15,960 hourly;35 monthly shards;~726MiB;
+invariant failures0. Prior capacity197,006/15,946 reconciles separately: locked
+past-five-only sampling adds2,347 checkpoints versus old prior20+entry sampling.
+M5 k2 descriptions: UP51,928/DOWN46,886/MIXED84,019/unavailable16,520. These are
+chart snapshots, not trades, labels, prediction accuracy or profit evidence.
+Saved manifest/report inspected. Historical reconstructed candle-close knowledge
+is NOT proof of local arrival parity. Status explicitly
+CHART_COMPONENT_COMPLETE_EPISODE_DATASET_INCOMPLETE; model_ready=False.
+24 new tests;51 related tests passed2.099s; pip check passed. Import check no
+MT5/P2/config. No training, P&L, ticks, sealed outcomes or broker runtime accessed.
+
+Next within unchanged BUILD_DECISION_EPISODE_DEVELOPMENT_DATASET: implement
+repeated zones/separated touches and six independent LONG/SHORT setup-state
+machines, then remaining labels/supervision/calendar/admission. No new capacity
+gate. Existing creation ID already exists: owner should INSPECT, not rebuild it.
+P2 running process, account, settings and runtime untouched. `.env` and its example
+unchanged. P2 still owns its later observation/reconciliation/acceptance work;
+this P1 chat retains repository-edit ownership until coordinated handoff.
+
 ## P1 resumed: development-build protocol locked — 22 September 2026
 
 This chat owns edits; P2 is idle. Completed

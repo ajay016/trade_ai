@@ -1,5 +1,36 @@
 # Project command reference
 
+## P1 chart component: inspect the completed build — 22 September 2026
+
+Open this root in VS Code; select `venv\Scripts\python.exe`. Use a separate terminal
+without interrupting P2. No `.env` edit, MT5 account switch or new install needed.
+The real build ALREADY ran. Run only inspection/tests now:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.decision_episode_chart_dataset inspect --dataset "data\features\xauusd\decision_episode_chart\icmarkets-xauusd-decision-chart-v1-20260922-01" --verify-shards
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_decision_episode*.py" -v
+.\venv\Scripts\python.exe -m pip check
+git status --short
+```
+
+Expected: bars999527/checkpoints199353/hourly15960; invariant_failures0;
+shard_hashes_verified=True; status CHART_COMPONENT_COMPLETE_EPISODE_DATASET_INCOMPLETE.
+targets/model_ready/training/orders/mt5/p2=False.51 related tests passed in this
+task. Partial status is intentional: this component does not yet include setups
+or future path labels and is NOT a model-ready dataset.
+
+Do NOT rerun this already-completed creation command with the same ID; retained
+here only as an exact record of what created the output:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.decision_episode_chart_dataset build --protocol "data\research_protocols\xauusd\decision_episode_build\icmarkets-xauusd-decision-episode-build-v1-20260922-01" --dataset-id icmarkets-xauusd-decision-chart-v1-20260922-01
+```
+
+ID is simply the output-folder name, not a broker/account/API value. Inspect is
+repeatable; build refuses overwrite. Full teaching/failures/function map:
+`docs/p1_chart_component.md`; finite remaining phases:`docs/p1_delivery_roadmap.md`.
+Keep existing dirty work. No runtime data or secrets belong in a Git commit.
+
 ## P1 protocol: inspect now; lock already completed — 22 September 2026
 
 Use a separate VS Code terminal at this repo root; interpreter

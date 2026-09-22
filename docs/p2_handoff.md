@@ -1,5 +1,19 @@
 # P2 continuation handoff
 
+## P1 Phase1.1 runtime handoff — 22 September 2026
+
+P1 built an offline graph-feature component on its bound saved ICMarkets candles:
+999,527 bars/199,353 snapshots, no labels/training/P&L/trading approval. Details in
+`docs/p1_chart_component.md`; finite roadmap in `docs/p1_delivery_roadmap.md`.
+Next P1 is repeated zones/touches and six setup state machines within the existing
+decision-episode dataset build; that full build remains incomplete.24 new/51
+related P1 tests passed, not a new P2 suite result.
+No P2 code/runtime/journals/settings/MT5/account/process accessed or modified.
+No restart requested; loaded running version remains unverified. P2's next step
+is unchanged operational observation/reconciliation, acceptance and P1 findings.
+P1 chat owns repository editing; coordinate before P2 resumes edits. No automatic
+Telegram-derived training join and no new dependency/environment requirement.
+
 ## P1 coordination update — 22 September 2026
 
 P1 completed its recorded development-build protocol lock while this P2 chat was
