@@ -1,5 +1,24 @@
 # Project file map
 
+## P1 decision-episode build protocol — 22 September 2026
+
+- `decision_episodes/__init__.py`: isolated offline P1 package, no MT5/P2 imports.
+- `decision_episodes/specification.py`: `builder_specification()` freezes causal
+  graph/setup formulas, label/fidelity rules, schemas, quality and ablations.
+- `decision_episodes/protocol.py`: `development_folds()`, `build_protocol()` and
+  `validate_protocol()` construct and validate the source-bound chronological lock.
+- `decision_episodes/artifacts.py`: `bind_capacity_evidence()` checks only metadata;
+  `write_protocol()`/`load_protocol()` implement atomic immutable publication/readback.
+- `services/lock_decision_episode_build_protocol.py`: `lock_build_protocol()` and
+  `main()` expose offline lock/inspect; no `.env`, trading or P2 dependencies.
+- `tests/test_decision_episode_build_protocol.py`:16 offline chronology, provenance,
+  tamper, atomic-write, identity and no-payload-access tests.
+- `docs/p1_decision_episode_build_protocol.md`: actual artifact/result, plain-English
+  purpose, complete file/function map, commands and next builder task.
+
+Code paths above are relative to `src/trading_app/`. Existing P1/P2 code was not
+modified. Shared notices describe coordination; no P2 runtime files were touched.
+
 ## Quote-refresh and rejection evidence — 22 September 2026
 
 - `p2/demo/quote_guard.py`: bounded current-quote reads and DecisionRejected numeric

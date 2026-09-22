@@ -1,5 +1,24 @@
 # Project command reference
 
+## P1 protocol: inspect now; lock already completed — 22 September 2026
+
+Use a separate VS Code terminal at this repo root; interpreter
+`venv\Scripts\python.exe`. Do not interrupt P2's running terminal or change MT5.
+No `.env` changes needed. The lock has already run; inspect it with:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.lock_decision_episode_build_protocol inspect --protocol "data\research_protocols\xauusd\decision_episode_build\icmarkets-xauusd-decision-episode-build-v1-20260922-01"
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_decision_episode_build_protocol.py" -v
+```
+
+Expect DEVELOPMENT_BUILD_PROTOCOL_LOCKED,20 folds, LONG/SHORT, all external-action
+flags false;16 tests ending OK. Already ran27 related tests plus pip check.
+The completed lock command and troubleshooting are in
+`docs/p1_decision_episode_build_protocol.md`; do not rerun the immutable ID.
+Next P1 is the development dataset builder, not another lock or collection command.
+The P2 restart instructions below belong to that earlier P2 repair; they are not
+an instruction to restart P2 for this P1 task.
+
 ## Quote-refresh repair restart — 22 September 2026
 
 See [p2_quote_refresh_repair.md](p2_quote_refresh_repair.md). To load the repaired

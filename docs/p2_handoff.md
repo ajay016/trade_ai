@@ -1,5 +1,18 @@
 # P2 continuation handoff
 
+## P1 coordination update — 22 September 2026
+
+P1 completed its recorded development-build protocol lock while this P2 chat was
+idle. See `docs/p1_decision_episode_build_protocol.md`. Its next step is now
+`BUILD_DECISION_EPISODE_DEVELOPMENT_DATASET`; no P1 model/trading approval resulted.
+Only P1 capacity/contract/source metadata and a new ignored P1 artifact were used.
+No P2 execution code, runtime files, approved settings, account or running process
+was accessed or changed. The636-test P2 result below was not rerun. Running code
+version remains unverified; no restart is implied or requested by P1 work.
+P2 next remains operational observation/reconciliation, acceptance report and P1
+findings handoff. The P1 chat currently owns repository editing; coordinate ownership
+before resuming edits in P2. No automatic Telegram-to-P1 training join.
+
 ## Missed-signal diagnosis and quote refresh repair — 22 September 2026
 
 Inspected the running controller, read-only journal/ledger and two bounded broker

@@ -1,5 +1,24 @@
 # Current project handoff
 
+## P1 resumed: development-build protocol locked — 22 September 2026
+
+This chat owns edits; P2 is idle. Completed
+`LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`. See
+[p1_decision_episode_build_protocol.md](p1_decision_episode_build_protocol.md)
+for specification, exact commands, file/function map and evidence.
+Artifact: `data/research_protocols/xauusd/decision_episode_build/icmarkets-xauusd-decision-episode-build-v1-20260922-01`.
+SHA256: `fd08cbd9ad53603fdbcf14869d65b864138a29131523be1aa779bb42d0c12489`.
+Real metadata lock passed:34 M1/64 tick manifest bindings,20 development folds,
+2-240-minute horizons, independent LONG/SHORT, graph-first setup registry and
+dynamic lifecycle outcomes.16 new tests/27 related tests passed; pip check passed.
+Only metadata was opened: no price payloads, targets, sealed outcomes, training,
+P&L, MT5 or P2 runtime. P1 has no model approved for trading.
+Next P1: `BUILD_DECISION_EPISODE_DEVELOPMENT_DATASET` under the locked contract.
+No P2 code/settings/account/process changed; its next step remains Phase2
+operational observation/reconciliation, acceptance report and P1 findings handoff.
+Do not infer which commit a running P2 process has loaded. Older 'P1 next' notes
+below are historical and superseded by this completed lock.
+
 ## Missed-signal diagnosis and quote refresh repair — 22 September 2026
 
 Inspected the running controller, read-only journal/ledger and two bounded broker

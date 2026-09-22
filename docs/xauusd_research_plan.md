@@ -1,5 +1,21 @@
 # XAUUSD research plan
 
+## P1 development-build protocol completed — 22 September 2026
+
+The graph-first hypothesis now has a source-bound builder specification:
+`icmarkets-xauusd-decision-episode-build-v1-20260922-01`.
+Details: [p1_decision_episode_build_protocol.md](p1_decision_episode_build_protocol.md).
+Frozen: causal pivots/developing turns, repeated zones/third-touch, channels,
+breakout/retest and six setup families; both sides at broad M5 checkpoints and
+M1 supervision; separate M1/tick fidelity;2-240m targets;20 chronological folds.
+1440m targets and unbound event checkpoints are explicitly deferred; D1 historical
+context remains allowed. Preserve conservative1440m purge/embargo and sealed outcomes.
+This was metadata-only protocol work. No new model metrics, P&L or trading approval.
+Next: `BUILD_DECISION_EPISODE_DEVELOPMENT_DATASET`, with synthetic hand-calculation
+fixtures followed by the bound development build and quality report. No extra
+capacity gate is planned. P2's approved Exness demo observation remains independent;
+its data/settings/runtime were not touched and no Telegram training join is allowed.
+
 ## Missed-signal diagnosis and quote refresh repair — 22 September 2026
 
 Inspected the running controller, read-only journal/ledger and two bounded broker
