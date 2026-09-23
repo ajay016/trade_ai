@@ -1,5 +1,24 @@
 # Current project handoff
 
+## P2 per-signal acceptance timeline — 24 September 2026
+
+Implemented saved-evidence timeline in the existing acceptance JSON/page; see
+[p2_signal_decision_timeline.md](p2_signal_decision_timeline.md). Publication,
+receipt/delay, decision time/explanation and native allocation states are separate;
+intents/pending are not fills, unknown fees are not zero, backfill has no original
+live latency. No message/account/channel/broker-ticket identifiers are exposed.
+28 acceptance tests passed (1.033 s); real page/JSON regenerated and inspected.
+Two retained Phase 2 signals: 22 Sep 14:58:13 Dhaka SELL received +9.092 s,
+ENTRY_DISTANCE; 19:49:40 BUY +3.650 s, STALE_QUOTE. No recorded attempt for either.
+Acceptance still insufficient: one sampled date, zero Phase 2 attempts/complete
+pairs, earlier -20.47 USD separate. No new trading outcome or profitability finding.
+At status inspection controller heartbeat was fresh, CONNECTED_IDLE/PENDING_V1,
+no last error; quote stale and entries disabled. No claim about subsequent status.
+No demo restart/settings/broker calls/ML/P1/.env changes. Reporter-only update;
+restart only an old report watcher if present. No watcher left running by this task.
+Next: Phase 2 actual observation/reconciliation and scheduled acceptance; no new
+phase or extra code needed just to await signals. P1 next preserved (1.3 then 1.4).
+
 ## P2 causal-input v2 closeout — 24 September 2026
 
 Implemented separate `p2_ml_protocol_v2.json` and offline causal inputs; v1 unchanged.

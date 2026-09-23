@@ -6,6 +6,7 @@ from decimal import Decimal
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
 from trading_app.p2.signals.parser import parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
+from trading_app.p2.demo.signal_audit import signal_detail
 
 LOCAL = timezone(timedelta(hours=6))
 TERMINAL = {'CLOSED', 'CANCELED', 'EXPIRED', 'REJECTED'}
@@ -59,7 +60,7 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
         obs = row['observation']
         if obs.get('published_at') and max(start, cutoff) <= timestamp(obs['published_at']) <= now:
             groups[row['key']].append(row)
-    counts = Counter()
+    counts = Counter(); timeline = []
     for key, versions in groups.items():
         # Prefer original live receipt, not a later edited/backfilled snapshot.
         row = min(versions, key=lambda r: (not (r['observation']['capture_mode']=='LIVE_CAPTURE'
@@ -69,6 +70,7 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
         if parsed.status != 'PARSED' or parsed.action != 'NEW_SIGNAL':
             continue
         counts['initial_signals_in_retained_window'] += 1
+        timeline.append(signal_detail(row, parsed, engine, native, now))
         if obs['capture_mode'] != 'LIVE_CAPTURE' or obs['kind'] != 'NEW':
             counts['history_only_initials'] += 1
             continue
@@ -199,6 +201,7 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
             'day_samples': dict(sorted(days.items())), 'sampled_connected_minutes': round(seconds/60, 2),
             'sampled_equity_drawdown_usd': str(drawdown) if equities else None,
             'counts': dict(counts), 'pairs': dict(pair_counts), 'outcomes': dict(outcomes),
+            'signal_timeline': sorted(timeline,key=lambda r:(r['published_at'],r['provider'])),
             'phase_realized_net_usd': phase_net, 'legacy_realized_net_usd': legacy_net,
             'phase_native_attempts': len(phase_attempts), 'legacy_native_attempts': len(legacy_attempts),
             'issues': sorted(issues), 'missing_evidence': sorted(set(needs)),

@@ -1,5 +1,13 @@
 # P2 demo acceptance page and owner commands
 
+## Per-signal timeline added — 24 September 2026
+
+The same page now explains each retained Phase 2 signal, receipt delay, saved
+execution/rejection decision and broker allocation evidence. See
+[p2_signal_decision_timeline.md](p2_signal_decision_timeline.md) for results and
+commands. No demo restart; restart only an already-running older REPORT watcher
+to load changed rendering. Report already regenerated; 28 acceptance tests passed.
+
 23 September 2026. Phase 2 tooling, not completed demo acceptance.
 Existing venv is active; use python from the repository's VS Code terminal.
 No .env changes, dependencies, account switch or demo restart are needed.

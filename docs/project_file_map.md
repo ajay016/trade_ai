@@ -1,5 +1,18 @@
 # Project file map
 
+## P2 per-signal execution evidence — 24 September 2026
+
+- `p2/demo/signal_audit.py`: `signal_detail()` builds private chronological rows;
+  `realized()` checks verified closed signed broker amounts; safe reason explanations.
+- `p2/demo/acceptance.py`: `summarize()` includes timeline for the same retained
+  selected initial signals used by existing counts; no additional journal writes.
+- `services/p2_demo_acceptance.py`: `render()` adds escaped Dhaka-time decision/
+  receipt/execution table; existing single-run/watch commands unchanged.
+- `tests/test_p2_demo_acceptance.py`: now 28 tests including timeline, partial and
+  pending states, later confirmation, privacy, negative delay and redaction.
+- `docs/p2_signal_decision_timeline.md`: actual findings, function purposes, exact
+  commands and limits. Ignored acceptance JSON/HTML updated, no new runtime service.
+
 ## P2 causal research inputs — 24 September 2026
 
 - `docs/p2_ml_protocol_v2.json`: separate coverage-based split dates and explicit

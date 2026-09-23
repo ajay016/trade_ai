@@ -1,5 +1,17 @@
 # Project command reference
 
+## P2 signal decision timeline — 24 September 2026
+
+Runbook: [p2_signal_decision_timeline.md](p2_signal_decision_timeline.md).
+Already regenerated page; open `data/p2/reports/acceptance/index.html`.
+Separate report terminal: `python -m trading_app.services.p2_demo_acceptance --watch`.
+If its older watcher is running, Ctrl+C in that REPORT terminal and restart only
+that watcher. No demo restart or second controller. No watcher left by this task.
+Already run: `python -m trading_app.services.p2_demo_acceptance`;
+`python -m unittest discover -s tests -p "test_p2_demo_acceptance.py" -q` (28 passed).
+Current demo start/status/stop commands unchanged: [p2_demo_acceptance.md](p2_demo_acceptance.md).
+No .env edits or dependencies. Times on the new table are Asia/Dhaka; raw JSON keeps offsets.
+
 ## P2 causal inputs v2 — 24 September 2026
 
 Runbook: [p2_causal_inputs.md](p2_causal_inputs.md). Already built and inspected;

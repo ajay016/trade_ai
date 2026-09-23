@@ -109,6 +109,66 @@ class AcceptanceTests(TestCase):
         self.rows={};self.start=(self.now-timedelta(days=15)).isoformat()
         self.assertIn('EARLY_SOURCE_DECISIONS_OUTSIDE_RETENTION_WINDOW',self.report()['missing_evidence'])
 
+    def test_timeline_separates_publication_receipt_and_decision(self):
+        row=next(iter(self.rows.values()))
+        row['observation']['published_at']=(self.now-timedelta(seconds=60)).isoformat()
+        row['observation']['observed_at']=self.now.isoformat()
+        row['demo_decision']={'outcome':'P2_DEMO_ENTRY_DISTANCE','decided_at':self.now.isoformat(),
+                              'settings_digest':self.f.settings.digest}
+        item=self.report()['signal_timeline'][0]
+        self.assertEqual(item['receipt_delay_seconds'],60)
+        self.assertIn('approved distance',item['explanation'])
+        self.assertEqual(item['legs'],[])
+        self.assertIsNone(item['verified_closed_net_usd'])
+
+    def test_backfill_does_not_manufacture_delivery_latency(self):
+        next(iter(self.rows.values()))['observation']['capture_mode']='HISTORICAL_BACKFILL'
+        item=self.report()['signal_timeline'][0]
+        self.assertEqual(item['outcome'],'HISTORY_ONLY')
+        self.assertIsNone(item['receipt_delay_seconds'])
+
+    def test_negative_receipt_delay_is_flagged_not_clamped(self):
+        row=next(iter(self.rows.values()))
+        row['observation']['observed_at']=(self.now-timedelta(seconds=5)).isoformat()
+        item=self.report()['signal_timeline'][0]
+        self.assertLess(item['receipt_delay_seconds'],0)
+        self.assertTrue(item['receipt_clock_warning'])
+
+    def test_partial_intent_and_pending_never_become_two_fills(self):
+        from trading_app.p2.shadow.inputs import fingerprint
+        key=fingerprint(next(iter(self.rows.values()))['key'])
+        self.pair(key=key,statuses=('PENDING','PENDING'))
+        del self.native['attempts'][key+'2']
+        item=self.report()['signal_timeline'][0]
+        self.assertEqual([x['state'] for x in item['legs']],['PENDING','NOT_SUBMITTED'])
+        self.assertIsNone(item['verified_closed_net_usd'])
+
+    def test_historical_submission_failure_kept_alongside_later_verified_close(self):
+        from trading_app.p2.shadow.inputs import fingerprint
+        row=next(iter(self.rows.values()));key=fingerprint(row['key'])
+        self.pair(key=key)
+        row['demo_decision']={'outcome':'P2_DEMO_FILL_UNCONFIRMED','settings_digest':self.f.settings.digest}
+        item=self.report()['signal_timeline'][0]
+        self.assertEqual(item['outcome'],'P2_DEMO_FILL_UNCONFIRMED')
+        self.assertEqual(item['verified_closed_net_usd'],'9.0')
+        self.assertEqual(item['legs'][0]['realized_signed_usd']['commission'],'-0.5')
+        self.native['attempts'][key+'1']['evidence']['broker_amounts_signed']['fee']=None
+        self.assertIsNone(self.report()['signal_timeline'][0]['verified_closed_net_usd'])
+
+    def test_timeline_omits_message_and_broker_identifiers(self):
+        import json
+        from trading_app.p2.shadow.inputs import fingerprint
+        row=next(iter(self.rows.values()));self.pair(key=fingerprint(row['key']))
+        text=json.dumps(self.report()['signal_timeline'])
+        for field in ('client_key','order_ticket','position_id','message_id','body','signal_key'):
+            self.assertNotIn('"'+field+'"',text)
+
+    def test_timeline_html_escapes_values_and_reports_local_timezone(self):
+        report=self.report();report['signal_timeline'][0]['provider']='<script>bad()</script>'
+        page=render(report)
+        self.assertNotIn('<script>',page);self.assertIn('&lt;script&gt;',page)
+        self.assertIn('Asia/Dhaka',page);self.assertIn('No recorded attempt',page)
+
     def test_html_escapes_external_values_and_has_no_account_identifiers(self):
         r=self.report();r['outcomes']={'<script>bad()</script>':1}
         page=render(r);self.assertNotIn('<script>',page);self.assertIn('&lt;script&gt;',page)
@@ -156,6 +216,7 @@ class AcceptanceTests(TestCase):
             stream.write(json.dumps({'redact':[self.f.row['key']]})+'\n')
         second,_=build(root,now=self.now)
         self.assertEqual(second['counts'].get('live_initials',0),0)
+        self.assertEqual(second['signal_timeline'],[])
 
     def test_changed_phase_cannot_silently_reset_observations(self):
         from trading_app.services.p2_demo_acceptance import build

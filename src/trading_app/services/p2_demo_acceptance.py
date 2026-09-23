@@ -1,6 +1,6 @@
 """Observe saved demo evidence and publish a private acceptance page; no broker calls."""
 import argparse
-from datetime import UTC,datetime
+from datetime import UTC,datetime,timedelta,timezone
 from html import escape
 import json
 from pathlib import Path
@@ -26,6 +26,31 @@ def render(report):
     def table(items):
         return '<table>'+''.join('<tr><th>'+text(k)+'</th><td>'+text(v)+'</td></tr>' for k,v in items)+'</table>'
     pairs=report['pairs'];counts=report['counts']
+    def local_stamp(value):
+        if not value:return 'Unavailable'
+        try:return datetime.fromisoformat(value).astimezone(timezone(timedelta(hours=6))).strftime('%Y-%m-%d %H:%M:%S')
+        except (ValueError,TypeError):return 'Invalid timestamp'
+    timeline=[]
+    for row in report.get('signal_timeline',[]):
+        legs=row['legs']
+        leg_text='; '.join('TP'+str(l['allocation'])+': '+l['state'] for l in legs) if legs else 'No recorded attempt'
+        delay=row['receipt_delay_seconds']
+        net=row['verified_closed_net_usd']
+        timeline.append('<tr>'+''.join('<td>'+text(v)+'</td>' for v in (
+            row['provider']+' / '+str(row['side']),local_stamp(row['published_at']),
+            local_stamp(row['observed_at']),row['capture_mode'],
+            str(delay)+' s'+(' (clock warning)' if row['receipt_clock_warning'] else '') if delay is not None else 'Not an original live receipt',
+            row['outcome']+' — '+row['explanation'],local_stamp(row['decided_at']),leg_text,
+            net if net is not None else 'Unavailable / not fully closed'))+'</tr>')
+    detail=("<section><h2>Signal decisions and recorded execution</h2><p>Times below: Asia/Dhaka (UTC+6). "
+        "Publication, local observation and decision are separate. Only retained, parsed initial signals in this phase appear. "
+        "These are saved-file results, not a fresh MT5 inquiry. No attempt means none in these saved ledgers.</p>"
+        "<div style='overflow-x:auto'><table><tr>"+''.join('<th>'+text(h)+'</th>' for h in (
+        'Provider / side','Published','Observed locally','Capture','Receipt delay','Decision / explanation',
+        'Decision time','Allocations','Verified closed net USD'))+'</tr>'+''.join(timeline)+"</table></div>"
+        +('' if timeline else '<p>No retained initial signals in this observation phase.</p>')+
+        "<p>Pending or requested orders are not confirmed fills. Unknown costs remain unavailable. "
+        "History receipts cannot measure original delivery latency. Deletions/retention apply on the next successful refresh.</p></section>")
     return ("<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
         "<meta http-equiv='refresh' content='60'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'\">"
         "<title>P2 demo acceptance</title><style>body{font:17px system-ui;max-width:1000px;margin:36px auto;padding:0 20px;background:#f3f6fa;color:#15243b}"
@@ -55,7 +80,7 @@ def render(report):
             ('Active pairs',pairs.get('active_pairs',0)),
             ('Partial or unresolved pairs',pairs.get('partial_or_unresolved_pairs',0)),
             ('Drawdown between saved equity samples only, USD',report['sampled_equity_drawdown_usd'])])+"</section>"
-        "<section><h2>What still needs attention</h2>"+table([('Integrity issues',', '.join(report['issues']) or 'None detected in these saved files'),
+        +detail+"<section><h2>What still needs attention</h2>"+table([('Integrity issues',', '.join(report['issues']) or 'None detected in these saved files'),
             ('Missing evidence',', '.join(report['missing_evidence']) or 'Proceed to final acceptance review')])+
         '<ul>'+''.join('<li>'+text(v)+'</li>' for v in report['limits'])+'</ul></section></html>')
 
