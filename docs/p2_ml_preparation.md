@@ -1,5 +1,15 @@
 # P2 Phase 3: frozen ML experiment and data readiness
 
+## Acquisition update — 23 September 2026
+
+The next job described below has now completed. See
+[p2_independent_history.md](p2_independent_history.md): 21,214,949 independent
+calendar-selected Exness ticks from 19 June–22 September 2026. Inventory now
+recognizes this additional source, but the frozen training split has zero ticks.
+Result remains NOT_READY with an explicit empty-training-split reason. Do not
+repeat the download or silently move the dates. Previous 17-file inventory below
+is the earlier preparation result; current inventory contains 18 metadata files.
+
 23 September 2026. This is the roadmap's one bounded Phase 3 preparation package,
 performed alongside Phase 2 demo observation. Result: **NOT_READY for training**.
 It does not change demo trading, enable ML decisions, or require a restart.

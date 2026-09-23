@@ -12,6 +12,7 @@ MAX_FILES = 256
 MAX_FILE_BYTES = 2_000_000
 MAX_TOTAL_BYTES = 16_000_000
 PATTERNS = (
+    ('independent_v1/manifest.json', 'BROKER_CALENDAR_ACQUISITION'),
     ('history/*/manifest.json', 'PROVIDER_SELECTED_HISTORY'),
     ('stop_study/*/plan.json', 'PROVIDER_SELECTED_STOP_STUDY'),
     ('day_audit/*/metadata.json', 'PROVIDER_SELECTED_DAY_AUDIT'),
@@ -73,7 +74,21 @@ def inventory(root):
                 value, sha, _ = read_metadata(path)
                 item['metadata_sha256'] = sha
                 # Export only known scalar metadata; do not copy nested signal/spec data.
-                if category == 'PROVIDER_SELECTED_HISTORY':
+                if category == 'BROKER_CALENDAR_ACQUISITION':
+                    if value.get('selection') != 'CONTIGUOUS_CALENDAR_BROKER_ONLY':
+                        raise ValueError('P2_ML_SELECTION_MISMATCH')
+                    state = value.get('state')
+                    if state not in {'STARTING', 'RUNNING', 'QUERY_COMPLETE', 'BOUNDED_STOP', 'FAILED', 'INTERRUPTED'}:
+                        raise ValueError('P2_ML_ACQUISITION_STATE_INVALID')
+                    item['acquisition_state'] = state
+                    count = value.get('rows')
+                    if type(count) is int and count >= 0:
+                        item['declared_ticks_not_verified'] = count
+                    splits = value.get('split_rows', {})
+                    if isinstance(splits, dict) and all(type(splits.get(k, 0)) is int and splits.get(k, 0) >= 0
+                                                       for k in ('train', 'validation', 'test')):
+                        item['declared_split_rows_not_verified'] = {k: splits.get(k, 0) for k in ('train', 'validation', 'test')}
+                elif category == 'PROVIDER_SELECTED_HISTORY':
                     count = value.get('manifest', {}).get('signals')
                     if type(count) is int and count >= 0:
                         item['declared_signal_count_not_unique'] = count
@@ -126,6 +141,14 @@ def prepare(root, *, now=None):
         else:
             atomic_json(frozen, {'digest': protocol_digest, 'protocol': protocol})
         sources = inventory(root)
+        calendar = [s for s in sources['items'] if s['category'] == 'BROKER_CALENDAR_ACQUISITION'
+                    and s.get('metadata_valid')]
+        missing = ['CALENDAR_DATASET_NOT_TRAINING_READY' if calendar else 'NO_VERIFIED_INDEPENDENT_CALENDAR_DATASET',
+                   'NO_CAUSAL_HOLD_REPLACE_EPISODES', 'NO_SPLIT_SAMPLE_OR_CENSORING_COUNTS',
+                   'NO_COMPLETE_HISTORICAL_BROKER_COST_AND_CONSTRAINT_AUDIT']
+        if any(s.get('acquisition_state') == 'QUERY_COMPLETE'
+               and s.get('declared_split_rows_not_verified', {}).get('train') == 0 for s in calendar):
+            missing.append('FROZEN_TRAIN_SPLIT_HAS_NO_RETURNED_TICKS')
         # This inventory cannot certify a dataset or fabricate decision counts.
         # READY requires a separately built and verified independent episode dataset.
         report = {
@@ -133,12 +156,11 @@ def prepare(root, *, now=None):
             'protocol_version': protocol['version'], 'protocol_digest': protocol_digest,
             'inventory': sources, 'training_fits': 0, 'orders_sent': 0,
             'independent_decision_frequency': None,
-            'missing_evidence': ['NO_VERIFIED_INDEPENDENT_CALENDAR_DATASET',
-                                 'NO_CAUSAL_HOLD_REPLACE_EPISODES',
-                                 'NO_SPLIT_SAMPLE_OR_CENSORING_COUNTS',
-                                 'NO_COMPLETE_HISTORICAL_BROKER_COST_AND_CONSTRAINT_AUDIT'],
+            'missing_evidence': missing,
             'conclusion': 'Phase 3 preparation closes NOT_READY. Do not start Phase 4 training. Demo baseline continues unchanged.',
-            'next': 'Continue Phase 2 observation. A separately scoped single bounded independent broker-data acquisition can address this gap; no automatic download or P1 reuse.',
+            'next': ('Continue Phase 2 observation. Acquisition already attempted; no automatic retry, date shift or training. '
+                     'A changed experiment requires a new explicit version.' if calendar else
+                     'Continue Phase 2 observation. A separately scoped single bounded independent broker-data acquisition can address this gap; no automatic download or P1 reuse.'),
         }
         atomic_json(output / 'report.json', report)
         return report

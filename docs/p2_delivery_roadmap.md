@@ -1,5 +1,15 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Bounded acquisition completed — 23 September 2026
+
+Phase 3's single calendar acquisition/quality job is complete; see
+[p2_independent_history.md](p2_independent_history.md). 21,214,949 Exness ticks
+returned for June–September, but zero in the frozen training split. ML v1 closes
+NOT_READY; no training, automatic retry or date shift. Phase 2 and hosting route
+remain independent. Any ML continuation needs a new explicit protocol version
+using available coverage before causal labels/model outcomes, not more unplanned
+phases or silently enlarged acquisition/fit budgets. No trading change occurred.
+
 ## Phase 3 preparation result — 23 September 2026
 
 The single preparation package produced a frozen broker-only research protocol and

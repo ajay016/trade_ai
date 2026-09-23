@@ -1,5 +1,29 @@
 # XAUUSD research plan
 
+## P2 independent Exness history result — 23 September 2026
+
+Built and ran the single frozen calendar acquisition; see
+[p2_independent_history.md](p2_independent_history.md). QUERY_COMPLETE in 132.193 s:
+21,214,949 saved ticks, 19 June 2026 00:00:00.138 UTC through 22 September 2026
+23:59:58.238 UTC, 189,915,953 compressed payload bytes. Requested the full frozen
+23 September 2025–23 September 2026 interval; earlier windows returned no ticks.
+All 1,460 page hashes verified; independently opened every array and checked rows
+and prices. Zero invalid prices/regressing timestamps/out-of-window rows; 153,971
+conflicting same-time quotes, 2,977 adjacent gaps over five seconds, 1,176 empty
+pages. Gaps/empty responses are not automatically outages or market closures.
+Frozen split counts: train 0, validation 3,103,388, test 18,111,561 ticks, not
+independent decisions. ML v1 remains NOT_READY: no automatic date shift, repeat
+job, labels, training, model selection or P1 join. Acquisition is now complete.
+15 focused history tests passed (0.441 s); 14 preparation tests passed (0.245 s).
+Related history suite earlier passed 53 tests (overlaps focused tests); no full
+execution-suite rerun. Read-only MT5 connection used; zero orders sent. No demo
+restart/settings/allowlist/.env/P1 changes. Both broker example blocks preserved.
+Next operational work: Phase 2 observation and finite acceptance/P1 findings.
+ML continuation requires an explicit new protocol version using available coverage
+before causal labels/outcomes, or a separately chosen eligible source. Do not build
+v1 training on an empty train split. No new acquisition/model budget is implied.
+P1 next remains Phase 1.3 supervision, then 1.4 assembly/quality.
+
 ## P2 Phase 3 preparation — 23 September 2026
 
 Implemented the bounded ML protocol registration and offline metadata inventory;

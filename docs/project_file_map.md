@@ -1,5 +1,23 @@
 # Project file map
 
+## P2 independent calendar-price acquisition — 23 September 2026
+
+- `src/trading_app/p2/independent_history.py`: `registered()` checks frozen bounds;
+  `claim()` consumes one job; `page_quality()` audits unsorted bid/ask ticks;
+  `collect()` commits pages/receipts/hashes/checkpoints; `inspect()` verifies files.
+- `src/trading_app/services/p2_independent_history.py`: read-only Exness adapter,
+  own-worker timeout/interrupt supervision, download-once and offline inspect CLI.
+- `src/trading_app/p2/ml_preparation.py`: recognizes independent acquisition metadata
+  and explicitly reports the empty frozen training split without approving training.
+- `tests/test_p2_independent_history.py`: 15 resource, chronology, persistence,
+  ambiguity, hash, adapter and supervisor regressions; preparation tests now 14.
+- `docs/p2_independent_history.md`: actual download/verification results, commands,
+  source limitations, finite ML closeout and next work.
+- Ignored `data/p2/market/independent_v1/manifest.json` plus 1,460 `.npz` pages:
+  21,214,949 broker bid/ask ticks, actual receipts and quality/checkpoint evidence.
+- Ignored `.secrets/p2/independent_history.lock`: download singleton only;
+  no execution lock/ledger or Telegram files changed.
+
 ## P2 bounded ML preparation — 23 September 2026
 
 - `docs/p2_ml_protocol.json`: frozen broker-only question, independent setup/features,

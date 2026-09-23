@@ -1,5 +1,25 @@
 # Project command reference
 
+## P2 independent history — 23 September 2026
+
+Full runbook: [p2_independent_history.md](p2_independent_history.md).
+ALREADY RUN: the one `p2_independent_history download --terminal-path ...` job.
+Do not repeat download; it is deliberately blocked after this attempt.
+Safe optional offline inspection in the existing activated venv:
+
+```powershell
+python -m trading_app.services.p2_independent_history inspect
+python -m trading_app.services.p2_ml_preparation
+```
+
+Already verified 1,460 page hashes and 21,214,949 rows. Frozen training split empty;
+NOT_READY is the measured research result, not a demo failure. Tests actually run:
+`python -m unittest discover -s tests -p "test_p2_independent_history.py" -q` (15),
+`python -m unittest discover -s tests -p "test_p2_ml_preparation.py" -q` (14).
+Earlier related `test_p2_*history.py` run passed 53 overlapping tests.
+No .env/install/restart needed. All demo/report commands remain in
+[p2_demo_acceptance.md](p2_demo_acceptance.md); leave a running controller alone.
+
 ## P2 offline ML preparation — 23 September 2026
 
 Already run successfully; optional reproduction in the existing activated venv:

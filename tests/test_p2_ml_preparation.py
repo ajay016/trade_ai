@@ -49,6 +49,23 @@ class PreparationTests(unittest.TestCase):
         self.assertFalse(result['items'][0]['training_eligible'])
         self.assertEqual(result['items'][0]['category'], 'CAPTURE_SELECTION_UNVERIFIED')
 
+    def test_calendar_acquisition_is_discovered_but_not_auto_approved(self):
+        self.write('data/p2/market/independent_v1/manifest.json', {
+            'selection': 'CONTIGUOUS_CALENDAR_BROKER_ONLY', 'state': 'QUERY_COMPLETE', 'rows': 100})
+        result = inventory(self.root)
+        self.assertEqual(result['items'][0]['category'], 'BROKER_CALENDAR_ACQUISITION')
+        self.assertEqual(result['items'][0]['declared_ticks_not_verified'], 100)
+        self.assertFalse(result['items'][0]['training_eligible'])
+
+    def test_empty_frozen_training_split_reported_without_moving_dates(self):
+        self.write('data/p2/market/independent_v1/manifest.json', {
+            'selection': 'CONTIGUOUS_CALENDAR_BROKER_ONLY', 'state': 'QUERY_COMPLETE',
+            'rows': 100, 'split_rows': {'train': 0, 'validation': 40, 'test': 60}})
+        result = prepare(self.root)
+        self.assertIn('FROZEN_TRAIN_SPLIT_HAS_NO_RETURNED_TICKS', result['missing_evidence'])
+        self.assertNotIn('NO_VERIFIED_INDEPENDENT_CALENDAR_DATASET', result['missing_evidence'])
+        self.assertEqual(result['status'], 'NOT_READY')
+
     def test_does_not_open_message_bodies_ticks_or_p1_outcomes(self):
         for name in ('data/p2/raw/journal.jsonl', 'data/p2/market/day_audit/a/ticks.npz',
                      'data/features/sealed/outcomes.json'):
