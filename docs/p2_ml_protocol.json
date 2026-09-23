@@ -1,0 +1,71 @@
+{
+  "version": "p2-hold-replace-broker-only-v1",
+  "status": "PREREGISTERED_NOT_TRAINED",
+  "question": "Can causal broker-market features improve HOLD versus REPLACE at an independently generated opposite setup?",
+  "scope": "Research fallback only; not a test of Telegram signal selection or an execution policy change",
+  "source": {
+    "broker": "Exness",
+    "symbol": "XAUUSD (verify the account-specific symbol mapping)",
+    "selection": "CONTIGUOUS_CALENDAR_BROKER_ONLY",
+    "excluded": ["Telegram instructions, timestamps, selections and labels", "P1 sealed outcomes", "provider-selected tick windows", "cross-broker merged prices"],
+    "from_utc": "2025-09-23T00:00:00+00:00",
+    "until_utc_exclusive": "2026-09-23T00:00:00+00:00",
+    "acquisition_budget": {"jobs": 1, "max_days": 365, "max_rows": 30000000, "max_bytes": 4000000000, "max_wall_seconds": 3600},
+    "on_incomplete": "NOT_READY; no automatic extension or outcome-driven date change",
+    "requirements": ["documented training eligibility", "event timestamps separate from actual retrieval receipts", "versioned symbol specification, broker session calendar and cost evidence", "file hashes and gap audit"]
+  },
+  "independent_setup": {
+    "bars": "UTC M1 bid OHLC; complete minutes only; a missing minute resets warmup",
+    "warmup_bars": 60,
+    "trigger": "BUY if current completed close strictly exceeds the previous 20 complete bars' highest high; SELL if strictly below their lowest low; otherwise NO_ACTION",
+    "atr": "Arithmetic mean of the last 14 completed true ranges including trigger bar; prior close available; no future bars",
+    "entry": "First valid executable tick at or after bar close plus 1 second, at most 2 seconds later; BUY ask, SELL bid",
+    "positions": "Two equal research allocations; combined initial cash risk defines 1R; broker-valid volume and margin required",
+    "levels": "Initial SL 2 ATR from simulated fill; TP1 1 ATR and TP2 2 ATR; keep original SL; no trailing or entry-stop move",
+    "horizon_minutes": 120,
+    "decision": "First independently generated opposite setup while at least one allocation remains open; baseline HOLD; alternative close remaining exposure and REPLACE in the opposite direction",
+    "replacement": "Use current causal ATR and the same remaining cash-risk budget, costs charged on exit and re-entry; split new exposure equally only if both minimum-volume allocations fit; otherwise HOLD",
+    "common_end": "Both branches end at the original position's 120-minute deadline; replacement does not extend it; no recursive replacement",
+    "overlap": "Chronological nonoverlapping original episodes; no new original until previous horizon ends; record NO_ACTION, no opposite setup, infeasible and censored cases"
+  },
+  "features": ["direction-signed mid returns over 1, 5, 15 and 60 completed minutes", "ATR14 divided by current mid", "spread divided by ATR14", "trigger distance beyond prior 20-bar extreme divided by ATR14", "age of existing position in minutes", "remaining allocation count", "current unrealized net R", "remaining distance to original SL and targets in ATR units", "UTC minute-of-day sine and cosine", "missing-data and broker-feasibility flags"],
+  "labels": {
+    "target": "1 if REPLACE net R minus HOLD net R is strictly positive, else 0; zero favors HOLD",
+    "accounting": "Include already realized legs consistently in both branches; bid/ask executable exits, commission, fee, swap and adverse slippage; normalize both to the original episode's cash risk",
+    "cost_stress": "Repeat with adverse slippage 0.10 and 0.20 USD per ounce per fill; replay identical observed spread; unknown commission/swap is not zero",
+    "invalid": "Censor missing quote intervals over 5 seconds while exposed, ambiguous equal-timestamp order, unavailable broker costs/specification or incomplete branch horizon; never replace uncertainty with a win/loss",
+    "availability": "Historical ticks reconstruct event-time decisions; retrieval times never impersonate original local arrival; live latency generalization unverified"
+  },
+  "split": {
+    "train": ["2025-09-23T00:00:00+00:00", "2026-05-01T00:00:00+00:00"],
+    "validation": ["2026-05-01T00:00:00+00:00", "2026-07-01T00:00:00+00:00"],
+    "test": ["2026-07-01T00:00:00+00:00", "2026-09-23T00:00:00+00:00"],
+    "boundaries": "Half-open UTC intervals. Exclude episodes whose warmup or outcome crosses a boundary; embargo first 120 minutes of each later split. Fit transforms on training only.",
+    "holdout": "Seal final test outcomes after independent dataset construction. Open once only after model and probability threshold are selected on validation. Phase 3 reads metadata only."
+  },
+  "readiness": {
+    "min_train_resolved_decisions": 300,
+    "min_validation_resolved_decisions": 100,
+    "min_test_resolved_nonoverlapping_decisions": 185,
+    "min_test_market_days": 30,
+    "max_censored_fraction_each_split": 0.10,
+    "sampling_basis": "185 = ceil(log(2/0.05)/(2*0.10^2)): a conservative 95% bound with 10-percentage-point precision for a bounded binary rate IF observations are independent. Market episodes may be dependent; this is a floor, not proof of independence or net-return power.",
+    "frequency_status": "UNKNOWN for independent setups; existing provider-selected signal frequency is not substituted",
+    "additional": ["causal feature and label implementation tests", "verified hashes and training-eligible provenance", "resolved episode counts and censored denominators", "broker costs, volume, stops, freeze, margin and reject behavior", "no P1 or provider-derived outcome access"]
+  },
+  "models": {
+    "families": ["standardized logistic regression: C 0.1, 1, 10", "histogram gradient boosting: max_leaf_nodes 3, 7, 15; max_iter 100; learning_rate 0.05; l2_regularization 1"],
+    "fit_budget": {"candidate_fits": 6, "selected_train_validation_refits": 1, "unused_fits_not_automatically_spent": 5, "absolute_max": 12},
+    "seed": 20260923,
+    "thresholds": [0.55, 0.65, 0.75],
+    "selection": "Validation mean paired net-R improvement under 0.20 cost stress; require at least 25 replacements and no increased drawdown. Ties prefer logistic, then fewer replacements. If none qualify, REJECT without opening final outcomes."
+  },
+  "promotion": {
+    "baseline": "HOLD existing position through its original stops, targets or horizon; same initial risk and opportunity set",
+    "requirements": ["all readiness requirements met", "at least 50 replacement recommendations in untouched test", "strictly positive mean paired net-R improvement under both cost stresses", "95% lower confidence bound of mean daily paired net-R difference strictly above zero using 2000 UTC-day bootstrap resamples, seed 20260923", "maximum chronological drawdown no greater than baseline at the same cash-risk budget", "positive paired improvement in at least 2 of 3 fixed equal-calendar-duration test segments", "no risk or chronology invariant violation"],
+    "result": "One frozen shadow candidate, REJECT or INCONCLUSIVE; no extra tuning, new holdout, live retraining or automatic extension",
+    "limits": "At most 12 fits, then a 10-market-day shadow decision; optional approved 10-day model-assisted demo. A broker-only result does not authorize application to Telegram-triggered positions."
+  },
+  "orders_enabled": false,
+  "training_enabled": false
+}

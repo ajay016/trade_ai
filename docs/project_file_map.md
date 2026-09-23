@@ -1,5 +1,20 @@
 # Project file map
 
+## P2 bounded ML preparation — 23 September 2026
+
+- `docs/p2_ml_protocol.json`: frozen broker-only question, independent setup/features,
+  labels/costs, fixed dates, sample requirements, fit budget and promotion criteria.
+- `src/trading_app/p2/ml_preparation.py`: `read_metadata()` bounds reads;
+  `inventory()` classifies known P2 metadata without reading ticks/messages/outcomes;
+  `prepare()` binds an immutable protocol and writes NOT_READY with missing evidence.
+- `src/trading_app/services/p2_ml_preparation.py`: offline CLI, aggregate output and
+  content-free error diagnostics. No broker connection or training API.
+- `tests/test_p2_ml_preparation.py`: 12 provenance, privacy, persistence, corruption,
+  resource-bound, interval, protocol-budget and input-preservation tests.
+- `docs/p2_ml_preparation.md`: result, experiment explanation, commands and boundaries.
+- Ignored `data/p2/reports/ml_preparation/{protocol.json,report.json}`: registration
+  and metadata/readiness report; `.secrets/p2/ml_preparation.lock`: own writer lock.
+
 ## P2 operational observation/reporting — 23 September 2026
 
 - `p2/demo/acceptance.py`: pure `healthy_sample`, `add_sample`, `summarize`; observed

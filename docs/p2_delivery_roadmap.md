@@ -1,5 +1,19 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Phase 3 preparation result — 23 September 2026
+
+The single preparation package produced a frozen broker-only research protocol and
+bounded metadata inventory: NOT_READY, no verified independent training dataset.
+See [p2_ml_preparation.md](p2_ml_preparation.md) for the 17-file evidence, actual tests,
+limits and missing prerequisites. Phase 2 observation continues; Phase 4 training
+is blocked. A single bounded independent Exness acquisition/quality assessment is
+the next research prerequisite if pursuing this experiment, followed by causal
+features/labels only if adequate. These are not completed work or new phases.
+No repeat/expanded acquisition, tuning, execution-policy change or automatic P1
+join. Two model families, 12-fit ceiling and later fixed observation budgets stand.
+This notice supersedes historical next-Phase-1 and old P1 protocol-lock text below.
+P1's next is Phase 1.3 supervision, then 1.4 assembly/quality.
+
 ## Phase 2 tooling available — 23 September 2026
 
 Phase 2.1 observation sampler and Phase 2.2 evidence-report generator are implemented;

@@ -1,5 +1,21 @@
 # Project command reference
 
+## P2 offline ML preparation — 23 September 2026
+
+Already run successfully; optional reproduction in the existing activated venv:
+
+```powershell
+python -m trading_app.services.p2_ml_preparation
+python -m unittest discover -s tests -p "test_p2_ml_preparation.py" -q
+```
+
+Expected: NOT_READY with explicit missing evidence, exit 0. Actual tests: 12 passed.
+Outputs: `data/p2/reports/ml_preparation/{protocol.json,report.json}`. This registers
+the frozen experiment and scans metadata only; no downloads, training or orders.
+No .env edits/dependencies and no need to rerun now or restart demo. Full research
+runbook: [p2_ml_preparation.md](p2_ml_preparation.md). All trading/report commands
+remain in [p2_demo_acceptance.md](p2_demo_acceptance.md); do not start two controllers.
+
 ## P2 acceptance page — 23 September 2026
 
 Full commands: [p2_demo_acceptance.md](p2_demo_acceptance.md). Existing venv is active.

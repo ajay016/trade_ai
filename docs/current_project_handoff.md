@@ -1,5 +1,27 @@
 # Current project handoff
 
+## P2 Phase 3 preparation — 23 September 2026
+
+Implemented the bounded ML protocol registration and offline metadata inventory;
+see [p2_ml_preparation.md](p2_ml_preparation.md) and `p2_ml_protocol.json`.
+Real command completed NOT_READY: 17 known P2 metadata files, 29,669 bytes,
+7 signal-selected history manifests, 1 stop study, 1 daily audit, 8 quote captures
+with unverified selection; 0 verified independent training datasets. Counts are
+files, not unique signals. Daily metadata declares 110,269 ticks over 21 September
+08:48:13–17:00:32.300436 UTC; tick arrays/outcomes were not opened or verified here.
+Independent decision frequency, causal paired episodes, split counts and historical
+cost/constraint completeness remain unknown. No new strategy or profitability result.
+Frozen broker-only fallback has causal independent setups, fixed dates/costs/splits,
+minimum samples, two families and maximum 12 fits; it cannot establish performance
+on Telegram-selected trades. Existing provider-data eligibility boundaries remain.
+12 focused tests passed in 0.253 seconds; no execution-suite rerun. No broker calls,
+downloads, training, orders, .env edits, controller restart or P1 work in this task.
+Phase 3 preparation closes NOT_READY; Phase 4 cannot start. Phase 2 observation
+continues independently. Next research prerequisite is one bounded independent
+Exness calendar acquisition/quality job under frozen limits, then causal dataset
+checks if adequate; no automatic acquisition/extension or P1 data/outcome reuse.
+P1 next remains Phase 1.3 path/geometry/wait supervision, then 1.4 assembly/quality.
+
 ## P2 Phase 2 observation and acceptance page — 23 September 2026
 
 Owner returned editing work to P2. Implemented isolated read-only evidence summary
