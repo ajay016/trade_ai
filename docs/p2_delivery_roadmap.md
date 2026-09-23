@@ -1,5 +1,16 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Phase 2 tooling available — 23 September 2026
+
+Phase 2.1 observation sampler and Phase 2.2 evidence-report generator are implemented;
+see [p2_demo_acceptance.md](p2_demo_acceptance.md). Actual observation/acceptance is
+NOT complete: 0 complete Phase 2 pairs at inspection. Fixed 10 observed market-date/
+10 complete-pair targets remain; sampled dates are not full-day uptime evidence.
+At target, review coverage, lifecycle, restart/stop and failures before final verdict.
+No automatic PASS, deadline extension, trading approval or new unnamed subphase.
+Current report can be watched alongside the already-running demo without restarting it.
+Other phases and ML fit/time limits remain unchanged; no VIP channel change now.
+
 ## Explicit phases and subphases — 22 September 2026
 
 This is the complete planned breakdown, including the previously omitted subphases.

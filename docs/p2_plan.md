@@ -1,5 +1,32 @@
 # P2: Telegram signal collection and evaluation
 
+## P2 Phase 2 observation and acceptance page — 23 September 2026
+
+Owner returned editing work to P2. Implemented isolated read-only evidence summary
+and optional 60 s watcher: `python -m trading_app.services.p2_demo_acceptance --watch`.
+See [p2_demo_acceptance.md](p2_demo_acceptance.md). No execution code/settings,
+.env, Telegram channels, MT5 connection or running controller changed/restarted.
+Samples record only observed recent healthy heartbeats; no invented overnight
+uptime, historical receipt promotion, or blanket whole-day coverage claim.
+Report validates engine/native mapping, duplicate tickets, terminal evidence and
+cost totals; counts complete CLOSED/CLOSED allocation pairs separately from
+pending/open/partial/expired pairs and separates pre-phase broker results.
+Status is FAIL, INSUFFICIENT_OBSERVATIONS or READY_FOR_ACCEPTANCE_REVIEW; never
+automatic operational PASS, trading approval or profitability. Final gap/lifecycle/
+restart/stop evidence still needs Phase 2.2 review at the fixed observation target.
+21 focused tests passed 0.833 s. Existing execution suite not rerun: no executor
+changed. Real report generated and JSON/HTML inspected: 1 sampled market date,
+0 Phase 2 attempts/complete pairs,0 Phase 2 realized USD; legacy -20.47 USD separate.
+Two retained live initial signals both have recorded rejection decisions; no
+ledger integrity issue detected. No new trade outcome or hypothetical win claimed.
+Controller was running with PENDING_V1; one later status sample was quote-stale
+while still connected, so not counted healthy. Reporter can start without restart.
+The page is data/p2/reports/acceptance/index.html; samples/report are ignored files.
+Next remains Phase 2 observation/reconciliation and final acceptance/P1 findings;
+no new phase. ML preparation remains separately bounded and can later overlap.
+Preserve latest P1 next: Phase 1.3 path/geometry/wait and stop-bounded supervision,
+then 1.4 dataset assembly/quality. Do not revert to its already-completed protocol lock.
+
 ## Native pending demo support — 22 September 2026
 
 Phase 1.2 implemented; see [p2_native_pending.md](p2_native_pending.md).

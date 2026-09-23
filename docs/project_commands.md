@@ -1,5 +1,25 @@
 # Project command reference
 
+## P2 acceptance page — 23 September 2026
+
+Full commands: [p2_demo_acceptance.md](p2_demo_acceptance.md). Existing venv is active.
+Keep the running DEMO terminal unchanged. In a separate activated terminal:
+
+```powershell
+# ALREADY BUILT this turn. Open the page, then keep its independent watcher running.
+Start-Process ".\data\p2\reports\acceptance\index.html"
+python -m trading_app.services.p2_demo_acceptance --watch
+```
+
+Ctrl+C in the watcher stops reporting ONLY. No MT5/Telegram connection or orders.
+Optional one-time refresh (already run): `python -m trading_app.services.p2_demo_acceptance`.
+ALREADY RUN: `python -m unittest discover -s tests -p "test_p2_demo_acceptance.py" -q` (21 passed).
+Your existing demo start is unchanged and only needed if stopped:
+`python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+Status: `python -m trading_app.services.p2_demo_run status`; stop: Ctrl+C in DEMO
+terminal or `python -m trading_app.services.p2_demo_run stop`. Do not start two demos.
+No .env edits/install, policy reset or controller restart needed for this report.
+
 ## P1 setup component — active venv, use python — 22 September 2026
 
 Owner already activated `venv`; no reactivation or interpreter prefix needed.

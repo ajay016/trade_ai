@@ -1,5 +1,21 @@
 # Project file map
 
+## P2 operational observation/reporting — 23 September 2026
+
+- `p2/demo/acceptance.py`: pure `healthy_sample`, `add_sample`, `summarize`; observed
+  dates/minutes, decision coverage, exact ledger mappings, completed pair counts,
+  cost totals, separate legacy results and conservative readiness status.
+- `services/p2_demo_acceptance.py`: read-only consistent file snapshots, signed
+  phase binding, bounded race retry, JSON/HTML publication, optional 60 s watcher;
+  no broker connection, Telegram writes, order APIs or execution-process locks.
+- `tests/test_p2_demo_acceptance.py`: 21 counting, integrity, costs, retention,
+  redaction, file-read isolation, race, phase binding and watcher-stop regressions.
+- `docs/p2_demo_acceptance.md`: owner runbook, real findings, limitations and next step.
+- Ignored `data/p2/reports/acceptance/{observations.json,report.json,index.html}`:
+  de-identified heartbeat/account samples, current source-derived aggregates/page.
+- Ignored `.secrets/p2/acceptance_report.lock` / `acceptance_watch.lock`: independent
+  report writer/watcher singleton. No change to demo/process/quotes locks.
+
 ## P1 repeated levels and setup states — 22 September 2026
 
 - `src/trading_app/decision_episodes/setup_states.py`: `cluster_levels()` groups
