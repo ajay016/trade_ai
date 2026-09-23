@@ -1,5 +1,22 @@
 # Project file map
 
+## P2 causal research inputs — 24 September 2026
+
+- `docs/p2_ml_protocol_v2.json`: separate coverage-based split dates and explicit
+  causal-input contract; v1 untouched, sample/cost/model criteria retained.
+- `src/trading_app/p2/causal_inputs.py`: `minute_bars()` source-time M1 aggregation;
+  `FeatureStream.push()` causal features and nonoverlapping original candidates;
+  `source_bars()` hashed read, `readiness()` sample bounds, `build()`/`inspect()`
+  immutable protocol/source/output bindings and offline persisted dataset.
+- `src/trading_app/services/p2_causal_inputs.py`: offline build/inspect CLI and
+  content-free diagnostics; no execution/training or broker connection.
+- `tests/test_p2_causal_inputs.py`: 15 causality, chronology, bound, integrity,
+  missing-label and file-build tests.
+- `docs/p2_causal_inputs.md`: actual results, limits, commands and ML closeout.
+- Ignored `data/p2/research/hold_replace_v2/`: protocol/manifest plus three split
+  `.inputs.jsonl.gz` files; 93,054 records with no labels or model outcomes.
+- Ignored `.secrets/p2/causal_inputs.lock`: independent build singleton only.
+
 ## P2 independent calendar-price acquisition — 23 September 2026
 
 - `src/trading_app/p2/independent_history.py`: `registered()` checks frozen bounds;

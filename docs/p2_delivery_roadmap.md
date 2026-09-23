@@ -1,5 +1,17 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Version 2 preparation ends NOT_READY — 24 September 2026
+
+Owner requested the explicit next version using returned June–September history.
+Separate protocol and causal-input build delivered: [p2_causal_inputs.md](p2_causal_inputs.md).
+248 train / 91 validation candidate episodes cannot reach unchanged 300/100 resolved
+minimums. Test candidates 267 do not certify resolved decisions. Close v2 preparation
+without labels/fits, automatic extensions or threshold relaxation. V1 preserved.
+Next remains operational Phase 2 observation/reconciliation and scheduled acceptance;
+ML Phases 4–6 stay conditional/unstarted. No default new model or acquisition task.
+A later ML attempt requires an explicitly agreed bounded change in data/hypothesis.
+Hosting after Phase 2 remains independent; no change to live/multi-user approvals.
+
 ## Bounded acquisition completed — 23 September 2026
 
 Phase 3's single calendar acquisition/quality job is complete; see

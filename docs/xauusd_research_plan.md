@@ -1,5 +1,25 @@
 # XAUUSD research plan
 
+## P2 causal-input v2 closeout — 24 September 2026
+
+Implemented separate `p2_ml_protocol_v2.json` and offline causal inputs; v1 unchanged.
+See [p2_causal_inputs.md](p2_causal_inputs.md) for definitions, commands and results.
+Dates frozen before generation: train 19 Jun–29 Jul, validation 29 Jul–12 Aug,
+test 12 Aug–23 Sep (UTC, exclusive ends). No new acquisition or lower sample floors.
+Real build: 21,214,949 source ticks -> 93,054 minute rows / 68,941 feature rows.
+Original candidate upper bounds: 248 train, 91 validation, 267 test; frozen minima
+300/100/185 RESOLVED decisions. Train/validation fail even this optimistic bound.
+V2 closes NOT_READY. Stop before full paired replay/labels/model fitting; do not
+spend more work proving the same shortfall or silently lower requirements.
+15 focused tests passed in 0.775 s. Real build/inspect and all 93,054 saved rows
+verified; null labels/position fields and >=120-minute candidate spacing confirmed.
+No trading outcomes, labels, model fits, broker calls, demo changes/restarts,
+.env/dependency edits or P1 changes. Both broker example blocks preserved.
+Next project work returns to Phase 2 demo observation/reconciliation and finite
+acceptance/P1 findings. ML continuation is not automatic; it needs a specifically
+agreed new data/hypothesis plan. Phases 4–6 conditional; hosting after Phase 2 need
+not wait for ML. P1 next remains Phase 1.3 supervision, then 1.4 assembly/quality.
+
 ## P2 independent Exness history result — 23 September 2026
 
 Built and ran the single frozen calendar acquisition; see

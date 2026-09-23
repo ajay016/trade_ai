@@ -1,5 +1,23 @@
 # Project command reference
 
+## P2 causal inputs v2 — 24 September 2026
+
+Runbook: [p2_causal_inputs.md](p2_causal_inputs.md). Already built and inspected;
+no need to rerun build or tests. Optional offline inspection in the existing venv:
+
+```powershell
+python -m trading_app.services.p2_causal_inputs inspect
+```
+
+Already run: `python -m trading_app.services.p2_causal_inputs build` and
+`python -m unittest discover -s tests -p "test_p2_causal_inputs.py" -q` (15 passed).
+Expected: NOT_READY with train/validation candidate bounds 248/91 below 300/100;
+this is a completed assessment, not a demo-controller error. Zero labels/fits/orders.
+Outputs: `data/p2/research/hold_replace_v2/`; no .env edits or dependencies.
+Do not repeat history download or restart demo. All demo/report commands remain
+in [p2_demo_acceptance.md](p2_demo_acceptance.md). Next is operational Phase 2,
+not automatic ML tuning or another dataset expansion.
+
 ## P2 independent history — 23 September 2026
 
 Full runbook: [p2_independent_history.md](p2_independent_history.md).
