@@ -1,5 +1,19 @@
 # Project file map
 
+## VIP provider support — 24 September 2026
+
+- src/trading_app/p2/signals/parser.py: gold-explicit-1.4.0 adds distinct VIP profile;
+  unnumbered first TP requires explicit TP2, ambiguity/duplicates stay rejected;
+  reviewed DOUBLE LOT suffix is recorded without controlling size. Free profile
+  unchanged; existing engine/protocol/ledger reused.
+- tests/test_p2_vip_provider.py:9 synthetic tests cover forms, safety, channel
+  identity and migration with existing account proof; history cannot become orders.
+- .env.example: supported aliases documented; both broker blocks preserved.
+  Ignored .env changed only P2_CHANNELS to local VIP mapping.
+- docs/p2_vip_switch.md: commands, inspected sample/results and unsupported updates.
+- Ignored data/p2/reports/vip_onboarding_summary.json: aggregate source-format
+  verification; raw observations/parses stay in retention-managed journal.
+
 ## Phase 2 detailed health history — 24 September 2026
 
 - src/trading_app/p2/demo/health_timeline.py: observe classifies saved health,

@@ -1,5 +1,19 @@
 # Current project handoff
 
+## P2 switched to VIP-only source — 24 September 2026
+
+Owner-selected VIP identified through existing authorized Telegram session.
+100 bounded backfill observations;17 complete gold snapshots(11 market/6 LIMIT)
+parsed and source prices verified. New fxtradingvision_vip profile supports reviewed
+unnumbered TP + explicit TP2 and sizing notes without changing approved volume.
+Ignored .env now selects VIP only; free history/binding and account loss anchor
+remain.734 P2 tests passed, including9 VIP tests; no P1 changes. Read-only MT5
+inspection flat/connected, balance79.53 and prior-20.47 separate. Existing signed
+approval/rehearsal valid; controller STOPPED, not started by assistant. No orders,
+ML or strategy-outcome result. See p2_vip_switch.md for exact owner start commands.
+Next: actual VIP demo observation and Phase2 acceptance; MLv2 remains closed
+NOT_READY. P1 next remains Phase1.3 supervision then1.4 assembly/quality.
+
 ## P2 detailed health history — 24 September 2026
 
 Existing acceptance watcher now retains unhealthy states/recovery transitions and

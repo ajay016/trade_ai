@@ -1,5 +1,15 @@
 # P2: Telegram signal collection and evaluation
 
+## VIP migration completed — 24 September 2026
+
+Same P2 system now selects VIP only, with a separate reviewed parser profile and
+provider identity. Free source history remains; no account ledger or loss reset.
+17 complete snapshots parsed from100 bounded historical messages; no trading
+outcomes evaluated.734 tests passed; read-only account check flat/connected.
+Owner starts usual demo command; no new risk approval or forced rehearsal added.
+Next stays Phase2 fresh VIP observation/acceptance. This migration is not a new
+phase or renewed ML experiment. See p2_vip_switch.md for commands and limits.
+
 ## Phase 2 health evidence refinement — 24 September 2026
 
 The existing acceptance watcher now retains unhealthy states and recovery

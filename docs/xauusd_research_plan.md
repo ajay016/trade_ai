@@ -1,5 +1,15 @@
 # XAUUSD research plan
 
+## P2 VIP source enabled — 24 September 2026
+
+VIP-only source configuration and reviewed deterministic profile implemented.
+100 recent backfill observations,17 complete signal snapshots(11 market/6 LIMIT),
+all17 source price sets verified;734 P2 tests passed. No historical price replay,
+win-rate/profitability claim, ML or P1 join. Free-channel findings cannot be called
+VIP findings. Keep provider identities separate in Phase2 review. Account balance
+79.53/prior-20.47 preserved. Next: owner starts VIP demo and observes actual results;
+Phase2 acceptance remains finite. P1 next unchanged(1.3 then1.4).
+
 ## P2 operational health evidence — 24 September 2026
 
 Existing Phase2 reporter now saves unhealthy observations and recovery transitions,

@@ -1,5 +1,34 @@
 # Project command reference
 
+## Start VIP demo — 24 September 2026
+
+VIP-only .env is ALREADY configured; discovery/history/parsing/account inspection
+and734 offline P2 tests ALREADY ran. Do not rerun onboarding or change secrets.
+Controller was STOPPED; owner can start one instance in VS Code:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Second activated terminal for status/reporting:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_demo_acceptance
+Start-Process ".\data\p2\reports\acceptance\index.html"
+python -m trading_app.services.p2_demo_acceptance --watch
+```
+
+If an older REPORT watcher runs, stop that watcher before these report commands.
+Ctrl+C in DEMO terminal stops trading controller; in REPORT terminal stops only
+reporting. Alternative stop: `python -m trading_app.services.p2_demo_run stop`.
+No repeat resume/approval needed absent a new halt. Do not start a separate recorder
+beside demo. Existing signed PENDING_V1/account proof remain; no new rehearsal
+imposed solely by this switch. Optional offline tests(afterwards):
+`python -m unittest discover -s tests -p "test_p2_vip_provider.py" -q`.
+Full instructions/limits: p2_vip_switch.md. Historical VIP samples cannot trade.
+
 ## Detailed acceptance health history — 24 September 2026
 
 One-shot report already generated; tests already run. Start the reporter below in

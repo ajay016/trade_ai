@@ -1,5 +1,34 @@
 # P2 continuation handoff
 
+## VIP source migration completed — 24 September 2026
+
+Owner selected FXTV | VIP 3.0. Existing session resolved the exact joined channel;
+access/protection checks passed. Retrieved only100 messages,23Sep14:53:29 through
+24Sep13:11:52 UTC, all HISTORICAL_BACKFILL. No live receipt times invented.
+Reviewed formats, added separate fxtradingvision_vip parser profile(version1.4.0):
+unnumbered first TP requires explicit TP2; DOUBLE LOT/DOUBLE LOTSIZE are metadata,
+never lot authority. Free grammar unchanged.17 complete snapshots parsed(11 market,
+6 LIMIT);44 irrelevant,39 unsupported updates/commentary/media. All17 entry/SL/
+TP1/TP2 values verified against saved source. Syntax evidence only, no outcomes.
+
+Ignored .env P2_CHANNELS now selects VIP ONLY using locally resolved ID. Other keys
+unchanged. Free provider binding/history retained under existing retention; no
+alias reuse or purge. Both broker .env.example blocks preserved; added alias help.
+MT5 read-only inspect13:24:03 UTC: connected approved Exness demo, flat/no pending,
+balance/equity79.53, oldloss20.47, one historic attempt. Retained account approval/
+rehearsal verified; no forced new first-signal rehearsal/reset. Controller remains
+STOPPED; owner starts usual command. No orders, ML, assistant start/stop or P1 edits.
+
+Tests:9 VIP-specific passed0.421s; full734 P2 tests passed40.955s. Fake integration
+switches providers, retains broker proof, rejects history, filters free events and
+opens two0.01 lots for fresh VIP despite DOUBLE LOT. Real data/source fields also
+checked; aggregate artifact data/p2/reports/vip_onboarding_summary.json.
+Next: start VIP demo + acceptance watcher, observe fresh decisions/fills. Existing
+risk/exposure/age/spread limits apply. Informal open/close/SL/missing-reply updates
+remain unsupported; original SL remains policy. VIP profitability unknown.
+No new phase or ML cycle; Phase2 acceptance/P1 findings still next. Commands and
+limits: p2_vip_switch.md. Controller startup remains owner-controlled.
+
 ## Phase 2 health history — 24 September 2026
 
 Added durable detailed health observations to the existing acceptance watcher:

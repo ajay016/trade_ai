@@ -13,8 +13,9 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.3.0"
-PROFILES = {"fxtradingvision": "gold-explicit-v1"}
+PARSER_VERSION = "gold-explicit-1.4.0"
+PROFILES = {"fxtradingvision": "gold-explicit-v1",
+            "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
 SIGNAL_FOOTER = "TRADE ACCORDINGLY AND ONLY TRADE WITH MONEY YOU CAN AFFORD TO LOSE."
 NUMBER = r"[0-9]{1,8}(?:\.[0-9]{1,4})?"
@@ -144,7 +145,9 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
     size_instruction = None
     # Reviewed provider suffix is recorded, never allowed to override owner lots.
     # Do not discard arbitrary trailing text or accept a second sizing directive.
-    if len(lines) >= 2 and lines[-2:] == [SIGNAL_FOOTER, "DOUBLE LOTSIZE"]:
+    vip = PROFILES[provider_id] == "gold-explicit-vip-v1"
+    size_suffixes = {"DOUBLE LOTSIZE", "DOUBLE LOT"} if vip else {"DOUBLE LOTSIZE"}
+    if len(lines) >= 2 and lines[-2] == SIGNAL_FOOTER and lines[-1] in size_suffixes:
         size_instruction = "DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED"
         lines = lines[:-1]
     if len(lines) < 3 or lines[-1] != SIGNAL_FOOTER:
@@ -171,6 +174,7 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
         if entry is None:
             return result("UNPARSED", "UNSUPPORTED_HEADER")
     stop, targets, expiry = None, {}, None
+    implicit_first_target = False
     try:
         for line in lines[1:]:
             if match := re.fullmatch(rf"(?:ENTRY|ENTRY ZONE|ENTRY RANGE)\s*[:@]?\s*{RANGE}", line):
@@ -181,6 +185,13 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
                 if stop is not None:
                     return result("UNPARSED", "DUPLICATE_SL")
                 stop = _price(match[1])
+            elif vip and (match := re.fullmatch(rf"TP\s+({NUMBER})", line)):
+                # Reviewed VIP envelope uses an unnumbered first TP followed by
+                # explicit TP 2. Never number arbitrary repeated targets by order.
+                if targets:
+                    return result("UNPARSED", "AMBIGUOUS_UNNUMBERED_TP")
+                targets[1] = _price(match[1])
+                implicit_first_target = True
             elif match := re.fullmatch(rf"(?:TP|TARGET|TAKE PROFIT)\s*([1-6])(?:\s*[:@-]\s*|\s+)({NUMBER})", line):
                 index = int(match[1])
                 if index in targets:
@@ -194,6 +205,8 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
                 return result("UNPARSED", "UNSUPPORTED_LINE")
         if entry is None or stop is None or not targets:
             return result("UNPARSED", "MISSING_ENTRY_SL_OR_TP")
+        if implicit_first_target and 2 not in targets:
+            return result("UNPARSED", "UNNUMBERED_TP_REQUIRES_TP2")
         low, high = sorted((_price(entry[1]), _price(entry[2] or entry[1])))
         if sorted(targets) != list(range(1, len(targets) + 1)):
             return result("UNPARSED", "NONCONTIGUOUS_TARGETS")
