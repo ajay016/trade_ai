@@ -1,5 +1,18 @@
 # Project file map
 
+## VIP/free same-window comparison — 24 September 2026
+
+- src/trading_app/services/p2_provider_comparison.py: bounded cohort, report-only
+  sizing-suffix normalization, equal-policy per-provider replay, independent
+  outcomes, quote-gap annotations and private HTML/JSON; reuses existing price
+  collection/simulation. No order API or execution-setting edits.
+- src/trading_app/p2/storage/live_report_cache.py: invalidates this derived report
+  on source changes/deletion/retention alongside existing managed reports.
+- tests/test_p2_provider_comparison.py:8tests;39focused related tests passed.
+- docs/p2_provider_comparison.md: measured results, assumptions and commands.
+- Ignored data/p2/market/provider_comparison: saved quote arrays/metadata;
+  data/p2/reports/provider_comparison: source-bound report/index/binding.
+
 ## VIP provider support — 24 September 2026
 
 - src/trading_app/p2/signals/parser.py: gold-explicit-1.4.0 adds distinct VIP profile;

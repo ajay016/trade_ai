@@ -1,5 +1,30 @@
 # Project command reference
 
+## VIP/free comparison report — 24 September 2026
+
+Comparison generated and inspected already; open without rerunning analysis:
+
+```powershell
+Start-Process ".\data\p2\reports\provider_comparison\index.html"
+```
+
+Optional repeat while recorder/demo is STOPPED (do not interrupt trading just
+for this report). Same frozen VIP onboarding signal window, not rolling history:
+
+```powershell
+# Reuse saved quotes, no broker connection:
+python -m trading_app.services.p2_provider_comparison
+# Optional refresh of quote outcome coverage; read-only MT5, no orders:
+python -m trading_app.services.p2_provider_comparison --download --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Assistant already ran both; no need to repeat. Source changes remove the managed
+report to respect deletion/retention; regenerating requires unchanged/available
+source and retained date range. An active process lock refuses publication.
+Tests already run: test_p2_provider_comparison.py(8),test_p2_day_audit.py(15),
+test_p2_pending_study.py(16), via `python -m unittest discover -s tests -p "FILE" -q`.
+No .env changes. Details/results/limits: p2_provider_comparison.md.
+
 ## Start VIP demo — 24 September 2026
 
 VIP-only .env is ALREADY configured; discovery/history/parsing/account inspection

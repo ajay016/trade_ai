@@ -1,5 +1,17 @@
 # Current project handoff
 
+## P2 VIP/free outcome comparison — 24 September 2026
+
+Same-window conditional replay built/inspected:17VIP versus2free complete signals,
+23Sep14:53:29–24Sep13:11:52 UTC;252,663Exness ticks through13:37:46 UTC24Sep.
+VIP5entered pairs,realized+41.388/floating+11.961USD before unknown costs; free0
+entries(both risk rejected). VIP3closed profitable/1closed loss/1partly open.
+Largest quote gap3751.044s crosses1VIP pair; not confirmed outcomes/actual P&L or
+proof of channel superiority.39focused tests passed. No demo/process/settings,
+.env,ML or P1 changes. Source changes invalidate the private report; no background
+comparison worker. See p2_provider_comparison.md. Next remains Phase2 actual VIP
+observation/acceptance; P1 next preserved(1.3 supervision then1.4 assembly/quality).
+
 ## P2 switched to VIP-only source — 24 September 2026
 
 Owner-selected VIP identified through existing authorized Telegram session.

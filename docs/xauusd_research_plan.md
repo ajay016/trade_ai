@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 bounded VIP/free comparison — 24 September 2026
+
+In matched onboarding window VIP17signals produced5simulated entered pairs,
++41.388closed/+11.961floatingUSD before unknown costs; free2signals both exceeded
+risk cap and did not enter. This is conditional replay, not account profit or
+channel-ranking proof. A3751.044s quote gap crosses1VIP pair.39focused tests passed;
+no ML/P1 data join or P1 change. Report: p2_provider_comparison.md. Current-rule
+VIP demo observation/Phase2 acceptance remains next; no new research phase.
+
 ## P2 VIP source enabled — 24 September 2026
 
 VIP-only source configuration and reviewed deterministic profile implemented.

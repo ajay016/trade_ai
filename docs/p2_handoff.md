@@ -1,5 +1,33 @@
 # P2 continuation handoff
 
+## VIP/free matched-window report — 24 September 2026
+
+Owner requested an outcome comparison, not another format check. Implemented
+p2_provider_comparison, reusing the existing chronological bid/ask simulator.
+Frozen signal window is VIP onboarding coverage:23Sep14:53:29–24Sep13:11:52 UTC.
+252,663 read-only Exness ticks through24Sep13:37:46.750247 UTC. No new Telegram
+acquisition or controller start/stop. Same$100 start,0.01+0.01,original SL,TP1/TP2,
+limits/overlap,near LIMIT/1h expiry,uniform10s after saved edit/publication for both.
+Free USE DOUBLE LOTSIZE normalized ONLY for this report; production parser unchanged.
+
+Conditional result:VIP17signals/5entered pairs;3fully closed profitable,1closed
+losing,1partly open. Realized41.388 USD before commission/swap, floating11.961,
+drawdown24.628,8TP leg exits/1SL exit/1open leg. Free2signals both rejected by
+combined-risk cap;0filled and0result. This favors VIP usability under these rules
+in this small window, not general channel superiority or actual account profit.
+Largest quote gap3751.044s affects1VIP pair; unseen path/stop touches cannot be
+excluded. Current margins/specs and hypothetical fills/zero costs remain assumptions.
+Report lists ALL19signals, per-signal portfolio decisions, independent outcomes,
+exit times and gap flags. Do not sum independent fresh-account runs as portfolio.
+
+39focused tests passed(8comparison+15day audit+16pending study). Real JSON/HTML
+regenerated from saved ticks and inspected. Added comparison to source-change/
+privacy invalidation; publication refuses an active recorder rather than stopping
+it. Report may be removed on the next source change. No orders/ML/.env/P1/policy
+changes. Commit excludes runtime data. Next stays actual VIP demo observation;
+this bounded replay does not certify profitability or close Phase2 acceptance.
+See p2_provider_comparison.md and data/p2/reports/provider_comparison/index.html.
+
 ## VIP source migration completed — 24 September 2026
 
 Owner selected FXTV | VIP 3.0. Existing session resolved the exact joined channel;
