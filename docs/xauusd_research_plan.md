@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 operational health evidence — 24 September 2026
+
+Existing Phase2 reporter now saves unhealthy observations and recovery transitions,
+with unobserved intervals explicitly unknown.8 new plus28 existing reporting tests
+passed. Real report:2 sampled dates,0 Phase2 completed pairs/attempts, prior-20.47
+separate. No new trading or strategy conclusion. Phase2 remains insufficient;
+continue finite observation/acceptance, not an extra research/model package.
+No P1 changes; Phase1.3 then1.4 remains next. MLv2 NOT_READY remains closed.
+
 ## P2 monitoring recovery maintenance — 24 September 2026
 
 Missing MT5 account responses now pause entries and retry established monitoring;

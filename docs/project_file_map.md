@@ -1,5 +1,20 @@
 # Project file map
 
+## Phase 2 detailed health history — 24 September 2026
+
+- src/trading_app/p2/demo/health_timeline.py: observe classifies saved health,
+  add_observation retains minute samples and intervening transitions within a
+  50,000 observation bound, summarize_health groups samples and explicit unknown
+  gaps without inferring uptime. Account/message content is not copied.
+- src/trading_app/services/p2_demo_acceptance.py: persists additive
+  health_observations in existing observations.json, renders latest100 groups/gaps
+  on the existing page; full timeline remains in report.json. Old healthy counts
+  and acceptance criteria remain intact. No broker calls or executor writes.
+- tests/test_p2_health_timeline.py:8 tests of category/transition/clock/gap/privacy/
+  grouping/bounds and old-file migration, HTML escaping and unchanged execution
+  files. Existing28 acceptance tests also passed.
+- docs/p2_health_history.md: purpose, measured results, limits and exact commands.
+
 ## MT5 account-response recovery — 24 September 2026
 
 - src/trading_app/p2/shadow/quote_capture.py: AccountInfoUnavailable distinguishes

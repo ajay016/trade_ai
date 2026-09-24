@@ -1,5 +1,32 @@
 # Project command reference
 
+## Detailed acceptance health history — 24 September 2026
+
+One-shot report already generated; tests already run. Start the reporter below in
+a SEPARATE activated VS Code terminal to record future health once per minute.
+Stop any older REPORT watcher first (Ctrl+C in its terminal). One watcher only.
+This does not start/stop the demo or connect to MT5/Telegram.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+Start-Process ".\data\p2\reports\acceptance\index.html"
+python -m trading_app.services.p2_demo_acceptance --watch
+```
+
+Ctrl+C here stops reporting only. No assistant watcher was left running.
+Optional one-shot/test commands (already run; stop watcher before one-shot):
+
+```powershell
+python -m trading_app.services.p2_demo_acceptance
+python -m unittest discover -s tests -p "test_p2_health_timeline.py" -q
+python -m unittest discover -s tests -p "test_p2_demo_acceptance.py" -q
+```
+
+8 new health tests and28 acceptance tests passed. No .env edits.
+Trading start/status/stop remain in p2_demo_operator_guide.md. This reporter change
+needs no demo restart, but the prior repair's restart remains due for the08:27 UTC
+session observed still running. No second controller. See p2_health_history.md.
+
 ## MT5 monitoring recovery update — 24 September 2026
 
 Owner's resume already PASSED; do not repeat it for this cleared halt.

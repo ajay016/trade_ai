@@ -1,5 +1,15 @@
 # P2: Telegram signal collection and evaluation
 
+## Phase 2 health evidence refinement — 24 September 2026
+
+The existing acceptance watcher now retains unhealthy states and recovery
+transitions, with sampling gaps marked unknown. See p2_health_history.md.
+This completes a missing operational-history detail in Phase2 tooling; it is
+not a new phase or acceptance PASS.8 new and28 existing reporting tests passed.
+Real report2 sampled dates/0 complete pairs, prior-20.47 separate. Current target
+remains10 observed market dates/10 complete pairs, then explicit acceptance/P1
+findings. No trading change, VIP switch or additional ML cycle.
+
 ## P2 per-signal acceptance timeline — 24 September 2026
 
 Implemented saved-evidence timeline in the existing acceptance JSON/page; see

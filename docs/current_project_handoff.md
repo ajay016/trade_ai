@@ -1,5 +1,18 @@
 # Current project handoff
 
+## P2 detailed health history — 24 September 2026
+
+Existing acceptance watcher now retains unhealthy states/recovery transitions and
+explicit unknown sampling gaps. It does not infer past downtime, cause of a missed
+trade, fills or profitability.8 new health tests and28 acceptance tests passed;
+real JSON/page inspected:2 sampled dates,0 Phase2 complete pairs/attempts, prior
+-20.47 separate, INSUFFICIENT_OBSERVATIONS and no detected ledger issues.
+No executor/settings/.env/P1 change, broker calls or assistant process control.
+Controller's08:27 UTC session was still running: prior repair restart outstanding;
+this reporter change needs only an old report watcher restart, if one is running.
+Next stays Phase2 observations/finite acceptance; MLv2 NOT_READY stays closed.
+P1 Phase1.3 supervision then1.4 assembly/quality remains saved. See p2_health_history.md.
+
 ## P2 MT5 monitoring recovery repair — 24 September 2026
 
 Owner resume succeeded08:22:50 UTC, flat, balance79.53 and old loss20.47.

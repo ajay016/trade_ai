@@ -8,6 +8,7 @@ import time
 
 from trading_app.p2.config import local_path,load_retention_days
 from trading_app.p2.demo.acceptance import add_sample,summarize
+from trading_app.p2.demo.health_timeline import add_observation,summarize_health
 from trading_app.p2.demo.controller import unseal
 from trading_app.p2.shadow.inputs import fingerprint
 from trading_app.p2.storage.journal import WriterLock,atomic_json
@@ -30,6 +31,26 @@ def render(report):
         if not value:return 'Unavailable'
         try:return datetime.fromisoformat(value).astimezone(timezone(timedelta(hours=6))).strftime('%Y-%m-%d %H:%M:%S')
         except (ValueError,TypeError):return 'Invalid timestamp'
+    health=report.get('health_observations',{})
+    health_rows=[]
+    for row in health.get('timeline',[])[-100:]:
+        health_rows.append('<tr>'+''.join('<td>'+text(v)+'</td>' for v in (
+            local_stamp(row['first_observed_at']),local_stamp(row['last_observed_at']),
+            row['status'],row['reason'],row['observations']))+'</tr>')
+    health_section=("<section><h2>Controller health history</h2><p>Times: Asia/Dhaka (UTC+6). "
+        "READY means eligible to evaluate a signal, not a promise to place it. "
+        "WAITING_FOR_MT5 means collection is running with entries paused. "
+        "STALE_STATUS cannot tell whether the process stopped or stopped reporting.</p>"
+        +table([('Saved health observations',health.get('observation_count',0)),
+                ('Intervals without report observations',health.get('unobserved_intervals',0))])+
+        '<table><tr>'+''.join('<th>'+text(v)+'</th>' for v in (
+            'First observation / gap start','Last observation / gap end','State','Reason','Samples'))+
+        '</tr>'+''.join(health_rows)+'</table>'+
+        "<p>Latest 100 state groups/gaps shown; full history is in report.json. "
+        "UNOBSERVED means this detailed health history has no samples: it does not prove demo downtime. "
+        "Older healthy-only samples remain counted above; this new history begins when the updated reporter runs. "
+        "Adjacent observations do not prove uninterrupted uptime. No old faults are reconstructed. "
+        "This timeline does not establish why a particular signal was skipped; use its saved decision below.</p></section>")
     timeline=[]
     for row in report.get('signal_timeline',[]):
         legs=row['legs']
@@ -80,7 +101,7 @@ def render(report):
             ('Active pairs',pairs.get('active_pairs',0)),
             ('Partial or unresolved pairs',pairs.get('partial_or_unresolved_pairs',0)),
             ('Drawdown between saved equity samples only, USD',report['sampled_equity_drawdown_usd'])])+"</section>"
-        +detail+"<section><h2>What still needs attention</h2>"+table([('Integrity issues',', '.join(report['issues']) or 'None detected in these saved files'),
+        +health_section+detail+"<section><h2>What still needs attention</h2>"+table([('Integrity issues',', '.join(report['issues']) or 'None detected in these saved files'),
             ('Missing evidence',', '.join(report['missing_evidence']) or 'Proceed to final acceptance review')])+
         '<ul>'+''.join('<li>'+text(v)+'</li>' for v in report['limits'])+'</ul></section></html>')
 
@@ -108,13 +129,16 @@ def build_once(root,*,now=None):
         if samples and samples.get('phase_id')!=phase_id:
             raise ValueError('P2_ACCEPTANCE_PHASE_CHANGED_REVIEW_REQUIRED')
         points=add_sample(samples.get('samples',[]),controller,now,phase_start)
+        health_points=add_observation(samples.get('health_observations',[]),controller,now,phase_start)
         result=summarize(rows,engine,native,controller,points,phase_start=phase_start,
             settings_digest=settings.digest,now=now,retention_days=load_retention_days(root),
             halt_marker=p['engine'].with_suffix('.stop').exists())
         if before!=versions() or snapshot(local_path(root,'data/p2/raw/journal.jsonl'))[1]!=binding:
             raise ValueError('P2_ACCEPTANCE_SOURCE_CHANGING')
         result['source_fingerprint']=binding
-        atomic_json(folder/'observations.json',{'phase_id':phase_id,'samples':points})
+        result['health_observations']=summarize_health(health_points,phase_start)
+        atomic_json(folder/'observations.json',{'phase_id':phase_id,'samples':points,
+                                              'health_observations':health_points})
         atomic_json(folder/'report.json',result)
         target=folder/'index.html';temporary=target.with_suffix('.tmp')
         temporary.write_text(render(result),encoding='utf-8');temporary.replace(target)

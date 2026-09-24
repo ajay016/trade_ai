@@ -1,5 +1,30 @@
 # P2 continuation handoff
 
+## Phase 2 health history — 24 September 2026
+
+Added durable detailed health observations to the existing acceptance watcher:
+READY, WAITING_FOR_MT5, HALTED, STOPPED, stale/missing status and clock warnings.
+Same-minute state/reason/session transitions survive deduplication. Gaps over90s
+are UNOBSERVED, not inferred downtime. Existing healthy-only samples remain;
+new detailed history begins now, with no reconstruction of earlier failures.
+Whitelisted times/state/reason only; no account/channel IDs, messages or secrets.
+No change to orders, risk, trading acceptance thresholds or ML/P1 plans.
+
+Tests:8 new health tests passed(final0.343s);28 existing acceptance tests passed
+1.014s. No execution-suite rerun: no executor changed. Real report regenerated
+and saved JSON/HTML inspected:2 sampled dates,0 Phase2 attempts/complete pairs,
+phase net0,legacy-20.47, no ledger issues; INSUFFICIENT_OBSERVATIONS.
+First detailed sample24Sep09:28:58 UTC was READY. Historical gap means no detailed
+health observations, not proof the controller stopped. No assistant MT5/Telegram
+connection, orders, controller start/stop, .env changes or watcher left running.
+
+Controller09:24:37 UTC was healthy and still had08:27:56 UTC start time; the prior
+repair's one-time restart remains outstanding. This reporting update itself
+requires no demo restart. Restart only an older report watcher to load this code.
+Next: run watcher alongside demo, then finite Phase2 acceptance/P1 findings at
+10 observed market dates/target10 complete pairs. VIP onboarding separate; no
+invented new package or ML cycle. P1 next preserved. See p2_health_history.md.
+
 ## MT5 account-response recovery repair — 24 September 2026
 
 Owner's resume succeeded at 08:22:50 UTC: old partial pair reconciled, flat,
