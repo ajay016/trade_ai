@@ -13,7 +13,7 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.4.0"
+PARSER_VERSION = "gold-explicit-1.4.1"
 PROFILES = {"fxtradingvision": "gold-explicit-v1",
             "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
@@ -146,7 +146,7 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
     # Reviewed provider suffix is recorded, never allowed to override owner lots.
     # Do not discard arbitrary trailing text or accept a second sizing directive.
     vip = PROFILES[provider_id] == "gold-explicit-vip-v1"
-    size_suffixes = {"DOUBLE LOTSIZE", "DOUBLE LOT"} if vip else {"DOUBLE LOTSIZE"}
+    size_suffixes = {"DOUBLE LOTSIZE", "DOUBLE LOT", "USE DOUBLE LOTSIZE"} if vip else {"DOUBLE LOTSIZE"}
     if len(lines) >= 2 and lines[-2] == SIGNAL_FOOTER and lines[-1] in size_suffixes:
         size_instruction = "DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED"
         lines = lines[:-1]

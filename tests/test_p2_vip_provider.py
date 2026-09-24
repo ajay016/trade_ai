@@ -34,8 +34,8 @@ class VipTests(TestCase):
             self.assertEqual(r.status,'PARSED')
             self.assertEqual(r.entry_kind,'LIMIT')
 
-    def test_both_reviewed_size_suffixes_are_metadata_only(self):
-        for suffix in ('\nDOUBLE LOT','\nDOUBLE LOTSIZE'):
+    def test_three_reviewed_size_suffixes_are_metadata_only(self):
+        for suffix in ('\nDOUBLE LOT','\nDOUBLE LOTSIZE','\nUSE DOUBLE LOTSIZE'):
             r=parse(suffix=suffix)
             self.assertEqual(r.status,'PARSED')
             self.assertEqual(r.provider_size_instruction,'DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED')
@@ -73,7 +73,7 @@ class VipTests(TestCase):
         f.journal=Journal(f.journal.path,{VIP_CHAT:VIP})
         controller=f.make_controller()
         self.assertTrue(controller.proof_valid())  # Existing broker rehearsal is not reset.
-        event=replace(f.event(2),chat_id=VIP_CHAT,text=envelope(BUY)+'\nDOUBLE LOT')
+        event=replace(f.event(2),chat_id=VIP_CHAT,text=envelope(BUY)+'\nUSE DOUBLE LOTSIZE')
         controller.persist([replace(event,capture_mode=CaptureMode.BACKFILL)])
         self.assertEqual(f.f.sends,[])
         controller.persist([replace(event,message_id=3)])

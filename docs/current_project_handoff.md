@@ -1,5 +1,14 @@
 # Current project handoff
 
+## P2 requested sizing policy and suffix support — 24 September 2026
+
+Recorded owner equity tiers in p2_equity_sizing_plan.md; NOT active yet. VIP parser
+now accepts USE DOUBLE LOTSIZE as metadata without changing 0.01+0.01 execution.
+59 focused tests passed; no .env/risk/approval edits, broker calls or process control.
+Saved controller STOPPED. Next P2 implementation is the requested deterministic
+sizing change within existing Phase 2; observation/acceptance and later roadmap
+remain. No unbounded ML reopening or automatic P1 join; P1 next 1.3 then 1.4 preserved.
+
 ## P2 VIP/free outcome comparison — 24 September 2026
 
 Same-window conditional replay built/inspected:17VIP versus2free complete signals,

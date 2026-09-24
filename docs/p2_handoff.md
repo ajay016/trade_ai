@@ -1,5 +1,20 @@
 # P2 continuation handoff
 
+## Owner equity tiers recorded; VIP suffix repair — 24 September 2026
+
+Owner requested future equity-based lot tiers; see p2_equity_sizing_plan.md for
+per-allocation table and exact boundaries. Schedule is NOT implemented/active.
+Current 0.01+0.01, risk caps, loss anchor and signed approval unchanged. Owner has
+specified tier values; no repeat approval of those same values is needed later.
+Parser 1.4.1 now accepts owner-reported VIP USE DOUBLE LOTSIZE alongside existing
+DOUBLE LOT/DOUBLE LOTSIZE as metadata only. Free profile unchanged. 59 focused
+tests passed (9 VIP, 29 parser, 21 controller); fake execution confirms 0.01+0.01 unchanged.
+Saved status STOPPED; no broker calls, orders, source downloads or process control.
+Next scoped implementation: deterministic equity sizing within Phase 2, with native
+risk/margin/volume checks and frozen pair size; no added roadmap phase. P1 next
+unchanged. ML remains gated by eligible data/readiness and finite protocol; more
+VIP messages do not themselves clear broker-only v2's NOT_READY result.
+
 ## VIP/free matched-window report — 24 September 2026
 
 Owner requested an outcome comparison, not another format check. Implemented

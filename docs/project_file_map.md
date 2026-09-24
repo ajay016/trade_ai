@@ -1,5 +1,13 @@
 # Project file map
 
+## VIP USE DOUBLE LOTSIZE and planned tiers — 24 September 2026
+
+Parser 1.4.1 in p2/signals/parser.py adds this owner-reported VIP suffix as metadata
+only. test_p2_vip_provider.py checks all 3 suffixes and unchanged 0.01+0.01 execution.
+docs/p2_equity_sizing_plan.md records requested equity tiers, per-allocation totals,
+implementation assumptions and bounded Phase 2 scope. No tier executor/config yet.
+59 focused tests passed; no P1/.env changes.
+
 ## VIP/free same-window comparison — 24 September 2026
 
 - src/trading_app/services/p2_provider_comparison.py: bounded cohort, report-only

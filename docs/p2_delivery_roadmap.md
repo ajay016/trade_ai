@@ -1,5 +1,14 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Owner equity-sizing request — 24 September 2026
+
+Nine phases/subphases below remain unchanged. Owner requested a deterministic
+sizing-policy update within Phase 2; table and bounded implementation scope are in
+p2_equity_sizing_plan.md. It is not active and does not add a research phase or
+reset acceptance/account history. Current 0.01+0.01 remains. VIP USE DOUBLE LOTSIZE
+is now recognized as metadata only. More VIP observations support comparisons;
+ML readiness/eligible data/frozen protocol and fit limits remain prerequisites.
+
 ## Version 2 preparation ends NOT_READY — 24 September 2026
 
 Owner requested the explicit next version using returned June–September history.

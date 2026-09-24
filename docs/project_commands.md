@@ -1,5 +1,14 @@
 # Project command reference
 
+## VIP sizing-note patch and future tiers — 24 September 2026
+
+USE DOUBLE LOTSIZE is now recognized for VIP; current order size remains 0.01+0.01.
+No .env edits. Future equity tiers are documented, NOT activated:
+p2_equity_sizing_plan.md. Saved controller STOPPED; normal VIP run command applies.
+59 tests ALREADY passed with `python -m unittest discover -s tests -p "FILE" -q`,
+for test_p2_vip_provider.py (9), test_p2_parser.py (29), test_p2_demo_controller.py (21).
+No orders/broker calls/start/stop were performed. No repeat onboarding needed.
+
 ## VIP/free comparison report — 24 September 2026
 
 Comparison generated and inspected already; open without rerunning analysis:

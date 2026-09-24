@@ -1,5 +1,13 @@
 # XAUUSD research plan
 
+## P2 equity-tier request — 24 September 2026
+
+Owner schedule recorded in p2_equity_sizing_plan.md; current fixed lots unchanged.
+VIP USE DOUBLE LOTSIZE parser support added as metadata; 59 focused tests passed.
+No trading outcome or ML result. Deterministic sizing is the next scoped Phase 2
+implementation; ML/data-readiness limits remain, no new research phase or P1 join.
+P1 next remains 1.3 supervision then 1.4 assembly/quality.
+
 ## P2 bounded VIP/free comparison — 24 September 2026
 
 In matched onboarding window VIP17signals produced5simulated entered pairs,
