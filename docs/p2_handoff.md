@@ -1,5 +1,32 @@
 # P2 continuation handoff
 
+## VIP running and free SELL LIMIT explanation — 24 September 2026
+
+Read-only status at 14:06:29 UTC (20:06:29 Dhaka): CONNECTED_IDLE,
+DEMO_EXECUTION, orders_enabled true, heartbeat age 0.1s, no error, PENDING_V1,
+started 14:03:06 UTC; zero current open/pending positions. Owner started it.
+Assistant did not start/stop/restart or connect to MT5/Telegram.
+
+Retained free-channel NEW LIVE_CAPTURE signal at 11:30:43 UTC (17:30:43 Dhaka)
+was received 11:30:49.112304 and decided 11:30:49.487373. Parsed SELL LIMIT
+4273–4274, SL 4300, TP1 4270, TP2 4269. Saved decision:
+P2_DEMO_COMBINED_RISK_LIMIT; quote quality OK. Near endpoint policy selects
+4273: 27 price units times 100-unit contract times 0.01 lots times two legs
+plus $1 buffer = $55 estimated combined risk, above approved $50 cap.
+This arithmetic reconstructs the policy; the saved decision does not store a
+numeric risk amount. It was received and deliberately rejected, not missed
+because LIMIT was unsupported or because of delivery age. No policy changed.
+
+Coverage clarification: earlier free-channel study requested 90 days, June 18
+through September 16 (exclusive), selecting 139 signals and 99 usable completed
+pairs. The separate one-year request was independent broker ticks, not one year
+of Telegram signals: returned June 19–September 22, 2026 (21,214,949 ticks).
+VIP comparison so far is only the 100-message onboarding window, 17 signals.
+A broader VIP study needs its own accessible source cohort and matched broker
+coverage; reuse existing quote archive where it overlaps, do not repeat the
+independent download. No new replay, model training or software tests this turn.
+Equity sizing remains the next implementation; Phase 2 demo observation continues.
+
 ## Owner equity tiers recorded; VIP suffix repair — 24 September 2026
 
 Owner requested future equity-based lot tiers; see p2_equity_sizing_plan.md for
