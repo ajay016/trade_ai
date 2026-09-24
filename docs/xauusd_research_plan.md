@@ -1,5 +1,26 @@
 # XAUUSD research plan
 
+## Corrected full-cohort VIP overlap analysis — 25 September 2026
+
+The previous eight-pair funding replay did not establish overlap equivalence.
+Completed all 513 recognized VIP snapshots, June 26–September 24, using 19,218,796
+saved Exness ticks. At 10s: hold 231 winning/47 losing pairs, +$167.26; every qualified
+signal 291/74, -$68.81; two shared-risk pairs +$244.16; three +$233.87; opposite
+replacement +$375.84; opposite only while losing 244/52, +$390.06. Opportunity totals
+remove funding depletion OFFLINE; minimum path -$199.22 prevents a $100-fundability
+claim. No rule passes the full predeclared robustness criterion; no execution change.
+12 losing-only switches cut nine eventual losers and three eventual winners.
+Full independent capped SL is $38.29 worse than original SL; owner cap unchanged.
+
+Details, limits, files and commands: [p2_vip_complete_analysis.md](p2_vip_complete_analysis.md).
+Aggregate report `data/p2/reports/vip_complete/index.html`; private row publication
+skipped while controller owns lock. Analysis actually run, JSON inspected; 17 targeted
+tests passed (including 30 seeded reference price-path comparisons). No MT5/Telegram
+connection, order, ML, .env edit or controller stop/restart. Existing nine phases and
+P1 next step preserved. Next recommendation: one actual-account-constrained,
+read-only HOLD/opposite-if-losing counterfactual within Phase 2; equity LOT tiers
+remain pending. Old monetary wallet replay is separate, not a full-cohort ranking.
+
 ## VIP stop cap and 90-day comparison — 24 September 2026
 
 Owner approved CAP_BELOW_500_V1 and authorized controller stop. Implemented and

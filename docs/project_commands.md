@@ -1,5 +1,17 @@
 # Project command reference
 
+## Complete VIP analysis — 25 September 2026
+
+`python -m trading_app.services.p2_vip_complete` regenerates the full-cohort offline
+comparison from existing local data, without connecting, placing orders or stopping
+the controller. Already run; no need to repeat to view its report:
+`Start-Process '.\data\p2\reports\vip_complete\index.html'`.
+17 targeted tests passed: `python -m unittest discover -s tests -p 'test_p2_vip_opportunities.py' -q`
+and `python -m unittest discover -s tests -p 'test_p2_vip_complete_report.py' -q`.
+Active source lock skips private row publication; aggregate summary still works.
+No .env/dependency/start-command changes. Do not launch another demo instance.
+Full instructions/results: [p2_vip_complete_analysis.md](p2_vip_complete_analysis.md).
+
 ## VIP stop cap and 90-day comparison — 24 September 2026
 
 Owner approved CAP_BELOW_500_V1 and authorized controller stop. Implemented and

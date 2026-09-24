@@ -1,5 +1,20 @@
 # Project file map
 
+## Complete VIP comparison files — 25 September 2026
+
+- `p2/shadow/vip_opportunities.py`: independent price paths and causal portfolio
+  events, pending reservations, opposite replacement and mark-to-market drawdown.
+- `services/p2_vip_complete.py`: saved-input runner; independent diagnostics,
+  six rules at three delays, monthly/cost/quality checks and aggregate HTML/JSON.
+  Both paths above are below `src/trading_app/`.
+- `tests/test_p2_vip_opportunities.py` and `tests/test_p2_vip_complete_report.py`:
+  17 targeted tests, including 30 seeded path comparisons with existing simulation.
+- `docs/p2_vip_complete_protocol.md`: frozen finite comparison/admission rules.
+- `docs/p2_vip_complete_analysis.md`: measured results, qualifications and commands.
+- Ignored `data/p2/reports/vip_complete/`: aggregate summary and report. Detailed
+  private exports use existing source-managed `vip_study` only with writer lock.
+No execution module, configuration or P1 change.
+
 ## VIP stop cap and 90-day comparison — 24 September 2026
 
 Owner approved CAP_BELOW_500_V1 and authorized controller stop. Implemented and
