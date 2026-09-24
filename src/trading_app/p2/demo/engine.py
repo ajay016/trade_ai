@@ -106,6 +106,10 @@ def plans(signal, snapshot, settings, now):
             'entry_high':signal['entry_high'],'checked_entry':str(worst),'entry_distance':str(distance),
             'max_entry_deviation':settings.max_entry_deviation,'slippage_buffer':settings.slippage_buffer})
     sl=number(signal['sl'],positive=True)
+    stop_audit=signal.get('stop_audit')
+    if signal.get('apply_stop_cap'):
+        from trading_app.p2.demo.stop_cap import capped_stop
+        sl,stop_audit=capped_stop(sl,worst,signal['side'],snapshot,settings)
     minimum=number(snapshot['stops_distance'])
     tick=number(snapshot['tick_size'],positive=True)
     targets=[number(signal['targets'][i],positive=True) for i in (1,2)]
@@ -121,6 +125,7 @@ def plans(signal, snapshot, settings, now):
     return [{'client_key':fingerprint([signal['key'],i]),'signal_key':signal['key'],
              'allocation':i,'side':signal['side'],'symbol':settings.broker_symbol,
              'volume':str(lot),'price':str(entry),'sl':str(sl),'tp':str(targets[i-1]),
+             **({'stop_audit':stop_audit} if stop_audit else {}),
              'combined_risk_usd':str(risk),'slippage_buffer':settings.slippage_buffer,
              'contract_size':snapshot['contract_size'], 'valid_until':signal['valid_until']} for i in (1,2)]
 
@@ -141,7 +146,8 @@ def accepted(request,evidence):
 
 
 class Engine:
-    def __init__(self,path,settings,clock, *, pending_enabled=False):
+    def __init__(self,path,settings,clock, *, pending_enabled=False, stop_cap_enabled=False):
+        self.stop_cap_enabled=stop_cap_enabled
         self.path,self.settings,self.clock=path,settings,clock
         self.pending_enabled=pending_enabled
 
@@ -168,6 +174,8 @@ class Engine:
                 raise ValueError('P2_DEMO_HALTED')
             signal=candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             key=signal['key']
+            if self.stop_cap_enabled:
+                signal['apply_stop_cap']=True
             if key in state['signals']:
                 return state['signals'][key]
             active = [r for r in state['signals'].values() if r['state']!='SETTLED']
@@ -191,6 +199,12 @@ class Engine:
             if state['account_key'] and snapshot['account_key']!=state['account_key']:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             requests=plans(signal,snapshot,self.settings,self.clock())
+            if self.stop_cap_enabled:
+                # Freeze one SL for both allocations, even if equity/quotes move
+                # between sends. Rechecks may reject, never silently resize risk.
+                signal['sl']=requests[0]['sl']
+                signal['stop_audit']=requests[0]['stop_audit']
+                signal.pop('apply_stop_cap',None)
             # A bounded quote wait must not outlive the original receipt deadline.
             candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             if snapshot['positions']:

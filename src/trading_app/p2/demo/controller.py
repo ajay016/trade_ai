@@ -70,7 +70,8 @@ class DemoController(ShadowRecorder):
         self.expires_at = expires_at
         self.stop_path = stop_path
         self.engine = Engine(self.broker.engine_path, self.settings, self.clock,
-                             pending_enabled=getattr(self.broker,'pending_enabled',False))
+                             pending_enabled=getattr(self.broker,'pending_enabled',False),
+                             stop_cap_enabled=getattr(self.broker,'stop_cap_enabled',False))
         self.execution_reasons = Counter()
         self.execution_error = None
         self.broker_error = None
@@ -176,6 +177,7 @@ class DemoController(ShadowRecorder):
             'open_position_count': len(self.result.get('positions', [])),
             'pending_order_count': len(self.result.get('pending_orders', [])),
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
+            'stop_policy': 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL',
             'session_expires_at': self.expires_at,
             'run_mode': 'CONTINUOUS' if self.expires_at is None else 'BOUNDED',
             'stop_requested': self.stopping(),

@@ -1,5 +1,31 @@
 # P2 continuation handoff
 
+## VIP stop cap and 90-day comparison — 24 September 2026
+
+Owner approved CAP_BELOW_500_V1 and authorized controller stop. Implemented and
+saved the signed account-bound policy; next normal run loads it. Below $500 equity,
+clip an over-$50 pair-risk SL toward entry, tick-safe, freeze for both legs; at
+$500+ keep provider SL and existing caps. No lot-tier activation, risk-budget reset,
+existing-position modification or live overlap change. Current lots 0.01 + 0.01.
+Controller STOPPED at 14:22:51 UTC, flat then; owner restarts, not a second instance.
+
+Completed requested 90-day VIP backfill (June 26–September 24): 4,008 observations,
+513 parsed signal snapshots; reused broker archive plus recent quotes, 19,218,796
+bid/ask ticks. Hypothetical $100 portfolio with persistent $100 loss budget:
+original SL 3 pairs / -$82.178; capped SL 8 pairs / -$57.474 (5 profitable, 3 losing).
+Two/three-pair and opposite-market alternatives all tie capped one-pair; no actual
+overlap survives shared risk/funding checks. Capped gross losses $95.995 leave only
+$4.005 budget, explaining many later rejections. Not profitable or an all-signals
+execution claim. Quote gaps, edited snapshots, current specs and zero-cost scenario
+limit evidence. No ML/order submissions. Retain one-pair execution.
+
+Full P2 regression 758 passed; final targeted study/history/account report checks
+7/2/6 passed. New guide docs/p2_vip_stop_overlap.md contains commands, code purpose,
+results and limits. data/p2/reports/vip_study/index.html has all decisions/leg outcomes;
+source mutation invalidates detailed reports. No .env changes; both broker blocks
+preserved. Next: capped VIP demo observation, then requested equity LOT schedule;
+nine phases unchanged, P1 next preserved. Do not repeat completed history download.
+
 ## VIP running and free SELL LIMIT explanation — 24 September 2026
 
 Read-only status at 14:06:29 UTC (20:06:29 Dhaka): CONNECTED_IDLE,

@@ -31,6 +31,7 @@ def paths(root):
     return {name: local_path(root, value) for name, value in {
         'key': '.secrets/p2/owner_demo.key', 'approval': 'data/p2/demo/owner_demo/approval.json',
         'pending_approval': 'data/p2/demo/owner_demo/pending_approval.json',
+        'stop_cap_approval': 'data/p2/demo/owner_demo/stop_cap_approval.json',
         'proof': 'data/p2/demo/owner_demo/shadow_proof.json', 'ledger': 'data/p2/demo/owner_demo/native.json',
         'engine': 'data/p2/demo/owner_demo/engine.json', 'report': 'data/p2/reports/demo_controller.json',
         'stop_request': 'data/p2/demo/owner_demo/stop_request.json',
@@ -47,6 +48,33 @@ def pending_approved(p,settings,secret):
             value.get('entry_endpoint')!='near'):
         raise ValueError('P2_DEMO_PENDING_APPROVAL_INVALID')
     return True
+
+
+def stop_cap_approved(p, settings, secret):
+    if not p['stop_cap_approval'].exists():
+        return False
+    from trading_app.p2.demo.stop_cap import POLICY
+    value=unseal(p['stop_cap_approval'],secret)
+    approval=unseal(p['approval'],secret)
+    if (value.get('policy')!=POLICY or value.get('settings_digest')!=settings.digest or
+            value.get('account_key')!=approval.get('account_key') or
+            value.get('scope')!='owner_demo' or value.get('equity_below_usd')!='500'):
+        raise ValueError('P2_DEMO_STOP_CAP_APPROVAL_INVALID')
+    return True
+
+
+def adopt_stop_cap(root):
+    from trading_app.p2.demo.stop_cap import POLICY
+    p=paths(root); settings=draft(root)
+    with WriterLock(local_path(root,'.secrets/p2/demo.lock')):
+        secret=p['key'].read_bytes(); approval=unseal(p['approval'],secret)
+        if approval['settings_digest']!=settings.digest or not approval.get('account_key'):
+            raise ValueError('P2_DEMO_STOP_CAP_APPROVAL_INVALID')
+        atomic_json(p['stop_cap_approval'],seal({'policy':POLICY,'scope':'owner_demo',
+            'settings_digest':settings.digest,'account_key':approval['account_key'],
+            'equity_below_usd':'500','approved_at':utcnow().isoformat()},secret))
+    return {'status':'P2_DEMO_STOP_CAP_SAVED','policy':POLICY,'orders_enabled':False,
+            'interpretation':'APPLIES_TO_NEW_PAIRS_ON_NEXT_RUN_EXISTING_POSITIONS_UNCHANGED'}
 
 
 def draft(root):
@@ -132,6 +160,12 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         secret = p['key'].read_bytes()
         broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret,
                               pending_enabled=pending_approved(p,proposed,secret))
+        broker.stop_cap_enabled=stop_cap_approved(p,proposed,secret)
+        if broker.stop_cap_enabled:
+            def stop_cap_guard():
+                if not stop_cap_approved(p,proposed,secret):
+                    raise ValueError('P2_DEMO_STOP_CAP_APPROVAL_INVALID')
+            broker.stop_cap_guard=stop_cap_guard
         if broker.pending_enabled:
             def pending_guard():
                 if not pending_approved(p,proposed,secret):
@@ -274,7 +308,7 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False, pending_polic
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery'))
+    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery', 'adopt-stop-cap'))
     parser.add_argument('--settings-digest')
     parser.add_argument('--seconds', type=int, help='Optional bounded check (1–3600 seconds); omit to run until stopped')
     parser.add_argument('--terminal-path')
@@ -282,7 +316,9 @@ def main(argv=None):
     parser.add_argument('--pending-policy',choices=['PENDING_V1'],help='Adopt near-entry LIMIT orders with one-hour server expiry; saved for future runs')
     args = parser.parse_args(argv); root = Path.cwd().resolve()
     try:
-        if args.command == 'revise-delivery':
+        if args.command == 'adopt-stop-cap':
+            result = adopt_stop_cap(root)
+        elif args.command == 'revise-delivery':
             result = revise_delivery(root,args.settings_digest,args.publication_age_seconds)
         elif args.command == 'approve':
             result = approve(root, args.settings_digest)

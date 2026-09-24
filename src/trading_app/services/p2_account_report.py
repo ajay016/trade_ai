@@ -42,7 +42,9 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
         ('Owner-selected starting balance', '100 USD; broker balance checked separately'),
         ('Size per allocation', str(draft.get('lots_per_allocation', 'Not configured')) + ' lot; two equal allocations'),
         ('Positions per signal', 'TP1 allocation + TP2 allocation; maximum one active signal'),
-        ('Stop policy', 'Keep the original provider SL on both allocations'),
+        ('Stop policy (last run)', 'Cap an over-limit SL below $500 equity; keep provider SL at $500 or more'
+         if controller.get('stop_policy') == 'CAP_BELOW_500_V1' else 'Keep the original provider SL on both allocations'),
+        ('Configured stop policy for next run', proposal.get('configured_stop_policy', 'KEEP_ORIGINAL_SL')),
         ('Estimated combined stop-risk limit', draft.get('max_combined_risk_usd'), 'USD'),
         ('Persistent loss budget', draft.get('loss_limit_usd'), 'USD; persists across restarts, no automatic reset'),
         ('Maximum quoted spread', draft.get('max_spread'), 'gold price units'),
@@ -145,6 +147,9 @@ def build(root):
             from trading_app.p2.demo.controller import unseal
             value = unseal(approval_path, local_path(root, '.secrets/p2/owner_demo.key').read_bytes())
             approved = value.get('settings_digest') == proposal.get('settings_digest')
+        from trading_app.services.p2_demo_run import paths, draft, stop_cap_approved
+        if approved and stop_cap_approved(paths(root),draft(root),local_path(root,'.secrets/p2/owner_demo.key').read_bytes()):
+            proposal['configured_stop_policy']='CAP_BELOW_500_V1 (below $500 equity)'
         controller = read_status(local_path(root, 'data/p2/reports/demo_controller.json'))
         if controller.get('state') not in ('CONNECTED_IDLE', 'RECORDING'):
             controller['orders_enabled'] = False

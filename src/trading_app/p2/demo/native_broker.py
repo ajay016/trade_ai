@@ -78,6 +78,8 @@ class NativeBroker(NativeChecks):
     def authorized(self):
         if hasattr(self, 'authorization_guard'):
             self.authorization_guard()
+        if hasattr(self,'stop_cap_guard'):
+            self.stop_cap_guard()
         if hasattr(self,'pending_guard'):
             self.pending_guard()
         p = self.permit

@@ -1,5 +1,12 @@
 # Owner-requested equity sizing schedule
 
+## Stop-cap implementation update — 24 September 2026
+
+CAP_BELOW_500_V1 is now implemented and saved separately; see p2_vip_stop_overlap.md.
+This changes eligible new-pair SLs below $500 equity, not lot sizes. The lot schedule
+below remains planned and inactive. Normal execution remains 0.01 + 0.01. Owner must
+restart the stopped controller to load the cap; normal run command is sufficient.
+
 Recorded 24 September 2026. This is the owner's requested future policy, not
 implemented sizing or a claim that equity will grow. Current execution remains
 two allocations of 0.01 lot each. No risk settings, signed approval or loss anchor

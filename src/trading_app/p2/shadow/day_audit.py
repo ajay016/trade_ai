@@ -39,7 +39,8 @@ def pending_paths(signals,ticks,delay=10):
 
 def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
              slip=0.1, rehearsal=False, use_receipts=True, pending_entry=None,
-             pending_ttl_seconds=3600, cancel_pending_on_new=False, cancellations=()):
+             pending_ttl_seconds=3600, cancel_pending_on_new=False, cancellations=(),
+             stop_cap=False, max_pairs=None, aggregate_risk=None):
     """Conditional fills using historical quotes, current specs/margin assumptions.
 
     Chronology is causal: previous positions exit on bid/ask before evaluating
@@ -48,7 +49,7 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
     """
     if policy not in {'hold', 'replace', 'opposite', 'all'}:
         raise ValueError('P2_DAY_POLICY_INVALID')
-    if pending_entry not in {None,'near','far'} or (pending_entry and policy!='hold'):
+    if pending_entry not in {None,'near','far'}:
         raise ValueError('P2_PENDING_POLICY_INVALID')
     if type(pending_ttl_seconds) is not int or not 1<=pending_ttl_seconds<=86400:
         raise ValueError('P2_PENDING_EXPIRY_INVALID')
@@ -80,6 +81,9 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
         active.remove(leg)
     def advance(end):
         nonlocal cursor, drawdown, peak_equity, minimum_equity, waiting
+        if not active and not waiting:
+            cursor=end
+            return
         for q in ticks[cursor:end]:
             if waiting:
                 if q['time_msc']>=waiting['expires_ms']:
@@ -122,6 +126,8 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
             events.append({'signal':0,'available_at':iso(ms),'decision':'PROVIDER_CANCELLED' if matched else 'CANCEL_NO_MATCHING_PENDING'})
             continue
         p=signal['parsed']
+        if not {1,2}<=dict(p['targets']).keys():
+            events.append({'signal':n,'published_at':signal['published_at'],'available_at':iso(ms),'decision':'MISSING_TP1_TP2'});continue
         event={'signal':n,'published_at':signal['published_at'],'available_at':iso(ms),'side':p['side']}
         if i<0 or ms-ticks[i]['time_msc']>float(settings.max_quote_age_seconds)*1000:
             events.append(event|{'decision':'QUOTE_GAP'});continue
@@ -141,12 +147,16 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
         event['active_signals']=sorted({l['signal'] for l in active})
         if waiting and not cancel_pending_on_new:
             events.append(event|{'decision':'PENDING_PAIR_RESERVED'});continue
-        if active and policy in {'hold','opposite'} and not replace_active:
+        if active and ((policy in {'hold','opposite'} and not replace_active) or (is_limit and replace_active)):
             events.append(event|{'decision':'OPEN_PAIR'});continue
-        snapshot=dict(facts,quote_at=iso(q['time_msc']),bid=str(q['bid']),ask=str(q['ask']),
+        if max_pairs is not None and not replace_active and len({l['signal'] for l in active})>=max_pairs:
+            events.append(event|{'decision':'PAIR_COUNT_CAP'});continue
+        equity=balance+sum((float(q['bid'] if l['direction']==1 else q['ask'])-l['entry'])*l['direction']*unit for l in active)
+        snapshot=dict(facts,quote_at=iso(q['time_msc']),bid=str(q['bid']),ask=str(q['ask']),equity_usd=str(equity),
                       loss_used_usd=str(max(spent+floating,100-balance+floating,0)),positions=[],pending_orders=[])
         candidate={'key':str(n),'side':p['side'],'entry_low':p['entry_low'],'entry_high':p['entry_high'],
-                   'sl':p['stop_loss'],'targets':dict(p['targets']),'valid_until':iso(ms+10000)}
+                   'sl':p['stop_loss'],'targets':dict(p['targets']),'valid_until':iso(ms+10000),
+                   'apply_stop_cap':stop_cap}
         try:
             if is_limit:
                 expires=ms+pending_ttl_seconds*1000
@@ -169,10 +179,15 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
                 requests=plans(candidate,projected,replace(settings,slippage_buffer='0'),datetime.fromtimestamp(float(q['time_msc'])/1000,UTC))
             else:
                 requests=plans(candidate,snapshot,settings,datetime.fromtimestamp(float(q['time_msc'])/1000,UTC))
+            existing_risk=0 if replace_active else sum(abs(l['entry']-l['sl'])*unit for l in active)
+            if aggregate_risk is not None and existing_risk+float(requests[0]['combined_risk_usd'])>aggregate_risk:
+                raise ValueError('AGGREGATE_RISK_CAP')
             if balance-floating<=0:
                 raise ValueError('P2_DAY_EQUITY_EXHAUSTED')
             margin=sum(l['margin'] for l in active) if not replace_active else 0
             required=float(signal.get('margin_per_leg',0))*2+float(requests[0]['combined_risk_usd'])
+            if aggregate_risk is not None:
+                required+=existing_risk
             if required>balance-floating-margin:
                 raise ValueError('P2_DEMO_COMBINED_MARGIN_LIMIT')
         except ValueError as exc:
@@ -184,12 +199,13 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
             # A rejected/unparseable new message cannot cancel a valid order.
             retire_pending('REPLACED_WHILE_UNFILLED',ms)
         if is_limit:
+            event['stop_audit']=requests[0].get('stop_audit')
             waiting={'signal':n,'source_key':p.get('source_key',str(n)),'side':p['side'],'entry':limit,
                      'placed_at':iso(ms),'expires_ms':expires,'expires_at':iso(expires),
                      'requests':requests,'margin':float(signal.get('margin_per_leg',0)),
                      'status':'PENDING_AT_CUTOFF','reserved_risk':float(requests[0]['combined_risk_usd'])}
             pending_records.append(waiting)
-            peak_risk=max(peak_risk,abs(limit-float(p['stop_loss']))*unit*2)
+            peak_risk=max(peak_risk,abs(limit-float(requests[0]['sl']))*unit*2)
             events.append(event|{'decision':'PLACE_PENDING','entry':limit,'expires_at':iso(expires),
                                 'combined_risk':waiting['reserved_risk']});continue
         if replace_active:
@@ -207,7 +223,7 @@ def simulate(signals, ticks, settings, facts, *, policy='hold', delay=10,
                 events.append(event|{'decision':'CLOSED_WITHOUT_REPLACEMENT:'+str(exc)});continue
         entry=float(q['ask'] if direction==1 else q['bid'])+direction*slip
         enter(n,requests,entry,ms,q['time_msc'],float(signal.get('margin_per_leg',0)))
-        events.append(event|{'decision':'ENTER','entry':entry,'combined_risk':float(requests[0]['combined_risk_usd'])})
+        events.append(event|{'stop_audit':requests[0].get('stop_audit'),'decision':'ENTER','entry':entry,'combined_risk':float(requests[0]['combined_risk_usd'])})
     advance(len(ticks))
     last=ticks[-1];floating=sum((float(last['bid'] if l['direction']==1 else last['ask'])-l['entry'])*l['direction']*unit for l in active)
     return {'policy':policy,'delay_seconds':delay,'slippage_per_fill':slip,'events':events,'legs':trades,
