@@ -1,5 +1,21 @@
 # XAUUSD research plan
 
+## Saved restart halt diagnosed — 24 September 2026
+
+Read-only status/log inspection: controller FAILED/HALTED since 23 September
+20:55:41 UTC (24 September 02:55:41 Dhaka), P2_MT5_IDENTITY_MISMATCH from
+quote_capture.py check_identity(), called during native reconciliation. Repeated
+run commands hit this same persistent halt; no evidence each is a new fault.
+Current implementation conflates account_info() unavailable with identity mismatch;
+logs cannot establish whether the account/server changed or account info was absent.
+No broker connection, resume, halt clearing or controller startup was performed.
+Owner recovery: verify original approved Exness USD demo is connected in MT5,
+then `python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+Only after READY_TO_START use the usual run command. Resume reconciles saved
+attempts and requires a flat account; it sends no orders and never starts trading.
+No code change/tests in this diagnostic task. No VIP migration or settings change.
+P1 next unchanged; Phase 2 remains observation/reconciliation after safe recovery.
+
 ## P2 per-signal acceptance timeline — 24 September 2026
 
 Implemented saved-evidence timeline in the existing acceptance JSON/page; see
