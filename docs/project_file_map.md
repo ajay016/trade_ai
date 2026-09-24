@@ -1,5 +1,17 @@
 # Project file map
 
+## VIP funded comparison — 25 September 2026
+
+- `src/trading_app/p2/shadow/vip_funded.py`: fixed-lot funded event replay, current
+  equity SL threshold, loss/margin/reserve gates, opposite and TP1-only alternatives.
+- `src/trading_app/services/p2_vip_funded.py`: saved input validation, 90 scenarios,
+  aggregate HTML/JSON; no broker/session API calls or execution changes.
+- `tests/test_p2_vip_funded.py`: 20 new funded/pending/reversal/chronology tests.
+- `docs/p2_vip_funded_protocol.md`: finite comparison frozen before results.
+- `docs/p2_vip_funded_analysis.md`: inspected outcomes, commands, limits and full
+  phase/subphase accounting. Ignored output `data/p2/reports/vip_funded/` contains
+  aggregate report/summary only, not source messages or individual signal exports.
+
 ## Complete VIP comparison files — 25 September 2026
 
 - `p2/shadow/vip_opportunities.py`: independent price paths and causal portfolio

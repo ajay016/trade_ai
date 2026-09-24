@@ -1,5 +1,46 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## VIP account-funded comparison completed — 25 September 2026
+
+Owner-requested Phase 2.1 policy/funding refinement; 2.2 evidence update, no new
+numbered phase. Six rules x balances $100/$400/$500 x delays 10/60/120s plus cost/
+margin stresses: 90 offline cases, all 513 VIP snapshots classified per case.
+10s current hold and losing-opposite tie: $100/$400 eight pairs (5W/3L), -$57.474;
+$500 three (1W/2L), -$82.178. No funded opposite replacements qualify. $100 lifetime
+loss budget stays fixed; $100/$400 consume $95.995 gross allowance, leaving $4.005.
+Original-SL TP1-only is worse; two $100/5x-margin stress cases breach equity and
+are explicitly INVALID. No larger-deposit recommendation or strategy promotion.
+
+Built offline runner/report and 20 new tests; 55 VIP tests passed. Real report run,
+JSON counts/pair/balance reconciliation inspected. No MT5/Telegram calls, orders,
+controller stop/restart, real ledger reset, .env/dependency/P1 changes. Supplied
+4257/4370 signal not in frozen cohort; its market path was not evaluated.
+Guide/results/commands and ALL phase statuses: [p2_vip_funded_analysis.md](p2_vip_funded_analysis.md).
+Report `data/p2/reports/vip_funded/index.html`. Next proposed code: guarded demo
+losing-only opposite replacement in 2.1 (still inactive), retaining approved limits;
+no claim funded benefit was proven. 2.2 release remains incomplete, 3 readiness
+attempts closed NOT_READY, 4–9 conditional/unstarted. P1 next remains preserved.
+
+### Current full subphase status
+
+| Phase / subphase | Current status | Remaining |
+|---|---|---|
+| 1.1 Pending replay/policy | DONE | No new pending-policy study required |
+| 1.2 Native pending lifecycle/tests | Implementation DONE | Actual operational evidence belongs to 2.1/2.2 |
+| 2.1 Demo observation/reconciliation | IN PROGRESS; tooling exists | Real VIP fills/reconciliation; proposed guarded opposite replacement is an owner-requested refinement here, not implemented by this comparison |
+| 2.2 Acceptance/P1 findings | Report tooling DONE; release NOT complete | 10 active market dates / target 10 reconciled pairs; PASS/FAIL/INSUFFICIENT and P1 findings handoff |
+| 3.1 Dataset/readiness | Bounded v1/v2 attempts CLOSED NOT_READY | No approved training-ready dataset; no automatic new acquisition cycle |
+| 3.2 Frozen ML question/features/splits | Protocols and v2 causal input preparation DONE | Resolved training labels/readiness unavailable; no model fit |
+| 4.1 Candidates; 4.2 later test/selection | NOT STARTED, conditional on Phase 3 READY | At most two families / 12 total fits; not part of this change |
+| 5.1 ML recommendations; 5.2 paired decision | NOT STARTED, conditional | Fixed 10-market-day shadow trial only if a model qualifies |
+| 6.1 Approved ML policy; 6.2 controlled evaluation | NOT STARTED, optional | Separate approval and 10-market-day evaluation |
+| 7.1 Linux/MT5 feasibility; 7.2 hosted recovery | NOT STARTED | After Phase 2; independent of ML, no VPS purchase authorized here |
+| 8.1 Two accounts; 8.2 private accounting; 8.3 isolation | NOT STARTED | Isolated two-demo-account pilot and fee policy |
+| 9.1 Release decision; 9.2 bounded real deployment | NOT STARTED / not approved | Operational, strategy, cost/risk evidence and explicit live approval |
+
+The four-week proposed deterministic strategy trial is separate from the existing
+10-market-date operational acceptance, and has not started. No new subphase added.
+
 ## Corrected full-cohort VIP overlap analysis — 25 September 2026
 
 The previous eight-pair funding replay did not establish overlap equivalence.

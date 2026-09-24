@@ -1,5 +1,14 @@
 # Project command reference
 
+## VIP funded report — 25 September 2026
+
+Already run (90 cases, no orders): `python -m trading_app.services.p2_vip_funded`.
+Open without rerun: `Start-Process '.\data\p2\reports\vip_funded\index.html'`.
+Already passed 55 tests: `python -m unittest discover -s tests -p 'test_p2_vip_*.py' -q`.
+Offline report can run alongside demo; no .env/install/restart required. Do not
+start a second controller. Full start/status/stop/watcher commands and failure
+meanings: [p2_vip_funded_analysis.md](p2_vip_funded_analysis.md).
+
 ## Complete VIP analysis — 25 September 2026
 
 `python -m trading_app.services.p2_vip_complete` regenerates the full-cohort offline

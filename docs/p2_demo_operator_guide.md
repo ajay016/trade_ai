@@ -1,5 +1,14 @@
 # P2 demo trading: start, check, report and stop
 
+## Offline funded comparison — 25 September 2026
+
+The funded report update requires NO demo restart and changes no execution rules.
+Losing-only opposite replacement and TP1-only exits remain research alternatives,
+not active controller behavior. Existing owner start/status/stop commands remain.
+Use `python -m trading_app.services.p2_vip_funded` only to regenerate the saved-data
+analysis; it does not start trading. [Full commands/results](p2_vip_funded_analysis.md).
+Older dated instructions to restart for earlier execution fixes are historical.
+
 ## VIP stop cap and 90-day comparison — 24 September 2026
 
 Owner approved CAP_BELOW_500_V1 and authorized controller stop. Implemented and

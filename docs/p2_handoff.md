@@ -1,5 +1,26 @@
 # P2 continuation handoff
 
+## VIP account-funded comparison completed — 25 September 2026
+
+Owner-requested Phase 2.1 policy/funding refinement; 2.2 evidence update, no new
+numbered phase. Six rules x balances $100/$400/$500 x delays 10/60/120s plus cost/
+margin stresses: 90 offline cases, all 513 VIP snapshots classified per case.
+10s current hold and losing-opposite tie: $100/$400 eight pairs (5W/3L), -$57.474;
+$500 three (1W/2L), -$82.178. No funded opposite replacements qualify. $100 lifetime
+loss budget stays fixed; $100/$400 consume $95.995 gross allowance, leaving $4.005.
+Original-SL TP1-only is worse; two $100/5x-margin stress cases breach equity and
+are explicitly INVALID. No larger-deposit recommendation or strategy promotion.
+
+Built offline runner/report and 20 new tests; 55 VIP tests passed. Real report run,
+JSON counts/pair/balance reconciliation inspected. No MT5/Telegram calls, orders,
+controller stop/restart, real ledger reset, .env/dependency/P1 changes. Supplied
+4257/4370 signal not in frozen cohort; its market path was not evaluated.
+Guide/results/commands and ALL phase statuses: [p2_vip_funded_analysis.md](p2_vip_funded_analysis.md).
+Report `data/p2/reports/vip_funded/index.html`. Next proposed code: guarded demo
+losing-only opposite replacement in 2.1 (still inactive), retaining approved limits;
+no claim funded benefit was proven. 2.2 release remains incomplete, 3 readiness
+attempts closed NOT_READY, 4–9 conditional/unstarted. P1 next remains preserved.
+
 ## Corrected full-cohort VIP overlap analysis — 25 September 2026
 
 The previous eight-pair funding replay did not establish overlap equivalence.
