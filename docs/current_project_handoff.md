@@ -1,5 +1,17 @@
 # Current project handoff
 
+## Exact dates of the eight capped-study pairs — 24 September 2026
+
+Read-only reconstruction after the detailed report was invalidated by source changes
+reproduced 513 signals and -$57.474. Signal dates/times in Dhaka (UTC+6):
+29 June 2026 18:00:26 (+9.956), 19:59:29 (-21.756), 20:43:56 (+7.946);
+30 June 13:16:33 (+6.590), 17:09:41 (+6.928), 23:38:15 (+4.148);
+1 July 15:17:26 (-46.240); 17 September 15:35:05 (-25.046).
+These are hypothetical pair results, not actual demo fills or today's signals.
+The 30 June final pair closes 1 July 01:21:58 Dhaka. Full requested study window
+remains 26 June–24 September. No controller/broker calls, policy changes or new
+model tests; only the capped-one-pair replay was reconstructed from saved inputs.
+
 ## VIP stop cap and 90-day comparison — 24 September 2026
 
 Owner approved CAP_BELOW_500_V1 and authorized controller stop. Implemented and
