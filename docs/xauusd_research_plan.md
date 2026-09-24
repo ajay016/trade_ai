@@ -1,5 +1,15 @@
 # XAUUSD research plan
 
+## P2 monitoring recovery maintenance — 24 September 2026
+
+Missing MT5 account responses now pause entries and retry established monitoring;
+full reconciliation restores readiness. Real identity changes and uncertain sends
+still halt; outage signals remain recorded skips.717 offline P2 tests passed.
+Owner resume reconciled old loss20.47 (balance79.53); dated08:30:04 UTC status
+showed running DEMO_EXECUTION, no new attempts beyond the old one. No new strategy
+outcome, ML work, P1 data inspection or P1 plan change. P2 next remains Phase2
+observation/reconciliation/acceptance. P1 next remains Phase1.3 then1.4.
+
 ## Saved restart halt diagnosed — 24 September 2026
 
 Read-only status/log inspection: controller FAILED/HALTED since 23 September

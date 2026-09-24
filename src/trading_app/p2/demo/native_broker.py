@@ -51,8 +51,7 @@ class NativeBroker(NativeChecks):
         self.secret, self.clock, self.permit = identity_secret, clock, permit
         self.pairs = {}
         self.pending_enabled = pending_enabled
-        source.check_identity()
-        account = source.module.account_info()
+        account = source.check_identity()
         token = hmac.new(identity_secret, str([account.login, account.server]).encode(), hashlib.sha256).hexdigest()
         self.binding = token
         with WriterLock(self.path.with_suffix('.lock')):
@@ -110,7 +109,7 @@ class NativeBroker(NativeChecks):
         # Persisted anchor survives restart. Also count losses on known deals;
         # profits/deposits cannot erase that gross loss budget. Cash movements
         # that do not reconcile to our known trading ledger block later entries.
-        account = self.source.module.account_info()
+        account = self.source.check_identity()
         equity = number(account.equity, positive=True)
         closed_net = Decimal(0); spent = Decimal(0)
         for attempt in state['attempts'].values():

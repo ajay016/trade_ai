@@ -22,6 +22,13 @@ class CaptureError(RuntimeError):
     pass
 
 
+class AccountInfoUnavailable(CaptureError):
+    """No identity evidence; monitoring may retry, order submission may not."""
+
+    def __init__(self):
+        super().__init__("P2_MT5_ACCOUNT_INFO_UNAVAILABLE")
+
+
 class LocalMT5Source:
     """Expose only initialization, identity/spec reads, latest quote and shutdown.
 
@@ -57,6 +64,10 @@ class LocalMT5Source:
 
     def check_identity(self):
         identity = self.module.account_info()
+        if identity is None:
+            # Preserve the bound token across outages: a different account after
+            # recovery must still fail the identity check.
+            raise AccountInfoUnavailable()
         server = getattr(identity, "server", None)
         if (getattr(identity, "trade_mode", None) != 0 or server != self.settings.broker_server or
                 not server or self.settings.broker_name.lower() not in server.lower() or
@@ -66,6 +77,7 @@ class LocalMT5Source:
         if self._account_token is not None and token != self._account_token:
             raise CaptureError("P2_MT5_IDENTITY_CHANGED")
         self._account_token = token
+        return identity
 
     def specification(self):
         self.check_identity()

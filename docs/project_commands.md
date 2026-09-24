@@ -1,5 +1,33 @@
 # Project command reference
 
+## MT5 monitoring recovery update — 24 September 2026
+
+Owner's resume already PASSED; do not repeat it for this cleared halt.
+Controller was running at08:30:04 UTC. Because it started during edits, stop it
+once with Ctrl+C in its trading terminal, WAIT for the prompt to return, then
+run the normal command below. Do not start another simultaneous controller.
+Open this repository in VS Code using venv\Scripts\python.exe.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Second terminal: read-only health check
+python -m trading_app.services.p2_demo_run status
+# Only when you want to stop (alternative to Ctrl+C)
+python -m trading_app.services.p2_demo_run stop
+# Optional account report refresh/open
+python -m trading_app.services.p2_account_report
+Start-Process ".\data\p2\reports\account\index.html"
+# Offline tests already run by assistant; rerun optional
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+Final regression717 passed in35.300s. No .env edits. During a missing MT5 account
+response, WAITING_FOR_MT5 / orders_enabled:false is a running collector with
+entries paused, broker_retry_in_seconds shows retry timing. Healthy recovery
+requires full reconciliation. HALTED remains a separate fault requiring inspection.
+See p2_demo_operator_guide.md. Assistant did not start/stop/recover the controller.
+
 ## Saved restart halt diagnosed — 24 September 2026
 
 Read-only status/log inspection: controller FAILED/HALTED since 23 September

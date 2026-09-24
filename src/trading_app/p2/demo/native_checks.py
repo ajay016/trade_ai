@@ -15,7 +15,9 @@ class NativeChecks:
         source.check_identity()
         spec = source.specification()
         module = source.module
-        account, terminal = module.account_info(), module.terminal_info()
+        # Use the validated response itself; a second unchecked account read can
+        # disappear or switch identity between otherwise valid checks.
+        account, terminal = source.check_identity(), module.terminal_info()
         positions, orders = module.positions_get(), module.orders_get()
         if positions is None or orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')

@@ -1,5 +1,21 @@
 # Current project handoff
 
+## P2 MT5 monitoring recovery repair — 24 September 2026
+
+Owner resume succeeded08:22:50 UTC, flat, balance79.53 and old loss20.47.
+Read-only status08:30:04 UTC showed a running continuous PENDING_V1 controller,
+DEMO_EXECUTION/orders_enabled true, no error/open positions/pending orders.
+Owner started during edits; one owner-controlled restart loads the final fix.
+Missing account_info now pauses entries/retries monitoring every five seconds;
+recording continues, skipped signals are not replayed, and complete reconciliation
+is required before readiness returns. Actual identity changes/uncertain sends
+still halt. Validated account responses replace unchecked duplicate reads.
+717 offline P2 tests passed35.300s (nine recovery tests included); no real outage
+injection, assistant broker calls, start/stop/resume or new trading finding.
+No .env/P1 edits. See p2_handoff.md and p2_demo_operator_guide.md.
+Next P2: Phase2 observation/reconciliation/acceptance; VIP onboarding separate.
+P1 saved next remains Phase1.3 supervision then1.4 assembly/quality.
+
 ## Saved restart halt diagnosed — 24 September 2026
 
 Read-only status/log inspection: controller FAILED/HALTED since 23 September

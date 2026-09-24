@@ -1,5 +1,20 @@
 # Project file map
 
+## MT5 account-response recovery — 24 September 2026
+
+- src/trading_app/p2/shadow/quote_capture.py: AccountInfoUnavailable distinguishes
+  missing response from wrong identity; check_identity returns the validated
+  response and preserves the bound login across outages.
+- src/trading_app/p2/demo/native_checks.py and native_broker.py: use validated
+  account responses for account facts, equity/loss calculations and initial binding.
+- src/trading_app/p2/demo/controller.py: pause_broker/status retry monitoring with
+  entries disabled; persist preserves outage receipts/skip decisions without
+  later replay. Genuine identity faults and uncertain submissions remain halted.
+- tests/test_p2_broker_recovery.py: nine fake-MT5 recovery/identity/order-boundary
+  regression tests. Full final P2 suite717 passed.
+- docs/p2_demo_operator_guide.md: current recovery meaning, one-instance restart
+  steps and WAITING_FOR_MT5 interpretation. No new runtime config keys.
+
 ## P2 per-signal execution evidence — 24 September 2026
 
 - `p2/demo/signal_audit.py`: `signal_detail()` builds private chronological rows;

@@ -1,5 +1,33 @@
 # P2 continuation handoff
 
+## MT5 account-response recovery repair — 24 September 2026
+
+Owner's resume succeeded at 08:22:50 UTC: old partial pair reconciled, flat,
+balance/equity79.53, historical loss20.47; no orders sent by resume. Assistant
+read status at08:30:04 UTC: fresh CONNECTED_IDLE/DEMO_EXECUTION, orders_enabled
+true, PENDING_V1, zero open/pending, one historical attempt. This is a dated
+snapshot, not a guarantee the process is still running. Owner started it during
+editing; restart ONCE after this repair, never a second simultaneous instance.
+
+Implemented AccountInfoUnavailable, separate from actual identity mismatch.
+During established controller operation, missing account_info pauses entries,
+keeps Telegram recording, logs one sanitized diagnostic per outage and retries
+monitoring at five-second intervals. Successful full reconciliation restores
+readiness. Signals skipped during the pause are recorded and never replayed.
+Native account snapshots now use the identity-validated response itself.
+Wrong account/server, uncertain submissions, storage faults and other hard
+failures still halt. This repair does not prove the previous ambiguous identity
+error was caused by a missing response; its old logs cannot distinguish that.
+Startup still requires available MT5; hung native calls retain watchdog behavior.
+
+Final offline P2 regression:717 tests passed in35.300s, including nine new
+broker-recovery tests (outage/recovery, persistence/dedup, open pairs, post-send
+uncertainty, identity change and later snapshot-read loss). No real outage was
+injected, no orders sent by assistant, no start/stop/resume performed by assistant.
+No .env/settings/allowlist/P1 changes; both broker example blocks preserved.
+Instructions: p2_demo_operator_guide.md. Next remains Phase2 demo observation,
+reconciliation and acceptance; VIP onboarding separate. P1 next unchanged.
+
 ## Saved restart halt diagnosed — 24 September 2026
 
 Read-only status/log inspection: controller FAILED/HALTED since 23 September

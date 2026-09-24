@@ -11,6 +11,7 @@ from trading_app.p2.demo.engine import Engine
 from trading_app.p2.demo.native_broker import DemoPermit, signed
 from trading_app.p2.recorder import Recorder
 from trading_app.p2.shadow.inputs import timestamp
+from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
 from trading_app.p2.signals.parser import parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.storage.journal import atomic_json, status_json, utcnow
@@ -72,6 +73,9 @@ class DemoController(ShadowRecorder):
                              pending_enabled=getattr(self.broker,'pending_enabled',False))
         self.execution_reasons = Counter()
         self.execution_error = None
+        self.broker_error = None
+        self.broker_retry_at = None
+        self.broker_unavailable_since = None
         self.last_reconciled = None
         self.result = {}
         self.broker.permit = None
@@ -101,6 +105,8 @@ class DemoController(ShadowRecorder):
                 not conflicting_revision(self.journal, row))
 
     def guard(self):
+        if self.broker_error:
+            raise AccountInfoUnavailable()
         bind_consent(self.approval_path, self.settings, self.secret, self.broker)
         if self.engine.read()['halted']:
             raise ValueError('P2_DEMO_HALTED')
@@ -123,13 +129,19 @@ class DemoController(ShadowRecorder):
 
     def status(self, state, **extra):
         Recorder.status(self, state, **extra)
+        verified = False
         try:
-            if self.last_reconciled is None or (self.clock()-timestamp(self.last_reconciled)).total_seconds() >= 5 or state == 'STOPPED':
-                self.reconcile()
-            verified = self.proof_valid()
+            if not self.broker_retry_at or self.clock() >= self.broker_retry_at:
+                if self.broker_error or self.last_reconciled is None or (self.clock()-timestamp(self.last_reconciled)).total_seconds() >= 5 or state == 'STOPPED':
+                    self.reconcile()
+                verified = self.proof_valid()
+                # Only a complete reconciliation and identity/proof check restores
+                # readiness; cached account facts cannot clear an outage.
+                self.broker_error = self.broker_retry_at = self.broker_unavailable_since = None
+        except AccountInfoUnavailable as error:
+            self.pause_broker(error)
         except Exception as error:
             self.fail(error)
-            verified = False
         if state == 'STOPPED' and self.last_roundtrip is None:
             state = 'FAILED'
         if self.execution_error:
@@ -146,13 +158,15 @@ class DemoController(ShadowRecorder):
             'heartbeat_at': self.clock().isoformat(), 'started_at': self.started_at.isoformat(),
             'settings_digest': self.settings.digest, 'owner_approved': True,
             'fresh_signal_shadow_verified': verified, 'last_reconciled_at': self.last_reconciled,
-            'mode': 'HALTED' if self.execution_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
-            'orders_enabled': verified and not self.execution_error and not self.stopping() and
+            'mode': 'HALTED' if self.execution_error else 'WAITING_FOR_MT5' if self.broker_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
+            'orders_enabled': verified and not self.execution_error and not self.broker_error and not self.stopping() and
                 state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
             'submission_attempts_total': len(native['attempts']),
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.execution_reasons),
-            'last_error': self.execution_error or self.last_error,
+            'last_error': self.execution_error or self.broker_error or self.last_error,
+            'broker_unavailable_since': self.broker_unavailable_since,
+            'broker_retry_in_seconds': max(0, (self.broker_retry_at-self.clock()).total_seconds()) if self.broker_retry_at else None,
             'telegram_connected_once': self.last_roundtrip is not None,
             'reconnects': self.reconnects,
             'last_telegram_roundtrip_at': self.last_roundtrip,
@@ -165,10 +179,23 @@ class DemoController(ShadowRecorder):
             'session_expires_at': self.expires_at,
             'run_mode': 'CONTINUOUS' if self.expires_at is None else 'BOUNDED',
             'stop_requested': self.stopping(),
-            'quote_quality': self.result.get('quote_quality'),
+            'quote_quality': 'ACCOUNT_INFO_UNAVAILABLE' if self.broker_error else self.result.get('quote_quality'),
             **costs,
             'interpretation': 'DEMO_ONLY_SERVER_STOPS_REMAIN_AFTER_PROCESS_STOPS',
         })
+
+    def pause_broker(self, error):
+        # A failed/uncertain submission is never downgraded to a connection pause.
+        if self.execution_error or self.engine.read()['halted']:
+            self.fail(error)
+            return
+        if not self.broker_error:
+            from trading_app.p2.storage.diagnostics import record_error, log_directory
+            record_error(log_directory(self.report_path), 'demo_broker_monitor', error)
+            self.broker_unavailable_since = self.clock().isoformat()
+        self.broker_error = str(error)
+        self.broker.permit = None
+        self.broker_retry_at = self.clock() + timedelta(seconds=5)
 
     def fail(self, error):
         from trading_app.services.p2_demo_shadow import safe_code
@@ -179,6 +206,25 @@ class DemoController(ShadowRecorder):
         self.engine.stop()
 
     def persist(self, events, cursors=None):
+        events = list(events)
+        previous = set(self.journal.rows)
+        try:
+            if self.broker_error:
+                raise AccountInfoUnavailable()
+            self.persist_ready(events, cursors)
+        except AccountInfoUnavailable as error:
+            # Collection continues during a monitoring outage, but the affected
+            # messages are never replayed as new entries after recovery.
+            if not self.broker_error:
+                self.pause_broker(error)
+            Recorder.persist(self, events, cursors)
+            for revision in self.journal.rows.keys() - previous:
+                row = self.journal.rows[revision]
+                if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
+                    self.record_decision(row, str(error))
+            self.seen.update(self.journal.rows)
+
+    def persist_ready(self, events, cursors=None):
         if self.execution_error or self.expired() or self.stopping() or self.engine.read()['halted']:
             previous = set(self.journal.rows)
             Recorder.persist(self, events, cursors)
@@ -235,6 +281,8 @@ class DemoController(ShadowRecorder):
                     self.record_decision(row,safe_code(error))
                     if self.engine.read()['halted']:
                         self.fail(error)
+                    elif isinstance(error, AccountInfoUnavailable):
+                        self.pause_broker(error)
                 finally:
                     self.broker.permit=None
                 continue
@@ -260,6 +308,8 @@ class DemoController(ShadowRecorder):
                 if self.engine.read()['halted']:
                     self.fail(error)
                     break
+                elif isinstance(error, AccountInfoUnavailable):
+                    self.pause_broker(error)
             finally:
                 self.broker.permit = None
 

@@ -1,5 +1,60 @@
 # P2 demo trading: start, check, report and stop
 
+## Current recovery and restart instructions — 24 September 2026
+
+Your resume output P2_DEMO_RESTART_CHECK_PASSED means recovery SUCCEEDED.
+It cleared the old halt after checking that the old partial pair was closed;
+it sent no orders and did not start trading. The79.53 balance and20.47 loss
+refer to that earlier trade, not a new loss caused by resume.
+
+At08:30:04 UTC (14:30:04 Dhaka), status showed your controller already running:
+CONNECTED_IDLE, DEMO_EXECUTION, orders_enabled:true, no error, no open/pending
+orders. This is a dated observation. It started while the repair was being
+edited, so restart it ONCE now to load the completed version:
+
+1. In the existing demo trading terminal, press Ctrl+C and wait for the normal
+   PowerShell prompt. Do not launch a second controller while the first is active.
+2. Keep MT5 connected to the approved Exness demo, with Algo Trading enabled.
+3. In VS Code at the project root, select venv\Scripts\python.exe and run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+In another activated terminal, check progress without starting another controller:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+```
+
+Fresh heartbeat + CONNECTED_IDLE/RECORDING + DEMO_EXECUTION + orders_enabled:true
+means it is running and currently eligible to evaluate fresh signals for orders.
+All approved entry/risk/exposure checks still apply. A missing account response
+now gives WAITING_FOR_MT5 and orders_enabled:false. Collection continues and
+monitoring retries every five seconds; successful complete reconciliation restores
+readiness. Signals received during this pause are saved as skipped, never replayed.
+The status includes broker_unavailable_since and broker_retry_in_seconds; account
+balances/exposure during a pause are the last known snapshot (last_reconciled_at).
+
+A wrong account/server, uncertain order, unreadable ledger or other hard failure
+still HALTS. Inspect the error, then use the existing read-only resume procedure
+only if a NEW durable halt needs recovery. Do not delete any state files. Startup
+still needs MT5 available, and hung API calls retain the watchdog's fail-safe stop.
+This fixes the missing-account-response case, not every possible MT5 failure.
+
+To stop, press Ctrl+C in the trading terminal or use:
+
+```powershell
+python -m trading_app.services.p2_demo_run stop
+```
+
+Stopping does not close broker positions or remove their server-side protection.
+No .env edits or new approval needed. PENDING_V1 remains saved; one normal run
+command covers market and approved pending signals. Assistant ran status and
+717 offline P2 tests, but did not run start/stop/resume or send orders. Older dated
+notes below are historical; this section is the current restart instruction.
+
 ## Fill-confirmation repair commands — 21 September 2026
 
 Assistant ALREADY ran read-only resume successfully and rebuilt the report.
