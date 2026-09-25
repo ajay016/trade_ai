@@ -1,5 +1,15 @@
 # Project command reference
 
+## TP1/TP2 full-cohort report — 25 September 2026
+
+Already run: `python -m trading_app.services.p2_tp_exit` (30 comparisons, no orders).
+View: `Start-Process '.\data\p2\reports\tp_exit\index.html'`.
+Already passed: `python -m unittest discover -s tests -p 'test_p2_tp_exit.py' -q`
+(17 tests) and `python -m unittest discover -s tests -p 'test_p2_vip_*.py' -q` (55).
+Offline; can coexist with demo. No .env/install/restart. COMPLETE plus ML NOT_READY
+is the expected measured result, not a failed command. Full demo/report commands,
+limitations and phases: [p2_tp_exit_analysis.md](p2_tp_exit_analysis.md).
+
 ## VIP funded report — 25 September 2026
 
 Already run (90 cases, no orders): `python -m trading_app.services.p2_vip_funded`.

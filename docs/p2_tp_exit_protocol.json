@@ -1,0 +1,35 @@
+{
+  "version": "p2-tp1-hold-close-v1",
+  "registered_on": "2026-09-25",
+  "question": "At TP1, when does closing the remaining allocation improve on holding it to original SL or TP2?",
+  "scope": "Full-cohort descriptive decision study and causal feature readiness; not funded replay or model promotion",
+  "entry_delays_seconds": [10, 60, 120],
+  "reaction_delays_seconds": [1, 5],
+  "stop": "Original provider SL, no clipping, no move at TP1",
+  "account": "0.01 + 0.01 fixed lots; independent opportunities, no account-loss/funding/overlap rejection",
+  "entry_controls": "Existing geometry, distance, quote age, spread and supported market/LIMIT rules; explicit rejection/nonfill counts",
+  "precommitted_baselines": ["SPLIT_TP1_TP2", "BOTH_AT_TP1"],
+  "reactive_rules": {
+    "CLOSE_ALL_AT_TP1": "Recommend close on the first TP1 observation",
+    "FAR_TP2": "Close if entry-to-TP2 / entry-to-TP1 >= 4",
+    "FAR_AND_WIDE": "Close if FAR_TP2 and original combined stop risk exceeds existing $50 pair-risk cap",
+    "FAR_AND_WEAK": "Close if remaining TP2 distance / completed-bar ATR14 >= 4 and direction-signed 5-minute return <= 0; missing features -> HOLD"
+  },
+  "causality": "Rules use features at the first TP1 tick only. First saved quote at/after reaction deadline, at most 2 seconds later; existing SL/TP2 executes first on ties. Missing reaction quote -> unresolved alternative, never fabricated close.",
+  "features": ["TP2/TP1 entry-distance ratio", "original stop distance", "remaining TP2/ATR14", "direction-signed completed-bar 5-minute return", "time to TP1", "entry-to-TP1 MAE", "spread at TP1"],
+  "bars": "15 consecutive valid completed M1 bars for ATR14 and 5-minute return; no incomplete bar or future tick. 5s bar coverage and closing-ambiguity checks from existing causal input builder.",
+  "report": ["all recognized signals and exclusions", "full-trade pair gains/losses", "paired CLOSE-minus-HOLD", "SL before TP1 and TP1 then SL", "fixed distance/volatility bins", "monthly and early60/later30 descriptive checks", "quality-filtered sensitivity", "1/5s reaction and extra $1/pair cost sensitivity", "clustered decision intervals and feature readiness"],
+  "bins": {"tp_ratio": [2,4], "original_stop_distance": [25,50], "remaining_tp2_atr": [2,4]},
+  "historical_holdout": "NONE: this period's aggregate outcomes have already been inspected. Chronological slices are descriptive, not untouched validation.",
+  "ml": {
+    "status": "READINESS_ONLY_NO_TRAINING",
+    "provenance": "Provider-derived timing/levels/selection; not independent broker-only training data. Eligibility not established by this study.",
+    "future_candidate_families": ["standardized logistic regression", "small gradient-boosted tree"],
+    "maximum_future_fits": 12,
+    "target": "Incremental net P&L of CLOSE remaining allocation versus HOLD; evaluate full-trade losses too",
+    "required_before_fit": ["documented training-eligible provenance", "resolved and quality-controlled episodes with both decisions represented", "nonoverlap/purged chronological splits and adequate independent sample counts", "a genuinely unexamined evaluation period", "predeclared cost/stability/sample criteria"],
+    "on_not_ready": "Close this preparation result; no substitute model, automatic additional acquisition or relaxed gate"
+  },
+  "orders_enabled": false,
+  "training_enabled": false
+}

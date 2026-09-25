@@ -1,5 +1,16 @@
 # Project file map
 
+## Full-cohort exit decision study — 25 September 2026
+
+- `src/trading_app/p2/shadow/tp_exit.py`: completed-bar context, causal TP1 features,
+  frozen close/hold rules, reaction/server-exit race, paired totals/bins/readiness.
+- `src/trading_app/services/p2_tp_exit.py`: saved-input runner, 30 full-cohort policy
+  comparisons and aggregate HTML/JSON under ignored `data/p2/reports/tp_exit/`.
+- `tests/test_p2_tp_exit.py`: 17 timing, causal feature, uncertainty and report tests.
+- `docs/p2_tp_exit_protocol.json`: frozen descriptive hypotheses and bounded ML scope.
+- `docs/p2_tp_exit_analysis.md`: actual results, commands, limits and full phase table.
+No trading code, raw training export, model weights or new runtime config keys.
+
 ## VIP funded comparison — 25 September 2026
 
 - `src/trading_app/p2/shadow/vip_funded.py`: fixed-lot funded event replay, current

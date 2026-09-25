@@ -1,5 +1,42 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Full-cohort TP1/TP2 decision study — 25 September 2026
+
+Completed all 513 recognized VIP snapshots with NO cumulative account/funding/
+overlap cutoff; original provider SL. At 10s, 365 filled: 295 both TP, 49 SL first,
+21 TP1 then SL. Split net -30.523; both at TP1 -120.670; reactive close after 1s
+-108.160. Fixed far-distance/momentum rules fail to improve. 74 TP2 winners revisit
+entry after TP1; four original TP2 winners lose under capped-stop diagnostic.
+No filled original SL distance >=50; supplied 113-distance case not represented.
+
+30 comparisons across 10/60/120s entry and 1/5s reaction; 17 new +55 existing VIP
+tests passed, saved report counts/P&L inspected. New exit-v1 causal preparation:
+252 quality/feature-complete rows, only 11 close-better, 233 interval clusters;
+NOT_READY for ML (eligibility, untouched evaluation and exit-specific criteria
+missing), zero fits/orders. Running demo, approval, risk, .env and P1 unchanged.
+Guide/results/commands/full phase table: [p2_tp_exit_analysis.md](p2_tp_exit_analysis.md).
+Report `data/p2/reports/tp_exit/index.html`. This is 2.1/2.2 policy evidence plus
+3.1/3.2 exit preparation, not Phase4 training or an operational acceptance PASS.
+Next execution proposal remains guarded opposite replacement in2.1; selective TP1
+exit stays inactive. ML next requires eligible unexamined data/frozen protocol,
+not fitting an apparently untouched test from this already-inspected period.
+
+### Current phase/subphase accounting
+
+| Phase/subphase | Done | Left |
+|---|---|---|
+| 1.1 pending replay; 1.2 native pending lifecycle | Implementation complete | Actual lifecycle evidence feeds 2.1/2.2 |
+| 2.1 observation/reconciliation | Tooling and this full-cohort exit comparison | Operational observations; guarded opposite replacement remains unimplemented |
+| 2.2 acceptance/P1 findings | Report tooling and documented findings | 10 market-date / 10 completed-pair acceptance and final P1 handoff; no new PASS |
+| 3.1 eligibility/readiness | Prior hold/replace v1/v2 closed NOT_READY; new exit-v1 readiness inspected | Eligible dataset and genuinely unexamined evaluation period |
+| 3.2 frozen question/features/labels/splits/criteria | Exit-v1 question, causal features, paired outcomes and fixed baseline protocol implemented | Training/evaluation split, independent sample and cost criteria before any fit |
+| 4.1 candidates; 4.2 untouched evaluation | Not started; zero fits | Conditional on Phase 3 READY; two families / at most 12 fits |
+| 5.1 advice; 5.2 paired ML shadow decision | Not started | Conditional 10-market-day shadow |
+| 6.1 ML demo policy; 6.2 evaluation | Not started, optional | Approval and bounded demo; no automatic promotion |
+| 7.1 Linux/MT5 feasibility; 7.2 hosted demo | Not started | Can follow operational Phase 2 independently of ML |
+| 8.1 two accounts; 8.2 private accounting; 8.3 isolation | Not started | Two-demo-account pilot, fee policy and isolation tests |
+| 9.1 live release decision; 9.2 bounded deployment | Not started/approved | Reconciled evidence and explicit real-money approval |
+
 ## VIP account-funded comparison completed — 25 September 2026
 
 Owner-requested Phase 2.1 policy/funding refinement; 2.2 evidence update, no new

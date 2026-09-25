@@ -1,5 +1,26 @@
 # Current project handoff
 
+## Full-cohort TP1/TP2 decision study — 25 September 2026
+
+Completed all 513 recognized VIP snapshots with NO cumulative account/funding/
+overlap cutoff; original provider SL. At 10s, 365 filled: 295 both TP, 49 SL first,
+21 TP1 then SL. Split net -30.523; both at TP1 -120.670; reactive close after 1s
+-108.160. Fixed far-distance/momentum rules fail to improve. 74 TP2 winners revisit
+entry after TP1; four original TP2 winners lose under capped-stop diagnostic.
+No filled original SL distance >=50; supplied 113-distance case not represented.
+
+30 comparisons across 10/60/120s entry and 1/5s reaction; 17 new +55 existing VIP
+tests passed, saved report counts/P&L inspected. New exit-v1 causal preparation:
+252 quality/feature-complete rows, only 11 close-better, 233 interval clusters;
+NOT_READY for ML (eligibility, untouched evaluation and exit-specific criteria
+missing), zero fits/orders. Running demo, approval, risk, .env and P1 unchanged.
+Guide/results/commands/full phase table: [p2_tp_exit_analysis.md](p2_tp_exit_analysis.md).
+Report `data/p2/reports/tp_exit/index.html`. This is 2.1/2.2 policy evidence plus
+3.1/3.2 exit preparation, not Phase4 training or an operational acceptance PASS.
+Next execution proposal remains guarded opposite replacement in2.1; selective TP1
+exit stays inactive. ML next requires eligible unexamined data/frozen protocol,
+not fitting an apparently untouched test from this already-inspected period.
+
 ## VIP account-funded comparison completed — 25 September 2026
 
 Owner-requested Phase 2.1 policy/funding refinement; 2.2 evidence update, no new

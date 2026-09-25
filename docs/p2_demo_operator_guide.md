@@ -1,5 +1,12 @@
 # P2 demo trading: start, check, report and stop
 
+## TP1 study is offline only — 25 September 2026
+
+`python -m trading_app.services.p2_tp_exit` produces a saved-data comparison; it
+does NOT start trading, close at TP1, change SL or activate ML/reversal. No demo
+restart needed. Existing start/status/stop instructions remain. Results and exact
+commands: [p2_tp_exit_analysis.md](p2_tp_exit_analysis.md).
+
 ## Offline funded comparison — 25 September 2026
 
 The funded report update requires NO demo restart and changes no execution rules.
