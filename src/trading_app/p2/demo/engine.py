@@ -146,7 +146,9 @@ def accepted(request,evidence):
 
 
 class Engine:
-    def __init__(self,path,settings,clock, *, pending_enabled=False, stop_cap_enabled=False):
+    def __init__(self,path,settings,clock, *, pending_enabled=False, stop_cap_enabled=False, replacement_enabled=False, replacement_shadow=False):
+        self.replacement_enabled=replacement_enabled
+        self.replacement_shadow=replacement_shadow
         self.stop_cap_enabled=stop_cap_enabled
         self.path,self.settings,self.clock=path,settings,clock
         self.pending_enabled=pending_enabled
@@ -178,7 +180,12 @@ class Engine:
                 signal['apply_stop_cap']=True
             if key in state['signals']:
                 return state['signals'][key]
+            if key in state.get('replacements',{}):
+                raise ValueError('P2_DEMO_REPLACEMENT_ALREADY_ATTEMPTED')
             active = [r for r in state['signals'].values() if r['state']!='SETTLED']
+            if (self.replacement_enabled or self.replacement_shadow) and len(active)==1 and active[0]['state']=='OPEN_PAIR':
+                self._replace_record(state,active[0],signal,row,broker)
+                active=[]
             if active:
                 if not self.pending_enabled or len(active)!=1 or active[0]['state']!='PENDING_PAIR':
                     raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
@@ -214,6 +221,8 @@ class Engine:
             state['account_key']=snapshot['account_key']
             record={'state':'PREPARED','legs':[]}
             state['signals'][key]=record
+            if key in state.get('replacements',{}):
+                state['replacements'][key]['state']='ENTRY_ATTEMPTED'
             atomic_json(self.path,state)
             try:
                 for index in range(2):
@@ -250,12 +259,66 @@ class Engine:
                     leg['status']=evidence['status']
                     atomic_json(self.path,state)
                 record['state']='PENDING_PAIR' if all(l['status']=='PENDING' for l in record['legs']) else 'OPEN_PAIR'
+                if key in state.get('replacements',{}):
+                    state['replacements'][key].update(state='REPLACEMENT_OPENED',completed_at=self.clock().isoformat())
             except Exception:
                 state['halted']=True; record['state']='REQUIRES_REVIEW'
                 atomic_json(self.path,state)
                 raise
             atomic_json(self.path,state)
             return record
+
+    def _replace_record(self,state,record,signal,row,broker):
+        from trading_app.p2.demo.replacement import preview, POLICY
+        from trading_app.p2.demo.pending import terminal_confirmed
+        snapshot=broker.snapshot()
+        if snapshot['account_key']!=state['account_key']:
+            raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
+        for leg in record['legs']:
+            evidence=broker.evidence(leg['request'])
+            if not (confirmed(leg['request'],evidence) or
+                    (evidence.get('status')=='CLOSED' and terminal_confirmed(leg['request'],evidence))):
+                raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
+        requests,projected,audit=preview(signal,record,snapshot,self.settings,self.clock())
+        if broker.check_pair(requests,projected,self.settings)['blockers']:
+            raise DecisionRejected('P2_DEMO_REPLACEMENT_CHECK_REJECTED',audit)
+        candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
+        if self.replacement_shadow:
+            raise DecisionRejected('P2_DEMO_REPLACEMENT_SHADOW_QUALIFIED',audit)
+        key=signal['key'];old_key=record['legs'][0]['request']['signal_key']
+        transaction=dict(policy=POLICY,state='CLOSING',old_signal=old_key,incoming=signal,
+                         qualified=audit,started_at=self.clock().isoformat())
+        state.setdefault('replacements',{})[key]=transaction;record['state']='CLOSING_FOR_REPLACEMENT'
+        atomic_json(self.path,state)
+        try:
+            for leg in record['legs']:
+                candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
+                if self.path.with_suffix('.stop').exists():raise ValueError('P2_DEMO_HALTED')
+                evidence=broker.close_for_replacement(leg['request'],key)
+                leg['status']=evidence['status'];atomic_json(self.path,state)
+                if evidence.get('status')!='CLOSED' or not terminal_confirmed(leg['request'],evidence):
+                    raise ValueError('P2_DEMO_REPLACEMENT_CLOSE_UNCONFIRMED')
+            broker.reconcile()
+            fresh=broker.snapshot()
+            if fresh['account_key']!=state['account_key'] or fresh['positions'] or fresh['pending_orders']:
+                raise ValueError('P2_DEMO_REPLACEMENT_NOT_FLAT')
+            record['state']='SETTLED';record['replaced_by']=key
+            transaction.update(state='FLAT_CONFIRMED',flat_at=self.clock().isoformat(),
+                               loss_used_after_close_usd=fresh['loss_used_usd'])
+            atomic_json(self.path,state)
+            # execute() now performs the normal fresh entry/risk checks again.
+            # Flat does not promise a replacement fill if prices or costs changed.
+        except Exception:
+            # A durable native intent precedes every possible close. If no such
+            # intent exists, a late preflight failure is a skip, not a trading fault.
+            try:attempted=broker.replacement_attempted(key)
+            except Exception:attempted=True
+            if attempted:
+                state['halted']=True;record['state']='REQUIRES_REVIEW';transaction['state']='REQUIRES_REVIEW'
+            else:
+                record['state']='OPEN_PAIR';transaction['state']='SKIPPED_BEFORE_CLOSE'
+            atomic_json(self.path,state)
+            raise
 
     def _cancel_record(self,state,record,broker):
         from trading_app.p2.demo.pending import pending_confirmed, terminal_confirmed
@@ -302,6 +365,10 @@ class Engine:
             if state['account_key']!=snapshot['account_key'] or snapshot['demo'] is not True:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             for record in state['signals'].values():
+                if record['state']=='CLOSING_FOR_REPLACEMENT':
+                    # Restart never resumes half a reversal or infers completion
+                    # from missing positions. Explicit read-only recovery follows.
+                    state['halted']=True
                 statuses=[]
                 for leg in record['legs']:
                     evidence=broker.evidence(leg['request'])

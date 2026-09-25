@@ -1,5 +1,29 @@
 # Project file map
 
+## Replacement implementation files — 25 September 2026
+
+- `src/trading_app/p2/demo/replacement.py`: pure qualified opposite/losing decision,
+  projected closing costs and normal new-entry preview.
+- `p2/demo/engine.py`: durable close-confirm-flat-revalidate-open transaction;
+  duplicate and interrupted reversal protection.
+- `p2/demo/native_broker.py`: exact owned position-ticket close, durable intent,
+  signed policy/account checks, read-only history confirmation, never blind resend.
+- `p2/demo/controller.py`, `run_control.py`: selected mode/status and checked flat
+  recovery without replaying the interrupted incoming signal.
+- `services/p2_demo_run.py`: signed `adopt-replacement` next-run policy, no connection.
+- `p2/demo/signal_audit.py`, `services/p2_account_report.py`,
+  `services/p2_demo_acceptance.py`: replacement diagnostics, transaction state and
+  configured versus running policy in reports.
+- `tests/test_p2_replacement.py`: 27 synthetic native-shape fault/lifecycle tests.
+- [p2_replacement_demo.md](p2_replacement_demo.md): exact procedure, operator/test
+  commands, evidence limits and complete phase status. All abbreviated code paths
+  above are under `src/trading_app/`.
+
+Private runtime replacement approval/engine/native ledgers stay under ignored
+`data/p2/demo/owner_demo/`. Full P2 suite:856 passed; no native order sent this task.
+This completes the replacement implementation slice of Phase2.1; actual demo
+verification and Phase2.2 acceptance remain. No P1 or environment changes.
+
 ## VIP full chronology and combined policies — 25 September 2026
 
 - `src/trading_app/p2/shadow/vip_timeline.py`: explicit reply resolution,

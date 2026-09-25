@@ -61,7 +61,8 @@ def render(report):
             row['provider']+' / '+str(row['side']),local_stamp(row['published_at']),
             local_stamp(row['observed_at']),row['capture_mode'],
             str(delay)+' s'+(' (clock warning)' if row['receipt_clock_warning'] else '') if delay is not None else 'Not an original live receipt',
-            row['outcome']+' — '+row['explanation'],local_stamp(row['decided_at']),leg_text,
+            row['outcome']+' — '+row['explanation']+(' Replacement: '+str(row['replacement']) if row.get('replacement') else '')+
+            (' Candidate: '+str(row['replacement_diagnostics']) if row.get('replacement_diagnostics') else ''),local_stamp(row['decided_at']),leg_text,
             net if net is not None else 'Unavailable / not fully closed'))+'</tr>')
     detail=("<section><h2>Signal decisions and recorded execution</h2><p>Times below: Asia/Dhaka (UTC+6). "
         "Publication, local observation and decision are separate. Only retained, parsed initial signals in this phase appear. "

@@ -1,5 +1,37 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Guarded opposite-signal replacement implemented — 25 September 2026
+
+Phase **2.1** now implements `LOSING_OPPOSITE_V1`: with one verified demo pair,
+a fresh qualifying opposite MARKET signal can close its losing remaining
+allocation(s), confirm all closures from broker history, then recheck and attempt
+the normal TP1/TP2 pair. Same-direction, profitable/flat-floating and LIMIT
+signals do not trigger reversal. Duplicate, partial, uncertain or interrupted
+closes cannot blindly resend or open overlapping replacement exposure.
+
+Signed `EXECUTE` policy was saved with `adopt-replacement` for the next normal
+start; this command was actually run and need not be repeated. No MT5/Telegram
+connection, controller start/stop, position closure or order was made this task.
+Existing 0.01+0.01 lots, stop cap, risk/loss budget, price/age limits and pending
+policy are preserved. No `.env`/`.env.example` or P1 changes, no ML fitting.
+
+Tests actually run: **27 replacement tests passed; 856 full P2 tests passed**.
+Cases include both sides, remaining TP2 only, risk rejection, lost/partial close,
+account switch, stop, expiry, server exit race and restart/flat recovery. These
+are fake-native software tests; an actual demo replacement remains unverified.
+Refreshed saved acceptance: `INSUFFICIENT_OBSERVATIONS`, two observed dates,
+zero complete closed pairs, no audit issues. Saved +$3.40 phase and -$20.47 legacy
+realized amounts predate this change; they are not replacement results. Inspected
+heartbeat was stale; its saved position count is not a fresh broker inquiry.
+
+Full behavior, file/function map, commands, recovery and phase table:
+[p2_replacement_demo.md](p2_replacement_demo.md).
+**Next: Phase 2.1 actual eligible replacement verification / 2.2 acceptance**;
+inspect closes, new fills or rejection, charges and chronology. Existing acceptance
+sample remains 10 observed market dates / 10 complete closed pairs. No PASS yet.
+Phases 1.1/1.2 implemented; 2.1/2.2 in progress; 3.1/3.2 preparation remains
+NOT_READY for fitting; 4–9 conditional/unstarted. P1's saved next step is preserved.
+
 ## VIP joint chronology report completed — 25 September 2026
 
 Reran all 513 recognized VIP snapshots / 4,008 messages / 19,218,796 ticks in

@@ -1,5 +1,45 @@
 # Project command reference
 
+## Current demo start and replacement policy — 25 September 2026
+
+`LOSING_OPPOSITE_V1` EXECUTE was already saved for next run. Do not repeat adoption.
+Full commands, optional modes, tests and failure meanings:
+[p2_replacement_demo.md](p2_replacement_demo.md).
+
+In VS Code select `venv\Scripts\python.exe`. If an old controller is running,
+Ctrl+C and wait for its prompt before starting ONE controller:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+It runs continuously until stopped or a blocking fault; may send approved DEMO
+close/open orders. No separate pending/replacement controller is needed.
+In a second terminal after activation:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_account_report
+Start-Process '.\data\p2\reports\account\index.html'
+python -m trading_app.services.p2_demo_acceptance
+Start-Process '.\data\p2\reports\acceptance\index.html'
+# Optional report refresh loop; Ctrl+C stops the watcher only.
+python -m trading_app.services.p2_demo_acceptance --watch
+# Stop the trading controller, or Ctrl+C in its terminal:
+python -m trading_app.services.p2_demo_run stop
+```
+
+Check an advancing fresh heartbeat and `replacement_mode: EXECUTE`; a stale saved
+status is not proof it is running. Stopping leaves server SL/TP and pending orders.
+Use `resume` only for a saved fault and verified flat read-only recovery, as the
+guide explains. No `.env` edits. Existing native settings/caps remain.
+
+Already run: adoption (no connection/order), report refresh, CLI help,
+`python -m unittest discover -s tests -p 'test_p2_replacement.py' -q` (27 passed),
+`python -m unittest discover -s tests -p 'test_p2*.py' -q` (856 passed).
+No new native trade or historical profitability calculation was run.
+
 ## VIP joint timeline report — 25 September 2026
 
 Already calculated: `python -m trading_app.services.p2_vip_timeline` (513 signals,

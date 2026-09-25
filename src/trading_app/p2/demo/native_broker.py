@@ -51,6 +51,7 @@ class NativeBroker(NativeChecks):
         self.secret, self.clock, self.permit = identity_secret, clock, permit
         self.pairs = {}
         self.pending_enabled = pending_enabled
+        self.replacement_enabled = False
         account = source.check_identity()
         token = hmac.new(identity_secret, str([account.login, account.server]).encode(), hashlib.sha256).hexdigest()
         self.binding = token
@@ -82,6 +83,8 @@ class NativeBroker(NativeChecks):
             self.stop_cap_guard()
         if hasattr(self,'pending_guard'):
             self.pending_guard()
+        if hasattr(self,'replacement_guard'):
+            self.replacement_guard()
         p = self.permit
         if (p is None or p.owner_approved is not True or p.fresh_shadow_verified is not True or
                 p.account_key != self.account_key() or p.settings_digest != self.settings.digest or
@@ -101,7 +104,9 @@ class NativeBroker(NativeChecks):
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
         known = {a.get('position_id'): a for a in state['attempts'].values() if a.get('position_id')}
         facts['positions'] = [{'signal_key': known[p.identifier]['request']['signal_key']
-                               if p.identifier in known else 'EXISTING_EXPOSURE'} for p in positions]
+                               if p.identifier in known else 'EXISTING_EXPOSURE',
+                               'client_key':known[p.identifier]['request']['client_key'] if p.identifier in known else None,
+                               'volume':str(p.volume),'floating_net_usd':str(signed(p.profit)+signed(p.swap))} for p in positions]
         orders=self.source.module.orders_get()
         if orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
@@ -451,5 +456,77 @@ class NativeBroker(NativeChecks):
                 attempt['evidence'] = evidence
                 attempt['position_id'] = evidence.get('position_id')
                 attempt['status'] = evidence['status']
+                if attempt.get('replacement_close') and evidence['status']=='CLOSED':
+                    attempt['replacement_close']['status']='CLOSED'
             atomic_json(self.path, state)
             return state
+
+    def replacement_attempted(self,incoming_key):
+        return any(a.get('replacement_close',{}).get('incoming_key')==incoming_key for a in self.read()['attempts'].values())
+
+    def close_for_replacement(self,request,incoming_key):
+        """Close only a ledger-owned position ticket; uncertain sends never retry."""
+        from trading_app.p2.demo.replacement import preview, POLICY
+        with WriterLock(self.path.with_suffix('.lock')):
+            self.authorized()
+            if not self.replacement_enabled:raise ValueError('P2_DEMO_REPLACEMENT_NOT_APPROVED')
+            state=self.read();attempt=state['attempts'].get(request['client_key'])
+            engine=json.loads(self.engine_path.read_text());tx=engine.get('replacements',{}).get(incoming_key,{})
+            old=engine['signals'].get(request['signal_key'],{})
+            if (not attempt or attempt['request']!=request or engine['account_key']!=self.account_key() or
+                engine['settings_digest']!=self.settings.digest or engine['halted'] or
+                tx.get('policy')!=POLICY or tx.get('state')!='CLOSING' or tx.get('old_signal')!=request['signal_key'] or
+                tx.get('incoming',{}).get('key')!=incoming_key or old.get('state')!='CLOSING_FOR_REPLACEMENT' or
+                not any(l['request']==request for l in old.get('legs',[]))):
+                raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
+            evidence=self.evidence(request)
+            if evidence.get('status')=='CLOSED' and terminal_confirmed(request,evidence):return evidence
+            if attempt.get('replacement_close'):
+                raise ValueError('P2_DEMO_REPLACEMENT_CLOSE_ALREADY_ATTEMPTED')
+            if not confirmed(request,evidence):raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
+            if self.clock()>=timestamp(tx['incoming']['valid_until']):raise ValueError('P2_DEMO_STALE_SIGNAL')
+            snapshot=self.snapshot()
+            already_closing=any(a.get('replacement_close',{}).get('incoming_key')==incoming_key for a in state['attempts'].values())
+            preview_requests,projected,_=preview(tx['incoming'],old,snapshot,self.settings,self.clock(),require_losing=not already_closing)
+            if self.check_pair(preview_requests,projected,self.settings)['blockers']:
+                raise ValueError('P2_DEMO_REPLACEMENT_CHECK_REJECTED')
+            m=self.source.module;positions=m.positions_get()
+            if positions is None:raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
+            owned=[p for p in positions if p.identifier==evidence['position_id']]
+            if len(owned)!=1:raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
+            p=owned[0]
+            owned_ids={a.get('position_id') for a in state['attempts'].values()
+                       if a['request']['signal_key']==request['signal_key']}
+            if any(p.identifier not in owned_ids for p in positions):
+                raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
+            if (p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(request['volume']) or
+                p.type!=(m.ORDER_TYPE_BUY if request['side']=='BUY' else m.ORDER_TYPE_SELL) or
+                number(p.sl)!=number(request['sl']) or number(p.tp)!=number(request['tp'])):
+                raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
+            raw=m.symbol_info(request['symbol']);freeze=number(getattr(raw,'trade_freeze_level',0))*number(snapshot['point'])
+            quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
+            if freeze and any(abs(quote-number(v))<=freeze for v in (p.sl,p.tp)):
+                raise ValueError('P2_DEMO_REPLACEMENT_POSITION_FROZEN')
+            if not getattr(raw,'filling_mode',0)&1:raise ValueError('P2_DEMO_FOK_NOT_SUPPORTED')
+            native={'action':m.TRADE_ACTION_DEAL,'symbol':request['symbol'],'position':int(p.ticket),
+                'volume':float(p.volume),'type':m.ORDER_TYPE_SELL if request['side']=='BUY' else m.ORDER_TYPE_BUY,
+                'price':float(quote),'deviation':int(number(self.settings.slippage_buffer)/number(snapshot['point'],positive=True)),
+                'type_filling':m.ORDER_FILLING_FOK,'type_time':m.ORDER_TIME_GTC,
+                'magic':26091801,'comment':'p2close:'+incoming_key[:20]}
+            if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_DEMO_REPLACEMENT_CLOSE_REJECTED')
+            self.authorized()
+            if (self.clock()>=timestamp(tx['incoming']['valid_until']) or
+                not 0<=(self.clock()-timestamp(snapshot['quote_at'])).total_seconds()<=float(self.settings.max_quote_age_seconds)):
+                raise ValueError('P2_DEMO_STALE_SIGNAL')
+            attempt['replacement_close']={'incoming_key':incoming_key,'attempted_at':self.clock().isoformat(),
+                'position_ticket':int(p.ticket),'status':'UNCERTAIN'}
+            atomic_json(self.path,state)
+            result=m.order_send(native)
+            attempt['replacement_close']['retcode']=getattr(result,'retcode',None);atomic_json(self.path,state)
+            evidence=self.evidence(request)
+            for delay in (.1,.2,.4):
+                if evidence.get('status')=='CLOSED' and terminal_confirmed(request,evidence):break
+                time.sleep(delay);evidence=self.evidence(request)
+            attempt.update(evidence=evidence,status=evidence['status'])
+            attempt['replacement_close']['status']=evidence['status'];atomic_json(self.path,state)
+            return evidence

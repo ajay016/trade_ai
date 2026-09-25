@@ -73,6 +73,9 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
             record['state'] = 'SETTLED'
         if covered != set(native['attempts']):
             raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+        for transaction in state.get('replacements',{}).values():
+            if transaction['state'] in {'CLOSING','REQUIRES_REVIEW','ENTRY_ATTEMPTED'}:
+                transaction.update(state='RECOVERED_NO_REENTRY',recovered_at=clock().isoformat())
     report = {'status': 'P2_DEMO_RESTART_CHECK_PASSED', 'checked_at': clock().isoformat(),
               'orders_enabled': False, 'orders_sent_this_command': 0,
               'recovered_partial_pairs': recovered_partial_pairs,

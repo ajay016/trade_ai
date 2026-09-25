@@ -5,6 +5,12 @@ import re
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
 
 EXPLANATIONS = {
+    'P2_DEMO_REPLACEMENT_SAME_DIRECTION': 'The existing pair has the same direction; no replacement was made.',
+    'P2_DEMO_REPLACEMENT_NOT_LOSING': 'The remaining open allocations were not losing; the existing pair was retained.',
+    'P2_DEMO_REPLACEMENT_MARKET_ONLY': 'An incoming LIMIT instruction cannot reverse an active pair.',
+    'P2_DEMO_REPLACEMENT_CHECK_REJECTED': 'The replacement failed its risk/margin/broker preview. Check the ledger for whether any earlier close already occurred.',
+    'P2_DEMO_REPLACEMENT_SHADOW_QUALIFIED': 'A losing-only replacement qualified in shadow mode; no position was closed or replaced.',
+    'P2_DEMO_REPLACEMENT_CLOSE_UNCONFIRMED': 'Closing an old allocation could not be confirmed. No replacement entry was sent; inspect broker evidence.',
     'P2_DEMO_ENTRY_DISTANCE': 'The checked entry price exceeded the approved distance from the signal entry.',
     'P2_DEMO_STALE_QUOTE': 'The broker quote was too old at the decision; the controller did not submit this signal.',
     'REHEARSAL_PASSED_REQUEST_CHECKS': 'The saved rehearsal passed checks; this record is not an order confirmation.',
@@ -67,4 +73,8 @@ def signal_detail(row, parsed, engine, native, now):
             'receipt_delay_seconds':delay, 'receipt_clock_warning':bool(delay is not None and delay<0),
             'side':parsed.side, 'outcome':outcome, 'decided_at':decision.get('decided_at'),
             'explanation':EXPLANATIONS.get(outcome,'Saved decision code; no more specific explanation is available in this report.'),
-            'legs':sorted(legs,key=lambda x:x['allocation'] or 0), 'verified_closed_net_usd':net}
+            'legs':sorted(legs,key=lambda x:x['allocation'] or 0), 'verified_closed_net_usd':net,
+            'replacement':{k:v for k,v in engine.get('replacements',{}).get(signal_key,{}).items()
+                           if k in ('policy','state','started_at','flat_at','completed_at','qualified','loss_used_after_close_usd')},
+            'replacement_diagnostics':{k:v for k,v in decision.get('diagnostics',{}).items()
+                if k in ('policy','floating_open_usd','open_allocations','checked_at','close_buffer_usd','projected_loss_used_usd')}}

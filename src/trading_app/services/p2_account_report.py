@@ -45,6 +45,7 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
         ('Stop policy (last run)', 'Cap an over-limit SL below $500 equity; keep provider SL at $500 or more'
          if controller.get('stop_policy') == 'CAP_BELOW_500_V1' else 'Keep the original provider SL on both allocations'),
         ('Configured stop policy for next run', proposal.get('configured_stop_policy', 'KEEP_ORIGINAL_SL')),
+        ('Replacement policy on next run',proposal.get('configured_replacement_mode','DISABLED')),
         ('Estimated combined stop-risk limit', draft.get('max_combined_risk_usd'), 'USD'),
         ('Persistent loss budget', draft.get('loss_limit_usd'), 'USD; persists across restarts, no automatic reset'),
         ('Maximum quoted spread', draft.get('max_spread'), 'gold price units'),
@@ -96,6 +97,8 @@ Refresh your browser to read the latest saved page. While running, the controlle
 <tr><th>Last controller heartbeat (UTC)</th><td>''' + text(controller.get('heartbeat_at')) + '''</td></tr>
 <tr><th>Submission attempts (cumulative)</th><td>''' + text(controller.get('submission_attempts_total')) + '''</td></tr>
 <tr><th>Pending entry policy</th><td>''' + text(controller.get('pending_policy', 'DISABLED')) + '''</td></tr>
+<tr><th>Current run replacement mode</th><td>''' + text(controller.get('replacement_mode', 'DISABLED')) + '''</td></tr>
+<tr><th>Replacement transactions</th><td>''' + text(controller.get('replacement_states', {})) + '''</td></tr>
 <tr><th>Pending orders waiting at broker</th><td>''' + text(controller.get('pending_order_count')) + '''</td></tr>
 <tr><th>Controller issue</th><td>''' + text(controller.get('last_error') or 'None reported') + '''</td></tr>
 </table><p>The first qualifying fresh signal completes a no-order rehearsal. Later eligible signals may place demo orders while the approved controller runs. This saved page does not prove the process is currently running.</p></section>
@@ -150,6 +153,9 @@ def build(root):
         from trading_app.services.p2_demo_run import paths, draft, stop_cap_approved
         if approved and stop_cap_approved(paths(root),draft(root),local_path(root,'.secrets/p2/owner_demo.key').read_bytes()):
             proposal['configured_stop_policy']='CAP_BELOW_500_V1 (below $500 equity)'
+        if approved:
+            from trading_app.services.p2_demo_run import replacement_mode
+            proposal['configured_replacement_mode']=replacement_mode(paths(root),draft(root),local_path(root,'.secrets/p2/owner_demo.key').read_bytes())
         controller = read_status(local_path(root, 'data/p2/reports/demo_controller.json'))
         if controller.get('state') not in ('CONNECTED_IDLE', 'RECORDING'):
             controller['orders_enabled'] = False

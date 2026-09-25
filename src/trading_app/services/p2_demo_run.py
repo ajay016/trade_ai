@@ -32,6 +32,7 @@ def paths(root):
         'key': '.secrets/p2/owner_demo.key', 'approval': 'data/p2/demo/owner_demo/approval.json',
         'pending_approval': 'data/p2/demo/owner_demo/pending_approval.json',
         'stop_cap_approval': 'data/p2/demo/owner_demo/stop_cap_approval.json',
+        'replacement_approval': 'data/p2/demo/owner_demo/replacement_approval.json',
         'proof': 'data/p2/demo/owner_demo/shadow_proof.json', 'ledger': 'data/p2/demo/owner_demo/native.json',
         'engine': 'data/p2/demo/owner_demo/engine.json', 'report': 'data/p2/reports/demo_controller.json',
         'stop_request': 'data/p2/demo/owner_demo/stop_request.json',
@@ -85,6 +86,33 @@ def draft(root):
     if value['settings_digest'] != settings.digest:
         raise ValueError('P2_DEMO_SETTINGS_CHANGED')
     return settings
+
+
+def replacement_mode(p,settings,secret):
+    from trading_app.p2.demo.replacement import POLICY
+    if not p['replacement_approval'].exists():return 'DISABLED'
+    value=unseal(p['replacement_approval'],secret);approval=unseal(p['approval'],secret)
+    if (value.get('policy')!=POLICY or value.get('settings_digest')!=settings.digest or
+        value.get('account_key')!=approval.get('account_key') or not value.get('account_key') or
+        value.get('scope')!='owner_demo' or value.get('mode') not in ('SHADOW','EXECUTE','DISABLED')):
+        raise ValueError('P2_DEMO_REPLACEMENT_APPROVAL_INVALID')
+    return value['mode']
+
+
+def adopt_replacement(root,mode='EXECUTE'):
+    """Persist the selected demo-only policy; never connects, closes or starts."""
+    from trading_app.p2.demo.replacement import POLICY
+    if mode not in ('SHADOW','EXECUTE','DISABLED'):raise ValueError('P2_DEMO_REPLACEMENT_MODE_INVALID')
+    p=paths(root);settings=draft(root)
+    with WriterLock(local_path(root,'.secrets/p2/demo.lock')):
+        secret=p['key'].read_bytes();approval=unseal(p['approval'],secret)
+        if approval['settings_digest']!=settings.digest or not approval.get('account_key'):
+            raise ValueError('P2_DEMO_REPLACEMENT_APPROVAL_INVALID')
+        atomic_json(p['replacement_approval'],seal(dict(policy=POLICY,scope='owner_demo',
+            settings_digest=settings.digest,account_key=approval['account_key'],mode=mode,
+            approved_at=utcnow().isoformat()),secret))
+    return dict(status='P2_DEMO_REPLACEMENT_POLICY_SAVED',policy=POLICY,mode=mode,orders_enabled=False,
+                interpretation='NEXT_RUN_ONLY_NO_CONNECTION_OR_ORDER_SENT')
 
 
 def approve(root, digest):
@@ -161,6 +189,13 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret,
                               pending_enabled=pending_approved(p,proposed,secret))
         broker.stop_cap_enabled=stop_cap_approved(p,proposed,secret)
+        mode=replacement_mode(p,proposed,secret)
+        broker.replacement_enabled=mode=='EXECUTE';broker.replacement_shadow=mode=='SHADOW'
+        if mode!='DISABLED':
+            def replacement_guard():
+                if replacement_mode(p,proposed,secret)!=mode:
+                    raise ValueError('P2_DEMO_REPLACEMENT_APPROVAL_INVALID')
+            broker.replacement_guard=replacement_guard
         if broker.stop_cap_enabled:
             def stop_cap_guard():
                 if not stop_cap_approved(p,proposed,secret):
@@ -308,15 +343,20 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False, pending_polic
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery', 'adopt-stop-cap'))
+    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery', 'adopt-stop-cap','adopt-replacement'))
     parser.add_argument('--settings-digest')
     parser.add_argument('--seconds', type=int, help='Optional bounded check (1–3600 seconds); omit to run until stopped')
     parser.add_argument('--terminal-path')
     parser.add_argument('--publication-age-seconds',type=int)
     parser.add_argument('--pending-policy',choices=['PENDING_V1'],help='Adopt near-entry LIMIT orders with one-hour server expiry; saved for future runs')
+    parser.add_argument('--replacement-mode',choices=['SHADOW','EXECUTE','DISABLED'],help='Saved by adopt-replacement only; defaults to EXECUTE and applies on the next controller start')
     args = parser.parse_args(argv); root = Path.cwd().resolve()
+    if args.replacement_mode is not None and args.command!='adopt-replacement':
+        parser.error('--replacement-mode belongs to adopt-replacement, not run')
     try:
-        if args.command == 'adopt-stop-cap':
+        if args.command == 'adopt-replacement':
+            result=adopt_replacement(root,args.replacement_mode or 'EXECUTE')
+        elif args.command == 'adopt-stop-cap':
             result = adopt_stop_cap(root)
         elif args.command == 'revise-delivery':
             result = revise_delivery(root,args.settings_digest,args.publication_age_seconds)
@@ -336,7 +376,7 @@ def main(argv=None):
             if paths(root)['stop_request'].exists():
                 result.update(stop_requested=True, orders_enabled=False)
         print(json.dumps(result, indent=2))
-        if args.command in ('approve', 'run', 'stop', 'resume','revise-delivery'):
+        if args.command in ('approve', 'run', 'stop', 'resume','revise-delivery','adopt-replacement'):
             from trading_app.services.p2_account_report import build
             build(root)
         return 2 if result.get('state') == 'FAILED' else 0

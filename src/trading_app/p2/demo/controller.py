@@ -71,7 +71,9 @@ class DemoController(ShadowRecorder):
         self.stop_path = stop_path
         self.engine = Engine(self.broker.engine_path, self.settings, self.clock,
                              pending_enabled=getattr(self.broker,'pending_enabled',False),
-                             stop_cap_enabled=getattr(self.broker,'stop_cap_enabled',False))
+                             stop_cap_enabled=getattr(self.broker,'stop_cap_enabled',False),
+                             replacement_enabled=getattr(self.broker,'replacement_enabled',False),
+                             replacement_shadow=getattr(self.broker,'replacement_shadow',False))
         self.execution_reasons = Counter()
         self.execution_error = None
         self.broker_error = None
@@ -178,6 +180,9 @@ class DemoController(ShadowRecorder):
             'pending_order_count': len(self.result.get('pending_orders', [])),
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
             'stop_policy': 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL',
+            'replacement_policy': 'LOSING_OPPOSITE_V1' if self.engine.replacement_enabled or self.engine.replacement_shadow else 'DISABLED',
+            'replacement_mode': 'EXECUTE' if self.engine.replacement_enabled else 'SHADOW' if self.engine.replacement_shadow else 'DISABLED',
+            'replacement_states':dict(Counter(t['state'] for t in self.engine.read().get('replacements',{}).values())),
             'session_expires_at': self.expires_at,
             'run_mode': 'CONTINUOUS' if self.expires_at is None else 'BOUNDED',
             'stop_requested': self.stopping(),
