@@ -355,6 +355,8 @@ class NativeBroker(NativeChecks):
                 'net_realized_usd': net, 'broker_amounts_signed': costs,
                 'deal_tickets': sorted(d.ticket for d in deals),
                 'history_lookup': lookup, 'history_error_code': lookup_error}
+        from trading_app.p2.demo.exit_comparison import deal_chronology
+        base.update(deal_chronology(entry, closing))
         if not present and exit_volume == number(request['volume']):
             return base | {'status': 'CLOSED', 'history_verified': True}
         if len(present) != 1 or exit_volume != 0:

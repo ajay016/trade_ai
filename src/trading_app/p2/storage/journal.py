@@ -304,6 +304,14 @@ class Journal:
         if 'demo_decision' not in row:
             self._append({'version': 1, 'rows': [{**row, 'demo_decision': result}]})
 
+    def save_exit_comparison(self, revision, result):
+        """Keep prospective research evidence under source deletion/expiry."""
+        row = self.rows.get(revision)
+        if row is None or result.get('orders_sent') != 0 or result.get('execution_eligible') is not False:
+            raise ValueError('P2_EXIT_COMPARISON_SOURCE_INVALID')
+        if row.get('demo_exit_comparison') != result:
+            self._append({'version': 1, 'rows': [{**row, 'demo_exit_comparison': result}]})
+
     def source_fingerprint(self):
         return hashlib.sha256(encode({"rows": self.rows, "suppressed": sorted(self.suppressed),
                                       "bindings": self.bindings, "blocked": sorted(self.blocked)})).hexdigest()

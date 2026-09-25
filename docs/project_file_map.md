@@ -1,5 +1,26 @@
 # Project file map
 
+## Prospective TP1 exit comparison files - 26 September 2026
+
+- `src/trading_app/p2/demo/exit_comparison.py`: read-only bounded ticks, optional
+  native deal timestamps, matched-fill TP1 simulation, gaps/restarts/first-event chronology.
+- `p2/demo/native_broker.py`: optional verified fill/close metadata, order requests unchanged.
+- `p2/demo/controller.py`: periodic observer outside incoming-order path; status/errors.
+- `p2/storage/journal.py`: source-attached comparison persists under deletion/expiry.
+- `p2/storage/live_report_cache.py`: managed comparison report invalidation.
+- `services/p2_demo_run.py`: automatic attachment and report refresh; same start command.
+- `services/p2_exit_comparison.py`: read-only report/CLI, actual versus shadow gross,
+  paired totals, UTC receipt/fill/exit times, incomplete/skipped rows.
+- `services/p2_account_report.py`: new navigation link.
+- `tests/test_p2_exit_comparison.py`:24 synthetic cases, including optional failure
+  isolation/no additional orders. Full P2 suite880 passed.
+- [p2_live_exit_comparison.md](p2_live_exit_comparison.md): operator guide, tests,
+  evidence limitations, full phases/subphases. Abbreviated paths are under src/trading_app.
+
+Private output: `data/p2/reports/exit_comparison/`; derived source state remains in
+ignored journal.jsonl. Phase2.1/2.2 observation slice; no actual new trade outcome,
+no ML, .env edits or P1 changes. Next: actual Monday comparisons/acceptance evidence.
+
 ## TP1-only evidence rechecked - 26 September 2026
 
 Owner requested a TP1-only comparison. Existing `both_tp1` study already closes

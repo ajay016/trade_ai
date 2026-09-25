@@ -1,5 +1,39 @@
 # P2 demo trading: start, check, report and stop
 
+## One demo start plus automatic TP1 comparison - 26 September 2026
+
+See [p2_live_exit_comparison.md](p2_live_exit_comparison.md) for complete procedure,
+limits, tests and phase status. No new .env keys, approval or second controller.
+If old code is running, Ctrl+C and wait for its prompt before the next normal start.
+Connect approved Exness demo/Algo Trading in MT5. VS Code interpreter: existing
+`venv\Scripts\python.exe`.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+From Monday28 September new VIP confirmed pairs are tracked: actual split TP1/TP2
+versus TP1-only simulation, no extra orders. Keep PC awake/MT5/internet available.
+In a second activated terminal (read-only status/report):
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+Start-Process '.\data\p2\reports\exit_comparison\index.html'
+# Optional manual refresh; normally auto-refreshed by the controller every~15s:
+python -m trading_app.services.p2_exit_comparison
+# Stop, or Ctrl+C in the trading terminal:
+python -m trading_app.services.p2_demo_run stop
+```
+
+Check fresh advancing heartbeat and exit_comparison_state MONITORING (SCHEDULED
+before Monday). The page alone does not collect. Stop leaves native orders and
+server protection in place. Restarts mark unfinished simulations UNKNOWN rather
+than invent downtime prices. Detailed existing account/acceptance/recovery commands
+are in the guide. Codex has NOT started/stopped demo or placed an order this turn.
+Already run: report refresh ->SCHEDULED/0signals;24 targeted comparison tests and
+880 full P2 tests passed. No need to repeat those tests or any policy adoption.
+
 ## Current demo start and replacement policy — 25 September 2026
 
 `LOSING_OPPOSITE_V1` EXECUTE was already saved for next run. Do not repeat adoption.

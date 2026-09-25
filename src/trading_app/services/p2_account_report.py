@@ -111,6 +111,7 @@ Refresh your browser to read the latest saved page. While running, the controlle
 <tr><th>Last reported error</th><td>''' + text(shadow.get('last_error') or 'None reported') + '''</td></tr></table>
 <p>Zero signals checked means this run has no signal decision evidence. Passing request checks does not mean a trade filled or won.</p>
 ''' + ('<table>' + reason_rows + '</table>' if reason_rows else '') + '''</section>
+<section><h2>Prospective exit comparison</h2><p><a href="../exit_comparison/index.html">VIP TP1/TP2 actual results versus TP1-only simulation</a>. Updated automatically while the new controller runs; no extra trades.</p></section>
 <section><h2>Actual trading results</h2><table>
 <tr><th>Last account inspection</th><td>''' + text(account.get('status')) + ' · ' + text(account.get('checked_at')) + '''</td></tr>
 <tr><th>Inspection issue</th><td>''' + text(account.get('error') or 'None reported') + '''</td></tr>

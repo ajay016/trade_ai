@@ -64,8 +64,10 @@ def bind_consent(path, settings, secret, broker):
 
 
 class DemoController(ShadowRecorder):
-    def __init__(self, *args, approval_path, proof_path, secret, expires_at, stop_path=None, **kwargs):
+    def __init__(self, *args, approval_path, proof_path, secret, expires_at, stop_path=None, exit_observer=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.exit_observer = exit_observer
+        self.exit_checked_at = None
         self.approval_path, self.proof_path, self.secret = approval_path, proof_path, secret
         self.expires_at = expires_at
         self.stop_path = stop_path
@@ -130,6 +132,28 @@ class DemoController(ShadowRecorder):
         self.last_reconciled = self.clock().isoformat()
         return native
 
+    def observe_exits(self, native):
+        # Run outside the incoming-signal execution path. Only the periodic
+        # status loop reads research ticks, never pre-order qualification.
+        if self.exit_observer:
+            if self.broker_error or self.execution_error:
+                self.exit_observer.mark_error()
+                return
+            if self.exit_checked_at and (self.clock()-self.exit_checked_at).total_seconds() < 5:
+                return
+            self.exit_checked_at = self.clock()
+            try:
+                self.exit_observer.step(native, self.result, self.clock())
+            except Exception as error:
+                # An optional research failure cannot authorize or reject orders.
+                # Shared journal failure remains fatal to the execution recorder.
+                if self.journal.failed:
+                    raise
+                from trading_app.p2.storage.diagnostics import record_error, log_directory
+                if self.exit_observer.last_error is None:
+                    record_error(log_directory(self.report_path), 'exit_comparison', error)
+                self.exit_observer.mark_error()
+
     def status(self, state, **extra):
         Recorder.status(self, state, **extra)
         verified = False
@@ -150,6 +174,7 @@ class DemoController(ShadowRecorder):
         if self.execution_error:
             state = 'FAILED'
         native = self.broker.read()
+        self.observe_exits(native)
         costs = {}
         for field in ('profit', 'commission', 'swap', 'fee'):
             amounts = [a.get('evidence', {}).get('broker_amounts_signed', {}).get(field)
@@ -183,6 +208,8 @@ class DemoController(ShadowRecorder):
             'replacement_policy': 'LOSING_OPPOSITE_V1' if self.engine.replacement_enabled or self.engine.replacement_shadow else 'DISABLED',
             'replacement_mode': 'EXECUTE' if self.engine.replacement_enabled else 'SHADOW' if self.engine.replacement_shadow else 'DISABLED',
             'replacement_states':dict(Counter(t['state'] for t in self.engine.read().get('replacements',{}).values())),
+            'exit_comparison_state': self.exit_observer.status if self.exit_observer else 'NOT_ATTACHED',
+            'exit_comparison_error': self.exit_observer.last_error if self.exit_observer else None,
             'session_expires_at': self.expires_at,
             'run_mode': 'CONTINUOUS' if self.expires_at is None else 'BOUNDED',
             'stop_requested': self.stopping(),

@@ -1,5 +1,36 @@
 # Current project handoff
 
+## Monday prospective exit comparison - 26 September 2026
+
+Actual VIP demo remains TP1/TP2 (0.01 + 0.01 lots), with existing signed risk,
+pending, cap and losing-opposite replacement policies. Normal demo start now
+attaches a read-only TP1-only observer for Monday28 September, 00:00 Bangladesh
+(27 September18:00UTC) onward. No extra trades: compare the same two confirmed
+native fills, all volume at TP1 in simulation. It does not independently admit
+extra signals after an earlier hypothetical exit. Actual profit/charges/net are
+separate from shadow gross; unknown shadow charges never become zero net costs.
+
+Persist native fill/close chronology; collect short recent broker tick windows
+outside the incoming-order path. Missing/gapped/ambiguous chronology and open
+simulations across restart become UNKNOWN, never retrospective wins. Derived
+records stay attached to source for deletion/retention. Comparison read failures
+are visible/logged without themselves halting demo orders; shared journal faults
+remain recorder failures. Page refresh is automatic every~15s with the controller.
+
+Actually run:24 new targeted tests passed;880 full P2 tests passed. Refreshed and
+inspected comparison: SCHEDULED,0 observed signals,0 matched pairs,0 orders.
+Read saved demo status: STALE_PROCESS. No fresh MT5 inquiry, native order,
+Telegram connection, demo start/stop, ML fit, .env edit or P1 change this turn.
+
+Guide, commands, function map, limits and all phase/subphase states:
+[p2_live_exit_comparison.md](p2_live_exit_comparison.md). New page:
+`data/p2/reports/exit_comparison/index.html` (linked from account report).
+Current Phase2.1 monitoring /2.2 reporting slice implemented; native prospective
+comparison and existing acceptance evidence remain. Next: Monday normal demo
+session, inspect first matched comparisons/replacement; no forced trade or new
+historical rerun. Phases1.1/1.2 implemented;2in progress;3preparation NOT_READY;
+4-9 conditional/unstarted. P1's saved next step preserved.
+
 ## TP1-only evidence rechecked - 26 September 2026
 
 Owner requested a TP1-only comparison. Existing `both_tp1` study already closes

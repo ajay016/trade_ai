@@ -220,11 +220,13 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
             raise ValueError('P2_PROVIDER_BLOCKED')
         journal.record_policy(telegram_settings.retention_days, telegram_settings.terms_reviewed_on)
         telegram = TelethonSource(telegram_settings, local_path(root, '.secrets/p2/user'))
+        from trading_app.p2.demo.exit_comparison import ExitComparison, read_ticks
+        exit_observer = ExitComparison(journal, proposed, lambda a,b: read_ticks(source,a,b), utcnow())
         controller = DemoController(telegram, journal, local_path(root, 'data/p2/state/status.json'),
             telegram_settings.retention_days, broker=broker, settings=proposed, report_path=p['report'],
             approval_path=p['approval'], proof_path=p['proof'], secret=secret,
             expires_at=(utcnow()+timedelta(seconds=seconds)).isoformat() if seconds else None,
-            stop_path=p['stop_request'])
+            stop_path=p['stop_request'], exit_observer=exit_observer)
         controller.reconcile()
         asyncio.run(supervise(controller, seconds))
     except Exception as error:
@@ -301,6 +303,11 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False, pending_polic
                         build(root)
                     except Exception as error:
                         record_error(root/'data/p2/logs', 'account_report_refresh', error)
+                    try:
+                        from trading_app.services.p2_exit_comparison import build as comparison_report
+                        comparison_report(root)
+                    except Exception as error:
+                        record_error(root/'data/p2/logs', 'exit_comparison_report_refresh', error)
                     next_report = time.monotonic()+15
                 if not recovery and p['stop_request'].exists():
                     stopping_at = stopping_at or time.monotonic()
