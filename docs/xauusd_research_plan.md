@@ -1,5 +1,25 @@
 # XAUUSD research plan
 
+## TP1-only evidence rechecked - 26 September 2026
+
+Owner requested a TP1-only comparison. Existing `both_tp1` study already closes
+all 0.02 lots at TP1; no TP2 runner. Rechecked four detailed 10s ledgers against
+summary counts/P&L and verified both TP1-only allocations share target/exit.
+Cancelled/unfilled pending reservations are excluded from executed counts.
+32 targeted tests passed (17 TP-exit + 15 timeline); no full replay or live changes.
+With capped SL and losing-only opposite replacement at10s: split296 entered,
+244W/52L,+$390.063; TP1-only325 entered,281W/44L,+$280.914. TP1-only wins more
+frequently but nets less in all six matched stop/delay comparisons (10/60/120s,
+original/capped). Funding/lifetime-risk gates excluded; zero commission/swap
+assumptions. Not a current account-profit forecast or a new native outcome.
+
+Focused report, limits, code-purpose references and exact commands:
+[p2_tp1_only_comparison.md](p2_tp1_only_comparison.md). Open the existing full report
+with `Start-Process '.\data\p2\reports\vip_timeline\index.html'`; choose
+`cap/fixed/both_tp1/opposite_if_losing`. No need to rerun or restart demo.
+No runtime/.env/approval changes; P1 preserved. Phase2.1/2.2 comparison evidence;
+next remains actual demo verification, no acceptance PASS or ML readiness change.
+
 ## Guarded opposite-signal replacement implemented — 25 September 2026
 
 Phase **2.1** now implements `LOSING_OPPOSITE_V1`: with one verified demo pair,
