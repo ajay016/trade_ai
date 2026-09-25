@@ -1,5 +1,31 @@
 # Current project handoff
 
+## VIP joint chronology report completed — 25 September 2026
+
+Reran all 513 recognized VIP snapshots / 4,008 messages / 19,218,796 ticks in
+144 combinations of stops, linked management, exits, overlap and arrival delay.
+At10s original-stop split HOLD: 269 pairs,227W/42L,+222.261; losing-only opposite
+replacement:295 pairs,245W/50L,+444.296 (15 switches), drawdown195.478. Capped
+losing-only +390.063 reproduces. TP1-only +333.796 and reactive1s +345.402 with
+original-stop losing-only replacement. These exclude funding/lifetime-loss gates;
+not actual account profit or a deposit recommendation. Best rule changes by delay.
+
+18 independent TP2 winners finish after a later opposite signal;9 take >24hours.
+154 explicitly linked update messages;242 missing reply,11 unparsed parent.
+Supported management changes12 paths:283 bothTP,49 SLfirst,32 TP1thenSL,1unknown.
+Eight10s linked split comparisons INCOMPLETE_DO_NOT_RANK because a missing
+management quote cannot be cured by a later replacement. No guessed global updates.
+
+Full report: `data/p2/reports/vip_timeline/index.html` (513 inspectable timelines,
+48 detailed10s ledgers, UTC/local times, sampled quote and realized-P&L graphs).
+Guide/actual results/commands/phase table: [p2_vip_timeline_analysis.md](p2_vip_timeline_analysis.md).
+102 targeted tests passed;144 count/P&L/monthly identities inspected; report JS
+syntax and DOM-stub interactions passed, rendered browser inspection unavailable.
+No broker/session calls, orders, ML, controller stop/restart or .env changes.
+Phase2.1/2.2 evidence/reporting complete for this slice, no acceptance PASS or new
+phase. Next remains guarded losing-only replacement/prospective comparison in2.1;
+Phase3 NOT_READY,4–9 conditional/unstarted. P1 and its saved next step preserved.
+
 ## Full-cohort TP1/TP2 decision study — 25 September 2026
 
 Completed all 513 recognized VIP snapshots with NO cumulative account/funding/

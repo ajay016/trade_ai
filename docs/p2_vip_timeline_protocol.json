@@ -1,0 +1,17 @@
+{
+  "version": "vip-joint-timeline-v1",
+  "registered_on": "2026-09-25",
+  "scope": "Descriptive joint replay of frozen full VIP cohort, never actual account returns",
+  "entry_delays_seconds": [10, 60, 120],
+  "stops": ["original", "cap"],
+  "management": ["fixed", "linked_updates"],
+  "exits": ["split", "both_tp1", "reactive_tp1_1s"],
+  "overlap": ["all", "hold", "opposite", "opposite_if_losing"],
+  "funding": "No lifetime loss cutoff, balance or margin gate; fixed .01+.01 lots. Cap uses fixed below-500 reference, not a changing account.",
+  "management_scope": "Only parsed explicit native replies/chains with unambiguous retained parent; delayed source-time reconstruction, server exits first. TP claims never prove hits. Unsupported/missing-reference updates not guessed. Pending amendments/cancellations not modelled.",
+  "costs": "Saved bid/ask and 0.10 adverse slippage; zero commission/swap base, additional $1 per closed pair stress",
+  "limits": "Already inspected period; no untouched validation. Historical receipt times and missed edits unknown. No forced daily exit. No source-management completeness claim. No broker rejects, partial fills or stop-outs simulated.",
+  "outputs": "All recognized signals, delayed entries, leg exit timestamps, overlaps, per-policy decisions/P&L, sampled path charts, monthly attribution, quality flags, linked management audit",
+  "training_enabled": false,
+  "orders_enabled": false
+}

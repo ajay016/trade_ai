@@ -1,5 +1,20 @@
 # Project file map
 
+## VIP full chronology and combined policies — 25 September 2026
+
+- `src/trading_app/p2/shadow/vip_timeline.py`: explicit reply resolution,
+  delayed historical provider SL/close requests, server-exit chronology, overlaps.
+- `src/trading_app/services/p2_vip_timeline.py`:144 saved-data joint comparisons;
+  unknown-management validity checks; per-signal/policy HTML and JSON.
+- `src/trading_app/p2/storage/live_report_cache.py`: privacy/retention invalidation
+  now includes `vip_timeline`; private publication uses existing recorder lock.
+- `tests/test_p2_vip_timeline.py`:15 new chronology, identity, privacy, HTML tests.
+- `docs/p2_vip_timeline_protocol.json`: pre-run comparison scope.
+- `docs/p2_vip_timeline_analysis.md`: full measured results, commands and phases.
+- Ignored `data/p2/reports/vip_timeline/{index.html,report.json,binding.json}`:
+ 144 summaries,48 detailed10s policy ledgers,513 inspectable signal timelines.
+No live trading-engine, parser, .env, dependency, P1 or model changes.
+
 ## Full-cohort exit decision study — 25 September 2026
 
 - `src/trading_app/p2/shadow/tp_exit.py`: completed-bar context, causal TP1 features,

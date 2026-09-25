@@ -1,5 +1,17 @@
 # Project command reference
 
+## VIP joint timeline report — 25 September 2026
+
+Already calculated: `python -m trading_app.services.p2_vip_timeline` (513 signals,
+144 comparisons, zero orders/training). Open now, no rerun needed:
+`Start-Process '.\data\p2\reports\vip_timeline\index.html'`.
+Detailed private report publishes under recorder lock; if a controller owns it,
+view the existing report rather than start another controller or delete locks.
+No .env/install/demo restart. Tests actually passed: `python -m unittest discover
+-s tests -p 'test_p2_vip_*.py' -q` (70), `test_p2_tp_exit.py` (17),
+`test_p2_day_audit.py` (15):102 total. See [p2_vip_timeline_analysis.md](p2_vip_timeline_analysis.md)
+for exact copyable commands, report controls, results, caveats and phase status.
+
 ## TP1/TP2 full-cohort report — 25 September 2026
 
 Already run: `python -m trading_app.services.p2_tp_exit` (30 comparisons, no orders).
