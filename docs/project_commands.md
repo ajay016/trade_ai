@@ -1,5 +1,24 @@
 # Project command reference
 
+## Daily exit review uses the existing commands - 26 September 2026
+
+The same page now includes automatic Bangladesh-date outcomes, matched comparison
+and missing-evidence totals. No new watcher or .env configuration.
+See [p2_live_exit_comparison.md](p2_live_exit_comparison.md) for one normal start,
+status, stop and recovery. Already run: report refresh and35 targeted tests.
+
+```powershell
+# Read-only manual refresh; controller already refreshes it automatically:
+python -m trading_app.services.p2_exit_comparison
+Start-Process '.\data\p2\reports\exit_comparison\index.html'
+# Tests already passed; repeat only if wanted:
+python -m unittest discover -s tests -p 'test_p2_exit_*.py' -q
+```
+
+Expected now:SCHEDULED/NO_MATCHED_RESULTS until Monday prospective data arrives.
+STALE_STATUS means an old saved heartbeat, not verified active monitoring.
+No new order/trading result was produced by these commands.
+
 ## One demo start plus automatic TP1 comparison - 26 September 2026
 
 See [p2_live_exit_comparison.md](p2_live_exit_comparison.md) for complete procedure,

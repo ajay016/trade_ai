@@ -1,5 +1,20 @@
 # Project file map
 
+## Automatic prospective daily review - 26 September 2026
+
+- `src/trading_app/p2/demo/exit_review.py`: mutually exclusive signal cohorts,
+  Bangladesh receipt-day accounting, actual net versus matched gross summaries,
+  missing-evidence reasons, saved heartbeat validation and escaped report section.
+- `src/trading_app/services/p2_exit_comparison.py`: incorporates daily review and
+  saved controller health; excludes future receipts. No broker/order calls.
+- `tests/test_p2_exit_review.py`:10 new cases; comparison suite adds one future
+  receipt regression.35 focused tests passed this turn; no full-suite rerun.
+
+Output remains `data/p2/reports/exit_comparison/index.html` and report.json;
+existing privacy invalidation/retention covers the added review. Guide:
+[p2_live_exit_comparison.md](p2_live_exit_comparison.md). Phase2.2 reporting slice;
+next remains actual Monday collection/review, with no new implementation gate.
+
 ## Prospective TP1 exit comparison files - 26 September 2026
 
 - `src/trading_app/p2/demo/exit_comparison.py`: read-only bounded ticks, optional

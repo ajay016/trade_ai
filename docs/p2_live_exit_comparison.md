@@ -1,5 +1,33 @@
 # Monday VIP demo exit comparison - 26 September 2026
 
+## Daily review update - 26 September 2026
+
+The same page now includes an automatic **daily review**, grouped by signal receipt
+date in Bangladesh. Overnight outcomes stay with that receipt day, not the broker
+cash-book close date. It shows all retained completed pairs' actual net results,
+the smaller matched gross comparison, comparison coverage, missing-evidence
+reasons and each signal's mutually exclusive execution category. An unmatched
+actual loss cannot disappear into the matched sample. A gross leader describes
+only the sample; no trade settings or acceptance criteria are changed.
+
+Saved controller heartbeat/state appears on the page. A refreshed HTML page is
+not proof that trading is running. No results display Unavailable and
+NO_MATCHED_RESULTS. Future receipts are excluded pending a valid observation time.
+Days/retained counts do not establish full-day uptime or coverage of unseen posts.
+
+Actually run this update: **35 focused tests passed**:
+`python -m unittest discover -s tests -p 'test_p2_exit_*.py' -q`.
+Report/account page regenerated and inspected:SCHEDULED,0signals,0matches,
+saved controller STALE_STATUS. No new native connection, order, trading start,
+ML fit or .env change. Full suite not rerun;880 below is the prior implementation's
+result. New review code: `src/trading_app/p2/demo/exit_review.py`; renderer/CLI:
+`src/trading_app/services/p2_exit_comparison.py`; tests: `tests/test_p2_exit_review.py`.
+
+This completes the daily-review slice of **Phase2.2**. Next remains Phase2.1/2.2
+actual Monday collection, replacement verification and evidence review. **No
+additional prerequisite feature is needed before that session.** All commands
+below remain unchanged; there is still only one demo controller.
+
 ## Outcome
 
 Actual demo orders remain **0.01 lot TP1 + 0.01 lot TP2**, including the saved

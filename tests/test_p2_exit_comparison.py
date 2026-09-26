@@ -158,6 +158,10 @@ class ComparisonTests(TestCase):
         rows=deepcopy(self.journal.rows);rows[self.rev]['provider_id']='fxtradingvision'
         self.assertEqual(summarize(rows,self.native,self.now,10)['observed_signals'],0)
 
+    def test_future_receipts_do_not_enter_current_review(self):
+        self.setup_monitor()
+        self.assertEqual(summarize(self.journal.rows,self.native,self.now-timedelta(seconds=1),10)['observed_signals'],0)
+
     def test_tick_reader_is_bounded_and_read_only(self):
         self.setup_monitor()
         source=Bag(settings=Bag(broker_symbol='XAUUSDm'),check_identity=lambda:None,

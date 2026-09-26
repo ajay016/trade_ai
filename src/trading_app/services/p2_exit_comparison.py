@@ -9,6 +9,7 @@ from pathlib import Path
 from trading_app.p2.config import local_path, load_retention_days
 from trading_app.p2.demo.exit_comparison import START, PROVIDER, VERSION
 from trading_app.p2.demo.signal_audit import realized
+from trading_app.p2.demo.exit_review import review, controller_health, render_review
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
 from trading_app.p2.storage.journal import WriterLock, atomic_json, replace_with_retry
 from trading_app.services.p2_day_audit import snapshot
@@ -20,7 +21,7 @@ def summarize(rows, native, now, retention_days):
         obs = row['observation']; parsed = row.get('signal_parse', {})
         if (row['provider_id'] != PROVIDER or obs['capture_mode'] != 'LIVE_CAPTURE' or obs['kind'] != 'NEW' or
                 timestamp(obs['observed_at']) < timestamp(START) or
-                (now-timestamp(obs['observed_at'])).total_seconds() > retention_days*86400 or
+                not 0 <= (now-timestamp(obs['observed_at'])).total_seconds() <= retention_days*86400 or
                 parsed.get('status') != 'PARSED' or parsed.get('action') != 'NEW_SIGNAL'):
             continue
         key = fingerprint(row['key'])
@@ -55,10 +56,10 @@ def summarize(rows, native, now, retention_days):
         actual_losing_pairs=sum(Decimal(r['actual']['profit'])<0 for r in matched),
         shadow_profitable_pairs=sum(Decimal(r['shadow_gross_usd'])>0 for r in matched),
         shadow_losing_pairs=sum(Decimal(r['shadow_gross_usd'])<0 for r in matched),
-        orders_sent=0, training_fits=0, shadow_net_usd=None)
+        orders_sent=0, training_fits=0, shadow_net_usd=None,review=review(items))
 
 
-def render(report):
+def _render_details(report):
     def esc(v): return escape(str(v))
     table=[]
     for r in report['rows']:
@@ -82,6 +83,11 @@ def render(report):
 <section><b>Same completed pairs only:</b> """+esc(report['matched_pairs'])+" matched; actual gross $"+esc(report['actual_gross_usd'])+", actual net $"+esc(report['actual_net_usd'])+", simulated TP1-only gross $"+esc(report['shadow_gross_usd'])+", gross difference (TP1-only minus actual) $"+esc(report['gross_difference_usd'])+". Unknown pairs: "+esc(report['unknown_pairs'])+".<p>Matched gross wins/losses: actual "+esc(report['actual_profitable_pairs'])+" / "+esc(report['actual_losing_pairs'])+"; TP1-only simulated "+esc(report['shadow_profitable_pairs'])+" / "+esc(report['shadow_losing_pairs'])+".</p></section><div style='overflow:auto'><table><tr>"+''.join('<th>'+esc(v)+'</th>' for v in ('#','Published UTC','Receipt UTC','Side','Decision','Native states','Actual gross','Commission','Swap','Fee','Actual net','TP1-only simulated gross','Comparison status','Per-leg timing/results'))+'</tr>'+''.join(table)+"</table></div><p>No rows means no retained eligible Monday-onward VIP signals yet. Retention/deletion removes derived rows too. No profitability conclusion without a prospective sample.</p>"
 
 
+def render(report):
+    anchor='<section><b>Actual orders'
+    return _render_details(report).replace(anchor,render_review(report)+anchor,1)
+
+
 def build(root, now=None):
     root=Path(root);now=now or datetime.now(UTC)
     raw=local_path(root,'data/p2/raw/journal.jsonl')
@@ -91,6 +97,8 @@ def build(root, now=None):
         rows,binding=snapshot(raw)
         native=json.loads(ledger.read_text()) if ledger.exists() else {}
         report=summarize(rows,native,now,load_retention_days(root))
+        status=local_path(root,'data/p2/reports/demo_controller.json')
+        report['controller_health']=controller_health(json.loads(status.read_text()) if status.exists() else {},now)
         if snapshot(raw)[1]!=binding: raise ValueError('P2_EXIT_COMPARISON_SOURCE_CHANGING')
         atomic_json(folder/'binding.json',dict(source_fingerprint=binding))
         atomic_json(folder/'report.json',report)

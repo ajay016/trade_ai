@@ -1,5 +1,32 @@
 # P2 continuation handoff
 
+## Automatic daily exit review completed - 26 September 2026
+
+Phase2.2 reporting now adds a daily review to the existing prospective exit page:
+Bangladesh receipt-day totals; actual net wins/losses/flat; matched actual versus
+TP1-only gross; better/worse/tied pairs; signal cohorts, saved decisions and unknown
+reasons. Actual closed pairs missing shadow evidence remain visible in separate
+actual totals, including losses. Missing results display Unavailable, not $0 or a
+winning strategy. A stale/future/invalid heartbeat cannot verify current monitoring.
+This is descriptive evidence, not a new acceptance gate or automatic policy change.
+
+Actually run:35 focused exit/comparison/review tests passed; report and account
+page rebuilt and inspected. Current artifact:SCHEDULED,0signals,0matches,
+NO_MATCHED_RESULTS, saved controller STALE_STATUS. No native connection, trading
+start/stop/order, policy/.env changes, model fit or new trading outcome. Full P2
+suite was not rerun for this reporting-only change (prior turn880 passed).
+
+Files: `p2/demo/exit_review.py` groups days/cohorts and renders review; existing
+`services/p2_exit_comparison.py` includes it and rejects future receipts; paths
+under `src/trading_app/`. New `tests/test_p2_exit_review.py` plus the comparison
+regression cover totals, missing data, date boundaries, stale status and escaping.
+
+Instructions and phases: [p2_live_exit_comparison.md](p2_live_exit_comparison.md).
+Same demo start command, same automatic report refresh; no second process or .env
+edits. Next remains Phase2.1/2.2 actual Monday collection/review. No additional
+feature prerequisite before that session. Existing10market-date/10complete-pair
+acceptance remains; phases1implemented,2ongoing,3NOT_READY,4-9unstarted. P1 preserved.
+
 ## Monday prospective exit comparison - 26 September 2026
 
 Actual VIP demo remains TP1/TP2 (0.01 + 0.01 lots), with existing signed risk,

@@ -1,5 +1,16 @@
 # P2 demo trading: start, check, report and stop
 
+## Daily review added; start command unchanged - 26 September 2026
+
+The exit-comparison page now automatically groups results by Bangladesh receipt
+date and shows unscorable/partial/skipped signals plus saved monitor health.
+It does not alter orders, promote an exit strategy or add an acceptance gate.
+No further feature is required before Monday28 September's collection.
+Use the single normal demo start in [p2_live_exit_comparison.md](p2_live_exit_comparison.md).
+View `data/p2/reports/exit_comparison/index.html`; manual read-only refresh:
+`python -m trading_app.services.p2_exit_comparison`. Current artifact:SCHEDULED,
+NO_MATCHED_RESULTS and stale saved controller status; no new orders run by Codex.
+
 ## One demo start plus automatic TP1 comparison - 26 September 2026
 
 See [p2_live_exit_comparison.md](p2_live_exit_comparison.md) for complete procedure,
