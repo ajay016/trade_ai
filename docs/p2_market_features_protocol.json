@@ -1,0 +1,30 @@
+{
+  "version": "p2-independent-market-features-v1",
+  "scope": "Exploratory independent Exness M1 inputs only; no signal selection, exit labels, model fitting or promotion",
+  "source": "data/p2/market/exness_m1_extension_v1",
+  "source_binding": "Freeze source archive SHA256 and protocol digest before build; do not overwrite changed bindings",
+  "features": ["atr14", "return1", "return5", "ema20_distance_atr", "ema60_distance_atr", "ema20_slope_atr", "ema60_slope_atr", "sma20_distance_atr", "sma60_distance_atr", "sma20_slope_atr", "sma60_slope_atr", "rsi14", "rsi14_slope", "body_atr", "range_atr"],
+  "definitions": {
+    "atr14": "Arithmetic mean of 14 completed true ranges, requiring a prior close",
+    "ema": "Seed with first n closes' SMA; update alpha=2/(n+1)",
+    "rsi14": "Wilder gain/loss average seeded with first 14 changes; flat=50, loss=0 with gain>0 =>100",
+    "distances": "(completed close - indicator)/ATR14; slope=(indicator-current minus prior indicator)/current ATR14",
+    "returns": "close/current prior close minus1; lag1 and lag5",
+    "missing": "NaN until sufficient consecutive bars; reset all state at any non60s gap; zero ATR cannot normalize distances",
+    "availability": "source_open_epoch+60 is reconstructed candle-close availability, NOT actual original receipt; keep actual retrieval receipt separately",
+    "time": "Features retain raw source epochs; sampled alignment does not silently convert the full year's timestamps"
+  },
+  "alignment": {
+    "sampling": "First and last nonempty page with >=1000 rows per UTC request month, capped at24 pages; calendar selection before measuring matches",
+    "candidate_offsets_minutes": [-180, -150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150, 180],
+    "equation": "bar raw open epoch = tick minute epoch + candidate offset",
+    "tolerance": "1.5 times saved tick specification point",
+    "match": "All four BID OHLC values within tolerance; first/last page minutes excluded; invalid/crossed ticks exclude their minute; boundary duplicate-price ambiguity excluded",
+    "admission": "At least1000 matched timestamp comparisons across3 dates; best OHLC match>=0.95; lead over runner-up>=0.20; each sampled month>=0.95",
+    "limit": "Measured relative agreement only on sampled dates. Does not certify absolute UTC, historical DST, complete tick coverage or market session calendar"
+  },
+  "rows_are": "Repeated market snapshots, not independent signals/trades/training labels",
+  "known_limitations": ["No event/news/options/GEX data", "No original live receipt reconstruction", "M1 cannot decide intrabar SL/TP order", "No execution costs/constraints validation", "No untouched test or training eligibility certification"],
+  "training_enabled": false,
+  "orders_enabled": false
+}

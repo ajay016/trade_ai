@@ -1,5 +1,31 @@
 # P2: Telegram signal collection and evaluation
 
+## Independent market features built — 27 September 2026
+
+Phase3.1/3.2 actual build:353,448 year-span Exness M1 rows,15 causal inputs,
+337,731 complete rows,274 gap resets. Not independent trades or labeled examples.
+Calendar-selected8 tick pages:2,247/2,247 comparable BID OHLC minutes matched
+zero relative offset across8 dates in June–September. Earlier months/absolute UTC
+and complete market sessions remain unverified; raw epochs are not shifted.
+
+Actually run:30 focused market tests passed (13 new). Offline build and saved
+feature/report files inspected; hash,353448x15 shape, RSI bounds, availability
++60s and independent first300-row reproduction passed. Full trading suite not
+rerun. Zero models/orders, no MT5/Telegram calls, settings/.env or P1 changes.
+
+New protocol `docs/p2_market_features_protocol.json`; implementation
+`src/trading_app/p2/market_features.py`; CLI `services/p2_market_features.py`.
+Already run: `python -m trading_app.services.p2_market_features`; optional rebuild.
+Report: `data/p2/reports/market_features/index.html`; features/binding/JSON beside it.
+Guide, commands, function map, results and phase table:
+[p2_market_features.md](p2_market_features.md).
+
+Next research implementation: Phase3.2 explicitly versioned independent setup/
+outcome dataset, using tick-covered periods for intrabar labels. No guessed
+SL/TP ordering from M1-only dates, VIP/P1 join or reused inspected final holdout.
+Phase2 Monday demo unchanged;4–9 remain conditional/unstarted. No new profitability
+or model-readiness claim; P1 next step preserved.
+
 ## Exness year-span M1 acquisition succeeded — 27 September 2026
 
 After owner restored MT5, actually ran the read-only market-bar collector with
