@@ -1,5 +1,6 @@
 """Read-only runner-exit research preparation; no trading or model fitting."""
 import json
+import argparse
 from pathlib import Path
 import re
 
@@ -7,8 +8,12 @@ from trading_app.p2.tp_exit_preparation import prepare
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--audit-data', action='store_true',
+                        help='Verify known saved archive hashes and calendar capacity; no fitting or downloads')
+    args = parser.parse_args()
     try:
-        report = prepare(Path.cwd())
+        report = prepare(Path.cwd(), audit_data=args.audit_data)
     except Exception as error:
         from trading_app.p2.storage.diagnostics import record_error
         record_error(Path.cwd() / 'data/p2/logs', 'tp_exit_preparation', error)

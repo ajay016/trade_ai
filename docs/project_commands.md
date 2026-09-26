@@ -1,5 +1,28 @@
 # Project command reference
 
+## Runner-exit source attempt closed NOT_READY — 26 September 2026
+
+Phase3.1 saved-source audit implemented and run. All1,460 independent broker
+archive hashes matched (189,915,953bytes;21,214,949 declared rows reconciled).
+Returned June19–September22 envelope96days yields at most20 test calendar days;
+VIP June26–September24 requested envelope91days yields at most19. Frozen requirement
+is30 actual test market dates. No suitable known source; no outcome replay,
+feature/label extraction, model fits, date changes, downloads or trading changes.
+
+40 focused TP-exit tests passed, including11 new source-audit cases. Full P2 suite
+not rerun. Hash integrity is not tick-value/cost validation. Saved audit/report JSON
+inspected; protocol unchanged. P1 work, .env broker blocks and demo preserved.
+Command already run: `python -m trading_app.services.p2_tp_exit_preparation --audit-data`.
+Existing page: `data/p2/reports/tp_exit_preparation/index.html`; new evidence:
+`source_audit.json` beside it. Functions/commands/results/full phases:
+[p2_tp_exit_source_audit.md](p2_tp_exit_source_audit.md).
+
+Phase3 current-source attempt is CLOSED_NOT_READY;3.2 dataset and4–6 ML remain
+unstarted/conditional. Do not add more readiness packages or repeat this archive
+without changed evidence. Next is Phase2.1/2.2 Monday demo collection/review under
+existing settings and acceptance criteria. Phase7 hosting is independent of ML
+success;8 multi-user and9 live release remain later. P1 next step unchanged.
+
 ## Runner-exit ML preparation registered — 26 September 2026
 
 Phase 3.1/3.2 bounded preparation: one frozen TP1-runner CLOSE-versus-HOLD

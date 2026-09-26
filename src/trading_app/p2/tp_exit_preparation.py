@@ -60,6 +60,24 @@ def episode_split(splits, *, warmup_at, entry_at, actionable_at,
 def render(report, protocol):
     missing = ''.join('<li>' + escape(item) + '</li>' for item in report['missing_evidence'])
     features = ''.join('<li>' + escape(item) + '</li>' for item in protocol['features'])
+    audit = report.get('source_audit')
+    evidence = ''
+    if audit:
+        rows = []
+        for source in audit['sources']:
+            window = source.get('coverage', {})
+            integrity = source.get('integrity', {})
+            rows.append('<tr>' + ''.join('<td>' + escape(str(value)) + '</td>' for value in (
+                source['source'], source['status'], window.get('enclosing_calendar_days', 'Unknown'),
+                window.get('optimistic_test_calendar_days', 'Unknown'),
+                integrity.get('files_verified', 'Not applicable'))) + '</tr>')
+        evidence = ('<h2>Saved-source audit: ' + escape(audit['status']) + '</h2><p>'
+                    + escape(audit['conclusion']) + '</p><table><tr><th>Source</th><th>Status</th>'
+                    '<th>Calendar envelope</th><th>Maximum test calendar days</th><th>File hashes checked</th></tr>'
+                    + ''.join(rows) + '</table><p>Required: 30 actual test market dates. Calendar days '
+                    'include weekends and gaps, so these are optimistic upper bounds, not observed market dates. '
+                    'Hashes do not validate tick prices, fills or costs. Full evidence: '
+                    '<a href="source_audit.json">source audit JSON</a>.</p>')
     return f'''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>P2 runner exit: experiment readiness</title>
@@ -73,6 +91,7 @@ strong{{color:#913c00}}code{{overflow-wrap:anywhere}}li{{margin:8px 0}}</style>
 <p>Closing after observing TP1 uses a later executable price. It cannot claim the earlier
 TP1 fill. Keeping both targets at TP1 from entry is a different, fixed-policy experiment.</p>
 <h2>Missing evidence</h2><ul>{missing}</ul>
+{evidence}
 <p>Metadata files inspected: {report['inventory']['files_inspected']}. Declared tick or signal
 counts do not establish eligible independent training examples. No outcome arrays were read.</p>
 <h2>Seven causal inputs</h2><ul>{features}</ul>
@@ -89,7 +108,7 @@ This readiness result does not block that session. Daily visible results are res
 observations; they do not automatically form an untouched ML holdout.</p></html>'''
 
 
-def prepare(root, *, now=None):
+def prepare(root, *, now=None, audit_data=False):
     root = Path(root).resolve()
     protocol, _, _ = read_metadata(local_path(root, PROTOCOL))
     output = local_path(root, OUTPUT)
@@ -127,6 +146,12 @@ def prepare(root, *, now=None):
         }
         if not sources['bounded_scan_complete']:
             report['missing_evidence'].append('Metadata inventory reached its bound; inventory is incomplete')
+        if audit_data:
+            from trading_app.p2.tp_exit_source_audit import audit_sources
+            report['source_audit'] = audit_sources(root, protocol)
+            report['preparation_status'] = 'SOURCE_ATTEMPT_CLOSED_NOT_READY'
+            report['conclusion'] = report['source_audit']['conclusion']
+            atomic_json(local_path(root, OUTPUT + '/source_audit.json'), report['source_audit'])
         atomic_json(local_path(root, OUTPUT + '/report.json'), report)
         temporary = local_path(root, OUTPUT + '/index.html.tmp')
         temporary.write_text(render(report, protocol), encoding='utf-8')
