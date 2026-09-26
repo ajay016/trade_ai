@@ -1,0 +1,84 @@
+{
+  "version": "p2-tp1-runner-ml-v2",
+  "registered_on": "2026-09-26",
+  "question": "At the first actionable TP1 observation with the runner still open, can causal features improve CLOSE_RUNNER versus HOLD_RUNNER?",
+  "scope": "One bounded preparation and one conditional candidate cycle; no change to demo entry, SL, lots or replacement rules",
+  "predecessor": "p2-tp1-hold-close-v1 descriptive study; hold/replace v1/v2 remain separate and closed NOT_READY",
+  "dataset": {
+    "training_eligible_provenance_required": true,
+    "allowed_route": "Separately reviewed eligible dataset with documented rights covering features, timing, selections and labels; independent broker-only fallback requires its own setup definition and cannot claim validation on VIP signals",
+    "exclude": ["unreviewed provider-derived training selections/labels", "P1 sealed outcomes", "automatic P1/P2 training joins", "the inspected June-September 2026 cohort as untouched test"],
+    "maximum_window_days": 365,
+    "new_download_jobs_this_package": 0,
+    "binding": "Freeze eligible dataset identity/hash, UTC calendar window and exact derived split boundaries before feature/label outcome inspection. Do not move dates or extend this attempt after results.",
+    "live_reports": "Outcomes visible in daily demo reports are observed research data, not automatically an untouched final holdout. Reserve a separately unexamined evaluation source."
+  },
+  "decision": {
+    "trigger": "First TP1 observation actually available to the decision process while allocation 2 remains open; one decision per signal",
+    "actionable_at": "max(TP1 broker event timestamp, actual local receipt of confirmation); keep both timestamps. Historical source-only timing must be separately labeled",
+    "actions": ["HOLD_RUNNER", "CLOSE_RUNNER"],
+    "fallback": "HOLD_RUNNER if features, quote, costs or broker feasibility are missing; unknown label remains censored, not a HOLD success",
+    "close": "First executable bid for BUY / ask for SELL at or after actionable time + 1s; at most 2s later. Repeat at +5s as a sensitivity, not another fitted candidate",
+    "server_priority": "Existing SL/TP2 close before or at action quote takes priority. Never credit pre-observation TP1 price to a reactive action",
+    "hold": "Keep approved initial/capped SL and TP2; apply the same recorded qualified replacement or manual close to both branches if still exposed",
+    "censor": "No forced invented timeout. Unclosed runner at dataset end, missing branch quote gap >5s, ambiguous ordering, missing costs or unavailable fill evidence -> unresolved",
+    "portfolio": "Matched entries and cash risk. Include full pair results and SL-before-TP1 losses in account reporting; conditional decision scores do not imply an independent portfolio return"
+  },
+  "features": [
+    "entry_to_tp2_distance_over_entry_to_tp1_distance",
+    "initial_sl_distance_over_completed_atr14",
+    "remaining_tp2_distance_over_completed_atr14",
+    "direction_signed_completed_5m_return",
+    "minutes_from_entry_to_actionable_tp1",
+    "adverse_excursion_before_actionable_tp1_over_initial_risk",
+    "spread_at_actionable_tp1_over_completed_atr14"
+  ],
+  "causality": {
+    "bars": "15 consecutive valid completed M1 bars; ATR14 and 5m return from existing causal Context prototype, never incomplete bars",
+    "availability": "Every feature event and actual receipt timestamp <= actionable_at. Historical retrieval receipt cannot impersonate original availability",
+    "preprocessing": "Train-only median/scale and schema; no fit on validation/test. Missing required feature at inference -> HOLD",
+    "prohibited": ["future TP2 hit", "later provider edits/claims", "future MFE/MAE", "eventual win/loss", "future broker quote", "test outcomes in tuning"]
+  },
+  "labels": {
+    "target": "1 only if CLOSE_RUNNER net R - HOLD_RUNNER net R > 0; ties choose HOLD. R is original combined cash stop-risk",
+    "costs": "Verified commission, fee, swap, bid/ask, stop/freeze, lot/margin/rejection evidence. Unknown charges are not zero",
+    "adverse_slippage_price_units": [0.1, 0.2],
+    "stress": "Also report an extra USD1 per closed pair as sensitivity, not a substitute for verified charges"
+  },
+  "split": {
+    "method": "UTC half-open calendar days 60/20/20; floor(0.60*days) train, floor(0.80*days) validation end; remainder test",
+    "minimum_window_days": 60,
+    "purge": "Entire feature warmup, entry and both outcome intervals must remain in one split; touching/crossing end excludes the episode",
+    "embargo_minutes": 60,
+    "dependence": "Connected overlapping entry-to-last-outcome intervals form clusters. Select earliest decision per cluster for independent-count minima; keep all censored/overlapping denominators in audit",
+    "holdout": "Final outcomes sealed and unopened until candidate/threshold selected on validation; no daily-report exposure of that test. Open once"
+  },
+  "readiness": {
+    "minimum_independent_resolved": {"train": 300, "validation": 100, "test": 185},
+    "minimum_each_action_better_train_validation": 25,
+    "minimum_test_market_dates": 30,
+    "maximum_censored_fraction_each_split": 0.1,
+    "sample_basis": "Existing conservative planning floor:185=ceil(log(2/0.05)/(2*0.10^2)) for a bounded binary rate under independence; not proof of profit power or independence. Exit-specific applicability and actual frequency must be audited before READY",
+    "audit": "Metadata alone cannot certify READY. Independently verify source hashes, selection/rights, causal feature/branch replay, costs, cluster/sample counts, censoring and sealed-test access before any fit"
+  },
+  "models": {
+    "families": ["standardized logistic regression C=0.1,1,10", "histogram gradient boosting max_leaf_nodes=3,7,15; max_iter=100; learning_rate=0.05; l2_regularization=1"],
+    "probability_thresholds": [0.55, 0.65, 0.75],
+    "candidate_fits": 6,
+    "selected_refits": 1,
+    "absolute_max_fits": 12,
+    "unused_fits_not_automatically_spent": 5,
+    "seed": 20260926,
+    "selection": "Validation mean paired net-R improvement over both always-HOLD and always-CLOSE under0.20slippage; at least25close recommendations; no higher drawdown. Ties prefer logistic then fewer closes. No qualifying candidate -> REJECT without opening test"
+  },
+  "promotion": {
+    "baselines": ["ALWAYS_HOLD_RUNNER", "ALWAYS_CLOSE_RUNNER_AFTER_1S"],
+    "descriptive_only_baseline": "BOTH_TARGETS_SET_TO_TP1_AT_ENTRY is not an attainable reactive fill benchmark",
+    "requirements": ["Phase3 independent audit READY", "at least50close recommendations in final test", "positive net-R improvement over both baselines under0.10and0.20slippage", "95% lower confidence bound of mean daily paired net-R improvement >0 versus each baseline with2000UTC-day bootstrap resamples seed20260926", "drawdown no higher than either baseline at matched original cash risk", "positive improvement in at least2of3 fixed equal-calendar-duration final-test segments", "no chronology, risk or access invariant violations"],
+    "exit": "One frozen shadow candidate, REJECT or INCONCLUSIVE. No third family, outcome-driven date shifts, fresh holdout or automatic extension",
+    "after_candidate": "Existing Phase5 ten-market-day shadow, then separately approved Phase6 ten-day model-assisted demo. Neither occurs in this preparation"
+  },
+  "on_not_ready": "Close this preparation attempt with explicit missing evidence. Deterministic demo continues. No automatic acquisition, refitting, date shift or relaxed floor",
+  "orders_enabled": false,
+  "training_enabled": false
+}

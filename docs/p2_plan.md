@@ -1,5 +1,32 @@
 # P2: Telegram signal collection and evaluation
 
+## Runner-exit ML preparation registered — 26 September 2026
+
+Phase 3.1/3.2 bounded preparation: one frozen TP1-runner CLOSE-versus-HOLD
+experiment, seven causal inputs, chronological 60/20/20 splits with purge/embargo,
+fixed baselines, sample/cost/promotion criteria and at most two families / 12 fits.
+New protocol and chronology helpers implemented; audited features/labels and
+independent dataset audit are NOT complete. Existing hold/replace v1/v2 unchanged.
+
+Actually run: 26 preparation tests passed; offline readiness command and saved
+JSON inspected. PROTOCOL_REGISTERED / NOT_READY: 18 metadata files, complete
+bounded inventory, zero verified training datasets, no dataset binding or fits.
+No trading changes, broker/Telegram connection, new outcome replay, controller
+start/stop or .env changes. Full P2 suite not rerun for this isolated service.
+
+Guide, commands, function map, full phase/subphase table and remaining work:
+[p2_tp_exit_preparation.md](p2_tp_exit_preparation.md). New command:
+`python -m trading_app.services.p2_tp_exit_preparation`; saved page:
+`data/p2/reports/tp_exit_preparation/index.html`. Already run; optional to repeat.
+Protocol: `docs/p2_tp_exit_ml_protocol.json`; helpers: `p2/tp_exit_preparation.py`;
+CLI: `services/p2_tp_exit_preparation.py` under `src/trading_app/`.
+
+Monday demo remains TP1/TP2 with the TP1-only observer. Immediate next Phase2.1/2.2
+collection/review needs no new feature or ML readiness. Phase3 research next needs
+eligible source + untouched window binding, then audited causal episodes; stop
+this attempt if unavailable. Phase4-9 unstarted/conditional; Phase7 can follow
+Phase2 independently of ML. P1 and its recorded next step remain unchanged.
+
 ## Automatic daily exit review completed - 26 September 2026
 
 Phase2.2 reporting now adds a daily review to the existing prospective exit page:
