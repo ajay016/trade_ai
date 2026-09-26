@@ -1,5 +1,27 @@
 # Current project handoff
 
+## Additional market-data request / P1 indicators — 27 September 2026
+
+Owner authorized more data for eventual ML and asked what P1 already tested.
+P1 EMA20/60, SMA20/60, RSI14 and causal divergence exist in the real historical
+chart component; this does not establish ML benefit. MACD is explicitly deferred;
+no options/gamma/GEX/chain implementation or evaluation found in searched code/docs.
+No P1 training, dataset/sealed-outcome access or next-step change.
+
+Added independent Exness M1 calendar collector with guarded demo identity,
+receipt provenance, quality/hash output and original-window failed retry. Seven
+tests passed. Actual initial and outside-sandbox retry both failed MT5 connection;
+zero new bars/models/orders. Single Dukascopy probe returned HTTP429, not retried.
+Owner asked to connect MT5. No paid API, Telegram training join or .env change.
+
+Full evidence, file/function map and exact retry command:
+[p2_additional_market_data.md](p2_additional_market_data.md). New service:
+`python -m trading_app.services.p2_market_bar_extension --retry-failed --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+Manifest: `data/p2/market/exness_m1_extension_v1/manifest.json`; window fixed
+2025-09-26 to2026-09-26 UTC exclusive. Phase3 acquisition pending connection;
+old frozen experiments remain unchanged. Phase2 demo collection remains next
+operational work; no controller start/stop or settings change was made.
+
 ## Runner-exit source attempt closed NOT_READY — 26 September 2026
 
 Phase3.1 saved-source audit implemented and run. All1,460 independent broker
