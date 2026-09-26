@@ -1,5 +1,29 @@
 # Additional market data and P1 indicator findings — 27 September 2026
 
+## Exness year-span M1 acquisition succeeded — 27 September 2026
+
+After owner restored MT5, actually ran the read-only market-bar collector with
+--retry-failed. Saved353,448 M1 bars /6,921,694bytes. API epoch timestamps interpreted
+as UTC span2025-09-26 00:00 to2026-09-25 20:57; broker clock alignment remains
+unverified.312 distinct source dates, not certified market sessions. Reopened
+bars.npz, verified SHA256 and reproduced manifest quality:0 invalid OHLC rows,
+0 duplicate/regressing timestamps,0 outside request,274 gaps over1minute.
+Gaps may include closures; no completeness claim. Inspection saved beside manifest.
+
+Files: `data/p2/market/exness_m1_extension_v1/{bars.npz,manifest.json,inspection.json}`.
+No new tests/code this turn; prior7 collector tests passed. No orders/models,
+controller start/stop, .env or P1 changes. Data stays ignored, not pushed.
+Do not rerun collection: existing successful archive is protected. Command actually
+run: `python -m trading_app.services.p2_market_bar_extension --retry-failed --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+
+This extends independent market-feature history; it does not supply old VIP
+signals or tick-level exit ordering. Earlier CLOSED_NOT_READY referred to older
+known sources under the frozen experiment, not impossibility of more history.
+Next Phase3: verify broker timestamp/session alignment and usable coverage, then
+bind an explicitly revised exploratory feature protocol; do not relabel old
+inspected periods untouched test or merge P1 sealed outcomes. Phase2 Monday demo
+continues separately; no new training readiness/profitability conclusion.
+
 ## P1 question answered from code and recorded work
 
 | Concept | What exists | What has not been established |
