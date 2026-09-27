@@ -1,5 +1,33 @@
 # XAUUSD research plan
 
+## P1 Phase1.3 M1 outcome component — 27 September 2026
+
+Implemented separate price-only and two-sided M1-proxy labels, stop/zone geometry,
+waiting probes (established-open paths or explicit intrabar censor), and hourly
+hard-stop-bounded supervision. Frozen graph protocol/features/setups unchanged.
+38 new tests and123 related P1 tests passed; pip check passed. No MT5/P2/config
+import in a clean CLI import. Full historical build completed:999,527 M1 bars,
+199,353 broad checkpoints,398,706 side-path rows,31,920 hourly side seeds and
+1,639,924 surviving supervision snapshots. All175 monthly gzip shards verified;
+14 independent source-candle checks passed. Artifact approximately601MiB:
+data/normalized/mt5/xauusd/decision_episode_outcomes/
+icmarkets-xauusd-m1-outcomes-v1-20260927-01. Use inspect, do NOT rebuild this ID.
+5m proxy complete198,544 per side;240m163,144. Missing/ambiguous labels are
+censored, not losses. Waiting is mostly intrabar-censored, motivating the tick
+tier without invalidating the price-only labels. All our build processes ended.
+
+Guide, file/function map, commands and precise limitations:
+[p1_m1_outcome_component.md](p1_m1_outcome_component.md).
+New CLI: services.decision_episode_outcome_dataset (build/inspect).
+Phase1.3 is PARTIAL: M1 code implemented; tick-verified outcomes still next within
+the SAME phase. Phase1.4 assembly/fold admission and Phases2–6 remain. No model
+trained or approved; no predictive/profitability conclusion. No automatic P2
+data join, .env change, account switch or execution/runtime change.
+
+Price-only targets do not require commission data. Investigating other accessible
+MT5 histories is a supporting workstream, not a new prerequisite or permission
+to modify P2's terminal; no additional broker source acquired in this delivery.
+
 ## Independent market features built — 27 September 2026
 
 Phase3.1/3.2 actual build:353,448 year-span Exness M1 rows,15 causal inputs,

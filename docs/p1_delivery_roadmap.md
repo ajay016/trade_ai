@@ -34,6 +34,10 @@ independent LONG/SHORT. H4/D1 explicitly unavailable pending calendar support.
 horizons, alternative stop/zone geometry, waiting, and remaining opportunity
 after entry. Keep verified ticks distinct from candle proxies. Stop labels and
 supervision at invalid data or hard stops; no hindsight recovery.
+**Implemented M1 component:** cost-independent price labels, two-sided proxy
+paths/cost stress, geometry, waiting probes and stop-bounded supervision
+(`p1_m1_outcome_component.md`). Phase1.3 remains partial until bound tick-verified
+outcomes are implemented. M1 intrabar ambiguity is not fabricated execution.
 
 1.4 Build the bound historical dataset, assign complete episodes to chronological
 development intervals, and publish quality/coverage counts with explicit missing
@@ -44,10 +48,21 @@ and no extra capacity-audit stage.** Intermediate feature artifacts must say tha
 they are incomplete and not model-ready. Chunked coding deliveries do not create
 new research phases or justify another round of strategy experiments.
 
-Next coding delivery is Phase1.3: separate two-sided path/geometry/wait outcomes
-and stop-bounded position supervision, followed by assembly and admission in1.4.
-The setup-state delivery completes the previously named coding step; no new
-capacity-audit stage or research hypothesis has been inserted.
+Next coding delivery remains Phase1.3: tick-verified path/geometry/wait outcomes
+and stop-bounded supervision, followed by assembly and admission in1.4.
+The M1 component is a partial delivery, not completion of Phase1.3 or a trained
+model. No new capacity-audit stage or research hypothesis has been inserted.
+
+### Supporting data expansion (27 September clarification)
+
+Investigate accessible MT5 sources beyond ICMarkets/Exness for older dates,
+missing coverage and cross-feed robustness. MT5 availability must be measured,
+not promised; any required new account is an owner access step. No P2 terminal
+switch. Preserve source identity, keep same-date cross-broker observations in
+the same chronological role and version expanded datasets separately. This does
+not block the current bound build. No extra source was acquired in this delivery.
+Cost-independent price prediction and executable-profit simulation are distinct;
+missing commission data need not block valid price-only learning targets.
 
 ## Phase 2 — understandable reference comparisons
 
