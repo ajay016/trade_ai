@@ -1,0 +1,41 @@
+{
+  "version": "p2-independent-market-outcomes-v1",
+  "scope": "Exploratory independent broker-only setup dataset. Separate from closed hold/replace and provider runner-exit experiments; not VIP signal validation",
+  "sources": ["exness_m1_extension_v1", "market_features", "independent_v1"],
+  "binding": "Hash inputs and this protocol before constructing outcomes; no outcome-driven dates, parameter search or source replacement",
+  "setup": {
+    "warmup": "All15 saved features finite. At least61 consecutive completed M1 bars. EMA/RSI history since last source gap belongs to the information interval",
+    "trigger": "BUY when completed close strictly exceeds the preceding20 highs; SELL when below preceding20 lows; otherwise no setup",
+    "decision": "Trigger candle close (raw epoch+60), historical reconstruction, not original local receipt",
+    "sampling": "All chronological triggers considered. Select first eligible trigger; reserve120minutes before allowing next selected trigger, regardless of outcomes, censoring or split purge",
+    "limits": "At most5000 selected setups; keep all selection, missing-feature and overlap counts"
+  },
+  "price_targets": {
+    "horizons_minutes": [5, 15, 60],
+    "definition": "Direction times (future completed BID candle close minus trigger BID close), divided by entry-time ATR14. Require every intervening minute and exact horizon; otherwise censored",
+    "primary": "15minute signed price movement: positive, zero, or negative. Binary exploratory continuation target1 only for strictly positive; zero maps0 and remains separately counted",
+    "meaning": "Price-only labels, not executable returns or net profits; commission is not assumed zero"
+  },
+  "tick_paths": {
+    "admission": "Only archive-supported decision windows with sampled zero relative bar/tick alignment; preserve uncertainty outside sampled dates",
+    "entry": "First valid quote at decision+1second, at most2seconds later. BUY ask+0.10; SELL bid-0.10",
+    "barriers": "Original SL2ATR; TP1=1ATR and TP2=2ATR from simulated entry. Research geometry only, not provider rules or demo settings",
+    "server_priority": "Price touch on BID for BUY / ASK for SELL. SL or TP2 before/at a reactive close has priority",
+    "horizon_minutes": 120,
+    "horizon_exit": "If no barrier, first quote at horizon within2seconds, explicitly HORIZON, never called TP or SL",
+    "execution_proxy": "TP at target minus adverse side slippage; SL/horizon/reactive close at observed executable quote minus adverse side slippage. No guaranteed fills or broker acceptance",
+    "censor": "Missing entry/horizon quote, nonfinite/crossed quote, gap>5seconds while exposed, regressing or conflicting equal timestamps. Preserve already resolved legs; unresolved stays unknown",
+    "runner_comparison": "If TP1 occurs while runner remains open, reactive close at TP1+1second within2seconds versus hold original SL/TP2/horizon. Save gross price-unit/ATR difference only; net label null without verified charges",
+    "decision_features": "Latest completed market-feature row actually no later than TP1 and less than60seconds old; no future runner outcome enters those features"
+  },
+  "splits": {
+    "calendar": "Source request365days, raw-source epoch60/20/20 calendar boundaries, floor60% and80%; labels remain exploratory, not untouched final test",
+    "admission": "Whole recursive-feature warmup through reserved120minute horizon in one split. End touching split boundary purged;60minute embargo at later split starts",
+    "evaluation": "Later partition is historical evaluation, not claimed pristine. Fit preprocessing on train only. A selected model still needs separately unseen prospective outcomes",
+    "sample_floor": "Report counts and action balance, no profit claim from number of rows; prior final-test30market-day rule is not an exploratory feature/price-label construction gate"
+  },
+  "model_budget_next": "Two families, six candidate fits plus one selected refit, absolute cap12. Primary initial experiment is15minute price continuation, not net TP1 exit optimization",
+  "limits": ["No P1 dataset or sealed outcomes", "No Telegram-derived selection or labels", "No options/GEX", "No live receipt parity", "No verified historical costs, margin, rejection or fill model", "No automatic promotion or demo policy change"],
+  "orders_enabled": false,
+  "training_enabled": false
+}

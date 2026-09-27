@@ -1,5 +1,47 @@
 # P2 continuation handoff
 
+## Independent market setup/outcome dataset built — 27 September 2026
+
+Phase 3.2 component completed: 2,708 broker-only breakout setups from saved
+353,448 Exness M1 bars; fixed 120-minute reservations, chronological 60/20/20
+partitions, recursive-feature interval purging and embargo. These are independent
+of Telegram signals, not statistically independent samples. 2,654 valid
+15-minute price targets: train 1,577, validation 532, historical evaluation 545.
+Ten setups boundary-purged and 44 missing-minute targets censored. Price movement
+is not net trading profit; inspected history is not an untouched final holdout.
+
+Tick reconstruction has 66 fully resolved pairs and only 21 usable gross TP1
+runner comparisons; no resolved tick pairs in the training partition. Net runner
+labels remain null. Missing/ambiguous paths are unknown, not assumed losses.
+This does not establish VIP profitability or train a TP1/TP2 exit selector.
+
+Actually completed: 46 focused market tests passed (16 new); offline build;
+saved artifact inspection reproducing 7,895 price labels, 40 tick-leg calculations,
+all feature rows and reserved/split intervals. Zero fits/orders/live connections.
+No controller start/stop, .env, demo policy or P1 changes. Runtime data stays local.
+
+New protocol: `docs/p2_market_outcomes_protocol.json`. Implementation:
+`src/trading_app/p2/market_outcomes.py` (`select_setups`, `partition`, `price_labels`,
+`tick_path`, `TickStore`, `build`, `render`), service `p2_market_outcomes.py`, and
+`tests/test_p2_market_outcomes.py`. Full results, function map, phase table,
+failure meanings and commands: [p2_market_outcomes.md](p2_market_outcomes.md).
+
+Already run (no need to repeat):
+`python -m trading_app.services.p2_market_outcomes` and
+`python -m unittest discover -s tests -p 'test_p2_market*.py' -q`.
+Open `data/p2/reports/market_outcomes/index.html`; JSONL, binding, report and
+inspection are beside it. Do not regenerate upstream sources or delete bindings
+to evade a mismatch. ICMarkets and commented Exness example settings unchanged.
+
+Next is Phase 4.1/4.2 bounded two-family exploratory 15-minute price-continuation
+training/evaluation against baselines, not another generic readiness package.
+Six candidate fits plus one selected refit, absolute cap 12; no automatic demo
+promotion. TP1 runner learning still needs suitable tick/forward and cost labels.
+Phase 2 prospective demo/acceptance proceeds independently; phases 5–9 remain
+conditional/unstarted. Old closed protocols remain closed; no automatic P1 join.
+P1's latest M1/tick outcome work and recorded Phase 1.4 assembly/context/whole-
+episode chronological admission next step are preserved, not rerun.
+
 ## P1 Phase1.3 tick outcome component — 27 September 2026
 
 Implemented the recorded next step: quote-supported two-sided paths, geometry,
