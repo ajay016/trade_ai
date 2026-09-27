@@ -1,5 +1,10 @@
 # P1 Phase 1.3 — M1 future-outcome component
 
+Continuation: the tick component has now also been implemented and built; see
+[p1_tick_outcome_component.md](p1_tick_outcome_component.md). The next coding
+delivery is Phase1.4 assembly. The M1 results and earlier execution record below
+remain unchanged; references to the then-next tick delivery are historical.
+
 ## Meaning and scope
 
 The chart/setup components describe information available at each decision.

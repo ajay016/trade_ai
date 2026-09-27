@@ -36,8 +36,11 @@ after entry. Keep verified ticks distinct from candle proxies. Stop labels and
 supervision at invalid data or hard stops; no hindsight recovery.
 **Implemented M1 component:** cost-independent price labels, two-sided proxy
 paths/cost stress, geometry, waiting probes and stop-bounded supervision
-(`p1_m1_outcome_component.md`). Phase1.3 remains partial until bound tick-verified
-outcomes are implemented. M1 intrabar ambiguity is not fabricated execution.
+(`p1_m1_outcome_component.md`). **Tick component also implemented and built**
+(`p1_tick_outcome_component.md`):40,117,559 quotes,17,207 tick-range checkpoints,
+explicit gap/order censoring. Phase1.3 component builds are complete for available
+bound evidence; assembly/model readiness is not. Only33 four-hour tick paths per
+side meet frozen continuity rules; do not discard the broad M1 learning dataset.
 
 1.4 Build the bound historical dataset, assign complete episodes to chronological
 development intervals, and publish quality/coverage counts with explicit missing
@@ -48,10 +51,11 @@ and no extra capacity-audit stage.** Intermediate feature artifacts must say tha
 they are incomplete and not model-ready. Chunked coding deliveries do not create
 new research phases or justify another round of strategy experiments.
 
-Next coding delivery remains Phase1.3: tick-verified path/geometry/wait outcomes
-and stop-bounded supervision, followed by assembly and admission in1.4.
-The M1 component is a partial delivery, not completion of Phase1.3 or a trained
-model. No new capacity-audit stage or research hypothesis has been inserted.
+Next coding delivery is **Phase1.4**: feature/setup/M1/tick-label assembly,
+remaining context handling, whole-episode chronological admission and complete
+quality output. Phase1.3's component builds do not imply a trained model. Tick
+coverage is a separate evidence tier, not a mandatory filter on all older rows.
+No new capacity-audit stage or research hypothesis has been inserted.
 
 ### Supporting data expansion (27 September clarification)
 

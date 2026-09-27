@@ -1,5 +1,30 @@
 # Project file map
 
+## P1 Phase1.3 tick outcome component — 27 September 2026
+
+Implemented the recorded next step: quote-supported two-sided paths, geometry,
+waiting and stop-bounded supervision. M1 labels/features/protocol untouched.
+29 new tests and152 related P1 tests passed; pip check passed; clean import has
+no MT5/P2/config. Full build and separate hash inspection completed:40,117,559
+quotes/64 chunks,17,207 tick-range checkpoints,34,414 two-sided path records,
+2,776 hourly side seeds and7,081 surviving supervision snapshots.16 gzip shards,
+about20.55MiB.40 independent raw-quote numeric/timing checks passed.
+Complete paths per side:2m4,901;5m2,625;60m435;240m33. These are COVERAGE, not wins.
+The report combines unsafe gap/quote/timestamp-order causes; first-day diagnostic
+found287 gaps>5s and8 conflicting-timestamp rows (not a full-archive breakdown).
+Waiting triggers: LONG pullback9,177/continuation9,259; SHORT9,207/9,236.
+Long tick paths are sparse; retain broad199,353 M1 checkpoints rather than
+requiring tick completeness for every learning row. No model/P&L conclusion.
+
+Guide, commands and file/function map: [p1_tick_outcome_component.md](p1_tick_outcome_component.md).
+Output ID: icmarkets-xauusd-tick-outcomes-v1-20260927-01.
+Build finished; use inspect, do NOT rerun this ID. Tick gaps and conflicting equal-time quotes
+remain censored, not losses. TICK_VERIFIED is quote support, not guaranteed fills.
+No models/orders/terminal connection, sealed outcomes or P2 runtime access.
+Phase1.3 M1/tick component builds are complete for bound evidence. Next coding
+delivery is Phase1.4 assembly/context/whole-episode chronological admission.
+Phases2–6 remain; no research plan detour. All our build processes ended.
+
 ## P1 Phase1.3 M1 outcome component — 27 September 2026
 
 Implemented separate price-only and two-sided M1-proxy labels, stop/zone geometry,
