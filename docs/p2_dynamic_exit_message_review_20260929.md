@@ -1,5 +1,32 @@
 # Channel-management and ML exit review — 29 September 2026
 
+## Fresh channel-message recheck — 29 September 2026
+
+At the owner's request, re-fetched the allowlisted VIP channel under the existing
+session ownership lock, bounded to four history pages and starting 28 September
+00:00 Dhaka. Retrieved 90 available messages, boundary reached; latest publication
+29 September 00:42:52 Dhaka. Compared IDs/text/captions/replies/publication/edit
+fields against the prior review: no new IDs or changed available messages.
+Private refresh: data/p2/reports/message_review_20260929_refresh.json.
+Historical retrieval does not reconstruct missing original revisions/receipts.
+
+Independently read the message bodies this turn: 14693 requests closing after the
+21:04 SELL; 14699 reports TP1 and asks SL to entry; 14700 revises TP2; 14702 is a
+native reply to 14698 asking to close TP2; 14718 asks close TP1 and move SL to
+entry. The last instruction is first-allocation close plus remaining-stop
+management, not unconditional close-all. 14661 says Close here without a reply;
+exact target remains ambiguous. This confirms management support is necessary,
+not proof all unclosed trades would have lost or any ML policy already works.
+
+Re-read the saved tick diagnostic, not rerun: idea14692 TP1 precedes original SL;
+idea14717 TP1 occurs after the early-close call and no original SL touch in its
+previously inspected window. Owner's exact 0.04-lot fills and reported profits/
+avoided loss remain unmatched; no claim against their actual account result.
+Next plan unchanged: management intent/linkage replay, guarded execution, then
+separate bounded pre-TP1/post-TP1 baseline and ML evaluation. Explicit applicable
+provider closes must not wait for predictive model agreement. No runtime edit,
+training/test run, MT5 connection, orders, restart or sizing change this turn.
+
 ## Conclusion and requested direction
 
 The owner wants TP1 to be the initial profit-taking focus, with an ML decision
