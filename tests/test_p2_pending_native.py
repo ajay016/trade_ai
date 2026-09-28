@@ -320,3 +320,70 @@ class PendingNativeTests(TestCase):
         self.m.order_send=send
         self.assertEqual(self.execute()['state'],'PENDING_PAIR')
         self.assertEqual(len(self.calls),2)
+
+    def rounded_expiry_row(self):
+        row=deepcopy(self.row)
+        row['signal_parse']['expires_at']=(self.f.clock.now()+timedelta(minutes=5)).replace(second=58,microsecond=0).isoformat()
+        return row
+
+    def test_broker_minute_floor_confirms_live_pair_without_duplicate_send(self):
+        original=self.m.order_send
+        def send(request):
+            result=original(request)
+            self.pending[-1].time_expiration=request['expiration']//60*60
+            return result
+        self.m.order_send=send
+        with patch('trading_app.p2.demo.native_broker.time.sleep'):
+            result=self.execute(self.rounded_expiry_row())
+        self.assertEqual(result['state'],'PENDING_PAIR')
+        self.assertEqual(len(self.calls),2)
+        self.f.broker.reconcile()
+        self.assertFalse(self.f.engine.reconcile(self.f.broker)['halted'])
+        self.assertEqual(len(self.calls),2)
+
+    def test_minute_floor_expired_history_recovers_without_resubmission(self):
+        from trading_app.p2.demo.controller import consent,bind_consent
+        from trading_app.p2.demo.run_control import recover_halt
+        approval=self.f.root/'approval.json'
+        consent(approval,self.f.settings,self.f.broker.secret,self.f.clock.now(),self.f.settings.digest)
+        bind_consent(approval,self.f.settings,self.f.broker.secret,self.f.broker)
+        self.execute(self.rounded_expiry_row())
+        state=self.f.engine.read(); record=next(iter(state['signals'].values()))
+        second=record['legs'].pop()['request']['client_key']
+        native=self.f.broker.read(); del native['attempts'][second]
+        first=next(iter(native['attempts'].values())); first['status']='UNKNOWN'
+        atomic_json(self.f.broker.path,native)
+        self.pending.pop(); state['halted']=True; record['state']='REQUIRES_REVIEW'
+        atomic_json(self.f.engine.path,state)
+        atomic_json(self.f.engine.path.with_suffix('.stop'),{'stopped':True})
+        o=self.pending.pop(); o.state=self.m.ORDER_STATE_EXPIRED
+        o.time_expiration=o.time_expiration//60*60; self.history.append(o)
+        result=recover_halt(self.f.broker,self.f.settings,approval,self.f.broker.secret,
+                            self.f.root/'recovery.json',self.f.clock.now)
+        self.assertEqual(result['status'],'P2_DEMO_RESTART_CHECK_PASSED')
+        self.assertEqual(result['orders_sent_this_command'],0)
+        self.assertEqual(result['recovered_partial_pairs'],1)
+        self.assertEqual(next(iter(self.f.broker.read()['attempts'].values()))['status'],'EXPIRED')
+        self.assertFalse(self.f.engine.path.with_suffix('.stop').exists())
+        self.assertEqual(len(self.calls),2)
+
+    def test_expiry_normalization_rejects_extensions_and_arbitrary_changes(self):
+        self.execute(self.rounded_expiry_row())
+        request=next(iter(self.f.broker.read()['attempts'].values()))['request']
+        o=self.pending[0]; original=o.time_expiration
+        for invalid in (original+1,original+2,original-1,original//60*60-60,0):
+            with self.subTest(expiration=invalid):
+                o.time_expiration=invalid
+                self.assertEqual(self.f.broker.evidence(request)['status'],'UNKNOWN')
+        self.assertEqual(len(self.calls),2)
+
+    def test_minute_floor_does_not_relax_other_order_fields(self):
+        self.execute(self.rounded_expiry_row())
+        request=next(iter(self.f.broker.read()['attempts'].values()))['request']
+        o=self.pending[0]; o.time_expiration=o.time_expiration//60*60
+        for field in ('sl','tp','price_open','volume_initial','magic','type','type_time','ticket'):
+            with self.subTest(field=field):
+                original=getattr(o,field); setattr(o,field,original+1)
+                self.assertEqual(self.f.broker.evidence(request)['status'],'UNKNOWN')
+                setattr(o,field,original)
+        self.assertEqual(len(self.calls),2)

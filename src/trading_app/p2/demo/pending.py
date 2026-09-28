@@ -58,8 +58,14 @@ def native_limit_request(module, request):
 
 def verify_limit_order(module, order, request):
     native = native_limit_request(module, request)
+    # Observed broker history floors specified expiry to the start of its minute.
+    # Accept only exact seconds or that earlier minute boundary, never an
+    # extension or arbitrary tolerance. Ticket identity is checked by the caller;
+    # volume, prices, protection, type and strategy identity remain exact below.
+    expiry = native['expiration']
+    allowed_expiries = (expiry, expiry // 60 * 60)
     return (all(getattr(order, k, None) == native[k] for k in ('symbol', 'type', 'magic', 'type_time'))
-            and getattr(order, 'time_expiration', None) == native['expiration']
+            and getattr(order, 'time_expiration', None) in allowed_expiries
             and all(number(getattr(order, k, -1)) == number(request[v]) for k, v in
                     [('volume_initial', 'volume'), ('price_open', 'price'), ('sl', 'sl'), ('tp', 'tp')]))
 
