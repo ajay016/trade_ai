@@ -145,6 +145,23 @@ class NativeBrokerTests(TestCase):
         with self.assertRaisesRegex(ValueError, 'UNRECONCILED_BALANCE'): self.execute()
         self.assertFalse(self.sends)
 
+    def test_evidenced_deposit_and_external_loss_preserve_budget_after_restart(self):
+        self.m.account.balance = self.m.account.equity = 390.46
+        at = int(self.clock.now().timestamp()*1000)
+        self.deals = [Bag(ticket=81, type=2, profit=300, commission=0, swap=0, fee=0,
+                          time_msc=at, order=0, position_id=0, magic=0),
+                      Bag(ticket=82, type=1, profit=-9.54, commission=0, swap=0, fee=0,
+                          time_msc=at, order=12, position_id=12, magic=0)]
+        self.broker.permit = None; self.broker.review_account_movements = True
+        facts = self.broker.snapshot()
+        self.assertEqual(Decimal(facts['loss_used_usd']), Decimal('9.54'))
+        self.assertEqual(facts['realized_net_usd'], '0')
+        self.assertEqual(facts['external_realized_net_usd'], '-9.54')
+        self.assertEqual(self.broker.read()['starting_balance'], '100')
+        restarted = self.make_broker()
+        self.assertEqual(restarted.snapshot()['loss_used_usd'], facts['loss_used_usd'])
+        self.assertFalse(self.sends)
+
     def test_wrong_account_or_netting_fails_before_send(self):
         self.m.account.margin_mode = 0
         with self.assertRaisesRegex(ValueError, 'ACCOUNT_OR_TERMINAL'): self.execute()

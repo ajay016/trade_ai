@@ -118,20 +118,26 @@ class NativeBroker(NativeChecks):
         # that do not reconcile to our known trading ledger block later entries.
         account = self.source.check_identity()
         equity = number(account.equity, positive=True)
-        closed_net = Decimal(0); spent = Decimal(0)
+        closed_net = Decimal(0); spent = Decimal(0); known_tickets = set()
         for attempt in state['attempts'].values():
             evidence = self.evidence(attempt['request'])
             if evidence['status'] == 'UNKNOWN':
                 raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
             net = signed(evidence['net_realized_usd'])
+            tickets = set(evidence.get('deal_tickets', []))
+            if known_tickets & tickets:
+                raise ValueError('P2_DEMO_DUPLICATE_ACCOUNT_DEAL')
+            known_tickets.update(tickets)
             closed_net += net
             spent += max(Decimal(0), -net)
         floating_loss = sum(max(Decimal(0), -(signed(p.profit) + signed(p.swap))) for p in positions)
-        if abs(signed(account.balance) - signed(state['starting_balance']) - closed_net) > Decimal('0.02'):
-            raise ValueError('P2_DEMO_UNRECONCILED_BALANCE_CHANGE')
+        from trading_app.p2.demo.account_movements import reconcile
+        cash, external_net, external_losses = reconcile(self, state, account.balance, closed_net, known_tickets)
         facts.update(account_key=self.account_key(), balance_usd=str(account.balance), equity_usd=str(equity),
-                     loss_used_usd=str(max(spent + floating_loss, number(state['baseline_equity']) - equity, Decimal(0))),
-                     loss_basis='PERSISTENT_ANCHOR_AND_KNOWN_DEAL_LOSSES', realized_net_usd=str(closed_net))
+                     loss_used_usd=str(max(spent + external_losses + floating_loss,
+                                          number(state['baseline_equity']) + cash - equity, Decimal(0))),
+                     loss_basis='PERSISTENT_ANCHOR_AND_RECONCILED_DEAL_LOSSES', realized_net_usd=str(closed_net),
+                     external_cashflow_usd=str(cash), external_realized_net_usd=str(external_net))
         # Deal/account reconciliation can outlive the sampled tick. Refresh at
         # this boundary, before plans use it, without repeating any submission.
         if require_fresh_quote and (self.clock()-timestamp(facts['quote_at'])).total_seconds()>float(self.settings.max_quote_age_seconds):

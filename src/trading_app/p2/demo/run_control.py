@@ -35,7 +35,11 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
     broker.permit = None
     bind_consent(approval_path, settings, secret, broker)
     native = broker.reconcile()
-    facts = broker.snapshot(require_fresh_quote=False)
+    broker.review_account_movements = True
+    try:
+        facts = broker.snapshot(require_fresh_quote=False)
+    finally:
+        broker.review_account_movements = False
     if not all(facts[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
     if facts['positions'] or facts['pending_orders']:
@@ -81,6 +85,8 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
               'recovered_partial_pairs': recovered_partial_pairs,
               'balance_usd': facts['balance_usd'], 'equity_usd': facts['equity_usd'],
               'realized_net_usd': facts['realized_net_usd'],
+              'external_cashflow_usd': facts.get('external_cashflow_usd', '0'),
+              'external_realized_net_usd': facts.get('external_realized_net_usd', '0'),
               'tracked_attempts': len(native['attempts']), 'loss_used_usd': facts['loss_used_usd'],
               'open_position_count': 0, 'pending_order_count': 0,
               'interpretation': 'HALT_CLEARED_AFTER_FLAT_RECONCILIATION_START_SEPARATELY'}

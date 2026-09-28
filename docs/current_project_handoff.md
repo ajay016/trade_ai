@@ -1,5 +1,32 @@
 # Current project handoff
 
+## Account movement restart fix completed — 28 September 2026
+
+Supersedes the earlier diagnosis-only notice. Added broker-evidenced, account-bound
+cashflow/external-deal reconciliation in `p2/demo/account_movements.py`, used by
+`NativeBroker.snapshot`; explicit read-only `recover_halt` admits new movements.
+Sidecar `data/p2/demo/owner_demo/native.movements.json` preserves original ledger,
+approvals and anchors. Deposits never reset gross losses; external negative deals
+count. Unknown/controller-owned/changed/missing evidence still blocks. No automatic
+recovery/order restart. Halt output now includes the saved cause and recovery step.
+
+Actually run: 137 focused tests passed (12 new) across movements, native broker,
+broker recovery, pending, controller, continuous and replacement tests. Real
+read-only resume PASSED at 2026-09-28 04:25:32 UTC, with $390.46 balance/equity,
++$341.16 external cashflow, -$9.54 outside trading result, -$41.16 controller net,
+$54.10 gross loss budget used, zero positions/pending/orders sent. Then status
+returned READY_TO_START / STOPPED / last_error null. No controller started.
+
+Owner can now run the original single start command; do NOT repeat recovery
+unless a new fault requires it. VS Code existing venv, no .env changes:
+`python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+Check with `python -m trading_app.services.p2_demo_run status` in another terminal.
+Detailed functions, tests, actual results, start/recovery/stop instructions:
+[p2_account_movement_recovery.md](p2_account_movement_recovery.md).
+
+Operational Phase 2 repair; research next remains Phase 4.1/4.2 bounded ML.
+No P1, strategy, risk/lot, ICMarkets/Exness configuration or profitability change.
+
 ## Independent market setup/outcome dataset built — 27 September 2026
 
 Phase 3.2 component completed: 2,708 broker-only breakout setups from saved

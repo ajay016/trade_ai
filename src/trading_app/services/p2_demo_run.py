@@ -394,8 +394,15 @@ def main(argv=None):
         record_error(root/'data/p2/logs', 'demo_command', error)
         code = safe_code(error)
         if code == 'P2_DEMO_HALTED':
-            print('P2_DEMO_HALTED: previous fault remains saved. Run status to inspect it; '
-                  'use p2_demo_run resume for read-only reconciliation before run. '
+            try:
+                saved = json.loads(paths(root)['report'].read_text()).get('last_error')
+                cause = safe_code(ValueError(saved)) if isinstance(saved, str) else 'UNKNOWN'
+            except (OSError, ValueError):
+                cause = 'UNKNOWN'
+            print('P2_DEMO_HALTED: saved cause='+cause+'. No orders sent. '
+                  'Run python -m trading_app.services.p2_demo_run resume with the same '
+                  '--terminal-path for read-only reconciliation. Only after '
+                  'P2_DEMO_RESTART_CHECK_PASSED, run your original command. '
                   'Do not delete the halt or ledger files.')
         else:
             print(code+': see docs/p2_demo_controller.md; private details suppressed')
