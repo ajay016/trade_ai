@@ -1,5 +1,14 @@
 # Project command reference
 
+## Dynamic management audit — 29 September 2026 (latest)
+
+Phase2.1/2.2 saved instruction/action/lifecycle report and optional 60-second
+watcher implemented;88 targeted tests passed. Actual report:119 supported receipts,
+zero dynamic actions, policy not adopted; operational acceptance remains.
+Commands/functions/results/full phase table: [p2_management_audit.md](p2_management_audit.md).
+One-shot audit and account report were run; no trading/recovery/activation/ML/.env
+change. Next implementation:3.1/3.2 causal exit decision/outcome dataset. P1 preserved.
+
 ## Dynamic channel management — 29 September 2026 (latest)
 
 2.3b/c/d are implemented with 243 passing targeted tests; actual dynamic demo

@@ -1,5 +1,28 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Dynamic management audit — 29 September 2026 (latest)
+
+Phase 2.1/2.2 reporting implementation: reusable p2_management_audit page/watcher
+joins retained instructions, decisions, allocation actions and saved confirmations.
+13 new audit tests; 88 targeted tests passed (12.088s). Actual one-shot report and
+account report run; saved result inspected:119 supported management receipts,
+Sep21 08:36:59–Sep28 15:08:35 UTC;11 NOT_NEW_SIGNAL_MESSAGE,
+11 NOT_PARSED_INITIAL_SIGNAL,97 without saved decisions. Zero dynamic actions;
+management approval/sidecar absent. Status OBSERVATIONS_INCOMPLETE, not acceptance
+or profitability evidence. This journal window differs from the separate 222-message
+history review. Saved controller still has an old halted Sep28 heartbeat.
+
+No trading start/stop, activation, recovery, MT5 inquiry, orders, ML, .env or P1
+changes. Existing dirty work/ledgers/approvals/risk preserved. Complete commands,
+functions, limits and every phase/subphase: [p2_management_audit.md](p2_management_audit.md).
+New report: data/p2/reports/management_audit/index.html. One-shot already run;
+optional --watch runs separately from trading and was not started.
+
+Next implementation is in plan3.1/3.2: frozen causal pre/post-TP1 decision rows and
+close/hold outcome windows, not another reporting prerequisite. Operational2.1/2.2
+still needs actual dynamic lifecycle evidence after owner activation/reconciliation/
+start;2.3a–d are implemented.4–9 remain pending/conditional. P1 Phase1.4 preserved.
+
 ## Dynamic management implementation — 29 September 2026 (latest)
 
 Phase 2.3b live linkage, 2.3c guarded close/SL/TP operations and 2.3d confirmed

@@ -87,6 +87,7 @@ def render(report):
         "h1{font-size:30px}small{color:#52647c}</style><h1>P2 demo observation</h1><p><b>"+text(report['status'])+"</b></p>"
         "<p>Generated UTC: "+text(report['generated_at'])+"<br>Observation phase started UTC: "+text(report['phase_started_at'])+"</p>"
         "<p>This page does not start or stop trading. Automatic updates require the separate acceptance watcher to stay running. Check the generated time.</p>"
+        "<p><a href='../management_audit/index.html'>Dynamic instruction/action audit</a> — generated separately by p2_management_audit.</p>"
         "<section><h2>Progress toward operational review</h2>"+table([
             ('Observed market dates (samples, not full-day coverage)',str(report['observed_market_dates'])+' / 10'),
             ('Complete closed two-allocation pairs',str(pairs.get('complete_closed_pairs',0))+' / 10'),
