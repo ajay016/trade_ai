@@ -1,5 +1,43 @@
 # Project file map
 
+## Management interpretation/linking slice completed — 29 September 2026
+
+Revised approved direction: first allocation closes at TP1 or applicable early
+TP1-close instruction; after confirmed close move runner SL to actual entry.
+Runner closes at TP2/stop/applicable close and follows validated amendments.
+This supersedes keeping the original SL after TP1; 0.08 lot was an example,
+not sizing approval. Costs deferred; no sizing/risk/.env/P1 change.
+
+Implemented Phase2 management extension 2.3a (reviewed full-message grammar) and
+2.3b linking core (exact reply or unique validated account/trade context).
+These are newly named subdivisions, not previously completed unnamed packages.
+`signals/management.py`: interpret, TradeContext, link. New offline service:
+`services/p2_management_review.py`. Existing parser/controller behavior unchanged;
+no broker execution integration, arbitrary language model or predictive ML.
+
+Actually run: 17 new management tests +29 existing parser tests passed. Replayed
+90 saved observations:12 management,10 initial signals,1 claim-only,67 other or
+unsupported. All six previously identified management forms interpreted. Three
+direct original-signal references; zero validated broker-position links because
+historical messages do not supply active-position evidence. Saved JSON checked
+for six scopes, compound close dependency, exact TP2 reply and no executable rows.
+No new Telegram/MT5 connection, training, orders, controller start/stop/recovery.
+Later execution halt remains to investigate; earlier recovery is not current health.
+
+Already run: `python -m trading_app.services.p2_management_review`.
+Report: data/p2/reports/management_review/index.html (JSON beside it).
+Full function map, exact tests/start/status/report/stop commands, limits and all
+phase/subphase states: [p2_management_interpretation.md](p2_management_interpretation.md).
+No .env keys/dependencies added; ICMarkets and commented Exness blocks preserved.
+
+Next: finish2.3b live context/audit integration,2.3c guarded persistent close/SL/TP
+execution and2.3d confirmed TP1-to-runner transition. Historical/ambiguous/edited
+instructions are not executable; uncertain broker actions must not be resent.
+Then expanded Phase3 causal exit data and Phase4 bounded pre/post-TP1 baseline/ML
+comparison. Explicit applicable provider closes never await predictive approval.
+Old market-direction experiment deferred, not rewritten; phases5–9 conditional
+and pending. P1 Phase1.4 assembly/context/whole-episode admission remains preserved.
+
 ## Account movement restart fix completed — 28 September 2026
 
 Supersedes the earlier diagnosis-only notice. Added broker-evidenced, account-bound
