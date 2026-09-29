@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## Dynamic exit dataset — 30 September 2026 (latest)
+
+Phase3.1/3.2 protocol/builder completed and run:855 rows,258 resolved gross proxy
+labels,597 unknown,from2708 audited independent broker setups.47 tests passed.
+Guide/results/commands/function map/full phase table:
+[p2_dynamic_exit_dataset.md](p2_dynamic_exit_dataset.md).
+Next4.1/4.2 bounded baseline/ML comparison; no trading or training was run here.
+No .env or P1 changes. An existing demo does not need restarting for this change.
+
 ## Dynamic management audit — 29 September 2026 (latest)
 
 Phase2.1/2.2 saved instruction/action/lifecycle report and optional 60-second

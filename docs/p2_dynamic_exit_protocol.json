@@ -1,0 +1,17 @@
+{
+  "version": "p2-dynamic-exit-proxy-v1",
+  "question": "At fixed one-minute decisions before TP1 and after TP1, compare closing the still-open allocation(s) with holding the frozen TP1/TP2 and runner-entry-stop policy.",
+  "source": "All 2708 previously selected independent broker-only breakout episodes; no Telegram selection, instructions, targets or labels and no P1 data.",
+  "geometry": "Reuse simulated executable entry, SL 2 entry ATR, TP1 1 ATR, TP2 2 ATR; research proxy only, no live policy change.",
+  "decisions": "Every 60 seconds after simulated fill, strictly before the 120-minute episode deadline, while at least one allocation remains open. Server exits at decision time happen first.",
+  "features": "Only quotes through decision time and latest fully completed M1 feature row; quote age <=2s and completed-bar age <60s. Entry ATR is fixed. Every decision from one episode stays in one partition.",
+  "runner_stop": "After actual simulated TP1, activate entry stop at the first tick at/after TP1+1s with executable price strictly on the profitable side of entry. Original stop and TP2 have priority until activation; zero broker stop/freeze-distance proxy, not broker acceptance evidence.",
+  "reactive_close": "First quote at/after decision+1s and no later than decision+3s; earlier/equal server exit has priority. BUY exits bid-0.10, SELL exits ask+0.10. Entry BUY ask+0.10, SELL bid-0.10.",
+  "hold": "Current episode's remaining server exits or first horizon quote within2s; TP fills target with0.10 adverse slippage, stops/horizon observed executable quote with0.10 adverse slippage.",
+  "target": "Sum of CLOSE exit prices minus HOLD exit prices, signed by direction, divided by open allocation count and entry ATR. CLOSE/HOLD/TIE are gross execution proxies; unknown paths have null labels, never zero or loss.",
+  "quality": "Censor at first crossed/nonfinite/nonpositive quote, gap>5s or conflicting same timestamp while exposed; no decisions after censoring. Regressing timestamps censor entire episode.",
+  "partitions": "New experiment: calendar60/20/20 from first through last nonempty tick-page requested dates, determined from availability metadata before computing outcomes. Full feature warmup and reserved120m horizon inside one partition, 60m embargo later starts. Old source partitions remain unchanged.",
+  "limits": ["Historical reconstruction, not original live receipt parity", "Previously inspected data; evaluation is not an untouched final test", "No verified fees, rejects, margin, stop/freeze or execution model; net label null", "Repeated decision rows are correlated; count independent episodes and group by episode", "No VIP performance conclusion or automatic demo promotion"],
+  "orders_enabled": false,
+  "training_enabled": false
+}

@@ -1,5 +1,26 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Dynamic exit decision dataset — 30 September 2026 (latest)
+
+Phase3.1/3.2 implemented and actually run: new frozen broker-only pre/post-TP1
+close-versus-hold proxy dataset across all2708 prior independent setups.855 causal
+rows from317 setups;258 resolved labels from71 setups,597 unknown. Whole-episode
+60/20/20 partitions derive from nonempty tick-page availability June19–Sep23,2026;
+old experiment/splits untouched. No Telegram/P1 join or original-receipt claim.
+47 targeted tests passed(18 new);actual output IDs,hashes and feature chronology
+verified. No training,orders,MT5 connection,activation/recovery or demo changes.
+
+Full results,functions,commands and every phase/subphase:
+[p2_dynamic_exit_dataset.md](p2_dynamic_exit_dataset.md).
+Report:data/p2/reports/dynamic_exit_dataset/index.html. Command already run:
+`python -m trading_app.services.p2_dynamic_exit_dataset`; no need to repeat.
+Next plan step4.1/4.2: bounded always-close/always-hold versus simple ML candidates,
+two families/max12 fits, episode grouping and chronological evaluation. Post-TP1
+evaluation has only5 resolved setups; no deployment/profitability inference.
+Dynamic operational2.1/2.2 remains pending;2.3a–d implemented;5–9 pending. Existing
+demo can continue independently, no restart required by this dataset-only change.
+No .env/risk/size/approval change; both broker blocks and unrelated P1 work preserved.
+
 ## Dynamic management audit — 29 September 2026 (latest)
 
 Phase 2.1/2.2 reporting implementation: reusable p2_management_audit page/watcher
