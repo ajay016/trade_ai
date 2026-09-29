@@ -42,16 +42,17 @@ def interpret(event, provider):
     ops = []; claims = []
     for line in lines:
         # Profit boasts are evidence about the provider's claim, never our fills.
-        profit = re.fullmatch(rf'\+ ?({NUMBER}) PIPS? PROFIT(?: SECURED)?', line)
+        profit = re.fullmatch(rf'([+-]) ?({NUMBER}) (?:PIPS?|POPS)(?: PROFIT(?: SECURED)?)?', line)
         if profit:
-            claims.append(dict(kind='PROFIT_CLAIM', value=profit[1])); continue
+            claims.append(dict(kind='PROFIT_CLAIM', value=profit[1]+profit[2])); continue
         claim = re.fullmatch(r'TP ?([12])(?: & ?([12]))?(?: IS| ARE)?(?: BOTH)? HIT(?: ALSO| ASWELL)?', line)
         if claim:
             claims.extend(dict(kind='TP_CLAIM', allocation=int(x)) for x in claim.groups() if x); continue
         # Accept explicit command conjunctions, never arbitrary sentence fragments.
         for clause in re.split(r'\s+(?:AND THEN|THEN|AND)\s+|;\s*', line):
-            if re.fullmatch(r'CLOSE \+ ?'+NUMBER+r' PIPS? PROFIT', clause):
+            if re.fullmatch(r'CLOSE [+-] ?'+NUMBER+r' PIPS?(?: PROFIT)?', clause):
                 ops.append(dict(action='CLOSE', allocation='OPEN')); continue
+            if clause=='CLOSE AROUND ENTRY':return reject('ENTRY_PROXIMITY_UNSPECIFIED')
             close = re.fullmatch(r'CLOSE (?:(?:THE )?(TP ?[12]|RUNNER|REMAINING (?:TRADE|POSITION)|TRADE|POSITION|THIS TRADE)(?: HERE| NOW)?|HERE|NOW)(?: \+ ?'+NUMBER+r' PIPS? PROFIT)?', clause)
             if close:
                 scope = close[1] or 'TRADE'

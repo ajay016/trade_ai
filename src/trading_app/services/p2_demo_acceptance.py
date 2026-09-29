@@ -13,13 +13,20 @@ from trading_app.p2.demo.controller import unseal
 from trading_app.p2.shadow.inputs import fingerprint
 from trading_app.p2.storage.journal import WriterLock,atomic_json
 from trading_app.services.p2_day_audit import snapshot
-from trading_app.services.p2_demo_run import draft,paths,pending_approved
+from trading_app.services.p2_demo_run import draft,paths,pending_approved,management_approved
 
 
 def read_json(path):
     if not path.exists(): return {}
     if path.stat().st_size>20_000_000: raise ValueError('P2_ACCEPTANCE_INPUT_TOO_LARGE')
     return json.loads(path.read_text(encoding='utf-8'))
+
+
+def observation_policy(p,settings,secret):
+    # Old fixed-exit observations must not certify a newly adopted lifecycle.
+    dynamic=management_approved(p,settings,secret)
+    return unseal(p['management_approval' if dynamic else 'pending_approval'],secret), (
+        'acceptance_dynamic' if dynamic else 'acceptance')
 
 
 def render(report):
@@ -111,9 +118,9 @@ def build_once(root,*,now=None):
     root=Path(root);now=now or datetime.now(UTC);p=paths(root);settings=draft(root)
     secret=p['key'].read_bytes()
     if not pending_approved(p,settings,secret): raise ValueError('P2_ACCEPTANCE_PENDING_POLICY_NOT_ADOPTED')
-    policy=unseal(p['pending_approval'],secret)
+    policy,report_name=observation_policy(p,settings,secret)
     phase_start=policy['approved_at']; phase_id=fingerprint([settings.digest,phase_start,policy['policy']])
-    folder=local_path(root,'data/p2/reports/acceptance')
+    folder=local_path(root,'data/p2/reports/'+report_name)
     with WriterLock(local_path(root,'.secrets/p2/acceptance_report.lock')):
         # Execution writes remain independent. If a transaction races this read,
         # retry on the next refresh rather than manufacture a mapping failure.
@@ -122,6 +129,9 @@ def build_once(root,*,now=None):
         before=versions()
         engine,native=[read_json(v) for v in source_paths]
         controller=read_json(p['report'])
+        if report_name=='acceptance_dynamic' and controller.get('management_policy')!=policy['policy']:
+            # A still-running old process cannot contribute healthy samples.
+            controller=dict(controller,state='POLICY_NOT_RUNNING',orders_enabled=False)
         rows,binding=snapshot(local_path(root,'data/p2/raw/journal.jsonl'))
         if before!=versions(): raise ValueError('P2_ACCEPTANCE_SOURCE_CHANGING')
         if native and engine and engine.get('account_key')!=fingerprint([native['binding'],native['epoch']]):
@@ -137,6 +147,10 @@ def build_once(root,*,now=None):
         if before!=versions() or snapshot(local_path(root,'data/p2/raw/journal.jsonl'))[1]!=binding:
             raise ValueError('P2_ACCEPTANCE_SOURCE_CHANGING')
         result['source_fingerprint']=binding
+        result['management_policy']=policy['policy']
+        if report_name=='acceptance_dynamic':
+            result['missing_evidence'].append('DYNAMIC_MANAGEMENT_LIFECYCLE_REVIEW_REQUIRED')
+            if result['status']=='READY_FOR_ACCEPTANCE_REVIEW':result['status']='INSUFFICIENT_OBSERVATIONS'
         result['health_observations']=summarize_health(health_points,phase_start)
         atomic_json(folder/'observations.json',{'phase_id':phase_id,'samples':points,
                                               'health_observations':health_points})

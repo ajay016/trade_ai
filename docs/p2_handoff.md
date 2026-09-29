@@ -1,5 +1,33 @@
 # P2 continuation handoff
 
+## Dynamic management implementation — 29 September 2026 (latest)
+
+Phase 2.3b live linkage, 2.3c guarded close/SL/TP operations and 2.3d confirmed
+TP1-close → runner-entry-stop are implemented; 243 targeted fake/offline tests
+passed (30.891s). No broker orders, controller start, policy activation or recovery
+were run. Fresh accessible VIP history: 222 messages through September 29 23:20:13
+Dhaka; 31 management, 2 claims, 189 other/unsupported. Historical links are not
+broker execution evidence. No new profitability or ML finding.
+
+Saved later halt: second SELL fill was 0.192 adverse versus approved 0.10; actual
+fill occurred. Limit unchanged, no resubmission. Current exposure/recovery remains
+unverified. Earlier pending-expiry recovery does not establish current health.
+
+Full function map, limits, exact start/stop/test/report commands, results and ALL
+phase/subphase states: [p2_management_execution.md](p2_management_execution.md).
+One-time `p2_demo_run adopt-management` saves the additive signed policy for the
+next run; it sends no orders. Existing halt requires read-only `resume` success
+before owner starts ONE controller. These activation/recovery/start commands were
+not run here. Dynamic acceptance uses `data/p2/reports/acceptance_dynamic/`,
+separate from old fixed-exit observations; lifecycle review is still required.
+
+Next operational step: 2.1/2.2 actual dynamic lifecycle observation/review after
+current broker reconciliation. Next research implementation: 3.1/3.2 causal
+pre/post-TP1 exit decisions and labels, followed by bounded 4.1/4.2 baseline/ML
+comparison. Explicit channel instructions never await prediction. Phases 5–9
+remain conditional/pending. Existing sizing, risk, .env broker blocks, P1 Phase1.4
+and unrelated dirty work are preserved.
+
 ## Management interpretation/linking slice completed — 29 September 2026
 
 Revised approved direction: first allocation closes at TP1 or applicable early

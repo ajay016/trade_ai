@@ -33,6 +33,7 @@ def paths(root):
         'pending_approval': 'data/p2/demo/owner_demo/pending_approval.json',
         'stop_cap_approval': 'data/p2/demo/owner_demo/stop_cap_approval.json',
         'replacement_approval': 'data/p2/demo/owner_demo/replacement_approval.json',
+        'management_approval': 'data/p2/demo/owner_demo/management_approval.json',
         'proof': 'data/p2/demo/owner_demo/shadow_proof.json', 'ledger': 'data/p2/demo/owner_demo/native.json',
         'engine': 'data/p2/demo/owner_demo/engine.json', 'report': 'data/p2/reports/demo_controller.json',
         'stop_request': 'data/p2/demo/owner_demo/stop_request.json',
@@ -49,6 +50,31 @@ def pending_approved(p,settings,secret):
             value.get('entry_endpoint')!='near'):
         raise ValueError('P2_DEMO_PENDING_APPROVAL_INVALID')
     return True
+
+
+def management_approved(p,settings,secret):
+    if not p['management_approval'].exists():return False
+    from trading_app.p2.demo.management_execution import POLICY
+    value=unseal(p['management_approval'],secret);approval=unseal(p['approval'],secret)
+    if (value.get('policy')!=POLICY or value.get('settings_digest')!=settings.digest or
+            value.get('account_key')!=approval.get('account_key') or value.get('scope')!='owner_demo'):
+        raise ValueError('P2_MANAGEMENT_APPROVAL_INVALID')
+    return True
+
+
+def adopt_management(root):
+    from trading_app.p2.demo.management_execution import POLICY
+    p=paths(root);settings=draft(root)
+    with WriterLock(local_path(root,'.secrets/p2/demo.lock')):
+        secret=p['key'].read_bytes();approval=unseal(p['approval'],secret)
+        if approval['settings_digest']!=settings.digest or not approval.get('account_key'):
+            raise ValueError('P2_MANAGEMENT_APPROVAL_INVALID')
+        if management_approved(p,settings,secret):
+            return dict(status='P2_MANAGEMENT_POLICY_ALREADY_SAVED',orders_sent=0)
+        atomic_json(p['management_approval'],seal(dict(policy=POLICY,scope='owner_demo',
+            settings_digest=settings.digest,account_key=approval['account_key'],approved_at=utcnow().isoformat()),secret))
+    return dict(status='P2_MANAGEMENT_POLICY_SAVED',orders_sent=0,
+                interpretation='NEXT_RUN_ONLY_EXISTING_SIZE_AND_RISK_UNCHANGED')
 
 
 def stop_cap_approved(p, settings, secret):
@@ -189,6 +215,10 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret,
                               pending_enabled=pending_approved(p,proposed,secret))
         broker.stop_cap_enabled=stop_cap_approved(p,proposed,secret)
+        broker.management_enabled=management_approved(p,proposed,secret)
+        def management_guard():
+            if not management_approved(p,proposed,secret):raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
+        broker.management_guard=management_guard
         mode=replacement_mode(p,proposed,secret)
         broker.replacement_enabled=mode=='EXECUTE';broker.replacement_shadow=mode=='SHADOW'
         if mode!='DISABLED':
@@ -350,7 +380,7 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False, pending_polic
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery', 'adopt-stop-cap','adopt-replacement'))
+    parser.add_argument('command', choices=('approve', 'run', 'status', 'stop', 'resume', 'revise-delivery', 'adopt-stop-cap','adopt-replacement','adopt-management'))
     parser.add_argument('--settings-digest')
     parser.add_argument('--seconds', type=int, help='Optional bounded check (1–3600 seconds); omit to run until stopped')
     parser.add_argument('--terminal-path')
@@ -361,7 +391,9 @@ def main(argv=None):
     if args.replacement_mode is not None and args.command!='adopt-replacement':
         parser.error('--replacement-mode belongs to adopt-replacement, not run')
     try:
-        if args.command == 'adopt-replacement':
+        if args.command == 'adopt-management':
+            result=adopt_management(root)
+        elif args.command == 'adopt-replacement':
             result=adopt_replacement(root,args.replacement_mode or 'EXECUTE')
         elif args.command == 'adopt-stop-cap':
             result = adopt_stop_cap(root)

@@ -132,12 +132,16 @@ def plans(signal, snapshot, settings, now):
 
 def confirmed(request, evidence):
     direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)
+    managed=evidence.get('managed_protection')
+    if managed is not None and managed.get('client_key')!=request['client_key']:return False
+    expected=managed if managed is not None else request
     return (evidence.get('status')=='FILLED' and evidence.get('client_key')==request['client_key'] and
             evidence.get('price') is not None and
             direction*(number(evidence['price'],positive=True)-number(request['sl']))>0 and
             direction*(number(request['tp'])-number(evidence['price'],positive=True))>0 and
             direction*(number(evidence['price'],positive=True)-number(request['price']))<=number(request['slippage_buffer']) and
-            all(evidence.get(k)==request[k] for k in ('side','symbol','volume','sl','tp')))
+            all(evidence.get(k)==request[k] for k in ('side','symbol','volume')) and
+            all(evidence.get(k) is not None and number(evidence[k])==number(expected[k]) for k in ('sl','tp')))
 
 
 def accepted(request,evidence):

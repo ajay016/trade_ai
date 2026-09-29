@@ -363,6 +363,7 @@ class NativeBroker(NativeChecks):
                 'history_lookup': lookup, 'history_error_code': lookup_error}
         from trading_app.p2.demo.exit_comparison import deal_chronology
         base.update(deal_chronology(entry, closing))
+        base['closed_by_tp']=bool(len(closing)==1 and getattr(closing[0],'reason',None)==getattr(m,'DEAL_REASON_TP',5))
         if not present and exit_volume == number(request['volume']):
             return base | {'status': 'CLOSED', 'history_verified': True}
         if len(present) != 1 or exit_volume != 0:
@@ -370,6 +371,10 @@ class NativeBroker(NativeChecks):
         p = present[0]
         def canonical(name, value):
             return request[name] if number(value) == number(request[name]) else str(number(value))
+        from trading_app.p2.demo.management_execution import protection
+        expected=protection(self,request)
+        if expected!={k:request[k] for k in ('sl','tp')}:
+            base['managed_protection']=dict(expected,client_key=request['client_key'])
         return base | {'status': 'FILLED', 'side': 'BUY' if p.type == m.ORDER_TYPE_BUY else 'SELL',
                        'symbol': p.symbol, 'volume': canonical('volume', p.volume), 'price': str(number(p.price_open)),
                        'sl': canonical('sl', p.sl), 'tp': canonical('tp', p.tp)}
@@ -457,6 +462,10 @@ class NativeBroker(NativeChecks):
             return evidence
 
     def reconcile(self):
+        from trading_app.p2.demo.management_execution import refresh,read
+        refresh(self)
+        if any(a['status']=='ATTEMPTED' for a in read(self)['actions'].values()):
+            raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
         with WriterLock(self.path.with_suffix('.lock')):
             state = self.read()
             for attempt in state['attempts'].values():
@@ -468,6 +477,38 @@ class NativeBroker(NativeChecks):
                     attempt['replacement_close']['status']='CLOSED'
             atomic_json(self.path, state)
             return state
+
+    def manage(self,request,operation,key,deadline):
+        """One durable, account-owned close/modification; never resend uncertainty."""
+        from trading_app.p2.demo.management_execution import path,read,prepare,refresh
+        with WriterLock(path(self).with_suffix('.lock')):
+            state,native,action=prepare(self,request,operation,key,deadline)
+            if native is None:
+                if action:atomic_json(path(self),state)
+                previous=state['actions'][key]['status']
+                if previous=='ATTEMPTED':raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
+                return previous
+            action['status']='ATTEMPTED';atomic_json(path(self),state)
+        try:
+            # Recheck revocation after durable intent storage, immediately before
+            # submission. Any interruption remains conservatively reconcilable.
+            self.authorized();self.management_guard()
+            if (self.clock()>=timestamp(deadline) or
+                    not 0<=(self.clock()-timestamp(action['quote_at'])).total_seconds()<=float(self.settings.max_quote_age_seconds)):
+                raise ValueError('P2_MANAGEMENT_EXPIRED')
+            result=self.source.module.order_send(native)
+            with WriterLock(path(self).with_suffix('.lock')):
+                state=read(self);state['actions'][key]['retcode']=getattr(result,'retcode',None)
+                atomic_json(path(self),state)
+            for delay in (0,.1,.2,.4):
+                if delay:time.sleep(delay)
+                refresh(self)
+                status=read(self)['actions'][key]['status']
+                if status in ('CONFIRMED','SUPERSEDED_CLOSED'):return status
+            raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
+        except BaseException:
+            atomic_json(self.engine_path.with_suffix('.stop'),{'stopped':True})
+            raise
 
     def replacement_attempted(self,incoming_key):
         return any(a.get('replacement_close',{}).get('incoming_key')==incoming_key for a in self.read()['attempts'].values())
@@ -507,9 +548,11 @@ class NativeBroker(NativeChecks):
                        if a['request']['signal_key']==request['signal_key']}
             if any(p.identifier not in owned_ids for p in positions):
                 raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
+            from trading_app.p2.demo.management_execution import protection
+            targets=protection(self,request)
             if (p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(request['volume']) or
                 p.type!=(m.ORDER_TYPE_BUY if request['side']=='BUY' else m.ORDER_TYPE_SELL) or
-                number(p.sl)!=number(request['sl']) or number(p.tp)!=number(request['tp'])):
+                number(p.sl)!=number(targets['sl']) or number(p.tp)!=number(targets['tp'])):
                 raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
             raw=m.symbol_info(request['symbol']);freeze=number(getattr(raw,'trade_freeze_level',0))*number(snapshot['point'])
             quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])

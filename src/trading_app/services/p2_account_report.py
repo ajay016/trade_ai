@@ -45,6 +45,8 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
         ('Stop policy (last run)', 'Cap an over-limit SL below $500 equity; keep provider SL at $500 or more'
          if controller.get('stop_policy') == 'CAP_BELOW_500_V1' else 'Keep the original provider SL on both allocations'),
         ('Configured stop policy for next run', proposal.get('configured_stop_policy', 'KEEP_ORIGINAL_SL')),
+        ('Channel management on next run', proposal.get('configured_management_policy','DISABLED')),
+        ('Runner stop policy (last run)',controller.get('runner_stop_policy','ORIGINAL_STOP')),
         ('Replacement policy on next run',proposal.get('configured_replacement_mode','DISABLED')),
         ('Estimated combined stop-risk limit', draft.get('max_combined_risk_usd'), 'USD'),
         ('Persistent loss budget', draft.get('loss_limit_usd'), 'USD; persists across restarts, no automatic reset'),
@@ -157,6 +159,9 @@ def build(root):
         if approved:
             from trading_app.services.p2_demo_run import replacement_mode
             proposal['configured_replacement_mode']=replacement_mode(paths(root),draft(root),local_path(root,'.secrets/p2/owner_demo.key').read_bytes())
+            from trading_app.services.p2_demo_run import management_approved
+            if management_approved(paths(root),draft(root),local_path(root,'.secrets/p2/owner_demo.key').read_bytes()):
+                proposal['configured_management_policy']='CHANNEL_MANAGEMENT_V1'
         controller = read_status(local_path(root, 'data/p2/reports/demo_controller.json'))
         if controller.get('state') not in ('CONNECTED_IDLE', 'RECORDING'):
             controller['orders_enabled'] = False

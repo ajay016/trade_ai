@@ -1,5 +1,16 @@
 # Project file map
 
+## Dynamic channel management — 29 September 2026 (latest)
+
+2.3b/c/d are implemented with 243 passing targeted tests; actual dynamic demo
+acceptance remains. No orders/start/recovery or policy activation were run.
+Use [p2_management_execution.md](p2_management_execution.md) for the exact current
+commands, functions, fresh 222-message review, halt diagnosis and full phase table.
+`adopt-management` is the one-time local policy save for the next run; `resume`
+must pass for the existing halt before starting ONE trading controller.
+Next: operational 2.1/2.2 lifecycle review and causal exit data under 3.1/3.2.
+No .env/P1/sizing/risk changes. Historical instructions below remain historical.
+
 ## Management interpretation/linking slice completed — 29 September 2026
 
 Revised approved direction: first allocation closes at TP1 or applicable early

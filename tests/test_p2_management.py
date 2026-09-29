@@ -71,6 +71,14 @@ class InterpretationTests(TestCase):
         self.assertEqual(a['event_id'],interpret(replace(e,observed_at=NOW+timedelta(seconds=1)),PROVIDER)['event_id'])
         self.assertNotEqual(a['event_id'],interpret(replace(e,text='Close TP2',kind=MessageEventKind.EDIT,edited_at=NOW),PROVIDER)['event_id'])
 
+    def test_new_day_observed_pip_suffix_variants(self):
+        for text in ['Close - 40 pips','Close TP1 here\n+ 80 pops','Close TP1 here\n+ 40 pips',
+                     'TP1 hit\n+ 40 pips\nMove SL to entry']:
+            self.assertEqual(interpret(event(text),PROVIDER)['status'],'INTERPRETED',text)
+        for text in ['Close around entry','Move SL to 3005\nOpen extra gold sells at 3010',
+                     'If your entry is 30 pips in profit\nYou can close yourself aswell']:
+            self.assertEqual(interpret(event(text),PROVIDER)['status'],'UNKNOWN',text)
+
 
 class LinkingTests(TestCase):
     def test_exact_reply_selects_correct_trade_among_two(self):

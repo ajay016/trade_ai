@@ -1,0 +1,231 @@
+"""Deterministic management journal and native preflight; submission stays in NativeBroker."""
+import json
+from decimal import Decimal
+
+from trading_app.p2.shadow.inputs import number, timestamp, fingerprint
+from trading_app.p2.storage.journal import atomic_json, WriterLock
+
+POLICY='CHANNEL_MANAGEMENT_V1'
+
+
+def path(broker):
+    return broker.path.with_suffix('.management.json')
+
+
+def read(broker):
+    state=json.loads(path(broker).read_text()) if path(broker).exists() else dict(
+        account_key=broker.account_key(),settings_digest=broker.settings.digest,actions={},events={})
+    if state['account_key']!=broker.account_key() or state['settings_digest']!=broker.settings.digest:
+        raise ValueError('P2_MANAGEMENT_BINDING_CHANGED')
+    return state
+
+
+def protection(broker,request):
+    result={k:request[k] for k in ('sl','tp')}
+    for action in sorted(read(broker)['actions'].values(),key=lambda a:a['sequence']):
+        if action['client_key']==request['client_key'] and action['status']=='CONFIRMED' and action['kind']=='SLTP':
+            result.update(action['protection'])
+    return result
+
+
+def owned_position(broker,request,evidence):
+    positions=broker.source.module.positions_get()
+    if positions is None:raise ValueError('P2_MANAGEMENT_EXPOSURE_UNKNOWN')
+    found=[p for p in positions if p.identifier==evidence.get('position_id')]
+    if len(found)!=1:raise ValueError('P2_MANAGEMENT_POSITION_NOT_OPEN')
+    p=found[0];m=broker.source.module
+    if (p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(request['volume']) or
+            p.type!=(m.ORDER_TYPE_BUY if request['side']=='BUY' else m.ORDER_TYPE_SELL)):
+        raise ValueError('P2_MANAGEMENT_POSITION_MISMATCH')
+    return p
+
+
+def refresh(broker):
+    """Read-only resolution of submitted intents. Never retry a send after restart."""
+    if not path(broker).exists():return
+    with WriterLock(path(broker).with_suffix('.lock')):
+        state=read(broker);changed=False
+        for action in state['actions'].values():
+            if action['status']!='ATTEMPTED':continue
+            request=broker.read()['attempts'][action['client_key']]['request']
+            evidence=broker.evidence(request)
+            if evidence.get('status')=='CLOSED' and evidence.get('history_verified'):
+                action['status']='CONFIRMED' if action['kind']=='CLOSE' else 'SUPERSEDED_CLOSED'
+                action['confirmed_at']=broker.clock().isoformat();changed=True
+            elif action['kind']=='SLTP' and evidence.get('status')=='FILLED':
+                if all(number(evidence[k])==number(action['protection'][k]) for k in ('sl','tp')):
+                    action['status']='CONFIRMED';action['confirmed_at']=broker.clock().isoformat();changed=True
+        if changed:atomic_json(path(broker),state)
+
+
+def prepare(broker,request,operation,key,deadline):
+    from trading_app.p2.demo.engine import confirmed
+    broker.authorized()
+    if not getattr(broker,'management_enabled',False):raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
+    broker.management_guard()
+    if broker.clock()>=timestamp(deadline):raise ValueError('P2_MANAGEMENT_EXPIRED')
+    state=read(broker)
+    if key in state['actions']:
+        previous=state['actions'][key]
+        if previous['client_key']!=request['client_key'] or previous['operation']!=operation:
+            raise ValueError('P2_MANAGEMENT_INTENT_MISMATCH')
+        return state,None,None
+    if any(a['status']=='ATTEMPTED' for a in state['actions'].values()):
+        raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
+    attempt=broker.read()['attempts'].get(request['client_key'])
+    if not attempt or attempt['request']!=request:raise ValueError('P2_MANAGEMENT_NOT_OWNED')
+    evidence=broker.evidence(request)
+    if not confirmed(request,evidence):raise ValueError('P2_MANAGEMENT_POSITION_UNCONFIRMED')
+    p=owned_position(broker,request,evidence);snapshot=broker.snapshot()
+    m=broker.source.module;raw=m.symbol_info(request['symbol'])
+    point=number(snapshot['point'],positive=True)
+    quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
+    direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)
+    freeze=number(getattr(raw,'trade_freeze_level',0))*point
+    if freeze and any(abs(quote-number(x))<=freeze for x in (p.sl,p.tp)):
+        raise ValueError('P2_MANAGEMENT_FROZEN')
+    action=dict(client_key=request['client_key'],operation=operation,deadline=deadline,sequence=len(state['actions']),
+                position_ticket=int(p.ticket),position_id=int(p.identifier),status='PREPARED',
+                created_at=broker.clock().isoformat(),quote_at=snapshot['quote_at'])
+    if operation['action']=='CLOSE':
+        if not getattr(raw,'filling_mode',0)&1:raise ValueError('P2_MANAGEMENT_FOK_UNAVAILABLE')
+        native=dict(action=m.TRADE_ACTION_DEAL,symbol=p.symbol,position=int(p.ticket),volume=float(p.volume),
+                    type=m.ORDER_TYPE_SELL if request['side']=='BUY' else m.ORDER_TYPE_BUY,price=float(quote),
+                    deviation=int(number(broker.settings.slippage_buffer)/point),type_filling=m.ORDER_FILLING_FOK,
+                    type_time=m.ORDER_TIME_GTC,magic=26091801,comment='p2manage:'+key[:20])
+        action['kind']='CLOSE'
+    else:
+        targets=dict(sl=str(p.sl),tp=str(p.tp))
+        if operation['action']=='MOVE_SL_TO_ENTRY':
+            targets['sl']=str(p.price_open)
+            # Do not move an already better stop backwards to entry.
+            if direction*(number(p.sl)-number(p.price_open))>=0:
+                action.update(kind='SLTP',protection=targets,status='ALREADY_PROTECTED')
+                state['actions'][key]=action;return state,None,action
+        elif operation['action'] in ('AMEND_SL','AMEND_TP'):
+            targets['sl' if operation['action']=='AMEND_SL' else 'tp']=operation['price']
+        else:raise ValueError('P2_MANAGEMENT_ACTION_UNSUPPORTED')
+        step=number(getattr(raw,'trade_tick_size',0) or point,positive=True)
+        if any(number(x,positive=True)%step for x in targets.values()):raise ValueError('P2_MANAGEMENT_PRICE_STEP')
+        distance=max(freeze,number(getattr(raw,'trade_stops_level',0))*point)
+        if direction*(quote-number(targets['sl']))<=distance or direction*(number(targets['tp'])-quote)<=distance:
+            raise ValueError('P2_MANAGEMENT_STOP_DISTANCE')
+        # Explicit amendments cannot widen risk beyond the original approved stop.
+        if direction*(number(targets['sl'])-number(request['sl']))<0:
+            raise ValueError('P2_MANAGEMENT_RISK_INCREASE')
+        if direction*(number(targets['tp'])-number(p.price_open))<=0:
+            raise ValueError('P2_MANAGEMENT_TARGET_NOT_PROFIT_SIDE')
+        native=dict(action=m.TRADE_ACTION_SLTP,position=int(p.ticket),symbol=p.symbol,
+                    sl=float(targets['sl']),tp=float(targets['tp']))
+        action.update(kind='SLTP',protection=targets)
+    if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_MANAGEMENT_CHECK_REJECTED')
+    broker.authorized();broker.management_guard()
+    if (broker.clock()>=timestamp(deadline) or
+            not 0<=(broker.clock()-timestamp(snapshot['quote_at'])).total_seconds()<=float(broker.settings.max_quote_age_seconds)):
+        raise ValueError('P2_MANAGEMENT_EXPIRED')
+    # Recheck exact live contract after a potentially slow native preflight.
+    current=owned_position(broker,request,broker.evidence(request))
+    if any(getattr(current,k)!=getattr(p,k) for k in ('ticket','volume','sl','tp')):
+        raise ValueError('P2_MANAGEMENT_POSITION_CHANGED')
+    state['actions'][key]=action
+    return state,native,action
+
+
+def contexts(controller):
+    from trading_app.p2.signals.management import TradeContext
+    from trading_app.p2.demo.engine import confirmed
+    result=[]
+    for record in controller.engine.read()['signals'].values():
+        legs=record.get('legs',[])
+        if len(legs)!=2:continue
+        requests=[x['request'] for x in legs];key=requests[0]['signal_key']
+        originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==key]
+        if not originals or len({r['key'] for r in originals})!=1:continue
+        original=min(originals,key=lambda r:r['observation']['observed_at'])
+        from trading_app.p2.demo.coordinator import conflicting_revision
+        if conflicting_revision(controller.journal,original):continue
+        allocations=[];opened=[]
+        for request in requests:
+            evidence=controller.broker.evidence(request)
+            if confirmed(request,evidence):
+                allocations.append(request['allocation'])
+                at=(evidence.get('fill') or {}).get('at')
+                if at:opened.append(timestamp(at))
+        if not allocations or len(opened)!=len(allocations):continue
+        obs=original['observation']
+        result.append(TradeContext(original['key'],original['provider_id'],controller.broker.account_key(),
+            obs['chat_id'],'XAUUSD',timestamp(obs['published_at']),max(opened),controller.clock(),tuple(allocations)))
+    return result
+
+
+def process(controller,row):
+    from trading_app.p2.signals.management import link
+    from trading_app.p2.signals.pipeline import observation_from_row
+    event=observation_from_row(row);broker=controller.broker
+    available=contexts(controller)
+    if not event.reply_to_message_id:
+        # One account position is insufficient if a newer channel signal was
+        # skipped: an unlinked management message may concern that skipped idea.
+        from trading_app.p2.signals.parser import parse_observation
+        newer=[]
+        for candidate in controller.journal.rows.values():
+            if candidate['provider_id']!=row['provider_id']:continue
+            obs=observation_from_row(candidate)
+            if obs.chat_id!=event.chat_id or not obs.published_at or obs.published_at>event.published_at:continue
+            parsed=parse_observation(obs,candidate['provider_id'],candidate['revision'])
+            if parsed.status=='PARSED' and parsed.action=='NEW_SIGNAL':newer.append((obs.published_at,candidate['key']))
+        if newer:
+            latest=max(at for at,_ in newer);keys={key for at,key in newer if at==latest}
+            available=[c for c in available if keys=={c.source_key}]
+    linked=link(event,row['provider_id'],available,broker.account_key(),as_of=controller.clock(),
+                max_age_seconds=float(controller.settings.max_signal_age_seconds),
+                max_snapshot_age_seconds=float(controller.settings.max_quote_age_seconds))
+    event_key=linked['intent']['event_id'];state=read(broker)
+    if event_key in state['events']:return 'MANAGEMENT_DUPLICATE'
+    # Even rejected/ambiguous receipts get a durable non-executable decision.
+    state['events'][event_key]=dict(source=row['key'],revision=row['revision'],status=linked['reason'],
+                                    linked_source=linked['source_key'],at=controller.clock().isoformat())
+    atomic_json(path(broker),state)
+    if linked['status']!='LINKED_FOR_REVIEW':return 'MANAGEMENT_'+linked['reason']
+    record=controller.engine.read()['signals'][fingerprint(linked['source_key'])]
+    requests={x['request']['allocation']:x['request'] for x in record['legs']}
+    from datetime import timedelta
+    deadline=min(timestamp(row['observation']['observed_at'])+timedelta(seconds=float(controller.settings.max_processing_age_seconds)),
+                 timestamp(row['observation']['published_at'])+timedelta(seconds=float(controller.settings.max_signal_age_seconds))).isoformat()
+    outcomes=[]
+    for i,op in enumerate(linked['operations']):
+        if op['action']=='HOLD':outcomes.append('HOLD_RECORDED');continue
+        if op.get('requires_confirmed_tp1_close'):
+            evidence=broker.evidence(requests[1])
+            if evidence.get('status')!='CLOSED' or not evidence.get('history_verified'):
+                outcomes.append('WAITING_CONFIRMED_TP1_CLOSE');continue
+        outcome=broker.manage(requests[op['allocation']],op,fingerprint([event_key,i]),deadline)
+        outcomes.append(outcome)
+    state=read(broker);state['events'][event_key].update(status='PROCESSED',outcomes=outcomes)
+    atomic_json(path(broker),state)
+    return 'MANAGEMENT_PROCESSED'
+
+
+def protect_runner(controller):
+    """Only native TP1 close evidence or our confirmed early close triggers this."""
+    broker=controller.broker
+    from datetime import timedelta
+    for record in controller.engine.read()['signals'].values():
+        legs={x['request']['allocation']:x['request'] for x in record.get('legs',[])}
+        if set(legs)!={1,2}:continue
+        first=broker.evidence(legs[1]);runner=broker.evidence(legs[2])
+        if first.get('status')!='CLOSED' or not first.get('history_verified') or runner.get('status')!='FILLED':continue
+        state=read(broker)
+        early=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and a['status']=='CONFIRMED' for a in state['actions'].values())
+        if not early and not first.get('closed_by_tp'):continue
+        key=fingerprint(['TP1_TO_ENTRY',legs[2]['client_key']])
+        if key in state['actions']:continue
+        try:
+            controller.arm()
+            broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,
+                          (controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat())
+        except ValueError as error:
+            if str(error) not in ('P2_MANAGEMENT_STOP_DISTANCE','P2_MANAGEMENT_FROZEN','P2_MANAGEMENT_CHECK_REJECTED'):
+                raise
+            controller.execution_reasons[str(error)]+=1
+        finally:broker.permit=None

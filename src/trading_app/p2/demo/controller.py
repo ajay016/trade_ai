@@ -174,6 +174,13 @@ class DemoController(ShadowRecorder):
         if self.execution_error:
             state = 'FAILED'
         native = self.broker.read()
+        if (getattr(self.broker,'management_enabled',False) and verified and not self.execution_error and
+                not self.broker_error and not self.stopping() and state in ('CONNECTED_IDLE','RECORDING')):
+            try:
+                from trading_app.p2.demo.management_execution import protect_runner
+                protect_runner(self)
+            except Exception as error:
+                self.fail(error);state='FAILED'
         self.observe_exits(native)
         costs = {}
         for field in ('profit', 'commission', 'swap', 'fee'):
@@ -204,6 +211,8 @@ class DemoController(ShadowRecorder):
             'open_position_count': len(self.result.get('positions', [])),
             'pending_order_count': len(self.result.get('pending_orders', [])),
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
+            'management_policy': 'CHANNEL_MANAGEMENT_V1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
+            'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',
             'stop_policy': 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL',
             'replacement_policy': 'LOSING_OPPOSITE_V1' if self.engine.replacement_enabled or self.engine.replacement_shadow else 'DISABLED',
             'replacement_mode': 'EXECUTE' if self.engine.replacement_enabled else 'SHADOW' if self.engine.replacement_shadow else 'DISABLED',
@@ -297,6 +306,25 @@ class DemoController(ShadowRecorder):
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
+            from trading_app.p2.signals.management import interpret
+            management=interpret(observation_from_row(row),row['provider_id'])
+            if management['status']=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
+                try:
+                    if (timestamp(row['observation']['observed_at'])<self.started_at or
+                            any(r['key']==row['key'] and r['revision']!=row['revision'] for r in self.journal.rows.values())):
+                        raise ValueError('P2_MANAGEMENT_PRE_SESSION_OR_REVISED')
+                    self.guard();self.reconcile();self.arm()
+                    from trading_app.p2.demo.management_execution import process,protect_runner
+                    outcome=process(self,row)
+                    protect_runner(self)
+                    self.record_decision(row,outcome)
+                except Exception as error:
+                    from trading_app.services.p2_demo_shadow import safe_code
+                    self.record_decision(row,safe_code(error),error=error)
+                    if self.engine.read()['halted']:self.fail(error)
+                    elif isinstance(error,AccountInfoUnavailable):self.pause_broker(error)
+                finally:self.broker.permit=None
+                continue
             if parsed['status']=='PARSED' and parsed['action']=='CANCEL' and self.engine.pending_enabled:
                 try:
                     obs=row['observation']
