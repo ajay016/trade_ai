@@ -1,5 +1,19 @@
 # Project command reference
 
+## Restart blocker changed — 30 September 2026, 13:02 Dhaka
+
+After terminal restart, actual read-only recovery connected to MT5 but returned
+P2_DEMO_SOURCE_TIME_FUTURE at quote_guard.py:38. Three read-only quote probes showed
+broker timestamps0.504–0.680seconds ahead; two Cloudflare clock probes showed the
+PC1.073/1.073seconds behind (third probe failed). Windows Time is STOPPED.
+Start-Service W32Time failed for lack of Windows administrator rights, not Codex
+approval rejection. Owner asked to run in Administrator PowerShell:
+`Set-Service W32Time -StartupType Automatic`, `Start-Service W32Time`, then
+`w32tm /resync /rediscover`. Await result, verify clock and retry read-only resume.
+Do not weaken quote clock checks or claim recovery/current account health. No
+orders, controller start, code/risk change or tests. Saved halt remains. Phase4
+bounded research stays next after resolving this operational blocker.
+
 ## Restart diagnosis — 30 September 2026, 12:51 Dhaka
 
 Owner's12:44 startup log points to p2_demo_run.py's existing durable-halt check;
