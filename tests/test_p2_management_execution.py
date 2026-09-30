@@ -82,6 +82,20 @@ class ManagementExecutionTests(TestCase):
                 self.c.persist([original,edit])
                 self.assertEqual(self.calls,[])
 
+    def test_identical_edit_tp2_close_after_confirmed_tp1(self):
+        self.f.f.close(0,5);self.f.f.deals[-1].reason=5
+        self.c.reconcile();protect_runner(self.c)
+        self.assertEqual(len(self.calls),1)
+        original=replace(self.f.event(3),text='Close tp 2 here\n\n+ 110 pips profit',
+                         reply_to_message_id=None)
+        edit=replace(original,kind=MessageEventKind.EDIT,edited_at=original.published_at,
+                     observed_at=original.observed_at+timedelta(microseconds=32))
+        self.c.persist([original,edit])
+        self.assertEqual(len(self.calls),2)  # Existing runner protection plus one close.
+        self.assertEqual(self.f.f.positions,[])
+        self.c.persist([original,edit]);self.c.reconcile()
+        self.assertEqual(len(self.calls),2)
+
     def test_edit_alone_never_executes_even_when_wording_supported(self):
         self.update('Close TP1',kind=MessageEventKind.EDIT,edited_at=self.f.f.clock.now())
         self.assertEqual(self.calls,[])

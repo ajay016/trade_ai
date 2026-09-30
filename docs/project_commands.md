@@ -1,5 +1,22 @@
 # Project command reference
 
+## TP2 follow-up - 30 September 2026, 14:59 Dhaka
+
+Inspected actual saved VIP TP2 close receipt at 14:56:03.945 Dhaka. Wording was
+understood as CLOSE allocation 2, but decision P2_MANAGEMENT_PRE_SESSION_OR_REVISED
+blocked it because an identical EDIT arrived 32 microseconds later. Controller
+status still showed started_at 08:31:35 UTC: the existing process had not loaded
+repair 11a5441. This is the same revision-guard defect, not language ambiguity.
+At the 08:59:33 UTC snapshot one runner was open, SL at entry4201.969, TP4186.
+No close or restart was issued by the agent; no claim about subsequent exposure.
+Added a specific TP2-after-confirmed-TP1 fake regression with NEW+identical EDIT
+and repeat delivery: all26 management execution tests passed in7.464s. Earlier
+100-test repair result remains separate. No additional runtime change needed.
+Owner must restart once to load11a5441; restart does not replay the old TP2 close.
+That existing position requires an explicit owner decision/manual close if an
+immediate exit is wanted. Do not silently reroute stale messages into orders.
+Phase2 dynamic operational acceptance remains pending. Research plan unchanged.
+
 ## Missed TP1 instruction repaired — 30 September 2026
 
 Actual live close-TP1 receipt at 14:42:19 Dhaka parsed correctly but was blocked by
