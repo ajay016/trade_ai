@@ -1,5 +1,21 @@
 # Current project handoff
 
+## Missed TP1 instruction repaired — 30 September 2026
+
+Actual live close-TP1 receipt at 14:42:19 Dhaka parsed correctly but was blocked by
+an identical-content EDIT arriving in the same batch. Separate 14:42:36 "Move SL
+back to entry" wording was unsupported. Repaired management-only revision check
+and wording; changed content/link/removal still blocks, EDIT alone never executes.
+The broker later closed TP1 at 14:51:01 for +$4.97 and the existing controller
+confirmed runner SL moved to actual entry 4201.969, TP2 4186; one runner remained
+at inspection. Agent sent no orders and did not stop/start the running controller.
+Restart once to load code; old instructions are not replayed or redirected to TP2.
+Full evidence, functions, test command and start/status/report instructions:
+[Management receipt repair](p2_management_receipt_fix_20260930.md).
+100 targeted offline tests passed in 15.823s, including five new tests.
+This is Phase2.3b/c repair;2.1–2.2 dynamic acceptance remains pending. Phase4 research
+next step unchanged. No .env/sizing/risk changes; unrelated P1 work preserved.
+
 ## Restart recovery passed — 30 September 2026, 13:36 Dhaka
 
 Agent actually ran read-only `p2_demo_run resume` with the existing terminal path.

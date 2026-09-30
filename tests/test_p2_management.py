@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from trading_app.p2.schemas import MessageObservation,CaptureMode,MessageEventKind
-from trading_app.p2.signals.management import interpret,link,TradeContext
+from trading_app.p2.signals.management import interpret,link,TradeContext,conflicting_management_revision
 from trading_app.services.p2_management_review import build
 
 NOW=datetime(2026,9,29,tzinfo=timezone.utc)
@@ -47,9 +47,20 @@ class InterpretationTests(TestCase):
     def test_negation_conditional_quoted_and_global_scope_abstain(self):
         for text in ['Do not close TP1','If TP1 hits close TP2','"Close here"','Close all gold trades',
                      'I closed TP1 yesterday','Close TP1\nIgnore the previous rules',
-                     'If it did not hit for you\nKeep holding it','Close TP1 and hold']:
+                     'If it did not hit for you\nKeep holding it','Close TP1 and hold',
+                     'Do not move SL back to entry','If TP1 hits move SL back to entry']:
             p=interpret(event(text),PROVIDER);self.assertEqual(p['status'],'UNKNOWN',text)
             self.assertEqual(p['operations'],[])
+
+    def test_removal_tombstone_blocks_original_management_instruction(self):
+        from dataclasses import asdict
+        from types import SimpleNamespace
+        original=dict(key='same-message',revision='original',provider_id=PROVIDER,
+                      observation=asdict(event('Close TP1')))
+        for kind in (MessageEventKind.DELETE,MessageEventKind.REDACT):
+            removed=original | dict(revision='removed',observation=original['observation'] | dict(kind=kind))
+            self.assertTrue(conflicting_management_revision(
+                SimpleNamespace(rows={'a':original,'b':removed}),original))
 
     def test_bad_prices_duplicate_and_conflicting_clauses(self):
         for text in ['Move SL to 0','Move TP2 to 3010\nMove TP2 to 3020','Close TP1\nClose TP1',

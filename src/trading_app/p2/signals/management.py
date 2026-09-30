@@ -10,7 +10,22 @@ import unicodedata
 from trading_app.p2.schemas import CaptureMode, MessageEventKind
 from trading_app.p2.signals.parser import DECORATIONS, NUMBER, PROFILES
 
-VERSION = 'management-review-1'
+VERSION = 'management-review-1.1'
+
+
+def conflicting_management_revision(journal, row):
+    """Ignore edit metadata only; changed content or trade linkage still blocks."""
+    fields = ('published_at', 'text', 'caption', 'reply_to_message_id',
+              'reply_to_chat_id', 'media_kind', 'grouped_id')
+    original = row['observation']
+    # Telegram can deliver NEW and EDIT together with byte-identical content.
+    # Only the original live NEW may execute; this never promotes an EDIT or
+    # merges altered wording, changed reply targets, or removal tombstones.
+    return any(r['provider_id'] != row['provider_id'] or
+               r['observation']['kind'] not in ('NEW', 'EDIT') or
+               any(r['observation'].get(k) != original.get(k) for k in fields)
+               for r in journal.rows.values()
+               if r['key'] == row['key'] and r['revision'] != row['revision'])
 
 
 def interpret(event, provider):
@@ -58,7 +73,7 @@ def interpret(event, provider):
                 scope = close[1] or 'TRADE'
                 scope = '1' if scope in ('TP1','TP 1') else '2' if scope in ('TP2','TP 2','RUNNER','REMAINING TRADE','REMAINING POSITION') else 'OPEN'
                 ops.append(dict(action='CLOSE', allocation=scope)); continue
-            if clause in ('MOVE SL TO ENTRY', 'MOVE SL TO BREAKEVEN', 'MOVE STOP LOSS TO ENTRY'):
+            if clause in ('MOVE SL TO ENTRY', 'MOVE SL BACK TO ENTRY', 'MOVE SL TO BREAKEVEN', 'MOVE STOP LOSS TO ENTRY'):
                 ops.append(dict(action='MOVE_SL_TO_ENTRY', allocation='OPEN')); continue
             amend = re.fullmatch(r'(?:MOVE|SET|CHANGE) (SL|STOP LOSS|TP ?[12]) (?:TO|@) ('+NUMBER+r')', clause)
             if amend:

@@ -306,12 +306,12 @@ class DemoController(ShadowRecorder):
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
-            from trading_app.p2.signals.management import interpret
+            from trading_app.p2.signals.management import interpret, conflicting_management_revision
             management=interpret(observation_from_row(row),row['provider_id'])
             if management['status']=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
                 try:
                     if (timestamp(row['observation']['observed_at'])<self.started_at or
-                            any(r['key']==row['key'] and r['revision']!=row['revision'] for r in self.journal.rows.values())):
+                            conflicting_management_revision(self.journal,row)):
                         raise ValueError('P2_MANAGEMENT_PRE_SESSION_OR_REVISED')
                     self.guard();self.reconcile();self.arm()
                     from trading_app.p2.demo.management_execution import process,protect_runner

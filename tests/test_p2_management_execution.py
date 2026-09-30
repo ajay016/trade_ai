@@ -8,7 +8,7 @@ from unittest.mock import patch
 import test_p2_demo_controller as fixtures
 from trading_app.p2.demo.engine import confirmed
 from trading_app.p2.demo.management_execution import read,path,protect_runner,refresh,protection
-from trading_app.p2.schemas import CaptureMode
+from trading_app.p2.schemas import CaptureMode, MessageEventKind
 from trading_app.p2.storage.journal import atomic_json
 
 
@@ -59,6 +59,40 @@ class ManagementExecutionTests(TestCase):
         self.assertEqual(p.tp,3020)
         self.c.reconcile()
         self.assertTrue(confirmed(self.requests[2],self.b.evidence(self.requests[2])))
+
+    def test_identical_edit_in_same_batch_does_not_suppress_original_close(self):
+        original=replace(self.f.event(3),text='Close tp 1 \n\n+ 30 pips profit',reply_to_message_id=None)
+        edit=replace(original,kind=MessageEventKind.EDIT,edited_at=original.published_at,
+                     observed_at=original.observed_at+timedelta(microseconds=39))
+        self.c.persist([original,edit])
+        self.assertEqual(len(self.calls),2)  # One TP1 close, one runner stop amendment.
+        self.assertEqual(len(self.f.f.positions),1)
+        self.assertEqual(self.f.f.positions[0].sl,self.f.f.positions[0].price_open)
+        self.c.persist([edit,original])
+        self.c.reconcile();protect_runner(self.c)
+        self.assertEqual(len(self.calls),2)
+
+    def test_changed_management_text_or_link_still_blocks_original(self):
+        for mid,change in enumerate([dict(text='Close TP2'),dict(reply_to_message_id=999),
+                                   dict(published_at=self.f.f.clock.now()-timedelta(seconds=1)),
+                                   dict(caption='Do not close')],10):
+            with self.subTest(change=change):
+                original=replace(self.f.event(mid),text='Close TP1',reply_to_message_id=2)
+                edit=replace(original,kind=MessageEventKind.EDIT,edited_at=original.published_at,**change)
+                self.c.persist([original,edit])
+                self.assertEqual(self.calls,[])
+
+    def test_edit_alone_never_executes_even_when_wording_supported(self):
+        self.update('Close TP1',kind=MessageEventKind.EDIT,edited_at=self.f.f.clock.now())
+        self.assertEqual(self.calls,[])
+
+    def test_move_sl_back_to_entry_with_identical_edit(self):
+        self.m.raw.bid=3006;self.m.raw.ask=3006.2  # Both targets still above this BUY quote.
+        original=replace(self.f.event(3),text='Move SL back to entry',reply_to_message_id=2)
+        edit=replace(original,kind=MessageEventKind.EDIT,edited_at=original.published_at)
+        self.c.persist([original,edit])
+        self.assertEqual(len(self.calls),2)
+        self.assertTrue(all(p.sl==p.price_open for p in self.f.f.positions))
 
     def test_compound_instruction_no_duplicate_auto_stop(self):
         self.update('Close TP1 here\nMove SL to entry')
