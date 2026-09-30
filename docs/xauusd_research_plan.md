@@ -1,5 +1,24 @@
 # XAUUSD research plan
 
+## Restart recovery passed — 30 September 2026, 13:36 Dhaka
+
+Agent actually ran read-only `p2_demo_run resume` with the existing terminal path.
+Result: P2_DEMO_RESTART_CHECK_PASSED, saved halt cleared, zero open positions and
+pending orders; balance/equity $404 at 07:36:12 UTC. Six tracked attempts reconciled,
+two partial pairs recovered; existing loss budget preserved. No orders sent.
+This supersedes the previous blocked snapshot; it does not establish permanent
+Windows clock health. Owner starts the controller separately.
+
+Previously requested dynamic management was not activated locally. Agent ran
+`python -m trading_app.services.p2_demo_run adopt-management` and received
+P2_MANAGEMENT_POLICY_SAVED (zero orders, existing sizing/risk unchanged).
+No need to repeat either successful command. From the activated VS Code terminal:
+`python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`.
+Use another terminal for `python -m trading_app.services.p2_demo_run status`.
+No controller started by agent. No runtime code changes or tests; operational
+recovery and policy-saving commands verified. Phase4 bounded exit research remains
+next; dynamic operational acceptance still requires observed demo operation.
+
 ## Restart blocker changed — 30 September 2026, 13:02 Dhaka
 
 After terminal restart, actual read-only recovery connected to MT5 but returned
