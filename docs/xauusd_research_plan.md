@@ -1,5 +1,18 @@
 # XAUUSD research plan
 
+## Restart diagnosis — 30 September 2026, 12:51 Dhaka
+
+Owner's12:44 startup log points to p2_demo_run.py's existing durable-halt check;
+no new order submission occurred. Agent actually ran read-only `p2_demo_run resume`
+with the saved MT5 terminal path, inside and outside the sandbox: both returned
+P2_MT5_CONNECTION_FAILED at quote_capture.py:62. Windows reports terminal64.exe
+running/responding at the expected path, but this does not prove API connectivity.
+Halt remains; no current exposure/balance conclusion, no recovery success, no
+controller start or orders. Asked owner to restart MT5 and confirm the Exness demo
+connection before one more read-only recovery. See data/p2/reports/demo_restart.json.
+No code/settings/plan change or tests needed. Phase4 bounded exit experiment remains
+the saved development next step; this operational blocker takes priority meanwhile.
+
 ## Dynamic exit dataset — 30 September 2026 (latest)
 
 Phase3.1/3.2 protocol/builder completed and run:855 rows,258 resolved gross proxy
