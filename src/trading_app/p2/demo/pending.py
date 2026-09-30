@@ -70,6 +70,25 @@ def verify_limit_order(module, order, request):
                     [('volume_initial', 'volume'), ('price_open', 'price'), ('sl', 'sl'), ('tp', 'tp')]))
 
 
+def verify_filled_limit_order(module, order, request):
+    """Filled history header only; exact deals and live protection must follow."""
+    native = native_limit_request(module, request)
+    # Observed Exness filled-order history clears pending-only metadata. Never
+    # extend this allowance to resting/canceled orders, or use it as fill proof.
+    # The caller still verifies the exact opening deal's strategy tag, side,
+    # volume and position, and the engine checks the actual position's SL/TP.
+    return (getattr(order, 'state', None) == module.ORDER_STATE_FILLED
+            and all(getattr(order, k, None) == native[k] for k in ('symbol', 'type'))
+            and getattr(order, 'magic', None) in (0, native['magic'])
+            and getattr(order, 'type_time', None) in (module.ORDER_TIME_GTC, native['type_time'])
+            and getattr(order, 'time_expiration', None) in
+                (0, native['expiration'], native['expiration']//60*60)
+            and number(getattr(order, 'volume_current', -1)) == 0
+            and all(number(getattr(order, k, -1)) == number(request[v]) for k, v in
+                    [('volume_initial', 'volume'), ('price_open', 'price')])
+            and all(number(getattr(order, k, -1)) in (0, number(request[k])) for k in ('sl', 'tp')))
+
+
 def check_limit_pair(broker, requests, snapshot, settings, *, reserved=()):
     """Read-only broker feasibility. Replacement checks do not cancel anything."""
     m = broker.source.module

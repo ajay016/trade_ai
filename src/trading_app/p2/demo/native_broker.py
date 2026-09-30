@@ -401,13 +401,18 @@ class NativeBroker(NativeChecks):
                                          timestamp(request['expires_at'])+timedelta(minutes=5))
             if history is not None:
                 history=[o for o in history if o.ticket==attempt['order_ticket']] if len(history)<=10000 else None
-        if history is None or len(history)!=1 or history[0].ticket!=attempt['order_ticket'] or not verify_limit_order(m,history[0],request):
-            return unknown
+        if history is None or len(history)!=1 or history[0].ticket!=attempt['order_ticket']:
+            return unknown | {'reason':'P2_DEMO_PENDING_HISTORY_UNAVAILABLE'}
         o=history[0]
         if o.state==m.ORDER_STATE_FILLED:
+            from trading_app.p2.demo.pending import verify_filled_limit_order
+            if not verify_filled_limit_order(m,o,request):
+                return unknown | {'reason':'P2_DEMO_FILLED_LIMIT_CONTRACT_MISMATCH'}
             # Fill may be hours after placement. Main deal lookup uses the entire
             # bounded resting lifetime, then exact order and position identity.
             return None
+        if not verify_limit_order(m,o,request):
+            return unknown | {'reason':'P2_DEMO_PENDING_CONTRACT_MISMATCH'}
         statuses={m.ORDER_STATE_CANCELED:'CANCELED',m.ORDER_STATE_EXPIRED:'EXPIRED',m.ORDER_STATE_REJECTED:'REJECTED'}
         if o.state not in statuses or getattr(o,'position_id',0)!=0 or number(o.volume_current)!=number(request['volume']):
             return unknown

@@ -121,6 +121,57 @@ class PendingNativeTests(TestCase):
         self.assertEqual(next(iter(state['signals'].values()))['state'],'SETTLED')
         self.assertFalse(state['halted'])
 
+    def test_filled_history_cleared_fields_use_exact_deals_and_live_protection(self):
+        self.execute()
+        for o in list(self.pending):
+            self.fill(o)
+            o.magic=0;o.sl=0.;o.tp=0.;o.type_time=0;o.time_expiration=0
+        self.f.broker.reconcile()
+        state=self.f.engine.reconcile(self.f.broker)
+        self.assertFalse(state['halted'])
+        self.assertEqual(next(iter(state['signals'].values()))['state'],'OPEN_PAIR')
+        self.f.close(0,4);self.f.close(0,14)
+        self.f.broker.reconcile()
+        state=self.f.engine.reconcile(self.f.broker)
+        self.assertFalse(state['halted'])
+        self.assertEqual(next(iter(state['signals'].values()))['state'],'SETTLED')
+        self.assertEqual(len(self.calls),2)  # Reconciliation never resubmits.
+
+    def test_cleared_filled_history_does_not_bypass_deal_ownership(self):
+        self.execute();o=self.pending[0];self.fill(o)
+        o.magic=0;o.sl=0.;o.tp=0.;o.type_time=0;o.time_expiration=0
+        self.f.deals[-1].magic=0
+        r=next(a['request'] for a in self.f.broker.read()['attempts'].values()
+               if a['order_ticket']==o.ticket)
+        self.assertEqual(self.f.broker.evidence(r)['status'],'UNKNOWN')
+
+    def test_cleared_history_does_not_accept_missing_live_stop(self):
+        self.execute();o=self.pending[0];self.fill(o)
+        o.magic=0;o.sl=0.;o.tp=0.;o.type_time=0;o.time_expiration=0
+        self.f.positions[0].sl=0
+        state=self.f.engine.reconcile(self.f.broker)
+        self.assertTrue(state['halted'])
+
+    def test_filled_history_header_alone_never_proves_a_fill(self):
+        self.execute();o=self.pending[0];self.fill(o)
+        o.magic=0;o.sl=0.;o.tp=0.;o.type_time=0;o.time_expiration=0
+        self.f.deals.clear()
+        r=next(a['request'] for a in self.f.broker.read()['attempts'].values()
+               if a['order_ticket']==o.ticket)
+        self.assertEqual(self.f.broker.evidence(r)['status'],'UNKNOWN')
+
+    def test_filled_header_rejects_changed_contract_and_partial_volume(self):
+        from trading_app.p2.demo.pending import verify_filled_limit_order
+        self.execute();o=self.pending[0];self.fill(o)
+        r=next(a['request'] for a in self.f.broker.read()['attempts'].values()
+               if a['order_ticket']==o.ticket)
+        for field,value in [('magic',999),('sl',2980),('tp',3050),('price_open',2999),
+                            ('volume_initial',.02),('volume_current',.005),('type',3),
+                            ('symbol','OTHER'),('time_expiration',o.time_expiration+60)]:
+            with self.subTest(field=field):
+                changed=deepcopy(o);setattr(changed,field,value)
+                self.assertFalse(verify_filled_limit_order(self.m,changed,r))
+
     def test_broker_expiry_settles_without_closing_positions_or_sending(self):
         self.execute()
         for o in list(self.pending):

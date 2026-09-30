@@ -1,5 +1,29 @@
 # Current project handoff
 
+## Filled pending-order history repair - 1 October 2026, 00:54 Dhaka
+
+Latest failure was P2_DEMO_RECONCILIATION_REQUIRED at September30 17:09:39 Dhaka,
+after owner had restarted at15:08:56. Distinct from the identical-edit repair.
+Two BUY LIMIT4181 orders filled; Exness history changed magic/SL/TP/expiry to0 and
+type_time toGTC. Old verification incorrectly required resting-order fields after
+fill. Exact opening deals retained strategy magic26091801 and confirmed ownership.
+Those two trades later hit broker TP4185/4195: +$4/+14, actual read-only deal evidence.
+
+Implemented pending.verify_filled_limit_order and state-specific native limit_evidence:
+filled headers permit observed cleared metadata only; exact order/deal/position,
+side, volume and live SL/TP validation remain. Resting and canceled orders retain
+strict original contract checks. Added five broker-shaped regression tests including
+no-deal/wrong-magic/missing-live-stop/changed-contract rejection.134 targeted tests
+passed in17.398s. Before repair the real-shaped fill test failed reconciliation.
+
+Actually ran read-only resume after repair: P2_DEMO_RESTART_CHECK_PASSED at
+2026-09-30T18:54:06Z;12attempts reconciled, balance/equity449.08, zero open/pending,
+halt cleared,0orders sent. Controller not started. Existing approvals/risk/P1 work
+preserved. No .env change. Run only the regular p2_demo_run run command; recovery
+already done. Full instructions: p2_pending_expiry_recovery.md (latest notice).
+This is Phase1.2 pending-lifecycle repair; dynamic acceptance2.1-2.2 remains pending,
+Phase4 research next unchanged. Tests do not establish error-free broker operation.
+
 ## TP2 follow-up - 30 September 2026, 14:59 Dhaka
 
 Inspected actual saved VIP TP2 close receipt at 14:56:03.945 Dhaka. Wording was
