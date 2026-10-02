@@ -1,0 +1,162 @@
+"""Read-only owned-allocation binding. No submission or controller activation."""
+from copy import deepcopy
+from datetime import timedelta
+import json
+
+from trading_app.p2.demo.engine import confirmed
+from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
+from trading_app.p2.storage.journal import atomic_json, WriterLock
+
+VERSION = 'workflow-binding-1'
+
+
+def position_contract(position):
+    return dict(position_id=int(position.identifier), ticket=int(position.ticket),
+                symbol=position.symbol, side='BUY' if position.type == 0 else 'SELL',
+                volume=str(number(position.volume)), entry=str(number(position.price_open)),
+                sl=str(number(position.sl)), tp=str(number(position.tp)))
+
+
+def capture(controller, workflow):
+    """Join engine requests, durable broker attempts, source rows and native evidence.
+
+    Caller supplies an already connected controller; this does not connect, arm,
+    reconcile sends or change approval. A moving snapshot is rejected as a whole.
+    """
+    broker=controller.broker; start=controller.clock()
+    broker.source.check_identity()
+    account=broker.account_key(); engine=controller.engine.read(); attempts=broker.read()['attempts']
+    if engine['account_key'] != account or engine['settings_digest'] != controller.settings.digest:
+        raise ValueError('P2_BINDING_ACCOUNT_MISMATCH')
+    before=broker.source.module.positions_get()
+    if before is None:raise ValueError('P2_BINDING_EXPOSURE_UNKNOWN')
+    positions=[position_contract(p) for p in before]; allocations=[]
+    for record in engine['signals'].values():
+        for leg in record.get('legs',[]):
+            request=leg['request']; client=request['client_key']
+            originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==request['signal_key']]
+            if not originals:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
+            original=min(originals,key=lambda r:r['observation']['observed_at'])
+            obs=original['observation']
+            if original['provider_id']!=workflow.provider or obs['chat_id']!=workflow.chat_id:continue
+            idea=workflow.state['ideas'].get(str(obs['message_id']))
+            if not idea or idea.get('invalidated') or idea['source_key']!=original['key']:
+                raise ValueError('P2_BINDING_SOURCE_CHANGED')
+            from trading_app.p2.demo.coordinator import conflicting_revision
+            if conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
+            attempt=attempts.get(client)
+            if not attempt or attempt['request']!=request:raise ValueError('P2_BINDING_NOT_OWNED')
+            item=dict(idea_id=str(obs['message_id']),client_key=client,allocation=request['allocation'],
+                      side=request['side'],symbol=request['symbol'],state='UNRESOLVED',
+                      request_digest=fingerprint(request))
+            evidence=broker.evidence(request)
+            if confirmed(request,evidence):
+                matches=[p for p in positions if p['position_id']==evidence.get('position_id')]
+                if len(matches)!=1:raise ValueError('P2_BINDING_POSITION_MISSING')
+                p=matches[0]
+                if (p['side']!=request['side'] or p['symbol']!=request['symbol'] or
+                    number(p['volume'])!=number(request['volume']) or
+                    any(number(p[k])!=number(evidence[k]) for k in ('sl','tp')) or
+                    number(p['entry'])!=number(evidence['price'])):
+                    raise ValueError('P2_BINDING_POSITION_CHANGED')
+                opened=(evidence.get('fill') or {}).get('at')
+                if not opened:raise ValueError('P2_BINDING_FILL_TIME_UNKNOWN')
+                item.update(p,state='OPEN',opened_at=opened)
+            elif evidence.get('status')=='CLOSED' and evidence.get('history_verified'):
+                item['state']='CLOSED'
+            allocations.append(item)
+    after=broker.source.module.positions_get()
+    if after is None or sorted(positions,key=lambda p:p['ticket'])!=sorted(
+            [position_contract(p) for p in after],key=lambda p:p['ticket']):
+        raise ValueError('P2_BINDING_SNAPSHOT_CHANGED')
+    broker.source.check_identity()
+    if account!=broker.account_key() or controller.engine.read()!=engine or broker.read()['attempts']!=attempts:
+        raise ValueError('P2_BINDING_LEDGER_CHANGED')
+    return dict(account_key=account,settings_digest=controller.settings.digest,
+                provider=workflow.provider,chat_id=workflow.chat_id,captured_at=start.isoformat(),
+                allocations=allocations)
+
+
+def bind(workflow, record, snapshot, settings, now):
+    """Freeze candidates for preflight, not permission to execute them."""
+    if snapshot['provider']!=workflow.provider or snapshot['chat_id']!=workflow.chat_id:
+        raise ValueError('P2_BINDING_CHANNEL_MISMATCH')
+    if snapshot['settings_digest']!=settings.digest:raise ValueError('P2_BINDING_SETTINGS_CHANGED')
+    if not 0 <= (now-timestamp(snapshot['captured_at'])).total_seconds() <= float(settings.max_quote_age_seconds):
+        raise ValueError('P2_BINDING_STALE_SNAPSHOT')
+    if record not in workflow.state['events']:raise ValueError('P2_BINDING_UNKNOWN_EVENT')
+    rows=snapshot['allocations']; keys=[r['client_key'] for r in rows]
+    open_rows=[r for r in rows if r['state']=='OPEN']
+    if (len(keys)!=len(set(keys)) or len({r['position_id'] for r in open_rows})!=len(open_rows)
+            or len({(r['idea_id'],r['allocation']) for r in rows})!=len(rows)):
+        raise ValueError('P2_BINDING_DUPLICATE_OWNERSHIP')
+    for r in rows:
+        idea=workflow.state['ideas'].get(r['idea_id'])
+        if (not idea or idea.get('invalidated') or idea['side']!=r['side'] or
+            r['allocation'] not in (1,2) or r['state'] not in ('OPEN','CLOSED','UNRESOLVED')):
+            raise ValueError('P2_BINDING_ALLOCATION_INVALID')
+        if r['state']=='OPEN' and (r['ticket']<=0 or r['position_id']<=0 or number(r['volume'])<=0):
+            raise ValueError('P2_BINDING_POSITION_INVALID')
+    deadline=min(timestamp(record['received_at'])+timedelta(seconds=float(settings.max_processing_age_seconds)),
+                 timestamp(record['source_at'])+timedelta(seconds=float(settings.max_signal_age_seconds)))
+    node=workflow.state['nodes'].get(str(record['message_id']),{})
+    blocked=None
+    if record['capture_mode']!='LIVE_CAPTURE' or record['kind']!='NEW' or record.get('edited_at'):blocked='NOT_FRESH_LIVE_MESSAGE'
+    elif node.get('invalidated'):blocked='SOURCE_REVISION_CHANGED'
+    elif not timestamp(record['source_at'])<=timestamp(record['received_at'])<=now<deadline:blocked='MESSAGE_EXPIRED_OR_FUTURE'
+    result=dict(version=VERSION,event_id=record['event_id'],message_id=record['message_id'],
+                account_key=snapshot['account_key'],settings_digest=settings.digest,
+                snapshot_at=snapshot['captured_at'],bound_at=now.isoformat(),deadline=deadline.isoformat(),
+                execution_eligible=False,status=blocked or 'REVIEWED',operations=[])
+    if blocked:return result
+    for index,link in enumerate(record['links']):
+        op=deepcopy(link['operation']); targets=[]; reason=link['reason']
+        # Claims, incomplete entries, corrections and price conditions are not
+        # executable commands. The future executor must explicitly support them.
+        if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
+            reason='CONTEXT_OR_DEPENDENCY_ONLY'
+        elif not link['targets']:
+            reason='UNRESOLVED_SOURCE_REFERENCE'
+        else:
+            candidates=[r for r in rows if r['idea_id'] in link['targets'] and
+                        (op['allocation']=='OPEN' or r['allocation']==int(op['allocation'])) and
+                        (op['side'] is None or r['side']==op['side'])]
+            if any(r['state']=='UNRESOLVED' for r in candidates):reason='OWNERSHIP_OR_FILL_UNRESOLVED'
+            elif any(timestamp(r['opened_at'])>timestamp(record['received_at']) for r in candidates if r['state']=='OPEN'):
+                reason='POSITION_OPENED_AFTER_INSTRUCTION'
+            else:
+                targets=[deepcopy(r) for r in candidates if r['state']=='OPEN']
+                reason='BOUND_FOR_PREFLIGHT' if targets else 'NO_OWNED_OPEN_ALLOCATION'
+        result['operations'].append(dict(index=index,operation=op,reason=reason,targets=targets,
+            action_keys=[fingerprint([snapshot['account_key'],workflow.provider,workflow.chat_id,
+                                    record['message_id'],index,t['client_key']]) for t in targets]))
+    return result
+
+
+def freeze(path, workflow, record, snapshot, settings, now):
+    """Write once per source message. Restart never adds new basket members."""
+    with WriterLock(path.with_suffix('.lock')):
+        binding=[snapshot['account_key'],settings.digest,workflow.provider,workflow.chat_id]
+        state=json.loads(path.read_text()) if path.exists() else dict(version=VERSION,binding=binding,messages={})
+        if state['version']!=VERSION or state['binding']!=binding:raise ValueError('P2_BINDING_STORE_MISMATCH')
+        key=str(record['message_id'])
+        if workflow.state['nodes'].get(key,{}).get('invalidated'):
+            raise ValueError('P2_BINDING_SOURCE_CHANGED')
+        if record.get('resolution')=='DUPLICATE_CONTENT':
+            # An identical delivery has no new links. Reuse the first retained
+            # interpretation instead of treating its empty link list as a change.
+            record=next(r for r in workflow.state['events'] if str(r['message_id'])==key)
+        # Receipt/event IDs can change on duplicate deliveries; semantic content
+        # cannot silently change a frozen instruction or its target set.
+        content=fingerprint([record['intent'],record['source_at'],record['links']])
+        old=state['messages'].get(key)
+        if old:
+            if old['content']!=content:raise ValueError('P2_BINDING_INSTRUCTION_CHANGED')
+            if any(workflow.state['ideas'].get(t['idea_id'],{}).get('invalidated',True)
+                   for op in old['result']['operations'] for t in op['targets']):
+                raise ValueError('P2_BINDING_SOURCE_CHANGED')
+            return deepcopy(old['result'])
+        result=bind(workflow,record,snapshot,settings,now)
+        state['messages'][key]=dict(content=content,result=result)
+        atomic_json(path,state)
+        return result

@@ -149,6 +149,7 @@ class WorkflowLedger:
         if s['last_at'] and at<datetime.fromisoformat(s['last_at']):raise ValueError('P2_WORKFLOW_OUT_OF_ORDER')
         intent=understand(event,self.provider);key=str(event.message_id)
         result=dict(event_id=identity,message_id=event.message_id,source_at=str(event.published_at),received_at=str(event.observed_at),
+                    edited_at=event.edited_at.isoformat() if event.edited_at else None,
                     context_at=at.isoformat(),capture_mode=str(event.capture_mode),kind=str(event.kind),intent=asdict(intent),
                     links=[],execution_eligible=False,broker_targets=[],broker_state='NOT_SUPPLIED')
         semantic=digest([event.text,event.caption,event.reply_to_message_id,event.reply_to_chat_id,str(event.published_at)])

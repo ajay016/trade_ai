@@ -1,5 +1,27 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Owned-allocation binding implemented — 3 October 2026
+
+Phase 2.3b: read-only ownership adapter, per-allocation selector and durable frozen
+instruction targets implemented in p2/demo/workflow_binding.py. workflow.py now
+retains edit time. New p2_workflow_binding_selftest command/report and 21 tests.
+Full functions, commands, limitations and phase/subphase accounting:
+[p2_workflow_binding.md](p2_workflow_binding.md).
+Validation actually run: 72 targeted tests passed (21 new + 25 workflow + 26
+management execution); six invented report examples passed; saved 227-message
+replay still matches 227 reviewed expectations, including unresolved cases.
+No real account inspection, MT5/Telegram connection, orders, ML or trading restart.
+The adapter is NOT wired into the controller yet. Bound targets require fresh
+execution preflight; no changed size/risk/approval/.env settings or broker blocks.
+Command ALREADY RUN: `python -m trading_app.services.p2_workflow_binding_selftest`.
+Report: data/p2/reports/workflow_binding/index.html (SYNTHETIC ONLY, not P/L).
+NEXT within plan: 2.3c/d expanded controller close/amend integration, per-target
+outcomes and restart reconciliation; then 2.3e hedge/add-on portfolio limits,
+2.3f integrated sequence acceptance and 2.1/2.2 observed operational acceptance.
+Phase3 preserved; bounded Phase4 ML deferred behind these repairs; Phases5–9
+pending/conditional. P1 and unrelated changes preserved. Existing demo command
+continues the narrower policy; no current running/account state was inspected.
+
 ## Contextual workflow replay implemented — 2 October 2026
 
 Revised Phase 2.3a/b offline slice implemented: typed intent grammar, durable
