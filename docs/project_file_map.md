@@ -1,5 +1,26 @@
 # Project file map
 
+## VIP workflow review and revised next implementation - 2 October 2026
+
+Reviewed all227 accessible text/caption posts for Oct1-2 through18:18:30 Dhaka
+(retrieved18:20:43;3pages reached start boundary):160 yesterday,67 today. Three
+non-text media bodies not inspected.32 complete signals,17 recognised management,
+16 claims,162 other/unsupported; not an accuracy score or162 missed commands.
+Actual sequences require side/basket management, reply-specific closes, conditional
+multi-message instructions, later corrections and explicit simultaneous hedges.
+Existing one-pair/opposite-replacement semantics cannot reproduce this workflow.
+Owner approved stop; confirmedSTOPPED18:20:10, no positions/pending at that snapshot.
+No trades/settings/runtime changes, ML or restart by agent. Remains stopped.
+Full findings, finite deliverables and commands:
+[p2_channel_workflow_review_20261002.md](p2_channel_workflow_review_20261002.md).
+Private all-message report:data/p2/reports/channel_workflow_review/index.html.
+NEXT:2.3a/b typed context/intent ledger and reviewed full-sequence replay;then2.3c/d
+management execution, new2.3e hedge/basket risk and2.3f sequence acceptance before
+2.1/2.2 operational completion. Existing Phase3 preserved;Phase4 research deferred
+behind these operational gaps. Phases5-9 pending;P1 preserved. Constrained language
+model interpretation is an evaluation candidate, not activated/trained/assumed
+accurate; explicit commands never wait for predictive ML. Existing limits unchanged.
+
 ## Filled pending-order history repair - 1 October 2026, 00:54 Dhaka
 
 Latest failure was P2_DEMO_RECONCILIATION_REQUIRED at September30 17:09:39 Dhaka,
