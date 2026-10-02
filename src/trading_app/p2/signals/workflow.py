@@ -1,0 +1,247 @@
+"""Offline channel-intent ledger. No broker import, order capability or model calls."""
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime
+from decimal import Decimal
+import hashlib
+import json
+import re
+import unicodedata
+
+from trading_app.p2.signals.management import interpret
+from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
+
+VERSION = 'channel-workflow-1'
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class Operation:
+    action: str
+    scope: str = 'CONTEXT'
+    side: str | None = None
+    allocation: str = 'OPEN'
+    price: str | None = None
+    condition: str | None = None
+    evidence_line: int = 0
+
+    def __post_init__(self):
+        if self.action not in {'ENTRY','PRECURSOR','SIZE','ADD','HEDGE','CLOSE','AMEND_SL',
+                               'AMEND_TP','MOVE_SL_TO_ENTRY','HOLD','CONDITION','CONTINUE_CLOSE','CORRECTION','CLAIM'}:
+            raise ValueError('P2_WORKFLOW_ACTION')
+        if self.scope not in {'CONTEXT','SIDE','BASKET','NONE'} or self.side not in (None,'BUY','SELL'):
+            raise ValueError('P2_WORKFLOW_SCOPE')
+        if self.allocation not in ('OPEN','1','2'):
+            raise ValueError('P2_WORKFLOW_ALLOCATION')
+        if self.price is not None and (not re.fullmatch(NUMBER,self.price) or Decimal(self.price)<=0):
+            raise ValueError('P2_WORKFLOW_PRICE')
+
+
+@dataclass(frozen=True)
+class Intent:
+    status: str
+    operations: tuple[Operation, ...] = ()
+    reason: str = 'FULL_MESSAGE_MATCH'
+    # Original lines support review without treating text as executable input.
+    evidence: tuple[str, ...] = ()
+
+
+def understand(event, provider):
+    body=event.text or event.caption or ''
+    if provider not in PROFILES or event.text and event.caption or len(body)>8192:
+        return Intent('UNSUPPORTED',reason='INVALID_SCOPE_OR_TEXT')
+    if str(event.kind) in ('DELETE','REDACT'):
+        return Intent('REMOVED',reason='SOURCE_REMOVED')
+    if any(unicodedata.category(c).startswith('C') and c not in '\r\n\t' for c in body):
+        return Intent('UNSUPPORTED',reason='CONTROL_CHARACTER')
+    parsed=parse_observation(event,provider,digest(asdict(event)))
+    if parsed.status=='PARSED' and parsed.action=='NEW_SIGNAL':
+        return Intent('ENTRY',(Operation('ENTRY',side=parsed.side),),evidence=(body,))
+    evidence=tuple(x.strip() for x in body.splitlines() if x.strip())
+    if not evidence:return Intent('MEDIA_OR_EMPTY',reason='NO_TEXT')
+    if len(evidence)>32:return Intent('UNSUPPORTED',reason='LINE_LIMIT')
+    lines=[re.sub(r'\s+',' ',unicodedata.normalize('NFKC',x).upper()).replace('\u2019',"'").strip(' .!') for x in evidence]
+    joined='\n'.join(lines)
+    precursor=re.fullmatch(r'OPEN GOLD (BUYS|SELLS) DOUBLE LOTSIZE\n('+NUMBER+r')',joined)
+    if precursor:
+        return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',side='BUY' if precursor[1]=='BUYS' else 'SELL',
+                       price=precursor[2],condition='MISSING_COMPLETE_CONTRACT'),
+                       Operation('SIZE',scope='NONE',condition='DOUBLE_REQUEST_ONLY')),evidence=evidence)
+    conditional=re.fullmatch(r"IF IT DIDN'T HIT FOR YOU\nHOLD TILL ("+NUMBER+r')',joined)
+    if conditional:
+        return Intent('INTERPRETED',(Operation('CONDITION',price=conditional[1],condition='ALLOCATION_STILL_OPEN'),),evidence=evidence)
+    ops=[]
+    for index,line in enumerate(lines):
+        def add(action,**kw):ops.append(Operation(action,evidence_line=index,**kw))
+        # Only reviewed annotation forms may be ignored. Unknown clauses invalidate
+        # the entire proposal; negations/conditions cannot leave a partial action.
+        if line in ('OK','OKAY','PROFIT','DOUBLE LOTSIZE','DOUBLE LOT','DOUBLE LOTSIXE','DOUBLE LOTSIZE NOW'):
+            if line.startswith('DOUBLE'):add('SIZE',scope='NONE',condition='DOUBLE_REQUEST_ONLY')
+            continue
+        if re.fullmatch(r'[+-] ?'+NUMBER+r' (?:PIPS?|POPS)(?: PROFIT(?: SECURED)?)?',line):continue
+        if line in ("WE GONNA HEDGE","LET'S HEDGE AGAIN"):
+            add('HEDGE',scope='NONE');continue
+        if line=='AND CLOSE THERE TP 1':
+            add('CONTINUE_CLOSE',allocation='1');continue
+        correction=re.fullmatch(r'I MEAN ('+NUMBER+r')\*?(?: LOL)?',line)
+        if correction:add('CORRECTION',price=correction[1]);continue
+        if line=='ENTER THIS ONE WITH HIGH LOT':
+            add('SIZE',scope='NONE',condition='UNSPECIFIED_SIZE');continue
+        opened=re.fullmatch(r'(?:OPEN|OPENING)(?: ONE)?(?: NEW| MORE| EXTRA)? GOLD (BUYS?|SELLS?)(?: POSITION)?(?: NOW| ASWELL FOR THE HEDGE)?',line)
+        if opened:
+            add('ADD' if 'EXTRA' in line else 'PRECURSOR',scope='NONE',side='BUY' if opened[1].startswith('BUY') else 'SELL',
+                condition='HEDGE_MISSING_COMPLETE_CONTRACT' if 'FOR THE HEDGE' in line else 'MISSING_COMPLETE_CONTRACT');continue
+        if line in ('OPEN EXTRA POSITIONS HERE','WITH EXTRA POSITIONS ON GOLD SELLS'):
+            add('ADD',scope='NONE',side='SELL' if line.endswith('SELLS') else None,condition='UNSPECIFIED_SIZE_AND_COUNT');continue
+        closed=re.fullmatch(r'CLOSE (THIS HERE|GOLD BUYS|GOLD SELLS)(?: WITH)?(?: [+-] ?'+NUMBER+r' PIPS)?',line)
+        if closed:
+            side='BUY' if closed[1]=='GOLD BUYS' else 'SELL' if closed[1]=='GOLD SELLS' else None
+            add('CLOSE',scope='SIDE' if side else 'CONTEXT',side=side);continue
+        stop=re.fullmatch(r'(?:MOVE|MOVING|KEEP)? ?(?:(?:MY|YOUR|ALL) )?GOLD (?:(BUY|SELL) )?STOPLOSS(?:ES)? (?:BACK )?(?:TO|AT) (ENTRY|'+NUMBER+r')(?: TO BE SAFE FROM WICKS| AND TRUST THE PROCESS)?',line)
+        if not stop:
+            stop=re.fullmatch(r'MOVE SL OF GOLD (BUYS|SELLS) BACK TO (ENTRY)',line)
+        if stop:
+            side=('BUY' if stop[1].startswith('BUY') else 'SELL') if stop[1] else None
+            scope='SIDE' if side else 'BASKET' if ('ALL ' in line or 'STOPLOSSES' in line) else 'CONTEXT'
+            add('MOVE_SL_TO_ENTRY' if stop[2]=='ENTRY' else 'AMEND_SL',scope=scope,side=side,price=None if stop[2]=='ENTRY' else stop[2]);continue
+        if line=='KEEP THE GOLD BUYS OPEN':
+            add('HOLD',scope='SIDE',side='BUY');continue
+        if line=='EXPECTING THE NEWS TO PUMP UP THE PRICE' and lines[0]=='KEEP THE GOLD BUYS OPEN':continue
+        if line=='THIS ONE IS STILL RUNNING':add('HOLD');continue
+        if line=='SL HIT':add('CLAIM',condition='SL_HIT');continue
+        # Reuse reviewed full-clause grammar, preserving its TP1 confirmation condition.
+        old=interpret(replace(event,text=line,caption=None),provider)
+        if old['status'] in ('INTERPRETED','CLAIM_ONLY'):
+            for o in old['operations']:
+                add(o['action'],allocation=str(o['allocation']),price=o.get('price'),
+                    condition='CONFIRMED_TP1_CLOSE' if o.get('requires_confirmed_tp1_close') else None)
+            for c in old['claims']:
+                if c['kind']=='TP_CLAIM':add('CLAIM',allocation=str(c['allocation']),condition='TP_HIT')
+            continue
+        return Intent('UNSUPPORTED',reason='UNRECOGNISED_CLAUSE',evidence=evidence)
+    first=any(o.allocation=='1' and o.action in ('CLOSE','CLAIM') for o in ops)
+    if first:
+        ops=[replace(o,allocation='2',condition='CONFIRMED_TP1_CLOSE') if o.action=='MOVE_SL_TO_ENTRY' and o.scope=='CONTEXT' else o for o in ops]
+    if any(o.action=='HOLD' for o in ops) and any(o.action=='CLOSE' for o in ops):
+        return Intent('UNSUPPORTED',reason='CONFLICTING_ACTIONS',evidence=evidence)
+    return Intent('INTERPRETED' if ops else 'ANNOTATION',tuple(ops),evidence=evidence)
+
+
+class WorkflowLedger:
+    """Durable, replayable channel ideas, NEVER broker positions or fill evidence."""
+    def __init__(self, provider, chat_id, state=None):
+        self.provider,self.chat_id=provider,chat_id
+        self.state=state or dict(version=VERSION,provider=provider,chat_id=chat_id,events=[],ideas={},nodes={},seen=[],last_at=None)
+        if (self.state['version'],self.state['provider'],self.state['chat_id'])!=(VERSION,provider,chat_id):
+            raise ValueError('P2_WORKFLOW_BINDING')
+
+    def save(self,path):
+        from trading_app.p2.storage.journal import atomic_json
+        atomic_json(path,self.state)
+
+    def apply(self,event,at):
+        if event.chat_id!=self.chat_id:raise ValueError('P2_WORKFLOW_CHANNEL')
+        if at.utcoffset() is None:raise ValueError('P2_WORKFLOW_TIME')
+        identity=digest(asdict(event));s=self.state
+        if identity in s['seen']:return None
+        if s['last_at'] and at<datetime.fromisoformat(s['last_at']):raise ValueError('P2_WORKFLOW_OUT_OF_ORDER')
+        intent=understand(event,self.provider);key=str(event.message_id)
+        result=dict(event_id=identity,message_id=event.message_id,source_at=str(event.published_at),received_at=str(event.observed_at),
+                    context_at=at.isoformat(),capture_mode=str(event.capture_mode),kind=str(event.kind),intent=asdict(intent),
+                    links=[],execution_eligible=False,broker_targets=[],broker_state='NOT_SUPPLIED')
+        semantic=digest([event.text,event.caption,event.reply_to_message_id,event.reply_to_chat_id,str(event.published_at)])
+        previous=s['nodes'].get(key)
+        if previous:
+            result['resolution']='DUPLICATE_CONTENT' if previous['semantic']==semantic and intent.status!='REMOVED' else 'REVISION_REVIEW_REQUIRED'
+            if result['resolution']=='REVISION_REVIEW_REQUIRED':
+                previous['invalidated']=True
+                if key in s['ideas']:s['ideas'][key]['invalidated']=True
+        elif intent.status=='REMOVED':
+            result['resolution']='SOURCE_REMOVED'
+            s['nodes'][key]=dict(semantic=semantic,reply=None,at=at.isoformat(),targets=[],invalidated=True)
+        else:
+            self._resolve(event,at,intent,result)
+            s['nodes'][key]=dict(semantic=semantic,reply=event.reply_to_message_id,at=at.isoformat(),
+                                 targets=sorted({x for link in result['links'] for x in link['targets']}),invalidated=False)
+        s['events'].append(result);s['seen'].append(identity);s['last_at']=at.isoformat()
+        if intent.status=='REMOVED':
+            # Preserve the removal decision, not the removed text/parsed payload.
+            for old in s['events']:
+                if old['message_id']==event.message_id:
+                    old['intent']=asdict(Intent('REMOVED',reason='SOURCE_REMOVED'));old['links']=[]
+            s['ideas'].pop(key,None)
+        return result
+
+    def _reply(self,event,at):
+        if event.reply_to_chat_id not in (None,event.chat_id):return [],'CROSS_CHANNEL_REPLY'
+        key=str(event.reply_to_message_id);visited=set()
+        for _ in range(8):
+            if key in visited:return [],'REPLY_CYCLE'
+            visited.add(key);node=self.state['nodes'].get(key)
+            if not node or node.get('invalidated') or datetime.fromisoformat(node['at'])>at:return [],'REPLY_UNAVAILABLE'
+            if key in self.state['ideas']:return [key],'EXACT_REPLY' if len(visited)==1 else 'REPLY_CHAIN'
+            if node['reply'] is not None:key=str(node['reply']);continue
+            if len(node['targets'])==1:
+                target=node['targets'][0]
+                if target not in self.state['ideas'] or self.state['ideas'][target].get('invalidated'):
+                    return [],'REPLY_UNAVAILABLE'
+                return node['targets'],'REPLY_TO_LINKED_INSTRUCTION'
+            return [],'REPLY_UNRESOLVED'
+        return [],'REPLY_DEPTH_LIMIT'
+
+    def _resolve(self,event,at,intent,result):
+        s=self.state;key=str(event.message_id);result['resolution']=intent.status
+        ideas={k:v for k,v in s['ideas'].items() if not v.get('invalidated')}
+        for op in intent.operations:
+            targets=[];reason='NO_TRADE_REFERENCE';extra={}
+            if op.action=='ENTRY':
+                parsed=parse_observation(event,self.provider,result['event_id'])
+                # Context marker is bounded and never fills missing order fields.
+                recent=[x for x in s['events'] if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=300]
+                hedge=next((x for x in reversed(recent) if any(o['action']=='HEDGE' or
+                            o.get('condition')=='HEDGE_MISSING_COMPLETE_CONTRACT' for o in x['intent']['operations'])),None)
+                prior_entries=[x for x in recent if hedge and x['context_at']>=hedge['context_at'] and x['intent']['status']=='ENTRY']
+                mode='HEDGE_CANDIDATE' if hedge and not prior_entries else 'INDEPENDENT_IDEA'
+                s['ideas'][key]=dict(side=parsed.side,at=at.isoformat(),source_key=parsed.source_key,sl=parsed.stop_loss,
+                                    targets=dict(parsed.targets),mode=mode,invalidated=False,broker_status='UNKNOWN')
+                targets=[key];reason='NEW_IDEA_NOT_ORDER';extra['entry_mode']=mode
+                if mode=='HEDGE_CANDIDATE':extra['retain_opposite_candidates']=[k for k,v in ideas.items() if v['side']!=parsed.side]
+            elif op.action in ('PRECURSOR','ADD','SIZE','HEDGE'):
+                reason='CONTEXT_ONLY_NO_ORDER'
+            elif op.action in ('CORRECTION','CONTINUE_CLOSE'):
+                action='AMEND_SL' if op.action=='CORRECTION' else 'CONDITION'
+                limit=1800 if op.action=='CORRECTION' else 120
+                prior=[(x,l) for x in s['events'] if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=limit
+                       for l in x['links'] if l['operation']['action']==action]
+                if event.reply_to_message_id:
+                    reply_targets,_=self._reply(event,at)
+                    prior=[(x,l) for x,l in prior if reply_targets and l['targets']==reply_targets]
+                if prior:
+                    x,l=prior[-1]
+                    # A new idea or intervening directive may change the referent.
+                    intervening=[v for v in s['events'] if x['context_at']<v['context_at']<at.isoformat()
+                                 and (v['intent']['status']=='ENTRY' or any(z['action'] in ('AMEND_SL','CONDITION') for z in v['intent']['operations']))]
+                    if not intervening:
+                        targets=l['targets'];reason='CORRECTION_REFERENCE' if op.action=='CORRECTION' else 'CONDITIONAL_REFERENCE'
+                        extra=dict(prior_message_id=x['message_id'],condition_price=l['operation'].get('price'),
+                                   prior_link_reason=l['reason'],effective_from=at.isoformat())
+                if reason=='NO_TRADE_REFERENCE':reason='MISSING_UNIQUE_CONTINUATION'
+            else:
+                if event.reply_to_message_id:
+                    targets,reason=self._reply(event,at)
+                    if op.side and any(ideas.get(k,{}).get('side')!=op.side for k in targets):targets=[];reason='REPLY_SIDE_CONFLICT'
+                elif op.scope in ('SIDE','BASKET'):
+                    targets=[k for k,v in ideas.items() if op.side is None or v['side']==op.side]
+                    reason='BASKET_CANDIDATES_REQUIRE_BROKER_STATE' if targets else 'NO_MATCHING_IDEAS'
+                else:
+                    # An older unresolved runner is NOT silently assumed closed.
+                    candidates=[k for k,v in ideas.items() if datetime.fromisoformat(v['at'])<at]
+                    targets=candidates if len(candidates)==1 else []
+                    reason='UNIQUE_SOURCE_CONTEXT' if targets else 'AMBIGUOUS_SOURCE_CONTEXT' if candidates else 'NO_MATCHING_IDEAS'
+                    extra['candidates']=candidates
+                if op.action=='AMEND_SL' and op.price:
+                    extra['risk_widening_candidates']=[k for k in targets if
+                        (Decimal(op.price)-Decimal(ideas[k]['sl']))*(1 if ideas[k]['side']=='BUY' else -1)<0]
+            result['links'].append(dict(operation=asdict(op),targets=targets,reason=reason,**extra))

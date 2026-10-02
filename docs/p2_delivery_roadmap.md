@@ -1,5 +1,30 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Contextual workflow replay implemented — 2 October 2026
+
+Revised Phase 2.3a/b offline slice implemented: typed intent grammar, durable
+channel-idea ledger, explicit replies/side baskets, hedge context, conditions and
+later corrections. New files: p2/signals/workflow.py, services/p2_workflow_replay.py,
+tests/test_p2_workflow.py. Full functions, commands and phase accounting:
+[p2_context_workflow.md](p2_context_workflow.md).
+Actual saved Oct1–2 replay: 227 messages / 32 complete ideas; 227 reviewed expected
+checks pass, including unresolved cases. 28 operations need unambiguous trade
+context; 10 side/basket operations need actual owned-position evidence. No broker
+links, orders, new downloads or model fits. 99 targeted tests passed (25 new).
+Known-case replay is not unseen-language accuracy, live acceptance or profit proof.
+Source edit chronology is preserved; receipt times are not invented.
+Command ALREADY RUN (no need to repeat):
+`python -m trading_app.services.p2_workflow_replay --input data/p2/reports/message_review_20261002.json --expectations data/p2/reports/workflow_expected_20261002.json`
+Report: data/p2/reports/workflow_replay/index.html. Private exports stay ignored.
+No controller integration/restart, risk/size/approval/.env change; both broker
+blocks preserved. Existing demo command still runs the narrower existing policy.
+NEXT within plan: finish 2.3b actual owned-allocation binding/frozen baskets, then
+2.3c/d guarded close/amend integration and reconciliation. 2.3e hedge/add-on risk,
+2.3f execution sequence acceptance, 2.1/2.2 observed operation remain pending.
+Phase3 preserved, Phase4 bounded ML deferred; Phases5–9 pending/conditional.
+P1 and all unrelated dirty work preserved. See linked document for exact tests,
+limitations, retention/deletion handling and start/status/stop instructions.
+
 ## VIP workflow review and revised next implementation - 2 October 2026
 
 Reviewed all227 accessible text/caption posts for Oct1-2 through18:18:30 Dhaka
