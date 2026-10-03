@@ -1,5 +1,31 @@
 # XAUUSD research plan
 
+## Durable group reservations — 3 October 2026
+
+Phase2.3e: durable original/hedge/add-on reservation component implemented, with
+account/settings/request binding, two-allocation atomic reservation, gross risk/
+margin/equity gates, UNKNOWN retention and verified per-leg release. Single-group
+default; explicit synthetic two-group experiment only. No controller wiring or
+extra demo execution enabled. Stop tightening retains original risk until closure.
+20 new tests +14 management regression tests passed. Native fake integration:
+TP1 close + runner SL to entry, ledger reload, TP2 lost acknowledgement and verified
+history recovery without resend. Selftest eight invented steps PASS, no orders.
+ALREADY RUN: python -m trading_app.services.p2_group_reservations_selftest
+Report:data/p2/reports/group_reservations/index.html (SYNTHETIC ONLY).
+Tests: python -m unittest discover -s tests -p test_p2_group_reservations.py -q
+and test_p2_workflow_execution.py via the same unittest command.
+Functions/files: p2/demo/group_reservations.py (reserve/reconcile/exposure),
+services/p2_group_reservations_selftest.py, tests/test_p2_group_reservations.py.
+Full results, limitations, commands and phase accounting:
+[p2_group_reservations.md](p2_group_reservations.md).
+No MT5/Telegram connection, actual orders, controller start/stop, training, .env,
+size/risk/approval changes. Historical study results unchanged. P1 work preserved.
+NEXT existing2.3e: native evidence/admission adapter with broker-calculated risk/
+margin, then2.3f full controller sequences. Production must validate normalized
+proofs; this component is not a complete broker adapter or an order authorization.
+2.1/2.2 observed dynamic acceptance remains;3.1/3.2 preserved;4 bounded ML pending;
+5–9 pending/conditional. Extra exposure remains disabled.
+
 ## Controlled overlap scenario comparison — 3 October 2026
 
 Phase2.3e research slice implemented: five rules at10/60/120s across all513 VIP
