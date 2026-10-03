@@ -1,5 +1,33 @@
 # XAUUSD research plan
 
+## Native group admission connected — 3 October 2026
+
+Phase2.3e: native_groups.py now joins verified native/engine ownership evidence,
+calculates monetary risk/margin through broker APIs and reserves both allocations
+before a native send intent. Single-pair limit and signed settings preserved.
+Controller reconciliation/status exposes group_reservations. Accounting errors
+block entry readiness without independently disabling valid close/SL management.
+Price refresh between allocations preserved; protected contract fields stay bound.
+Read-only resume can retire reservation-backed NOT_SENT allocations, never an
+unknown persisted native attempt. It reconciles groups before clearing the halt.
+Legacy exposure without a group store remains on existing ownership/management
+checks; the next admitted new pair creates the store. No migration/start performed.
+209 unique targeted tests passed (14 new adapter tests); relevant recovery suites
+rerun after final changes. Includes pending/replacement/continuous/recovery cases,
+pre-send disk failure, partial pairs, repricing and close/runner protection.
+No actual MT5/Telegram connection, orders, downloads, controller restart, model fit,
+.env or size/risk/approval edits. Historical results unchanged. P1 preserved.
+ALREADY RUN: python -m unittest discover -s tests -p test_p2_native_groups.py -q
+Full ten-module test command, functions/files, start/status/stop/report commands,
+failures and phase accounting: [p2_native_group_admission.md](p2_native_group_admission.md).
+Code: p2/demo/native_groups.py; hooks in native_broker.py/controller.py; reservation
+state support in group_reservations.py; read-only recovery in engine.py/run_control.py.
+NEXT existing2.3f: complete approved-policy sequence/fault acceptance matrix with
+explicit unsupported hedge/conditional cases.2.1/2.2 observed dynamic acceptance
+still pending;3.1/3.2 preserved;4 bounded ML and5–9 remain pending/conditional.
+Simultaneous hedge/add-on execution remains disabled. Next operator controller
+start loads this code; do not start a duplicate process. No current health claim.
+
 ## Durable group reservations — 3 October 2026
 
 Phase2.3e: durable original/hedge/add-on reservation component implemented, with

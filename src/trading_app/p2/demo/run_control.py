@@ -55,13 +55,28 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
     recovered_partial_pairs = 0
     if state:
         covered = set()
+        seen = set()
         for record in state['signals'].values():
             legs = record.get('legs', [])
             if not 1 <= len(legs) <= 2:
                 raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
             for leg in legs:
                 request = leg['request']; key = request['client_key']
+                if key in seen:raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+                seen.add(key)
                 attempt = native['attempts'].get(key)
+                if attempt is None:
+                    # Only the account-bound group reservation plus the intact
+                    # native journal can prove this failed BEFORE any send intent.
+                    # Missing broker history after a persisted attempt is not this case.
+                    from trading_app.p2.demo.native_groups import NativeGroups,contract
+                    groups=NativeGroups(broker).store().read()['groups']
+                    reserved=groups.get(request['signal_key'],{}).get('legs',{}).get(key)
+                    if key in covered or not reserved or reserved['request_digest']!=contract(request):
+                        raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+                    leg['status']='NOT_SENT'
+                    record['completion']='PAIR_WITH_UNSENT_ALLOCATIONS'
+                    continue
                 if (key in covered or not attempt or attempt['request'] != request or
                         attempt['status'] not in {'CLOSED','CANCELED','EXPIRED','REJECTED'}):
                     raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
@@ -70,7 +85,7 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
             # A one-leg pair is NOT a successful two-leg execution. It can be
             # retired only after exact native history proves every sent leg
             # closed and the account is flat. Never submit its missing leg.
-            if len(legs) == 1:
+            if len(legs) == 1 and record.get('completion')!='PAIR_WITH_UNSENT_ALLOCATIONS':
                 record['completion'] = ('PARTIAL_PENDING_RETIRED' if legs[0]['request'].get('entry_kind')=='LIMIT'
                                         else 'PARTIAL_PAIR_CLOSED')
                 recovered_partial_pairs += 1
@@ -80,7 +95,14 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
         for transaction in state.get('replacements',{}).values():
             if transaction['state'] in {'CLOSING','REQUIRES_REVIEW','ENTRY_ATTEMPTED'}:
                 transaction.update(state='RECOVERED_NO_REENTRY',recovered_at=clock().isoformat())
+    # Publish settled/NOT_SENT proof while the halt still holds, then reconcile
+    # reservations before claiming restart success. A crash here cannot arm entry.
+    if state:atomic_json(engine.path,state | {'halted':True})
+    from trading_app.p2.demo.native_groups import NativeGroups
+    group_status=NativeGroups(broker).sync()
+    if group_status['status']=='BLOCKED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
     report = {'status': 'P2_DEMO_RESTART_CHECK_PASSED', 'checked_at': clock().isoformat(),
+              'group_reservations': group_status,
               'orders_enabled': False, 'orders_sent_this_command': 0,
               'recovered_partial_pairs': recovered_partial_pairs,
               'balance_usd': facts['balance_usd'], 'equity_usd': facts['equity_usd'],

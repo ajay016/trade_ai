@@ -129,6 +129,17 @@ class DemoController(ShadowRecorder):
             if state['halted']:
                 raise ValueError('P2_DEMO_HALTED')
         self.result = self.broker.snapshot(require_fresh_quote=False)
+        from trading_app.p2.demo.native_groups import NativeGroups
+        try:
+            self.group_reservations = NativeGroups(self.broker).sync()
+        except Exception as error:
+            # Entry accounting failure must not disable a valid risk-reducing
+            # channel close. Native entry admission independently fails closed.
+            code=str(error) if isinstance(error,ValueError) and str(error).startswith('P2_GROUP_') else 'P2_GROUP_RECONCILIATION_FAILED'
+            if getattr(self,'group_reservations',{}).get('last_error')!=code:
+                from trading_app.p2.storage.diagnostics import record_error,log_directory
+                record_error(log_directory(self.report_path),'group_reconciliation',error)
+            self.group_reservations=dict(status='BLOCKED',last_error=code,execution_eligible=False)
         self.last_reconciled = self.clock().isoformat()
         return native
 
@@ -195,7 +206,9 @@ class DemoController(ShadowRecorder):
             'fresh_signal_shadow_verified': verified, 'last_reconciled_at': self.last_reconciled,
             'mode': 'HALTED' if self.execution_error else 'WAITING_FOR_MT5' if self.broker_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
             'orders_enabled': verified and not self.execution_error and not self.broker_error and not self.stopping() and
+                getattr(self,'group_reservations',{}).get('status')!='BLOCKED' and
                 state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
+            'group_reservations': getattr(self,'group_reservations',{'status':'NOT_INITIALIZED'}),
             'submission_attempts_total': len(native['attempts']),
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.execution_reasons),

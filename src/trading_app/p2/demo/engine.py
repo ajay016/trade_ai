@@ -375,6 +375,9 @@ class Engine:
                     state['halted']=True
                 statuses=[]
                 for leg in record['legs']:
+                    if (record.get('completion')=='PAIR_WITH_UNSENT_ALLOCATIONS' and leg.get('status')=='NOT_SENT'
+                            and leg['request']['client_key'] not in broker.read()['attempts']):
+                        statuses.append('NOT_SENT');continue
                     evidence=broker.evidence(leg['request'])
                     from trading_app.p2.demo.pending import terminal_confirmed
                     status=(evidence['status'] if terminal_confirmed(leg['request'],evidence) or
@@ -385,8 +388,8 @@ class Engine:
                 # Keep that explicit partial outcome across later reconciliations;
                 # an unreviewed one-leg record still cannot clear itself.
                 recovered_partial = (len(statuses)==1 and
-                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED'})
-                if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED'} for s in statuses):
+                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS'})
+                if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED','NOT_SENT'} for s in statuses):
                     record['state']='SETTLED'
                 elif len(statuses)==2 and all(s in {'CLOSED','FILLED','PENDING','CANCELED','EXPIRED','REJECTED'} for s in statuses):
                     record['state']='PENDING_PAIR' if all(s=='PENDING' for s in statuses) else 'OPEN_PAIR'

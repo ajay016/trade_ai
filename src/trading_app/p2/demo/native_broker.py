@@ -260,9 +260,16 @@ class NativeBroker(NativeChecks):
                     engine['halted'] or record.get('state') != 'SUBMITTING' or
                     not any(leg['status'] == 'SUBMITTING' and leg['request'] == request for leg in record.get('legs', []))):
                 raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
+            self.authorized()
+            if self.clock() > timestamp(request['valid_until']):
+                raise ValueError('P2_DEMO_STALE_SIGNAL')
+            from trading_app.p2.demo.native_groups import NativeGroups
+            NativeGroups(self).admit(self.pairs[request['signal_key']],request)
             if self.check(request) is not True:
                 raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
             native = self.native_request(request, self.snapshot())
+            # Evidence/calculations can take time: refresh authorization/deadline
+            # after reservation, still before recording any native send intent.
             self.authorized()
             if self.clock() > timestamp(request['valid_until']):
                 raise ValueError('P2_DEMO_STALE_SIGNAL')

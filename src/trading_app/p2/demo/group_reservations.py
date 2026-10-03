@@ -168,7 +168,7 @@ class GroupReservations:
                     if e['request_digest'] != leg['request_digest']:
                         raise ValueError('P2_GROUP_EVIDENCE_CHANGED')
                     status = e['state']
-                    if status not in STATES - {'RESERVED'}:
+                    if status not in STATES:
                         raise ValueError('P2_GROUP_INVALID_EVIDENCE')
                     if status != 'UNKNOWN' and e.get('verified') is not True:
                         status = 'UNKNOWN'
@@ -176,9 +176,9 @@ class GroupReservations:
                         if status != leg['state']:
                             raise ValueError('P2_GROUP_TERMINAL_CONFLICT')
                         continue
-                    if leg['seen_open'] and status in ('REJECTED','CANCELLED','PENDING'):
+                    if leg['seen_open'] and status in ('REJECTED','CANCELLED','PENDING','RESERVED'):
                         raise ValueError('P2_GROUP_LIFECYCLE_CONFLICT')
-                    if status in ('OPEN', 'PENDING'):
+                    if status in ('OPEN', 'PENDING', 'RESERVED'):
                         # Evidence can increase reservation after an adverse fill,
                         # but cannot claim free budget merely from an SL amendment.
                         leg['risk'] = str(max(money(leg['risk']), money(e['risk'])))

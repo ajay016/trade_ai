@@ -1,0 +1,131 @@
+"""Native evidence adapter for single-pair reservations; never sends orders."""
+from decimal import Decimal
+import json
+
+from trading_app.p2.demo.engine import confirmed
+from trading_app.p2.demo.pending import pending_confirmed, terminal_confirmed
+from trading_app.p2.demo.group_reservations import GroupReservations, TERMINAL
+from trading_app.p2.shadow.inputs import fingerprint, number
+from trading_app.p2.storage.journal import WriterLock
+
+
+def contract(request):
+    # Existing execution refreshes entry price between legs. All protection,
+    # volume, source and deadline fields remain bound; money is recalculated.
+    return fingerprint({k:v for k,v in request.items() if k not in ('price','combined_risk_usd')})
+
+
+class NativeGroups:
+    def __init__(self, broker):
+        self.broker=broker
+        self.path=broker.path.with_name(broker.path.stem+'.groups.json')
+
+    def store(self):
+        b=self.broker
+        return GroupReservations(self.path,account_key=b.account_key(),settings_digest=b.settings.digest,
+            risk_limit=b.settings.max_combined_risk_usd,margin_limit=b.read()['baseline_equity'],
+            max_groups=1,max_age_seconds=min(60,float(b.settings.max_quote_age_seconds)))
+
+    def amounts(self, request, evidence=None):
+        b=self.broker;m=b.source.module;direction=1 if request['side']=='BUY' else -1
+        side=m.ORDER_TYPE_BUY if direction==1 else m.ORDER_TYPE_SELL
+        start=number(evidence['price']) if evidence and evidence.get('status')=='FILLED' else (
+            number(request['price'])+direction*number(request['slippage_buffer']))
+        sl=number(evidence['sl']) if evidence and evidence.get('status')=='FILLED' else number(request['sl'])
+        volume=float(number(request['volume'],positive=True))
+        loss=m.order_calc_profit(side,request['symbol'],volume,float(start),float(sl))
+        margin=m.order_calc_margin(side,request['symbol'],volume,float(start))
+        if loss is None or margin is None:raise ValueError('P2_GROUP_BROKER_CALCULATION_UNAVAILABLE')
+        from trading_app.p2.demo.native_broker import signed
+        risk=max(Decimal(0),-signed(loss))+number(b.settings.cost_buffer_usd)/2
+        return dict(risk=str(risk),margin=str(number(margin,positive=True)))
+
+    def capture(self, requests=()):
+        b=self.broker;store=self.store();state=store.read();at=b.clock()
+        account=b.source.check_identity();native=b.read()
+        engine=json.loads(b.engine_path.read_text()) if b.engine_path.exists() else {'signals':{}}
+        if engine.get('account_key') not in (None,b.account_key()):raise ValueError('P2_GROUP_ACCOUNT_CHANGED')
+        m=b.source.module
+        def positions():
+            rows=m.positions_get()
+            if rows is None:raise ValueError('P2_GROUP_EXPOSURE_UNKNOWN')
+            return sorted((p.identifier,p.ticket,p.symbol,p.type,str(p.volume),str(p.price_open),str(p.sl),str(p.tp)) for p in rows)
+        def orders():
+            rows=m.orders_get()
+            if rows is None:raise ValueError('P2_GROUP_EXPOSURE_UNKNOWN')
+            return sorted((o.ticket,o.symbol,str(o.volume_current),str(o.price_open),str(o.sl),str(o.tp)) for o in rows)
+        before=positions(),orders();evidence={};owned_positions=set();owned_orders=set()
+        incoming={r['client_key']:r for r in requests}
+        for group_id,group in state['groups'].items():
+            record=engine['signals'].get(group_id,{})
+            recorded={l['request']['client_key']:l['request'] for l in record.get('legs',[])}
+            for key,leg in group['legs'].items():
+                attempt=native['attempts'].get(key)
+                request=(attempt or {}).get('request') or incoming.get(key) or recorded.get(key)
+                proof=dict(request_digest=leg['request_digest'],state='UNKNOWN',verified=False)
+                if leg['state'] in TERMINAL:
+                    # Previously verified terminal proofs are immutable; retain
+                    # them without depending on indefinite broker history access.
+                    evidence[key]=dict(leg['evidence']);continue
+                if request and contract(request)!=leg['request_digest']:
+                    raise ValueError('P2_GROUP_REQUEST_CHANGED')
+                if attempt:
+                    e=b.evidence(request)
+                    if confirmed(request,e):
+                        owned_positions.add(e['position_id'])
+                        proof.update(state='OPEN',verified=True,**self.amounts(request,e))
+                    elif pending_confirmed(request,e):
+                        owned_orders.add(attempt['order_ticket'])
+                        proof.update(state='PENDING',verified=True,**self.amounts(request))
+                    elif terminal_confirmed(request,e):
+                        status={'CLOSED':'CLOSED','REJECTED':'REJECTED','CANCELED':'CANCELLED','EXPIRED':'CANCELLED'}[e['status']]
+                        proof.update(state=status,verified=True)
+                elif record.get('state')=='SETTLED':
+                    # The native ledger precedes every send. An explicitly
+                    # recovered/settled engine record with no attempt proves unsent.
+                    proof.update(state='CANCELLED',verified=True)
+                elif request and record.get('state') in ('PREPARED','SUBMITTING','REQUIRES_REVIEW'):
+                    proof.update(state='RESERVED',verified=True,**self.amounts(request))
+                evidence[key]=proof
+        if before!=(positions(),orders()) or b.read()!=native:
+            raise ValueError('P2_GROUP_EXPOSURE_CHANGED')
+        fresh_account=b.source.check_identity()
+        if fresh_account.login!=account.login or b.account_key()!=store.binding['account_key']:
+            raise ValueError('P2_GROUP_ACCOUNT_CHANGED')
+        if b.engine_path.exists() and json.loads(b.engine_path.read_text())!=engine:
+            raise ValueError('P2_GROUP_ENGINE_CHANGED')
+        snapshot=dict(account_key=b.account_key(),demo=getattr(account,'trade_mode',None)==0,
+            complete=True,unowned_exposure=any(p[0] not in owned_positions for p in before[0]) or any(o[0] not in owned_orders for o in before[1]),
+            sequence=state['sequence']+1,at=at.isoformat(),equity=str(number(fresh_account.equity,positive=True)),
+            free_margin=str(number(fresh_account.margin_free)),floating_by_group={})
+        return store,evidence,snapshot
+
+    def sync(self):
+        if not self.path.exists():return {'status':'NOT_INITIALIZED','execution_eligible':False}
+        with WriterLock(self.broker.path.with_suffix('.lock')):
+            store,evidence,snapshot=self.capture()
+            return store.reconcile(evidence,snapshot=snapshot,now=self.broker.clock())
+
+    def admit(self, pair, request):
+        """Under native writer lock before send intent; final native checks follow."""
+        b=self.broker
+        if (len(pair)!=2 or {r['allocation'] for r in pair}!={1,2} or request not in pair
+                or any(r['signal_key']!=request['signal_key'] or r['side']!=request['side'] for r in pair)):
+            raise ValueError('P2_GROUP_INVALID_PAIR')
+        store,evidence,snapshot=self.capture(pair)
+        if store.read()['groups']:
+            result=store.reconcile(evidence,snapshot=snapshot,now=b.clock())
+            if result['status']!='RECONCILED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+        key=request['signal_key'];existing=store.read()['groups'].get(key)
+        if existing:
+            for r in pair:
+                leg=existing['legs'].get(r['client_key'])
+                if not leg or leg['request_digest']!=contract(r):raise ValueError('P2_GROUP_REQUEST_CHANGED')
+            if existing['legs'][request['client_key']]['state']!='RESERVED':
+                raise ValueError('P2_GROUP_ALREADY_ATTEMPTED')
+            totals=store.exposure(store.read())
+            if totals['unbooked_margin']+totals['risk']>number(snapshot['free_margin']):
+                raise ValueError('P2_GROUP_MARGIN_LIMIT')
+            return
+        legs=[dict(client_key=r['client_key'],allocation=r['allocation'],request_digest=contract(r),**self.amounts(r)) for r in pair]
+        store.reserve(key,role='ORIGINAL',parent=None,side=request['side'],legs=legs,snapshot=snapshot,now=b.clock())
