@@ -1,0 +1,15 @@
+{
+  "version": "p2-exit-baselines-v1",
+  "dataset": "p2-dynamic-exit-proxy-v1",
+  "source": "Frozen independent broker-only dynamic exit dataset; no Telegram or P1 joins",
+  "models": "Per stage: Ridge alpha=10 with train-only episode-weighted standardization; decision tree max_depth=2 min_samples_leaf=8 random_state=0",
+  "fit_budget": 4,
+  "training": "Resolved train labels only; equal total weight per episode within stage; no refit or hyperparameter search",
+  "selection": "Lowest episode-balanced validation MAE per stage; ties prefer Ridge; evaluation never selects",
+  "policy": "CLOSE remaining allocations at first predicted close-minus-hold ATR > 0, otherwise HOLD reference; later rows after a close are ignored",
+  "baselines": "Always HOLD; CLOSE at first available decision; CLOSE runner at first POST_TP1 decision",
+  "comparison": "One result per episode: chosen advantage times open_allocations/2. Require resolved first reference label and chosen close label. Unknowns excluded explicitly; shared resolved cohort used for side-by-side policy comparison. Gross ATR per original allocation, not dollars or account returns",
+  "minimum_exploratory_groups": {"train": 10, "validation": 5},
+  "limits": ["Exploratory previously inspected history, not untouched final test", "Sparse post-TP1 groups and selected resolved paths", "Independent breakout setups are not VIP trades", "Fixed HOLD path supports first-close policy only, not repeated SL/TP amendments", "No verified net costs, actual fills, broker acceptance or portfolio capital model", "No model promotion, orders or deployment"],
+  "execution_eligible": false
+}

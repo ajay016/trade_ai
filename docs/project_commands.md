@@ -1,5 +1,36 @@
 # Project command reference
 
+## Bounded dynamic-exit ML experiment — 3 October 2026
+
+Phase3.1/3.2 saved-data reconciliation and first Phase4.1/4.2 dynamic-exit
+experiment completed: four actual fits, Ridge and depth-two tree per pre/post-TP1
+stage. Independent broker-only 855 decisions/317 setups; no VIP or P1 joins.
+Training uses known labels only, equal episode weights and train-only scaling;
+validation selects Ridge beforeTP1/tree afterTP1. Sequential first-close replay
+avoids repeated-row profit counting. All policies share resolved comparison sets.
+Evaluation12/71 setups usable (59 unknown): selected mean gross advantage vs HOLD
++0.5536 ATR per original allocation; close-first baseline+0.5444. Selected better7,
+worse2, tied3 versus HOLD; these are NOT profitable/losing trade counts. No dollars,
+net account result or deployable ML edge established. Previously inspected history.
+Fixed four-fit experiment closed without promotion or further parameter search.
+31 tests passed (13 new +18 dataset). Build actually run;855 unique predictions,
+1902 episode-policy records and hashes inspected; repeat cache verified, no new fits.
+No MT5/Telegram calls, trading start/stop/orders, .env/risk/sizing/approval changes.
+Both broker .env.example blocks and unrelated P1 changes/next step preserved.
+ALREADY RUN: python -m trading_app.services.p2_exit_baselines
+Report:data/p2/reports/exit_baselines/index.html. Repeats use verified cache.
+Tests: python -m unittest discover -s tests -p test_p2_exit_baselines.py -q
+and python -m unittest discover -s tests -p test_p2_dynamic_exit_dataset.py -q
+Files/functions: p2/exit_baselines.py validate/weights/metrics/fit_candidates/replay/
+build/render; services/p2_exit_baselines.py; test_p2_exit_baselines.py;
+docs/p2_exit_baseline_protocol.json. Full explanation, limitations, commands,
+failures and all phase/subphase statuses: [p2_exit_baselines.md](p2_exit_baselines.md).
+NEXT operational2.1/2.2: observed provider-management demo reconciliation with
+existing reports. Next development3.2 prospective component: bounded independent
+broker-only exit-decision/quote coverage using existing collectors; no new tuning
+on the same12 evaluation setups. 5.1/5.2 not activated;6–9 pending/conditional.
+No need to restart a running controller for this isolated research implementation.
+
 ## Offline workflow acceptance matrix — 3 October 2026
 
 Phase2.3f finite offline package implemented and run:33/33 fixed scenarios pass,
