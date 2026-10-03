@@ -1,5 +1,32 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Offline workflow acceptance matrix — 3 October 2026
+
+Phase2.3f finite offline package implemented and run:33/33 fixed scenarios pass,
+including3 new full message-entry-management-restart sequences;8/8 report tests
+also pass (41 unique checks this turn). Two UNSUPPORTED cases verify rejection,
+not implementation: explicit simultaneous hedge and future-price continuation.
+One repeatable report command, isolated fake-broker worker, blocked native clients/
+network, source fingerprint and failure/skip/stale-success protection. Saved JSON
+inspected against current source. OFFLINE_ACCEPTANCE_PASSED; actual orders0;
+operational_acceptance=PENDING. Existing513-signal financial results unchanged.
+ALREADY RUN: python -m trading_app.services.p2_workflow_acceptance
+Report:data/p2/reports/workflow_acceptance/index.html. Optional integrity tests:
+python -m unittest discover -s tests -p test_p2_acceptance_matrix.py -q
+Files/functions: p2/demo/acceptance_matrix.py (fixed cases/summary/render),
+services/p2_workflow_acceptance.py (isolated runner/fingerprint/report),
+tests/test_p2_acceptance_sequences.py and test_p2_acceptance_matrix.py.
+Full results, commands, failure meanings and phase/subphase accounting:
+[p2_workflow_acceptance.md](p2_workflow_acceptance.md).
+No production execution changes, broker/Telegram connection, controller restart,
+orders, .env, sizing/risk/approval changes or model training. P1 preserved.
+NEXT operational2.1/2.2: observed dynamic-demo reconciliation with existing reports;
+33 fake cases do not replace10 active-market-date/target10 completed-pair evidence.
+Next development3.1/3.2: reconcile causal dynamic-exit dataset/readiness from eligible
+saved data while observation accumulates. Phase4 remains bounded/conditional;
+5–9 pending. Supported-policy offline package complete; no broad claim that all
+channel workflows are supported. Current runtime health was not inspected.
+
 ## Native group admission connected — 3 October 2026
 
 Phase2.3e: native_groups.py now joins verified native/engine ownership evidence,
