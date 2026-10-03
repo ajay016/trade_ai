@@ -1,5 +1,39 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## Prospective exit market collector — 4 October 2026
+
+Phase3.2 prospective acquisition implemented: fixed future ten-calendar-day window,
+closed5-minute tick+M1 pages,180-minute bar warmup,hash/checkpoint verification,
+resume,retry,coverage flags,resource caps and bounded read-only watch process.
+Reuses BrokerHistory/BarSource; no Telegram/P1 joins or trading functions.
+Actual local registration: October4 00:10 to October14 00:10 Asia/Dhaka,
+2026 (UTC Oct3 18:10 to Oct13 18:10,end exclusive). Real status REGISTERED,
+zero pages/ticks: no MT5 connection or actual collection started this turn.
+20 unique tests passed (13 new collector +7 bar source);13 rerun after worker
+error handling change. Synthetic save/outage/resume verified3 pages/900 ticks
+and archive hashes; synthetic evidence is separate, not broker/training data.
+No new research fits or orders; prior four-fit result unchanged. No .env/risk/
+sizing/approval changes, controller restart or current-health claim. P1 preserved.
+ALREADY RUN: python -m trading_app.services.p2_prospective_market register
+and python -m trading_app.services.p2_prospective_market status
+NEW owner command, separate terminal, read-only NOT demo trading:
+python -m trading_app.services.p2_prospective_market watch --hours 8 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+Ctrl+C stops only collector;restart same command resumes. One watch owner only.
+Registration is idempotent,does not slide dates. Eight-hour default watch/24h max;
+ends at fixed window/budget. PC/MT5/internet required;no auto-start/background task.
+Source/receipt times separate;retrieval not invented live receipt;empty/gappy paths
+are unknown. Complete page is not complete exit episode or training readiness.
+Files: p2/prospective_market.py register/inspect/collect/compact;
+services/p2_prospective_market.py bounded worker/watch;test_p2_prospective_market.py.
+Runtime:data/p2/market/prospective_exit_v1/plan.json,manifest.json,pageNPZs.
+Full explanation,commands,test results,failures and phase table:
+[p2_prospective_market.md](p2_prospective_market.md).
+NEXT development3.2: prospective exit assembler using registered archive and frozen
+setup/feature/label rules,alignment and cross-page validation,causal decision/label
+separation. Can build offline while data accumulates. Operational2.1/2.2 observed
+demo acceptance remains;4.1/4.2 prior bounded run complete;5–9 conditional/pending.
+No ML promotion or repeat tuning on the old12 evaluation setups.
+
 ## Bounded dynamic-exit ML experiment — 3 October 2026
 
 Phase3.1/3.2 saved-data reconciliation and first Phase4.1/4.2 dynamic-exit
