@@ -13,6 +13,7 @@ from trading_app.p2.demo.engine import plans
 from trading_app.p2.shadow.day_audit import iso
 
 POLICIES=('hold','all','two_shared_50','three_shared_50','opposite','opposite_if_losing')
+CONTROLLED_POLICIES=('one_hedge','one_addon')
 
 
 def first_index(mask):
@@ -111,8 +112,11 @@ def totals(pairs):
                 unresolved_pairs=sum(bool(p['legs']) and any(l['pnl'] is None for l in p['legs']) for p in pairs))
 
 
-def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1):
-    if policy not in POLICIES:raise ValueError('UNKNOWN_OVERLAP_POLICY')
+def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1,aggregate_risk=None,margin_ratio=0.):
+    if policy not in POLICIES+CONTROLLED_POLICIES:raise ValueError('UNKNOWN_OVERLAP_POLICY')
+    if (aggregate_risk is not None and (not np.isfinite(aggregate_risk) or aggregate_risk<=0)
+            or not np.isfinite(margin_ratio) or margin_ratio<0):raise ValueError('INVALID_PORTFOLIO_LIMIT')
+    if policy in CONTROLLED_POLICIES and aggregate_risk is None:raise ValueError('SHARED_RISK_REQUIRED')
     times=np.ascontiguousarray(ticks['time_msc'],dtype=np.float64)
     events=[]; serial=0
     def push(ms,priority,kind,n,leg=None):
@@ -120,6 +124,7 @@ def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1):
         serial+=1;heapq.heappush(events,(ms,priority,serial,kind,n,leg))
     byid={o['signal']:o for o in opportunities};active={};pending={};accepted={};decisions=[]
     balance=0.;peak=0.;dd=0.;minimum=0.;cursor=0;peak_pairs=0;peak_risk=0.;replacement_count=0
+    extra_used=False;extra_entries=0;peak_reserved_risk=0.;peak_margin=0.
     for o in opportunities:push(o['arrival_ms'],2,'arrival',o['signal'])
     def mark_until(ms):
         nonlocal cursor,peak,dd,minimum
@@ -154,19 +159,32 @@ def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1):
             if o['status']!='VALID':decisions.append(dict(signal=n,decision=o['reason']));continue
             qi=int(np.searchsorted(times,ms,side='right'))-1;q=ticks[qi]
             current_pairs={k[0] for k in active};replacing=False
+            if not current_pairs and not pending:extra_used=False
+            floating=sum((float(q['bid'] if l['direction']==1 else q['ask'])-l['entry'])*l['direction']*unit for l in active.values())
             if policy in {'opposite','opposite_if_losing'} and current_pairs and o['entry_kind']=='PROVIDER_PRICE':
                 direction=next(iter(active.values()))['direction']
                 floating=sum((float(q['bid'] if l['direction']==1 else q['ask'])-l['entry'])*l['direction']*unit for l in active.values())
                 replacing=direction!=o['direction'] and (policy=='opposite' or floating<0)
-            limit=2 if policy=='two_shared_50' else 3 if policy=='three_shared_50' else None if policy=='all' else 1
+            limit=2 if policy in ('two_shared_50',*CONTROLLED_POLICIES) else 3 if policy=='three_shared_50' else None if policy=='all' else 1
             # Replacement of unfilled pending instructions only after the new
             # candidate qualifies. All-policy diagnostic instead keeps every order.
             old_pending=set(pending) if policy!='all' else set()
             occupied=(set() if replacing else current_pairs)|(set(pending)-old_pending)
             decision=None
             if limit is not None and len(occupied)>=limit:decision='OVERLAP_SKIPPED'
+            if policy in CONTROLLED_POLICIES and current_pairs and not decision:
+                direction=next(iter(active.values()))['direction']
+                if extra_used:decision='EXTRA_ALREADY_USED_UNTIL_FLAT'
+                elif o['entry_kind']!='PROVIDER_PRICE':decision='OVERLAP_REQUIRES_MARKET'
+                elif policy=='one_hedge' and (o['direction']==direction or floating>=0):decision='HEDGE_NEEDS_OPPOSITE_AND_LOSS'
+                elif policy=='one_addon' and (o['direction']!=direction or floating<=0):decision='ADDON_NEEDS_SAME_SIDE_AND_PROFIT'
             risk=sum(abs(l['entry']-l['sl'])*unit for l in active.values()) if not replacing else 0
             if policy in {'two_shared_50','three_shared_50'} and risk+o['risk']>50:decision='AGGREGATE_RISK_CAP'
+            # Reserve each leg's original cost-inclusive budget. Opposite sides
+            # never cancel gross risk; pending reservations are counted as well.
+            reserved=(0. if replacing else sum(byid[k[0]]['risk']/2 for k in active))
+            reserved+=sum(pending[k]['risk'] for k in pending if k not in old_pending)
+            if aggregate_risk is not None and reserved+o['risk']>aggregate_risk+1e-8:decision='AGGREGATE_RISK_CAP'
             if decision:decisions.append(dict(signal=n,decision=decision,active_signals=sorted(current_pairs)));continue
             for old in old_pending:
                 pending.pop(old,None);accepted[old]['pending_outcome']='REPLACED_UNFILLED'
@@ -174,6 +192,8 @@ def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1):
                 replacement_count+=1
                 for key,l in list(active.items()):close(key,float(q['bid'] if l['direction']==1 else q['ask'])-l['direction']*slip,ms,'REPLACED')
             accepted[n]=dict(signal=n,published_at=o['published_at'],legs=[],coverage_uncertain=o.get('coverage_uncertain',False))
+            if policy in CONTROLLED_POLICIES and current_pairs:
+                extra_used=True;extra_entries+=1
             if o['entry_kind']=='LIMIT':
                 pending[n]=o;accepted[n]['pending_outcome']='EXPIRED' if o['expires_ms']<=ticks[-1]['time_msc'] else 'PENDING_AT_CUTOFF'
                 if o['fill_ms'] is not None:push(o['fill_ms'],1,'fill',n)
@@ -181,6 +201,8 @@ def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1):
                 decisions.append(dict(signal=n,decision='PLACE_PENDING',replaced=replacing))
             else:fill(n,ms);decisions.append(dict(signal=n,decision='ENTER',replaced=replacing,active_signals=sorted(current_pairs)))
         peak_pairs=max(peak_pairs,len({k[0] for k in active}));peak_risk=max(peak_risk,sum(abs(l['entry']-l['sl'])*unit for l in active.values())+sum(p['risk'] for p in pending.values()))
+        peak_reserved_risk=max(peak_reserved_risk,sum(byid[k[0]]['risk']/2 for k in active)+sum(p['risk'] for p in pending.values()))
+        peak_margin=max(peak_margin,sum(byid[k[0]]['entry']*margin_ratio for k in active)+sum(p['entry']*margin_ratio*2 for p in pending.values()))
         qi=min(len(ticks)-1,max(0,int(np.searchsorted(times,ms,side='right'))-1));q=ticks[qi]
         # A simultaneous second TP cannot be marked above its executable limit
         # between processing the two exit events.
@@ -189,6 +211,7 @@ def portfolio(opportunities,ticks,policy,*,unit=1.0,slip=.1):
     mark_until(float(ticks[-1]['time_msc'])+1)
     pairs=list(accepted.values());result=totals(pairs)
     result.update(policy=policy,minimum_liquidation_pnl=round(minimum,4),entered_pairs=sum(bool(p['legs']) for p in pairs),max_drawdown=round(dd,4),
+                  extra_entries=extra_entries,peak_reserved_risk=round(peak_reserved_risk,4),peak_margin_estimate=round(peak_margin,4),
                   peak_simultaneous_pairs=peak_pairs,peak_initial_risk=round(peak_risk,4),replacements=replacement_count,
                   decisions=decisions,pairs=pairs,decision_counts=dict(Counter(e['decision'] for e in decisions)),
                   realized_leg_net=round(balance,4),floating_pnl=round(sum((float(ticks[-1]['bid'] if l['direction']==1 else ticks[-1]['ask'])-l['entry'])*l['direction']*unit for l in active.values()),4),capital_neutral=True,execution_eligible=False)

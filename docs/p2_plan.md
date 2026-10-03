@@ -1,5 +1,30 @@
 # P2: Telegram signal collection and evaluation
 
+## Controlled overlap scenario comparison — 3 October 2026
+
+Phase2.3e research slice implemented: five rules at10/60/120s across all513 VIP
+signals /4,008 messages /19,218,796 saved ticks, June26–September24 UTC (90days).
+New service p2_controlled_scenarios, two controlled portfolio policies, shared gross
+risk reservations and report. 26 tests passed (12 new,14 existing). All15 runs have
+one decision per signal and peak reserve <=$50. No ML, downloads, broker connection,
+orders, controller restart, .env, sizing, approvals or demo-policy changes.
+Losing-only replacement net: $390.06/$365.62/$257.20; opposite replacement:
+$375.84/$293.61/$291.89. Hedge/add-on gains are small/inconsistent; only1–3 extras
+per run under shared cap. These are capital-unconstrained FIXED-exit comparisons,
+not funded returns or tests of the new contextual close/SL workflow.28–35 accepted
+paths/run retain coverage uncertainty; no conservative automatic-promotion candidate.
+ALREADY RUN: python -m trading_app.services.p2_controlled_scenarios
+Report:data/p2/reports/controlled_scenarios/index.html; no need to rerun unchanged.
+Tests: python -m unittest discover -s tests -p test_p2_controlled_scenarios.py -q
+Full changed functions, results, exact run/status/stop/report commands, failures and
+phase/subphase accounting: [p2_controlled_scenarios.md](p2_controlled_scenarios.md).
+Protocol: [p2_controlled_scenarios_protocol.md](p2_controlled_scenarios_protocol.md).
+NEXT remains planned2.3e: durable original/hedge/add-on reservations and integrated
+fake-broker replay of close/SL updates, partial failures and recovery; do not enable
+extra execution from historical ranking.2.3f full sequence acceptance and2.1/2.2
+observed dynamic acceptance remain.3.1/3.2 preserved;4 bounded ML still pending;
+5–9 conditional/pending. P1 latest state and all unrelated edits preserved.
+
 ## Expanded direct management connected — 3 October 2026
 
 Phase2.3c/d implementation: controller now routes supported expanded close/SL/TP
