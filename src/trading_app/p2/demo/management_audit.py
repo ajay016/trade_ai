@@ -1,5 +1,6 @@
 """Read-only joins of retained instructions, durable intents and saved broker evidence."""
 from collections import Counter
+from dataclasses import asdict
 from datetime import timedelta
 
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
@@ -27,16 +28,26 @@ def summarize(rows,native,engine,management,controller,*,now,retention_days,poli
     instructions=[];event_actions={};issues=[]
     for row in sorted(retained.values(),key=lambda r:r['observation']['observed_at']):
         intent=interpret(observation_from_row(row),row['provider_id'])
-        if intent['status']!='INTERPRETED':continue
+        from trading_app.p2.signals.workflow import understand
+        expanded=understand(observation_from_row(row),row['provider_id'])
+        if intent['status']!='INTERPRETED' and expanded.status!='INTERPRETED':continue
+        if expanded.status=='INTERPRETED':intent['operations']=[asdict(o) for o in expanded.operations]
         event=events.get(intent['event_id'],{});obs=row['observation'];decision=row.get('demo_decision',{})
         # Current grammar expands at most four allocation operations. This
         # reconstructs executor keys exactly, without guessing from nearby times.
         for i in range(4):event_actions[fingerprint([intent['event_id'],i])]=row
+        for op in event.get('plan',{}).get('operations',[]):
+            for key in op['action_keys']:event_actions[key]=row
         instructions.append(dict(revision=row['revision'],provider=row['provider_id'],
             published_at=obs['published_at'],observed_at=obs['observed_at'],capture_mode=obs['capture_mode'],
             operations=intent['operations'],decision=decision.get('outcome','NO_SAVED_CONTROLLER_DECISION'),
             decided_at=decision.get('decided_at'),link_status=event.get('status','NO_SAVED_MANAGEMENT_LINK'),
             linked_trade=fingerprint(event['linked_source']) if event.get('linked_source') in sources else None,
+            workflow_outcomes=[dict(operation=op['operation']['action'],allocation=t['allocation'],
+                result=event.get('target_outcomes',{}).get(k,'NOT_ATTEMPTED'))
+                for op in event.get('plan',{}).get('operations',[]) for t,k in zip(op['targets'],op['action_keys'])]+[
+                    dict(operation=op['operation']['action'],result=op['reason'])
+                    for op in event.get('plan',{}).get('operations',[]) if not op['targets']],
             action_ids=[]))
     by_revision={x['revision']:x for x in instructions}
     visible_actions=[];hidden=0

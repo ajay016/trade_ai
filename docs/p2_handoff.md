@@ -1,5 +1,33 @@
 # P2 continuation handoff
 
+## Expanded direct management connected — 3 October 2026
+
+Phase2.3c/d implementation: controller now routes supported expanded close/SL/TP
+instructions through owned-allocation binding and frozen per-target actions.
+Unambiguous numeric SL corrections use the new receipt; TP1 runner protection
+requires actual verified TP/bot closure. Existing native approval, risk, quote,
+geometry and no-widening checks remain. Explicit hedges are blocked pending2.3e;
+conditional future-price continuations remain context-only, not enabled.
+142 targeted tests passed, including14 new end-to-end fake-broker cases. Fault
+checks cover partial close/crash, lost acknowledgement, no duplicate sends and
+frozen ticket changes. Actual saved audit regenerated:122 interpreted receipts,
+1 historical journal-confirmed action,0 corroborated by current saved evidence;
+this is manual-review availability, NOT acceptance or a new trading outcome.
+No MT5/Telegram connection, controller restart, actual orders, model fit, .env,
+size/risk/approval changes. Both broker blocks and unrelated P1 work preserved.
+Functions, files, exact commands and full phase accounting:
+[p2_context_execution.md](p2_context_execution.md).
+ALREADY RUN: `python -m trading_app.services.p2_management_audit`; report:
+data/p2/reports/management_audit/index.html (now includes per-allocation outcomes).
+Existing approved management policy uses new code on NEXT controller process;
+no duplicate controller and no automatic restart by agent. Status exposes
+management_workflow_version=CONTEXT_MANAGEMENT_1 when enabled. Existing halt
+reconciliation instructions still apply. See p2_demo_operator_guide.md.
+NEXT planned2.3e: hedge/add-on groups and aggregate risk policy before activation;
+then2.3f full sequence acceptance and2.1/2.2 observed demo acceptance. Conditional
+price triggers remain an explicit acceptance gap. Phase3 preserved; bounded
+Phase4 ML follows operational repair; Phases5–9 pending/conditional. P1 unchanged.
+
 ## Owned-allocation binding implemented — 3 October 2026
 
 Phase 2.3b: read-only ownership adapter, per-allocation selector and durable frozen

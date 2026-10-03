@@ -34,6 +34,14 @@ def capture(controller, workflow):
     for record in engine['signals'].values():
         for leg in record.get('legs',[]):
             request=leg['request']; client=request['client_key']
+            attempt=attempts.get(client)
+            if not attempt or attempt['request']!=request:raise ValueError('P2_BINDING_NOT_OWNED')
+            if attempt.get('status')=='CLOSED' and attempt.get('evidence',{}).get('history_verified'):
+                continue  # A verified closed allocation cannot become open again.
+            evidence=broker.evidence(request)
+            # Verified closed history need not keep expired source messages alive
+            # or block management of unrelated currently open allocations.
+            if evidence.get('status')=='CLOSED' and evidence.get('history_verified'):continue
             originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==request['signal_key']]
             if not originals:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
             original=min(originals,key=lambda r:r['observation']['observed_at'])
@@ -44,12 +52,9 @@ def capture(controller, workflow):
                 raise ValueError('P2_BINDING_SOURCE_CHANGED')
             from trading_app.p2.demo.coordinator import conflicting_revision
             if conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
-            attempt=attempts.get(client)
-            if not attempt or attempt['request']!=request:raise ValueError('P2_BINDING_NOT_OWNED')
             item=dict(idea_id=str(obs['message_id']),client_key=client,allocation=request['allocation'],
                       side=request['side'],symbol=request['symbol'],state='UNRESOLVED',
                       request_digest=fingerprint(request))
-            evidence=broker.evidence(request)
             if confirmed(request,evidence):
                 matches=[p for p in positions if p['position_id']==evidence.get('position_id')]
                 if len(matches)!=1:raise ValueError('P2_BINDING_POSITION_MISSING')

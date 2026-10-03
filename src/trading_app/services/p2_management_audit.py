@@ -22,9 +22,10 @@ def render(report):
     def table(headers,rows):
         return '<div class="scroll"><table><tr>'+''.join('<th>'+cell(x)+'</th>' for x in headers)+'</tr>'+''.join(
             '<tr>'+''.join('<td>'+cell(x)+'</td>' for x in row)+'</tr>' for row in rows)+'</table></div>'
-    instructions=table(['Provider','Published (Dhaka)','Received locally (Dhaka)','Capture','Operations','Saved decision','Decision time','Management link','Actions'],[
+    instructions=table(['Provider','Published (Dhaka)','Received locally (Dhaka)','Capture','Operations','Saved decision','Decision time','Management link','Actions','Per-allocation outcomes'],[
         [r['provider'],stamp(r['published_at']),stamp(r['observed_at']),r['capture_mode'],json.dumps(r['operations']),
-         r['decision'],stamp(r['decided_at']),r['link_status'],', '.join(x[:12] for x in r['action_ids']) or 'None recorded'] for r in report['instructions']])
+         r['decision'],stamp(r['decided_at']),r['link_status'],', '.join(x[:12] for x in r['action_ids']) or 'None recorded',
+         json.dumps(r.get('workflow_outcomes',[]))] for r in report['instructions']])
     actions=table(['Action / trade','Allocation','Trigger','Operation','Intent created','Confirmed locally','Broker close time',
                    'Journal result','Broker code','Current saved evidence corroborates'],[
         [r['action_id'][:12]+' / '+r['trade'][:12],r['allocation'],r['trigger'],json.dumps(r['operation']),stamp(r['intent_created_at']),

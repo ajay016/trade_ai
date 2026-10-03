@@ -55,6 +55,8 @@ def refresh(broker):
             elif action['kind']=='SLTP' and evidence.get('status')=='FILLED':
                 if all(number(evidence[k])==number(action['protection'][k]) for k in ('sl','tp')):
                     action['status']='CONFIRMED';action['confirmed_at']=broker.clock().isoformat();changed=True
+        from trading_app.p2.demo.workflow_execution import reconcile_events
+        changed=reconcile_events(state) or changed
         if changed:atomic_json(path(broker),state)
 
 
@@ -77,6 +79,10 @@ def prepare(broker,request,operation,key,deadline):
     evidence=broker.evidence(request)
     if not confirmed(request,evidence):raise ValueError('P2_MANAGEMENT_POSITION_UNCONFIRMED')
     p=owned_position(broker,request,evidence);snapshot=broker.snapshot()
+    frozen=operation.get('expected_position')
+    if frozen and (p.identifier!=frozen['position_id'] or p.ticket!=frozen['ticket'] or
+                   number(p.volume)!=number(frozen['volume']) or number(p.price_open)!=number(frozen['entry'])):
+        raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
     m=broker.source.module;raw=m.symbol_info(request['symbol'])
     point=number(snapshot['point'],positive=True)
     quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])

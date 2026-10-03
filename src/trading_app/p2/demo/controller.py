@@ -212,6 +212,7 @@ class DemoController(ShadowRecorder):
             'pending_order_count': len(self.result.get('pending_orders', [])),
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
             'management_policy': 'CHANNEL_MANAGEMENT_V1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
+            'management_workflow_version': 'CONTEXT_MANAGEMENT_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',
             'stop_policy': 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL',
             'replacement_policy': 'LOSING_OPPOSITE_V1' if self.engine.replacement_enabled or self.engine.replacement_shadow else 'DISABLED',
@@ -306,15 +307,20 @@ class DemoController(ShadowRecorder):
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
-            from trading_app.p2.signals.management import interpret, conflicting_management_revision
-            management=interpret(observation_from_row(row),row['provider_id'])
-            if management['status']=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
+            from trading_app.p2.signals.management import conflicting_management_revision
+            from trading_app.p2.signals.workflow import understand
+            management=understand(observation_from_row(row),row['provider_id'])
+            if management.status=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
+                if not any(o.action in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD','CORRECTION') for o in management.operations):
+                    self.record_decision(row,'MANAGEMENT_CONTEXT_ONLY')
+                    continue
                 try:
                     if (timestamp(row['observation']['observed_at'])<self.started_at or
                             conflicting_management_revision(self.journal,row)):
                         raise ValueError('P2_MANAGEMENT_PRE_SESSION_OR_REVISED')
                     self.guard();self.reconcile();self.arm()
-                    from trading_app.p2.demo.management_execution import process,protect_runner
+                    from trading_app.p2.demo.management_execution import protect_runner
+                    from trading_app.p2.demo.workflow_execution import process
                     outcome=process(self,row)
                     protect_runner(self)
                     self.record_decision(row,outcome)
@@ -353,6 +359,11 @@ class DemoController(ShadowRecorder):
                 continue
             self.evaluated += 1
             try:
+                if getattr(self.broker,'management_enabled',False):
+                    from trading_app.p2.demo.workflow_execution import context
+                    _,entry_context=context(self,row)
+                    if any(l.get('entry_mode')=='HEDGE_CANDIDATE' for l in entry_context['links']):
+                        raise ValueError('P2_WORKFLOW_HEDGE_NOT_ENABLED')
                 if timestamp(row['observation']['observed_at']) < self.started_at:
                     raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
                 if conflicting_revision(self.journal, row):
