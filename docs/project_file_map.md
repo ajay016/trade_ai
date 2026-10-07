@@ -1,5 +1,36 @@
 # Project file map
 
+## Prospective exit dataset assembler — 7 October 2026
+
+Phase3.2 assembler implemented: committed page-prefix snapshots,earliest candle
+versions without retroactive warmup gap repair,registered-window-only causal
+setups,fixed120-minute reservations,relative alignment gate,full-horizon maturity,
+existing pre/post-TP1 close/HOLD labels with cross-page censoring. Decisions and
+outcomes separate; actual retrieval timestamps preserved; no live-receipt claim.
+Immutable content-addressed snapshots append with source growth; old snapshots
+preserved. No new splits/training/ML promotion or changes to frozen exit rules.
+ACTUALLY RUN: python -m trading_app.services.p2_prospective_dataset
+Real source status REGISTERED,zero pages/ticks; report WAITING_FOR_SOURCE_DATA,
+zero decisions/labels/orders/fits. Report/cache/output hashes verified. This is
+not a new financial result; previous four-fit conclusion unchanged.
+56 tests passed:12 new assembler+18 dynamic exit+13 collector+13 market features.
+Separate synthetic27 pages/8100ticks produced27 decisions (7pre,20post),27resolved;
+alignment stubbed only in this synthetic integration fixture,not broker evidence.
+No fake data joined real source. No MT5/Telegram calls,controller restart/orders,
+.env/risk/sizing/approval changes. P1 work and recorded next step preserved.
+Report:data/p2/reports/prospective_dataset/index.html; immutable snapshots beneath.
+Functions/files: p2/prospective_dataset.py load_pages/select_registered/assemble/
+build/render;services/p2_prospective_dataset.py;test_p2_prospective_dataset.py;
+docs/p2_prospective_dataset_protocol.json. Exact commands,tests,failures and full
+phase/subphase table: [p2_prospective_dataset.md](p2_prospective_dataset.md).
+ALREADY RUN saved status: python -m trading_app.services.p2_prospective_market status
+NEW owner action (not run here): existing read-only collector watch --hours8 with
+MT5 connected; see guide for exact syntax. No re-registration required.
+NEXT Phase3.2 actual-source verification: collect then assemble,inspect alignment/
+coverage/resolved episode counts. No further generic prep module before real data.
+2.1/2.2 operational acceptance remains;4.1/4.2 old bounded experiment complete;
+5–9 conditional/pending. Collection/assembler code complete; real evidence pending.
+
 ## Prospective exit market collector — 4 October 2026
 
 Phase3.2 prospective acquisition implemented: fixed future ten-calendar-day window,

@@ -1,0 +1,13 @@
+{
+  "version": "p2-prospective-exit-dataset-v1",
+  "selection": "Existing completed M1 close outside prior 20-bar high/low; 120-minute reservation regardless of outcome; decisions at/after registered start only",
+  "features": "Reuse market_features.compute_features on chronological earliest-retrieved bar versions, preserving gaps and recursive warmup; no new split or training",
+  "alignment": "Reuse relative OHLC alignment gate: offsets -120,-60,0,60,120 minutes, tolerance0.01, >=1000 comparable minutes across >=3 dates, >=95% match and >=20 percentage-point lead; require zero offset. Absolute UTC remains unverified",
+  "outcomes": "Reuse dynamic_exit_dataset.episode_rows: two-hour horizon, minute decisions, bid/ask,0.10 adverse slippage,1s latency,TP1/TP2 and delayed runner entry-stop; net labels unavailable",
+  "maturity": "Only label episodes once checkpoint covers decision+7203seconds; pending episodes reserve the same120minutes and remain listed",
+  "provenance": "New registered-window historical reconstruction, not original live receipt parity. Actual retrieval times recorded separately; no Telegram/P1 join",
+  "snapshot": "Content-addressed immutable page-prefix snapshot; append-only source extension; earliest bar version wins, conflicting later copies counted",
+  "partition": "PROSPECTIVE_OBSERVATION only; not automatically train/validation/test and not an untouched model test until predictions were frozen before outcomes",
+  "training_enabled": false,
+  "orders_enabled": false
+}
