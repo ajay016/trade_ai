@@ -3,11 +3,32 @@ import argparse
 import json
 import multiprocessing
 from pathlib import Path
+import re
 import time
 
 from trading_app.p2.prospective_market import register, inspect, collect, compact, digest, OUTPUT, LOCK
 from trading_app.p2.config import local_path
 from trading_app.p2.storage.journal import WriterLock, atomic_json
+
+
+def failure_code(error):
+    code = str(error).partition(':')[0]
+    return code if re.fullmatch(r'P2_[A-Z0-9_]+', code) else 'P2_PROSPECTIVE_READ_FAILED'
+
+
+def failure_summary(root, error):
+    """Show saved cause before exiting; no exception text, account data or secrets."""
+    report = compact(inspect(root))
+    report['command_error'] = failure_code(error)
+    code = report['last_error'] or report['command_error']
+    if code in ('P2_MT5_CONNECTION_FAILED', 'P2_HISTORY_TERMINAL_DISCONNECTED',
+                'P2_PROSPECTIVE_WORKER_TIMEOUT', 'P2_MT5_ACCOUNT_INFO_UNAVAILABLE'):
+        report['next_action'] = 'Open the configured MT5 terminal and connect the approved Exness demo; retry the same collect/watch command. Saved pages and cursor are preserved.'
+    elif 'IDENTITY' in code or 'BROKER_CHANGED' in code:
+        report['next_action'] = 'Verify the approved Exness demo and configured symbol/server. Do not delete bindings or change trading approval.'
+    else:
+        report['next_action'] = 'Inspect the saved cause and content-free diagnostics under data/p2/logs. Preserve all source pages and checkpoints.'
+    return report
 
 
 def worker(root, terminal, pages):
@@ -21,10 +42,19 @@ def worker(root, terminal, pages):
     try:
         result = collect(Path(root), Source(Path(root), terminal), max_pages=pages)
     except Exception as error:
-        from trading_app.services.p2_demo_shadow import safe_code
         from trading_app.p2.storage.diagnostics import record_error
         record_error(Path(root) / 'data/p2/logs', 'prospective_market_worker', error)
-        print(safe_code(error), flush=True)
+        code = failure_code(error)
+        # Constructor/config failures occur before collect() can save a cause.
+        # Never write through another collector's lock or replace a corrupt source.
+        try:
+            with WriterLock(local_path(Path(root), LOCK)):
+                report = inspect(Path(root))
+                report.update(state='RETRYABLE_FAILURE', last_error=code)
+                atomic_json(local_path(Path(root), OUTPUT + '/manifest.json'), report)
+        except Exception:
+            pass  # Original error still goes to terminal and diagnostics.
+        print(code, flush=True)
         raise SystemExit(2) from None
     if result['state'] == 'RETRYABLE_FAILURE': raise SystemExit(2)
 
@@ -60,6 +90,8 @@ def main(argv=None):
     parser.add_argument('command', choices=('register', 'status', 'collect', 'watch'))
     parser.add_argument('--terminal-path', default=r'C:\Program Files\MetaTrader 5\terminal64.exe')
     parser.add_argument('--pages', type=int, choices=range(1, 13), default=12)
+    parser.add_argument('--batches', type=int, choices=range(1, 121), default=1,
+        help='collect only: up to 120 checkpointed batches, without watch sleeps')
     parser.add_argument('--hours', type=float, default=8)
     args = parser.parse_args(argv); root = Path.cwd()
     try:
@@ -70,24 +102,26 @@ def main(argv=None):
             # Registration is explicit: never silently slide a window to newer data.
             inspect(root)
             deadline = time.monotonic() + args.hours * 3600
+            batches = 0
             with WriterLock(local_path(root, '.secrets/p2/prospective_watch.lock')):
                 while True:
                     try: bounded_read(root, args.terminal_path, args.pages, timeout=min(120, max(1, deadline-time.monotonic())))
                     except ValueError as error:
-                        print(str(error), flush=True)
+                        print(json.dumps(failure_summary(root, error), indent=2), flush=True)
                         if args.command != 'watch': return 2
                     report = inspect(root); print(json.dumps(compact(report)), flush=True)
-                    if args.command != 'watch' or report['state'] in ('WINDOW_QUERIED', 'BUDGET_REACHED'): break
+                    batches += 1
+                    if report['state'] in ('WINDOW_QUERIED', 'BUDGET_REACHED'): break
+                    if args.command == 'collect' and (batches >= args.batches or report['state'] == 'WAITING_FOR_CLOSED_PAGE'): break
                     remaining = deadline-time.monotonic()
                     if remaining <= 0: break
-                    time.sleep(min(60, remaining))
+                    if args.command == 'watch': time.sleep(min(60, remaining))
             return 0
         print(json.dumps(compact(report), indent=2)); return 0
     except KeyboardInterrupt:
         print('P2_PROSPECTIVE_STOPPED: restart watch to resume; no trading process changed.'); return 0
     except Exception as error:
-        from trading_app.services.p2_demo_shadow import safe_code
-        print(safe_code(error)); return 2
+        print(failure_code(error)); return 2
 
 
 if __name__ == '__main__': raise SystemExit(main())

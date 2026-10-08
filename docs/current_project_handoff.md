@@ -1,5 +1,36 @@
 # Current project handoff
 
+## Actual prospective broker data verified — 8 October 2026
+
+Phase3.2 actual read-only acquisition/assembly now run successfully after owner
+opened MT5. Saved1291 pages,796425ticks,4598 assembled M1bars,12230946bytes;
+370empty pages include closures. Actual ticks Oct5 04:01:30.476–Oct8 11:44:58.904
+Asia/Dhaka. Checkpoint Oct8 11:45; original Oct4–14 registration unchanged.
+Relative alignment2756/2756 minutes matched atzero offset; absoluteUTC unverified.
+35independent setups:20with decisions,14none,1pending;59decision points,
+18resolved comparisons across8setups,41censored. PRE48rows/12resolved/6setups;
+POST11rows/6resolved/5setups(overlap). Hindsight gross labels,not dollars/winrate.
+No deployable ML conclusion,new fits,orders or demo policy changes.
+CLI fixes: safe saved cause/checkpoint/recovery printed on failure;constructor
+failure persisted;collect --batches supports bounded catch-up without watch sleeps.
+19collector tests pass (6new). Sandbox temp-directory/MT5 access failed; fake tests
+and actual read-only collection succeeded outside sandbox. Not a requirement for
+owner administrator rights. All output hashes,59IDs and chronology inspected.
+ALREADY RUN: collect --pages12 --batches120 --hours0.166667 (exact syntax in guide),
+p2_prospective_dataset and p2_prospective_market status. State caught-up
+WAITING_FOR_CLOSED_PAGE,error null. This task left no background collector running.
+NEW owner ongoing action:existing watch --hours8 in separate terminal;registered
+window ends Oct14 00:10 Dhaka. No re-registration/re-download of saved pages needed.
+Full results,all commands,functions,failure meanings and phase/subphase table:
+[p2_prospective_verification_20261008.md](p2_prospective_verification_20261008.md).
+Changed:services/p2_prospective_market.py failure_code/failure_summary/worker/main;
+tests/test_p2_prospective_market.py. Saved report:data/p2/reports/prospective_dataset/
+index.html;inspection_20261008.json;source under data/p2/market/prospective_exit_v1/.
+No .env/dependency/risk/sizing/approval/P1 changes. Both broker blocks preserved.
+NEXT existing3.2:continue registered window,refresh/review resolved coverage at end,
+not another prep module or model search on8setups. 2.1/2.2 operational demo evidence
+continues independently;4.1/4.2 old bounded experiment done;5–9 conditional/pending.
+
 ## Prospective exit dataset assembler — 7 October 2026
 
 Phase3.2 assembler implemented: committed page-prefix snapshots,earliest candle
