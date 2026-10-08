@@ -70,6 +70,8 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
         raise ValueError('P2_REPORT_REASONS_INVALID')
     reason_rows = ''.join('<tr><th>' + text(k) + '</th><td>' + text(v) + '</td></tr>'
                           for k, v in sorted(reasons.items()))
+    controller_reasons = ''.join('<tr><th>' + text(k) + '</th><td>' + text(v) + '</td></tr>'
+                                 for k, v in sorted(controller.get('reasons', {}).items()))
     return '''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -92,6 +94,9 @@ Refresh your browser to read the latest saved page. While running, the controlle
 <tr><th>Settings approval</th><td>''' + ('Approved' if approved else 'Not approved') + '''</td></tr>
 <tr><th>Last recorded state</th><td>''' + text(controller.get('state')) + '''</td></tr>
 <tr><th>Mode</th><td>''' + text(controller.get('mode')) + '''</td></tr>
+<tr><th>Message handling version</th><td>''' + text(controller.get('controller_version', 'Older process: restart required')) + '''</td></tr>
+<tr><th>Latest message decision</th><td>''' + text(controller.get('last_message_decision')) + '''</td></tr>
+''' + controller_reasons + '''
 <tr><th>Run duration</th><td>''' + text('Until stopped (or a fault)' if controller.get('run_mode') == 'CONTINUOUS' else controller.get('session_expires_at')) + '''</td></tr>
 <tr><th>Heartbeat age at page generation (seconds)</th><td>''' + text(controller.get('heartbeat_age_seconds')) + '''</td></tr>
 <tr><th>New orders enabled at page generation</th><td>''' + text(controller.get('orders_enabled', False)) + '''</td></tr>

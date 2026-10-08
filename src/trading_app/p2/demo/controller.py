@@ -7,12 +7,13 @@ import json
 from datetime import timedelta
 
 from trading_app.p2.demo.coordinator import ShadowRecorder, conflicting_revision
+from trading_app.p2.demo.delivery import delivery_blocker
 from trading_app.p2.demo.engine import Engine
 from trading_app.p2.demo.native_broker import DemoPermit, signed
 from trading_app.p2.recorder import Recorder
 from trading_app.p2.shadow.inputs import timestamp
 from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
-from trading_app.p2.signals.parser import parse_observation
+from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.storage.journal import atomic_json, status_json, utcnow
 
@@ -77,6 +78,8 @@ class DemoController(ShadowRecorder):
                              replacement_enabled=getattr(self.broker,'replacement_enabled',False),
                              replacement_shadow=getattr(self.broker,'replacement_shadow',False))
         self.execution_reasons = Counter()
+        self.message_outcomes = Counter()
+        self.last_message_decision = None
         self.execution_error = None
         self.broker_error = None
         self.broker_retry_at = None
@@ -211,7 +214,10 @@ class DemoController(ShadowRecorder):
             'group_reservations': getattr(self,'group_reservations',{'status':'NOT_INITIALIZED'}),
             'submission_attempts_total': len(native['attempts']),
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
-            'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.execution_reasons),
+            'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.message_outcomes),
+            'last_message_decision': self.last_message_decision,
+            'controller_version': 'message-delivery-2',
+            'parser_version': PARSER_VERSION,
             'last_error': self.execution_error or self.broker_error or self.last_error,
             'broker_unavailable_since': self.broker_unavailable_since,
             'broker_retry_in_seconds': max(0, (self.broker_retry_at-self.clock()).total_seconds()) if self.broker_retry_at else None,
@@ -314,9 +320,10 @@ class DemoController(ShadowRecorder):
         self.seen.update(self.journal.rows)
         for row in fresh:
             self.broker.last_quote_diagnostics={}
-            if row['observation']['capture_mode'] != 'LIVE_CAPTURE' or row['observation']['kind'] != 'NEW':
+            blocker = delivery_blocker(self.journal, row, self.started_at)
+            if blocker:
                 if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
-                    self.record_decision(row, 'NOT_NEW_SIGNAL_MESSAGE')
+                    self.record_decision(row, blocker)
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
@@ -368,7 +375,7 @@ class DemoController(ShadowRecorder):
                     self.broker.permit=None
                 continue
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
-                self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL')
+                self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL', parse_reason=parsed['reason'])
                 continue
             self.evaluated += 1
             try:
@@ -406,11 +413,17 @@ class DemoController(ShadowRecorder):
         self.broker.permit=DemoPermit(self.broker.account_key(),self.settings.digest,
                                      deadline.isoformat(),True,True)
 
-    def record_decision(self, row, outcome, *, error=None):
+    def record_decision(self, row, outcome, *, error=None, parse_reason=None):
         from trading_app.p2.demo.quote_guard import DecisionRejected
         diagnostics=dict(getattr(self.broker,'last_quote_diagnostics',{}) or {})
         if isinstance(error,DecisionRejected):
             diagnostics.update(error.diagnostics)
-        self.journal.save_demo_decision(row['revision'], {
+        decision = {
             'decided_at': self.clock().isoformat(), 'session_started_at': self.started_at.isoformat(),
-            'settings_digest': self.settings.digest, 'outcome': outcome, 'diagnostics':diagnostics})
+            'settings_digest': self.settings.digest, 'outcome': outcome, 'diagnostics':diagnostics,
+            'parse_reason': parse_reason}
+        self.journal.save_demo_decision(row['revision'], decision)
+        self.message_outcomes[parse_reason or outcome] += 1
+        self.last_message_decision = {k: decision[k] for k in ('decided_at','outcome','parse_reason')}
+        self.last_message_decision.update(provider_id=row['provider_id'],
+            message_id=row['observation']['message_id'], kind=row['observation']['kind'])

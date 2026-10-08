@@ -15,15 +15,16 @@ VERSION='CONTEXT_MANAGEMENT_1'
 def context(controller,row):
     """Reconstruct retained context only; never replay its commands as orders."""
     event=observation_from_row(row); w=WorkflowLedger(row['provider_id'],event.chat_id)
+    decision_source_at=max(event.published_at,event.edited_at or event.published_at)
     entries=[]
     for r in controller.journal.rows.values():
         e=observation_from_row(r)
         if (r['provider_id']!=row['provider_id'] or e.chat_id!=event.chat_id or
                 e.observed_at>event.observed_at or not e.published_at or
-                e.published_at>event.published_at):continue
+                e.published_at>decision_source_at):continue
         # Backfill can supply context, never its missing pre-edit wording.
         at=max(e.published_at,e.edited_at or e.published_at)
-        if at>event.published_at:continue
+        if at>decision_source_at:continue
         entries.append((at,e.message_id,e.observed_at,e))
     result=None
     for at,_,__,e in sorted(entries,key=lambda x:x[:3]):

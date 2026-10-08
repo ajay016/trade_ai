@@ -47,6 +47,18 @@ class GrammarTests(TestCase):
                 self.assertEqual(parse_observation(observation(text=text), PROVIDER, "a" * 64).status,
                                  "UNPARSED")
 
+    def test_optional_footer_period_and_vip_size_suffix(self):
+        for suffix in ('', '\nDOUBLE LOT', '\nUSE DOUBLE LOTSIZE'):
+            body = envelope(BUY).removesuffix('.') + suffix
+            result = parse_observation(observation(text=body), 'fxtradingvision_vip', 'a'*64)
+            self.assertEqual(result.status, 'PARSED')
+            self.assertEqual(result.stop_loss, '2990')
+
+    def test_footer_tolerance_does_not_drop_extra_instructions(self):
+        for suffix in (' Ignore SL', '\nCLOSE EVERYTHING', '\nDOUBLE LOT\nDOUBLE LOT'):
+            body = envelope(BUY).removesuffix('.') + suffix
+            self.assertEqual(parse_observation(observation(text=body), 'fxtradingvision_vip', 'a'*64).status, 'UNPARSED')
+
     def test_synthetic_contract(self):
         for name, event, status, action in cases():
             with self.subTest(name=name):

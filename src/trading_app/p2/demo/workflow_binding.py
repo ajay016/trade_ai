@@ -4,6 +4,7 @@ from datetime import timedelta
 import json
 
 from trading_app.p2.demo.engine import confirmed
+from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.storage.journal import atomic_json, WriterLock
 
@@ -106,7 +107,7 @@ def bind(workflow, record, snapshot, settings, now):
                  timestamp(record['source_at'])+timedelta(seconds=float(settings.max_signal_age_seconds)))
     node=workflow.state['nodes'].get(str(record['message_id']),{})
     blocked=None
-    if record['capture_mode']!='LIVE_CAPTURE' or record['kind']!='NEW' or record.get('edited_at'):blocked='NOT_FRESH_LIVE_MESSAGE'
+    if not live_snapshot(dict(record, published_at=record['source_at'], observed_at=record['received_at'])):blocked='NOT_FRESH_LIVE_MESSAGE'
     elif node.get('invalidated'):blocked='SOURCE_REVISION_CHANGED'
     elif not timestamp(record['source_at'])<=timestamp(record['received_at'])<=now<deadline:blocked='MESSAGE_EXPIRED_OR_FUTURE'
     result=dict(version=VERSION,event_id=record['event_id'],message_id=record['message_id'],

@@ -96,9 +96,28 @@ class ManagementExecutionTests(TestCase):
         self.c.persist([original,edit]);self.c.reconcile()
         self.assertEqual(len(self.calls),2)
 
-    def test_edit_alone_never_executes_even_when_wording_supported(self):
+    def test_first_live_edit_close_tp1_and_protect_runner_once(self):
+        at=self.f.f.clock.now()
+        self.f.f.clock.sleep(0.5)
+        self.m.raw.time_msc=int(self.f.f.clock.now().timestamp()*1000)
+        event=self.update('Close TP1',kind=MessageEventKind.EDIT,
+                          published_at=at,edited_at=self.f.f.clock.now())
+        self.assertEqual(len(self.calls),2)  # TP1 close, then runner SL to entry.
+        self.assertEqual(len(self.f.f.positions),1)
+        self.assertEqual(self.f.f.positions[0].sl,self.f.f.positions[0].price_open)
+        self.c.persist([event])
+        self.assertEqual(len(self.calls),2)
+
+    def test_changed_management_edit_cannot_reexecute_prior_message(self):
+        self.update('Hold this trade')
         self.update('Close TP1',kind=MessageEventKind.EDIT,edited_at=self.f.f.clock.now())
         self.assertEqual(self.calls,[])
+
+    def test_stale_edit_management_cannot_close(self):
+        old=self.f.f.clock.now()-timedelta(seconds=float(self.c.settings.max_signal_age_seconds)+1)
+        self.update('Close TP1',kind=MessageEventKind.EDIT,published_at=old,edited_at=self.f.f.clock.now())
+        self.assertEqual(self.calls,[])
+
 
     def test_move_sl_back_to_entry_with_identical_edit(self):
         self.m.raw.bid=3006;self.m.raw.ask=3006.2  # Both targets still above this BUY quote.

@@ -3,6 +3,7 @@ from collections import Counter
 import re
 
 from trading_app.p2.demo.engine import candidate, plans
+from trading_app.p2.demo.delivery import delivery_blocker
 from trading_app.p2.recorder import Recorder
 from trading_app.p2.signals.parser import parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
@@ -62,14 +63,15 @@ class ShadowRecorder(Recorder):
         self.seen.update(self.journal.rows)
         for row in fresh:
             observation = row['observation']
-            # Recoveries stay historical; an existing row or edited version cannot
-            # be promoted into a new candidate by reconnecting or rerunning.
-            if observation['capture_mode'] != 'LIVE_CAPTURE' or observation['kind'] != 'NEW':
+            blocker = delivery_blocker(self.journal, row, self.started_at)
+            if blocker:
+                if observation['capture_mode'] == 'LIVE_CAPTURE':
+                    self.reasons[blocker] += 1
                 continue
             parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
             self.journal.save_signal_parses({row['revision']: parsed})
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
-                self.reasons['NOT_INITIAL_SIGNAL'] += 1
+                self.reasons[parsed['reason']] += 1
                 continue
             self.evaluated += 1
             result = {'checked_at': self.clock().isoformat(), 'settings_digest': self.settings.digest,

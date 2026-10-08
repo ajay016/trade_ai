@@ -13,11 +13,12 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.4.1"
+PARSER_VERSION = "gold-explicit-1.4.2"
 PROFILES = {"fxtradingvision": "gold-explicit-v1",
             "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
 SIGNAL_FOOTER = "TRADE ACCORDINGLY AND ONLY TRADE WITH MONEY YOU CAN AFFORD TO LOSE."
+SIGNAL_FOOTERS = {SIGNAL_FOOTER, SIGNAL_FOOTER[:-1]}
 NUMBER = r"[0-9]{1,8}(?:\.[0-9]{1,4})?"
 RANGE = rf"({NUMBER})(?:\s*-\s*({NUMBER}))?"
 SYMBOL = r"#?(?:GOLD|XAUUSD|XAU/USD)\b"
@@ -147,10 +148,11 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
     # Do not discard arbitrary trailing text or accept a second sizing directive.
     vip = PROFILES[provider_id] == "gold-explicit-vip-v1"
     size_suffixes = {"DOUBLE LOTSIZE", "DOUBLE LOT", "USE DOUBLE LOTSIZE"} if vip else {"DOUBLE LOTSIZE"}
-    if len(lines) >= 2 and lines[-2] == SIGNAL_FOOTER and lines[-1] in size_suffixes:
+    # Disclaimer punctuation is cosmetic; unknown clauses still fail closed.
+    if len(lines) >= 2 and lines[-2] in SIGNAL_FOOTERS and lines[-1] in size_suffixes:
         size_instruction = "DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED"
         lines = lines[:-1]
-    if len(lines) < 3 or lines[-1] != SIGNAL_FOOTER:
+    if len(lines) < 3 or lines[-1] not in SIGNAL_FOOTERS:
         return result("UNPARSED", "UNRECOGNIZED_SIGNAL_FOOTER")
     lines = lines[1:-1]
 

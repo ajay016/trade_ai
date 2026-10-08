@@ -47,6 +47,55 @@ class ControllerTests(TestCase):
         self.assertTrue(self.controller.proof_valid())
         self.assertEqual(self.f.sends, [])
 
+    def test_first_live_edit_executes_once_and_keeps_provenance(self):
+        self.rehearse()
+        event = self.event(2, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())
+        event = replace(event, text=event.text.removesuffix('.'))
+        self.controller.persist([event])
+        self.assertEqual(len(self.f.sends), 2)
+        row = next(r for r in self.journal.rows.values() if r['observation']['message_id']==2)
+        self.assertEqual(row['observation']['kind'], 'EDIT')
+        self.assertIsNotNone(row['observation']['edited_at'])
+        self.controller.persist([event])
+        self.f.clock.sleep(1)
+        self.controller.persist([replace(event, edited_at=self.f.clock.now(), observed_at=self.f.clock.now())])
+        self.assertEqual(len(self.f.sends), 2)
+        self.assertEqual(self.controller.message_outcomes['EDIT_HAS_PRIOR_SNAPSHOT'], 1)
+
+    def test_first_edit_can_rehearse_without_orders(self):
+        self.controller.persist([self.event(kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())])
+        self.assertTrue(self.controller.proof_valid())
+        self.assertFalse(self.f.sends)
+
+    def test_first_edit_before_session_or_stale_never_executes(self):
+        self.rehearse()
+        old = self.f.clock.now()-timedelta(seconds=1)
+        self.controller.persist([replace(self.event(2, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now()), published_at=old)])
+        self.assertEqual(self.controller.message_outcomes['EDIT_PREDATES_SESSION'], 1)
+        event = self.event(3, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())
+        self.f.clock.sleep(float(self.settings.max_signal_age_seconds)+1)
+        self.controller.persist([replace(event, observed_at=self.f.clock.now(), edited_at=self.f.clock.now())])
+        self.assertFalse(self.f.sends)
+        self.assertEqual(self.controller.message_outcomes['P2_DEMO_STALE_SIGNAL'], 1)
+
+    def test_edited_backfill_is_not_a_new_live_entry(self):
+        self.rehearse()
+        event = self.event(2, capture_mode=CaptureMode.BACKFILL, kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())
+        self.controller.persist([event])
+        self.controller.persist([replace(event, capture_mode=CaptureMode.LIVE)])
+        self.assertFalse(self.f.sends)
+
+    def test_status_exposes_exact_parse_failure(self):
+        self.rehearse()
+        self.controller.persist([replace(self.event(2), text=self.event(2).text+'\nUNKNOWN INSTRUCTION')])
+        self.controller.last_roundtrip = self.f.clock.now().isoformat()
+        self.controller.status('CONNECTED_IDLE')
+        report = json.loads(self.controller.report_path.read_text())
+        self.assertEqual(report['reasons']['UNRECOGNIZED_SIGNAL_FOOTER'], 1)
+        self.assertEqual(report['last_message_decision']['parse_reason'], 'UNRECOGNIZED_SIGNAL_FOOTER')
+        self.assertEqual(report['controller_version'], 'message-delivery-2')
+        self.assertFalse(self.f.sends)
+
     def test_first_signal_shadow_next_executes_two_protected_legs(self):
         self.rehearse()
         self.controller.persist([self.event(2)])

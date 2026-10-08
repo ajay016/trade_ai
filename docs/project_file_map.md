@@ -1,5 +1,40 @@
 # Project file map
 
+## Message rejection fix — 8 October 2026
+
+Phase2.3a/b/c message/execution integration repair and2.1/2.2 status visibility:
+parser gold-explicit-1.4.2 accepts the reviewed disclaimer with/without its final
+period (including known size suffixes); unknown clauses and incomplete fields
+remain rejected. demo/delivery.py permits only live first-observed EDIT snapshots
+with valid publication/edit/receipt chronology and publication during this session.
+Prior versions, duplicate deliveries, backfill and stale messages stay blocked;
+source kind/times are preserved. Existing original-publication age, risk, quote,
+account approval and durable signal-key idempotence remain enforced. Supported
+close/SL/TP management can use that same first-edit path and causal edit context.
+Controller message-delivery-2 reports per-run message outcomes, exact parse reason
+and latest message decision; account HTML displays them and running code version.
+
+Verification:261 focused offline tests passed (parser/controller/engine/rehearsal,
+fake native/pending/management,workflow binding/execution,report,controlled cases,
+acceptance sequences/matrix). First focused run found one obsolete blanket-edit
+expectation; subsequent run exposed stale fake quote, corrected in fixture. Broad
+P2 discovery was interrupted before results; no full-P2-suite pass claimed.
+Actual six retained live initial signal snapshots from Oct8 now parse and pass
+first-delivery gates in offline chronology replay (4NEW,2firstEDIT). No historical
+orders sent, no claim all six would pass risk/fill checks. Saved private artifact:
+data/p2/reports/parser_fix_replay_20261008.json. Earlier today controller was
+connected but rejected messages; runtime connection alone was not trading success.
+
+No real broker/order/start/stop/recovery command run for this fix. Owner must stop
+old foreground controller, wait for prompt, then start ONE controller and check
+controller_version=message-delivery-2 / parser_version=gold-explicit-1.4.2.
+No new consent, .env changes, LLM/API installation, sizing or risk changes.
+Both ICMarkets and Exness example blocks preserved. Detailed restart/test commands
+and changed functions:docs/p2_message_delivery_fix_20261008.md; daily guide:
+docs/p2_demo_operator_guide.md. Next: observed fresh-signal and management acceptance
+under existing2.1/2.2. Phase3 prospective data and later ML plan remain unchanged;
+this repair is not ML delivery or a declaration of operational acceptance.
+
 ## Actual prospective broker data verified — 8 October 2026
 
 Phase3.2 actual read-only acquisition/assembly now run successfully after owner

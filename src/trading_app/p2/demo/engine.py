@@ -9,6 +9,7 @@ from decimal import Decimal
 import json
 
 from trading_app.p2.demo.quote_guard import DecisionRejected
+from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
 from trading_app.p2.storage.journal import WriterLock, atomic_json
@@ -48,7 +49,7 @@ def candidate(row, now, settings, *, pending_enabled=False):
             parsed.get('provider_id')!=row['provider_id'] or parsed.get('source_revision')!=row['revision'] or
             parsed.get('source_key')!=row['key']):
         raise ValueError('P2_DEMO_PARSE_SOURCE_MISMATCH')
-    if (obs['capture_mode']!='LIVE_CAPTURE' or obs['kind']!='NEW' or obs['edited_at'] or
+    if (not live_snapshot(obs) or
             parsed['status']!='PARSED' or parsed['action']!='NEW_SIGNAL' or parsed['entry_kind'] not in ({'PROVIDER_PRICE','LIMIT'} if pending_enabled else {'PROVIDER_PRICE'}) or
             parsed['symbol']!='XAUUSD' or parsed['side'] not in {'BUY','SELL'} or
             not {1,2} <= dict(parsed['targets']).keys()):

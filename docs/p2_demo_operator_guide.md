@@ -8,6 +8,30 @@ approved Exness DEMO orders and follow supported channel management instructions
 subject to the saved risk and execution checks. The research price collector is
 separate and is not required to start trading.
 
+## Load the October 8 message-handling fix once
+
+An already-running Python controller keeps its loaded code. In its trading
+terminal, press **Ctrl+C once** and wait for the PowerShell prompt. This stops
+the controller; it does not close positions or cancel pending orders. Then run:
+
+```powershell
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+In a second activated terminal:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+```
+
+Confirm `controller_version: message-delivery-2` and
+`parser_version: gold-explicit-1.4.2`, a fresh heartbeat and no blocking error.
+`reasons` now includes message rejection codes, and `last_message_decision` shows
+the latest recorded outcome. A connected process alone does not prove trades
+were accepted. Historical missed signals will not be replayed as fresh orders.
+If startup is halted, follow the fault-recovery section below; do not delete files.
+See `docs/p2_message_delivery_fix_20261008.md` for changes and verification.
+
 ## 1. Prepare MT5 and VS Code
 
 1. Open MetaTrader 5 and connect the approved Exness **demo** account. Confirm it

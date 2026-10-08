@@ -61,3 +61,13 @@ class AccountReportTests(TestCase):
         self.assertIn('&lt;unsafe&gt;', page)
         self.assertNotIn('PRIVATE', page)
         self.assertIn('does not prove the process is currently running', page)
+
+    def test_controller_rejections_and_version_visible_and_escaped(self):
+        page=render({}, {}, datetime.now(UTC), controller={
+            'controller_version':'message-delivery-2',
+            'reasons':{'UNRECOGNIZED_SIGNAL_FOOTER':4},
+            'last_message_decision':{'outcome':'<unsafe>', 'parse_reason':'UNRECOGNIZED_SIGNAL_FOOTER'}})
+        self.assertIn('message-delivery-2',page)
+        self.assertIn('UNRECOGNIZED_SIGNAL_FOOTER',page)
+        self.assertIn('&lt;unsafe&gt;',page)
+        self.assertNotIn('<unsafe>',page)

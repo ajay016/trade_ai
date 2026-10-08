@@ -19,8 +19,8 @@ def conflicting_management_revision(journal, row):
               'reply_to_chat_id', 'media_kind', 'grouped_id')
     original = row['observation']
     # Telegram can deliver NEW and EDIT together with byte-identical content.
-    # Only the original live NEW may execute; this never promotes an EDIT or
-    # merges altered wording, changed reply targets, or removal tombstones.
+    # Delivery eligibility is checked separately; never merge altered wording,
+    # changed reply targets, or removal tombstones.
     return any(r['provider_id'] != row['provider_id'] or
                r['observation']['kind'] not in ('NEW', 'EDIT') or
                any(r['observation'].get(k) != original.get(k) for k in fields)
