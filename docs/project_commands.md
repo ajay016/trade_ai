@@ -1,5 +1,19 @@
 # Project command reference
 
+## Clear demo start/stop/restart guide — 8 October 2026
+
+Rewrote docs/p2_demo_operator_guide.md as the current operator manual: terminal
+setup,one continuous trading start command,status interpretation,graceful stop,
+full no-exposure shutdown using deliberate MT5 close/cancel actions,normal restart,
+read-only resume after faults,reports and separate optional research collection.
+Old development notices no longer obscure operating steps; history remains here.
+Explicit:stop does not close positions/cancel pending orders;resume does not start
+trading;start only after recovery PASSED;never run duplicate controllers or delete
+ledgers to clear faults. Full guide includes copyable PowerShell commands.
+Documentation-only:checked CLI/run_control implementation,no runtime changes,
+no status/start/stop/recovery/close/cancel commands run,no tests rerun. P1,settings,
+.env and saved approvals unchanged. Development plan and next step unchanged.
+
 ## Actual prospective broker data verified — 8 October 2026
 
 Phase3.2 actual read-only acquisition/assembly now run successfully after owner
