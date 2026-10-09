@@ -51,7 +51,9 @@ class Reporter:
             try:
                 cutoff=self.clock()-timedelta(days=load_retention_days(self.root))
                 settings=Settings(**json.loads(local_path(self.root,'data/p2/demo/settings.proposed.json').read_text())['proposal'])
-                valid=(report['date']==status['day'] and
+                from trading_app.p2.storage.cache_cleanup import pending
+                valid=(not pending(local_path(self.root,'data/p2/raw/journal.jsonl')) and
+                       report['date']==status['day'] and
                        datetime.combine(date.fromisoformat(report['date']),time(),LOCAL)>=cutoff and
                        report['settings_digest']==settings.digest and
                        snapshot(local_path(self.root,'data/p2/raw/journal.jsonl'))[1]==report['source_fingerprint'])

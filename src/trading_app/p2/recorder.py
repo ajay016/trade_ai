@@ -37,10 +37,18 @@ class Recorder:
         self.verify_offsets = {}
         self.pages_used = {}
         self.operation = "startup"
+        self.cleanup_checked_at = None
+        self.cleanup_pending = []
 
     def status(self, state, **extra):
+        from trading_app.p2.storage.cache_cleanup import pending
+        now=utcnow()
+        if self.cleanup_checked_at is None or (now-self.cleanup_checked_at).total_seconds()>=10:
+            self.cleanup_pending=pending(self.journal.path,retry=True)
+            self.cleanup_checked_at=now
         status_json(self.status_path, {
             "state": state, "heartbeat_at": utcnow().isoformat(),
+            "report_cleanup_pending": self.cleanup_pending,
             "last_server_roundtrip_at": self.last_roundtrip,
             "last_observation_at": self.last_observation, "last_error": self.last_error,
             "reconnects": self.reconnects, "history_pages_this_run": self.history_pages,

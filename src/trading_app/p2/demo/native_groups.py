@@ -80,6 +80,11 @@ class NativeGroups:
                     elif terminal_confirmed(request,e):
                         status={'CLOSED':'CLOSED','REJECTED':'REJECTED','CANCELED':'CANCELLED','EXPIRED':'CANCELLED'}[e['status']]
                         proof.update(state=status,verified=True)
+                elif (record.get('completion')=='PARTIAL_PAIR_SLIPPAGE' and
+                      leg['allocation'] in record.get('unsent_allocations',[])):
+                    # No native attempt plus durable skip proof retires the unused
+                    # reservation; never infer a cancellation for an attempted leg.
+                    proof.update(state='CANCELLED',verified=True)
                 elif record.get('state')=='SETTLED':
                     # The native ledger precedes every send. An explicitly
                     # recovered/settled engine record with no attempt proves unsent.

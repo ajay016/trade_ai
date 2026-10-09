@@ -96,6 +96,8 @@ Refresh your browser to read the latest saved page. While running, the controlle
 <tr><th>Mode</th><td>''' + text(controller.get('mode')) + '''</td></tr>
 <tr><th>Message handling version</th><td>''' + text(controller.get('controller_version', 'Older process: restart required')) + '''</td></tr>
 <tr><th>Latest message decision</th><td>''' + text(controller.get('last_message_decision')) + '''</td></tr>
+<tr><th>Report cleanup waiting for a file to unlock</th><td>''' + text(controller.get('report_cleanup_pending', [])) + '''</td></tr>
+<tr><th>Confirmed-fill warnings</th><td>''' + text(controller.get('execution_warnings', {})) + '''</td></tr>
 ''' + controller_reasons + '''
 <tr><th>Run duration</th><td>''' + text('Until stopped (or a fault)' if controller.get('run_mode') == 'CONTINUOUS' else controller.get('session_expires_at')) + '''</td></tr>
 <tr><th>Heartbeat age at page generation (seconds)</th><td>''' + text(controller.get('heartbeat_age_seconds')) + '''</td></tr>

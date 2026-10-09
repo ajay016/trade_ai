@@ -1,6 +1,6 @@
 # P2 demo trading — start, status, shutdown and restart
 
-Updated 8 October 2026. This is the current operating guide. Development history
+Updated 9 October 2026. This is the current operating guide. Development history
 and previous results are in `docs/p2_handoff.md`; they are not startup steps.
 
 **Trading is Telegram-signal-based, not ML-based.** This controller can place
@@ -8,29 +8,34 @@ approved Exness DEMO orders and follow supported channel management instructions
 subject to the saved risk and execution checks. The research price collector is
 separate and is not required to start trading.
 
-## Load the October 8 message-handling fix once
+## Load the October 9 shutdown repair once
 
-An already-running Python controller keeps its loaded code. In its trading
-terminal, press **Ctrl+C once** and wait for the PowerShell prompt. This stops
-the controller; it does not close positions or cancel pending orders. Then run:
+An already-running controller keeps its loaded code. Press **Ctrl+C once** in
+its trading terminal and wait for the prompt before restarting. This does not
+close positions or cancel pending orders. If the previous run halted, first run:
+
+```powershell
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Only after `P2_DEMO_RESTART_CHECK_PASSED`, start one controller:
 
 ```powershell
 python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 ```
 
-In a second activated terminal:
-
-```powershell
-python -m trading_app.services.p2_demo_run status
-```
-
-Confirm `controller_version: message-delivery-2` and
+In a second activated terminal, run `python -m trading_app.services.p2_demo_run status`.
+Confirm `controller_version: resilient-execution-3`,
 `parser_version: gold-explicit-1.4.2`, a fresh heartbeat and no blocking error.
-`reasons` now includes message rejection codes, and `last_message_decision` shows
-the latest recorded outcome. A connected process alone does not prove trades
-were accepted. Historical missed signals will not be replayed as fresh orders.
-If startup is halted, follow the fault-recovery section below; do not delete files.
-See `docs/p2_message_delivery_fix_20261008.md` for changes and verification.
+The repair does not clear existing halt files automatically.
+
+A known protected fill outside the slippage allowance remains monitored with
+`P2_DEMO_SLIPPAGE_EXCEEDED`; if it was allocation 1, allocation 2 is skipped.
+New entries still wait until that position closes. A report-file sharing lock
+is retried with `report_cleanup_pending` visible; close the affected report
+page/application if cleanup remains pending. Neither warning proves both
+allocations executed. Historical missed signals are not replayed as fresh orders.
+See `docs/p2_shutdown_repairs_20261009.md` for evidence and test results.
 
 ## 1. Prepare MT5 and VS Code
 

@@ -103,13 +103,29 @@ class DemoTests(TestCase):
         with self.assertRaisesRegex(ValueError,'HALTED'): self.execute()
         self.assertEqual(len(self.broker.requests),1)
 
-    def test_partial_missing_protection_or_excess_slippage_halts(self):
-        for behavior in ('partial','unprotected','slippage'):
+    def test_partial_or_missing_protection_still_halts(self):
+        for behavior in ('partial','unprotected'):
             self.engine=Engine(self.root/(behavior+'.json'),self.settings,lambda:self.now)
             self.broker=FakeBroker(self.facts,[behavior])
             with self.assertRaisesRegex(ValueError,'UNCONFIRMED'): self.execute()
             self.assertEqual(len(self.broker.requests),1)
             self.assertTrue(self.engine.read()['halted'])
+
+    def test_second_fill_slippage_does_not_hide_two_protected_positions(self):
+        self.broker.behaviors=['filled','slippage']
+        record=self.execute()
+        self.assertEqual(record['state'],'OPEN_PAIR')
+        self.assertEqual(len(self.broker.requests),2)
+        self.assertEqual(record['legs'][1]['fill_warning'],'P2_DEMO_SLIPPAGE_EXCEEDED')
+        self.assertFalse(self.engine.reconcile(self.broker)['halted'])
+
+    def test_slipped_partial_survives_restart_without_second_send(self):
+        self.broker.behaviors=['slippage']
+        self.assertEqual(self.execute()['state'],'OPEN_PARTIAL')
+        restarted=Engine(self.engine.path,self.settings,lambda:self.now)
+        self.assertFalse(restarted.reconcile(self.broker)['halted'])
+        self.assertEqual(restarted.execute(self.row,self.broker,self.settings.digest)['state'],'OPEN_PARTIAL')
+        self.assertEqual(len(self.broker.requests),1)
 
     def test_tp1_close_does_not_move_survivor_stop(self):
         self.execute(); sl=self.broker.requests[1]['sl']

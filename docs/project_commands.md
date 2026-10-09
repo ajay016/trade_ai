@@ -1,5 +1,16 @@
 # Project command reference
 
+## Current P2 recovery/start instructions — 9 October 2026
+
+Use `docs/p2_demo_operator_guide.md` for start, status, stop and restart.
+For the existing saved halt: `python -m trading_app.services.p2_demo_run resume
+--terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"` (one line), then
+only after `P2_DEMO_RESTART_CHECK_PASSED` run the normal `run` command with the
+same terminal path. Confirm `controller_version: resilient-execution-3` in status.
+No trading/recovery commands were run during this repair. The 387-test affected
+suite was run and passed. Focused reproducible test commands and their coverage
+are in `docs/p2_shutdown_repairs_20261009.md`. No .env edits required.
+
 ## Message rejection fix — 8 October 2026
 
 Phase2.3a/b/c message/execution integration repair and2.1/2.2 status visibility:

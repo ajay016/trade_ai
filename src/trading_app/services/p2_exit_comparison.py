@@ -94,6 +94,9 @@ def build(root, now=None):
     ledger=local_path(root,'data/p2/demo/owner_demo/native.json')
     folder=local_path(root,'data/p2/reports/exit_comparison')
     with WriterLock(local_path(root,'.secrets/p2/exit_comparison_report.lock')):
+        from trading_app.p2.storage.cache_cleanup import MARKER, clear
+        if local_path(folder,MARKER).exists() and not clear(folder):
+            raise ValueError('P2_REPORT_CLEANUP_PENDING')
         rows,binding=snapshot(raw)
         native=json.loads(ledger.read_text()) if ledger.exists() else {}
         report=summarize(rows,native,now,load_retention_days(root))

@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from trading_app.p2.config import local_path
+from trading_app.p2.storage.cache_cleanup import clear, MARKER
 
 
 def folder(path, name='live_shadow'):
@@ -21,11 +22,7 @@ def _invalidate(path,name):
     directory=folder(path,name)
     if directory is None or not directory.exists():
         return
-    for name in ('index.html','report.json','binding.json'):
-        for suffix in ('','.tmp'):
-            item=local_path(directory,name+suffix)
-            if item.exists():
-                item.unlink()
+    clear(directory)
 
 
 def reconcile(path,source):
@@ -41,7 +38,8 @@ def _reconcile(path,source,name):
         binding=local_path(directory,'binding.json')
         if binding.stat().st_size>10000:
             raise ValueError()
-        valid=json.loads(binding.read_text())['source_fingerprint']==source
+        valid=(not local_path(directory,MARKER).exists() and
+               json.loads(binding.read_text())['source_fingerprint']==source)
     except (OSError,ValueError,KeyError,TypeError):
         valid=False
     if not valid:

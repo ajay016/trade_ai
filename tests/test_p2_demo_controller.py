@@ -93,8 +93,63 @@ class ControllerTests(TestCase):
         report = json.loads(self.controller.report_path.read_text())
         self.assertEqual(report['reasons']['UNRECOGNIZED_SIGNAL_FOOTER'], 1)
         self.assertEqual(report['last_message_decision']['parse_reason'], 'UNRECOGNIZED_SIGNAL_FOOTER')
-        self.assertEqual(report['controller_version'], 'message-delivery-2')
+        self.assertEqual(report['controller_version'], 'resilient-execution-3')
         self.assertFalse(self.f.sends)
+
+    def test_known_adverse_fill_monitored_then_later_signal_executes(self):
+        self.rehearse()
+        send=self.f.m.order_send
+        def slipped(request):
+            result=send(request)
+            if len(self.f.sends)==1:
+                self.f.positions[-1].price_open += .359
+                self.f.deals[-1].price += .359
+            return result
+        self.f.m.order_send=slipped
+        self.controller.persist([self.event(2)])
+        self.assertEqual(len(self.f.sends),1)
+        record=next(iter(self.controller.engine.read()['signals'].values()))
+        self.assertEqual(record['state'],'OPEN_PARTIAL')
+        self.assertEqual(record['unsent_allocations'],[2])
+        self.assertFalse(self.controller.engine.read()['halted'])
+        self.controller.reconcile()
+        self.assertIsNone(self.controller.execution_error)
+        self.assertEqual(self.controller.group_reservations['status'],'RECONCILED')
+        self.controller.persist([self.event(3)])
+        self.assertEqual(len(self.f.sends),1)  # One active signal restriction stays.
+        self.f.close(0,3.82)
+        self.controller.reconcile()
+        self.assertEqual(next(iter(self.controller.engine.read()['signals'].values()))['state'],'SETTLED')
+        self.controller.persist([self.event(4)])
+        self.assertEqual(len(self.f.sends),3)
+        self.assertFalse(self.controller.engine.read()['halted'])
+
+    def test_report_sharing_violation_does_not_stop_next_signal(self):
+        from pathlib import Path
+        from trading_app.p2.storage.cache_cleanup import pending
+        self.rehearse()
+        self.journal.path=self.root/'data/p2/raw/journal.jsonl'
+        self.journal.path.parent.mkdir(parents=True)
+        self.journal.compact()
+        folder=self.root/'data/p2/reports/exit_comparison';folder.mkdir(parents=True)
+        locked=folder/'index.html';locked.write_text('private cached report')
+        unlink=Path.unlink
+        def deny(path,*a,**kw):
+            if path==locked:
+                error=PermissionError('injected sharing violation');error.winerror=32
+                raise error
+            return unlink(path,*a,**kw)
+        with patch.object(Path,'unlink',deny), patch('trading_app.p2.storage.cache_cleanup.time.sleep'):
+            self.controller.persist([self.event(2)])
+            self.assertEqual(len(self.f.sends),2)
+            self.assertFalse(self.journal.failed)
+            self.assertEqual(pending(self.journal.path),['exit_comparison'])
+            self.f.close(0,4);self.f.close(0,8)
+            self.controller.reconcile()
+            self.controller.persist([self.event(3)])
+            self.assertEqual(len(self.f.sends),4)
+        self.assertEqual(pending(self.journal.path,retry=True),[])
+        self.assertFalse(locked.exists())
 
     def test_first_signal_shadow_next_executes_two_protected_legs(self):
         self.rehearse()

@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+## Reliability update — 9 October 2026
+
+Phase 2.3 guarded execution and 2.1–2.2 monitoring: two observed shutdown paths
+repaired in `resilient-execution-3`; 387 affected tests passed. Operational
+acceptance still requires fresh broker events after operator restart. This is
+repair work within the existing phases, not a new research phase. Next: verify
+continued management and later-signal handling in demo operation. No new ML,
+lot sizing, risk limit or P1 plan change. See `p2_shutdown_repairs_20261009.md`.
+
 ## Message rejection fix — 8 October 2026
 
 Phase2.3a/b/c message/execution integration repair and2.1/2.2 status visibility:

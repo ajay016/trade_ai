@@ -132,6 +132,7 @@ def plans(signal, snapshot, settings, now):
 
 
 def confirmed(request, evidence):
+    """Known, correctly sized and protected position; price quality is separate."""
     direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)
     managed=evidence.get('managed_protection')
     if managed is not None and managed.get('client_key')!=request['client_key']:return False
@@ -140,9 +141,13 @@ def confirmed(request, evidence):
             evidence.get('price') is not None and
             direction*(number(evidence['price'],positive=True)-number(request['sl']))>0 and
             direction*(number(request['tp'])-number(evidence['price'],positive=True))>0 and
-            direction*(number(evidence['price'],positive=True)-number(request['price']))<=number(request['slippage_buffer']) and
             all(evidence.get(k)==request[k] for k in ('side','symbol','volume')) and
             all(evidence.get(k) is not None and number(evidence[k])==number(expected[k]) for k in ('sl','tp')))
+
+
+def adverse_slippage(request, evidence):
+    direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)
+    return max(Decimal(0),direction*(number(evidence['price'])-number(request['price'])))
 
 
 def accepted(request,evidence):
@@ -262,6 +267,16 @@ class Engine:
                     if not accepted(request,evidence):
                         raise ValueError('P2_DEMO_FILL_UNCONFIRMED')
                     leg['status']=evidence['status']
+                    if confirmed(request,evidence) and adverse_slippage(request,evidence)>number(request['slippage_buffer']):
+                        # A verified fill cannot be made unknown by a price-quality
+                        # breach. Keep its protection/monitoring; do not add exposure.
+                        leg['fill_warning']='P2_DEMO_SLIPPAGE_EXCEEDED'
+                        leg['adverse_slippage']=str(adverse_slippage(request,evidence))
+                        if index==0:
+                            record.update(state='OPEN_PARTIAL',completion='PARTIAL_PAIR_SLIPPAGE',
+                                          unsent_allocations=[2])
+                            atomic_json(self.path,state)
+                            return record
                     atomic_json(self.path,state)
                 record['state']='PENDING_PAIR' if all(l['status']=='PENDING' for l in record['legs']) else 'OPEN_PAIR'
                 if key in state.get('replacements',{}):
@@ -385,13 +400,15 @@ class Engine:
                             accepted(leg['request'],evidence) else 'UNKNOWN')
                     leg['status']=status
                     statuses.append(status)
-                # Checked recovery may retire one already-closed allocation.
-                # Keep that explicit partial outcome across later reconciliations;
-                # an unreviewed one-leg record still cannot clear itself.
+                # Explicit skip proof or checked recovery can retire a partial
+                # pair. An uncertain one-leg record still cannot clear itself.
                 recovered_partial = (len(statuses)==1 and
-                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS'})
+                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE'})
                 if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED','NOT_SENT'} for s in statuses):
                     record['state']='SETTLED'
+                elif (len(statuses)==1 and statuses==['FILLED'] and
+                      record.get('completion')=='PARTIAL_PAIR_SLIPPAGE'):
+                    record['state']='OPEN_PARTIAL'
                 elif len(statuses)==2 and all(s in {'CLOSED','FILLED','PENDING','CANCELED','EXPIRED','REJECTED'} for s in statuses):
                     record['state']='PENDING_PAIR' if all(s=='PENDING' for s in statuses) else 'OPEN_PAIR'
                 else:

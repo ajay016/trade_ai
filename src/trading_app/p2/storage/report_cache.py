@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from trading_app.p2.config import local_path
+from trading_app.p2.storage.cache_cleanup import clear, MARKER
 
 FILES = ('index.html','report.json','binding.json',*(f'case_{i:02d}.png' for i in range(1,6)))
 
@@ -24,13 +25,7 @@ def invalidate(journal_path):
     folder = directory(journal_path)
     if folder is None or not folder.exists():
         return
-    # Only tool-owned fixed filenames are eligible. Refuse links/junctions, and
-    # remove the index first so a partial scrub cannot advertise a valid report.
-    for name in FILES:
-        for suffix in ('','.tmp'):
-            path = local_path(folder,name+suffix)
-            if path.exists():
-                path.unlink()
+    clear(folder)
 
 
 def reconcile(journal_path, source, replay):
@@ -42,7 +37,8 @@ def reconcile(journal_path, source, replay):
         if path.stat().st_size>10000:
             raise ValueError()
         binding=json.loads(path.read_text(encoding='utf-8'))
-        valid=binding['source_fingerprint']==source and binding['replay_digest']==digest(replay)
+        valid=(not local_path(folder,MARKER).exists() and
+               binding['source_fingerprint']==source and binding['replay_digest']==digest(replay))
     except (OSError,ValueError,KeyError,TypeError):
         valid=False
     if not valid:

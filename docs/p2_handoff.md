@@ -1,5 +1,23 @@
 # P2 continuation handoff
 
+## P2 shutdown repair — 9 October 2026
+
+Implemented `resilient-execution-3`: known protected adverse fills remain tracked;
+a first-allocation slippage breach skips allocation 2 and blocks new entries only
+until confirmed closure. Windows report sharing locks now create durable cleanup
+work, retry, and expose exact safe file paths rather than crashing the journal.
+Critical ledger/unknown-fill failures still halt; approvals and risk limits remain.
+
+Verification: **387 affected tests passed**, including real Windows file locking,
+restart cleanup, management of slipped fills and later-signal continuation.
+No broker query/order, trading restart, or halt recovery was run for this repair.
+Existing ledgers/halt files and unrelated P1 work are preserved. No .env change.
+Details: `docs/p2_shutdown_repairs_20261009.md`. Operator restart/status/stop:
+`docs/p2_demo_operator_guide.md`; load version `resilient-execution-3`.
+Phase 2.3 execution and 2.1–2.2 monitoring repairs are implemented; operational
+acceptance requires observed fresh demo events after operator restart. The
+prospective data/ML plan and P1 next step are unchanged.
+
 ## Message rejection fix — 8 October 2026
 
 Phase2.3a/b/c message/execution integration repair and2.1/2.2 status visibility:

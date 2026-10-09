@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 operational repair — 9 October 2026
+
+Two observed controller shutdown causes were repaired; 387 affected software tests
+passed. These are Phase 2.3 execution/2.1–2.2 monitoring fixes, not new strategy
+results. No broker trading or research run was performed; P1's recorded work and
+next step remain unchanged. P2's next operational check is continuity across
+fresh signals/management after operator restart. Prospective collection and ML
+remain in the existing plan. See `p2_shutdown_repairs_20261009.md`.
+
 ## Message rejection fix — 8 October 2026
 
 Phase2.3a/b/c message/execution integration repair and2.1/2.2 status visibility:

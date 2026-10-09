@@ -96,6 +96,17 @@ class ManagementExecutionTests(TestCase):
         self.c.persist([original,edit]);self.c.reconcile()
         self.assertEqual(len(self.calls),2)
 
+    def test_management_can_close_known_position_outside_slippage_tolerance(self):
+        # Reproduce yesterday's worse fill without changing its approved request.
+        position=self.f.f.positions[0]
+        position.price_open += .359
+        for deal in self.f.f.deals:
+            if deal.position_id==position.identifier and deal.entry==0:deal.price += .359
+        self.update('Close TP1')
+        self.assertEqual(len(self.calls),2)
+        self.assertEqual(len(self.f.f.positions),1)
+        self.assertFalse(self.c.engine.read()['halted'])
+
     def test_first_live_edit_close_tp1_and_protect_runner_once(self):
         at=self.f.f.clock.now()
         self.f.f.clock.sleep(0.5)

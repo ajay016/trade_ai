@@ -216,8 +216,13 @@ class DemoController(ShadowRecorder):
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.message_outcomes),
             'last_message_decision': self.last_message_decision,
-            'controller_version': 'message-delivery-2',
+            'controller_version': 'resilient-execution-3',
             'parser_version': PARSER_VERSION,
+            'report_cleanup_pending': self.cleanup_pending,
+            'execution_warnings': {key: [{'allocation':l['request']['allocation'],
+                'warning':l['fill_warning'],'adverse_slippage':l.get('adverse_slippage')}
+                for l in r['legs'] if l.get('fill_warning')]
+                for key,r in self.engine.read()['signals'].items() if any(l.get('fill_warning') for l in r['legs'])},
             'last_error': self.execution_error or self.broker_error or self.last_error,
             'broker_unavailable_since': self.broker_unavailable_since,
             'broker_retry_in_seconds': max(0, (self.broker_retry_at-self.clock()).total_seconds()) if self.broker_retry_at else None,
@@ -264,7 +269,7 @@ class DemoController(ShadowRecorder):
         from trading_app.services.p2_demo_shadow import safe_code
         from trading_app.p2.storage.diagnostics import record_error, log_directory
         record_error(log_directory(self.report_path), 'demo_controller', error)
-        self.execution_error = safe_code(error)
+        self.execution_error = self.execution_error or safe_code(error)
         self.broker.permit = None
         self.engine.stop()
 

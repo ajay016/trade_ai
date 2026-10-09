@@ -1,5 +1,23 @@
 # Project file map
 
+## P2 shutdown repair files — 9 October 2026
+
+- `p2/storage/cache_cleanup.py`: bounded Windows sharing-lock retries, durable
+  pending cleanup and safe exact-path logs for fixed cache filenames.
+- `p2/storage/{live_report_cache,report_cache}.py`: shared cleanup and retry integration.
+- `p2/demo/engine.py`: separate known protected fill identity from adverse slippage;
+  track explicit partial execution through closure without resending the skipped leg.
+- `p2/demo/native_groups.py`: release the unused reservation only with no-send proof.
+- `p2/recorder.py`, `p2/demo/controller.py`: cleanup retry/status, fill warnings,
+  first-cause preservation and `resilient-execution-3` version.
+- Services `p2_account_report.py`, `p2_day_report.py`, `p2_exit_comparison.py`:
+  warning visibility and refusal to serve/rebuild affected pending-cleanup caches.
+- `tests/test_p2_cache_cleanup.py` plus demo/controller/management regression tests:
+  real Windows lock, source redaction, restart and continued signal handling.
+- `docs/p2_shutdown_repairs_20261009.md`: incident evidence, limits and test commands.
+
+Python paths above are relative to `src/trading_app/` unless prefixed by tests/docs.
+
 ## Message rejection fix — 8 October 2026
 
 Phase2.3a/b/c message/execution integration repair and2.1/2.2 status visibility:
