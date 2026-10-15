@@ -1,5 +1,30 @@
 # Current project handoff
 
+## P2 no-entry investigation — 15 October 2026
+
+Read-only status/journal/native-ledger inspection around 20:22–20:28 Dhaka:
+controller resilient-execution-3 is connected, heartbeat fresh, last_error null,
+open/pending counts zero. This saved session started 17:19:20 Dhaka (not 16:00).
+Four parsed live initial signals at 18:22:33, 19:04:03, 19:23:16 and 19:40:19
+were rejected in rehearsal with P2_DEMO_COMBINED_RISK_LIMIT. Saved total loss
+budget is USD100; consumed gross-loss budget USD88.94 leaves USD11.06. Reconstructed
+two-leg risks from recorded bid/ask, saved 0.01-per-leg size, contract100 and
+buffers are USD37.92/29.114/34.790/33.712, all below the USD50 pair cap but above
+remaining total-loss allowance. This budget persists across restarts and winning
+trades do not replenish consumed gross losses; it is not today's loss or net P/L.
+The same rejection code covers both pair cap and total-budget checks, obscuring
+the actual constraint. Mode remains WAITING_FOR_FRESH_SHADOW/orders_enabled false.
+Native ledger has no October15 attempts. Three optional exit-report refresh errors
+were logged but did not halt trading; latest report state MONITORING.
+
+No orders, broker connection, restart, recovery, settings or runtime edits done.
+No tests run: diagnostic inspection only. Private evidence summary saved at
+`data/p2/reports/no_entries_20261015.json`. No fresh channel-history query, so this
+is evidence of received/retained messages, not full-day channel coverage. Needed
+next: expose remaining-budget rejection clearly; any change to approved loss
+budget/reset policy requires an explicit policy decision, not repeated restart.
+P1 and the ML plan remain unchanged.
+
 ## P2 shutdown repair — 9 October 2026
 
 Implemented `resilient-execution-3`: known protected adverse fills remain tracked;

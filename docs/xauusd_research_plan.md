@@ -1,5 +1,13 @@
 # XAUUSD research plan
 
+## P2 operational finding — 15 October 2026
+
+Connected demo controller rejected four received signals because USD11.06 remained
+of its persistent USD100 gross-loss budget. No runtime/strategy change or research
+test performed. See current_project_handoff.md for receipt times and reconstructed
+risk. Next operational issue is clear remaining-budget diagnostics and an explicit
+owner decision before any loss-budget policy change. P1/ML plan unchanged.
+
 ## P2 operational repair — 9 October 2026
 
 Two observed controller shutdown causes were repaired; 387 affected software tests
