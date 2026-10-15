@@ -1,6 +1,6 @@
 # P2 demo trading — start, status, shutdown and restart
 
-Updated 9 October 2026. This is the current operating guide. Development history
+Updated 15 October 2026. This is the current operating guide. Development history
 and previous results are in `docs/p2_handoff.md`; they are not startup steps.
 
 **Trading is Telegram-signal-based, not ML-based.** This controller can place
@@ -8,34 +8,29 @@ approved Exness DEMO orders and follow supported channel management instructions
 subject to the saved risk and execution checks. The research price collector is
 separate and is not required to start trading.
 
-## Load the October 9 shutdown repair once
+## Load the October 15 cumulative-loss removal
 
-An already-running controller keeps its loaded code. Press **Ctrl+C once** in
-its trading terminal and wait for the prompt before restarting. This does not
-close positions or cancel pending orders. If the previous run halted, first run:
+The owner removed the lifetime cumulative-loss restriction. Past losses stay in
+reports and ledgers but no longer reduce an entry allowance. The saved USD50
+combined risk cap per signal, lot sizes, margin/exposure checks and broker/account
+checks remain. No automatic daily loss rule was substituted. The old
+`loss_limit_usd` configuration field is retained only for signed-file compatibility.
 
-```powershell
-python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
-```
+The already-running process still uses its loaded code. Press **Ctrl+C once** in
+its trading terminal and wait for the prompt. This does not close positions or
+cancel pending orders. Start exactly one controller using section 2 below.
+Use `resume` from section 6 only if there is a saved halt; ordinary stopped runs
+do not require it. Check status in a second terminal and confirm:
 
-Only after `P2_DEMO_RESTART_CHECK_PASSED`, start one controller:
+- `controller_version: signal-risk-4`
+- `cumulative_loss_gate: REMOVED_BY_OWNER`
+- `loss_accounting_purpose: REPORTING_ONLY_NOT_ENTRY_BUDGET`
 
-```powershell
-python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
-```
-
-In a second activated terminal, run `python -m trading_app.services.p2_demo_run status`.
-Confirm `controller_version: resilient-execution-3`,
-`parser_version: gold-explicit-1.4.2`, a fresh heartbeat and no blocking error.
-The repair does not clear existing halt files automatically.
-
-A known protected fill outside the slippage allowance remains monitored with
-`P2_DEMO_SLIPPAGE_EXCEEDED`; if it was allocation 1, allocation 2 is skipped.
-New entries still wait until that position closes. A report-file sharing lock
-is retried with `report_cleanup_pending` visible; close the affected report
-page/application if cleanup remains pending. Neither warning proves both
-allocations executed. Historical missed signals are not replayed as fresh orders.
-See `docs/p2_shutdown_repairs_20261009.md` for evidence and test results.
+A fresh heartbeat proves activity; `orders_enabled` and `mode` show entry readiness.
+If `WAITING_FOR_FRESH_SHADOW` appears, the first qualifying fresh signal still
+performs the existing no-order rehearsal. Later eligible fresh signals can trade.
+Previously rejected/historical signals are never replayed as new orders.
+See `docs/p2_loss_gate_removal_20261015.md` for changes, tests and limitations.
 
 ## 1. Prepare MT5 and VS Code
 
@@ -187,8 +182,7 @@ python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files
    cancel orders or reset losses. `READY_TO_START` still requires the `run` command.
 
 Recovery is intentionally conditional: the current recovery path requires a flat
-account and reconciled order records, matching account/settings/approvals and an
-available loss budget. Open exposure, unknown fills, missing evidence or changed
+account and reconciled order records, plus matching account/settings/approvals. Open exposure, unknown fills, missing evidence or changed
 identity can block it. If you choose to flatten, use section 5's MT5 steps; do not
 close a trade solely to hide a reconciliation problem.
 

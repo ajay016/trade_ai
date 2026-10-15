@@ -21,7 +21,7 @@ class Settings:
     broker_symbol: str
     lots_per_allocation: str
     max_combined_risk_usd: str
-    loss_limit_usd: str
+    loss_limit_usd: str  # Legacy signed-setting field; no longer an entry/recovery gate.
     max_spread: str
     max_entry_deviation: str
     slippage_buffer: str
@@ -84,8 +84,6 @@ def plans(signal, snapshot, settings, now):
             snapshot['demo'] is not True or snapshot['hedging'] is not True or
             snapshot['connected'] is not True or snapshot['trade_allowed'] is not True):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
-    if number(snapshot['loss_used_usd'])>=number(settings.loss_limit_usd):
-        raise ValueError('P2_DEMO_LOSS_LIMIT')
     age=(now-timestamp(snapshot['quote_at'])).total_seconds()
     if not 0<=age<=float(settings.max_quote_age_seconds):
         raise DecisionRejected('P2_DEMO_STALE_QUOTE',{'quote_at':snapshot['quote_at'],
@@ -116,8 +114,10 @@ def plans(signal, snapshot, settings, now):
     targets=[number(signal['targets'][i],positive=True) for i in (1,2)]
     if direction*(targets[1]-targets[0])<=0 or any(price%tick for price in [sl,*targets]) or direction*(exit_price-sl)<=0 or direction*(exit_price-sl)<minimum or any(direction*(tp-exit_price)<minimum or direction*(tp-worst)<=0 for tp in targets):
         raise ValueError('P2_DEMO_PROTECTION_INVALID')
+    # Owner removed the lifetime loss allowance on 2026-10-15. Historical
+    # losses remain in the ledger; only this pair's risk is compared with its cap.
     risk=abs(worst-sl)*number(snapshot['contract_size'],positive=True)*lot*2+number(settings.cost_buffer_usd)
-    if risk>number(settings.max_combined_risk_usd) or risk+number(snapshot['loss_used_usd'])>number(settings.loss_limit_usd):
+    if risk>number(settings.max_combined_risk_usd):
         raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
     if snapshot['pending_orders'] or any(p['signal_key']!=signal['key'] for p in snapshot['positions']) or len(snapshot['positions'])>1:
         raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
@@ -250,7 +250,7 @@ class Engine:
                         first=record['legs'][0]['request']; fill=broker.evidence(first)
                         actual_risk=abs(number(fill['price'])-number(first['sl']))*number(first['volume'])*number(first['contract_size'])
                         combined=actual_risk+(number(request['combined_risk_usd'])-number(self.settings.cost_buffer_usd))/2+number(self.settings.cost_buffer_usd)
-                        if combined>number(self.settings.max_combined_risk_usd) or combined+number(fresh['loss_used_usd'])>number(self.settings.loss_limit_usd):
+                        if combined>number(self.settings.max_combined_risk_usd):
                             raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
                     if hasattr(broker, 'prepare_pair'):
                         if index:

@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 risk-policy correction — 15 October 2026
+
+Owner removed indefinite cumulative-loss restriction from demo execution and
+recovery. Historical loss accounting remains; no daily substitute, lot increase
+or P1 change. Pair risk/margin/exposure checks remain. Phase 2.3 and 2.1–2.2 update;
+next observed fresh demo acceptance after restart. This is not strategy evidence
+or new ML work. Historical funded-study budget scenarios remain historical and
+must not be mistaken for the changed runtime. See p2_loss_gate_removal_20261015.md.
+
 ## P2 operational finding — 15 October 2026
 
 Connected demo controller rejected four received signals because USD11.06 remained

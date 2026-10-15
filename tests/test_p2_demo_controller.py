@@ -93,7 +93,7 @@ class ControllerTests(TestCase):
         report = json.loads(self.controller.report_path.read_text())
         self.assertEqual(report['reasons']['UNRECOGNIZED_SIGNAL_FOOTER'], 1)
         self.assertEqual(report['last_message_decision']['parse_reason'], 'UNRECOGNIZED_SIGNAL_FOOTER')
-        self.assertEqual(report['controller_version'], 'resilient-execution-3')
+        self.assertEqual(report['controller_version'], 'signal-risk-4')
         self.assertFalse(self.f.sends)
 
     def test_known_adverse_fill_monitored_then_later_signal_executes(self):

@@ -36,8 +36,8 @@ class NativeChecks:
                                   getattr(terminal, 'trade_allowed', False),
                                   getattr(terminal, 'tradeapi_disabled', True) is False,
                                   spec['trade_enabled'])),
-            # This rehearsal has no fills. Equity decline is a conservative run-local
-            # guard, NOT a substitute for persistent execution/deal loss accounting.
+            # Rehearsal equity decline is reporting only, not an entry gate.
+            # Execution retains separate reconciled historical-loss accounting.
             'loss_used_usd': str(max(Decimal(0), self.initial_equity - equity)),
             'loss_basis': 'SHADOW_SESSION_EQUITY_DECLINE_ONLY',
             'margin_free': str(number(getattr(account, 'margin_free', None))),
@@ -102,7 +102,7 @@ class NativeChecks:
         blockers = []
         if sum(margins) + risk > number(snapshot['margin_free']):
             blockers.append('P2_DEMO_COMBINED_MARGIN_LIMIT')
-        if risk > number(settings.max_combined_risk_usd) or risk + number(snapshot['loss_used_usd']) > number(settings.loss_limit_usd):
+        if risk > number(settings.max_combined_risk_usd):
             blockers.append('P2_DEMO_BROKER_RISK_LIMIT')
         if not all(c['check_passed'] for c in checks):
             blockers.append('P2_DEMO_BROKER_CHECK_REJECTED')

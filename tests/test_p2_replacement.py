@@ -79,11 +79,11 @@ class ReplacementTests(TestCase):
         self.row['signal_parse']['stop_loss']='3100'
         with self.assertRaisesRegex(ValueError,'RISK_LIMIT'):self.execute()
         self.assertFalse(self.closes);self.assertFalse(self.f.engine.read()['halted'])
-    def test_loss_budget_blocks_before_close(self):
+    def test_historical_loss_does_not_block_qualified_replacement(self):
         original=self.f.broker.snapshot
-        self.f.broker.snapshot=lambda **kw:dict(original(**kw),loss_used_usd='95')
-        with self.assertRaisesRegex(ValueError,'RISK_LIMIT'):self.execute()
-        self.assertFalse(self.closes)
+        self.f.broker.snapshot=lambda **kw:dict(original(**kw),loss_used_usd='1000')
+        self.assertEqual(self.execute()['state'],'OPEN_PAIR')
+        self.assertEqual(len(self.closes),2)
     def test_margin_and_new_order_check_fail_without_closing(self):
         self.f.m.account.margin_free=1
         with self.assertRaisesRegex(ValueError,'CHECK_REJECTED'):self.execute()

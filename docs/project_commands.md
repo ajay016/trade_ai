@@ -1,5 +1,16 @@
 # Project command reference
 
+## October 15 P2 update — one restart to load signal-risk-4
+
+No new .env keys or installation. Stop the old trading process with Ctrl+C and
+wait for its prompt. Run the existing `p2_demo_run run --terminal-path` command
+once; full copyable commands are in `docs/p2_demo_operator_guide.md` and
+`docs/p2_loss_gate_removal_20261015.md`. Verify version signal-risk-4 and
+cumulative_loss_gate REMOVED_BY_OWNER using `p2_demo_run status`. Use `resume`
+only for an actual saved halt. No trading/recovery command was run by the agent.
+Offline regression: `python -m unittest discover -s tests -p "test_p2_loss_gate_removal.py"`
+passed 4 tests. They verify entry/recovery after historical losses without erasure.
+
 ## Current P2 recovery/start instructions — 9 October 2026
 
 Use `docs/p2_demo_operator_guide.md` for start, status, stop and restart.

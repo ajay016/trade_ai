@@ -79,14 +79,12 @@ class DemoTests(TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 plans(signal,self.facts|changes,self.settings,self.now)
 
-    def test_combined_risk_and_loss_budget(self):
+    def test_pair_risk_stays_enforced_and_historical_losses_do_not_block(self):
         signal=candidate(self.row,self.now,self.settings)
         with self.assertRaisesRegex(ValueError,'RISK_LIMIT'):
             plans(signal,self.facts,replace(self.settings,max_combined_risk_usd='10'),self.now)
-        with self.assertRaisesRegex(ValueError,'LOSS_LIMIT'):
-            plans(signal,self.facts|{'loss_used_usd':'100'},self.settings,self.now)
-        with self.assertRaisesRegex(ValueError,'RISK_LIMIT'):
-            plans(signal,self.facts|{'loss_used_usd':'80'},self.settings,self.now)
+        for loss in ('88.94','100','1000'):
+            self.assertEqual(len(plans(signal,self.facts|{'loss_used_usd':loss},self.settings,self.now)),2)
 
     def test_second_leg_reject_keeps_first_and_halts(self):
         self.broker.behaviors=['filled','reject']

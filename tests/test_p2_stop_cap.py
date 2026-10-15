@@ -55,15 +55,16 @@ class StopCapTests(TestCase):
         with self.assertRaisesRegex(ValueError,'COMBINED_RISK_LIMIT'): f.execute()
         self.assertFalse(f.sends)
 
-    def test_loss_budget_not_relaxed(self):
+    def test_stop_cap_keeps_pair_limit_without_cumulative_loss_gate(self):
         from trading_app.p2.demo.engine import plans
         import test_p2_day_audit as fixtures
         f=fixtures.DayAuditTests();f.setUp()
         snapshot=dict(f.facts,equity_usd='50',loss_used_usd='80',positions=[],pending_orders=[],
                       quote_at=fixtures.iso(fixtures.BASE),bid='3000',ask='3000.2')
         sig=dict(key='x',side='BUY',entry_low='3000',entry_high='3001',sl='2950',targets={1:'3010',2:'3020'},valid_until=fixtures.iso(fixtures.BASE+10000),apply_stop_cap=True)
-        with self.assertRaisesRegex(ValueError,'COMBINED_RISK_LIMIT'):
-            plans(sig,snapshot,self.settings,fixtures.datetime.fromisoformat(snapshot['quote_at']))
+        requests=plans(sig,snapshot,self.settings,fixtures.datetime.fromisoformat(snapshot['quote_at']))
+        self.assertEqual(len(requests),2)
+        self.assertLessEqual(Decimal(requests[0]['combined_risk_usd']),Decimal(self.settings.max_combined_risk_usd))
 
 
     def test_no_equity_cannot_silently_enable_cap(self):

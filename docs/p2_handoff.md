@@ -1,5 +1,30 @@
 # P2 continuation handoff
 
+## Owner removed P2 cumulative-loss entry restriction — 15 October 2026
+
+Explicit owner instruction: remove the persistent loss allowance that blocked
+four signals with USD88.94 historical losses and only USD11.06 remaining under
+the old USD100 rule, despite USD423.83 balance. Implemented `signal-risk-4`:
+removed lifetime-loss gates from rehearsal/market planning, second-leg checks,
+native risk checks, pending orders and read-only restart recovery. The USD50
+pair cap, lot sizes, margin/exposure controls, protection, account binding and
+uncertain-order halts remain. No daily/weekly substitute was introduced.
+
+Loss accounting and ledgers are preserved. `loss_limit_usd` remains only for
+legacy signed-settings/digest compatibility; no runtime gate consumes it.
+Status exposes `cumulative_loss_gate: REMOVED_BY_OWNER` and
+`loss_accounting_purpose: REPORTING_ONLY_NOT_ENTRY_BUDGET`. HTML distinguishes
+installed next-run policy from the old running process. Historical funded-study
+budget experiments were not rewritten and are not current demo policy.
+
+No real broker connection/order, controller stop/start or recovery was run.
+Owner must stop the old process and restart one controller; see
+`docs/p2_demo_operator_guide.md`. Existing no-order fresh rehearsal still applies
+when no valid proof exists; past rejected signals are not retroactively traded.
+Details/tests: `docs/p2_loss_gate_removal_20261015.md`. No .env changes/dependencies.
+Phase 2.3 policy and 2.1–2.2 visibility update; operational acceptance remains.
+P1 and prospective data/ML plan unchanged. Final tests: 302 affected tests passed in 53.381s (fake brokers only).
+
 ## P2 no-entry investigation — 15 October 2026
 
 Read-only status/journal/native-ledger inspection around 20:22–20:28 Dhaka:

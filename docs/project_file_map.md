@@ -1,5 +1,16 @@
 # Project file map
 
+## October 15 P2 cumulative-loss removal
+
+- `src/trading_app/p2/demo/{engine,native_checks,native_broker,pending,run_control}.py`:
+  remove historical-loss entry/recovery gates, preserve pair risk/margin/identity.
+- `src/trading_app/p2/demo/controller.py`: signal-risk-4 status labels historical
+  loss accounting as reporting only and exposes the unchanged combined pair cap.
+- `src/trading_app/services/p2_account_report.py`: next-run versus loaded-policy display.
+- `tests/test_p2_loss_gate_removal.py`: native-shaped market/pending, recovery,
+  preserved loss history and restart regressions; no actual broker calls.
+- `docs/p2_loss_gate_removal_20261015.md`: implementation, scope, tests and restart.
+
 ## P2 shutdown repair files — 9 October 2026
 
 - `p2/storage/cache_cleanup.py`: bounded Windows sharing-lock retries, durable

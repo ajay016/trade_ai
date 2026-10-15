@@ -1,5 +1,14 @@
 # P2: Telegram signal collection and evaluation
 
+## October 15 owner-directed demo risk correction
+
+Phase 2.3: remove indefinite cumulative-loss gating from entry and recovery,
+keeping the existing per-pair USD50 and margin/exposure checks. Phase 2.1–2.2:
+report the removed rule and loaded version explicitly. This is implemented in
+signal-risk-4; no daily/weekly replacement rule was selected. Loss history stays.
+Next is operator restart and observed fresh-signal/management acceptance. The
+existing data/ML phases are unchanged. See p2_loss_gate_removal_20261015.md.
+
 ## Reliability update — 9 October 2026
 
 Phase 2.3 guarded execution and 2.1–2.2 monitoring: two observed shutdown paths

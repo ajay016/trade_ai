@@ -113,8 +113,8 @@ class NativeBroker(NativeChecks):
         known_orders={a.get('order_ticket'):a for a in state['attempts'].values() if a.get('order_ticket')}
         facts['pending_orders']=[{'signal_key':known_orders[o.ticket]['request']['signal_key']
             if o.ticket in known_orders else 'EXISTING_EXPOSURE'} for o in orders]
-        # Persisted anchor survives restart. Also count losses on known deals;
-        # profits/deposits cannot erase that gross loss budget. Cash movements
+        # Preserve historical accounting across restart for reports, not entry
+        # eligibility. The owner removed the cumulative-loss gate. Cash movements
         # that do not reconcile to our known trading ledger block later entries.
         account = self.source.check_identity()
         equity = number(account.equity, positive=True)
@@ -230,7 +230,7 @@ class NativeBroker(NativeChecks):
             if loss is None or signed(loss) >= 0:
                 raise ValueError('P2_DEMO_BROKER_CALCULATION_UNAVAILABLE')
             risk -= signed(loss)
-        if risk > number(s.max_combined_risk_usd) or risk + number(snapshot['loss_used_usd']) > number(s.loss_limit_usd):
+        if risk > number(s.max_combined_risk_usd):
             raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
         if margin + risk > number(snapshot['margin_free']):
             raise ValueError('P2_DEMO_COMBINED_MARGIN_LIMIT')

@@ -112,7 +112,7 @@ def check_limit_pair(broker, requests, snapshot, settings, *, reserved=()):
         checks.append({'allocation': request['allocation'], 'check_passed': getattr(result, 'retcode', None) == 0,
                        'retcode': getattr(result, 'retcode', None)})
     blockers = []
-    if risk > number(settings.max_combined_risk_usd) or risk+number(snapshot['loss_used_usd']) > number(settings.loss_limit_usd):
+    if risk > number(settings.max_combined_risk_usd):
         blockers.append('P2_DEMO_COMBINED_RISK_LIMIT')
     # Conservative while replacing: do not assume cancel releases margin before
     # the broker confirms it. This can reject a replacement, never overspend.

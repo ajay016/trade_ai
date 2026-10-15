@@ -3,7 +3,6 @@ import asyncio
 
 from trading_app.p2.demo.controller import bind_consent
 from trading_app.p2.demo.engine import Engine
-from trading_app.p2.shadow.inputs import number
 from trading_app.p2.storage.journal import atomic_json
 
 
@@ -31,7 +30,7 @@ async def supervise(controller, seconds):
 
 
 def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
-    """Never resend, close, reset loss budgets, or infer away an uncertain order."""
+    """Never resend, close, erase loss history, or infer away an uncertain order."""
     broker.permit = None
     bind_consent(approval_path, settings, secret, broker)
     native = broker.reconcile()
@@ -44,8 +43,6 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
     if facts['positions'] or facts['pending_orders']:
         raise ValueError('P2_DEMO_RESUME_REQUIRES_FLAT_ACCOUNT')
-    if number(facts['loss_used_usd']) >= number(settings.loss_limit_usd):
-        raise ValueError('P2_DEMO_LOSS_LIMIT')
     engine = Engine(broker.engine_path, settings, clock)
     state = engine.reconcile(broker, monitoring=True) if engine.path.exists() else None
     if any(a['status'] not in {'CLOSED','CANCELED','EXPIRED','REJECTED'} for a in native['attempts'].values()):
