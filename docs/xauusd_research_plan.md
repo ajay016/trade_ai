@@ -1,5 +1,13 @@
 # XAUUSD research plan
 
+## October 16 P2 correction-handling gap
+
+Received SL correction "I mean 4153 sl" was not linked to the initially rejected
+BUY4168–4169/SL4253. Runtime remained armed; this is missing correction handling,
+not a new strategy result. See current_project_handoff.md. Next corrective work:
+unique causal linkage and full current entry revalidation without historical
+replay. No runtime change/tests/orders; P1 and ML plan unchanged.
+
 ## P2 operational finding — 16 October 2026
 
 Latest received BUY4184/SL4270 rejected for invalid stop geometry; earlier SELL

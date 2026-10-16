@@ -1,5 +1,22 @@
 # P2 continuation handoff
 
+## October 16 separate-message SL correction missed — 18:57 Dhaka
+
+Read-only status/journal review: signal-risk-4 connected/armed with fresh heartbeat
+and no last_error. VIP17035 at18:54:27 BUY4168–4169, TP4172/4199, SL4253 was
+received18:54:28.144 and rejected INVALID_PRICE_GEOMETRY. VIP17037 at18:55:52
+("Move all gold stoplosses to 4253") had P2_BINDING_SOURCE_UNAVAILABLE.
+VIP17038 at18:56:42 explicitly corrected "I mean 4153 sl"; received18:56:43.442,
+rejected MISSING_SIGNAL_ENVELOPE. Separate-message correction is not linked to
+the rejected initial signal or revalidated as a complete entry candidate. This
+is a functional gap, not lost delivery, cumulative-loss gating or controller crash.
+Correction has no explicit reply target; scope/linking must be resolved uniquely,
+not guessed across multiple signals. No claim corrected entry would pass current
+price-distance/age/risk/margin checks. No code, orders, restarts or broker calls.
+Next implementation candidate: auditable correction-to-initial linkage retaining
+both source messages, original age, current quote checks and duplicate protection.
+Do not automatically replay this historical entry. P1/research plan unchanged.
+
 ## October 16 latest signal rejection — read-only investigation
 
 Around 15:39 Dhaka, signal-risk-4 is connected with fresh heartbeat, orders_enabled
