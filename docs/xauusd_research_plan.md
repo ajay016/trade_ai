@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+## P2 operational finding — 16 October 2026
+
+Latest received BUY4184/SL4270 rejected for invalid stop geometry; earlier SELL
+LIMIT used for no-order rehearsal. Updated controller is armed and healthy in
+the inspected15:39 Dhaka snapshot, not blocked by the removed cumulative limit.
+No runtime or research change, tests or orders. See current_project_handoff.md.
+P1/ML plan unchanged; do not infer a corrected stop or claim provider outcomes
+as verified broker outcomes.
+
 ## P2 risk-policy correction — 15 October 2026
 
 Owner removed indefinite cumulative-loss restriction from demo execution and

@@ -1,5 +1,25 @@
 # P2 continuation handoff
 
+## October 16 latest signal rejection — read-only investigation
+
+Around 15:39 Dhaka, signal-risk-4 is connected with fresh heartbeat, orders_enabled
+true, fresh rehearsal proof true and no last_error; cumulative gate removed.
+Session started14:54:43. VIP message16990 at15:10:28 SELL LIMIT4193–4194,
+SL4210,TP4190/4175 passed broker/request checks (USD35 planned pair risk) but
+was the existing no-order rehearsal. Its identical edit was deduplicated.
+Message16991 at15:28:01 specified BUY4184, TP4188/4199, SL4270. Received15:28:02.353,
+rejected15:28:02.445 as INVALID_PRICE_GEOMETRY because the BUY stop is above entry.
+No corrected SL was observed in the retained slice; do not guess4170 or place
+this historical signal. Native ledger has zero October16 submission attempts.
+Channel follow-up16992 at15:39:10 claims the earlier SELL move started4192 rather
+than4193; this is a provider statement, not independently verified broker fills.
+
+No code/settings change, tests, broker connection, restart or orders performed.
+Inspected status, retained live observations/decisions and saved native ledger.
+Next: only a valid fresh signal can enter under existing gates; a correction
+workflow would need explicit linking/chronology/idempotence rather than guessing.
+Current rehearsal behavior remains. P1 and phase/research plan unchanged.
+
 ## Owner removed P2 cumulative-loss entry restriction — 15 October 2026
 
 Explicit owner instruction: remove the persistent loss allowance that blocked
