@@ -15,6 +15,7 @@ from trading_app.p2.shadow.inputs import timestamp
 from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
 from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
+from trading_app.p2.signals.workflow import GRAMMAR_VERSION
 from trading_app.p2.storage.journal import atomic_json, status_json, utcnow
 
 
@@ -130,7 +131,7 @@ class DemoController(ShadowRecorder):
         if self.broker.engine_path.exists():
             state = self.engine.reconcile(self.broker, monitoring=True)
             if state['halted']:
-                raise ValueError('P2_DEMO_HALTED')
+                raise ValueError(state.get('halt_reason') or 'P2_DEMO_HALTED')
         self.result = self.broker.snapshot(require_fresh_quote=False)
         from trading_app.p2.demo.native_groups import NativeGroups
         try:
@@ -240,6 +241,7 @@ class DemoController(ShadowRecorder):
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
             'management_policy': 'CHANNEL_MANAGEMENT_V1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'management_workflow_version': 'CONTEXT_MANAGEMENT_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
+            'management_grammar_version': GRAMMAR_VERSION,
             'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',
             'stop_policy': 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL',
             'replacement_policy': 'LOSING_OPPOSITE_V1' if self.engine.replacement_enabled or self.engine.replacement_shadow else 'DISABLED',
@@ -339,7 +341,7 @@ class DemoController(ShadowRecorder):
             from trading_app.p2.signals.workflow import understand
             management=understand(observation_from_row(row),row['provider_id'])
             if management.status=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
-                if not any(o.action in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD','CORRECTION') for o in management.operations):
+                if not any(o.action in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD','CORRECTION','CONTINUE_CLOSE') for o in management.operations):
                     self.record_decision(row,'MANAGEMENT_CONTEXT_ONLY')
                     continue
                 try:

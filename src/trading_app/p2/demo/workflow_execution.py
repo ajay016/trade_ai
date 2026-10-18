@@ -61,6 +61,25 @@ def process(controller,row):
     # Its receipt is a new decision time; neither the old price nor old action
     # is rewritten. Missing/multiple references stay non-executable.
     for link in record['links']:
+        if link['reason']=='ALLOCATION_FRAGMENT_REFERENCE':
+            previous=[e for e in w.state['events'] if e['message_id']==link['prior_message_id']]
+            if len(previous)==1:
+                prior_record=previous[0]
+                from trading_app.p2.demo.delivery import live_snapshot
+                from datetime import timedelta
+                deadline=min(timestamp(prior_record['source_at'])+timedelta(seconds=float(controller.settings.max_signal_age_seconds)),
+                             timestamp(prior_record['received_at'])+timedelta(seconds=float(controller.settings.max_processing_age_seconds)))
+                # Both halves must have been seen live in this session. Backfill
+                # and restart cannot revive an old incomplete close instruction.
+                if (live_snapshot(dict(prior_record,published_at=prior_record['source_at'],observed_at=prior_record['received_at']))
+                        and timestamp(prior_record['received_at'])>=controller.started_at
+                        and controller.clock()<deadline):
+                    qualify_unscoped(w,prior_record,snapshot)
+                    prior=[l for l in prior_record['links'] if l['operation'].get('condition')=='ALLOCATION_UNSPECIFIED']
+                    if len(prior)==1 and prior[0]['targets']:
+                        link['targets']=prior[0]['targets']
+                        link['operation'].update(action='CLOSE',condition=None)
+            continue
         if link['operation']['action']!='CORRECTION' or link['reason']!='CORRECTION_REFERENCE':continue
         previous=[e for e in w.state['events'] if e['message_id']==link['prior_message_id']]
         if len(previous)!=1:continue

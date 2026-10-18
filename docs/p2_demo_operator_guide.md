@@ -1,5 +1,18 @@
 # P2 demo trading — start, status, shutdown and restart
 
+## October 18 code update — not a trading restart instruction
+
+Management grammar is now `channel-workflow-2`; status exposes
+`management_grammar_version` after the operator eventually starts updated code.
+This repair did not start/stop the controller, clear a halt or change risk settings.
+The saved Friday partial fill/protection discrepancy is still unreconciled.
+`P2_DEMO_POSITION_STOP_MISSING` or `P2_DEMO_POSITION_PROTECTION_MISMATCH` requires
+broker reconciliation; do not delete ledgers or assume the stop was repaired.
+A plain `Close here` now waits for an allocation clarification. Conditional
+entry/range exits and concurrent/hedge entries are not enabled by this update.
+Read `p2_weekly_sequence_repairs_20261018.md` before treating the replay as proof
+of operational readiness. The commands below retain their stated effects.
+
 Updated 15 October 2026. This is the current operating guide. Development history
 and previous results are in `docs/p2_handoff.md`; they are not startup steps.
 

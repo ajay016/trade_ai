@@ -1,5 +1,19 @@
 # Project file map
 
+## October 18 weekly-sequence repair files
+
+- `p2/signals/workflow_phrases.py::reviewed_clause`: full-clause management variants,
+  annotations, preserved conditions and non-executing add/hedge intent.
+- `p2/signals/workflow.py`: grammar version2; entry-reference and fragment/correction links.
+- `p2/demo/workflow_execution.py::process`: fresh two-part close-to-allocation dependency.
+- `p2/demo/workflow_binding.py::bind`: explicit unresolved price-condition blockers.
+- `p2/demo/engine.py::confirmation_problem`: missing-stop/mismatched-protection diagnosis.
+- `p2/demo/controller.py`: fragment routing and grammar/cause visibility.
+- `services/p2_workflow_replay.py`: grammar-version metadata in existing offline report.
+- `tests/test_p2_weekly_workflow.py`: 17 new fake/invented sequence regressions.
+- `docs/p2_weekly_sequence_repairs_20261018.md`: capabilities, limits,296-test results,
+  full 780-post replay and remaining phase work. Private source/labels stay ignored.
+
 ## October 18 VIP weekly workflow review
 
 - `docs/p2_weekly_workflow_review_20261018.md`: full-week message frequency,

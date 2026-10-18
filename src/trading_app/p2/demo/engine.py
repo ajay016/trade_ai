@@ -150,6 +150,17 @@ def adverse_slippage(request, evidence):
     return max(Decimal(0),direction*(number(evidence['price'])-number(request['price'])))
 
 
+def confirmation_problem(request, evidence):
+    """Explain a rejected fill without relaxing identity or protection checks."""
+    if evidence.get('status')=='FILLED' and evidence.get('client_key')==request['client_key']:
+        if evidence.get('sl') is not None and number(evidence['sl'])==0:
+            return 'P2_DEMO_POSITION_STOP_MISSING'
+        expected=evidence.get('managed_protection') or request
+        if any(evidence.get(k) is not None and number(evidence[k])!=number(expected[k]) for k in ('sl','tp')):
+            return 'P2_DEMO_POSITION_PROTECTION_MISMATCH'
+    return 'P2_DEMO_FILL_OR_OWNERSHIP_UNCONFIRMED'
+
+
 def accepted(request,evidence):
     from trading_app.p2.demo.pending import pending_confirmed
     return confirmed(request,evidence) or pending_confirmed(request,evidence)
@@ -398,6 +409,9 @@ class Engine:
                     from trading_app.p2.demo.pending import terminal_confirmed
                     status=(evidence['status'] if terminal_confirmed(leg['request'],evidence) or
                             accepted(leg['request'],evidence) else 'UNKNOWN')
+                    if status=='UNKNOWN':
+                        leg['confirmation_error']=confirmation_problem(leg['request'],evidence)
+                    else:leg.pop('confirmation_error',None)
                     leg['status']=status
                     statuses.append(status)
                 # Explicit skip proof or checked recovery can retire a partial
@@ -413,6 +427,9 @@ class Engine:
                     record['state']='PENDING_PAIR' if all(s=='PENDING' for s in statuses) else 'OPEN_PAIR'
                 else:
                     record['state']='REQUIRES_REVIEW'; state['halted']=True
+                    record['review_reasons']=sorted({leg['confirmation_error'] for leg in record['legs']
+                                                     if leg.get('confirmation_error')})
+                    if record['review_reasons']:state['halt_reason']=record['review_reasons'][0]
             # Reconciliation reports evidence; it never clears the stop switch
             # or resubmits a missing/ambiguous allocation.
             atomic_json(self.path,state)

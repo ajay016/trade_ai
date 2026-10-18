@@ -10,7 +10,7 @@ from pathlib import Path
 
 from trading_app.p2.config import local_path, load_retention_days
 from trading_app.p2.schemas import MessageObservation, MessageEventKind, CaptureMode
-from trading_app.p2.signals.workflow import WorkflowLedger
+from trading_app.p2.signals.workflow import GRAMMAR_VERSION, WorkflowLedger
 from trading_app.p2.storage.journal import WriterLock, atomic_json, replace_with_retry
 
 
@@ -93,7 +93,7 @@ def build(root,source,expectations=None,*,now=None,retention_days=None):
                          labelled_messages=len(checks),passed=sum(c['passed'] for c in checks),
                          failed=sum(not c['passed'] for c in checks),unlabelled=len(rows)-len(checks),
                          orders_sent=0,training_fits=0,broker_position_links=0)
-            report=dict(version=ledger.state['version'],summary=summary,rows=rows,checks=checks,
+            report=dict(version=ledger.state['version'],grammar_version=GRAMMAR_VERSION,summary=summary,rows=rows,checks=checks,
                         source_sha256=hashlib.sha256(raw).hexdigest(),
                         source=str(path.relative_to(root)),generated_at=now.isoformat(),
                         reconstruction='LATEST_KNOWN_EDIT_TIME_ID_TIEBREAK_NOT_LIVE_RECEIPTS',expires_at=(min(e.observed_at for e in events)+timedelta(days=days)).isoformat())

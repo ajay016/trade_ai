@@ -1,0 +1,82 @@
+"""Reviewed channel clauses, including conditions that are NOT market orders.
+
+No loose substring extraction: an unmatched clause invalidates the whole message
+in the caller. Keeping conditions explicit prevents apparent parser coverage from
+silently authorizing a different trade action.
+"""
+import re
+
+from trading_app.p2.signals.parser import NUMBER
+
+
+def reviewed_clause(line, lines):
+    """Return operation kwargs, [] for a reviewed annotation, or None if unknown."""
+    if line in ('HIGH LOT',):
+        return [dict(action='SIZE', scope='NONE', condition='UNSPECIFIED_SIZE')]
+    if line in ('EXTRA POSITION', 'FUCK IT', 'FICK IT') and any(
+            re.fullmatch(r'(?:I AM )?(?:OPEN|OPENING) (?:ONE MORE|MORE|EXTRA) GOLD (?:BUY|SELL)S?', x)
+            for x in lines):
+        return []
+    if line in ('BE READY FOR COUNTERS', 'TARGETS GONNA COME', 'WE GONNA DROP IN THE END') and any(
+            re.fullmatch(r'MOVE (?:ALL GOLD STOPLOSSES|GOLD STOPLOSSES|SL) TO '+NUMBER+
+                         r'(?: TO BE SAFE FROM WICKS)?', x) for x in lines):
+        return []
+    if line in ('BAD VOLUME NOW', 'WE CONTINUE LATER', 'BORING EVENING',
+                'NO NEED TO RISK MORE') and any(x.startswith('CLOSE ') for x in lines):
+        return []
+    if re.fullmatch(r'IT MISSED TP BY '+NUMBER+r' PIPS LOL', line) and 'CLOSE AT ENTRY' in lines:
+        return []
+    if line in ('GOLD IS PLAYING A LITTLE', 'WAIT PATIENTLY FOR THE TARGETS') and any(
+            re.fullmatch(r'MOVE SL TO '+NUMBER+r' TO BE SAFE FROM WICKS', x) for x in lines):
+        return []
+    if line == '+ IP PIPS PROFIT' and 'TP 1 HIT' in lines:
+        return []  # Reviewed malformed boast; never an execution price or fill.
+    added = re.fullmatch(r'(?:I AM )?(?:OPEN|OPENING) (?:ONE MORE|MORE|EXTRA) GOLD '
+                         r'(BUYS?|SELLS?)(?: POSITIONS?| ASWELL| HERE)?', line)
+    if added:
+        return [dict(action='ADD', scope='NONE', side='BUY' if added[1].startswith('BUY') else 'SELL',
+                     condition='UNSPECIFIED_SIZE_AND_COUNT')]
+    held = re.fullmatch(r'(?:HOLD (?:YOUR )?GOLD (BUYS?|SELLS?)|KEEP (?:THE )?GOLD (BUYS?|SELLS?) OPEN)', line)
+    if held:
+        side = held[1] or held[2]
+        return [dict(action='HOLD', scope='SIDE', side='BUY' if side.startswith('BUY') else 'SELL')]
+    held = re.fullmatch(r'LET THE (BUY|SELL) OF ('+NUMBER+r') RUN', line)
+    if held:
+        return [dict(action='HOLD', side=held[1], price=held[2], condition='ENTRY_REFERENCE')]
+    close = re.fullmatch(r'TP ?([12]) CLOSE(?: HERE| NOW)?', line)
+    if close:
+        return [dict(action='CLOSE', allocation=close[1])]
+    close = re.fullmatch(r'CLOSE (BUY|SELL) HERE', line)
+    if close:
+        # Singular with reply is one idea; never broaden to a whole side basket.
+        return [dict(action='CLOSE', side=close[1])]
+    if line == 'TP HIT':
+        return [dict(action='CLAIM', condition='TP_UNSPECIFIED')]
+    if line == 'MMOVE SL TO ENTRY':
+        return [dict(action='MOVE_SL_TO_ENTRY')]
+    if line == 'CLOSE HERE':
+        return [dict(action='CONDITION', condition='ALLOCATION_UNSPECIFIED')]
+    fragment = re.fullmatch(r'TP ?([12])', line)
+    if fragment:
+        return [dict(action='CONTINUE_CLOSE', allocation=fragment[1], condition='ALLOCATION_FRAGMENT')]
+    if re.fullmatch(r'TP ?1 HERE', line) and any(x in ('MOVE SL TO ENTRY','MOVE SL TO BREAKEVEN') for x in lines):
+        return [dict(action='CLOSE', allocation='1')]
+    correction = re.fullmatch(r'I MEAN ('+NUMBER+r') SL', line)
+    if correction:
+        return [dict(action='CORRECTION', price=correction[1])]
+    stop = re.fullmatch(r'(?:MOVE ALL GOLD SL TO|ONE LAST TIME STOPLOSS ADJUSTMENT TO|'
+                        r'MOVE SL TO) ('+NUMBER+r')(?: TO BE SAFE FROM WICKS)?', line)
+    if stop:
+        return [dict(action='AMEND_SL', price=stop[1],
+                     scope='BASKET' if line.startswith('MOVE ALL ') else 'CONTEXT')]
+    # A request to close near a price is not an unconditional market close. No
+    # tolerance is invented here; the binding layer exposes its unresolved policy.
+    close = re.fullmatch(r'CLOSE (?:(BUY|SELL|THIS ONE) )?(?:ALSO )?(?:NOW )?'
+                         r'(AT|AROUND) ENTRY(?: NOW)?(?: BETWEEN ('+NUMBER+r'))?', line)
+    if close:
+        return [dict(action='CLOSE', side=close[1] if close[1] in ('BUY','SELL') else None,
+                     price=close[3], condition='ENTRY_EXIT_CONDITION')]
+    close = re.fullmatch(r'CLOSE SOMEWHERE BETWEEN ('+NUMBER+r')-('+NUMBER+r')', line)
+    if close:
+        return [dict(action='CLOSE', price=close[1], condition='EXIT_RANGE:'+close[2])]
+    return None

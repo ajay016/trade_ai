@@ -9,8 +9,10 @@ import unicodedata
 
 from trading_app.p2.signals.management import interpret
 from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
+from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
+GRAMMAR_VERSION = 'channel-workflow-2'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -72,9 +74,17 @@ def understand(event, provider):
     conditional=re.fullmatch(r"IF IT DIDN'T HIT FOR YOU\nHOLD TILL ("+NUMBER+r')',joined)
     if conditional:
         return Intent('INTERPRETED',(Operation('CONDITION',price=conditional[1],condition='ALLOCATION_STILL_OPEN'),),evidence=evidence)
+    conditional=re.fullmatch(r'IF YOU ENTERED AT ('+NUMBER+r')\nMOVE TP TO ('+NUMBER+r')',joined)
+    if conditional:
+        return Intent('INTERPRETED',(Operation('AMEND_TP',price=conditional[2],
+                       condition='ENTRY_AND_ALLOCATION_REQUIRED:'+conditional[1]),),evidence=evidence)
     ops=[]
     for index,line in enumerate(lines):
         def add(action,**kw):ops.append(Operation(action,evidence_line=index,**kw))
+        reviewed=reviewed_clause(line,lines)
+        if reviewed is not None:
+            for operation in reviewed:add(**operation)
+            continue
         # Only reviewed annotation forms may be ignored. Unknown clauses invalidate
         # the entire proposal; negations/conditions cannot leave a partial action.
         if line in ('OK','OKAY','PROFIT','DOUBLE LOTSIZE','DOUBLE LOT','DOUBLE LOTSIXE','DOUBLE LOTSIZE NOW'):
@@ -124,6 +134,8 @@ def understand(event, provider):
     first=any(o.allocation=='1' and o.action in ('CLOSE','CLAIM') for o in ops)
     if first:
         ops=[replace(o,allocation='2',condition='CONFIRMED_TP1_CLOSE') if o.action=='MOVE_SL_TO_ENTRY' and o.scope=='CONTEXT' else o for o in ops]
+    elif any(o.action=='CLAIM' and o.condition=='TP_UNSPECIFIED' for o in ops):
+        ops=[replace(o,condition='TP_ALLOCATION_UNSPECIFIED') if o.action=='MOVE_SL_TO_ENTRY' else o for o in ops]
     if any(o.action=='HOLD' for o in ops) and any(o.action=='CLOSE' for o in ops):
         return Intent('UNSUPPORTED',reason='CONFLICTING_ACTIONS',evidence=evidence)
     return Intent('INTERPRETED' if ops else 'ANNOTATION',tuple(ops),evidence=evidence)
@@ -206,6 +218,7 @@ class WorkflowLedger:
                 prior_entries=[x for x in recent if hedge and x['context_at']>=hedge['context_at'] and x['intent']['status']=='ENTRY']
                 mode='HEDGE_CANDIDATE' if hedge and not prior_entries else 'INDEPENDENT_IDEA'
                 s['ideas'][key]=dict(side=parsed.side,at=at.isoformat(),source_key=parsed.source_key,sl=parsed.stop_loss,
+                                    entry_low=parsed.entry_low,entry_high=parsed.entry_high,
                                     targets=dict(parsed.targets),mode=mode,invalidated=False,broker_status='UNKNOWN')
                 targets=[key];reason='NEW_IDEA_NOT_ORDER';extra['entry_mode']=mode
                 if mode=='HEDGE_CANDIDATE':extra['retain_opposite_candidates']=[k for k,v in ideas.items() if v['side']!=parsed.side]
@@ -216,16 +229,25 @@ class WorkflowLedger:
                 limit=1800 if op.action=='CORRECTION' else 120
                 prior=[(x,l) for x in s['events'] if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=limit
                        for l in x['links'] if l['operation']['action']==action]
+                if op.condition=='ALLOCATION_FRAGMENT':
+                    prior=[(x,l) for x,l in prior if l['operation'].get('condition')=='ALLOCATION_UNSPECIFIED']
                 if event.reply_to_message_id:
                     reply_targets,_=self._reply(event,at)
                     prior=[(x,l) for x,l in prior if reply_targets and l['targets']==reply_targets]
                 if prior:
+                    latest=max(x['context_at'] for x,_ in prior)
+                    prior=[(x,l) for x,l in prior if x['context_at']==latest]
+                    # A correction after two simultaneous/compound SL directives
+                    # must not pick the last clause merely by list order.
+                    if len(prior)!=1:prior=[]
+                if prior:
                     x,l=prior[-1]
                     # A new idea or intervening directive may change the referent.
-                    intervening=[v for v in s['events'] if x['context_at']<v['context_at']<at.isoformat()
-                                 and (v['intent']['status']=='ENTRY' or any(z['action'] in ('AMEND_SL','CONDITION') for z in v['intent']['operations']))]
+                    intervening=[v for v in s['events'][s['events'].index(x)+1:]
+                                 if v['intent']['status']=='ENTRY' or any(z['action'] not in ('CLAIM','SIZE') for z in v['intent']['operations'])]
                     if not intervening:
-                        targets=l['targets'];reason='CORRECTION_REFERENCE' if op.action=='CORRECTION' else 'CONDITIONAL_REFERENCE'
+                        targets=l['targets'];reason=('CORRECTION_REFERENCE' if op.action=='CORRECTION' else
+                            'ALLOCATION_FRAGMENT_REFERENCE' if op.condition=='ALLOCATION_FRAGMENT' else 'CONDITIONAL_REFERENCE')
                         extra=dict(prior_message_id=x['message_id'],condition_price=l['operation'].get('price'),
                                    prior_link_reason=l['reason'],effective_from=at.isoformat())
                 if reason=='NO_TRADE_REFERENCE':reason='MISSING_UNIQUE_CONTINUATION'
@@ -242,6 +264,14 @@ class WorkflowLedger:
                     targets=candidates if len(candidates)==1 else []
                     reason='UNIQUE_SOURCE_CONTEXT' if targets else 'AMBIGUOUS_SOURCE_CONTEXT' if candidates else 'NO_MATCHING_IDEAS'
                     extra['candidates']=candidates
+                if op.condition=='ENTRY_REFERENCE':
+                    targets=[k for k in targets if ideas[k].get('entry_low') is not None and
+                             Decimal(ideas[k]['entry_low'])<=Decimal(op.price)<=Decimal(ideas[k]['entry_high'])]
+                    if not event.reply_to_message_id:
+                        targets=[k for k,v in ideas.items() if v['side']==op.side and v.get('entry_low') is not None and
+                                 Decimal(v['entry_low'])<=Decimal(op.price)<=Decimal(v['entry_high'])]
+                    if len(targets)!=1:targets=[];reason='AMBIGUOUS_ENTRY_REFERENCE'
+                    else:reason='EXPLICIT_ENTRY_REFERENCE'
                 if op.action=='AMEND_SL' and op.price:
                     extra['risk_widening_candidates']=[k for k in targets if
                         (Decimal(op.price)-Decimal(ideas[k]['sl']))*(1 if ideas[k]['side']=='BUY' else -1)<0]

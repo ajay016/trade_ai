@@ -1,5 +1,24 @@
 # P2 continuation handoff
 
+## October 18 weekly-sequence repairs — implementation, no trading
+
+See [p2_weekly_sequence_repairs_20261018.md](p2_weekly_sequence_repairs_20261018.md).
+Implemented channel-workflow-2 grammar, conditional-exit blockers, explicit entry
+references, guarded Close-here/TP allocation fragments, safer SL correction
+continuations, and persisted missing-stop/protection confirmation reasons.
+Replayed all 780 posts with 128 reviewed expectations: 128 passed, 0 failed.
+This is known-case interpretation/link checking, not 128 executed trades. Full
+sequence still has ambiguous/unresolved references and invalid initial contracts.
+296 affected fake-broker tests passed in 38.304s, including 17 new sequence tests.
+No real broker connection, orders, controller stop/start, saved halt clearing,
+risk/approval/.env changes or ML. Prior saved partial fill/protection remains
+unreconciled; specific diagnosis is not stop repair. Concurrent entries/hedges
+remain disabled. Conditional entry/range exits are recognized but not executed.
+Phase 2.3a–d corrective slice; 2.1–2.2 operational acceptance and 2.3e/f remain.
+Next: causal correction-to-rejected-entry linkage and conditional-exit semantics,
+then guarded recovery/sequence execution acceptance. P1 next step unchanged.
+Private updated replay: data/p2/reports/workflow_replay/index.html.
+
 ## October 18 review of the full October 12–16 VIP week
 
 Read [p2_weekly_workflow_review_20261018.md](p2_weekly_workflow_review_20261018.md).

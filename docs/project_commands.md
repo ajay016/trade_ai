@@ -1,5 +1,21 @@
 # Project command reference
 
+## October 18 management repairs — offline commands already run
+
+No .env or installation change. Full details: p2_weekly_sequence_repairs_20261018.md.
+These commands do not connect MT5/Telegram or send orders:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_weekly_workflow.py"
+.\venv\Scripts\python.exe -m trading_app.services.p2_workflow_replay --input data/p2/reports/week_messages_20261012_16.json --expectations data/p2/reports/week_workflow_expectations_20261018.json
+Start-Process ".\data\p2\reports\workflow_replay\index.html"
+```
+
+17 new tests pass; full affected 296-test suite passed. Replay:780 posts, 128 reviewed
+checks passed, 0 orders. Requires existing retained private source/labels; no need
+to rerun. Interpretation does not prove actual broker fills or complete coverage.
+No trading/recovery command run. Operating guide remains p2_demo_operator_guide.md.
+
 ## October 18 VIP weekly review — already generated, no trading
 
 Open the full October12–16 review:
