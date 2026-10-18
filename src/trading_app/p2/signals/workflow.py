@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-2'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-3'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -146,6 +146,7 @@ class WorkflowLedger:
     def __init__(self, provider, chat_id, state=None):
         self.provider,self.chat_id=provider,chat_id
         self.state=state or dict(version=VERSION,provider=provider,chat_id=chat_id,events=[],ideas={},nodes={},seen=[],last_at=None)
+        self.state.setdefault('rejected_contracts',{})
         if (self.state['version'],self.state['provider'],self.state['chat_id'])!=(VERSION,provider,chat_id):
             raise ValueError('P2_WORKFLOW_BINDING')
 
@@ -171,11 +172,29 @@ class WorkflowLedger:
             if result['resolution']=='REVISION_REVIEW_REQUIRED':
                 previous['invalidated']=True
                 if key in s['ideas']:s['ideas'][key]['invalidated']=True
+                for old in s['events']:
+                    proposal=old.get('correction_proposal')
+                    if proposal and (old['message_id']==event.message_id or proposal['source_key'].endswith(':'+key)):
+                        proposal.pop('corrected_contract',None)
+                        proposal.update(status='CORRECTION_BLOCKED',reason='SOURCE_REVISION_CHANGED')
         elif intent.status=='REMOVED':
             result['resolution']='SOURCE_REMOVED'
             s['nodes'][key]=dict(semantic=semantic,reply=None,at=at.isoformat(),targets=[],invalidated=True)
         else:
             self._resolve(event,at,intent,result)
+            parsed=parse_observation(event,self.provider,identity)
+            if parsed.reason=='INVALID_PRICE_GEOMETRY':
+                s['rejected_contracts'][key]=json.loads(json.dumps(asdict(event),default=str))
+            if (event.reply_to_chat_id in (None,event.chat_id) and event.reply_to_message_id is not None
+                    and str(event.reply_to_message_id) in s['rejected_contracts']):
+                reference=str(event.reply_to_message_id)
+                node=s['nodes'].get(reference,{})
+                operations=[o for o in intent.operations if o.action in ('CORRECTION','AMEND_SL') and o.price]
+                if len(operations)==1 and len(intent.operations)==1 and not node.get('invalidated',True):
+                    from trading_app.p2.signals.corrections import propose_stop_correction
+                    from trading_app.p2.signals.pipeline import observation_from_row
+                    result['correction_proposal']=propose_stop_correction(observation_from_row({'observation':s['rejected_contracts'][reference]}),
+                                                                         event,self.provider,operations[0].price)
             s['nodes'][key]=dict(semantic=semantic,reply=event.reply_to_message_id,at=at.isoformat(),
                                  targets=sorted({x for link in result['links'] for x in link['targets']}),invalidated=False)
         s['events'].append(result);s['seen'].append(identity);s['last_at']=at.isoformat()
@@ -185,6 +204,12 @@ class WorkflowLedger:
                 if old['message_id']==event.message_id:
                     old['intent']=asdict(Intent('REMOVED',reason='SOURCE_REMOVED'));old['links']=[]
             s['ideas'].pop(key,None)
+            s['rejected_contracts'].pop(key,None)
+            # Derived proposals contain fields from the removed contract too.
+            for old in s['events']:
+                proposal=old.get('correction_proposal')
+                if old['message_id']==event.message_id or proposal and proposal['source_key'].endswith(':'+key):
+                    old.pop('correction_proposal',None)
         return result
 
     def _reply(self,event,at):

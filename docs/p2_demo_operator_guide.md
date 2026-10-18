@@ -1,5 +1,20 @@
 # P2 demo trading — start, status, shutdown and restart
 
+## October 19 code update: grammar3, no restart performed
+
+This notice supersedes the October18 range-exit limitation below. Explicit numeric
+exit bands can now wait/poll in the active healthy controller, but ONLY within the
+original instruction-validity deadline. Status grammar is `channel-workflow-3`.
+Vague entry-relative conditions remain blocked; corrected initial SL contracts are
+REVIEW-ONLY and do not open trades. No new hedge/concurrent-entry permission.
+
+No controller start/stop, broker connection, risk/approval change or halt reset was
+performed. The saved missing-stop/partial-fill discrepancy remains unreconciled;
+this code update does not repair that position. Follow the recovery section before
+any eventual restart; never delete a saved halt/ledger to bypass it. Existing
+start/status/stop commands below retain their effects. An inactive chat does not
+monitor. Full tested behavior: [p2_conditional_exits_20261019.md](p2_conditional_exits_20261019.md).
+
 ## October 18 code update — not a trading restart instruction
 
 Management grammar is now `channel-workflow-2`; status exposes

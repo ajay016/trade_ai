@@ -41,7 +41,9 @@ def compare(rows, expected):
 def render(report):
     def e(x):return escape(str(x))
     table=''.join('<tr><td>'+e(r['message_id'])+'<br>'+e(r['source_at'])+'</td><td>'+e(r['intent']['status'])+
-                  '</td><td><pre>'+e(json.dumps(r['links'],indent=2))+'</pre></td></tr>' for r in report['rows'])
+                  '</td><td><pre>'+e(json.dumps(r['links'],indent=2))+'</pre>'+
+                  ('<h3>Correction proposal (no entry)</h3><pre>'+e(json.dumps(r['correction_proposal'],indent=2))+'</pre>'
+                   if r.get('correction_proposal') else '')+'</td></tr>' for r in report['rows'])
     checks=''.join('<tr><td>'+e(c['message_id'])+'</td><td>'+e(c['passed'])+'</td><td>'+e(c['failures'])+'</td></tr>' for c in report['checks'])
     return ('''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -88,6 +90,7 @@ def build(root,source,expectations=None,*,now=None,retention_days=None):
                            or len({r['message_id'] for r in rows})!=len(rows)):
                 raise ValueError('P2_WORKFLOW_LABEL_MESSAGE_SCOPE')
             summary=dict(messages=len(rows),ideas=len(ledger.state['ideas']),
+                         correction_proposals=dict(Counter(r['correction_proposal']['status'] for r in rows if r.get('correction_proposal'))),
                          interpretations=dict(Counter(r['intent']['status'] for r in rows)),
                          link_reasons=dict(Counter(l['reason'] for r in rows for l in r['links'])),
                          labelled_messages=len(checks),passed=sum(c['passed'] for c in checks),

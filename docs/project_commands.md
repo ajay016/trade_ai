@@ -1,5 +1,28 @@
 # Project command reference
 
+## October 19: conditional-exit offline verification (already run)
+
+Select venv\Scripts\python.exe in VS Code. At the repository root:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_exit_conditions.py"
+.\venv\Scripts\python.exe -m trading_app.services.p2_workflow_replay --input data/p2/reports/week_messages_20261012_16.json --expectations data/p2/reports/week_workflow_expectations_20261018.json
+```
+
+These already passed: 21 new tests; replay780 posts/128 reviewed passes/0 failures,
+one REVIEW-ONLY correction proposal. The larger affected aggregate passed317 tests.
+Repeating is optional; no broker/session conflict. Replay requires the private local
+source/labels; tests do not. New optional report/status commands:
+
+```powershell
+Start-Process ".\data\p2\reports\workflow_replay\index.html"
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run status
+```
+
+No trading/recovery command was run. See [p2_demo_operator_guide.md](p2_demo_operator_guide.md)
+for start/stop/recovery; the saved missing-stop fault still needs reconciliation.
+No .env changes or installs. Details: [p2_conditional_exits_20261019.md](p2_conditional_exits_20261019.md).
+
 ## October 18 management repairs — offline commands already run
 
 No .env or installation change. Full details: p2_weekly_sequence_repairs_20261018.md.

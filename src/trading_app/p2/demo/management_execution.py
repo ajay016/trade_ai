@@ -79,6 +79,12 @@ def prepare(broker,request,operation,key,deadline):
     evidence=broker.evidence(request)
     if not confirmed(request,evidence):raise ValueError('P2_MANAGEMENT_POSITION_UNCONFIRMED')
     p=owned_position(broker,request,evidence);snapshot=broker.snapshot()
+    band=operation.get('exit_range')
+    if band:
+        from trading_app.p2.demo.exit_conditions import check_quote
+        if operation['action']!='CLOSE' or len(band)!=2 or number(band[0],positive=True)>number(band[1],positive=True):
+            raise ValueError('P2_MANAGEMENT_INVALID_EXIT_RANGE')
+        snapshot,_=check_quote(broker,request,band)
     frozen=operation.get('expected_position')
     if frozen and (p.identifier!=frozen['position_id'] or p.ticket!=frozen['ticket'] or
                    number(p.volume)!=number(frozen['volume']) or number(p.price_open)!=number(frozen['entry'])):
@@ -133,6 +139,11 @@ def prepare(broker,request,operation,key,deadline):
     current=owned_position(broker,request,broker.evidence(request))
     if any(getattr(current,k)!=getattr(p,k) for k in ('ticket','volume','sl','tp')):
         raise ValueError('P2_MANAGEMENT_POSITION_CHANGED')
+    if band:
+        # order_check may take time. A changed price cannot bypass the explicit
+        # exit condition using an earlier in-range snapshot.
+        snapshot,quote=check_quote(broker,request,band)
+        native['price']=float(quote);action['quote_at']=snapshot['quote_at']
     state['actions'][key]=action
     return state,native,action
 

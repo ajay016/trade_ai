@@ -117,11 +117,16 @@ def bind(workflow, record, snapshot, settings, now):
     if blocked:return result
     for index,link in enumerate(record['links']):
         op=deepcopy(link['operation']); targets=[]; reason=link['reason']
+        from trading_app.p2.demo.exit_conditions import bounds
+        try:exit_band=bounds(op)
+        except ValueError:
+            result['operations'].append(dict(index=index,operation=op,reason='INVALID_EXIT_RANGE',targets=[],action_keys=[]))
+            continue
         # Claims, incomplete entries, corrections and price conditions are not
         # executable commands. The future executor must explicitly support them.
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
             reason='CONTEXT_OR_DEPENDENCY_ONLY'
-        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE'):
+        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE') and exit_band is None:
             # Recognizing a conditional exit is not permission to drop its
             # trigger/tolerance. No new price or risk policy is inferred here.
             reason='PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY'

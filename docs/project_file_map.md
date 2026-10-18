@@ -1,5 +1,24 @@
 # Project file map
 
+## October 19 P2 file/function additions
+
+- `src/trading_app/p2/demo/exit_conditions.py`: bounds/check_quote validate exact
+  exit bands and fresh executable bid/ask; no tolerance inference.
+- `src/trading_app/p2/demo/workflow_binding.py`: permit explicit valid bands only.
+- `src/trading_app/p2/demo/workflow_execution.py`: execute_plan/poll_conditions
+  freeze targets, persist unsent waits, retry within original deadline and cancel
+  on revision/restart/supersession; existing idempotent native sender retained.
+- `src/trading_app/p2/demo/management_execution.py`: prepare checks range before
+  and after native preflight. `controller.py::status` polls only while healthy.
+- `src/trading_app/p2/signals/corrections.py`: propose_stop_correction reparses an
+  exact-reply SL fix to a rejected original; review-only with both source revisions.
+- `src/trading_app/p2/signals/workflow.py`: grammar3, rejected source retention,
+  derived proposal invalidation/removal; no corrected initial-order execution.
+- `src/trading_app/services/p2_workflow_replay.py`: displays/counts correction proposals.
+- `tests/test_p2_exit_conditions.py`: 21 invented-message/fake-broker tests.
+- `docs/p2_conditional_exits_20261019.md`: this slice, 317 affected tests, weekly
+  replay results, commands, remaining limits and full phase/subphase table.
+
 ## October 18 weekly-sequence repair files
 
 - `p2/signals/workflow_phrases.py::reviewed_clause`: full-clause management variants,

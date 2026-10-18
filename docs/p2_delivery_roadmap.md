@@ -1,5 +1,30 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 19 P2 update: exact-range exits and correction proposals
+
+Phase 2.3a-d continues; this is not a new research phase. Explicit numeric close
+ranges now wait for the executable bid/ask within the ORIGINAL instruction deadline,
+recheck after native preflight and use frozen owned targets. Restart, expiry,
+changed source or a superseding instruction cancels unsent waits. No new timeout,
+price tolerance, risk limit or lot size was chosen. Vague entry-relative exits,
+simultaneous hedges/add-ons and corrected initial-entry execution remain unfinished.
+Exact-reply SL corrections now produce fully reparsed, provenance-preserving
+REVIEW-ONLY contracts; they do not become fresh entries. Grammar: channel-workflow-3.
+
+ACTUALLY RUN: 317 affected fake-broker tests passed (21 new), plus all 780 saved
+Oct12-16 posts replayed with 128/128 reviewed checks passing. One correction proposal
+(16993 replying to 16991, SL4163) was inspected; original source time preserved.
+No MT5/Telegram connection, orders, controller start/stop, halt clearing, ML fits,
+.env/approval/risk changes or P1 work. The saved partial-fill/missing-stop discrepancy
+is still unreconciled; current broker exposure was not queried. This is no trading
+or profitability result. Monitoring/reporting operational acceptance remains pending.
+
+NEXT Phase2.3: integrate uniquely corrected entries through normal age/dedup/risk
+and ownership checks, finish conditional-exit tolerance/lifetime semantics, then
+sequence execution acceptance. Broker reconciliation is separate before restart.
+Full files/functions, tests, commands, limitations and ALL phase/subphase statuses:
+[p2_conditional_exits_20261019.md](p2_conditional_exits_20261019.md).
+
 ## Actual prospective broker data verified — 8 October 2026
 
 Phase3.2 actual read-only acquisition/assembly now run successfully after owner

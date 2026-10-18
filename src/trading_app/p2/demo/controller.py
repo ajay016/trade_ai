@@ -193,6 +193,8 @@ class DemoController(ShadowRecorder):
                 not self.broker_error and not self.stopping() and state in ('CONNECTED_IDLE','RECORDING')):
             try:
                 from trading_app.p2.demo.management_execution import protect_runner
+                from trading_app.p2.demo.workflow_execution import poll_conditions
+                poll_conditions(self)
                 protect_runner(self)
             except Exception as error:
                 self.fail(error);state='FAILED'
