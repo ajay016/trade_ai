@@ -1,5 +1,22 @@
 # Project command reference
 
+## October 18 VIP weekly review — already generated, no trading
+
+Open the full October12–16 review:
+
+```powershell
+Start-Process ".\data\p2\reports\week_workflow_20261012_16\index.html"
+```
+
+Optional local offline regeneration, ALREADY RUN:
+
+```powershell
+.\venv\Scripts\python.exe .\data\p2\analyze_week_workflow_20261018.py
+```
+
+This ignored one-off helper needs the saved private export; it does not connect
+MT5, start the controller or change trades. See p2_weekly_workflow_review_20261018.md.
+
 ## October 15 P2 update — one restart to load signal-risk-4
 
 No new .env keys or installation. Stop the old trading process with Ctrl+C and

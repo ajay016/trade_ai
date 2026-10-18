@@ -1,5 +1,20 @@
 # XAUUSD research plan
 
+## October 18 review of the full October 12–16 VIP week
+
+Read [p2_weekly_workflow_review_20261018.md](p2_weekly_workflow_review_20261018.md).
+Retrieved and reviewed 780 accessible posts: 79 initial signal posts and 128
+identified management posts; 40 of those management posts are unsupported by
+current offline workflow interpretation. Multiple concurrent ideas, separate
+allocation closes, SL corrections/widening and an explicit keep-BUY/SELL hedge
+are evidenced. These are message findings, not a verified profitability result.
+Last saved controller FAILED Friday19:19:53 Dhaka; one partial position then,
+with cached SL0 versus requested4147. Current exposure/protection not queried.
+No runtime/settings change, orders, restart or ML. Next: Phase2.3a–d correction,
+owned-allocation management and reconciliation;2.3e/f bounded concurrent/hedge
+sequence acceptance. Operational2.1–2.2 remains unproven; P1 unchanged.
+Private report: data/p2/reports/week_workflow_20261012_16/index.html.
+
 ## October 16 P2 correction-handling gap
 
 Received SL correction "I mean 4153 sl" was not linked to the initially rejected

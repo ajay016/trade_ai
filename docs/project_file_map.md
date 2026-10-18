@@ -1,5 +1,14 @@
 # Project file map
 
+## October 18 VIP weekly workflow review
+
+- `docs/p2_weekly_workflow_review_20261018.md`: full-week message frequency,
+  overlapping ideas, interpretation gaps, stale execution evidence and next scope.
+- Ignored `data/p2/reports/week_workflow_20261012_16/{index.html,report.json}`:
+  all accessible October12–16 text/captions, reviewed tags and retained live decisions.
+- Ignored `data/p2/analyze_week_workflow_20261018.py`: one-off offline reproduction
+  against the saved private history; no broker operations or supported new CLI.
+
 ## October 15 P2 cumulative-loss removal
 
 - `src/trading_app/p2/demo/{engine,native_checks,native_broker,pending,run_control}.py`:
