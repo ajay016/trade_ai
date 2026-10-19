@@ -1,5 +1,89 @@
 # P2 concurrent channel workflow — 19 October 2026
 
+## October 19: approved workflow configured; owner start remains
+
+**2.3e–2.3f supported-workflow implementation, offline checks and account
+configuration are complete. No trading started or orders sent.** Owner approval
+of overlap and 0.02 per target is already given; do not ask for it again.
+
+Saved: 0.02 TP1 + 0.02 TP2 = 0.04 per signal; maximum 2 simultaneous groups; one
+explicit linked child per original; unchanged USD50 account-wide gross-risk cap.
+Close-before-entry verifies every required close target before the next complete
+entry, including a recognized close prefix + full signal in one message. Failed
+replacement does not poison later unrelated ideas. Unknown wording/references stay
+blocked; no universal message-understanding or profitability claim.
+
+ACTUALLY RUN: 432 affected regression tests passed (before the final dependency
+scope refinement); final 110/110 fixed acceptance checks passed on current source,
+including 16 dependency and 8 migration tests. Full retained Oct12–16 sequence:
+780 messages, 128/128 reviewed expectations passed, 652 unlabelled, 0 halt rows.
+Invented quotes/receipts, 4 fake entries and 2 fake management calls: plumbing evidence,
+not historical profits, eligibility or complete comprehension. Counts overlap.
+
+`configure-approved --lots-per-allocation 0.02 --max-groups 2` APPLIED at
+22:35:34 Dhaka; post-migration read-only recovery PASSED 22:35:45 (16:35:45UTC).
+Balance/equity 438.55, 0 positions / 0 pending. All 20 original order requests and account
+anchors verified preserved. Signed local migration backup is ignored runtime data.
+Original halt retained; no original resume/clear/start, broker order or .env edits.
+The initial sandbox regression run hit an asyncio socketpair timeout; the bounded
+outside-sandbox fake suite passed. P1 dirty work and recorded next step preserved.
+
+NEXT 2.1–2.2: owner runs `resume`, waits for P2_DEMO_RESTART_CHECK_PASSED, then ONE
+continuous `run`. The first qualifying fresh signal after sizing changes remains
+no-order rehearsal; later eligible signals execute. Do not run the old 0.01-lot
+adoption/digest or repeat completed configuration. Instructions and all commands:
+[p2_demo_operator_guide.md](p2_demo_operator_guide.md). Details, files and tests:
+[p2_workflow_completion_20261019.md](p2_workflow_completion_20261019.md).
+
+Remaining roadmap: 3.1–3.2 causal exit data/experiment quality;4.1–4.2 prior bounded
+ML run found no deployable edge;5–6 conditional recommendation/shadow/model-demo;
+7 hosting;8 multi-user;9 separately approved real-money readiness. These are not
+new prerequisites for beginning the supported signal-driven demo observation.
+Older conflicting notices below are historical.
+
+## Follow-up: approved sizing and close-before-entry completion
+
+The owner has approved overlapping trades and **0.02 per target (0.04 per signal)**.
+No further approval of those requirements is pending. The earlier 0.01-lot proposal
+and its activation digest below are historical and must not be used.
+
+New implementation in phases **2.3e–2.3f**:
+- Explicit full-close instructions become prerequisites for the next complete entry
+  in that provider/channel/session, within the existing source-age bound. The broker must confirm every frozen target closed.
+  A partial/unknown close or ambiguous target does not open a replacement or retry
+  a close. An already-closed/not-owned target is distinguished from an unresolved one.
+- Reviewed close + entry-announcement wording and a reviewed close prefix followed
+  by the complete standard signal envelope are supported. A new signal by itself
+  does not imply closing an existing trade. Ordinary TP1 closes do not mean close all.
+- `configure-approved` checks current offline acceptance and read-only flat-account
+  reconciliation, updates sizing and signed policies, and enables two concurrent
+  groups. The existing USD50 gross-risk cap stays across the account; a second group
+  may still fail risk/margin checks. One explicit child per original remains the limit.
+- Migration retains the account identity/epoch, accounting anchors, original request
+  sizes/client keys and history. A signed local transaction keeps exact pre-change
+  backups. Interrupted publication blocks startup; repeating the same command restores
+  the old configuration before retrying. External changes block restoration.
+- The saved halt is preserved. No trading starts, close, pending cancellation or order
+  submission occurs. Old rehearsal proof does not authorize the larger size: the first
+  qualifying fresh signal after migration is a no-order rehearsal, as before.
+
+Important files/functions:
+- `p2/signals/compound.py::parts`: bounded recognized close prefix + full entry envelope.
+- `p2/signals/parser.py` / `workflow.py`: preserve whole-message semantics and source IDs.
+- `p2/demo/entry_dependencies.py::check`: verify prerequisite closes using broker history.
+- `p2/demo/controller.py`: execute management before the dependent entry; report lot size.
+- `p2/demo/settings_migration.py::migrate/rollback/guard`: preserve historical requests,
+  update only current bindings, fence interrupted updates and restore/retry safely.
+- `services/p2_demo_workflow.py`: configuration command under exclusive controller/quote locks.
+- `services/p2_demo_run.py::draft`: refuse partially migrated configurations.
+- `tests/test_p2_entry_dependencies.py`: 16 sequence/ambiguity/partial/duplicate tests.
+- `tests/test_p2_settings_migration.py`: 8 migration, crash and new-size controller tests.
+
+These paths are under `src/trading_app/` unless prefixed `tests/`.
+No `.env` changes or new dependencies; ICMarkets and commented Exness blocks unchanged.
+Unknown/unreviewed wording and missing entry details remain non-executable; this is
+not universal language understanding. No ML or new profitability result is claimed.
+
 **Phases 2.3e–2.3f implementation and offline checks are complete for the supported
 workflow. Account activation is still pending owner approval of two concurrent
 groups. Trading has NOT been started; the original saved halt remains.**

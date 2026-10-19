@@ -240,6 +240,7 @@ class DemoController(ShadowRecorder):
             'cumulative_loss_gate': 'REMOVED_BY_OWNER',
             'loss_accounting_purpose': 'REPORTING_ONLY_NOT_ENTRY_BUDGET',
             'max_combined_risk_usd': self.settings.max_combined_risk_usd,
+            'lots_per_allocation': self.settings.lots_per_allocation,
             'loss_used_usd': self.result.get('loss_used_usd'), 'realized_net_usd': self.result.get('realized_net_usd'),
             'open_position_count': len(self.result.get('positions', [])),
             'pending_order_count': len(self.result.get('pending_orders', [])),
@@ -370,6 +371,10 @@ class DemoController(ShadowRecorder):
                     outcome=process(self,row)
                     protect_runner(self)
                     self.record_decision(row,outcome)
+                    if parsed.get('reason')=='EXPLICIT_CLOSE_THEN_ENTRY':
+                        # The entry path independently verifies the frozen close
+                        # targets against broker history; a parsed close is not proof.
+                        self.execute_entry(row)
                 except Exception as error:
                     from trading_app.services.p2_demo_shadow import safe_code
                     self.record_decision(row,safe_code(error),error=error)
@@ -410,6 +415,9 @@ class DemoController(ShadowRecorder):
         """Both ordinary and corrected entries share every execution gate/sender."""
         self.evaluated += 1
         try:
+            if (self.journal.rows[row['revision']].get('signal_parse',{}).get('reason')=='EXPLICIT_CLOSE_THEN_ENTRY'
+                    and not getattr(self.broker,'management_enabled',False)):
+                raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
             lineage=None
             if corrected is None:
                 if getattr(self.broker,'management_enabled',False):
@@ -421,6 +429,9 @@ class DemoController(ShadowRecorder):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
             self.guard()
             self.reconcile()
+            if getattr(self.broker,'management_enabled',False):
+                from trading_app.p2.demo.entry_dependencies import check
+                check(self, self.journal.rows[row['revision']])
             self.arm()
             result = self.engine.execute(corrected or self.journal.rows[row['revision']], self.broker, self.settings.digest,
                                          entry_lineage=lineage)

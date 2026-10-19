@@ -107,6 +107,8 @@ def adopt_stop_cap(root):
 def draft(root):
     if not (root/'pyproject.toml').is_file():
         raise ValueError('P2_RUN_FROM_REPOSITORY_ROOT')
+    from trading_app.p2.demo.settings_migration import guard
+    guard(root)
     value = json.loads(local_path(root, 'data/p2/demo/settings.proposed.json').read_text())
     settings = Settings(**value['proposal'])
     if value['settings_digest'] != settings.digest:

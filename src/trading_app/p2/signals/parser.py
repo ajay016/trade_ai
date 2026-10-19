@@ -13,7 +13,7 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.4.2"
+PARSER_VERSION = "gold-explicit-1.4.3"
 PROFILES = {"fxtradingvision": "gold-explicit-v1",
             "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
@@ -91,6 +91,13 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
     if not text.strip():
         return result("UNPARSED" if event.media_kind else "IRRELEVANT",
                       "UNSUPPORTED_MEDIA" if event.media_kind else "EMPTY_TEXT")
+    from trading_app.p2.signals.compound import parts
+    compound=parts(event,provider_id)
+    if compound:
+        from dataclasses import replace
+        parsed=parse_observation(compound[1],provider_id,source_revision)
+        if parsed.status=='PARSED' and parsed.action=='NEW_SIGNAL':
+            return replace(parsed,reason='EXPLICIT_CLOSE_THEN_ENTRY')
     # Normalize typography only. Negations, explanatory prose and extra numbers
     # remain visible to full-line matching and therefore cannot become orders.
     text = unicodedata.normalize("NFKC", text).upper().replace("–", "-").replace("—", "-")

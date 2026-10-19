@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-3'
+VERSION='workflow-acceptance-4'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -130,6 +130,34 @@ CASES.append(case('test_p2_workflow_activation','ActivationTests','open_account_
 CASES.append(case('test_p2_workflow_activation','ActivationTests','policy_change_requires_new_review','Policy change requires new review'))
 CASES.append(case('test_p2_linked_entries','LinkedTests','overlapping_full_lifecycle_restart_and_slot_reuse','Overlapping parent and hedge lifecycle, restart, duplicate and slot reuse'))
 CASES.append(case('test_p2_workflow_activation','ActivationTests','failed_acceptance_cannot_publish_policy','Failed or stale acceptance prevents policy publication','GUARD'))
+
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','close_confirmed_before_new_entry','Close confirmed before new entry'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','rejected_close_blocks_new_entry_without_halting','Rejected close blocks new entry without halting'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','partial_close_does_not_allow_replacement','Partial close does not allow replacement'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','lost_close_response_never_opens_or_resends','Lost close response never opens or resends'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','unresolved_reference_blocks_replacement','Unresolved reference blocks replacement'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','plain_new_signal_still_overlaps','Plain new signal still overlaps'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','tp1_partial_exit_does_not_imply_close_all','Tp1 partial exit does not imply close all'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','restart_never_replays_old_close_or_entry','Restart never replays old close or entry'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','same_message_close_then_complete_entry','Same message close then complete entry'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','same_message_failed_close_never_opens','Same message failed close never opens'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','compound_without_management_permission_never_opens','Compound without management permission never opens'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','negated_close_prefix_cannot_leave_entry_executable','Negated close prefix cannot leave entry executable'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','settings_changed_history_and_halt_preserved','Settings changed history and halt preserved'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','repeat_is_idempotent','Repeat is idempotent'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','recovered_controller_uses_new_lots_and_old_history','Recovered controller uses new lots and old history'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','crash_blocks_start_and_rolls_back_then_retries','Crash blocks start and rolls back then retries'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','open_account_blocks_without_settings_change','Open account blocks without settings change'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','wrong_settings_request_is_rejected','Wrong settings request is rejected'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','acceptance_failure_preserves_files','Acceptance failure preserves files'))
+CASES.append(case('test_p2_settings_migration','MigrationTests','rollback_does_not_overwrite_external_changes','Rollback does not overwrite external changes'))
+
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','already_closed_allocation_does_not_block_next_signal','Already closed allocation does not block next signal'))
+
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','backfilled_close_does_not_create_live_dependency','Backfilled close does not create live dependency'))
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','identical_edit_keeps_confirmed_close_valid','Identical edit keeps confirmed close valid'))
+
+CASES.append(case('test_p2_entry_dependencies','DependencyTests','failed_replacement_does_not_poison_later_independent_entry','Failed replacement does not poison later independent entry'))
 
 def summarize(rows):
     expected={c['test'] for c in CASES}

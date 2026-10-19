@@ -1,5 +1,25 @@
 # Project file map
 
+## October 19: close-entry dependency and approved sizing migration
+
+- `src/trading_app/p2/signals/compound.py::parts`: reviewed close prefix and a
+  complete entry envelope, preserving original source identity.
+- `src/trading_app/p2/demo/entry_dependencies.py::check`: confirms frozen required
+  close targets from broker evidence before the next linked entry; no retry.
+- `src/trading_app/p2/demo/settings_migration.py::migrate/rollback/guard`: flat-account
+  read-only validation, signed backup/fence, current-binding migration with historical
+  requests unchanged. Original halt preserved; no orders or trading start.
+- `services/p2_demo_workflow.py`: configure-approved command under exclusive locks.
+- `demo/controller.py`, `services/p2_demo_run.py`, parser/workflow: sequence integration,
+  lot status, partial-migration startup fence; existing native sender remains sole sender.
+- `tests/test_p2_entry_dependencies.py` (16) and `test_p2_settings_migration.py` (8):
+  sequence, failure, duplicate/restart, settings/backup recovery, new-lot controller checks.
+- Existing fixed acceptance matrix now 110 cases. Current instructions:
+  [p2_demo_operator_guide.md](p2_demo_operator_guide.md); complete changes/results:
+  [p2_workflow_completion_20261019.md](p2_workflow_completion_20261019.md).
+- Ignored runtime `data/p2/demo/settings_migration.json`: signed transaction containing
+  exact pre-change backups; never delete to bypass a migration or commit to Git.
+
 ## October 19: concurrent workflow implemented through 2.3f; activation pending
 
 **Code/offline acceptance for the supported concurrent workflow is complete.

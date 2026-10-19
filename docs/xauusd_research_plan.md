@@ -1,5 +1,46 @@
 # XAUUSD research plan
 
+## October 19: approved workflow configured; owner start remains
+
+**2.3e–2.3f supported-workflow implementation, offline checks and account
+configuration are complete. No trading started or orders sent.** Owner approval
+of overlap and 0.02 per target is already given; do not ask for it again.
+
+Saved: 0.02 TP1 + 0.02 TP2 = 0.04 per signal; maximum 2 simultaneous groups; one
+explicit linked child per original; unchanged USD50 account-wide gross-risk cap.
+Close-before-entry verifies every required close target before the next complete
+entry, including a recognized close prefix + full signal in one message. Failed
+replacement does not poison later unrelated ideas. Unknown wording/references stay
+blocked; no universal message-understanding or profitability claim.
+
+ACTUALLY RUN: 432 affected regression tests passed (before the final dependency
+scope refinement); final 110/110 fixed acceptance checks passed on current source,
+including 16 dependency and 8 migration tests. Full retained Oct12–16 sequence:
+780 messages, 128/128 reviewed expectations passed, 652 unlabelled, 0 halt rows.
+Invented quotes/receipts, 4 fake entries and 2 fake management calls: plumbing evidence,
+not historical profits, eligibility or complete comprehension. Counts overlap.
+
+`configure-approved --lots-per-allocation 0.02 --max-groups 2` APPLIED at
+22:35:34 Dhaka; post-migration read-only recovery PASSED 22:35:45 (16:35:45UTC).
+Balance/equity 438.55, 0 positions / 0 pending. All 20 original order requests and account
+anchors verified preserved. Signed local migration backup is ignored runtime data.
+Original halt retained; no original resume/clear/start, broker order or .env edits.
+The initial sandbox regression run hit an asyncio socketpair timeout; the bounded
+outside-sandbox fake suite passed. P1 dirty work and recorded next step preserved.
+
+NEXT 2.1–2.2: owner runs `resume`, waits for P2_DEMO_RESTART_CHECK_PASSED, then ONE
+continuous `run`. The first qualifying fresh signal after sizing changes remains
+no-order rehearsal; later eligible signals execute. Do not run the old 0.01-lot
+adoption/digest or repeat completed configuration. Instructions and all commands:
+[p2_demo_operator_guide.md](p2_demo_operator_guide.md). Details, files and tests:
+[p2_workflow_completion_20261019.md](p2_workflow_completion_20261019.md).
+
+Remaining roadmap: 3.1–3.2 causal exit data/experiment quality;4.1–4.2 prior bounded
+ML run found no deployable edge;5–6 conditional recommendation/shadow/model-demo;
+7 hosting;8 multi-user;9 separately approved real-money readiness. These are not
+new prerequisites for beginning the supported signal-driven demo observation.
+Older conflicting notices below are historical.
+
 ## October 19: concurrent workflow implemented through 2.3f; activation pending
 
 **Code/offline acceptance for the supported concurrent workflow is complete.

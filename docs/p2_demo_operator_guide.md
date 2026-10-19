@@ -1,209 +1,151 @@
 # P2 demo — start, status, stop and restart
 
-## October 19: owner clarified sizing — approved request, not yet applied
+Updated 19 October 2026. This is the single operating guide.
 
-The owner explicitly selected **0.02 lot per allocation: 0.02 TP1 + 0.02 TP2 =
-0.04 lot per signal**. This supersedes the earlier proposed 0.01-per-allocation
-size. No additional sizing approval is needed. This clarification did not explicitly
-approve the proposed two simultaneous groups. Existing USD50 aggregate risk remains.
+**ALREADY DONE:** configuration applied 22:35:34 Dhaka; post-migration read-only
+recovery passed 22:35:45. Zero orders sent, zero positions and pending orders at that check. You do not need
+to repeat section2. **NOT RUN:** production resume, halt clearing or trading start.
+**To start now: section1 → section3 → section4**, waiting for recovery success.
+The saved halt remains intentionally, so do not skip section3 this first time.
+The owner has approved concurrent trades and **0.02 lot per target**:
+**0.02 TP1 + 0.02 TP2 = 0.04 total per signal**. Two simultaneous groups
+permit at most four allocations (0.08 lot). The existing **USD50 aggregate
+risk cap** is unchanged; capacity does not override risk, margin or broker rules.
 
-Runtime settings/approvals/ledgers have NOT been changed; no trading was started.
-The previous activation digest/command below was prepared for 0.01 per allocation
-and must not be used to activate the newly requested sizing. Next: preserve historical
-ledger bindings while migrating the approved sizing and regenerate the workflow
-proposal, then adopt only the approved concurrency limit. Do not simply overwrite
-settings.proposed.json: existing signed policies bind to the old settings digest.
-This turn inspected configuration code/docs only; no tests or broker actions ran.
+Follow the channel: a supported applicable close precedes its replacement; an
+independent new signal does not automatically close existing trades. Supported
+SL/TP amendments, TP1/TP2 closes and explicit linked hedges/add-ons target their
+own allocations. Unknown wording/references remain reported rejections.
 
-Updated 19 October 2026. This is the operating guide; older implementation history
-is in `docs/p2_handoff.md`, not a second set of start instructions.
+## 1. Open the project
 
-**Code and offline acceptance through 2.3f are complete for the supported workflow.
-The two-group policy is NOT yet adopted. Trading is NOT running from this work.
-The original saved halt remains.**
-
-The owner must approve/save the concrete policy below before calling the intended
-concurrent workflow ready. The implementation did not start trading, send orders,
-clear the halt or change risk/size settings. See
-[p2_workflow_completion_20261019.md](p2_workflow_completion_20261019.md) for results,
-limits and the complete phase table.
-
-## 1. Open the project and MT5
-
-Open this folder in VS Code:
-`E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai`.
-Use **Python: Select Interpreter** → `venv\Scripts\python.exe`.
-Open MT5 on the approved Exness USD demo, with gold visible and Algo Trading on.
-Credentials belong in MT5/.env, never chat. No .env edits or reinstall are needed.
-
-In each new VS Code PowerShell terminal:
+Open the repository in VS Code. Select `venv\Scripts\python.exe` with
+**Python: Select Interpreter**. In each new PowerShell terminal:
 
 ```powershell
 .\venv\Scripts\Activate.ps1
 ```
 
-Keep the PC awake, internet connected and MT5 running while collecting/trading.
-An inactive chat does not monitor the account.
+Open MT5 on the approved Exness demo with Algo Trading enabled. Keep the PC awake,
+MT5 running and internet connected while trading. No `.env` edits or reinstall
+are needed. An inactive chat does not monitor the account.
 
-## 2. One-time concurrent-workflow adoption — only if you approve these settings
+## 2. Configuration — not the daily start command
 
-The proposed policy permits **two simultaneous signal groups**, each with
-**0.01 lot for TP1 + 0.01 lot for TP2**. At most four allocations can be open.
-The existing **USD50 total gross-risk cap across all groups** is unchanged.
-Explicit hedge/add-on entries require a complete fresh contract and one uniquely
-owned original parent, with at most one child per original; they do not close the
-parent automatically. Independent signals may also use free capacity.
-
-The read-only preparation already passed. Do NOT repeat it unless you need a new
-snapshot. Optional read-only command:
+The explicit sizing/concurrency update uses this command. Run only while the
+controller is stopped; it connects read-only, updates local settings and sends
+no orders. Repetition after success is a no-op. An interrupted update is restored
+from its signed backup before retrying; never delete ledgers/approvals to recover.
 
 ```powershell
-python -m trading_app.services.p2_demo_workflow prepare --max-groups 2 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+python -m trading_app.services.p2_demo_workflow configure-approved --lots-per-allocation 0.02 --max-groups 2 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 python -m trading_app.services.p2_demo_workflow status
 ```
 
-Expected: `P2_WORKFLOW_PROPOSAL_READY`. Preparing does not adopt or start anything.
+Expected: `P2_SETTINGS_APPLIED` or `P2_SETTINGS_ALREADY_APPLIED`.
+The previous 0.01-lot proposal/digest and `adopt` command are superseded.
+This command preserves a saved halt and does not start trading. Changing sizing
+invalidates the old rehearsal proof: **the first qualifying fresh signal is a
+no-order rehearsal; subsequent eligible signals can place orders.**
 
-**NOT RUN by the implementation. Running the following command is your explicit
-approval of the exact two-group policy described above.** Stop any controller first.
-It checks current flat-account evidence, preserves old journals and the saved halt,
-and saves the policy for the next start. It sends no orders:
+## 3. Saved fault / restart recovery — no orders
 
-```powershell
-python -m trading_app.services.p2_demo_workflow adopt --max-groups 2 --proposal-digest 0ecd375fea2a3c472e9f5d4949286a888e3f5d05e6eedf00691bb097ffad448d --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
-```
-
-Expected: **`P2_WORKFLOW_ADOPTED`** (or `P2_WORKFLOW_ALREADY_ADOPTED`). Do not
-hand-edit signed policy files, raise the risk cap or delete ledgers. The old
-reservation file is preserved; a new generation holds verified settled history.
-If the proposal changes, obtain the new exact proposal rather than copying an old
-digest. Existing different policies require a separately reviewed migration.
-
-## 3. Clear a saved fault by reconciliation — not by deleting files
-
-The October19 inspection found a saved halt; therefore this is required before the
-first start after adoption. This command was NOT run on the original account state
-by the implementation. It sends no orders, but **can clear the saved halt**:
+Only one controller may run. If stopped with a saved fault, run:
 
 ```powershell
 python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 ```
 
-Continue only after **`P2_DEMO_RESTART_CHECK_PASSED`**. Recovery currently requires
-zero open positions and zero pending orders, verified history and matching account
-identity. If it reports open/unknown exposure, inspect MT5; do not blindly close
-trades or erase files to force a pass. `resume` does not start trading.
+Continue only after **`P2_DEMO_RESTART_CHECK_PASSED`**. This verifies the account is
+flat, reconciles history and clears the saved halt. It does not close positions,
+cancel pending orders or start trading. Open/unknown exposure must be inspected;
+do not delete files or repeat starts to bypass the result.
 
-For a diagnostic that preserves the original halt and journals:
+For read-only diagnosis that preserves the original halt and ledgers:
 
 ```powershell
 python -m trading_app.services.p2_demo_account recovery-check --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 python -m trading_app.services.p2_demo_account recovery-status
 ```
 
-## 4. START — Terminal A, ONE controller only
+## 4. START — terminal A
 
-After adoption and successful recovery, when you want automated DEMO orders:
+After successful recovery, start **ONE** continuous controller:
 
 ```powershell
 python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 ```
 
-**Run this once. Do not start another controller in a second terminal.** The saved
-pending policy is already enabled; no separate SELL LIMIT command or second run
-is needed. Omit `--seconds` for continuous operation: it runs until you stop it,
-the PC/process stops, or a fault requires a halt. It is not a one-hour session.
+This may place automated DEMO orders. No separate SELL LIMIT run is needed;
+pending and management policies are already saved. Do not run another controller
+in a second terminal. Without `--seconds`, it runs until stopped, the PC/process
+stops, or a fault requires a halt. It does not expire after an hour.
 
-Fresh supported VIP signals can place demo orders after the existing rehearsal
-and execution checks. Historical/backfilled signals are never replayed as orders.
-The source-age limit is 300 seconds; the separate 10-second limit is the local
-processing backlog after receipt. A message one minute old is not automatically
-rejected for exceeding ten seconds.
+Only fresh eligible signals trade. The publication-age bound is 300 seconds;
+the separate 10-second limit is local processing delay after receipt. Missed
+historical signals do not become fresh orders on restart. A full-close dependency
+applies to the next complete signal within the source-age bound; failed closure
+blocks that replacement, not every unrelated entry for the rest of the day.
 
-## 5. STATUS — Terminal B
+## 5. STATUS — terminal B
 
 ```powershell
 python -m trading_app.services.p2_demo_run status
 ```
 
-Check twice a few seconds apart. A fresh advancing heartbeat, no error and
-`CONNECTED_IDLE`/`RECORDING` mean the process is listening. For the intended
-workflow also verify `max_active_groups: 2`, `linked_entries_enabled: true`,
-`management_policy: CHANNEL_MANAGEMENT_V1` and `pending_policy: PENDING_V1`.
-`run_mode: CONTINUOUS`, `session_expires_at: null` mean no scheduled expiry.
+Check twice: heartbeat should advance, with no `last_error`. `CONNECTED_IDLE` or
+`RECORDING` means listening. Check `lots_per_allocation: "0.02"`,
+`max_active_groups: 2`, `linked_entries_enabled: true`, management and pending
+policies enabled. `run_mode: CONTINUOUS` and `session_expires_at: null` mean no
+scheduled expiry. `WAITING_FOR_FRESH_SHADOW` means rehearsal has not passed;
+`DEMO_EXECUTION` with `orders_enabled: true` allows eligible entries.
+A stale saved report or MT5 being open is not proof the controller is running.
 
-`mode: DEMO_EXECUTION` plus `orders_enabled: true` means eligible new signals can
-submit. `WAITING_FOR_FRESH_SHADOW` means listening/rehearsal, not yet submitting.
-`FAILED`, `STALE_PROCESS`, `CLOCK_REGRESSION`, stale heartbeat or `last_error`
-require investigation. MT5 being open or a report page being visible is not proof
-that the controller is healthy. Each entry still passes account-wide risk,
-margin, freshness, distance, protection, ownership and capacity checks.
+## 6. STOP / shut down completely
 
-## 6. STOP — Terminal B, or Ctrl+C in Terminal A
+In terminal B:
 
 ```powershell
 python -m trading_app.services.p2_demo_run stop
 python -m trading_app.services.p2_demo_run status
 ```
 
-Alternatively press **Ctrl+C once** in Terminal A. Wait until Terminal A returns
-to its PowerShell prompt; confirm `STOPPED`. A saved stop request alone does not
-prove shutdown. Never launch a replacement alongside an old worker.
+Or press **Ctrl+C once** in terminal A. Wait for its PowerShell prompt and `STOPPED`.
+**Stopping does not close positions or cancel pending orders.** Broker SL/TP remain;
+pending orders can fill; channel management stops while the controller is off.
 
-**Stopping does not close positions or cancel pending orders.** Accepted SL/TP
-remain at the broker, pending orders may still fill, and channel-driven management
-stops while the application is off. An in-flight request cannot be undone by stop.
+For no remaining exposure: stop first, then deliberately use MT5 Toolbox → Trade
+→ **Close Position** for positions and **Delete** for pending orders; verify zero
+of both. An opposite Buy/Sell can create a hedge and is not a close command.
+Then shut down separate collectors/report watchers and the PC if wanted.
 
-## 7. SHUT DOWN COMPLETELY, with no remaining exposure
+## 7. Restart
 
-1. Stop the controller and verify its terminal has returned to the prompt.
-2. In MT5 open Toolbox (Ctrl+T) → Trade, on the intended demo account.
-3. Deliberately close any positions you want closed using **Close Position**.
-   An opposite Buy/Sell can open a hedge instead; it is not a substitute.
-4. Deliberately delete any pending orders you want cancelled.
-5. Verify zero positions and zero pending orders. If rejected/market closed,
-   exposure has not been cleared. Closing realizes the current profit/loss.
-6. Stop separate collectors/report watchers in their own terminals if present.
-7. Then close MT5/VS Code or shut down the PC.
+After a normal clean stop: open MT5, activate the interpreter, ensure the old
+worker is gone, then run section 4. After a saved fault: section 3 must pass first.
+No repeated configuration command is needed after it succeeded.
 
-There is no automatic close-all/cancel-all command in this guide. If you intend to
-keep positions, stop only the controller and understand the difference.
-
-## 8. RESTART after a normal stop or a problem
-
-After a normal clean stop/reboot: open MT5, activate the interpreter, ensure the
-old process is gone, and run the **same single start command in section4**.
-You do not need to adopt again. Missed historical signals remain historical.
-
-After a fault/saved halt: status → inspect MT5 exposure → `resume` from section3 →
-only after `P2_DEMO_RESTART_CHECK_PASSED`, run section4. If recovery fails, leave the
-controller stopped and inspect the reason/log. Do not delete halt/ledger files.
-
-Common failures:
-
-| Result | Meaning / next action |
+| Result | Action |
 |---|---|
-| `P2_WORKFLOW_ACCEPTANCE_REQUIRED` | Code/evidence changed; rerun the two offline acceptance commands in the implementation record. |
-| `P2_WORKFLOW_PROPOSAL_NOT_APPROVED` | Digest differs from the exact proposed policy; review the current proposal. |
-| `P2_DEMO_RESUME_REQUIRES_FLAT_ACCOUNT` | Positions/pending orders remain; no automatic closure occurs. |
-| `P2_MT5_CHECK_TIMEOUT` | Terminal connection did not finish; check correct demo/login/dialogs, not policy files. |
-| `P2_GROUP_GROSS_RISK_LIMIT` / `P2_GROUP_COUNT_LIMIT` | This new signal exceeds total risk or simultaneous groups; existing management continues. |
-| `P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING` | No unique applicable parent; no hedge/add-on is guessed. |
-| Lock already held | Another controller/collector owns the resource; inspect its terminal before starting another. |
+| `P2_SETTINGS_MIGRATION_INTERRUPTED` | Keep trading stopped; repeat section 2 to restore/retry. |
+| `P2_SETTINGS_MIGRATION_EXTERNAL_CHANGE` | Stop and inspect; do not overwrite changed journals. |
+| `P2_WORKFLOW_ACCEPTANCE_REQUIRED` | Rerun current offline acceptance checks in the implementation record. |
+| `P2_DEMO_RESUME_REQUIRES_FLAT_ACCOUNT` | Positions/pending remain; recovery does not close them. |
+| `P2_MT5_CHECK_TIMEOUT` | Check terminal/login/dialogs; retry the read-only check. |
+| `P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED` | Replacement rejected because required close targets are unconfirmed/ambiguous. |
+| `P2_GROUP_GROSS_RISK_LIMIT` / `P2_GROUP_COUNT_LIMIT` | This entry exceeds risk/capacity; existing management continues. |
+| Lock held | Inspect the existing worker; never start a second copy. |
 
-Private diagnostic files are under `data/p2/logs/`; source-aware error locations
-are stored there. Never paste session material, credentials or account identifiers.
+## 8. Reports and tests
 
-## 9. Reports and later analysis
-
-Saved engineering acceptance (already generated):
+Saved engineering reports (not trading profit):
 
 ```powershell
 Start-Process ".\data\p2\reports\workflow_acceptance\index.html"
 Start-Process ".\data\p2\reports\workflow_week_acceptance\index.html"
 ```
 
-Refresh trading reports from saved evidence (does not start trading):
+Refresh reports from saved trading evidence:
 
 ```powershell
 python -m trading_app.services.p2_management_audit
@@ -212,8 +154,15 @@ python -m trading_app.services.p2_account_report
 Start-Process ".\data\p2\reports\account\index.html"
 ```
 
-Check generation/heartbeat timestamps; saved reports are not live monitoring.
-Ask: “Analyze P2 demo results for [dates], including received signals, skipped
-reasons, fills, management actions and final outcomes.” That is phase2.1–2.2.
-The optional research collector is separate and does not replace this controller.
-No ML, multi-user or live-money activation is implied by these commands.
+Optional offline test reruns, no real orders:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2_entry_dependencies.py"
+python -m unittest discover -s tests -p "test_p2_settings_migration.py"
+python -m trading_app.services.p2_workflow_acceptance
+```
+
+Expected: 16 tests OK, 8 tests OK and `OFFLINE_ACCEPTANCE_PASSED` (110 cases).
+Ask this chat to analyze received messages, skips, fills, management and results
+for specific dates. Phase 2.1–2.2 is observed demo operation; no ML, hosting,
+multi-user or live-money deployment is enabled by these commands.

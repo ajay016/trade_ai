@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-4'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-5'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -60,11 +60,19 @@ def understand(event, provider):
         return Intent('UNSUPPORTED',reason='CONTROL_CHARACTER')
     parsed=parse_observation(event,provider,digest(asdict(event)))
     if parsed.status=='PARSED' and parsed.action=='NEW_SIGNAL':
+        if parsed.reason=='EXPLICIT_CLOSE_THEN_ENTRY':
+            from trading_app.p2.signals.compound import parts
+            prefix,_=parts(event,provider)
+            return Intent('INTERPRETED',prefix.operations+(Operation('ENTRY',side=parsed.side),),evidence=(body,))
         return Intent('ENTRY',(Operation('ENTRY',side=parsed.side),),evidence=(body,))
     evidence=tuple(x.strip() for x in body.splitlines() if x.strip())
     if not evidence:return Intent('MEDIA_OR_EMPTY',reason='NO_TEXT')
     if len(evidence)>32:return Intent('UNSUPPORTED',reason='LINE_LIMIT')
     lines=[re.sub(r'\s+',' ',unicodedata.normalize('NFKC',x).upper()).replace('\u2019',"'").strip(' .!') for x in evidence]
+    # A reviewed close followed by an entry announcement still lacks a full
+    # contract. Execute the close; the later complete signal must verify it.
+    lines=[clause for line in lines for clause in re.split(
+        r'\s+(?:AND THEN|THEN|AND)\s+(?=OPEN(?:ING)?(?: ONE)?(?: NEW)? GOLD (?:BUYS?|SELLS?)\b)',line)]
     joined='\n'.join(lines)
     precursor=re.fullmatch(r'OPEN GOLD (BUYS|SELLS) DOUBLE LOTSIZE\n('+NUMBER+r')',joined)
     if precursor:

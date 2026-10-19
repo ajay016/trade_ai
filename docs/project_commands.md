@@ -1,5 +1,19 @@
 # Project command reference
 
+## October 19: current approved demo start commands
+
+Sizing/concurrency configuration was already applied and read-only recovery verified.
+Do not rerun the old 0.01-lot adoption digest. Use the updated single
+[p2_demo_operator_guide.md](p2_demo_operator_guide.md): existing venv activation,
+`p2_demo_run resume` then ONE continuous `p2_demo_run run` with the MT5 terminal
+path, `status`/`stop` in another terminal. Resume/start have NOT been run here.
+New `p2_demo_workflow configure-approved --lots-per-allocation 0.02 --max-groups 2`
+is a one-time saved-settings migration, not a daily trading start. Expected
+P2_SETTINGS_APPLIED (already observed); status displays its saved result.
+No .env edits or install. Test commands/expected 110-case acceptance and report
+commands are in the guide. Do not confuse passed read-only inspection with a
+running controller; first fresh signal supplies new no-order rehearsal proof.
+
 ## October 19: concurrent workflow implemented through 2.3f; activation pending
 
 **Code/offline acceptance for the supported concurrent workflow is complete.
