@@ -22,8 +22,20 @@ def configure(broker, path, secret):
             raise ValueError('P2_GROUP_CONCURRENCY_APPROVAL_INVALID')
         return count
     limit=checked()
+    linked=unseal(path,secret).get('linked_entries',False)
+    ledger=unseal(path,secret).get('group_ledger')
+    expected=broker.path.stem+'.groups.concurrent.json'
+    if ledger not in (None,expected):raise ValueError('P2_GROUP_CONCURRENCY_APPROVAL_INVALID')
+    if type(linked) is not bool:raise ValueError('P2_GROUP_CONCURRENCY_APPROVAL_INVALID')
     def guard():
-        if checked()!=limit or broker.max_active_groups!=limit:
+        if (checked()!=limit or broker.max_active_groups!=limit or
+                unseal(path,secret).get('linked_entries',False)!=linked or
+                unseal(path,secret).get('group_ledger')!=ledger or
+                broker.linked_entries_enabled!=linked):
             raise ValueError('P2_GROUP_CONCURRENCY_APPROVAL_CHANGED')
     broker.max_active_groups=limit
+    broker.linked_entries_enabled=linked
+    if ledger:
+        broker.group_reservation_path=broker.path.with_name(ledger)
+        if not broker.group_reservation_path.is_file():raise ValueError('P2_GROUP_MIGRATION_MISSING')
     broker.concurrency_guard=guard

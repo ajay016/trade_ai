@@ -126,14 +126,20 @@ class GroupReservations:
                 state['extra_used'] = False
             else:
                 original = active.get(parent)
+                independent=self.binding.get('independent_groups',False)
+                extra_used=(any(g['contract']['parent']==parent for g in state['groups'].values())
+                            if independent else state['extra_used'])
                 if (not original or original['contract']['role'] != 'ORIGINAL'
-                        or state['extra_used'] or any(l['state'] in ('RESERVED','UNKNOWN','PENDING')
+                        or extra_used or any(l['state'] in ('RESERVED','UNKNOWN','PENDING')
                                                    for l in original['legs'].values())):
                     raise ValueError('P2_GROUP_EXTRA_NOT_ELIGIBLE')
                 pnl = Decimal(str(snapshot['floating_by_group'].get(parent, 'NaN')))
                 same = original['contract']['side'] == side
-                if not pnl.is_finite() or (role == 'HEDGE' and (same or pnl >= 0)) or (
-                        role == 'ADDON' and (not same or pnl <= 0)):
+                # The explicit linked-entry policy follows a complete provider
+                # contract, not a floating-profit prediction. Legacy scenario
+                # reservations retain their original P/L requirements.
+                if ((role=='HEDGE' and same) or (role=='ADDON' and not same) or
+                        not independent and (not pnl.is_finite() or role=='HEDGE' and pnl>=0 or role=='ADDON' and pnl<=0)):
                     raise ValueError('P2_GROUP_DIRECTION_OR_PNL')
                 state['extra_used'] = True
             risk = sum((money(l['risk']) for l in contracts.values()), Decimal(0))

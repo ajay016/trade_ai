@@ -188,7 +188,7 @@ class Engine:
         # allocation while a first request is in flight. It cannot undo a fill.
         atomic_json(self.path.with_suffix('.stop'),{'stopped':True})
 
-    def execute(self,row,broker,approved_digest):
+    def execute(self,row,broker,approved_digest,*,entry_lineage=None):
         with WriterLock(self.path.with_suffix('.lock')):
             state=self.read()
             if approved_digest!=self.settings.digest:
@@ -238,6 +238,8 @@ class Engine:
             from trading_app.p2.demo.native_groups import NativeGroups
             if concurrent:snapshot=NativeGroups(broker).project(snapshot,key)
             requests=plans(signal,snapshot,self.settings,self.clock())
+            if entry_lineage:
+                for request in requests:request['entry_lineage']=dict(entry_lineage)
             if concurrent:NativeGroups(broker).preview(requests)
             if self.stop_cap_enabled:
                 # Freeze one SL for both allocations, even if equity/quotes move
@@ -253,6 +255,7 @@ class Engine:
                 signal['pending_expires_at']=requests[0]['expires_at']
             state['account_key']=snapshot['account_key']
             record={'state':'PREPARED','legs':[]}
+            if entry_lineage:record['entry_lineage']=dict(entry_lineage)
             if row.get('entry_correction'):
                 # Persist the exact two-source lineage before any external send.
                 record['entry_correction']=row['entry_correction']
@@ -270,6 +273,8 @@ class Engine:
                     candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
                     if concurrent:fresh=NativeGroups(broker).project(fresh,key)
                     current_requests=plans(signal,fresh,self.settings,self.clock())
+                    if entry_lineage:
+                        for r in current_requests:r['entry_lineage']=dict(entry_lineage)
                     request=current_requests[index]
                     if index and not accepted(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):
                         raise ValueError('P2_DEMO_FIRST_LEG_NOT_PROTECTED')

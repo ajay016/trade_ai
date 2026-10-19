@@ -79,7 +79,7 @@ def prepare(controller, row):
     from trading_app.p2.signals.workflow import entry_mode
     w, record = context(controller, original)
     events = [e for e in w.state['events'] if e is not record]
-    if entry_mode(events, timestamp(record['context_at'])) == 'HEDGE_CANDIDATE':
+    if entry_mode(events, timestamp(record['context_at'])) != 'INDEPENDENT_IDEA':
         raise ValueError('P2_WORKFLOW_HEDGE_NOT_ENABLED')
     return derived
 

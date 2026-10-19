@@ -246,6 +246,7 @@ class DemoController(ShadowRecorder):
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
             'management_policy': 'CHANNEL_MANAGEMENT_V1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'management_workflow_version': 'CONTEXT_MANAGEMENT_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
+            'linked_entries_enabled': getattr(self.broker,'linked_entries_enabled',False),
             'management_grammar_version': GRAMMAR_VERSION,
             'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',
             'stop_policy': 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL',
@@ -409,12 +410,11 @@ class DemoController(ShadowRecorder):
         """Both ordinary and corrected entries share every execution gate/sender."""
         self.evaluated += 1
         try:
+            lineage=None
             if corrected is None:
                 if getattr(self.broker,'management_enabled',False):
-                    from trading_app.p2.demo.workflow_execution import context
-                    _,entry_context=context(self,row)
-                    if any(l.get('entry_mode')=='HEDGE_CANDIDATE' for l in entry_context['links']):
-                        raise ValueError('P2_WORKFLOW_HEDGE_NOT_ENABLED')
+                    from trading_app.p2.demo.linked_entries import resolve
+                    lineage=resolve(self,self.journal.rows[row['revision']])
                 if timestamp(row['observation']['observed_at']) < self.started_at:
                     raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
                 if conflicting_revision(self.journal, row):
@@ -422,7 +422,8 @@ class DemoController(ShadowRecorder):
             self.guard()
             self.reconcile()
             self.arm()
-            result = self.engine.execute(corrected or self.journal.rows[row['revision']], self.broker, self.settings.digest)
+            result = self.engine.execute(corrected or self.journal.rows[row['revision']], self.broker, self.settings.digest,
+                                         entry_lineage=lineage)
             self.execution_reasons[result['state']] += 1
             self.record_decision(row, ('CORRECTED_ENTRY_' if corrected else '') + result['state'])
         except Exception as error:

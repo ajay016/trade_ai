@@ -1,5 +1,36 @@
 # P2 continuation handoff
 
+## October 19: concurrent workflow implemented through 2.3f; activation pending
+
+**Code/offline acceptance for the supported concurrent workflow is complete.
+NOT YET ACTIVATED on the owner's account: the proposed two-group policy awaits
+approval. No trading started, orders sent, original halt cleared or risk/size changed.**
+
+2.3e now links explicit hedge/add-on context to a uniquely owned original parent,
+retains that parent and persists both allocations' lineage/reservations. A bounded
+prepare/adopt command preserves old journals and publishes a signed policy last.
+2.3f: 86/86 fixed acceptance checks passed; all780 saved October12–16 messages
+received fake execution decisions without halt/duplicate side effects;128/128
+reviewed expectations passed,652 unlabelled. This is engineering evidence, not
+market replay/profitability or guaranteed channel comprehension. The weekly harness
+used invented quotes/receipts; it opened two fake pairs, with54 risk-limit skips.
+408 affected regression tests passed; final linked14 and activation9 tests passed
+(overlapping counts). No ML/P1 changes or new strategy conclusion.
+
+Read-only MT5 preparation passed12:55:29UTC (18:55:29Dhaka): equity/balance438.55,
+0positions/0pending,20tracked attempts. Original journals/halt unchanged; four
+partial historical pairs settled only in copies. Existing management/pending policies
+present. Proposed activation: max2groups,0.01lot per allocation,existing USD50
+aggregate risk unchanged,one explicit child per original. Owner approval pending.
+
+NEXT: owner approves/adopts the concrete policy, then current resume reconciliation
+and one continuous demo start by the owner. Phase2.1–2.2 actual observation follows;
+no further abstract build phase is inserted. Full results, limits, phase table and
+file/function explanations: [p2_workflow_completion_20261019.md](p2_workflow_completion_20261019.md).
+Clear single operating guide: [p2_demo_operator_guide.md](p2_demo_operator_guide.md).
+Earlier notices below are historical and superseded where inconsistent.
+
+
 ## October 19: independent concurrent groups implemented, NOT activated
 
 **NOT READY FOR THE FULL INTENDED DEMO WORKFLOW. Keep the controller stopped.**

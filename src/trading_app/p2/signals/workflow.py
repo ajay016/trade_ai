@@ -141,13 +141,20 @@ def understand(event, provider):
     return Intent('INTERPRETED' if ops else 'ANNOTATION',tuple(ops),evidence=evidence)
 
 
-def entry_mode(events, at):
-    """Use the same bounded hedge context for original and corrected contracts."""
+def entry_marker(events, at):
+    """Latest explicit, unconsumed hedge/add context; never supplies order fields."""
     recent=[x for x in events if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=300]
-    hedge=next((x for x in reversed(recent) if any(o['action']=='HEDGE' or
+    hedge=next((x for x in reversed(recent) if any(o['action'] in ('HEDGE','ADD') or
                 o.get('condition')=='HEDGE_MISSING_COMPLETE_CONTRACT' for o in x['intent']['operations'])),None)
     prior_entries=[x for x in recent if hedge and x['context_at']>=hedge['context_at'] and x['intent']['status']=='ENTRY']
-    return 'HEDGE_CANDIDATE' if hedge and not prior_entries else 'INDEPENDENT_IDEA'
+    return hedge if hedge and not prior_entries else None
+
+
+def entry_mode(events, at):
+    marker=entry_marker(events,at)
+    if not marker:return 'INDEPENDENT_IDEA'
+    return 'HEDGE_CANDIDATE' if any(o['action']=='HEDGE' or o.get('condition')=='HEDGE_MISSING_COMPLETE_CONTRACT'
+                                  for o in marker['intent']['operations']) else 'ADDON_CANDIDATE'
 
 
 class WorkflowLedger:

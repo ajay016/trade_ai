@@ -18,7 +18,7 @@ def contract(request):
 class NativeGroups:
     def __init__(self, broker):
         self.broker=broker
-        self.path=broker.path.with_name(broker.path.stem+'.groups.json')
+        self.path=getattr(broker,'group_reservation_path',broker.path.with_name(broker.path.stem+'.groups.json'))
 
     def store(self):
         b=self.broker
@@ -53,8 +53,22 @@ class NativeGroups:
             raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
         legs=[dict(client_key=r['client_key'],allocation=r['allocation'],request_digest=contract(r),
                    **self.amounts(r)) for r in pair]
-        store.reserve(pair[0]['signal_key'],role='ORIGINAL',parent=None,side=pair[0]['side'],
+        lineage=self.lineage(pair)
+        store.reserve(pair[0]['signal_key'],**lineage,side=pair[0]['side'],
                       legs=legs,snapshot=snapshot,now=self.broker.clock(),persist=False)
+
+    def lineage(self,pair):
+        values=[r.get('entry_lineage') for r in pair]
+        if values[0]!=values[1]:raise ValueError('P2_LINKED_ENTRY_PAIR_MISMATCH')
+        if values[0] is None:return dict(role='ORIGINAL',parent=None)
+        b=self.broker
+        if getattr(b,'max_active_groups',1)<2 or not getattr(b,'linked_entries_enabled',False):
+            raise ValueError('P2_LINKED_ENTRY_NOT_APPROVED')
+        b.concurrency_guard()
+        value=values[0]
+        if value.get('role') not in ('HEDGE','ADDON') or not value.get('parent'):
+            raise ValueError('P2_LINKED_ENTRY_LINEAGE_INVALID')
+        return dict(role=value['role'],parent=value['parent'])
 
     def amounts(self, request, evidence=None):
         b=self.broker;m=b.source.module;direction=1 if request['side']=='BUY' else -1
@@ -152,7 +166,10 @@ class NativeGroups:
             result=store.reconcile(evidence,snapshot=snapshot,now=b.clock())
             if result['status']!='RECONCILED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
         key=request['signal_key'];existing=store.read()['groups'].get(key)
+        lineage=self.lineage(pair)
         if existing:
+            if any(existing['contract'][k]!=v for k,v in lineage.items()):
+                raise ValueError('P2_LINKED_ENTRY_LINEAGE_CHANGED')
             for r in pair:
                 leg=existing['legs'].get(r['client_key'])
                 if not leg or leg['request_digest']!=contract(r):raise ValueError('P2_GROUP_REQUEST_CHANGED')
@@ -163,4 +180,4 @@ class NativeGroups:
                 raise ValueError('P2_GROUP_MARGIN_LIMIT')
             return
         legs=[dict(client_key=r['client_key'],allocation=r['allocation'],request_digest=contract(r),**self.amounts(r)) for r in pair]
-        store.reserve(key,role='ORIGINAL',parent=None,side=request['side'],legs=legs,snapshot=snapshot,now=b.clock())
+        store.reserve(key,**lineage,side=request['side'],legs=legs,snapshot=snapshot,now=b.clock())

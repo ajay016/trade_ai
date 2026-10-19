@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-2'
+VERSION='workflow-acceptance-3'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -37,7 +37,7 @@ for method,label,kind in [
 LIMITS=[
     ('AROUND_ENTRY','Around-entry adverse tolerance is undefined; no close is guessed.'),
     ('EXTENDED_WAIT','No wait beyond the original message/receipt deadline; restart cancels unsent triggers.'),
-    ('HEDGE_ADD_ON','Concurrent hedge/add-on entries are not enabled.'),
+    ('LINKED_ENTRY_LIMITS','Signed concurrency policy required; one complete linked child per original; no recursive, incomplete or ambiguous entries.'),
     ('INCOMPLETE_REFERENCE','Ambiguous trade/allocation references and conditional continuations can remain blocked.'),
     ('CORRECTION_SCOPE','Corrections require exact replies, valid complete contracts and both sources fresh in the same healthy session.'),
     ('REAL_BROKER','Actual broker reconciliation and observed operational acceptance remain pending.'),
@@ -51,7 +51,7 @@ for method,label,kind in [
     ('crash_after_first_confirmed_close_no_replay_of_remaining_leg','Crash after first close does not replay remaining actions','GUARD'),
     ('second_close_lost_ack_preserves_first_and_reconciles_without_send','Lost close acknowledgement reconciles without resend','GUARD'),
     ('revised_compound_and_backfill_are_not_executed','Backfilled management does not execute','GUARD'),
-    ('explicit_hedge_does_not_trigger_opposite_replacement','Explicit hedge remains unsupported; no accidental reversal','UNSUPPORTED'),
+    ('explicit_hedge_does_not_trigger_opposite_replacement','Absent hedge permission prevents accidental reversal','GUARD'),
     ('pending_conditional_instruction_does_not_close_now','Future-price conditional continuation remains unsupported','UNSUPPORTED'),
 ]: CASES.append(case('test_p2_workflow_execution','WorkflowExecutionTests',method,label,kind))
 for method,label in [
@@ -88,6 +88,48 @@ for method,label in [
     ('weekend_stale_quote_can_monitor_but_cannot_enter','Stale weekend quotes allow monitoring but not entry'),
 ]: CASES.append(case('test_p2_demo_continuous','ContinuousTests',method,label,'GUARD'))
 
+
+# Fixed concurrent workflow and migration checks; no native account access.
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','two_independent_groups_remain_open','Two independent groups remain open'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','reply_to_older_group_closes_only_its_tp1_and_protects_its_runner','Reply to older group closes only its tp1 and protects its runner'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','sl_and_tp_amendments_do_not_leak_between_groups','Sl and tp amendments do not leak between groups'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','third_group_rejection_does_not_halt_or_cancel_existing_groups','Third group rejection does not halt or cancel existing groups'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','gross_risk_not_per_group_budget_blocks_without_halt','Gross risk not per group budget blocks without halt'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','ambiguous_unscoped_close_does_not_guess_a_group','Ambiguous unscoped close does not guess a group'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','explicit_buy_basket_closes_both_buy_groups','Explicit buy basket closes both buy groups'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','restart_retains_targeting_and_duplicates_do_not_reopen','Restart retains targeting and duplicates do not reopen'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','revoked_policy_prevents_next_entry','Revoked policy prevents next entry'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','policy_revoked_between_allocations_stops_second_send','Policy revoked between allocations stops second send'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','missing_policy_keeps_new_broker_single_group','Missing policy keeps new broker single group'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','closed_group_releases_slot_without_disturbing_other_group','Closed group releases slot without disturbing other group'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','foreign_position_blocks_new_group','Foreign position blocks new group'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','lost_first_ack_of_second_group_does_not_resend','Lost first ack of second group does not resend'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','opposite_independent_signal_does_not_replace_old_group','Opposite independent signal does not replace old group'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','forged_account_policy_rejected','Forged account policy rejected'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentPendingTests','second_pending_group_does_not_cancel_first','Second pending group does not cancel first'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentPendingTests','two_filled_groups_reconcile_without_replacing','Two filled groups reconcile without replacing'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','explicit_hedge_retains_parent_and_persists_lineage','Explicit hedge retains parent and persists lineage'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','addon_uses_complete_new_contract_and_existing_size','Addon uses complete new contract and existing size'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','marker_alone_never_opens','Marker alone never opens'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','missing_parent_never_falls_back','Missing parent never falls back'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','wrong_direction_does_not_become_independent','Wrong direction does not become independent'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','reply_to_hedge_closes_hedge_only','Reply to hedge closes hedge only'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','historical_marker_cannot_enable_hedge','Historical marker cannot enable hedge'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','restart_does_not_repeat_child','Restart does not repeat child'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','two_possible_parents_require_reply','Two possible parents require reply'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','child_cannot_create_recursive_addon','Child cannot create recursive addon'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','lost_child_ack_never_repeats_after_restart','Lost child ack never repeats after restart'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','marker_before_restart_does_not_become_fresh','Marker before restart does not become fresh'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','second_child_for_same_parent_is_blocked_without_halt','Second child for same parent is blocked without halt'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','prepare_does_not_change_original_state','Prepare does not change original state'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','adoption_preserves_originals_and_selects_settled_generation','Adoption preserves originals and selects settled generation'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','wrong_digest_cannot_change_policy','Wrong digest cannot change policy'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','repeat_adoption_does_not_overwrite_generation','Repeat adoption does not overwrite generation'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','crash_before_policy_publishing_leaves_old_runtime_selected','Crash before policy publishing leaves old runtime selected'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','open_account_cannot_adopt','Open account cannot adopt'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','policy_change_requires_new_review','Policy change requires new review'))
+CASES.append(case('test_p2_linked_entries','LinkedTests','overlapping_full_lifecycle_restart_and_slot_reuse','Overlapping parent and hedge lifecycle, restart, duplicate and slot reuse'))
+CASES.append(case('test_p2_workflow_activation','ActivationTests','failed_acceptance_cannot_publish_policy','Failed or stale acceptance prevents policy publication','GUARD'))
 
 def summarize(rows):
     expected={c['test'] for c in CASES}
