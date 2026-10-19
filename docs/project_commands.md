@@ -1,5 +1,28 @@
 # Project command reference
 
+## October 19 follow-up: corrected-entry tests and replay
+
+No .env/install changes. Select venv\Scripts\python.exe in VS Code.
+Already run (the final26 tests also passed in the343-test affected aggregate):
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_corrected_entries.py"
+.\venv\Scripts\python.exe -m trading_app.services.p2_workflow_replay --input data/p2/reports/week_messages_20261012_16.json --expectations data/p2/reports/week_workflow_expectations_20261018.json
+```
+
+Expected26 tests OK; replay780 posts,128 reviewed passes,0 failures,1 historical
+review-only correction,0 orders. Repeating is optional; these do not connect brokers.
+Optional report/saved status (not trading):
+
+```powershell
+Start-Process ".\data\p2\reports\workflow_replay\index.html"
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run status
+```
+
+Start/stop/complete shutdown/recovery: [p2_demo_operator_guide.md](p2_demo_operator_guide.md).
+No execution/recovery command run here; the saved broker fault remains unreconciled.
+Details and failure meanings: [p2_corrected_entries_20261019.md](p2_corrected_entries_20261019.md).
+
 ## October 19: conditional-exit offline verification (already run)
 
 Select venv\Scripts\python.exe in VS Code. At the repository root:

@@ -1,5 +1,22 @@
 # Project file map
 
+## October 19 follow-up: corrected entry integration
+
+- `src/trading_app/p2/demo/corrected_entries.py`: derive/prepare validate exact
+  correction sources; verify_saved checks durable provenance; restore_idea rebuilds
+  causal runtime references, including skipped ideas, without inventing ownership.
+- `p2/demo/controller.py::execute_entry`: common ordinary/corrected execution path;
+  `persist_ready` routes corrections and records their journal outcomes.
+- `p2/demo/engine.py::execute`: persists correction lineage before native send.
+- `p2/demo/workflow_execution.py::context` and `workflow_binding.py::capture`:
+  reconstruct corrected ideas and verify source lineage before owned binding.
+- `p2/signals/workflow.py::entry_mode`: shared bounded hedge-context rule; derived
+  ideas invalidated on correction revision/removal.
+- `services/p2_workflow_replay.py::render`: runtime support vs historical review note.
+- `tests/test_p2_corrected_entries.py`:26 new fake-native sequence/fault tests.
+- `docs/p2_corrected_entries_20261019.md`: outcome,343-test pass,weekly replay,
+  commands, failure meanings, limits and phase/subphase status.
+
 ## October 19 P2 file/function additions
 
 - `src/trading_app/p2/demo/exit_conditions.py`: bounds/check_quote validate exact

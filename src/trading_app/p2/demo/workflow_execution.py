@@ -29,6 +29,8 @@ def context(controller,row):
     result=None
     for at,_,__,e in sorted(entries,key=lambda x:x[:3]):
         r=w.apply(e,at)
+        from trading_app.p2.demo.corrected_entries import restore_idea
+        restore_idea(controller,w,r)
         if e==event:result=r
     if result is None:raise ValueError('P2_WORKFLOW_CONTEXT_UNAVAILABLE')
     return w,result

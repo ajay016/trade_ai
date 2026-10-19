@@ -1,5 +1,29 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 19 follow-up: corrected entry and ownership implemented
+
+Phase2.3a-d: a uniquely replied SL correction to a rejected geometry signal can
+now use the ordinary entry path, preserving original signal identity, publication
+AND receipt deadlines. Both sources must be fresh unedited NEW receipts in the
+same healthy session; rehearsal/outage/halt/backfill originals cannot be revived.
+The engine persists both source revisions/contract digest before sending. Later
+management links to the original/correction; duplicates never create another pair.
+A newer skipped corrected idea cannot redirect its close onto an older owned trade.
+The previous correction-review-only limitation now applies to OFFLINE historical
+replay, not this guarded runtime path. No new timeout/tolerance/risk setting.
+
+ACTUALLY RUN:343 affected fake-broker tests passed in53.508s, including26 new tests;
+saved780-message week replay:128/128 reviewed checks,0 failures,1 historical
+correction proposal,0 orders. No MT5/Telegram connection, controller start/stop,
+halt clearing, risk/approval/.env changes, ML fits or P1 changes. Current account
+exposure not queried; saved partial-fill/missing-stop discrepancy remains unreconciled.
+No new trading outcome/profitability conclusion. Dynamic operational acceptance pending.
+
+NEXT Phase2.3c-f: resolve conditional-exit lifetime/entry-relative tolerance semantics
+and full-sequence execution acceptance; reconcile broker fault separately before
+restart. All files/functions, tests, commands and full phase/subphase status:
+[p2_corrected_entries_20261019.md](p2_corrected_entries_20261019.md).
+
 ## October 19 P2 update: exact-range exits and correction proposals
 
 Phase 2.3a-d continues; this is not a new research phase. Explicit numeric close

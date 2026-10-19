@@ -50,7 +50,10 @@ def render(report):
 <title>P2 contextual workflow replay</title><style>body{font:16px system-ui;margin:28px;color:#19344d}table{border-collapse:collapse;width:100%}td,th{padding:10px;border-bottom:1px solid #ccc;vertical-align:top;text-align:left}pre{white-space:pre-wrap;max-width:850px}h1{color:#176178}</style>
 <h1>Contextual instruction replay — no orders</h1><p>Historical source-time reconstruction, NOT original live-receipt replay.
 Edits fetched later may hide prior wording. Channel idea links are NOT broker position links.
-All execution eligibility is false. Basket members require fresh owned-position evidence.</p><pre>'''+e(json.dumps(report['summary'],indent=2))+
+All execution eligibility is false. Basket members require fresh owned-position evidence.</p>
+<p>Runtime correction support: an exact-reply SL fix can now pass through ordinary demo entry checks
+when both sources are fresh in the current session. Original signal age, identity and risk limits remain.
+The historical correction proposals below stay review-only; this report sends no orders.</p><pre>'''+e(json.dumps(report['summary'],indent=2))+
         '</pre><h2>Reviewed expectations</h2><p>Known-case checks, not unseen-language accuracy. Unlabelled rows are not passes.</p><table><tr><th>Message</th><th>Passed</th><th>Mismatch</th></tr>'+checks+
         '</table><h2>Every message and decision</h2><table><tr><th>Source / time (UTC)</th><th>Interpretation</th><th>Operations, references and unresolved reasons</th></tr>'+table+'</table>')
 

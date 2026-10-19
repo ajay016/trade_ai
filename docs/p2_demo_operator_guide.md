@@ -1,5 +1,20 @@
 # P2 demo trading — start, status, shutdown and restart
 
+## October 19 follow-up: corrected entries, no trading/recovery performed
+
+Exact-reply SL fixes to rejected signals now use normal demo entry gates when BOTH
+posts are fresh unedited NEW receipts in the same healthy execution session.
+Original publication/receipt deadlines and signal identity are retained. The
+previous notices' correction-review-only restriction applies to historical replay;
+runtime entry integration is implemented and fake-tested. Duplicate corrections
+do not reopen trades; subsequent management retains the original trade reference.
+This does not enable arbitrary corrections, hedges or overlapping entries.
+
+No controller start/stop, broker connection, risk/approval change or halt reset was
+performed. The saved partial-fill/missing-stop discrepancy remains unreconciled;
+follow recovery instructions before eventual restart. Commands below unchanged.
+Details: [p2_corrected_entries_20261019.md](p2_corrected_entries_20261019.md).
+
 ## October 19 code update: grammar3, no restart performed
 
 This notice supersedes the October18 range-exit limitation below. Explicit numeric

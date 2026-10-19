@@ -141,6 +141,15 @@ def understand(event, provider):
     return Intent('INTERPRETED' if ops else 'ANNOTATION',tuple(ops),evidence=evidence)
 
 
+def entry_mode(events, at):
+    """Use the same bounded hedge context for original and corrected contracts."""
+    recent=[x for x in events if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=300]
+    hedge=next((x for x in reversed(recent) if any(o['action']=='HEDGE' or
+                o.get('condition')=='HEDGE_MISSING_COMPLETE_CONTRACT' for o in x['intent']['operations'])),None)
+    prior_entries=[x for x in recent if hedge and x['context_at']>=hedge['context_at'] and x['intent']['status']=='ENTRY']
+    return 'HEDGE_CANDIDATE' if hedge and not prior_entries else 'INDEPENDENT_IDEA'
+
+
 class WorkflowLedger:
     """Durable, replayable channel ideas, NEVER broker positions or fill evidence."""
     def __init__(self, provider, chat_id, state=None):
@@ -172,6 +181,8 @@ class WorkflowLedger:
             if result['resolution']=='REVISION_REVIEW_REQUIRED':
                 previous['invalidated']=True
                 if key in s['ideas']:s['ideas'][key]['invalidated']=True
+                for idea in s['ideas'].values():
+                    if idea.get('correction_message_id')==event.message_id:idea['invalidated']=True
                 for old in s['events']:
                     proposal=old.get('correction_proposal')
                     if proposal and (old['message_id']==event.message_id or proposal['source_key'].endswith(':'+key)):
@@ -204,6 +215,9 @@ class WorkflowLedger:
                 if old['message_id']==event.message_id:
                     old['intent']=asdict(Intent('REMOVED',reason='SOURCE_REMOVED'));old['links']=[]
             s['ideas'].pop(key,None)
+            for idea_key in list(s['ideas']):
+                if s['ideas'][idea_key].get('correction_message_id')==event.message_id:
+                    s['ideas'].pop(idea_key)
             s['rejected_contracts'].pop(key,None)
             # Derived proposals contain fields from the removed contract too.
             for old in s['events']:
@@ -237,11 +251,7 @@ class WorkflowLedger:
             if op.action=='ENTRY':
                 parsed=parse_observation(event,self.provider,result['event_id'])
                 # Context marker is bounded and never fills missing order fields.
-                recent=[x for x in s['events'] if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=300]
-                hedge=next((x for x in reversed(recent) if any(o['action']=='HEDGE' or
-                            o.get('condition')=='HEDGE_MISSING_COMPLETE_CONTRACT' for o in x['intent']['operations'])),None)
-                prior_entries=[x for x in recent if hedge and x['context_at']>=hedge['context_at'] and x['intent']['status']=='ENTRY']
-                mode='HEDGE_CANDIDATE' if hedge and not prior_entries else 'INDEPENDENT_IDEA'
+                mode=entry_mode(s['events'],at)
                 s['ideas'][key]=dict(side=parsed.side,at=at.isoformat(),source_key=parsed.source_key,sl=parsed.stop_loss,
                                     entry_low=parsed.entry_low,entry_high=parsed.entry_high,
                                     targets=dict(parsed.targets),mode=mode,invalidated=False,broker_status='UNKNOWN')

@@ -343,6 +343,16 @@ class DemoController(ShadowRecorder):
             from trading_app.p2.signals.workflow import understand
             management=understand(observation_from_row(row),row['provider_id'])
             if management.status=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
+                try:
+                    from trading_app.p2.demo.corrected_entries import prepare
+                    corrected=prepare(self,row)
+                except ValueError as error:
+                    from trading_app.services.p2_demo_shadow import safe_code
+                    self.record_decision(row,safe_code(error),error=error)
+                    continue
+                if corrected is not None:
+                    self.execute_entry(row,corrected)
+                    continue
                 if not any(o.action in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD','CORRECTION','CONTINUE_CLOSE') for o in management.operations):
                     self.record_decision(row,'MANAGEMENT_CONTEXT_ONLY')
                     continue
@@ -389,8 +399,14 @@ class DemoController(ShadowRecorder):
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
                 self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL', parse_reason=parsed['reason'])
                 continue
-            self.evaluated += 1
-            try:
+            self.execute_entry(row)
+            if self.engine.read()['halted']:break
+
+    def execute_entry(self, row, corrected=None):
+        """Both ordinary and corrected entries share every execution gate/sender."""
+        self.evaluated += 1
+        try:
+            if corrected is None:
                 if getattr(self.broker,'management_enabled',False):
                     from trading_app.p2.demo.workflow_execution import context
                     _,entry_context=context(self,row)
@@ -400,23 +416,22 @@ class DemoController(ShadowRecorder):
                     raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
                 if conflicting_revision(self.journal, row):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
-                self.guard()
-                self.reconcile()
-                self.arm()
-                result = self.engine.execute(self.journal.rows[row['revision']], self.broker, self.settings.digest)
-                self.execution_reasons[result['state']] += 1
-                self.record_decision(row, result['state'])
-            except Exception as error:
-                from trading_app.services.p2_demo_shadow import safe_code
-                self.execution_reasons[safe_code(error)] += 1
-                self.record_decision(row, safe_code(error), error=error)
-                if self.engine.read()['halted']:
-                    self.fail(error)
-                    break
-                elif isinstance(error, AccountInfoUnavailable):
-                    self.pause_broker(error)
-            finally:
-                self.broker.permit = None
+            self.guard()
+            self.reconcile()
+            self.arm()
+            result = self.engine.execute(corrected or self.journal.rows[row['revision']], self.broker, self.settings.digest)
+            self.execution_reasons[result['state']] += 1
+            self.record_decision(row, ('CORRECTED_ENTRY_' if corrected else '') + result['state'])
+        except Exception as error:
+            from trading_app.services.p2_demo_shadow import safe_code
+            self.execution_reasons[safe_code(error)] += 1
+            self.record_decision(row, safe_code(error), error=error)
+            if self.engine.read()['halted']:
+                self.fail(error)
+            elif isinstance(error, AccountInfoUnavailable):
+                self.pause_broker(error)
+        finally:
+            self.broker.permit = None
 
     def arm(self):
         deadline=self.clock()+timedelta(seconds=30)

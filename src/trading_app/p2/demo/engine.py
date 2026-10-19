@@ -241,6 +241,9 @@ class Engine:
                 signal['pending_expires_at']=requests[0]['expires_at']
             state['account_key']=snapshot['account_key']
             record={'state':'PREPARED','legs':[]}
+            if row.get('entry_correction'):
+                # Persist the exact two-source lineage before any external send.
+                record['entry_correction']=row['entry_correction']
             state['signals'][key]=record
             if key in state.get('replacements',{}):
                 state['replacements'][key]['state']='ENTRY_ATTEMPTED'

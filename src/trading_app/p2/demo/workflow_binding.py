@@ -52,7 +52,11 @@ def capture(controller, workflow):
             if not idea or idea.get('invalidated') or idea['source_key']!=original['key']:
                 raise ValueError('P2_BINDING_SOURCE_CHANGED')
             from trading_app.p2.demo.coordinator import conflicting_revision
-            if conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
+            if record.get('entry_correction'):
+                from trading_app.p2.demo.corrected_entries import verify_saved
+                corrected=verify_saved(controller,record)
+                if corrected['key']!=original['key']:raise ValueError('P2_BINDING_SOURCE_CHANGED')
+            elif conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
             item=dict(idea_id=str(obs['message_id']),client_key=client,allocation=request['allocation'],
                       side=request['side'],symbol=request['symbol'],state='UNRESOLVED',
                       request_digest=fingerprint(request))
