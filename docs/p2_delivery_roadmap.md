@@ -1,5 +1,22 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 19, 17:55 Dhaka: actual recovery inspection PASSED
+
+After the owner opened MT5, the bounded read-only check passed outside the sandbox
+(the sandboxed attempt timed out). Broker snapshot: balance/equity USD438.55,
+0 positions, 0 pending orders, 20 tracked attempts. Four historical partial pairs
+were retired ONLY in temporary copies. Original journals unchanged, saved halt
+still present, zero orders. `recovery-status` and the saved JSON were inspected;
+no scratch directories remained. This is timestamped evidence, not live monitoring.
+
+Phase 2.1–2.2 broker inspection is complete; production resume/start and observed
+operational acceptance remain. Next, after explicit restart authorization: fresh
+`p2_demo_run resume`, then a separate run only after recovery passes. No risk,
+size, approval or .env changes. Earlier notes saying MT5 was unavailable describe
+initial state, superseded by this check. Details/commands/phases:
+[p2_recovery_inspection_20261019.md](p2_recovery_inspection_20261019.md).
+
+
 ## October 19: non-mutating recovery inspection implemented
 
 Phase 2.1–2.2 now includes `p2_demo_account recovery-check` / `recovery-status`.

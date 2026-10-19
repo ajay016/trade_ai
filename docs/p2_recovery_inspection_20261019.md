@@ -43,8 +43,17 @@ The command does not flatten, modify stops, cancel pending orders or repair fill
 - Ran saved `p2_demo_run status`. It reports a FAILED/HALTED snapshot timestamped
   **October 16**, not current account evidence. Its old balance/position counts
   must not be treated as current.
-- No terminal64 process was visible. Asked the owner to open the approved Exness
-  demo terminal. **Actual recovery-check against MT5 has not been run.**
+- Initially no terminal64 process was visible. After the owner opened MT5, the
+  sandboxed check timed out; the bounded retry outside the sandbox succeeded.
+- **Actual broker inspection PASSED at 2026-10-19 11:55:56 UTC / 17:55:56 Dhaka**:
+  balance/equity USD438.55, zero open positions, zero pending orders, 20 tracked
+  attempts. Four historical partial pairs were retired only in the disposable
+  copies (`recovered_partial_pairs=4`), not in the original ledgers. Original
+  source bytes unchanged, halt still present, zero orders. The tracked realized
+  net field is cumulative scoped accounting, not today's profit or total account
+  performance. Current exposure is now known for this timestamp only.
+- Ran `recovery-status` and inspected the saved JSON result; no recovery scratch
+  directories remained. No actual resume, halt clearing or controller start.
 - 79 affected regression tests passed in 11.272 seconds: recovery inspection,
   continuous control, native broker, group reservations, broker recovery and
   account reporting. The Windows sandbox run stalled and was interrupted; the
@@ -52,7 +61,7 @@ The command does not flatten, modify stops, cancel pending orders or repair fill
 - After adding the timeout-cleanup regression, the full new inspection suite
   passed **12 tests in 2.861 seconds**. It overlaps the 79-test run; do not sum them.
 - CLI `--help` exposes both new commands. No whole-repository test pass, real
-  broker recovery or new trade outcome is claimed. The previous 46-case workflow
+  production-state recovery or new trade outcome is claimed. The previous 46-case workflow
   acceptance run was not rerun; it is historical evidence for that source version.
 
 ## Commands
@@ -67,11 +76,11 @@ commented Exness example blocks remain unchanged.
 # ALREADY RUN: optional repeat, fake brokers only (12 tests).
 python -m unittest discover -s tests -p "test_p2_recovery_inspection.py"
 
-# NOT YET RUN: open MT5 on the approved Exness demo; keep controller stopped.
+# ALREADY RUN: optional refresh with MT5 on the approved demo and controller stopped.
 # Inspect current broker evidence without clearing the saved halt.
 python -m trading_app.services.p2_demo_account recovery-check --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 
-# Display that saved inspection; does not connect MT5 or start trading.
+# ALREADY RUN: display saved inspection; no MT5 connection or trading start.
 python -m trading_app.services.p2_demo_account recovery-status
 
 # ALREADY RUN: saved controller status (its timestamp matters).
@@ -105,7 +114,7 @@ Its local log is `data/p2/recovery_inspection_tests_20261019.log`.
 | 2.3c–d | Supported management/runner actions implemented and fake-tested. |
 | 2.3e | Group safeguards implemented; concurrent hedges/add-ons disabled. |
 | 2.3f | Supported-scope offline sequence checkpoint completed previously. |
-| **2.1–2.2** | **This turn: non-mutating recovery inspection implemented/tested. Actual broker check and observed operational acceptance remain pending.** |
+| **2.1–2.2** | **Non-mutating recovery inspection implemented/tested and actual broker inspection PASSED. Production resume/start and observed operational acceptance remain pending.** |
 | 3.1–3.2 | Prior causal-data assembly implemented; no new acquisition here. |
 | 4.1–4.2 | Prior bounded ML experiment completed without a deployable edge. |
 | 5.1–5.2; 6.1–6.2 | ML shadow/recommendation activation and ML demo await evidence/approval. |
@@ -113,10 +122,11 @@ Its local log is `data/p2/recovery_inspection_tests_20261019.log`.
 | 8.1–8.3 | Multi-user isolation/accounting acceptance pending. |
 | 9.1–9.2 | Live release not approved or started. |
 
-Next is still within 2.1–2.2: run the new check when MT5 is available, address the
-actual returned blocker, then perform observed supported-workflow acceptance
-following explicit authorization to restart. Do not infer that the saved
-partial-fill/missing-stop discrepancy is fixed merely because offline tests pass.
+Next is still within 2.1–2.2: following explicit authorization to restart, run
+`p2_demo_run resume` for fresh production reconciliation, then start separately
+only if that passes and perform observed supported-workflow acceptance. Current
+flatness and recoverability were verified; the historical execution defect is
+not retroactively repaired, and no original journal or saved halt was modified.
 No ML, hedge/tolerance policy or new risk setting was introduced here; P1 preserved.
 
 All start/status/stop/recovery instructions remain in
