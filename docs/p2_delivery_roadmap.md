@@ -1,5 +1,54 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 19 correction: intended channel workflow is NOT complete
+
+**NOT READY FOR THE OWNER'S INTENDED DEMO WORKFLOW. Keep the controller stopped.**
+This supersedes the earlier next-step instruction to resume/start for operational
+acceptance. The previous 46-case pass covers supported single-pair behavior only;
+it does not complete the requested overlapping-signal workflow.
+
+### Next implementation: Phase 2.3e, with 2.3b–d integration
+
+1. Maintain independent durable trade groups for overlapping initial signals,
+   with provider/source identity, original and correction references, allocation
+   ownership, broker tickets, pending/fill/close state and lineage for add-ons/hedges.
+2. Route close/hold/SL/TP instructions to the correct group and allocation. Prefer
+   exact replies and explicit references; do not blindly target the newest trade.
+   Ambiguous references must remain visible and blocked rather than guessing.
+3. Support reviewed explicit hedge/add-on instructions through normal entry and
+   reservation checks. An opposite hedge must not accidentally close/replace the
+   original group. Do not infer an entry from commentary or incomplete instructions.
+4. Enforce account-wide exposure, margin and reserved risk across all groups before
+   each send. Identify every current single-pair blocker. Do not silently raise
+   risk, lot or exposure settings, or credit a hedge as eliminating gross risk.
+   If a saved one-group cap prevents concurrency, document the exact constraint
+   and prepare a concrete reviewed policy change before requesting approval.
+   Code support alone cannot be called ready while approved settings block it.
+
+### Phase 2.3f: intended-workflow acceptance (still outstanding)
+
+Test the full saved October12–16 message sequences, not just isolated phrases,
+covering overlapping groups, hedge/add-on lineage, linked management, pending-fill
+races, partial fills, duplicate/revised messages, disconnects and restart. Include
+fake-broker execution assertions and per-message reasons for actions/rejections.
+Report supported versus blocked messages separately; unlabelled messages are not
+accuracy evidence. Passing old tests is regression evidence, not completion.
+
+**Say READY FOR YOUR INTENDED DEMO WORKFLOW only after these behaviors pass and
+approved settings permit the intended supported concurrency.** List remaining
+language/policy limits clearly; this is not a promise to act on every message.
+Then seek explicit restart instruction, reconcile against current MT5 state, and
+start the Phase2.1–2.2 observed operational acceptance. Actual broker verification
+remains separate from offline readiness. No trading starts from a plan update.
+
+Phases3–6 (causal data, bounded ML, recommendation/shadow and ML demo),7 hosting,
+8 multi-user and9 live release retain their gates. ML does not replace explicit
+management routing or deterministic execution/risk controls. P1 is unchanged.
+
+This update changes documentation only: no runtime implementation, tests, orders,
+halt clearing, risk/approval changes or .env edits were performed for this correction.
+
+
 ## October 19, 17:55 Dhaka: actual recovery inspection PASSED
 
 After the owner opened MT5, the bounded read-only check passed outside the sandbox

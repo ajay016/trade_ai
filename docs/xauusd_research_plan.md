@@ -1,5 +1,20 @@
 # XAUUSD research plan
 
+## October 19 plan correction: overlapping workflow comes before restart
+
+**NOT READY FOR THE OWNER'S INTENDED DEMO WORKFLOW. Keep the controller stopped.**
+Next is Phase2.3e concurrent trade groups/hedge-add-on support with2.3b–d targeted
+management integration, followed by2.3f full overlapping-sequence acceptance.
+The prior46-case checkpoint covered supported single-pair behavior only. It does
+not justify moving directly to operational acceptance of the intended workflow.
+Existing risk/size/approval settings remain unchanged; identify and explicitly
+resolve any single-group configuration blocker before claiming concurrency ready.
+After readiness and explicit start authorization: current broker reconciliation,
+then Phase2.1–2.2 observed operation. Full ordered scope and completion criteria:
+[p2_delivery_roadmap.md](p2_delivery_roadmap.md). Documentation-only correction;
+no runtime changes, tests, orders, halt clearing or P1 work.
+
+
 ## October 19, 17:55 Dhaka: actual recovery inspection PASSED
 
 After the owner opened MT5, the bounded read-only check passed outside the sandbox
