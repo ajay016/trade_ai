@@ -47,10 +47,16 @@ def worker(root, output):
     rows=[]
     for spec in CASES:
         suite=unittest.defaultTestLoader.loadTestsFromName(spec['test'])
+        def instances(tests):
+            for test in tests:
+                if isinstance(test,unittest.TestSuite):yield from instances(test)
+                else:yield test
+        tests=list(instances(suite))  # Keep references after unittest clears the suite.
         result=unittest.TestResult();suite.run(result)
         passed=(result.testsRun==1 and result.wasSuccessful() and not result.skipped
                 and not result.expectedFailures and not result.unexpectedSuccesses)
         rows.append(dict(spec,outcome='PASS' if passed else 'FAIL',
+                         steps=[step for test in tests for step in getattr(test,'sequence_steps',[])],
                          details=[str(v) for v in result.failures+result.errors+result.skipped+result.expectedFailures+result.unexpectedSuccesses]))
     atomic_json(output,dict(cases=rows))
 

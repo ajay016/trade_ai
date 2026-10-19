@@ -1,5 +1,30 @@
 # Project file map
 
+## October 19: supported workflow acceptance checkpoint complete
+
+Phase 2.3f now has a repeatable 46-case offline acceptance matrix: 46 passed.
+Three new combined sequences expose 17 expected/actual steps across correction,
+SL/TP amendment, early close, waiting, restart and duplicate handling. Three
+unsupported-instruction guard cases are explicitly distinguished from implemented
+features. The focused acceptance/report suite also passed 15 tests (four new);
+these overlap the matrix and are not 61 distinct tests.
+
+No trading behavior, risk, size, approval or .env changes; no MT5/Telegram access,
+orders, start/stop, halt reset, ML fit or P1 changes. Saved broker discrepancy is
+still unreconciled; current exposure unknown. Weekly replay was not rerun.
+NEXT: read-only broker reconciliation, then observed 2.1–2.2 operational acceptance
+following an explicit start instruction. Offline completion is not broker acceptance.
+Commands, changed functions, limits and full phase/subphase status:
+[p2_sequence_acceptance_20261019.md](p2_sequence_acceptance_20261019.md).
+
+Updated files: `p2/demo/acceptance_matrix.py` defines the fixed matrix, limits and
+HTML traces; `services/p2_workflow_acceptance.py` gathers worker step traces;
+`tests/test_p2_acceptance_sequences.py` covers three additional combined workflows;
+`tests/test_p2_acceptance_matrix.py` checks inventory/version/escaping. Paths for
+runtime modules are under `src/trading_app/`. The new implementation record above
+contains command evidence and phase completion boundaries.
+
+
 ## October 19: actual-entry exit files
 
 - `p2/signals/workflow_phrases.py::reviewed_clause`: distinguishes AT from AROUND;

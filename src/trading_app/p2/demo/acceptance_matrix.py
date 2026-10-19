@@ -1,5 +1,8 @@
 """Finite offline acceptance contract. Test success never enables execution."""
 from html import escape
+import json
+
+VERSION='workflow-acceptance-2'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -7,9 +10,38 @@ def case(module, cls, method, label, kind='WORKFLOW'):
 
 
 CASES = [
+    case('test_p2_acceptance_sequences','AcceptanceSequences','entry_sl_tp_amend_early_close_restart_and_entry_exit','Entry, SL/TP amendments, early close, restart and entry exit'),
+    case('test_p2_acceptance_sequences','AcceptanceSequences','range_hold_entry_expiry_then_new_explicit_closes','Range wait, HOLD, entry-trigger expiry and fresh closes'),
+    case('test_p2_acceptance_sequences','AcceptanceSequences','corrected_entry_then_amend_restart_and_management','Corrected entry, target amendment, restart and linked closes'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','early_tp1_restart_tp2_and_duplicate_receipt','Early TP1 close, runner protection, restart, TP2 close and duplicate'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','wrong_reply_then_linked_close_and_numeric_runner_stop','Wrong reply, correct close, numeric SL amendment, TP2 close'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','conditional_context_does_not_replace_explicit_close','Conditional context followed by an explicit applicable close'),
+]
+for method,label,kind in [
+    ('early_close_then_runner_protection_and_tp2_close','Corrected entry retains TP1/TP2 ownership','WORKFLOW'),
+    ('newer_skipped_corrected_idea_does_not_close_older_pair','Skipped corrected idea cannot close older pair','GUARD'),
+    ('uncertain_first_send_persists_lineage_and_never_resends','Uncertain corrected entry keeps lineage and does not resend','GUARD'),
+    ('stale_original_receipt_is_not_reset_by_correction','Correction cannot refresh original receipt deadline','GUARD'),
+]: CASES.append(case('test_p2_corrected_entries','CorrectedEntryTests',method,label,kind))
+for method,label,kind in [
+    ('sell_waits_for_ask_not_bid','SELL entry exit uses actual fill and ask','WORKFLOW'),
+    ('each_allocation_uses_its_own_fill','Allocations use individual entry thresholds','WORKFLOW'),
+    ('price_falling_back_during_preflight_does_not_send','Price must qualify after native preflight','GUARD'),
+    ('restart_cancels_pending_entry_exit','Restart cancels an unsent trigger','GUARD'),
+    ('lost_close_reply_does_not_duplicate_or_continue_blindly','Uncertain close cannot blindly continue','GUARD'),
+    ('unknown_or_ambiguous_condition_never_becomes_market_close','Around-entry tolerance is not invented','UNSUPPORTED'),
+]: CASES.append(case('test_p2_entry_exits','EntryExitTests',method,label,kind))
+
+# This inventory is intentionally separate from passing checks. Unsupported
+# functionality must not disappear behind a green rejection-test result.
+LIMITS=[
+    ('AROUND_ENTRY','Around-entry adverse tolerance is undefined; no close is guessed.'),
+    ('EXTENDED_WAIT','No wait beyond the original message/receipt deadline; restart cancels unsent triggers.'),
+    ('HEDGE_ADD_ON','Concurrent hedge/add-on entries are not enabled.'),
+    ('INCOMPLETE_REFERENCE','Ambiguous trade/allocation references and conditional continuations can remain blocked.'),
+    ('CORRECTION_SCOPE','Corrections require exact replies, valid complete contracts and both sources fresh in the same healthy session.'),
+    ('REAL_BROKER','Actual broker reconciliation and observed operational acceptance remain pending.'),
+    ('ML_HOSTING_LIVE','No ML, multi-user, hosting or real-money approval is established by this matrix.'),
 ]
 for method,label,kind in [
     ('directional_basket_close_targets_both_owned_legs','Side-specific close selects owned allocations','WORKFLOW'),
@@ -62,9 +94,10 @@ def summarize(rows):
     contracts={c['test']:(c['label'],c['kind']) for c in CASES}
     complete=(len(rows)==len(CASES) and {r['test'] for r in rows}==expected
               and all(r['outcome']=='PASS' and (r['label'],r['kind'])==contracts[r['test']] for r in rows))
-    return dict(status='OFFLINE_ACCEPTANCE_PASSED' if complete else 'OFFLINE_ACCEPTANCE_FAILED',
+    return dict(version=VERSION,status='OFFLINE_ACCEPTANCE_PASSED' if complete else 'OFFLINE_ACCEPTANCE_FAILED',
         checked=len(rows),passed=sum(r['outcome']=='PASS' for r in rows),
         unsupported_cases=sum(c['kind']=='UNSUPPORTED' for c in CASES),
+        limitations=[dict(code=k,description=v) for k,v in LIMITS],
         operational_acceptance='PENDING',execution_eligible=False,actual_orders_sent=0)
 
 
@@ -73,7 +106,8 @@ def render(report):
     rows=[]
     for r in report.get('cases',[]):
         disposition=('UNSUPPORTED — guard verified' if r['kind']=='UNSUPPORTED' and r['outcome']=='PASS' else r['outcome'])
-        rows.append('<tr><td>'+e(r['label'])+'</td><td>'+e(r['kind'])+'</td><td>'+e(disposition)+'</td><td><code>'+e(r['test'])+'</code></td></tr>')
+        trace=('<details><summary>Sequence steps</summary><pre>'+e(json.dumps(r['steps'],indent=2))+'</pre></details>') if r.get('steps') else ''
+        rows.append('<tr><td>'+e(r['label'])+trace+'</td><td>'+e(r['kind'])+'</td><td>'+e(disposition)+'</td><td><code>'+e(r['test'])+'</code></td></tr>')
     return '''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>P2 workflow acceptance matrix</title><style>body{font:16px system-ui;margin:28px;background:#f5f7fa;color:#17364e}td,th{padding:12px;border-bottom:1px solid #ccc;text-align:left}table{border-collapse:collapse;background:white}code{overflow-wrap:anywhere}.note{padding:16px;background:#fff0ca}</style>
@@ -82,5 +116,6 @@ def render(report):
         '<p>Source fingerprint: <code>'+e(report.get('source_digest','unavailable'))+'</code></p>'
         '<p>This is a saved run, not a live status page. Rerun the command after code changes. No configuration or approval is changed by this report.</p>'
         '<table><tr><th>Sequence / requirement</th><th>Type</th><th>Result</th><th>Executable test</th></tr>'+''.join(rows)+'</table>'
-        '<h2>Remaining limits</h2><ul><li>Explicit hedges/add-ons and future-price conditional continuations are not enabled. A passing rejection test does not implement them.</li><li>Language examples are finite; unseen wording and broker behavior remain unproven.</li><li>Models, real-money execution, multi-user operation and hosting are not accepted by this matrix.</li><li>Next: observed dynamic-demo reconciliation and reporting under phases 2.1–2.2.</li></ul>'
+        '<h2>Remaining limits</h2><ul>'+''.join('<li><strong>'+e(k)+'</strong>: '+e(v)+'</li>' for k,v in LIMITS)+'</ul>'
+        '<p>A passing rejection test does not implement the rejected behavior. Next: read-only broker reconciliation, then observed dynamic-demo acceptance under phases 2.1–2.2 after explicit start instruction.</p>'
         '<p>Failure code: '+e(report.get('failure_code','none'))+'. Skipped, missing, failed and unexpected-success tests cannot produce a passing report.</p>')

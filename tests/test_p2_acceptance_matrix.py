@@ -32,8 +32,15 @@ class MatrixTests(TestCase):
     def test_unsupported_guard_is_not_displayed_as_implemented(self):
         r=summarize(self.rows())|dict(cases=self.rows())
         html=render(r)
-        self.assertEqual(html.count('UNSUPPORTED — guard verified'),2)
+        self.assertEqual(html.count('UNSUPPORTED — guard verified'),sum(c['kind']=='UNSUPPORTED' for c in CASES))
         self.assertIn('Operational acceptance: PENDING',html)
+
+    def test_limits_and_sequence_trace_are_explicit_and_escaped(self):
+        rows=self.rows();rows[0]['steps']=[dict(step='<script>step</script>',passed=True)]
+        r=summarize(rows)|dict(cases=rows)
+        self.assertIn('AROUND_ENTRY',{x['code'] for x in r['limitations']})
+        self.assertIn('Sequence steps',render(r));self.assertNotIn('<script>',render(r))
+        self.assertEqual(r['version'],'workflow-acceptance-2')
 
     def test_report_escapes_text(self):
         r=summarize(self.rows())|dict(cases=self.rows(),failure_code='<script>bad</script>')

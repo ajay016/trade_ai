@@ -1,5 +1,32 @@
 # Project command reference
 
+## October 19: supported workflow acceptance checkpoint complete
+
+Phase 2.3f now has a repeatable 46-case offline acceptance matrix: 46 passed.
+Three new combined sequences expose 17 expected/actual steps across correction,
+SL/TP amendment, early close, waiting, restart and duplicate handling. Three
+unsupported-instruction guard cases are explicitly distinguished from implemented
+features. The focused acceptance/report suite also passed 15 tests (four new);
+these overlap the matrix and are not 61 distinct tests.
+
+No trading behavior, risk, size, approval or .env changes; no MT5/Telegram access,
+orders, start/stop, halt reset, ML fit or P1 changes. Saved broker discrepancy is
+still unreconciled; current exposure unknown. Weekly replay was not rerun.
+NEXT: read-only broker reconciliation, then observed 2.1–2.2 operational acceptance
+following an explicit start instruction. Offline completion is not broker acceptance.
+Commands, changed functions, limits and full phase/subphase status:
+[p2_sequence_acceptance_20261019.md](p2_sequence_acceptance_20261019.md).
+
+Offline command (already run; optional repeat):
+```powershell
+python -m trading_app.services.p2_workflow_acceptance
+python -m unittest discover -s tests -p "test_p2_acceptance*.py"
+Start-Process ".\data\p2\reports\workflow_acceptance\index.html"
+```
+Expected: 46/46 matrix PASS and 15 acceptance/report tests OK. No native connection.
+The operator guide retains complete start/status/stop/recovery commands.
+
+
 ## October 19: actual-entry exits — latest replay expectations
 
 Select venv\Scripts\python.exe in VS Code. No .env/install changes.
