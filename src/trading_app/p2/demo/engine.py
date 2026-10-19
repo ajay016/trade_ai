@@ -204,10 +204,19 @@ class Engine:
             if key in state.get('replacements',{}):
                 raise ValueError('P2_DEMO_REPLACEMENT_ALREADY_ATTEMPTED')
             active = [r for r in state['signals'].values() if r['state']!='SETTLED']
-            if (self.replacement_enabled or self.replacement_shadow) and len(active)==1 and active[0]['state']=='OPEN_PAIR':
+            concurrent=getattr(broker,'max_active_groups',1)>1
+            if concurrent:
+                if not hasattr(broker,'concurrency_guard'):
+                    raise ValueError('P2_GROUP_CONCURRENCY_NOT_APPROVED')
+                broker.concurrency_guard()
+                # An unresolved submission is not another available group slot.
+                # Concurrent independent ideas never trigger opposite replacement.
+                if any(r['state'] not in ('OPEN_PAIR','PENDING_PAIR') for r in active):
+                    raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+            if not concurrent and (self.replacement_enabled or self.replacement_shadow) and len(active)==1 and active[0]['state']=='OPEN_PAIR':
                 self._replace_record(state,active[0],signal,row,broker)
                 active=[]
-            if active:
+            if active and not concurrent:
                 if not self.pending_enabled or len(active)!=1 or active[0]['state']!='PENDING_PAIR':
                     raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
                 # Validate the incoming instruction BEFORE retiring a valid old pair.
@@ -226,7 +235,10 @@ class Engine:
             snapshot=broker.snapshot()
             if state['account_key'] and snapshot['account_key']!=state['account_key']:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
+            from trading_app.p2.demo.native_groups import NativeGroups
+            if concurrent:snapshot=NativeGroups(broker).project(snapshot,key)
             requests=plans(signal,snapshot,self.settings,self.clock())
+            if concurrent:NativeGroups(broker).preview(requests)
             if self.stop_cap_enabled:
                 # Freeze one SL for both allocations, even if equity/quotes move
                 # between sends. Rechecks may reject, never silently resize risk.
@@ -256,6 +268,7 @@ class Engine:
                     if fresh['account_key']!=state['account_key']:
                         raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
                     candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
+                    if concurrent:fresh=NativeGroups(broker).project(fresh,key)
                     current_requests=plans(signal,fresh,self.settings,self.clock())
                     request=current_requests[index]
                     if index and not accepted(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):

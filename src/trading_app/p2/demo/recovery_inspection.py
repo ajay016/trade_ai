@@ -58,6 +58,8 @@ def inspect_recovery(source, settings, root, scratch, clock=utcnow):
         source.module = ReadOnlyModule(original_module)
         broker = NativeBroker(source, settings, copied['ledger'], copied['engine'], secret,
                               clock=clock, pending_enabled=pending_approved(copied, settings, secret))
+        from trading_app.p2.demo.concurrency import configure
+        configure(broker,scratch/'concurrency_approval.json',secret)
         # Preserve current exposure counts even if a later evidence/protection
         # check blocks. None means unknown, never a flat account.
         positions, orders = source.module.positions_get(), source.module.orders_get()

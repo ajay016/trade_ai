@@ -214,6 +214,8 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         secret = p['key'].read_bytes()
         broker = NativeBroker(source, proposed, p['ledger'], p['engine'], secret,
                               pending_enabled=pending_approved(p,proposed,secret))
+        from trading_app.p2.demo.concurrency import configure
+        configure(broker,p['ledger'].with_name('concurrency_approval.json'),secret)
         broker.stop_cap_enabled=stop_cap_approved(p,proposed,secret)
         broker.management_enabled=management_approved(p,proposed,secret)
         def management_guard():

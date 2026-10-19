@@ -1,5 +1,32 @@
 # Project file map
 
+## October 19: independent concurrent groups implemented, NOT activated
+
+**NOT READY FOR THE FULL INTENDED DEMO WORKFLOW. Keep the controller stopped.**
+Phase2.3e now supports independent concurrent market and LIMIT groups through the
+real engine/native adapter, with account-wide reservations and existing risk cap.
+2.3b–d management is tested across groups: older/newer replies, SL/TP changes,
+runner protection and explicit baskets. Unknown/foreign exposure blocks entry.
+Capacity rejection does not halt existing management; duplicates/restart do not
+resend. Default remains one group; no owner settings/approvals/journals changed.
+
+ACTUALLY RUN:345 affected fake-broker tests passed; the final new concurrency suite
+passed18 tests (overlapping, not additive). No real broker/Telegram access, orders,
+resume/start/stop, halt clearing, .env changes, ML fits or P1 work this turn.
+NEXT2.3e: explicit hedge/add-on parent linkage/execution and safe signed-policy
+adoption/migration. Then2.3f full overlapping-week acceptance;2.1–2.2 actual
+operation only after readiness and explicit start authorization. No generic report
+or further ML experiment substitutes for those remaining execution requirements.
+Files/functions, exact commands, evidence and full subphase status:
+[p2_concurrent_groups_20261019.md](p2_concurrent_groups_20261019.md).
+
+New `p2/demo/concurrency.py` loads signed independent-group policies; engine,
+native broker/groups and reservations enforce concurrent admission. Controller
+status exposes effective group limit; session/recovery inspection load the policy.
+New `tests/test_p2_concurrent_groups.py` covers18 integration/fault scenarios.
+Module paths are under `src/trading_app/`; the record above maps each function.
+
+
 ## October 19, 17:55 Dhaka: actual recovery inspection PASSED
 
 After the owner opened MT5, the bounded read-only check passed outside the sandbox

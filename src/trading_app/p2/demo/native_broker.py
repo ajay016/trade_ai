@@ -52,6 +52,9 @@ class NativeBroker(NativeChecks):
         self.pairs = {}
         self.pending_enabled = pending_enabled
         self.replacement_enabled = False
+        # Activation requires separately validated account-bound policy; default
+        # remains single-group and does not change existing signed settings.
+        self.max_active_groups = 1
         account = source.check_identity()
         token = hmac.new(identity_secret, str([account.login, account.server]).encode(), hashlib.sha256).hexdigest()
         self.binding = token
@@ -77,6 +80,10 @@ class NativeBroker(NativeChecks):
         return fingerprint([state['binding'], state['epoch']])
 
     def authorized(self):
+        if self.max_active_groups>1:
+            if not hasattr(self,'concurrency_guard'):
+                raise ValueError('P2_GROUP_CONCURRENCY_NOT_APPROVED')
+            self.concurrency_guard()
         if hasattr(self, 'authorization_guard'):
             self.authorization_guard()
         if hasattr(self,'stop_cap_guard'):
@@ -152,6 +159,9 @@ class NativeBroker(NativeChecks):
     def check(self, request):
         """Recheck every native precondition; approval is enforced only at send."""
         snapshot = self.snapshot()
+        if self.max_active_groups>1:
+            from trading_app.p2.demo.native_groups import NativeGroups
+            snapshot=NativeGroups(self).project(snapshot,request['signal_key'])
         if request.get('entry_kind')=='LIMIT':
             if not self.pending_enabled or request.get('pending_policy')!=POLICY:
                 raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')

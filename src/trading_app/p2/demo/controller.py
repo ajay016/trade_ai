@@ -215,6 +215,9 @@ class DemoController(ShadowRecorder):
                 getattr(self,'group_reservations',{}).get('status')!='BLOCKED' and
                 state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
             'group_reservations': getattr(self,'group_reservations',{'status':'NOT_INITIALIZED'}),
+            'max_active_groups': getattr(self.broker,'max_active_groups',1),
+            'concurrency_policy': ('INDEPENDENT_GROUPS_V1'
+                if getattr(self.broker,'max_active_groups',1)>1 else 'DISABLED'),
             'submission_attempts_total': len(native['attempts']),
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.message_outcomes),

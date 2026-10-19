@@ -1,4 +1,4 @@
-"""Native evidence adapter for single-pair reservations; never sends orders."""
+"""Native evidence adapter for account-wide group reservations; never sends orders."""
 from decimal import Decimal
 import json
 
@@ -22,9 +22,39 @@ class NativeGroups:
 
     def store(self):
         b=self.broker
+        limit=getattr(b,'max_active_groups',1)
         return GroupReservations(self.path,account_key=b.account_key(),settings_digest=b.settings.digest,
             risk_limit=b.settings.max_combined_risk_usd,margin_limit=b.read()['baseline_equity'],
-            max_groups=1,max_age_seconds=min(60,float(b.settings.max_quote_age_seconds)))
+            max_groups=limit,independent_groups=limit>1,
+            max_age_seconds=min(60,float(b.settings.max_quote_age_seconds)))
+
+    def project(self, snapshot, signal_key):
+        """Validate all exposure, then project only this group's geometry checks.
+
+        Other groups are NOT removed from gross reservation accounting. Projection
+        is allowed only after native ownership evidence verifies the whole account.
+        """
+        if getattr(self.broker,'max_active_groups',1)==1:return snapshot
+        store,evidence,current=self.capture(self.broker.pairs.get(signal_key,()))
+        result=store.reconcile(evidence,snapshot=current,now=self.broker.clock())
+        if result['status']!='RECONCILED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+        known=set(store.read()['groups'])|{signal_key}
+        if any(not isinstance(p,dict) or p.get('signal_key') not in known
+               for p in snapshot['positions']+snapshot['pending_orders']):
+            raise ValueError('P2_GROUP_ACCOUNT_OR_EXPOSURE_UNVERIFIED')
+        return dict(snapshot,positions=[p for p in snapshot['positions'] if p['signal_key']==signal_key],
+                    pending_orders=[p for p in snapshot['pending_orders'] if p['signal_key']==signal_key])
+
+    def preview(self, pair):
+        """Reject normal capacity/risk limits BEFORE an engine send intent exists."""
+        if getattr(self.broker,'max_active_groups',1)==1:return
+        store,evidence,snapshot=self.capture(pair)
+        if store.reconcile(evidence,snapshot=snapshot,now=self.broker.clock())['status']!='RECONCILED':
+            raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+        legs=[dict(client_key=r['client_key'],allocation=r['allocation'],request_digest=contract(r),
+                   **self.amounts(r)) for r in pair]
+        store.reserve(pair[0]['signal_key'],role='ORIGINAL',parent=None,side=pair[0]['side'],
+                      legs=legs,snapshot=snapshot,now=self.broker.clock(),persist=False)
 
     def amounts(self, request, evidence=None):
         b=self.broker;m=b.source.module;direction=1 if request['side']=='BUY' else -1

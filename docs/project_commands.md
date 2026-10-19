@@ -1,5 +1,33 @@
 # Project command reference
 
+## October 19: independent concurrent groups implemented, NOT activated
+
+**NOT READY FOR THE FULL INTENDED DEMO WORKFLOW. Keep the controller stopped.**
+Phase2.3e now supports independent concurrent market and LIMIT groups through the
+real engine/native adapter, with account-wide reservations and existing risk cap.
+2.3b–d management is tested across groups: older/newer replies, SL/TP changes,
+runner protection and explicit baskets. Unknown/foreign exposure blocks entry.
+Capacity rejection does not halt existing management; duplicates/restart do not
+resend. Default remains one group; no owner settings/approvals/journals changed.
+
+ACTUALLY RUN:345 affected fake-broker tests passed; the final new concurrency suite
+passed18 tests (overlapping, not additive). No real broker/Telegram access, orders,
+resume/start/stop, halt clearing, .env changes, ML fits or P1 work this turn.
+NEXT2.3e: explicit hedge/add-on parent linkage/execution and safe signed-policy
+adoption/migration. Then2.3f full overlapping-week acceptance;2.1–2.2 actual
+operation only after readiness and explicit start authorization. No generic report
+or further ML experiment substitutes for those remaining execution requirements.
+Files/functions, exact commands, evidence and full subphase status:
+[p2_concurrent_groups_20261019.md](p2_concurrent_groups_20261019.md).
+
+Already run; optional repeat (no MT5/Telegram, expect18 tests OK):
+```powershell
+python -m unittest discover -s tests -p "test_p2_concurrent_groups.py"
+```
+No concurrency activation command is available yet; do not edit signed policy or
+reservation files. Existing start/stop commands do not enable the full new workflow.
+
+
 ## October 19, 17:55 Dhaka: actual recovery inspection PASSED
 
 After the owner opened MT5, the bounded read-only check passed outside the sandbox

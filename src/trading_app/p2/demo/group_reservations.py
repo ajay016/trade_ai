@@ -32,15 +32,17 @@ def stamp(value):
 
 class GroupReservations:
     def __init__(self, path, *, account_key, settings_digest, risk_limit, margin_limit,
-                 max_groups=1, max_age_seconds=5):
+                 max_groups=1, max_age_seconds=5, independent_groups=False):
         self.path = Path(path)
-        if max_groups not in (1, 2) or not 0 < max_age_seconds <= 60:
+        if type(max_groups) is not int or max_groups < 1 or not 0 < max_age_seconds <= 60:
             raise ValueError('P2_GROUP_INVALID_LIMITS')
         if not account_key or not settings_digest or not money(risk_limit) or not money(margin_limit):
             raise ValueError('P2_GROUP_INVALID_BINDING')
         self.binding = dict(account_key=account_key, settings_digest=settings_digest,
             risk_limit=str(money(risk_limit)), margin_limit=str(money(margin_limit)),
             max_groups=max_groups, max_age_seconds=max_age_seconds)
+        if independent_groups:
+            self.binding['independent_groups'] = True
 
     def read(self):
         if not self.path.exists():
@@ -80,7 +82,7 @@ class GroupReservations:
                                 if l['state'] in ('RESERVED', 'UNKNOWN')), Decimal(0)),
             unknown=any(l['state'] == 'UNKNOWN' for l in legs))
 
-    def reserve(self, group_id, *, role, parent, side, legs, snapshot, now):
+    def reserve(self, group_id, *, role, parent, side, legs, snapshot, now, persist=True):
         """Persist BOTH allocations before any possible submission. No send here."""
         if role not in ('ORIGINAL', 'HEDGE', 'ADDON') or side not in ('BUY', 'SELL'):
             raise ValueError('P2_GROUP_INVALID_ROLE')
@@ -118,7 +120,7 @@ class GroupReservations:
             if len(active) >= self.binding['max_groups']:
                 raise ValueError('P2_GROUP_COUNT_LIMIT')
             if role == 'ORIGINAL':
-                if active or parent is not None:
+                if (active and not self.binding.get('independent_groups')) or parent is not None:
                     raise ValueError('P2_GROUP_ORIGINAL_REQUIRES_FLAT')
                 state['episode'] += 1
                 state['extra_used'] = False
@@ -141,10 +143,14 @@ class GroupReservations:
             if (current['margin'] + margin > money(self.binding['margin_limit'])
                     or current['unbooked_margin'] + margin > money(snapshot['free_margin'])):
                 raise ValueError('P2_GROUP_MARGIN_LIMIT')
+            if self.binding.get('independent_groups') and (
+                    current['unbooked_margin']+margin+current['risk']+risk>money(snapshot['free_margin'])):
+                raise ValueError('P2_GROUP_MARGIN_LIMIT')
             group = dict(contract=contract, episode=state['episode'], created_at=now.isoformat(),
                          legs={k:dict(v, state='RESERVED', seen_open=False, evidence=None) for k,v in contracts.items()})
             state['groups'][group_id] = group
-            atomic_json(self.path, state)
+            if persist:
+                atomic_json(self.path, state)
             return dict(status='RESERVED', group=deepcopy(group), execution_eligible=False)
 
     def reconcile(self, evidence, *, snapshot, now):

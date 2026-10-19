@@ -1,5 +1,26 @@
 # P2 demo trading — start, status, shutdown and restart
 
+## October 19: independent concurrent groups implemented, NOT activated
+
+**NOT READY FOR THE FULL INTENDED DEMO WORKFLOW. Keep the controller stopped.**
+Phase2.3e now supports independent concurrent market and LIMIT groups through the
+real engine/native adapter, with account-wide reservations and existing risk cap.
+2.3b–d management is tested across groups: older/newer replies, SL/TP changes,
+runner protection and explicit baskets. Unknown/foreign exposure blocks entry.
+Capacity rejection does not halt existing management; duplicates/restart do not
+resend. Default remains one group; no owner settings/approvals/journals changed.
+
+ACTUALLY RUN:345 affected fake-broker tests passed; the final new concurrency suite
+passed18 tests (overlapping, not additive). No real broker/Telegram access, orders,
+resume/start/stop, halt clearing, .env changes, ML fits or P1 work this turn.
+NEXT2.3e: explicit hedge/add-on parent linkage/execution and safe signed-policy
+adoption/migration. Then2.3f full overlapping-week acceptance;2.1–2.2 actual
+operation only after readiness and explicit start authorization. No generic report
+or further ML experiment substitutes for those remaining execution requirements.
+Files/functions, exact commands, evidence and full subphase status:
+[p2_concurrent_groups_20261019.md](p2_concurrent_groups_20261019.md).
+
+
 ## October 19 plan correction: overlapping workflow comes before restart
 
 **NOT READY FOR THE OWNER'S INTENDED DEMO WORKFLOW. Keep the controller stopped.**
