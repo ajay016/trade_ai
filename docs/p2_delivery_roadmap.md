@@ -1,5 +1,23 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 19: non-mutating recovery inspection implemented
+
+Phase 2.1–2.2 now includes `p2_demo_account recovery-check` / `recovery-status`.
+The existing recovery checks run on temporary ledger/approval copies; original
+halts and journals remain unchanged. Native submission is forbidden. This is a
+point-in-time diagnostic, not restart authorization. The existing `resume` can
+still clear a halt after its own successful reconciliation.
+
+ACTUALLY RUN: 79 affected fake-broker regression tests passed; new inspection
+suite passed 12 tests including timeout cleanup (overlapping, not additive).
+Saved controller status was inspected: October16 FAILED/HALTED, not current facts.
+No MT5 process visible; real recovery-check awaits the owner's connected terminal.
+No trading start, orders, halt clearing, risk/approval/.env change, ML fits or P1 work.
+NEXT remains 2.1–2.2: actual read-only broker check, then observed operation after
+explicit restart authorization. Full commands, failures, files and phase table:
+[p2_recovery_inspection_20261019.md](p2_recovery_inspection_20261019.md).
+
+
 ## October 19: supported workflow acceptance checkpoint complete
 
 Phase 2.3f now has a repeatable 46-case offline acceptance matrix: 46 passed.
