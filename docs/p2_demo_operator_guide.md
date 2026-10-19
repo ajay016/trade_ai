@@ -1,5 +1,20 @@
 # P2 demo — start, status, stop and restart
 
+## October 19: owner clarified sizing — approved request, not yet applied
+
+The owner explicitly selected **0.02 lot per allocation: 0.02 TP1 + 0.02 TP2 =
+0.04 lot per signal**. This supersedes the earlier proposed 0.01-per-allocation
+size. No additional sizing approval is needed. This clarification did not explicitly
+approve the proposed two simultaneous groups. Existing USD50 aggregate risk remains.
+
+Runtime settings/approvals/ledgers have NOT been changed; no trading was started.
+The previous activation digest/command below was prepared for 0.01 per allocation
+and must not be used to activate the newly requested sizing. Next: preserve historical
+ledger bindings while migrating the approved sizing and regenerate the workflow
+proposal, then adopt only the approved concurrency limit. Do not simply overwrite
+settings.proposed.json: existing signed policies bind to the old settings digest.
+This turn inspected configuration code/docs only; no tests or broker actions ran.
+
 Updated 19 October 2026. This is the operating guide; older implementation history
 is in `docs/p2_handoff.md`, not a second set of start instructions.
 
