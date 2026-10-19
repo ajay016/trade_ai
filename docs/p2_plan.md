@@ -1,5 +1,28 @@
 # P2: Telegram signal collection and evaluation
 
+## October 19: actual-entry exit triggers implemented
+
+Phase 2.3c-d (plus interpretation/testing): explicit CLOSE AT ENTRY now uses each
+allocation's actual confirmed fill. BUY requires bid >= fill; SELL requires ask
+<= fill. Check before/after preflight; poll only unsent triggers until the ORIGINAL
+deadline. Duplicate/restart/revision/stop safeguards remain. AROUND ENTRY still has
+no inferred tolerance; no longer lifetime, concurrent hedge or risk change.
+Grammar channel-workflow-4. Native broker is still the only order sender.
+
+ACTUALLY RUN: 361 affected fake-broker tests passed in 56.691s (18 new); all 780
+saved posts replayed, 128 reviewed checks passed. Five inspected AT-entry labels
+were versioned separately; old labels/source preserved. Conditions: 5 AT, 5 AROUND,
+1 explicit band. These are messages, not filled trades or profits. No MT5/Telegram
+connection, orders, start/stop/recovery, .env/approval/risk change, ML fits or P1 work.
+Saved partial-fill/missing-stop discrepancy remains unreconciled; current exposure
+not queried. Dynamic operational acceptance still pending.
+
+NEXT Phase 2.3f: integrated supported-sequence execution acceptance with explicit
+unsupported-instruction inventory. Vague tolerance/extended-lifetime choices stay
+separate; actual broker reconciliation is required before operational restart.
+Full functions, tests, commands and phase table:
+[p2_entry_exits_20261019.md](p2_entry_exits_20261019.md).
+
 ## October 19 follow-up: corrected entry and ownership implemented
 
 Phase2.3a-d: a uniquely replied SL correction to a rejected geometry signal can

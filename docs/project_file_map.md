@@ -1,5 +1,19 @@
 # Project file map
 
+## October 19: actual-entry exit files
+
+- `p2/signals/workflow_phrases.py::reviewed_clause`: distinguishes AT from AROUND;
+  `workflow.py` now exposes grammar4.
+- `p2/demo/exit_conditions.py::check_entry_quote`: fresh executable bid/ask versus
+  frozen native fill; WAITING_CODES covers entry triggers and numeric bands.
+- `p2/demo/workflow_binding.py::bind`: allows explicit actual-entry close conditions.
+- `p2/demo/management_execution.py::prepare`: validates frozen fill, checks quote
+  before/after preflight; no change to native submission/approval gates.
+- `p2/demo/workflow_execution.py`: polls/cancels/reports both kinds of unsent trigger.
+- `services/p2_workflow_replay.py`: exit-condition counts and their limitations.
+- `tests/test_p2_entry_exits.py`: 18 fake-native sequence/fault tests.
+- `docs/p2_entry_exits_20261019.md`: results, functions, commands and phase table.
+
 ## October 19 follow-up: corrected entry integration
 
 - `src/trading_app/p2/demo/corrected_entries.py`: derive/prepare validate exact

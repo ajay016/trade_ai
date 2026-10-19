@@ -1,5 +1,30 @@
 # Project command reference
 
+## October 19: actual-entry exits — latest replay expectations
+
+Select venv\Scripts\python.exe in VS Code. No .env/install changes.
+Already run; repeating is optional, no broker connection or real orders:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_entry_exits.py"
+.\venv\Scripts\python.exe -m trading_app.services.p2_workflow_replay --input data/p2/reports/week_messages_20261012_16.json --expectations data/p2/reports/week_workflow_expectations_entry_exit_20261019.json
+```
+
+Expected 18 tests OK; replay 780 messages, 128 reviewed passes, zero failures/orders.
+Affected aggregate: 361 tests passed. USE THIS NEW expectation manifest: five
+explicit AT-entry conditions changed from the old generic entry-exit classification;
+the old labels/source were preserved. Tests do not require private source files.
+Optional report/status (not trading):
+
+```powershell
+Start-Process ".\data\p2\reports\workflow_replay\index.html"
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run status
+```
+
+Full start/stop/flat shutdown/recovery: [p2_demo_operator_guide.md](p2_demo_operator_guide.md).
+No trading/recovery command run; saved broker fault remains unreconciled.
+Results/limits: [p2_entry_exits_20261019.md](p2_entry_exits_20261019.md).
+
 ## October 19 follow-up: corrected-entry tests and replay
 
 No .env/install changes. Select venv\Scripts\python.exe in VS Code.

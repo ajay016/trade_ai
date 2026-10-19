@@ -89,6 +89,12 @@ def prepare(broker,request,operation,key,deadline):
     if frozen and (p.identifier!=frozen['position_id'] or p.ticket!=frozen['ticket'] or
                    number(p.volume)!=number(frozen['volume']) or number(p.price_open)!=number(frozen['entry'])):
         raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
+    entry_exit=operation.get('exit_at_entry',False)
+    if entry_exit:
+        if entry_exit is not True or operation['action']!='CLOSE' or not frozen or band:
+            raise ValueError('P2_MANAGEMENT_ENTRY_REFERENCE_REQUIRED')
+        from trading_app.p2.demo.exit_conditions import check_entry_quote
+        snapshot,_=check_entry_quote(broker,request,frozen['entry'])
     m=broker.source.module;raw=m.symbol_info(request['symbol'])
     point=number(snapshot['point'],positive=True)
     quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
@@ -143,6 +149,11 @@ def prepare(broker,request,operation,key,deadline):
         # order_check may take time. A changed price cannot bypass the explicit
         # exit condition using an earlier in-range snapshot.
         snapshot,quote=check_quote(broker,request,band)
+        native['price']=float(quote);action['quote_at']=snapshot['quote_at']
+    if entry_exit:
+        if number(current.price_open)!=number(frozen['entry']):
+            raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
+        snapshot,quote=check_entry_quote(broker,request,frozen['entry'])
         native['price']=float(quote);action['quote_at']=snapshot['quote_at']
     state['actions'][key]=action
     return state,native,action

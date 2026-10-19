@@ -75,7 +75,8 @@ def reviewed_clause(line, lines):
                          r'(AT|AROUND) ENTRY(?: NOW)?(?: BETWEEN ('+NUMBER+r'))?', line)
     if close:
         return [dict(action='CLOSE', side=close[1] if close[1] in ('BUY','SELL') else None,
-                     price=close[3], condition='ENTRY_EXIT_CONDITION')]
+                     price=close[3], condition='ENTRY_AT_OR_BETTER' if close[2]=='AT' and close[3] is None
+                     else 'ENTRY_EXIT_CONDITION')]
     close = re.fullmatch(r'CLOSE SOMEWHERE BETWEEN ('+NUMBER+r')-('+NUMBER+r')', line)
     if close:
         return [dict(action='CLOSE', price=close[1], condition='EXIT_RANGE:'+close[2])]

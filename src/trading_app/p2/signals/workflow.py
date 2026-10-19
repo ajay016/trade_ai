@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-3'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-4'  # Separate from durable ledger schema version.
 
 
 def digest(value):

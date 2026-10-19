@@ -101,13 +101,13 @@ def process(controller,row):
         plan=plan,target_outcomes={},outcomes=[])
     # A later resolved management directive supersedes an unsent price trigger
     # for the same allocation. Never add newly opened positions to an old band.
-    from trading_app.p2.demo.exit_conditions import WAITING
+    from trading_app.p2.demo.exit_conditions import WAITING_CODES
     new_clients={t['client_key'] for item in plan['operations'] for t in item['targets']}
     for old_key,old in state['events'].items():
         if old_key==event_key or old.get('workflow_version')!=VERSION:continue
         for item in old['plan']['operations']:
             for target,key in zip(item['targets'],item['action_keys']):
-                if target['client_key'] in new_clients and old['target_outcomes'].get(key)==WAITING:
+                if target['client_key'] in new_clients and old['target_outcomes'].get(key) in WAITING_CODES:
                     old['target_outcomes'][key]='SUPERSEDED_BY_NEW_INSTRUCTION'
     reconcile_events(state)
     atomic_json(path(broker),state)
@@ -117,10 +117,10 @@ def process(controller,row):
 def execute_plan(controller,event_key,*,only_waiting=False):
     broker=controller.broker
     state=read(broker);saved=state['events'][event_key];plan=saved['plan']
-    from trading_app.p2.demo.exit_conditions import WAITING,bounds
+    from trading_app.p2.demo.exit_conditions import WAITING_CODES,bounds
     for item in plan['operations']:
         for target,key in zip(item['targets'],item['action_keys']):
-            if only_waiting and saved['target_outcomes'].get(key)!=WAITING:continue
+            if only_waiting and saved['target_outcomes'].get(key) not in WAITING_CODES:continue
             try:
                 controller.guard()
                 if controller.clock()>=timestamp(plan['deadline']):raise ValueError('P2_MANAGEMENT_EXPIRED')
@@ -140,6 +140,7 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                         if op.get('price') is not None:operation['price']=op['price']
                         band=bounds(op)
                         if band:operation['exit_range']=list(band)
+                        if op.get('condition')=='ENTRY_AT_OR_BETTER':operation['exit_at_entry']=True
                         outcome=broker.manage(request,operation,key,plan['deadline'])
                 record_outcome(broker,event_key,key,outcome)
             except Exception as error:
@@ -153,19 +154,19 @@ def execute_plan(controller,event_key,*,only_waiting=False):
     blocks=[op['reason'] for op in plan['operations'] if not op['targets']]
     saved['outcomes']=outcomes+blocks
     saved['status']='PROCESSED' if outcomes and all(x in SUCCESS for x in outcomes) and not blocks else 'PARTIAL_OR_BLOCKED'
-    if WAITING in outcomes and all(x in SUCCESS or x==WAITING for x in outcomes) and not blocks:
+    if any(x in WAITING_CODES for x in outcomes) and all(x in SUCCESS or x in WAITING_CODES for x in outcomes) and not blocks:
         saved['status']='WAITING_PRICE'
     atomic_json(path(broker),state)
     return 'MANAGEMENT_'+saved['status']
 
 
 def poll_conditions(controller):
-    """Revisit only unsent ranges, within the same session and original deadline."""
-    from trading_app.p2.demo.exit_conditions import WAITING
+    """Revisit only unsent price triggers, in the same session/original deadline."""
+    from trading_app.p2.demo.exit_conditions import WAITING_CODES
     from trading_app.p2.signals.management import conflicting_management_revision
     broker=controller.broker
     for event_key,saved in list(read(broker)['events'].items()):
-        if saved.get('workflow_version')!=VERSION or WAITING not in saved.get('target_outcomes',{}).values():continue
+        if saved.get('workflow_version')!=VERSION or not any(x in WAITING_CODES for x in saved.get('target_outcomes',{}).values()):continue
         row=controller.journal.rows.get(saved['revision'])
         reason=None
         if saved.get('session_started_at')!=controller.started_at.isoformat():reason='CONDITIONAL_EXIT_RESTART_REVIEW_REQUIRED'
@@ -184,7 +185,7 @@ def poll_conditions(controller):
         if reason:
             state=read(broker)
             for key,value in state['events'][event_key]['target_outcomes'].items():
-                if value==WAITING:state['events'][event_key]['target_outcomes'][key]=reason
+                if value in WAITING_CODES:state['events'][event_key]['target_outcomes'][key]=reason
             reconcile_events(state);atomic_json(path(broker),state);continue
         controller.guard();controller.arm()
         try:execute_plan(controller,event_key,only_waiting=True)
@@ -223,9 +224,9 @@ def reconcile_events(state):
         expected=[key for op in event['plan']['operations'] for key in op['action_keys']]
         status=('PROCESSED' if expected and all(outcomes.get(k) in SUCCESS for k in expected)
                 and all(op['targets'] for op in event['plan']['operations']) else 'PARTIAL_OR_BLOCKED')
-        from trading_app.p2.demo.exit_conditions import WAITING
-        if (any(outcomes.get(k)==WAITING for k in expected)
-                and all(outcomes.get(k) in SUCCESS or outcomes.get(k)==WAITING for k in expected)
+        from trading_app.p2.demo.exit_conditions import WAITING_CODES
+        if (any(outcomes.get(k) in WAITING_CODES for k in expected)
+                and all(outcomes.get(k) in SUCCESS or outcomes.get(k) in WAITING_CODES for k in expected)
                 and all(op['targets'] for op in event['plan']['operations'])):status='WAITING_PRICE'
         if event['status']!=status:event['status']=status;changed=True
         updated=[outcomes.get(k,'NOT_ATTEMPTED') for k in expected]+[

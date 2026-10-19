@@ -1,5 +1,18 @@
 # P2 demo trading — start, status, shutdown and restart
 
+## October 19: explicit AT-entry closes — no restart performed
+
+Grammar is now `channel-workflow-4`. Explicit CLOSE AT ENTRY uses each owned native
+fill: BUY bid >= fill, SELL ask <= fill. Unsent triggers wait only until the existing
+instruction deadline, then expire. AROUND ENTRY remains blocked without a defined
+tolerance; it is not an immediate market close. No risk, size, approval or lifetime
+setting was changed. Fills may slip under the existing broker deviation setting.
+
+361 fake-broker tests passed. No broker connection, start/stop or recovery was run.
+Saved partial-fill/missing-stop issue remains unreconciled; this code is not stop
+repair. Existing start/status/shutdown/recovery instructions below retain effects.
+Latest offline commands/results: [p2_entry_exits_20261019.md](p2_entry_exits_20261019.md).
+
 ## October 19 follow-up: corrected entries, no trading/recovery performed
 
 Exact-reply SL fixes to rejected signals now use normal demo entry gates when BOTH

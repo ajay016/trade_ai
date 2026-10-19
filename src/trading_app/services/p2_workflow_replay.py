@@ -53,7 +53,11 @@ Edits fetched later may hide prior wording. Channel idea links are NOT broker po
 All execution eligibility is false. Basket members require fresh owned-position evidence.</p>
 <p>Runtime correction support: an exact-reply SL fix can now pass through ordinary demo entry checks
 when both sources are fresh in the current session. Original signal age, identity and risk limits remain.
-The historical correction proposals below stay review-only; this report sends no orders.</p><pre>'''+e(json.dumps(report['summary'],indent=2))+
+The historical correction proposals below stay review-only; this report sends no orders.</p>
+<p>Entry exits: an explicit "at entry" instruction now uses each owned allocation's actual fill:
+BUY closes when bid reaches or exceeds it; SELL when ask reaches or falls below it.
+Waiting ends at the existing instruction deadline. "Around entry" has no inferred tolerance
+and remains blocked. These counts describe message conditions, not executed trades or profits.</p><pre>'''+e(json.dumps(report['summary'],indent=2))+
         '</pre><h2>Reviewed expectations</h2><p>Known-case checks, not unseen-language accuracy. Unlabelled rows are not passes.</p><table><tr><th>Message</th><th>Passed</th><th>Mismatch</th></tr>'+checks+
         '</table><h2>Every message and decision</h2><table><tr><th>Source / time (UTC)</th><th>Interpretation</th><th>Operations, references and unresolved reasons</th></tr>'+table+'</table>')
 
@@ -93,6 +97,8 @@ def build(root,source,expectations=None,*,now=None,retention_days=None):
                            or len({r['message_id'] for r in rows})!=len(rows)):
                 raise ValueError('P2_WORKFLOW_LABEL_MESSAGE_SCOPE')
             summary=dict(messages=len(rows),ideas=len(ledger.state['ideas']),
+                         exit_conditions=dict(Counter(o['condition'] for r in rows for o in r['intent']['operations']
+                                                      if o['action']=='CLOSE' and o.get('condition'))),
                          correction_proposals=dict(Counter(r['correction_proposal']['status'] for r in rows if r.get('correction_proposal'))),
                          interpretations=dict(Counter(r['intent']['status'] for r in rows)),
                          link_reasons=dict(Counter(l['reason'] for r in rows for l in r['links'])),
