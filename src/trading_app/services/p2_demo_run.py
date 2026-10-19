@@ -406,7 +406,7 @@ def main(argv=None):
         elif args.command == 'approve':
             result = approve(root, args.settings_digest)
         elif args.command == 'run':
-            print('P2_DEMO_RUN: may place approved DEMO orders after fresh rehearsal; status/stop in another terminal.', flush=True)
+            print('P2_DEMO_RUN: may place approved DEMO orders on the first eligible signal after inline validation; status/stop in another terminal.', flush=True)
             result = run(root, args.seconds, args.terminal_path, pending_policy=args.pending_policy)
         elif args.command == 'stop':
             result = request_stop(root)

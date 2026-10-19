@@ -69,9 +69,8 @@ class MigrationTests(TestCase):
         self.f.f.settings=revised;self.native.broker=b
         c=self.f.f.make_controller()
         self.native.m.raw.time_msc=int(self.native.clock.now().timestamp()*1000)
-        c.persist([self.f.f.event(20)])  # New settings require new rehearsal proof.
-        self.assertEqual(len(self.native.sends),self.sends)
-        c.persist([self.f.f.event(21)])
+        # New sizing is validated and executed on this first eligible receipt.
+        c.persist([self.f.f.event(20)])
         self.assertEqual([r['volume'] for r in self.native.sends[self.sends:]],[0.02,0.02])
 
     def test_crash_blocks_start_and_rolls_back_then_retries(self):

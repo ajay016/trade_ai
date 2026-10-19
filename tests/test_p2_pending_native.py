@@ -266,10 +266,11 @@ class PendingNativeTests(TestCase):
             approval_path=approval,proof_path=f.root/'proof.json',secret=f.broker.secret,expires_at=None)
         def event(mid,body=None,reply=None):
             return message(mid=mid,body=body,reply=reply,published_at=f.clock.now(),observed_at=f.clock.now())
-        c.persist([event(1)])
-        self.assertTrue(c.proof_valid()); self.assertFalse(self.calls)
+        # A first LIMIT signal now validates and places both pending legs
+        # in the same cycle; no sacrificial market-order setup receipt.
         text=event(2).text.replace('BUY','BUY LIMIT').replace('3000-3002','3000')
         c.persist([event(2,body=text)])
+        self.assertTrue(c.proof_valid())
         self.assertEqual(len(self.calls),2)
         c.last_roundtrip=f.clock.now().isoformat(); c.last_reconciled=None; c.status('CONNECTED_IDLE')
         status=json.loads(c.report_path.read_text())

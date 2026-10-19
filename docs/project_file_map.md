@@ -1,5 +1,20 @@
 # Project file map
 
+## October 19: same-signal validation and execution
+
+- `p2/demo/coordinator.py::ShadowRecorder.check_rows`: shared read-only validation
+  on persisted receipts; standalone shadow mode still sends no orders.
+- `p2/demo/controller.py::persist_ready`: validate then execute the same eligible
+  signal; persist complete batches before checking conflicting edits. Preserve
+  validation evidence separately from the immutable final execution decision.
+- `services/p2_demo_run.py`: accurate first-signal startup banner.
+- `tests/test_p2_first_signal.py`: nine startup/failure/duplicate/restart cases.
+  Updated controller, pending-native, migration and matrix-version assertions.
+- `p2/demo/acceptance_matrix.py`: workflow-acceptance-5, including startup cases.
+- [p2_first_signal_completion_20261019.md](p2_first_signal_completion_20261019.md):
+  correction, test evidence, limits and phase status. The operator guide remains
+  the single start/status/stop/restart reference. No new config keys.
+
 ## October 19: close-entry dependency and approved sizing migration
 
 - `src/trading_app/p2/signals/compound.py::parts`: reviewed close prefix and a

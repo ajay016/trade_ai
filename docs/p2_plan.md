@@ -1,5 +1,31 @@
 # P2: Telegram signal collection and evaluation
 
+## October 19: first-signal correction — Phase 2.3f
+
+**READY TO START DEMO TRADING for the supported signal workflow — Phase 2.3f is complete.**
+Start only after saved-fault recovery returns P2_DEMO_RESTART_CHECK_PASSED.
+The first eligible signal now validates and can execute in the same cycle.
+Actual demo observation (2.1–2.2) remains; this is not a profitability claim.
+
+ACTUALLY RUN: 463/463 affected regression tests passed (98.516s); fixed acceptance
+119/119 passed; retained Oct12–16 replay processed780 messages,128/128 reviewed
+expectations passed,652 unlabelled,0 halt rows. Counts overlap. Fake brokers and
+invented quotes/receipts only; no actual orders or new trading-outcome conclusion.
+
+The deliberate rehearsal-only first-signal return has been removed. The first
+eligible fresh signal is validated and can execute in the same cycle, through
+normal account, risk, quote, freshness and idempotency checks. Failed validation
+sends nothing; later success does not replay an earlier rejected receipt.
+
+Approved 0.02 per target, two-group capacity and USD50 aggregate gross-risk cap
+are unchanged. No trading start, production resume, halt clearing, real orders,
+MT5 connection, .env change or P1 work occurred in this correction.
+
+Current commands and startup meaning: [p2_demo_operator_guide.md](p2_demo_operator_guide.md).
+Implementation, final test evidence and phase table:
+[p2_first_signal_completion_20261019.md](p2_first_signal_completion_20261019.md).
+Earlier notices saying the first signal is deliberately sacrificed are superseded.
+
 ## October 19: approved workflow configured; owner start remains
 
 **2.3e–2.3f supported-workflow implementation, offline checks and account

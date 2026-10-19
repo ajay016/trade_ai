@@ -1,5 +1,18 @@
 # Project command reference
 
+## October 19: first-signal startup commands corrected
+
+Use [p2_demo_operator_guide.md](p2_demo_operator_guide.md). After saved-fault `resume`
+returns P2_DEMO_RESTART_CHECK_PASSED, start ONE `p2_demo_run run` with the terminal
+path. The first eligible signal now validates AND can execute. No configuration
+rerun or .env edits are required. `status`/`stop` run in a second terminal; stopping
+leaves broker positions/pending orders intact. No trading started in this turn.
+
+New regression: `python -m unittest discover -s tests -p "test_p2_first_signal.py"`.
+Fixed matrix: `python -m trading_app.services.p2_workflow_acceptance`.
+These tests are offline, use fake brokers and send no real orders. Full commands,
+results and phase status: [p2_first_signal_completion_20261019.md](p2_first_signal_completion_20261019.md).
+
 ## October 19: current approved demo start commands
 
 Sizing/concurrency configuration was already applied and read-only recovery verified.

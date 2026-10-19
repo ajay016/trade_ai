@@ -1,6 +1,16 @@
 # P2 demo — start, status, stop and restart
 
-Updated 19 October 2026. This is the single operating guide.
+**READY TO START DEMO TRADING for the supported signal workflow — Phase 2.3f is complete.**
+Start only after saved-fault recovery returns P2_DEMO_RESTART_CHECK_PASSED.
+The first eligible signal now validates and can execute in the same cycle.
+Actual demo observation (2.1–2.2) remains; this is not a profitability claim.
+
+ACTUALLY RUN: 463/463 affected regression tests passed (98.516s); fixed acceptance
+119/119 passed; retained Oct12–16 replay processed780 messages,128/128 reviewed
+expectations passed,652 unlabelled,0 halt rows. Counts overlap. Fake brokers and
+invented quotes/receipts only; no actual orders or new trading-outcome conclusion.
+
+Updated 19 October 2026: first-signal startup correction. This is the single operating guide.
 
 **ALREADY DONE:** configuration applied 22:35:34 Dhaka; post-migration read-only
 recovery passed 22:35:45. Zero orders sent, zero positions and pending orders at that check. You do not need
@@ -45,8 +55,10 @@ python -m trading_app.services.p2_demo_workflow status
 Expected: `P2_SETTINGS_APPLIED` or `P2_SETTINGS_ALREADY_APPLIED`.
 The previous 0.01-lot proposal/digest and `adopt` command are superseded.
 This command preserves a saved halt and does not start trading. Changing sizing
-invalidates the old rehearsal proof: **the first qualifying fresh signal is a
-no-order rehearsal; subsequent eligible signals can place orders.**
+invalidates the old validation proof: **the first eligible fresh signal now validates
+and can execute in the same cycle. No first signal is deliberately sacrificed.**
+Validation remains read-only, followed by normal execution checks and fresh quotes.
+A failed check, stale receipt or saved fault still prevents execution.
 
 ## 3. Saved fault / restart recovery — no orders
 
@@ -94,10 +106,11 @@ python -m trading_app.services.p2_demo_run status
 ```
 
 Check twice: heartbeat should advance, with no `last_error`. `CONNECTED_IDLE` or
-`RECORDING` means listening. Check `lots_per_allocation: "0.02"`,
+`RECORDING` means listening. With this code, `controller_version` is `signal-risk-5`. Check `lots_per_allocation: "0.02"`,
 `max_active_groups: 2`, `linked_entries_enabled: true`, management and pending
 policies enabled. `run_mode: CONTINUOUS` and `session_expires_at: null` mean no
-scheduled expiry. `WAITING_FOR_FRESH_SHADOW` means rehearsal has not passed;
+scheduled expiry. `WAITING_FOR_FRESH_SHADOW` means startup validation has not passed
+yet; the next eligible signal can validate AND execute, without waiting for another signal;
 `DEMO_EXECUTION` with `orders_enabled: true` allows eligible entries.
 A stale saved report or MT5 being open is not proof the controller is running.
 
@@ -157,12 +170,14 @@ Start-Process ".\data\p2\reports\account\index.html"
 Optional offline test reruns, no real orders:
 
 ```powershell
+python -m unittest discover -s tests -p "test_p2_first_signal.py"
 python -m unittest discover -s tests -p "test_p2_entry_dependencies.py"
 python -m unittest discover -s tests -p "test_p2_settings_migration.py"
 python -m trading_app.services.p2_workflow_acceptance
 ```
 
-Expected: 16 tests OK, 8 tests OK and `OFFLINE_ACCEPTANCE_PASSED` (110 cases).
+Expected: startup regression tests OK, 16 dependency tests OK, 8 migration tests OK
+and `OFFLINE_ACCEPTANCE_PASSED`. These commands use fake brokers and send no actual orders.
 Ask this chat to analyze received messages, skips, fills, management and results
 for specific dates. Phase 2.1–2.2 is observed demo operation; no ML, hosting,
 multi-user or live-money deployment is enabled by these commands.

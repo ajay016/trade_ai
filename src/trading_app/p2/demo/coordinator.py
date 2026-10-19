@@ -61,6 +61,10 @@ class ShadowRecorder(Recorder):
         super().persist(events, cursors)
         fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
         self.seen.update(self.journal.rows)
+        self.check_rows(fresh)
+
+    def check_rows(self, fresh):
+        """Validate already persisted rows without replaying receipts or sending orders."""
         for row in fresh:
             observation = row['observation']
             blocker = delivery_blocker(self.journal, row, self.started_at)

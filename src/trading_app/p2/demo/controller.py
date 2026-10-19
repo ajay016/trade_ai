@@ -222,7 +222,7 @@ class DemoController(ShadowRecorder):
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.message_outcomes),
             'last_message_decision': self.last_message_decision,
-            'controller_version': 'signal-risk-4',
+            'controller_version': 'signal-risk-5',
             'parser_version': PARSER_VERSION,
             'report_cleanup_pending': self.cleanup_pending,
             'execution_warnings': {key: [{'allocation':l['request']['allocation'],
@@ -314,29 +314,29 @@ class DemoController(ShadowRecorder):
                     self.record_decision(row, 'SESSION_NOT_ACCEPTING_ORDERS')
             self.seen.update(self.journal.rows)
             return
-        if not self.proof_valid():
-            # This entire batch remains a no-order rehearsal. Even the qualifying
-            # signal is never reused as the first order after switching modes.
-            previous = set(self.journal.rows)
-            super().persist(events, cursors)
-            for revision in self.journal.rows.keys() - previous:
-                row = self.journal.rows[revision]
-                if row.get('demo_shadow'):
-                    self.record_decision(row, 'REHEARSAL_' + row['demo_shadow']['status'])
-            for revision in sorted(self.passed_revisions & self.journal.rows.keys()):
-                row = self.journal.rows[revision]
-                if conflicting_revision(self.journal, row):
-                    continue
-                proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
-                         'revision': revision, 'checked_at': row['demo_shadow']['checked_at']}
-                atomic_json(self.proof_path, seal(proof, self.secret))
-                break
-            return
         Recorder.persist(self, events, cursors)
         fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
         self.seen.update(self.journal.rows)
         for row in fresh:
             self.broker.last_quote_diagnostics={}
+            if not self.proof_valid():
+                # Validate this receipt in sequence, then execute the SAME row
+                # through the ordinary gates. Persist the entire batch first so
+                # a later conflicting edit cannot authorize its earlier version.
+                self.check_rows([row])
+                row = self.journal.rows[row['revision']]
+                check = row.get('demo_shadow')
+                if not check or check['status'] != 'PASSED_REQUEST_CHECKS':
+                    if check:
+                        self.record_decision(row, 'REHEARSAL_' + check['status'])
+                    continue
+                # demo_shadow retains validation evidence. The immutable final
+                # decision must describe execution/rejection, not intermediate PASS.
+                proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
+                         'revision': row['revision'], 'checked_at': check['checked_at']}
+                atomic_json(self.proof_path, seal(proof, self.secret))
+                # execute_entry counts this signal; validation is not a second signal.
+                self.evaluated -= 1
             blocker = delivery_blocker(self.journal, row, self.started_at)
             if blocker:
                 if row['observation']['capture_mode'] == 'LIVE_CAPTURE':

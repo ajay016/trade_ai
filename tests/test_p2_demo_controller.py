@@ -43,7 +43,15 @@ class ControllerTests(TestCase):
         self.assertEqual([request['volume'] for request in self.f.sends], [0.01, 0.01])
 
     def rehearse(self):
-        self.controller.persist([self.event()])
+        # Seed an independently completed read-only rehearsal for tests of
+        # later-session behavior. Startup execution has separate direct tests.
+        from trading_app.p2.demo.coordinator import ShadowRecorder
+        ShadowRecorder.persist(self.controller, [self.event()])
+        revision = next(iter(self.controller.passed_revisions))
+        row = self.journal.rows[revision]
+        atomic_json(self.proof, seal(dict(account_key=self.f.broker.account_key(),
+            settings_digest=self.settings.digest, revision=revision,
+            checked_at=row['demo_shadow']['checked_at']), self.secret))
         self.assertTrue(self.controller.proof_valid())
         self.assertEqual(self.f.sends, [])
 
@@ -62,10 +70,10 @@ class ControllerTests(TestCase):
         self.assertEqual(len(self.f.sends), 2)
         self.assertEqual(self.controller.message_outcomes['EDIT_HAS_PRIOR_SNAPSHOT'], 1)
 
-    def test_first_edit_can_rehearse_without_orders(self):
+    def test_first_edit_validates_and_executes_same_signal(self):
         self.controller.persist([self.event(kind=MessageEventKind.EDIT, edited_at=self.f.clock.now())])
         self.assertTrue(self.controller.proof_valid())
-        self.assertFalse(self.f.sends)
+        self.assertEqual(len(self.f.sends), 2)
 
     def test_first_edit_before_session_or_stale_never_executes(self):
         self.rehearse()
@@ -93,7 +101,7 @@ class ControllerTests(TestCase):
         report = json.loads(self.controller.report_path.read_text())
         self.assertEqual(report['reasons']['UNRECOGNIZED_SIGNAL_FOOTER'], 1)
         self.assertEqual(report['last_message_decision']['parse_reason'], 'UNRECOGNIZED_SIGNAL_FOOTER')
-        self.assertEqual(report['controller_version'], 'signal-risk-4')
+        self.assertEqual(report['controller_version'], 'signal-risk-5')
         self.assertFalse(self.f.sends)
 
     def test_known_adverse_fill_monitored_then_later_signal_executes(self):
@@ -151,9 +159,8 @@ class ControllerTests(TestCase):
         self.assertEqual(pending(self.journal.path,retry=True),[])
         self.assertFalse(locked.exists())
 
-    def test_first_signal_shadow_next_executes_two_protected_legs(self):
-        self.rehearse()
-        self.controller.persist([self.event(2)])
+    def test_first_signal_executes_two_protected_legs(self):
+        self.controller.persist([self.event()])
         self.assertEqual(len(self.f.sends), 2)
         self.assertEqual([r['tp'] for r in self.f.sends], [3010,3020])
         self.assertTrue(all(r['sl'] == 2990 and r['volume'] == .01 for r in self.f.sends))
@@ -161,10 +168,11 @@ class ControllerTests(TestCase):
         self.controller.status('CONNECTED_IDLE')
         self.assertEqual(json.loads(self.controller.report_path.read_text())['submission_attempts_total'], 2)
 
-    def test_batch_that_passes_shadow_does_not_also_execute(self):
+    def test_batch_executes_first_and_checks_exposure_before_second(self):
         self.controller.persist([self.event(), self.event(2)])
         self.assertTrue(self.controller.proof_valid())
-        self.assertFalse(self.f.sends)
+        self.assertEqual(len(self.f.sends), 2)
+        self.assertEqual(self.controller.execution_reasons['P2_DEMO_RECONCILIATION_REQUIRED'], 1)
 
     def test_restart_deduplication_and_loss_reconciliation(self):
         self.rehearse(); self.controller.persist([self.event(2)])
@@ -176,12 +184,12 @@ class ControllerTests(TestCase):
         restarted.persist([self.event(2)])
         self.assertEqual(len(self.f.sends), 2)
 
-    def test_deleted_rehearsal_disarms_and_next_signal_rehearses_only(self):
+    def test_deleted_proof_revalidates_and_executes_next_signal(self):
         self.rehearse()
         self.journal.redact([next(iter(self.journal.rows.values()))['key']])
         self.assertFalse(self.controller.proof_valid())
         self.controller.persist([self.event(2)])
-        self.assertFalse(self.f.sends)
+        self.assertEqual(len(self.f.sends), 2)
 
     def test_backfill_edit_and_pre_session_are_never_trades(self):
         self.rehearse()

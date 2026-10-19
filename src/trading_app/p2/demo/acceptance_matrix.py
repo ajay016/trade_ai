@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-4'
+VERSION='workflow-acceptance-5'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -158,6 +158,16 @@ CASES.append(case('test_p2_entry_dependencies','DependencyTests','backfilled_clo
 CASES.append(case('test_p2_entry_dependencies','DependencyTests','identical_edit_keeps_confirmed_close_valid','Identical edit keeps confirmed close valid'))
 
 CASES.append(case('test_p2_entry_dependencies','DependencyTests','failed_replacement_does_not_poison_later_independent_entry','Failed replacement does not poison later independent entry'))
+
+CASES.append(case('test_p2_first_signal','FirstSignalTests','first_signal_validates_then_executes_once_across_restart','First signal validates then executes once across restart'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','failed_validation_sends_nothing_and_next_signal_can_execute','Failed validation sends nothing and next signal can execute'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','rejected_row_is_not_retried_when_later_batch_row_passes','Rejected row is not retried when later batch row passes'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','slow_validation_does_not_refresh_receipt','Slow validation does not refresh receipt'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','price_change_after_validation_is_rechecked','Price change after validation is rechecked'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','stop_after_validation_prevents_execution','Stop after validation prevents execution'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','lost_ack_on_first_signal_halts_without_resend','Lost ack on first signal halts without resend'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','backfill_and_conflicting_batch_cannot_certify_startup','Backfill and conflicting batch cannot certify startup'))
+CASES.append(case('test_p2_first_signal','FirstSignalTests','crash_after_proof_does_not_replay_saved_signal_on_restart','Crash after proof does not replay saved signal on restart'))
 
 def summarize(rows):
     expected={c['test'] for c in CASES}
