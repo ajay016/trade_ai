@@ -1,0 +1,19 @@
+{
+  "version": "p2-exit-extension-v1",
+  "start": "2026-10-13T18:10:00+00:00",
+  "end": "2026-10-19T18:10:00+00:00",
+  "page_seconds": 300,
+  "max_pages": 1728,
+  "max_rows": 5000000,
+  "max_bytes": 104857600,
+  "extension_embargo_seconds": 3600,
+  "max_wall_seconds": 1800,
+  "selection": "FROZEN_BROKER_ONLY_BREAKOUT_NONOVERLAPPING_2H",
+  "partition": "PRESERVE_OLD_SPLITS_APPEND_DEVELOPMENT_EVALUATION",
+  "training_enabled": false,
+  "orders_enabled": false,
+  "promotion_enabled": false,
+  "terminal_outcome": "READY_FOR_PROTOCOL or INCONCLUSIVE; no automatic further extension",
+  "provenance": "HISTORICAL_RETRIEVAL_NOT_ORIGINAL_RECEIPTS",
+  "untouched_evaluation": false
+}

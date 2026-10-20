@@ -1,5 +1,39 @@
 # Current project handoff
 
+## October 21: Phase 3.2 extension completed - READY_FOR_PROTOCOL
+
+Built a separate, bounded broker-data extension for October 14 at 00:10 through
+October 20 at 00:10 Dhaka (exclusive end). Its read-only worker, API allowlist,
+checkpoints and passive demo-health guard do not modify trading behavior.
+Actually queried all 1,728 intervals: 1,060,600 ticks, 5,691 distinct candles,
+15,772,975 compressed bytes; 42 new broker-only setups, 293 decision rows,
+284 resolved and nine censored gross proxy labels. These are not account profits.
+All six exploratory sample floors pass. Training pre/post-TP1 counts remain
+30/17 and validation 11/6. Development evaluation now has 41/30 resolved setups;
+post-TP1 rose from five to 30. Original hashes, boundaries and exclusions were
+preserved. This inspected extension is not an untouched model test.
+82 distinct tests passed: 80-test regression plus final 18-test suite containing
+two additional tests; overlap counted once. Initial sandbox fixture access failed;
+actual offline test runs passed outside the sandbox. No model fits or research orders.
+The demo remained healthy at 01:42 Dhaka, with one open position, enabled orders,
+no last_error and unchanged settings digest. No demo start/stop/recovery, risk or
+.env changes. Both broker alternatives and unrelated P1 work/next step preserved.
+This completes the bounded Phase 3.2 extension. NEXT: finish Phase 3.2's fixed
+model/cost/evaluation protocol and later untouched interval, then Phase 4 fitting
+(maximum two families/12 fits). No automatic extra data extension. Operational
+2.1-2.2 acceptance and conditional Phases 5-9 remain separate.
+New functions: p2/exit_extension.py register, inspect, BudgetSource, collect,
+build and merge_capacity; services/p2_exit_extension.py CLI, ReadOnlyMT5 and
+passive demo_health. Protocol and 18 focused tests are new.
+Full phase table, results and exact research/demo commands:
+[p2_exit_extension.md](p2_exit_extension.md).
+Report: data/p2/reports/exit_extension/index.html.
+Saved-data commands: python -m trading_app.services.p2_exit_extension status
+and python -m trading_app.services.p2_exit_extension build.
+The bounded collection uses collect --batches 144 with the documented terminal
+path. Existing demo commands are unchanged; do not start a second controller.
+
+
 ## October 20, 23:46 Dhaka: user-started controller healthy
 
 Read-only check: MT5 and the user-started Python launcher/child were running.
