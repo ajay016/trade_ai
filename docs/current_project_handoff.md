@@ -1,5 +1,18 @@
 # Current project handoff
 
+## October 20, 23:17 Dhaka: owner restart status check
+
+Read-only p2_demo_run status returned STOPPED/READY_TO_START with last_error null;
+its heartbeat was the historical 21:03 Dhaka recovery snapshot. Direct filesystem
+inspection found no engine.stop halt and no stop request. Read-only OS process
+inventory found MT5 running and no p2_demo_run controller. No fresh broker account
+inspection, resume, start, stop, settings change or order was performed. Owner can
+start ONE controller using the standard run command; resume is unnecessary unless
+a new saved halt appears. Check two advancing status heartbeats after startup,
+CONNECTED_IDLE/RECORDING, last_error null, quote_quality OK and Telegram roundtrip.
+WAITING_FOR_FRESH_SHADOW may validate and execute the first eligible signal inline.
+
+
 ## October 20: EXTRA/latest-details linking repaired and verified
 
 Implemented causal same-channel entry anchors (entry_context.latest), latest
