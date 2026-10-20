@@ -1,5 +1,22 @@
 # P2 continuation handoff
 
+## October 20: second-allocation quote-refresh halt fixed
+
+The 20:12 Dhaka OPEN GOLD SELLS filled allocation 1, then SL20 recalculation
+changed allocation 2's reservation contract and raised P2_GROUP_REQUEST_CHANGED.
+Fixed NativeGroups.refresh_unsent / NativeBroker.prepare_pair to rebind only a
+verified never-attempted second leg under locks; sent requests and settings stay
+unchanged. New moving-quote reproduction failed before the repair; 207 regression
+tests passed afterward. Real read-only inspection and resume passed at20:42Dhaka:
+21 historical attempts, zero open/pending, equity398.92, no orders sent. Latest
+first allocation closed for-39.63; this is not today's total. Halt cleared;
+controller LEFT STOPPED/READY_TO_START. Resume already run; owner can start ONE
+controller with the standard run command. Do not repeat migrations.
+
+Phase2.3e/f repair;2.1-2.2 operational acceptance and the separate3.2 bounded
+research extension remain. Cause, exact commands, changed functions and test
+coverage: [p2_group_quote_refresh_fix.md](p2_group_quote_refresh_fix.md).
+
 ## October 20: Phase 3.2 tied-quote invariance study completed
 
 Implemented and ran `python -m trading_app.services.p2_exit_ties` on the same72

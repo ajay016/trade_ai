@@ -160,6 +160,8 @@ class NativeBroker(NativeChecks):
         from trading_app.p2.demo.equity_sizing import request_lots
         if any(number(r['volume']) != request_lots(self.settings,{},r) for r in requests):
             raise ValueError('P2_DEMO_VOLUME_INVALID')
+        from trading_app.p2.demo.native_groups import NativeGroups
+        NativeGroups(self).refresh_unsent(requests)
         self.pairs[requests[0]['signal_key']] = requests
 
     def check(self, request):

@@ -6,7 +6,7 @@ from trading_app.p2.demo.engine import confirmed
 from trading_app.p2.demo.pending import pending_confirmed, terminal_confirmed
 from trading_app.p2.demo.group_reservations import GroupReservations, TERMINAL
 from trading_app.p2.shadow.inputs import fingerprint, number
-from trading_app.p2.storage.journal import WriterLock
+from trading_app.p2.storage.journal import WriterLock, atomic_json
 from trading_app.p2.demo.equity_sizing import risk_limit
 
 
@@ -156,6 +156,68 @@ class NativeGroups:
         with WriterLock(self.broker.path.with_suffix('.lock')):
             store,evidence,snapshot=self.capture()
             return store.reconcile(evidence,snapshot=snapshot,now=self.broker.clock())
+
+    def refresh_unsent(self, pair):
+        """Rebind only a never-attempted second leg to its fresh SL20 calculation."""
+        b = self.broker
+        old_pair = b.pairs.get(pair[0]['signal_key'])
+        if not old_pair or not self.path.exists():
+            return
+        from trading_app.p2.demo.stop_distance import POLICY, select
+        if b.settings.max_combined_risk_usd != POLICY:
+            return
+        if all(contract(old) == contract(new) for old, new in zip(old_pair, pair)):
+            return
+        # The first fill is immutable. Only the pending second allocation can
+        # change, under the same native lock that precedes every send intent.
+        with WriterLock(b.path.with_suffix('.lock')):
+            store = self.store()
+            with WriterLock(store.path.with_suffix('.lock')):
+                state = store.read()
+                group = state['groups'].get(pair[0]['signal_key'])
+                if not group:
+                    return
+                old, new = old_pair[1], pair[1]
+                leg = group['legs'].get(new['client_key'])
+                native = b.read()
+                engine = json.loads(b.engine_path.read_text())
+                record = engine['signals'].get(new['signal_key'], {})
+                allowed = {'price', 'combined_risk_usd', 'sl', 'stop_audit'}
+                if (pair[0] != old_pair[0] or new.get('entry_kind') == 'LIMIT'
+                        or not leg or leg['state'] != 'RESERVED' or leg['seen_open']
+                        or leg['request_digest'] != contract(old)
+                        or new['client_key'] in native['attempts']
+                        or {k:v for k,v in old.items() if k not in allowed}
+                           != {k:v for k,v in new.items() if k not in allowed}
+                        or engine['account_key'] != b.account_key() or engine['halted']
+                        or engine['settings_digest'] != b.settings.digest
+                        or record.get('state') != 'SUBMITTING'
+                        or len(record.get('legs', [])) != 1
+                        or record['legs'][0]['request'] != pair[0]
+                        or not confirmed(pair[0], b.evidence(pair[0]))):
+                    raise ValueError('P2_GROUP_REQUEST_CHANGED')
+                previous = old.get('stop_audit') or {}
+                if previous.get('policy') != POLICY:
+                    raise ValueError('P2_GROUP_REQUEST_CHANGED')
+                spec = b.source.module.symbol_info(new['symbol'])
+                sl, audit = select(previous['provider_sl'], new['price'], new['side'],
+                                   str(spec.trade_tick_size))
+                if new.get('stop_audit') != audit or number(new['sl']) != sl:
+                    raise ValueError('P2_GROUP_REQUEST_CHANGED')
+                amounts = self.amounts(new)
+                # Never release reservation capacity during repricing. Fresh
+                # admission still checks the complete account before submission.
+                amounts = {k:str(max(number(leg[k]), number(v))) for k,v in amounts.items()}
+                digest = contract(new)
+                group.setdefault('quote_refreshes', []).append(dict(
+                    client_key=new['client_key'], at=b.clock().isoformat(),
+                    previous_request=old, request=new))
+                leg.update(request_digest=digest, **amounts)
+                leg['evidence'] = dict(request_digest=digest, state='RESERVED',
+                                       verified=True, **amounts)
+                group['contract']['legs'][new['client_key']].update(
+                    request_digest=digest, **amounts)
+                atomic_json(store.path, state)
 
     def admit(self, pair, request):
         """Under native writer lock before send intent; final native checks follow."""
