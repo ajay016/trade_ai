@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-6'
+VERSION='workflow-acceptance-7'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -22,11 +22,27 @@ for method, label in [
     ('late_details_no_entry_distance_check_and_restart_no_duplicates','Later details amend after restart without another entry'),
     ('extra_group_has_parent_and_third_call_hits_limit','EXTRA group preserves parent and aggregate limits'),
     ('ambiguous_details_do_not_open_third_or_modify_wrong_group','Ambiguous details cannot redirect positions'),
-    ('risk_increasing_details_keep_original_protection','Risk-increasing details retain existing protection'),
+    ('risk_increasing_details_keep_original_protection','Over-cap details retain existing protection under the legacy signed cap'),
+    ('wider_provider_stop_allowed_within_aggregate_cap','Wider provider SL accepted under account-wide risk check'),
+    ('wider_stop_counts_other_open_group','Other open groups count before widening SL'),
+    ('risk_changed_during_native_preflight_prevents_widening','Revalue aggregate exposure after broker preflight'),
+    ('equity_policy_short_call_details_and_tp1_close_sequence','Equity sizing, provisional prices, wider details, EXTRA and linked closes'),
     ('lost_amend_ack_preserves_binding_and_no_resend','Lost amendment acknowledgement cannot replay'),
     ('lost_entry_ack_stops_second_leg_without_resend','Lost short-entry acknowledgement cannot replay'),
 ]:
     CASES.append(case('test_p2_provisional','ProvisionalTests',method,label))
+for cls,method,label in [
+    ('EquitySizingTests','every_boundary_and_just_below','Every equity tier and boundary'),
+    ('EquitySizingTests','plan_sizes_both_targets_retains_provider_stop_over_fifty','Provider stop retained above old USD50 cap'),
+    ('EquitySizingTests','provisional_buy_and_sell_approved_price_distances','Temporary BUY/SELL SL20 TP5/10'),
+    ('EquitySizingTests','legacy_cap_still_applies_without_migration','Existing signed settings stay enforced'),
+    ('EquityNativeTests','native_entry_two_allocations_and_duplicate_restart','Equity-sized native fake fills and duplicate protection'),
+    ('EquityNativeTests','native_equity_change_after_first_fill_does_not_resize_second','Tier frozen between allocations'),
+    ('EquityNativeTests','insufficient_margin_still_prevents_orders','Native margin guard remains'),
+    ('EquityMigrationTests','existing_concurrent_policy_migrates_without_rewriting_requests','Migration preserves original requests and halt'),
+    ('EquityMigrationTests','new_policy_crash_rolls_back_old_binding','Interrupted policy migration rollback'),
+]:
+    CASES.append(case('test_p2_equity_sizing',cls,method,label))
 for method,label,kind in [
     ('early_close_then_runner_protection_and_tp2_close','Corrected entry retains TP1/TP2 ownership','WORKFLOW'),
     ('newer_skipped_corrected_idea_does_not_close_older_pair','Skipped corrected idea cannot close older pair','GUARD'),
@@ -48,7 +64,7 @@ LIMITS=[
     ('AROUND_ENTRY','Around-entry adverse tolerance is undefined; no close is guessed.'),
     ('EXTENDED_WAIT','No wait beyond the original message/receipt deadline; restart cancels unsent triggers.'),
     ('LINKED_ENTRY_LIMITS','Signed concurrency policy required; one linked child per original. Explicit directional EXTRA can use provisional protection; ambiguous/recursive entries remain blocked.'),
-    ('PROVISIONAL_DETAILS','1R/2R temporary targets are a deterministic policy, not a proven optimum. Later details cannot widen existing stops; missing details retain protection.'),
+    ('PROVISIONAL_DETAILS','Equity policy uses owner-selected temporary SL20/TP1 5/TP2 10 price units; legacy policy retains 1R/2R. Later details may widen under account funding/risk checks; missing details retain protection. Neither policy proves an optimal exit.'),
     ('INCOMPLETE_REFERENCE','Ambiguous trade/allocation references and conditional continuations can remain blocked.'),
     ('CORRECTION_SCOPE','Corrections require exact replies, valid complete contracts and both sources fresh in the same healthy session.'),
     ('REAL_BROKER','Actual broker reconciliation and observed operational acceptance remain pending.'),

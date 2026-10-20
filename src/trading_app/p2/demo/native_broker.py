@@ -97,7 +97,8 @@ class NativeBroker(NativeChecks):
                 p.account_key != self.account_key() or p.settings_digest != self.settings.digest or
                 self.clock() >= timestamp(p.expires_at)):
             raise ValueError('P2_DEMO_NATIVE_NOT_ARMED')
-        if number(self.read()['starting_balance']) != Decimal('100'):
+        from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY
+        if self.settings.lots_per_allocation != EQUITY_POLICY and number(self.read()['starting_balance']) != Decimal('100'):
             raise ValueError('P2_DEMO_EXPECTED_100_START_BALANCE')
         self.source.check_identity()
         if self.engine_path.with_suffix('.stop').exists():
@@ -154,6 +155,11 @@ class NativeBroker(NativeChecks):
     def prepare_pair(self, requests):
         if len(requests) != 2 or [r['allocation'] for r in requests] != [1, 2]:
             raise ValueError('P2_DEMO_PAIR_INVALID')
+        if requests[0].get('equity_sizing') != requests[1].get('equity_sizing'):
+            raise ValueError('P2_EQUITY_SIZING_PAIR_MISMATCH')
+        from trading_app.p2.demo.equity_sizing import request_lots
+        if any(number(r['volume']) != request_lots(self.settings,{},r) for r in requests):
+            raise ValueError('P2_DEMO_VOLUME_INVALID')
         self.pairs[requests[0]['signal_key']] = requests
 
     def check(self, request):
@@ -173,6 +179,8 @@ class NativeBroker(NativeChecks):
                     'entry_high':request['price'],'sl':request['sl'],
                     'targets':{r['allocation']:r['tp'] for r in pair},'valid_until':request['valid_until'],
                     'pending_expires_at':request['expires_at']}
+            if request.get('equity_sizing'):
+                signal['equity_sizing'] = request['equity_sizing']
             if self.clock()>timestamp(request['valid_until']):
                 raise ValueError('P2_DEMO_STALE_SIGNAL')
             computed=limit_plans(signal,snapshot,self.settings,self.clock())
@@ -205,7 +213,8 @@ class NativeBroker(NativeChecks):
         if abs(price - number(request['price'])) > number(s.slippage_buffer):
             raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
         lot = number(request['volume'], positive=True)
-        if (request['symbol'] != s.broker_symbol or lot != number(s.lots_per_allocation) or
+        from trading_app.p2.demo.equity_sizing import request_lots, exceeds_cap
+        if (request['symbol'] != s.broker_symbol or lot != request_lots(s,snapshot,request) or
                 not number(snapshot['volume_min']) <= lot <= number(snapshot['volume_max']) or lot % number(snapshot['volume_step'])):
             raise ValueError('P2_DEMO_VOLUME_INVALID')
         raw = m.symbol_info(s.broker_symbol)
@@ -240,7 +249,7 @@ class NativeBroker(NativeChecks):
             if loss is None or signed(loss) >= 0:
                 raise ValueError('P2_DEMO_BROKER_CALCULATION_UNAVAILABLE')
             risk -= signed(loss)
-        if risk > number(s.max_combined_risk_usd):
+        if exceeds_cap(s,risk):
             raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
         if margin + risk > number(snapshot['margin_free']):
             raise ValueError('P2_DEMO_COMBINED_MARGIN_LIMIT')
@@ -501,6 +510,13 @@ class NativeBroker(NativeChecks):
             return state
 
     def manage(self,request,operation,key,deadline):
+        # Serialize amendments with entry admission across the final native send.
+        # Releasing the writer lock between risk validation and submission would
+        # let another entry spend the same account capacity.
+        with WriterLock(self.path.with_suffix('.lock')):
+            return self._manage(request,operation,key,deadline)
+
+    def _manage(self,request,operation,key,deadline):
         """One durable, account-owned close/modification; never resend uncertainty."""
         from trading_app.p2.demo.management_execution import path,read,prepare,refresh
         with WriterLock(path(self).with_suffix('.lock')):

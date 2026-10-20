@@ -123,11 +123,11 @@ def prepare(broker,request,operation,key,deadline):
         elif operation['action'] in ('AMEND_SL','AMEND_TP'):
             targets['sl' if operation['action']=='AMEND_SL' else 'tp']=operation['price']
         elif operation['action']=='AMEND_PROTECTION':
-            # Later details amend both protective levels in one broker request.
-            # The original stop-risk bound and every native check still apply.
+            # A source-bound detail batch may widen temporary protection after
+            # account-wide risk and margin checks, not a per-original-stop veto.
             targets.update(sl=operation['sl'],tp=operation['tp'])
-            if direction*(number(targets['sl'])-number(p.sl))<0:
-                raise ValueError('P2_MANAGEMENT_RISK_INCREASE')
+            from trading_app.p2.demo.amendment_risk import check as check_amendment_risk
+            action['aggregate_risk_usd'] = check_amendment_risk(broker,request,operation,key,deadline)
         else:raise ValueError('P2_MANAGEMENT_ACTION_UNSUPPORTED')
         step=number(getattr(raw,'trade_tick_size',0) or point,positive=True)
         if any(number(x,positive=True)%step for x in targets.values()):raise ValueError('P2_MANAGEMENT_PRICE_STEP')
@@ -135,7 +135,7 @@ def prepare(broker,request,operation,key,deadline):
         if direction*(quote-number(targets['sl']))<=distance or direction*(number(targets['tp'])-quote)<=distance:
             raise ValueError('P2_MANAGEMENT_STOP_DISTANCE')
         # Explicit amendments cannot widen risk beyond the original approved stop.
-        if direction*(number(targets['sl'])-number(request['sl']))<0:
+        if operation['action']!='AMEND_PROTECTION' and direction*(number(targets['sl'])-number(request['sl']))<0:
             raise ValueError('P2_MANAGEMENT_RISK_INCREASE')
         if direction*(number(targets['tp'])-number(p.price_open))<=0:
             raise ValueError('P2_MANAGEMENT_TARGET_NOT_PROFIT_SIDE')
@@ -151,6 +151,8 @@ def prepare(broker,request,operation,key,deadline):
     current=owned_position(broker,request,broker.evidence(request))
     if any(getattr(current,k)!=getattr(p,k) for k in ('ticket','volume','sl','tp')):
         raise ValueError('P2_MANAGEMENT_POSITION_CHANGED')
+    if operation['action']=='AMEND_PROTECTION':
+        action['aggregate_risk_usd'] = check_amendment_risk(broker,request,operation,key,deadline)
     if band:
         # order_check may take time. A changed price cannot bypass the explicit
         # exit condition using an earlier in-range snapshot.

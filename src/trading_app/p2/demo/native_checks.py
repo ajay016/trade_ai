@@ -41,6 +41,7 @@ class NativeChecks:
             'loss_used_usd': str(max(Decimal(0), self.initial_equity - equity)),
             'loss_basis': 'SHADOW_SESSION_EQUITY_DECLINE_ONLY',
             'margin_free': str(number(getattr(account, 'margin_free', None))),
+            'equity_usd': str(equity),
             **self.quote_snapshot(require_fresh_quote=require_fresh_quote),
             **{k: spec[k] for k in ('volume_min', 'volume_max', 'volume_step',
                                    'stops_distance', 'tick_size', 'contract_size', 'point')},
@@ -102,7 +103,8 @@ class NativeChecks:
         blockers = []
         if sum(margins) + risk > number(snapshot['margin_free']):
             blockers.append('P2_DEMO_COMBINED_MARGIN_LIMIT')
-        if risk > number(settings.max_combined_risk_usd):
+        from trading_app.p2.demo.equity_sizing import exceeds_cap
+        if exceeds_cap(settings,risk):
             blockers.append('P2_DEMO_BROKER_RISK_LIMIT')
         if not all(c['check_passed'] for c in checks):
             blockers.append('P2_DEMO_BROKER_CHECK_REJECTED')

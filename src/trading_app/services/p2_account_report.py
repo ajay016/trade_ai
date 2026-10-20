@@ -40,15 +40,21 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
     settings = [
         ('Broker / instrument', 'Exness demo / ' + str(draft.get('broker_symbol', 'Not configured'))),
         ('Owner-selected starting balance', '100 USD; broker balance checked separately'),
-        ('Size per allocation', str(draft.get('lots_per_allocation', 'Not configured')) + ' lot; two equal allocations'),
-        ('Positions per signal', 'TP1 allocation + TP2 allocation; maximum one active signal'),
+        ('Size per allocation', 'Equity tiers; freeze one tier for both TP allocations'
+         if draft.get('lots_per_allocation')=='EQUITY_TIERS_V1'
+         else str(draft.get('lots_per_allocation', 'Not configured')) + ' lot; two equal allocations'),
+        ('Positions per signal', 'TP1 allocation + TP2 allocation; active groups limited by signed concurrency policy'),
         ('Stop policy (last run)', 'Cap an over-limit SL below $500 equity; keep provider SL at $500 or more'
          if controller.get('stop_policy') == 'CAP_BELOW_500_V1' else 'Keep the original provider SL on both allocations'),
-        ('Configured stop policy for next run', proposal.get('configured_stop_policy', 'KEEP_ORIGINAL_SL')),
+        ('Configured stop policy for next run', 'Provider SL; early calls temporarily SL20 / TP1 5 / TP2 10 price units'
+         if draft.get('max_combined_risk_usd')=='PROVIDER_SL_V1'
+         else proposal.get('configured_stop_policy', 'KEEP_ORIGINAL_SL')),
         ('Channel management on next run', proposal.get('configured_management_policy','DISABLED')),
         ('Runner stop policy (last run)',controller.get('runner_stop_policy','ORIGINAL_STOP')),
         ('Replacement policy on next run',proposal.get('configured_replacement_mode','DISABLED')),
-        ('Estimated combined stop-risk limit', draft.get('max_combined_risk_usd'), 'USD'),
+        ('Estimated combined stop-risk limit', 'Provider SL; no fixed USD cap; funding checks remain'
+         if draft.get('max_combined_risk_usd')=='PROVIDER_SL_V1'
+         else str(draft.get('max_combined_risk_usd'))+' USD'),
         ('Cumulative loss restriction on next run', 'Removed by owner', 'Loss history is retained for reporting'),
         ('Cumulative loss restriction (last run)', controller.get('cumulative_loss_gate', 'OLD_OR_UNKNOWN_RUNTIME; restart to load signal-risk-4')),
         ('Maximum quoted spread', draft.get('max_spread'), 'gold price units'),

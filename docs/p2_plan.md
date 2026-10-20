@@ -1,5 +1,36 @@
 # P2: Telegram signal collection and evaluation
 
+## October 20: owner equity-sizing revision and finite Phase 2 completion scope
+
+Owner replaced fixed sizing and the fixed USD50 risk cap with equity tiers and
+provider SL geometry. Per TP allocation: below100=0.01;100=0.02;600=0.03;
+800=0.04;1000=0.05;1500=0.06;2000=0.08;3000=0.10;5000=0.12;
+6000=0.15;8000=0.18;10000+=0.25 lots (USD thresholds inclusive).
+Each signal has TWO allocations; total volume is twice the tier. Freeze equity
+and volume per new signal; downgrade on a later signal if equity falls. Do not
+resize existing positions or multiply the tier on DOUBLE LOTSIZE messages.
+Actual provider SL is retained; a usual 20-price-unit distance is not a USD loss
+limit and does not mandate a 20-unit stop on every signal. Native lot-step,
+margin, account ownership, freshness and group-capacity checks remain.
+
+Phase2.3a-f remaining work: reviewed full-sequence coverage and demonstrated
+interpretation/linking repairs; provider-detail SL amendments; versioned sizing
+and safe activation; integrated native/failure tests. No LLM installation is
+required for the known workflow. An LLM is conditional on measured unresolved
+language gaps, not a prerequisite and never an order sender. No market ML in
+this execution work. Phase2.1-2.2 is the separate 10-active-day operational
+review and can run alongside Phase3 data/protocol preparation. Do not mark
+operational acceptance complete from offline tests or claim universal wording
+coverage. Phases1 and3-9 retain the published roadmap scope.
+
+Sizing/protection code and fake-broker tests are implemented. Production migration
+is NOT applied. Owner selected temporary SL20 / TP1 5 / TP2 10 price units.
+Current implementation/activation evidence is recorded in p2_equity_sizing.md.
+This notice authorizes no controller start or broker order. Existing signed
+runtime settings remain authoritative until a tested stopped-account migration;
+do not hand-edit approvals or ledgers to enable the policy.
+
+
 ## October 20: Phase 2.3 provisional-entry extension (implemented; offline tests passed)
 
 Owner explicitly requests immediate OPEN GOLD BUY/SELL entries, EXTRA entries,

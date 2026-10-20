@@ -133,12 +133,83 @@ class ProvisionalTests(TestCase):
         self.assertEqual(len(self.calls),2,self.decision(4))
 
     def test_risk_increasing_details_keep_original_protection(self):
+        self.m.order_calc_profit=lambda side,symbol,volume,start,end: (end-start)*volume*100*(1 if side==0 else -1)
         self.emit('OPEN GOLD BUYS',1)
         stops=[p.sl for p in self.n.positions]
         self.detail(sl=2900)
         self.assertFalse(self.calls)
         self.assertEqual([p.sl for p in self.n.positions],stops)
-        self.assertEqual(self.decision(2)['outcome'],'P2_MANAGEMENT_RISK_INCREASE')
+        self.assertEqual(self.decision(2)['outcome'],'P2_MANAGEMENT_AGGREGATE_RISK_LIMIT')
+
+    def test_wider_provider_stop_allowed_within_aggregate_cap(self):
+        self.m.order_calc_profit=lambda side,symbol,volume,start,end: (end-start)*volume*100*(1 if side==0 else -1)
+        self.emit('OPEN GOLD BUY',1)
+        self.detail(sl=2980)
+        self.assertEqual(len(self.calls),2,self.decision(2))
+        self.assertEqual([p.sl for p in self.n.positions],[2980,2980])
+        self.assertEqual(len(self.n.sends),2)
+        self.m.raw.bid=3005;self.m.raw.ask=3005.2
+        self.emit('Close TP1 here and move SL to entry',3,reply_to_message_id=2)
+        self.assertEqual(len(self.n.positions),1,self.decision(3))
+        self.assertEqual(self.n.positions[0].sl,self.n.positions[0].price_open)
+
+    def test_wider_stop_counts_other_open_group(self):
+        self.m.order_calc_profit=lambda side,symbol,volume,start,end: (end-start)*volume*100*(1 if side==0 else -1)
+        self.emit('OPEN GOLD BUY',1)
+        self.emit('OPEN EXTRA GOLD BUYS',2,reply_to_message_id=1)
+        self.detail(mid=3,reply=1,sl=2980)
+        self.assertFalse(self.calls)
+        self.assertEqual(self.decision(3)['outcome'],'P2_MANAGEMENT_AGGREGATE_RISK_LIMIT')
+
+    def test_risk_changed_during_native_preflight_prevents_widening(self):
+        self.m.order_calc_profit=lambda side,symbol,volume,start,end: (end-start)*volume*100*(1 if side==0 else -1)
+        self.emit('OPEN GOLD BUY',1)
+        original=self.m.order_check
+        def changed(request):
+            result=original(request)
+            if request.get('action')==6:
+                self.m.order_calc_profit=lambda *args:-1000
+            return result
+        with patch.object(self.m,'order_check',side_effect=changed):
+            self.detail(sl=2980)
+        self.assertFalse(self.calls)
+
+    def test_equity_policy_short_call_details_and_tp1_close_sequence(self):
+        from trading_app.p2.demo.equity_sizing import POLICY as SIZE_POLICY, PROVIDER_RISK
+        from trading_app.p2.demo.native_broker import NativeBroker
+        from trading_app.p2.demo.controller import consent
+        # New private fake journals emulate a new policy after stopped/flat migration.
+        settings=replace(self.f.settings,lots_per_allocation=SIZE_POLICY,max_combined_risk_usd=PROVIDER_RISK)
+        self.n.m.account.equity=self.n.m.account.margin_free=self.n.m.account.balance=600
+        self.b=NativeBroker(self.n.source,settings,self.n.root/'tier-native.json',
+            self.n.root/'tier-engine.json',self.f.secret,clock=self.n.clock.now)
+        self.b.management_enabled=True;self.b.management_guard=lambda:None
+        self.n.broker=self.b;self.n.settings=settings;self.f.settings=settings
+        self.f.approval=self.n.root/'tier-approval.json'
+        self.f.proof=self.n.root/'tier-proof.json'
+        approval=consent(self.f.approval,settings,self.f.secret,self.n.clock.now(),settings.digest)
+        atomic_json(self.f.approval,seal(dict(approval,account_key=self.b.account_key()),self.f.secret))
+        policy=self.n.root/'tier-concurrent.json'
+        atomic_json(policy,seal(dict(policy=POLICY,scope='owner_demo',account_key=self.b.account_key(),
+            settings_digest=settings.digest,max_groups=2,linked_entries=True,
+            gross_risk_limit_usd=settings.max_combined_risk_usd),self.f.secret))
+        configure(self.b,policy,self.f.secret)
+        self.c=self.f.make_controller()
+        self.m.order_calc_profit=lambda side,symbol,volume,start,end:(end-start)*volume*100*(1 if side==0 else -1)
+        self.emit('OPEN GOLD BUY',1)
+        self.assertEqual([p.volume for p in self.n.positions],[.03,.03],self.decision(1))
+        self.assertEqual([p.sl for p in self.n.positions],[2981,2981])
+        self.assertEqual([p.tp for p in self.n.positions],[3006,3011])
+        self.detail(sl=2970)
+        self.assertEqual([p.sl for p in self.n.positions],[2970,2970],self.decision(2))
+        self.emit('OPEN EXTRA GOLD BUYS',3,reply_to_message_id=1)
+        self.assertEqual(len(self.n.positions),4,self.decision(3))
+        self.m.raw.bid=3005;self.m.raw.ask=3005.2
+        self.emit('Close TP1 here and move SL to entry',4,reply_to_message_id=2)
+        self.assertEqual(len(self.n.positions),3,self.decision(4))
+        self.assertEqual(self.n.positions[0].sl,self.n.positions[0].price_open)
+        self.emit('Close TP2 here',5,reply_to_message_id=2)
+        self.assertEqual(len(self.n.positions),2,self.decision(5))
 
     def test_duplicates_and_identical_edit_only_enter_once(self):
         e=self.event('OPEN GOLD BUYS',1)

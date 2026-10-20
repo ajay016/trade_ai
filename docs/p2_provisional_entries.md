@@ -1,5 +1,16 @@
 # P2: enter on the short call, amend on the details
 
+## Latest October 20: equity tiers and provider-stop revision
+
+The owner has approved equity tiers and temporary SL20/TP1 5/TP2 10 price
+distances. Implementation is separate from activation: the inspected running
+controller still uses legacy0.02/USD50 settings. See [p2_equity_sizing.md](p2_equity_sizing.md)
+for the exact table, stopped/flat migration, start/status/stop commands and limits.
+Later details may widen provisional stops after account-wide risk/funding checks.
+The older blanket prohibition and fixed-sizing descriptions below describe the
+previous release. No agent start/stop/orders or migration occurred.
+
+
 October 20, 2026. Phase 2.3a–f extension requested by the owner.
 
 ## Behaviour

@@ -11,6 +11,7 @@ from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.workflow import understand
 from trading_app.p2.storage.journal import atomic_json
+from trading_app.p2.demo.equity_sizing import PROVIDER_RISK, freeze
 
 VERSION = 'PROVISIONAL_ENTRY_1'
 
@@ -48,23 +49,33 @@ def envelope(row, snapshot, settings, max_groups):
     tick = number(snapshot['tick_size'], positive=True)
     sign = Decimal(1) if op.side == 'BUY' else Decimal(-1)
     entry = number(snapshot['ask' if sign == 1 else 'bid'], positive=True)
-    budget = number(settings.max_combined_risk_usd) / max_groups
-    units = number(snapshot['contract_size'], positive=True)*number(settings.lots_per_allocation)*2
-    distance = (budget-number(settings.cost_buffer_usd))/units-number(settings.slippage_buffer)
+    if settings.max_combined_risk_usd == PROVIDER_RISK:
+        # Owner explicitly selected these temporary PRICE distances. They are
+        # not a monetary loss cap or a rule overriding subsequent provider levels.
+        budget = None
+        distance = Decimal('20')
+        target_distances = (Decimal('5'), Decimal('10'))
+    else:
+        budget = number(settings.max_combined_risk_usd) / max_groups
+        units = number(snapshot['contract_size'], positive=True)*number(settings.lots_per_allocation)*2
+        distance = (budget-number(settings.cost_buffer_usd))/units-number(settings.slippage_buffer)
+        target_distances = None
     if distance <= 0:
         raise ValueError('P2_PROVISIONAL_BUDGET_TOO_SMALL')
     def rounded(value, up):
         return (value/tick).to_integral_value(rounding=ROUND_CEILING if up else ROUND_FLOOR)*tick
     sl = rounded(entry-sign*distance, sign == 1)  # Round towards entry, never enlarge risk.
     distance = sign*(entry-sl)
-    targets = [[i, str(rounded(entry+sign*distance*i, sign == 1))] for i in (1, 2)]
+    targets = [[i, str(rounded(entry+sign*(target_distances[i-1] if target_distances else distance*i), sign == 1))] for i in (1, 2)]
     parsed = dict(parser_version=PARSER_VERSION, provider_id=row['provider_id'],
         source_key=row['key'], source_revision=row['revision'], status='PARSED',
         action='NEW_SIGNAL', symbol='XAUUSD', side=op.side, entry_kind='PROVIDER_PRICE',
         entry_low=str(entry), entry_high=str(entry), stop_loss=str(sl), targets=targets,
         expires_at=None, reason=VERSION)
     provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
-                      budget=str(budget), parsed=parsed)
+                      budget=None if budget is None else str(budget), parsed=parsed)
+    if settings.max_combined_risk_usd == PROVIDER_RISK:
+        provenance['equity_sizing'] = freeze(snapshot['equity_usd'])
     return dict(row, signal_parse=parsed, provisional_entry=provenance)
 
 

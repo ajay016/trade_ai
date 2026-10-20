@@ -36,10 +36,12 @@ class GroupReservations:
         self.path = Path(path)
         if type(max_groups) is not int or max_groups < 1 or not 0 < max_age_seconds <= 60:
             raise ValueError('P2_GROUP_INVALID_LIMITS')
-        if not account_key or not settings_digest or not money(risk_limit) or not money(margin_limit):
+        if (not account_key or not settings_digest or (risk_limit is not None and not money(risk_limit))
+                or (margin_limit is not None and not money(margin_limit))):
             raise ValueError('P2_GROUP_INVALID_BINDING')
         self.binding = dict(account_key=account_key, settings_digest=settings_digest,
-            risk_limit=str(money(risk_limit)), margin_limit=str(money(margin_limit)),
+            risk_limit=None if risk_limit is None else str(money(risk_limit)),
+            margin_limit=None if margin_limit is None else str(money(margin_limit)),
             max_groups=max_groups, max_age_seconds=max_age_seconds)
         if independent_groups:
             self.binding['independent_groups'] = True
@@ -144,9 +146,9 @@ class GroupReservations:
                 state['extra_used'] = True
             risk = sum((money(l['risk']) for l in contracts.values()), Decimal(0))
             margin = sum((money(l['margin']) for l in contracts.values()), Decimal(0))
-            if current['risk'] + risk > min(money(self.binding['risk_limit']), money(snapshot['equity'])):
+            if self.binding['risk_limit'] is not None and current['risk'] + risk > min(money(self.binding['risk_limit']), money(snapshot['equity'])):
                 raise ValueError('P2_GROUP_GROSS_RISK_LIMIT')
-            if (current['margin'] + margin > money(self.binding['margin_limit'])
+            if (self.binding['margin_limit'] is not None and current['margin'] + margin > money(self.binding['margin_limit'])
                     or current['unbooked_margin'] + margin > money(snapshot['free_margin'])):
                 raise ValueError('P2_GROUP_MARGIN_LIMIT')
             if self.binding.get('independent_groups') and (
@@ -199,6 +201,8 @@ class GroupReservations:
                     leg.update(state=status, evidence=deepcopy(e))
             atomic_json(self.path, state)
             totals = self.exposure(state)
-            breach = totals['risk'] > min(money(self.binding['risk_limit']), money(snapshot['equity'])) or totals['margin'] > money(self.binding['margin_limit'])
+            breach = (self.binding['risk_limit'] is not None and
+                      totals['risk'] > min(money(self.binding['risk_limit']), money(snapshot['equity']))) or (
+                          self.binding['margin_limit'] is not None and totals['margin'] > money(self.binding['margin_limit']))
             return dict(status='BLOCKED' if totals['unknown'] or breach else 'RECONCILED',
                         risk=str(totals['risk']), margin=str(totals['margin']), execution_eligible=False)

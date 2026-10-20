@@ -46,9 +46,10 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
     from trading_app.services.p2_demo_run import paths, pending_approved, management_approved, stop_cap_approved, replacement_mode
     from trading_app.p2.demo.concurrency import POLICY
     from trading_app.p2.demo.group_reservations import TERMINAL
+    from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PROVIDER_RISK, risk_limit
     p = paths(root); secret = p['key'].read_bytes()
     # This release implements the owner's exact request, not a risk-setting editor.
-    if lots != '0.02' or max_groups != 2:
+    if lots not in ('0.02',EQUITY_POLICY) or max_groups != 2:
         raise ValueError('P2_SETTINGS_MIGRATION_UNSUPPORTED_REQUEST')
     proposal_path = root/'data/p2/demo/settings.proposed.json'
     proposal_bytes = proposal_path.read_bytes()
@@ -59,7 +60,8 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
     if approval['settings_digest'] != old.digest or approval['settings'] != asdict(old):
         raise ValueError('P2_DEMO_APPROVAL_INVALID')
     policy = p['ledger'].with_name('concurrency_approval.json')
-    revised = replace(old, lots_per_allocation=lots)
+    revised = replace(old, lots_per_allocation=lots,
+                      max_combined_risk_usd=PROVIDER_RISK if lots==EQUITY_POLICY else old.max_combined_risk_usd)
     if old == revised and policy.exists():
         value = unseal(policy, secret)
         if (value.get('settings_digest') == old.digest and value.get('max_groups') == max_groups
@@ -69,7 +71,14 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
     acceptance_ready(root)
     pending_approved(p, old, secret); stop_cap_approved(p, old, secret); replacement_mode(p, old, secret)
     if not management_approved(p, old, secret): raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
-    if policy.exists(): raise ValueError('P2_SETTINGS_EXISTING_POLICY_DIFFERS')
+    previous_policy = unseal(policy,secret) if policy.exists() else None
+    if previous_policy:
+        if (lots!=EQUITY_POLICY or previous_policy.get('settings_digest')!=old.digest
+                or previous_policy.get('max_groups')!=max_groups
+                or previous_policy.get('account_key')!=approval['account_key']
+                or previous_policy.get('linked_entries') is not True
+                or previous_policy.get('group_ledger') not in (None,p['ledger'].stem+'.groups.concurrent.json')):
+            raise ValueError('P2_SETTINGS_EXISTING_POLICY_DIFFERS')
     before = inventory(p['ledger'].parent)
     checked = inspect_recovery(source, old, root, scratch, clock)
     if checked['status'] != 'P2_RECOVERY_INSPECTION_PASSED':
@@ -104,6 +113,11 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
             if value['binding'][1] != old.digest: raise ValueError('P2_SETTINGS_SOURCE_CHANGED')
             value['binding'][1] = revised.digest
             change(target, value)
+        elif name == p['ledger'].with_suffix('.provisional.json').name:
+            value = json.loads(before[name])
+            if value['settings_digest'] != old.digest: raise ValueError('P2_SETTINGS_SOURCE_CHANGED')
+            value['settings_digest'] = revised.digest
+            change(target,value)
     for key in ('approval','pending_approval','management_approval','stop_cap_approval','replacement_approval'):
         if not p[key].exists(): continue
         value = unseal(p[key], secret)
@@ -112,14 +126,18 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
         if key == 'approval':
             value.update(settings=asdict(revised),previous_settings_digest=old.digest,sizing_changed_at=clock().isoformat())
         change(p[key], seal(value, secret))
-    groups = json.loads((scratch/(p['ledger'].stem+'.groups.json')).read_text())
+    old_group_name = (previous_policy or {}).get('group_ledger') or p['ledger'].stem+'.groups.json'
+    groups = json.loads((scratch/old_group_name).read_text())
     if any(l['state'] not in TERMINAL for g in groups['groups'].values() for l in g['legs'].values()):
         raise ValueError('P2_SETTINGS_GROUPS_NOT_SETTLED')
-    groups['binding'].update(settings_digest=revised.digest,max_groups=max_groups,independent_groups=True)
+    groups['binding'].update(settings_digest=revised.digest,max_groups=max_groups,independent_groups=True,
+                             risk_limit=risk_limit(revised))
+    if lots==EQUITY_POLICY:
+        groups['binding']['margin_limit']=None  # Use current broker funding, not the historical $100 anchor.
     group_name=p['ledger'].stem+'.groups.concurrent.json'
     change(p['ledger'].with_name(group_name), groups)
     change(policy, seal(dict(policy=POLICY,scope='owner_demo',account_key=approval['account_key'],
-        settings_digest=revised.digest,gross_risk_limit_usd=old.max_combined_risk_usd,
+        settings_digest=revised.digest,gross_risk_limit_usd=revised.max_combined_risk_usd,
         max_groups=max_groups,linked_entries=True,group_ledger=group_name),secret))
     proposal=json.loads(proposal_path.read_text())
     change(proposal_path,dict(proposal,proposal=asdict(revised),settings_digest=revised.digest,orders_enabled=False))
@@ -130,7 +148,8 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
     atomic_json(transaction_path(root),seal(transaction,secret))
     for item in files: atomic_json(root/item['path'],json.loads(item['after']))
     atomic_json(transaction_path(root),seal(dict(transaction,state='COMMITTED'),secret))
-    return dict(status='P2_SETTINGS_APPLIED',lots_per_allocation=lots,total_lots_per_signal='0.04',
-                max_groups=max_groups,max_combined_risk_usd=old.max_combined_risk_usd,
+    return dict(status='P2_SETTINGS_APPLIED',lots_per_allocation=lots,
+                total_lots_per_signal='TWICE_EQUITY_TIER' if lots==EQUITY_POLICY else '0.04',
+                max_groups=max_groups,max_combined_risk_usd=revised.max_combined_risk_usd,
                 settings_digest=revised.digest,orders_sent=0,orders_enabled=False,halt_cleared=False,
                 inspection=checked,interpretation='CONFIGURED_START_SEPARATELY_AFTER_RECOVERY')

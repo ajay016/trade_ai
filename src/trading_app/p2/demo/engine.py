@@ -13,6 +13,7 @@ from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
 from trading_app.p2.storage.journal import WriterLock, atomic_json
+from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PROVIDER_RISK, freeze, lots, exceeds_cap
 
 
 @dataclass(frozen=True)
@@ -36,7 +37,12 @@ class Settings:
             raise ValueError('P2_DEMO_CONFIG_INVALID')
         for key,value in asdict(self).items():
             if key not in {'expected_server','broker_symbol'}:
+                if (key == 'lots_per_allocation' and value == EQUITY_POLICY or
+                        key == 'max_combined_risk_usd' and value == PROVIDER_RISK):
+                    continue
                 number(value,positive=key not in {'slippage_buffer','cost_buffer_usd'})
+        if (self.lots_per_allocation == EQUITY_POLICY) != (self.max_combined_risk_usd == PROVIDER_RISK):
+            raise ValueError('P2_EQUITY_POLICY_SETTINGS_MISMATCH')
 
     @property
     def digest(self):
@@ -92,7 +98,10 @@ def plans(signal, snapshot, settings, now):
     bid,ask=number(snapshot['bid'],positive=True),number(snapshot['ask'],positive=True)
     if ask<bid or ask-bid>number(settings.max_spread):
         raise ValueError('P2_DEMO_SPREAD_LIMIT')
-    lot=number(settings.lots_per_allocation,positive=True)
+    sizing = signal.get('equity_sizing')
+    if settings.lots_per_allocation == EQUITY_POLICY and sizing is None:
+        sizing = freeze(snapshot['equity_usd'])
+    lot=lots(settings,snapshot,sizing)
     if not number(snapshot['volume_min'],positive=True)<=lot<=number(snapshot['volume_max'],positive=True) or lot%number(snapshot['volume_step'],positive=True):
         raise ValueError('P2_DEMO_VOLUME_INVALID')
     long=signal['side']=='BUY'; direction=Decimal(1) if long else Decimal(-1)
@@ -106,7 +115,7 @@ def plans(signal, snapshot, settings, now):
             'max_entry_deviation':settings.max_entry_deviation,'slippage_buffer':settings.slippage_buffer})
     sl=number(signal['sl'],positive=True)
     stop_audit=signal.get('stop_audit')
-    if signal.get('apply_stop_cap'):
+    if signal.get('apply_stop_cap') and settings.max_combined_risk_usd != PROVIDER_RISK:
         from trading_app.p2.demo.stop_cap import capped_stop
         sl,stop_audit=capped_stop(sl,worst,signal['side'],snapshot,settings)
     minimum=number(snapshot['stops_distance'])
@@ -117,7 +126,7 @@ def plans(signal, snapshot, settings, now):
     # Owner removed the lifetime loss allowance on 2026-10-15. Historical
     # losses remain in the ledger; only this pair's risk is compared with its cap.
     risk=abs(worst-sl)*number(snapshot['contract_size'],positive=True)*lot*2+number(settings.cost_buffer_usd)
-    if risk>number(settings.max_combined_risk_usd):
+    if exceeds_cap(settings,risk):
         raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
     if snapshot['pending_orders'] or any(p['signal_key']!=signal['key'] for p in snapshot['positions']) or len(snapshot['positions'])>1:
         raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
@@ -126,6 +135,7 @@ def plans(signal, snapshot, settings, now):
     return [{'client_key':fingerprint([signal['key'],i]),'signal_key':signal['key'],
              'allocation':i,'side':signal['side'],'symbol':settings.broker_symbol,
              'volume':str(lot),'price':str(entry),'sl':str(sl),'tp':str(targets[i-1]),
+             **({'equity_sizing':sizing} if sizing else {}),
              **({'stop_audit':stop_audit} if stop_audit else {}),
              'combined_risk_usd':str(risk),'slippage_buffer':settings.slippage_buffer,
              'contract_size':snapshot['contract_size'], 'valid_until':signal['valid_until']} for i in (1,2)]
@@ -197,7 +207,7 @@ class Engine:
                 raise ValueError('P2_DEMO_HALTED')
             signal=candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             key=signal['key']
-            if self.stop_cap_enabled:
+            if self.stop_cap_enabled and self.settings.max_combined_risk_usd != PROVIDER_RISK:
                 signal['apply_stop_cap']=True
             if key in state['signals']:
                 return state['signals'][key]
@@ -238,10 +248,12 @@ class Engine:
             from trading_app.p2.demo.native_groups import NativeGroups
             if concurrent:snapshot=NativeGroups(broker).project(snapshot,key)
             requests=plans(signal,snapshot,self.settings,self.clock())
+            if requests[0].get('equity_sizing'):
+                signal['equity_sizing'] = requests[0]['equity_sizing']
             if entry_lineage:
                 for request in requests:request['entry_lineage']=dict(entry_lineage)
             if concurrent:NativeGroups(broker).preview(requests)
-            if self.stop_cap_enabled:
+            if self.stop_cap_enabled and self.settings.max_combined_risk_usd != PROVIDER_RISK:
                 # Freeze one SL for both allocations, even if equity/quotes move
                 # between sends. Rechecks may reject, never silently resize risk.
                 signal['sl']=requests[0]['sl']
@@ -284,7 +296,7 @@ class Engine:
                         first=record['legs'][0]['request']; fill=broker.evidence(first)
                         actual_risk=abs(number(fill['price'])-number(first['sl']))*number(first['volume'])*number(first['contract_size'])
                         combined=actual_risk+(number(request['combined_risk_usd'])-number(self.settings.cost_buffer_usd))/2+number(self.settings.cost_buffer_usd)
-                        if combined>number(self.settings.max_combined_risk_usd):
+                        if exceeds_cap(self.settings,combined):
                             raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
                     if hasattr(broker, 'prepare_pair'):
                         if index:

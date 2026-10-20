@@ -1,5 +1,47 @@
 # Project command reference
 
+## October 20: owner equity tiers and provider-stop update (implementation; migration not applied)
+
+Implemented the approved inclusive equity tiers: per TP allocation0.01 below100;
+0.02 from100;0.03 from600;0.04 from800;0.05 from1000;0.06 from1500;
+0.08 from2000;0.10 from3000;0.12 from5000;0.15 from6000;0.18 from8000;
+0.25 from10000USD. Two equal allocations per signal. Freeze selection for both
+legs; future signals can downgrade; existing positions/history are unchanged.
+New signed policy removes fixed USD50 stop cap and historical starting-equity
+margin ceiling, retaining current broker funding/risk calculations, volume,
+ownership, stop/freeze, freshness and two-group constraints. DOUBLE messages do
+not multiply the tier. Owner explicitly chose temporary SL20/TP1 5/TP2 10 price
+units for short OPEN calls; later details replace those same positions' levels.
+
+Corrected blanket provisional-stop widening veto: validate the frozen detail
+batch against all current/reserved/pending exposure and broker funding, repeat
+after native preflight, and serialize amendment submission with entry admission.
+Legacy signed settings still enforce their USD50 cap until migration. New
+configure-approved EQUITY_TIERS_V1 path requires stopped/flat reconciliation,
+preserves historical requests/halt and has signed crash rollback. No production
+migration, resume, start/stop, real orders, .env edits, ML or P1 work occurred.
+Observed saved controller heartbeat at11:23:15UTC was fresh, legacy0.02/USD50,
+no error,0positions/0pending. This is a snapshot, not a guarantee of current state.
+
+ACTUALLY RUN:197 affected regression tests; final139/139 fixed acceptance
+cases;780 saved-week messages,128/128 reviewed expectations,652unlabelled,
+0halts. Matching final source digests. New race/full dynamic sequence tests
+passed; counts overlap. No measured profit or real-order conclusion.
+
+Commands, changed functions, exact results and limitations:
+[p2_equity_sizing.md](p2_equity_sizing.md). New offline command:
+`python -m trading_app.services.p2_equity_sizing --equity 600`.
+Full operator instructions: [p2_demo_operator_guide.md](p2_demo_operator_guide.md).
+
+Phase2.3c/e/f sizing/protection slice implemented; full2.3 completion is NOT
+claimed. Next remains full available two-week reviewed message expectations and
+repairs for demonstrated interpretation/linking gaps. Current saved-week replay
+has128 labelled expectations, not universal coverage of780messages or two weeks.
+2.1-2.2 actual10-active-day operational review is separate; Phase3 data/protocol
+work can run alongside it. No LLM is required for the known deterministic scope.
+P1 dirty work and its latest recorded next step remain untouched.
+
+
 ## October 20: Phase 2.3 short-call provisional entries implemented
 
 Owner requested immediate OPEN GOLD BUY/SELL, later detail amendments, and EXTRA

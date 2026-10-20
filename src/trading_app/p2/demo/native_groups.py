@@ -7,6 +7,7 @@ from trading_app.p2.demo.pending import pending_confirmed, terminal_confirmed
 from trading_app.p2.demo.group_reservations import GroupReservations, TERMINAL
 from trading_app.p2.shadow.inputs import fingerprint, number
 from trading_app.p2.storage.journal import WriterLock
+from trading_app.p2.demo.equity_sizing import risk_limit
 
 
 def contract(request):
@@ -24,7 +25,8 @@ class NativeGroups:
         b=self.broker
         limit=getattr(b,'max_active_groups',1)
         return GroupReservations(self.path,account_key=b.account_key(),settings_digest=b.settings.digest,
-            risk_limit=b.settings.max_combined_risk_usd,margin_limit=b.read()['baseline_equity'],
+            risk_limit=risk_limit(b.settings),
+            margin_limit=None if risk_limit(b.settings) is None else b.read()['baseline_equity'],
             max_groups=limit,independent_groups=limit>1,
             max_age_seconds=min(60,float(b.settings.max_quote_age_seconds)))
 

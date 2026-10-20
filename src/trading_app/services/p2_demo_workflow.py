@@ -60,14 +60,14 @@ def main(argv=None):
     parser.add_argument('--max-groups',type=int)
     parser.add_argument('--proposal-digest')
     parser.add_argument('--terminal-path')
-    parser.add_argument('--lots-per-allocation',choices=['0.02'])
+    parser.add_argument('--lots-per-allocation',choices=['0.02','EQUITY_TIERS_V1'])
     args=parser.parse_args(argv);root=Path.cwd()
     if args.command!='status' and (args.max_groups is None or not 2<=args.max_groups<=10):
         parser.error('--max-groups must be an explicit value from 2 to 10')
     if args.command=='adopt' and not args.proposal_digest:parser.error('adopt requires --proposal-digest')
     if args.command!='adopt' and args.proposal_digest:parser.error('--proposal-digest belongs to adopt')
     if (args.command=='configure-approved') != bool(args.lots_per_allocation):
-        parser.error('configure-approved requires --lots-per-allocation 0.02')
+        parser.error('configure-approved requires --lots-per-allocation 0.02 or EQUITY_TIERS_V1')
     try:
         result=(json.loads((root/'data/p2/reports/workflow_activation.json').read_text()) if args.command=='status' else
                 run(root,args.max_groups,args.terminal_path,args.proposal_digest,args.lots_per_allocation))
