@@ -10,6 +10,23 @@ import test_p2_management_execution as fixtures
 
 
 class WeeklyLanguageTests(TestCase):
+    def test_reviewed_short_call_word_order_and_lead_ins(self):
+        for side in ('BUY', 'SELL'):
+            for text in (f'NOW OPEN GOLD {side}S', f'Open again gold {side.lower()}s',
+                         f'Anyways!!!!\nOPEN GOLD {side}S NOW',
+                         f'OK!\nNew scalp.\nOpen gold {side.lower()}s.'):
+                intent = understand(event(1, text), PROVIDER)
+                self.assertEqual(intent.status, 'INTERPRETED', text)
+                self.assertEqual([(o.action, o.side) for o in intent.operations],
+                                 [('PRECURSOR', side)], text)
+
+    def test_short_call_lead_ins_do_not_erase_conditions_or_retrospectives(self):
+        for text in ('Do not NOW OPEN GOLD SELLS', 'If price drops\nNOW OPEN GOLD SELLS',
+                     'Anyways\nDo not open gold buys now', 'New scalp\nWait for confirmation\nOpen gold buys',
+                     'We also opened extra gold buys at 3000', 'Out at entry',
+                     '"NOW OPEN GOLD SELLS"', 'New scalp\nClose TP1 here'):
+            self.assertEqual(understand(event(1, text), PROVIDER).operations, (), text)
+
     def test_close_variants_preserve_allocation(self):
         for text in ('tp 1 close here', 'tp 1 here', 'Close tp1 here'):
             intent=understand(event(1,text+'\n+ 30 pips profit\nMove SL to entry'),PROVIDER)

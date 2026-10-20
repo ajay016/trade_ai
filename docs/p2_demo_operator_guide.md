@@ -1,5 +1,50 @@
 # P2 demo — start, status, stop and restart
 
+## Latest October 20: load the short-call repair without duplicate controllers
+
+**The NOW/AGAIN/lead-in repair is implemented; it is not loaded by an already-running process.**
+This notice and p2_equity_sizing.md supersede older fixed-sizing/readiness statements
+below. Full expanded two-week review remains pending; offline checks do not finish
+2.1-2.2 operational acceptance. Do not assume every channel sentence can execute.
+
+1. In a second terminal, run `python -m trading_app.services.p2_demo_run status`.
+2. To load new code, press Ctrl+C in the trading terminal and wait for its prompt.
+   Alternatively run `python -m trading_app.services.p2_demo_run stop` and wait for
+   the trading terminal to exit. Neither action closes trades or cancels pending orders.
+3. If adopting the approved equity tiers, run the configure-approved command below
+   ONCE while stopped and flat. If it reports exposure, do not force the migration.
+4. If status/run reports a saved halt, run resume below; continue only after
+   P2_DEMO_RESTART_CHECK_PASSED. Never delete ledger/halt files.
+5. Run ONE trading controller. Keep that terminal, MT5 and the PC running.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+# One-time equity-policy migration, only when stopped and flat:
+python -m trading_app.services.p2_demo_workflow configure-approved --lots-per-allocation EQUITY_TIERS_V1 --max-groups 2 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Only if a saved halt requires reconciliation:
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Start one continuous demo controller:
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Second terminal:
+```powershell
+python -m trading_app.services.p2_demo_run status
+python -m trading_app.services.p2_account_report
+Start-Process ".\data\p2\reports\account\index.html"
+# Stop entries/management processing when needed:
+python -m trading_app.services.p2_demo_run stop
+```
+
+Status should have a fresh heartbeat, no last_error, and
+`management_grammar_version: channel-workflow-6`. After successful equity migration,
+settings show EQUITY_TIERS_V1 / PROVIDER_SL_V1; old0.02/50 means the old policy.
+The first eligible signal may validate and execute inline; there is no sacrificed
+first rehearsal trade. Freshness, group capacity, funding and broker checks remain.
+No commands in this section were run to change production during this repair.
+Only status and offline tests were run. Full evidence: p2_provisional_entries.md.
+
+
 ## Latest October 20: equity tiers and provider-stop revision
 
 The owner has approved equity tiers and temporary SL20/TP1 5/TP2 10 price

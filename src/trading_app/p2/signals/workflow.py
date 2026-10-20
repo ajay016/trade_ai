@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-5'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-6'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -107,7 +107,7 @@ def understand(event, provider):
         if correction:add('CORRECTION',price=correction[1]);continue
         if line=='ENTER THIS ONE WITH HIGH LOT':
             add('SIZE',scope='NONE',condition='UNSPECIFIED_SIZE');continue
-        opened=re.fullmatch(r'(?:OPEN|OPENING)(?: ONE)?(?: NEW| MORE| EXTRA)? GOLD (BUYS?|SELLS?)(?: POSITION)?(?: NOW| ASWELL FOR THE HEDGE)?',line)
+        opened=re.fullmatch(r'(?:NOW )?(?:OPEN|OPENING)(?: ONE)?(?: NEW| MORE| EXTRA| AGAIN)? GOLD (BUYS?|SELLS?)(?: POSITION)?(?: NOW| ASWELL FOR THE HEDGE)?',line)
         if opened:
             add('ADD' if 'EXTRA' in line else 'PRECURSOR',scope='NONE',side='BUY' if opened[1].startswith('BUY') else 'SELL',
                 condition='HEDGE_MISSING_COMPLETE_CONTRACT' if 'FOR THE HEDGE' in line else 'MISSING_COMPLETE_CONTRACT');continue

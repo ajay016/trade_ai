@@ -82,6 +82,36 @@ class ProvisionalTests(TestCase):
         self.emit('Close TP2 here',4,reply_to_message_id=2)
         self.assertFalse(self.n.positions,self.decision(4))
 
+    def test_reviewed_short_call_sequence_uses_same_positions(self):
+        self.emit('Anyways!!!!\nOPEN GOLD BUYS NOW', 1)
+        self.assertEqual(len(self.n.sends), 2, self.decision(1))
+        identities = [p.identifier for p in self.n.positions]
+        self.detail()
+        self.assertEqual([p.identifier for p in self.n.positions], identities)
+        self.m.raw.bid=3007; self.m.raw.ask=3007.2
+        self.emit('Close TP1 here', 3, reply_to_message_id=2)
+        self.assertEqual(len(self.n.positions), 1)
+        self.assertEqual(self.n.positions[0].sl, self.n.positions[0].price_open)
+        self.emit('Close TP2 here', 4, reply_to_message_id=2)
+        self.assertFalse(self.n.positions)
+        self.emit('OK!\nNew scalp.\nNOW OPEN GOLD SELLS', 5)
+        self.assertEqual(len(self.n.positions), 2, self.decision(5))
+        self.assertTrue(all(p.type == self.m.ORDER_TYPE_SELL for p in self.n.positions))
+        counts = len(self.n.sends), len(self.calls)
+        self.c.persist([observation_from_row(r) for r in list(self.f.journal.rows.values())])
+        self.assertEqual((len(self.n.sends), len(self.calls)), counts)
+
+    def test_again_entry_does_not_close_existing_pair(self):
+        self.emit('OPEN GOLD SELLS', 1)
+        first = {p.identifier for p in self.n.positions}
+        self.emit('Open again gold sells', 2)
+        self.assertEqual(len(self.n.positions), 4, self.decision(2))
+        self.assertTrue(first <= {p.identifier for p in self.n.positions})
+        self.assertFalse(self.calls)  # "Again" is not a close or replace instruction.
+        self.emit('NOW OPEN GOLD SELLS', 3)
+        self.assertEqual(len(self.n.positions), 4, self.decision(3))
+        self.assertEqual(len(self.n.sends), 4)  # Existing two-group policy still applies.
+
     def test_sell_uses_bid_and_keeps_protection_without_details(self):
         self.emit('OPEN GOLD SELLS',1)
         self.assertEqual(len(self.n.positions),2,self.decision(1))

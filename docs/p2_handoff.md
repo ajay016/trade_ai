@@ -1,5 +1,49 @@
 # P2 continuation handoff
 
+## October 20: reviewed short-call wording repaired (Phase 2.3a/b/f)
+
+Inspected the saved October12-16 source and surrounding messages for32 rejected
+rows containing action terms. Four explicit opening instructions were missed:
+NOW OPEN GOLD SELLS, Open again gold sells, and OPEN calls preceded by the exact
+reviewed lead-ins Anyways / New scalp. Grammar channel-workflow-6 now supports
+these variants (both directions). Unknown conditions/negations remain whole-message
+rejections. AGAIN means a new independent idea, not an implicit close or hedge;
+existing two-group and broker checks still apply. Nine malformed/invalid contracts
+and19 commentary/retrospective/unsupported claims remain non-executable.
+
+The latest private expectation manifest is
+`data/p2/reports/week_workflow_expectations_short_calls_20261020.json`:160 reviewed
+messages,620 unlabelled out of780. This targeted review is NOT complete two-week
+coverage. No source message bodies were added to Git. Tests verify short call ->
+same-position details -> TP1 close/runner protection -> TP2 close, duplicate
+receipts, next opposite entry, AGAIN while a group remains open, and capacity.
+
+No trading start/stop, orders, configuration migration, risk, .env or P1 changes.
+Saved status inspected11:52:36UTC:CONNECTED_IDLE,heartbeat age0.2s,no error,
+0positions/0pending,old grammar5 and legacy0.02/USD50 settings. This is a snapshot.
+The running process must be restarted by the owner to load grammar6; the approved
+equity policy separately requires the stopped/flat migration in p2_equity_sizing.md.
+Do not run a second controller. Operational commands: p2_demo_operator_guide.md.
+
+Implemented now:2.3a interpretation repair,2.3b existing detail/reply linkage used,
+2.3f regression coverage. Existing2.3c/d/e protection/management/concurrency remain.
+Remaining2.3:available two-week reviewed sequence coverage and demonstrated gaps;
+no claim of universal comprehension or full Phase2 completion.2.1-2.2 actual
+10-active-day acceptance remains separate. Phase3.1/3.2 causal-data capacity and
+protocol work can continue alongside observation; Phase4 bounded experiments,
+5model shadow,6model demo,7hosting/API,8multi-user,9real-money release remain.
+Phase1 pending-entry implementation is complete. No new ML fits or profit result.
+
+ACTUALLY RUN:87 affected regression tests passed; final workflow-acceptance-8
+143/143 passed; saved-week replay780messages,160/160 reviewed expectations,
+620unlabelled,0halt rows. Matching source digest
+`d8800a0f9ee86459a18bb5f06520591401a19f441d440bb248f3bef05a9d59c4`.
+Source-bound acceptance gate and git diff --check passed. Counts overlap.
+Week fake execution sent6 entry calls/4 management calls; many rows were blocked
+by fixture capacity/risk. This is not a simulation of every signal's P&L or proof
+that all780 messages were understood. No actual orders were sent.
+
+
 ## October 20: owner equity tiers and provider-stop update (implementation; migration not applied)
 
 Implemented the approved inclusive equity tiers: per TP allocation0.01 below100;

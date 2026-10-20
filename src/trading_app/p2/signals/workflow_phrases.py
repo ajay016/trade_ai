@@ -11,6 +11,12 @@ from trading_app.p2.signals.parser import NUMBER
 
 def reviewed_clause(line, lines):
     """Return operation kwargs, [] for a reviewed annotation, or None if unknown."""
+    # Only these reviewed lead-ins may accompany a complete explicit short call.
+    # Never discard arbitrary introductory prose: it may negate/condition entry.
+    if line in ('ANYWAYS', 'NEW SCALP') and any(
+            re.fullmatch(r'(?:NOW )?OPEN(?: AGAIN)? GOLD (?:BUYS?|SELLS?)(?: NOW)?', x)
+            for x in lines):
+        return []
     if line in ('HIGH LOT',):
         return [dict(action='SIZE', scope='NONE', condition='UNSPECIFIED_SIZE')]
     if line in ('EXTRA POSITION', 'FUCK IT', 'FICK IT') and any(

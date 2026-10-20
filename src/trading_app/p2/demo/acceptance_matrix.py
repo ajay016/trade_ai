@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-7'
+VERSION='workflow-acceptance-8'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -10,6 +10,10 @@ def case(module, cls, method, label, kind='WORKFLOW'):
 
 
 CASES = [
+    case('test_p2_weekly_workflow','WeeklyLanguageTests','reviewed_short_call_word_order_and_lead_ins','Reviewed NOW/AGAIN short calls and bounded lead-ins'),
+    case('test_p2_weekly_workflow','WeeklyLanguageTests','short_call_lead_ins_do_not_erase_conditions_or_retrospectives','Short-call negatives and historical claims cannot execute'),
+    case('test_p2_provisional','ProvisionalTests','reviewed_short_call_sequence_uses_same_positions','Reviewed short call, details, closes and next opposite call'),
+    case('test_p2_provisional','ProvisionalTests','again_entry_does_not_close_existing_pair','AGAIN opens independent group without implicit close; capacity retained'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','entry_sl_tp_amend_early_close_restart_and_entry_exit','Entry, SL/TP amendments, early close, restart and entry exit'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','range_hold_entry_expiry_then_new_explicit_closes','Range wait, HOLD, entry-trigger expiry and fresh closes'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','corrected_entry_then_amend_restart_and_management','Corrected entry, target amendment, restart and linked closes'),
