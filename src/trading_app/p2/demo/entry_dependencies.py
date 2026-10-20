@@ -4,6 +4,39 @@ from trading_app.p2.demo.workflow_execution import context
 from trading_app.p2.shadow.inputs import timestamp
 
 
+def later_close_confirmed(controller, workflow, event, operation, saved, causal_sources, native):
+    """Release only an unsent pre-fill close superseded by exact later closure."""
+    if operation['reason'] != 'POSITION_OPENED_AFTER_INSTRUCTION':
+        return False
+    links = event['links']
+    index = operation['index']
+    if index >= len(links) or not links[index]['targets']:
+        return False
+    sources = {workflow.state['ideas'][idea]['source_key'] for idea in links[index]['targets']}
+    from trading_app.p2.shadow.inputs import fingerprint
+    expected_groups = {fingerprint(source) for source in sources}
+    attempts = [a for a in native.values() if a['request']['signal_key'] in expected_groups]
+    # Require every referenced group to be represented. Missing records and
+    # missing positions never stand in for verified closure.
+    if {a['request']['signal_key'] for a in attempts} != expected_groups:
+        return False
+    covered = set()
+    for later in saved.values():
+        if (later.get('source') not in causal_sources or
+                timestamp(later['at']) <= timestamp(event['received_at'])):
+            continue
+        for item in later.get('plan', {}).get('operations', []):
+            if item['operation']['action'] == 'CLOSE' and item['operation']['allocation'] == 'OPEN':
+                covered.update(t['client_key'] for t in item['targets'])
+    for attempt in attempts:
+        if attempt['request']['client_key'] not in covered:
+            return False
+        evidence = controller.broker.evidence(attempt['request'])
+        if evidence.get('status') != 'CLOSED' or evidence.get('history_verified') is not True:
+            return False
+    return True
+
+
 def check(controller, row):
     """No close is inferred from an opposite entry; never retry an old close here.
 
@@ -44,7 +77,10 @@ def check(controller, row):
             raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
         operations = [op for op in matches[0].get('plan', {}).get('operations', [])
                       if op['operation']['action'] == 'CLOSE' and (sequence or op['operation']['allocation'] == 'OPEN')]
-        if len(operations) != len(closes) or any(not op['targets'] and op['reason']!='NO_OWNED_OPEN_ALLOCATION' for op in operations):
+        if len(operations) != len(closes) or any(
+                not op['targets'] and op['reason']!='NO_OWNED_OPEN_ALLOCATION'
+                and not later_close_confirmed(controller, workflow, event, op, saved, causal_sources, native)
+                for op in operations):
             raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
         for op in operations:
             for target, action_key in zip(op['targets'], op['action_keys'], strict=True):

@@ -1,5 +1,24 @@
 # P2 continuation handoff
 
+## October 20: supervised receive-loop verification and stale-close repair
+
+474 distinct execution tests passed, including14 new scenarios through the
+production supervisor, recorder receive loop, controller, workflow, engine and
+native adapter, with simulated Telegram/MT5 APIs. Found/fixed a stale dependency:
+an unsent pre-fill close no longer blocks new entry after a later full close of
+the same allocations is verified in broker history. Partial/unrelated closes
+still block. Ten-cycle/40-allocation lifecycle also passed. No actual orders,
+controller start, risk/settings changes or additional recovery in this turn.
+Read-only status retained the earlier STOPPED/READY_TO_START snapshot.
+
+Remaining: ambiguous EXTRA-parent/details links; queued pre-fill closes are not
+retroactive; uncertain sends and disk failures still stop execution. Existing
+two-group cap unchanged. Phase2.3c/e/f maintenance;2.1-2.2 operational acceptance
+and separate Phase3 research remain. Test functions, commands and evidence:
+[p2_controller_stream_verification.md](p2_controller_stream_verification.md).
+Report:data/p2/reports/controller_stream/index.html.
+
+
 ## October 20: real message bursts and actual DEMO broker test
 
 Fixed bounded message variants and proven-before-send quote changes after a first
