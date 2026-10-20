@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 import json
 
-from trading_app.p2.demo.quote_guard import DecisionRejected
+from trading_app.p2.demo.quote_guard import DecisionRejected, NoSendQuoteMove
 from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
@@ -286,35 +286,58 @@ class Engine:
                 for index in range(2):
                     if self.path.with_suffix('.stop').exists():
                         raise ValueError('P2_DEMO_HALTED')
-                    fresh=broker.snapshot()
-                    if fresh['account_key']!=state['account_key']:
-                        raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
-                    candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
-                    if concurrent:fresh=NativeGroups(broker).project(fresh,key)
-                    current_requests=plans(signal,fresh,self.settings,self.clock())
-                    if entry_lineage:
-                        for r in current_requests:r['entry_lineage']=dict(entry_lineage)
-                    request=current_requests[index]
-                    if index and not accepted(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):
-                        raise ValueError('P2_DEMO_FIRST_LEG_NOT_PROTECTED')
-                    if index and signal.get('entry_kind')!='LIMIT':
-                        first=record['legs'][0]['request']; fill=broker.evidence(first)
-                        actual_risk=abs(number(fill['price'])-number(first['sl']))*number(first['volume'])*number(first['contract_size'])
-                        combined=actual_risk+(number(request['combined_risk_usd'])-number(self.settings.cost_buffer_usd))/2+number(self.settings.cost_buffer_usd)
-                        if exceeds_cap(self.settings,combined):
-                            raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
-                    if hasattr(broker, 'prepare_pair'):
-                        if index:
-                            current_requests[0] = record['legs'][0]['request']
-                        broker.prepare_pair(current_requests)
-                    if broker.check(request) is not True:
-                        raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
-                    leg={'request':request,'status':'SUBMITTING'}
-                    record['legs'].append(leg); record['state']='SUBMITTING'
-                    # The durable intent precedes the external side effect. A
-                    # crash here is uncertain, never permission to resend.
-                    atomic_json(self.path,state)
-                    evidence=broker.submit(request)
+                    for quote_attempt in range(3):
+                        leg = None
+                        try:
+                            fresh=broker.snapshot()
+                            if fresh['account_key']!=state['account_key']:
+                                raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
+                            candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
+                            if concurrent:fresh=NativeGroups(broker).project(fresh,key)
+                            current_requests=plans(signal,fresh,self.settings,self.clock())
+                            if entry_lineage:
+                                for r in current_requests:r['entry_lineage']=dict(entry_lineage)
+                            request=current_requests[index]
+                            if index and not accepted(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])):
+                                raise ValueError('P2_DEMO_FIRST_LEG_NOT_PROTECTED')
+                            if index and signal.get('entry_kind')!='LIMIT':
+                                first=record['legs'][0]['request']; fill=broker.evidence(first)
+                                actual_risk=abs(number(fill['price'])-number(first['sl']))*number(first['volume'])*number(first['contract_size'])
+                                combined=actual_risk+(number(request['combined_risk_usd'])-number(self.settings.cost_buffer_usd))/2+number(self.settings.cost_buffer_usd)
+                                if exceeds_cap(self.settings,combined):
+                                    raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
+                            if hasattr(broker, 'prepare_pair'):
+                                if index:
+                                    current_requests[0] = record['legs'][0]['request']
+                                broker.prepare_pair(current_requests)
+                            if broker.check(request) is not True:
+                                raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
+                            leg={'request':request,'status':'SUBMITTING'}
+                            record['legs'].append(leg); record['state']='SUBMITTING'
+                            # Durable engine intent precedes every native call.
+                            atomic_json(self.path,state)
+                            evidence=broker.submit(request)
+                        except ValueError as error:
+                            # A generic failure after submit remains uncertain.
+                            # Only the adapter's typed pre-intent proof permits
+                            # removing this unsent engine leg and refreshing it.
+                            if (str(error) != 'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED' or
+                                    leg is not None and not isinstance(error, NoSendQuoteMove)):
+                                raise
+                            if leg is not None:
+                                record['legs'].pop()
+                            record['state'] = 'SUBMITTING' if record['legs'] else 'PREPARED'
+                            record.setdefault('quote_rejections', []).append(dict(
+                                allocation=index+1, at=self.clock().isoformat(), native_send_attempted=False))
+                            atomic_json(self.path,state)
+                            if quote_attempt == 2 or index == 0 and isinstance(error, NoSendQuoteMove):
+                                record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
+                                    completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
+                                    unsent_allocations=[2] if index else [1,2])
+                                atomic_json(self.path,state)
+                                return record
+                            continue
+                        break
                     if not accepted(request,evidence):
                         raise ValueError('P2_DEMO_FILL_UNCONFIRMED')
                     leg['status']=evidence['status']
@@ -435,7 +458,12 @@ class Engine:
             snapshot=broker.snapshot(require_fresh_quote=False) if monitoring else broker.snapshot()
             if state['account_key']!=snapshot['account_key'] or snapshot['demo'] is not True:
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
-            for record in state['signals'].values():
+            for signal_key, record in state['signals'].items():
+                if (not record['legs'] and record.get('completion')=='UNSENT_QUOTE_MOVED'
+                        and record['state']=='SETTLED' and hasattr(broker,'read')
+                        and not any(a['request']['signal_key']==signal_key
+                                    for a in broker.read()['attempts'].values())):
+                    continue  # Durable no-send proof; never a missing-fill inference.
                 if record['state']=='CLOSING_FOR_REPLACEMENT':
                     # Restart never resumes half a reversal or infers completion
                     # from missing positions. Explicit read-only recovery follows.
@@ -457,11 +485,11 @@ class Engine:
                 # Explicit skip proof or checked recovery can retire a partial
                 # pair. An uncertain one-leg record still cannot clear itself.
                 recovered_partial = (len(statuses)==1 and
-                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE'})
+                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED'})
                 if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED','NOT_SENT'} for s in statuses):
                     record['state']='SETTLED'
                 elif (len(statuses)==1 and statuses==['FILLED'] and
-                      record.get('completion')=='PARTIAL_PAIR_SLIPPAGE'):
+                      record.get('completion') in ('PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED')):
                     record['state']='OPEN_PARTIAL'
                 elif len(statuses)==2 and all(s in {'CLOSED','FILLED','PENDING','CANCELED','EXPIRED','REJECTED'} for s in statuses):
                     record['state']='PENDING_PAIR' if all(s=='PENDING' for s in statuses) else 'OPEN_PAIR'

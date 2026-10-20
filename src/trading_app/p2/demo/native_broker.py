@@ -286,7 +286,16 @@ class NativeBroker(NativeChecks):
                 raise ValueError('P2_DEMO_STALE_SIGNAL')
             from trading_app.p2.demo.native_groups import NativeGroups
             NativeGroups(self).admit(self.pairs[request['signal_key']],request)
-            if self.check(request) is not True:
+            try:
+                checked = self.check(request)
+            except ValueError as error:
+                # The native send intent below has not been written. This typed
+                # proof must never wrap an error from order_send or confirmation.
+                if str(error) == 'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED':
+                    from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                    raise NoSendQuoteMove() from error
+                raise
+            if checked is not True:
                 raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
             native = self.native_request(request, self.snapshot())
             # Evidence/calculations can take time: refresh authorization/deadline

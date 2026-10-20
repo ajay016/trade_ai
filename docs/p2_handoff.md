@@ -1,5 +1,23 @@
 # P2 continuation handoff
 
+## October 20: real message bursts and actual DEMO broker test
+
+Fixed bounded message variants and proven-before-send quote changes after a first
+fill. Replayed 35 saved VIP messages against 17,664 broker ticks: eight simulated
+allocations, no halt; capacity and ambiguous EXTRA/details skips remain explicit.
+251 distinct automated tests passed. Actual separately tagged DEMO smoke test:
+two 0.02-lot entries, two SL/TP amendments and two closes confirmed; balance
+398.92 to398.20 USD (-0.72), no positions afterward. Read-only resume PASSED at
+21:03Dhaka; continuous controller LEFT STOPPED. Settings unchanged; no migration
+or repeat recovery needed. These are historical snapshots, not current status.
+
+Phase2.3b/c/e/f maintenance;2.1-2.2 operational acceptance remains. Next execution
+work: EXTRA/details association when several groups exist, with wrong-target
+regressions. Phase3.2 bounded research extension stays separate. Exact commands,
+changed functions, inspected artifacts, remaining skips and test limitations:
+[p2_burst_sequence_verification.md](p2_burst_sequence_verification.md).
+
+
 ## October 20: second-allocation quote-refresh halt fixed
 
 The 20:12 Dhaka OPEN GOLD SELLS filled allocation 1, then SL20 recalculation

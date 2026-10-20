@@ -53,8 +53,12 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
     if state:
         covered = set()
         seen = set()
-        for record in state['signals'].values():
+        for signal_key, record in state['signals'].items():
             legs = record.get('legs', [])
+            if (not legs and record.get('completion')=='UNSENT_QUOTE_MOVED'
+                    and record['state']=='SETTLED' and
+                    not any(a['request']['signal_key']==signal_key for a in native['attempts'].values())):
+                continue
             if not 1 <= len(legs) <= 2:
                 raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
             for leg in legs:

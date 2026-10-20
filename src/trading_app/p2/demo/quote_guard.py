@@ -8,6 +8,12 @@ class DecisionRejected(ValueError):
         self.diagnostics=diagnostics
 
 
+class NoSendQuoteMove(ValueError):
+    """Native adapter proof: price check failed before its durable send intent."""
+    def __init__(self):
+        super().__init__('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
+
+
 def quote_facts(source,max_age,require_fresh,sleep):
     initial=None
     for attempt in range(11):

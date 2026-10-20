@@ -11,6 +11,20 @@ from trading_app.p2.signals.parser import NUMBER
 
 def reviewed_clause(line, lines):
     """Return operation kwargs, [] for a reviewed annotation, or None if unknown."""
+    # Reviewed burst wording. Match complete clauses; never strip a condition or
+    # negation to salvage an order. Basket scope still resolves only owned gold.
+    extra = re.fullmatch(r'OPEN EXTRA GOLD (BUYS{1,3}|SELLS{1,3})', line)
+    if extra:
+        return [dict(action='ADD', scope='NONE',
+                     side='BUY' if extra[1].startswith('BUY') else 'SELL',
+                     condition='UNSPECIFIED_SIZE_AND_COUNT')]
+    basket = re.fullmatch(r'(?:ALL STOPLOSSES AT|MOVE YOUR GOLD STOPLOSSES ONE LAST TIME TO) ('
+                          + NUMBER + r')(?: PLEASE)?', line)
+    if basket:
+        return [dict(action='AMEND_SL', scope='BASKET', price=basket[1])]
+    if line in ('FINAL POINT OF SUPPORT', "FROM HERE IT'S EITHER TARGET OR SL") and any(
+            re.fullmatch(r'MOVE YOUR GOLD STOPLOSSES ONE LAST TIME TO '+NUMBER, x) for x in lines):
+        return []
     # Only these reviewed lead-ins may accompany a complete explicit short call.
     # Never discard arbitrary introductory prose: it may negate/condition entry.
     if line in ('ANYWAYS', 'NEW SCALP') and any(
