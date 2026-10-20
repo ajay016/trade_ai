@@ -59,6 +59,23 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
                     and record['state']=='SETTLED' and
                     not any(a['request']['signal_key']==signal_key for a in native['attempts'].values())):
                 continue
+            if not legs and any(q.get('allocation') == 1 and
+                    q.get('native_send_attempted') is False for q in record.get('quote_rejections', [])):
+                # A crash between a proven-unsent recheck and its next engine
+                # intent may leave zero legs. Require both account-bound unused
+                # reservations and the intact native journal; never replay entry.
+                from trading_app.p2.demo.native_groups import NativeGroups
+                group = NativeGroups(broker).store().read()['groups'].get(signal_key, {})
+                reservations = group.get('legs', {})
+                if (len(reservations) == 2
+                        and {r['allocation'] for r in reservations.values()} == {1,2}
+                        and all(r['state'] == 'RESERVED' and not r['seen_open']
+                                and k not in native['attempts'] for k,r in reservations.items())
+                        and not any(a['request']['signal_key'] == signal_key
+                                    for a in native['attempts'].values())):
+                    record.update(state='SETTLED',completion='UNSENT_QUOTE_MOVED',
+                                  unsent_allocations=[1,2],recovered_at=clock().isoformat())
+                    continue
             if not 1 <= len(legs) <= 2:
                 raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
             for leg in legs:

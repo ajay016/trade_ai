@@ -1,5 +1,30 @@
 # Project file map
 
+## October 21: first-order quote retry repaired (Phase 2.3e/f)
+
+Fixed the 01:43 Dhaka OPEN/late-details incident: a proven-unsent first order now
+uses the existing three-attempt quote-refresh bound instead of abandoning the
+pair immediately. Both unused reservations can be atomically rebound; original
+sizing, deadlines, targets/lineage and risk limits remain enforced. Normal retry
+ineligibility skips without a halt; ambiguous sends still stop, never blindly
+resend. Explicit flat-account recovery handles an interrupted unsent refresh.
+Controller decisions now expose the actual skip reason instead of SETTLED alone.
+240 distinct automated tests passed (13 new; fake transport/native boundaries).
+Incident wording/prices, consecutive/overlapping OPEN/EXTRA/details, SL/TP updates,
+closes, duplicate delivery, exhaustion, uncertain acknowledgements and recovery
+were exercised. No real orders, restart, stop, recovery command or risk/.env
+changes were performed. The running controller has NOT loaded this fix; ask the
+owner before stopping/restarting it. Do not replay the old missed signal.
+Modified functions: Engine.execute, NativeGroups.refresh_unsent,
+recover_halt, DemoController.execute_entry; new tests/test_p2_quote_retry.py.
+Test: python -m unittest discover -s tests -p test_p2_quote_retry.py -v
+Read-only status: python -m trading_app.services.p2_demo_run status
+Details, exact operator commands and limitations: [p2_first_quote_retry.md](p2_first_quote_retry.md).
+Next: owner-approved reload and observation. 2.1-2.2 ten-day acceptance remains;
+research next stays Phase 3.2 fixed protocol/later untouched evaluation, then
+conditional Phase 4 model fitting. No claim that every future signal will fill.
+
+
 ## October 21: Phase 3.2 extension completed - READY_FOR_PROTOCOL
 
 Built a separate, bounded broker-data extension for October 14 at 00:10 through

@@ -455,7 +455,11 @@ class DemoController(ShadowRecorder):
             self.execution_reasons[result['state']] += 1
             prefix = ('PROVISIONAL_' if corrected and corrected.get('provisional_entry')
                       else 'CORRECTED_ENTRY_' if corrected else '')
-            self.record_decision(row, prefix + result['state'])
+            # Surface why an unsent entry ended instead of hiding it as SETTLED.
+            outcome = result['state']
+            if result.get('completion') in ('UNSENT_QUOTE_MOVED', 'PARTIAL_PAIR_QUOTE_MOVED'):
+                outcome = result.get('retry_rejection', result['completion'])
+            self.record_decision(row, prefix + outcome)
         except Exception as error:
             from trading_app.services.p2_demo_shadow import safe_code
             self.execution_reasons[safe_code(error)] += 1

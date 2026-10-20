@@ -318,6 +318,22 @@ class Engine:
                             atomic_json(self.path,state)
                             evidence=broker.submit(request)
                         except ValueError as error:
+                            # A quote retry can become ineligible. With no new
+                            # submit intent, ordinary price/funding rejection is
+                            # a skipped remainder, not an uncertain execution.
+                            retry_rejections = {
+                                'P2_DEMO_ENTRY_DISTANCE', 'P2_DEMO_STALE_SIGNAL',
+                                'P2_DEMO_STALE_QUOTE', 'P2_DEMO_SPREAD_LIMIT',
+                                'P2_DEMO_PROTECTION_INVALID', 'P2_STOP_DISTANCE_30_OR_MORE',
+                                'P2_DEMO_COMBINED_RISK_LIMIT', 'P2_GROUP_MARGIN_LIMIT',
+                                'P2_GROUP_GROSS_RISK_LIMIT'}
+                            if quote_attempt and leg is None and str(error) in retry_rejections:
+                                record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
+                                    completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
+                                    unsent_allocations=[2] if index else [1,2],
+                                    retry_rejection=str(error))
+                                atomic_json(self.path,state)
+                                return record
                             # A generic failure after submit remains uncertain.
                             # Only the adapter's typed pre-intent proof permits
                             # removing this unsent engine leg and refreshing it.
@@ -330,7 +346,9 @@ class Engine:
                             record.setdefault('quote_rejections', []).append(dict(
                                 allocation=index+1, at=self.clock().isoformat(), native_send_attempted=False))
                             atomic_json(self.path,state)
-                            if quote_attempt == 2 or index == 0 and isinstance(error, NoSendQuoteMove):
+                            # Proven pre-send failures may refresh either allocation;
+                            # ambiguous submits never enter this handler.
+                            if quote_attempt == 2:
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2])
