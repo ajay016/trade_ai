@@ -1,5 +1,16 @@
 # Project command reference
 
+## October 20: current-release observation commands
+
+ALREADY RUN: `python -m trading_app.services.p2_demo_acceptance --begin-window`.
+Start is fixed at14:57:33Dhaka October20; repeating does not reset it. No orders.
+Refresh: `python -m trading_app.services.p2_demo_acceptance --current`.
+Continuous reporter: `python -m trading_app.services.p2_demo_acceptance --current --watch`.
+Open `data/p2/reports/acceptance_current/index.html`. If an old reporter is running,
+Ctrl+C only that reporter before starting this one. Do not restart trading or run
+a second controller. The old command without --current still reports the legacy
+policy window. [Full instructions/tests](p2_current_observation_window.md).
+
 ## October 20: observe demo operation without another controller
 
 Run `python -m trading_app.services.p2_demo_acceptance` for a saved-file refresh,

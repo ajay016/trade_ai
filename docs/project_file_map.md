@@ -1,5 +1,17 @@
 # Project file map
 
+## October 20: pinned prospective operational window
+
+- `services/p2_demo_acceptance.py::begin_window/checked_window`: signed prospective
+  start bound to account/settings/policy/release; repeat-safe, no reset/backdating.
+- `build_once(..., current=True)`: separate report/observations, legacy preserved;
+  current-release status checks and receipt-based selection.
+- `p2/demo/acceptance.py::summarize`: optional receipt window and explicit legacy
+  exposure checks; account-wide integrity validation remains.
+- `tests/test_p2_acceptance_window.py`:15 tests for boundaries, repeats, restart,
+  legacy preservation, exposure/faults, identity changes, tamper and read races.
+- `docs/p2_current_observation_window.md`: actual start, commands and limitations.
+
 ## October 20: first-signal observation reporting
 
 - `p2/demo/acceptance.py::inline_validation_ready`: strictly recognizes version-5

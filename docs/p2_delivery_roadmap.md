@@ -1,5 +1,30 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 20: current-release observation window registered (Phase 2.1–2.2)
+
+Implemented a separate signed prospective window in acceptance_current. Actual
+registration: 2026-10-20 08:57:33.187234 UTC /14:57:33 Dhaka. Repeating begin and
+normal controller restarts preserve the start/samples; no backdating/reset option.
+Settings/policy/account changes require review; old release statuses earn no
+health credit. Earlier results stay in acceptance_dynamic. Legacy open exposure
+and account-wide integrity faults still block acceptance; no old fault was cleared.
+
+Actual refresh14:59Dhaka: controller healthy and waiting for inline validation,
+one sampled date (not a full day),0 new attempts/closed pairs,$0 new-window net,
+no detected integrity issues,INSUFFICIENT_OBSERVATIONS. Repeated begin verified
+old report files and signed window byte-for-byte unchanged. No MT5 inquiry,
+trading start/stop, orders, risk/settings/.env/P1 changes. Watcher not left running.
+
+Next: owner runs acceptance reporter with --current --watch beside the existing
+controller; observe/reconcile10 active trading days and review rather than assume
+success. 2.3a–f supported implementation complete;2.1–2.2 acceptance remains.
+3 dataset quality, bounded4 follow-up, conditional5–6,7hosting/API,8multi-user,
+9real-money release remain. No new prerequisites to start supported demo trading.
+Commands/results: [p2_current_observation_window.md](p2_current_observation_window.md).
+
+ACTUALLY RUN:56/56 focused tests,119/119 fixed workflow checks,128/128 reviewed
+week expectations (780total/652unlabelled,0halts). Fake execution only.
+
 ## October 20: Phase 2.1–2.2 observation readiness corrected
 
 The owner-started signal-risk-5 controller has a fresh heartbeat, connected

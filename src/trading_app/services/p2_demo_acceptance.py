@@ -7,10 +7,10 @@ from pathlib import Path
 import time
 
 from trading_app.p2.config import local_path,load_retention_days
-from trading_app.p2.demo.acceptance import add_sample,summarize
+from trading_app.p2.demo.acceptance import add_sample,summarize,healthy_sample
 from trading_app.p2.demo.health_timeline import add_observation,summarize_health
-from trading_app.p2.demo.controller import unseal
-from trading_app.p2.shadow.inputs import fingerprint
+from trading_app.p2.demo.controller import unseal,seal
+from trading_app.p2.shadow.inputs import fingerprint,timestamp
 from trading_app.p2.storage.journal import WriterLock,atomic_json
 from trading_app.services.p2_day_audit import snapshot
 from trading_app.services.p2_demo_run import draft,paths,pending_approved,management_approved
@@ -29,6 +29,65 @@ def observation_policy(p,settings,secret):
         'acceptance_dynamic' if dynamic else 'acceptance')
 
 
+def window_path(root):
+    return local_path(root,'data/p2/reports/acceptance_current/window.json')
+
+
+def checked_window(root,p,settings,policy,secret):
+    path=window_path(root)
+    if not path.exists():raise ValueError('P2_ACCEPTANCE_WINDOW_NOT_STARTED')
+    window=unseal(path,secret)
+    if (window.get('version')!=1 or window.get('settings_digest')!=settings.digest
+            or window.get('policy_digest')!=fingerprint(policy)):
+        raise ValueError('P2_ACCEPTANCE_WINDOW_CONFIGURATION_CHANGED')
+    return window
+
+
+def begin_window_once(root,*,now=None):
+    """Start prospective reporting only; repeated calls never reset its clock."""
+    root=Path(root); now=now or datetime.now(UTC); p=paths(root); settings=draft(root)
+    secret=p['key'].read_bytes()
+    if not pending_approved(p,settings,secret):
+        raise ValueError('P2_ACCEPTANCE_PENDING_POLICY_NOT_ADOPTED')
+    policy,_=observation_policy(p,settings,secret)
+    with WriterLock(local_path(root,'.secrets/p2/acceptance_report.lock')):
+        if window_path(root).exists():
+            return checked_window(root,p,settings,policy,secret)
+        sources=[p['engine'],p['ledger'],p['report']]
+        before=[v.read_bytes() for v in sources]
+        engine,native,controller=[json.loads(v) for v in before]
+        account=fingerprint([native['binding'],native['epoch']])
+        if engine.get('account_key')!=account:
+            raise ValueError('P2_ACCEPTANCE_ACCOUNT_BINDING_MISMATCH')
+        if (controller.get('controller_version')!='signal-risk-5'
+                or controller.get('settings_digest')!=settings.digest
+                or controller.get('owner_approved') is not True
+                or not healthy_sample(controller,now)
+                or engine.get('halted') or p['engine'].with_suffix('.stop').exists()
+                or (policy['policy']=='CHANNEL_MANAGEMENT_V1'
+                    and controller.get('management_policy')!=policy['policy'])):
+            raise ValueError('P2_ACCEPTANCE_WINDOW_CONTROLLER_NOT_READY')
+        # Pin the release/settings/account, not the process lifetime: normal
+        # restarts must not reset the observation clock or erase failures.
+        from trading_app.services.p2_workflow_acceptance import source_digest
+        window={'version':1,'started_at':now.isoformat(),'settings_digest':settings.digest,
+                'policy_digest':fingerprint(policy),'controller_version':controller['controller_version'],
+                'account_key':account,'source_digest_at_start':source_digest(root)}
+        if before!=[v.read_bytes() for v in sources]:
+            raise ValueError('P2_ACCEPTANCE_SOURCE_CHANGING')
+        atomic_json(window_path(root),seal(window,secret))
+        return window
+
+
+def begin_window(root,*,now=None):
+    for attempt in range(3):
+        try:
+            return begin_window_once(root,now=now)
+        except ValueError as error:
+            if str(error)!='P2_ACCEPTANCE_SOURCE_CHANGING' or attempt==2:raise
+            time.sleep(0.1)
+
+
 def render(report):
     def text(value): return escape(str(value))
     def table(items):
@@ -39,6 +98,12 @@ def render(report):
         try:return datetime.fromisoformat(value).astimezone(timezone(timedelta(hours=6))).strftime('%Y-%m-%d %H:%M:%S')
         except (ValueError,TypeError):return 'Invalid timestamp'
     health=report.get('health_observations',{})
+    scope_note=(
+        "<p><strong>Current release: observations begin at the window start shown below.</strong> "
+        "No earlier days or trades count toward this trial. "
+        "<a href='../acceptance_dynamic/index.html'>Earlier policy-window report</a> "
+        "retains its previous findings. A new window does not resolve earlier faults.</p>"
+        if report.get('observation_scope')=='CURRENT_RELEASE_PROSPECTIVE' else '')
     health_rows=[]
     for row in health.get('timeline',[])[-100:]:
         health_rows.append('<tr>'+''.join('<td>'+text(v)+'</td>' for v in (
@@ -97,6 +162,8 @@ def render(report):
             ('Minutes between adjacent healthy samples',report['sampled_connected_minutes']),
             ('Controller state at generation',report['controller_state']),
             ('Controller healthy at generation',report['controller_healthy_now']),
+            ('Observation scope',report.get('observation_scope','LEGACY_POLICY_WINDOW')),
+            ('Window start (Dhaka)',local_stamp(report['phase_started_at'])),
             ('Ready for first-signal inline validation',report.get('controller_inline_validation_ready',False)),
             ('Orders enabled in saved status',report.get('controller_orders_enabled',False)),
             ('Review due',report['review_due'])])+"</section><section><h2>Recorded signal coverage</h2>"+table([
@@ -114,17 +181,21 @@ def render(report):
             ('Active pairs',pairs.get('active_pairs',0)),
             ('Partial or unresolved pairs',pairs.get('partial_or_unresolved_pairs',0)),
             ('Drawdown between saved equity samples only, USD',report['sampled_equity_drawdown_usd'])])+"</section>"
-        +health_section+detail+"<section><h2>What still needs attention</h2>"+table([('Integrity issues',', '.join(report['issues']) or 'None detected in these saved files'),
+        +scope_note+health_section+detail+"<section><h2>What still needs attention</h2>"+table([('Integrity issues',', '.join(report['issues']) or 'None detected in these saved files'),
             ('Missing evidence',', '.join(report['missing_evidence']) or 'Proceed to final acceptance review')])+
         '<ul>'+''.join('<li>'+text(v)+'</li>' for v in report['limits'])+'</ul></section></html>')
 
 
-def build_once(root,*,now=None):
+def build_once(root,*,now=None,current=False):
     root=Path(root);now=now or datetime.now(UTC);p=paths(root);settings=draft(root)
     secret=p['key'].read_bytes()
     if not pending_approved(p,settings,secret): raise ValueError('P2_ACCEPTANCE_PENDING_POLICY_NOT_ADOPTED')
     policy,report_name=observation_policy(p,settings,secret)
+    dynamic=report_name=='acceptance_dynamic'
     phase_start=policy['approved_at']; phase_id=fingerprint([settings.digest,phase_start,policy['policy']])
+    window=checked_window(root,p,settings,policy,secret) if current else None
+    if window:
+        phase_start=window['started_at']; phase_id=fingerprint(window); report_name='acceptance_current'
     folder=local_path(root,'data/p2/reports/'+report_name)
     with WriterLock(local_path(root,'.secrets/p2/acceptance_report.lock')):
         # Execution writes remain independent. If a transaction races this read,
@@ -134,11 +205,16 @@ def build_once(root,*,now=None):
         before=versions()
         engine,native=[read_json(v) for v in source_paths]
         controller=read_json(p['report'])
+        if window:
+            if engine.get('account_key')!=window['account_key']:
+                raise ValueError('P2_ACCEPTANCE_WINDOW_ACCOUNT_CHANGED')
+            if controller.get('controller_version')!=window['controller_version']:
+                controller=dict(controller,state='RELEASE_NOT_RUNNING',orders_enabled=False)
         if controller.get('settings_digest') != settings.digest:
             # A fresh heartbeat from a different configuration must not certify
             # this policy's observation window.
             controller=dict(controller,state='SETTINGS_NOT_RUNNING',orders_enabled=False)
-        if report_name=='acceptance_dynamic' and controller.get('management_policy')!=policy['policy']:
+        if dynamic and controller.get('management_policy')!=policy['policy']:
             # A still-running old process cannot contribute healthy samples.
             controller=dict(controller,state='POLICY_NOT_RUNNING',orders_enabled=False)
         rows,binding=snapshot(local_path(root,'data/p2/raw/journal.jsonl'))
@@ -152,12 +228,17 @@ def build_once(root,*,now=None):
         health_points=add_observation(samples.get('health_observations',[]),controller,now,phase_start)
         result=summarize(rows,engine,native,controller,points,phase_start=phase_start,
             settings_digest=settings.digest,now=now,retention_days=load_retention_days(root),
-            halt_marker=p['engine'].with_suffix('.stop').exists())
+            halt_marker=p['engine'].with_suffix('.stop').exists(),receipt_window=current)
         if before!=versions() or snapshot(local_path(root,'data/p2/raw/journal.jsonl'))[1]!=binding:
             raise ValueError('P2_ACCEPTANCE_SOURCE_CHANGING')
         result['source_fingerprint']=binding
         result['management_policy']=policy['policy']
-        if report_name=='acceptance_dynamic':
+        result['observation_scope']='CURRENT_RELEASE_PROSPECTIVE' if current else 'LEGACY_POLICY_WINDOW'
+        if window:
+            result['controller_version_at_start']=window['controller_version']
+            result['source_digest_at_start']=window['source_digest_at_start']
+            result['limits'].append('Earlier decisions/results remain in acceptance_dynamic; this window does not erase or resolve them.')
+        if dynamic:
             result['missing_evidence'].append('DYNAMIC_MANAGEMENT_LIFECYCLE_REVIEW_REQUIRED')
             if result['status']=='READY_FOR_ACCEPTANCE_REVIEW':result['status']='INSUFFICIENT_OBSERVATIONS'
         result['health_observations']=summarize_health(health_points,phase_start)
@@ -169,10 +250,10 @@ def build_once(root,*,now=None):
         return result,target
 
 
-def build(root,*,now=None):
+def build(root,*,now=None,current=False):
     for attempt in range(3):
         try:
-            return build_once(root,now=now)
+            return build_once(root,now=now,current=current)
         except ValueError as error:
             if str(error)!='P2_ACCEPTANCE_SOURCE_CHANGING' or attempt==2:
                 raise
@@ -181,13 +262,25 @@ def build(root,*,now=None):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--watch',action='store_true')
+    parser.add_argument('--current',action='store_true',help='Report the pinned prospective release window')
+    parser.add_argument('--begin-window',action='store_true',help='Begin current observation now, or reuse it without resetting')
     args=parser.parse_args(argv);root=Path.cwd()
+    if args.begin_window:args.current=True
     try:
         # Singleton watcher only; one-shot builds use the brief report lock.
         with WriterLock(local_path(root,'.secrets/p2/acceptance_watch.lock')):
+            if args.begin_window:
+                try:
+                    window=begin_window(root)
+                except Exception as error:
+                    from trading_app.services.p2_demo_shadow import safe_code
+                    print(safe_code(error)+': observation window not started; trading unchanged')
+                    return 2
+                print(json.dumps({'status':'P2_ACCEPTANCE_WINDOW_PINNED','started_at':window['started_at'],
+                                  'orders_sent':0}),flush=True)
             while True:
                 try:
-                    result,target=build(root)
+                    result,target=build(root,current=args.current)
                     print(json.dumps({'status':result['status'],'observed_market_dates':result['observed_market_dates'],
                         'complete_closed_pairs':result['pairs'].get('complete_closed_pairs',0),
                         'phase_native_attempts':result['phase_native_attempts'],'phase_realized_net_usd':result['phase_realized_net_usd'],

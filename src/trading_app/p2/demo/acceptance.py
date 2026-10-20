@@ -75,7 +75,7 @@ def add_sample(samples, controller, now, phase_start):
 
 
 def summarize(rows, engine, native, controller, samples, *, phase_start, settings_digest,
-              now, retention_days, halt_marker=False):
+              now, retention_days, halt_marker=False,receipt_window=False):
     start = timestamp(phase_start)
     if start > now:
         raise ValueError('P2_ACCEPTANCE_START_IN_FUTURE')
@@ -83,7 +83,10 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
     issues = set(); needs = []; outcomes = Counter(); groups = defaultdict(list)
     for row in rows.values():
         obs = row['observation']
-        if obs.get('published_at') and max(start, cutoff) <= timestamp(obs['published_at']) <= now:
+        # Prospective admission follows actual receipt, including a fresh signal
+        # published just before the window began. Never backdate its receipt.
+        stamp=obs.get('observed_at') if receipt_window else obs.get('published_at')
+        if stamp and max(start, cutoff) <= timestamp(stamp) <= now:
             groups[row['key']].append(row)
     counts = Counter(); timeline = []
     for key, versions in groups.items():
@@ -192,6 +195,8 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
                 return None
         return str(total)
     phase_net, legacy_net = money(phase_attempts), money(legacy_attempts)
+    legacy_active=sum(a.get('status') in {'FILLED','PENDING'} for a in legacy_attempts.values())
+    if legacy_active:needs.append('LEGACY_OPEN_OR_PENDING_EXPOSURE_REMAINS')
     days = Counter(); seconds = 0.; previous = None; equities = []
     for sample in samples:
         stamp = timestamp(sample['heartbeat_at'])
@@ -229,6 +234,7 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
             'signal_timeline': sorted(timeline,key=lambda r:(r['published_at'],r['provider'])),
             'phase_realized_net_usd': phase_net, 'legacy_realized_net_usd': legacy_net,
             'phase_native_attempts': len(phase_attempts), 'legacy_native_attempts': len(legacy_attempts),
+            'legacy_active_attempts':legacy_active,
             'issues': sorted(issues), 'missing_evidence': sorted(set(needs)),
             'review_due': len(days) >= 10, 'controller_state': controller.get('state'),
             'controller_healthy_now': healthy_sample(controller, now),

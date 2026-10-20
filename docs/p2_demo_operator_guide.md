@@ -1,5 +1,20 @@
 # P2 demo — start, status, stop and restart
 
+## Current observation report — October 20 update
+
+Current-release window is already registered from14:57:33Dhaka October20.
+Keep the trading terminal running. In a SEPARATE terminal run:
+
+```powershell
+python -m trading_app.services.p2_demo_acceptance --current --watch
+```
+
+Open `data/p2/reports/acceptance_current/index.html`. If an older acceptance
+watcher is running, Ctrl+C only that reporter first. The browser alone does not
+collect observations. Ctrl+C here stops reporting only. Do not run another trading
+controller or resume while it runs. [Details/tests](p2_current_observation_window.md).
+The older acceptance_dynamic page remains historical; it is not this new trial.
+
 ## October 20: reporter status clarification
 
 The controller was already running when checked. Do not start a second copy.
