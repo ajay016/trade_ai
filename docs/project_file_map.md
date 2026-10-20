@@ -1,5 +1,19 @@
 # Project file map
 
+## October 20: Phase 3.2 activity split and censor diagnosis
+
+- `src/trading_app/p2/exit_activity.py`: frozen availability-only partitions,
+  verified snapshot input, first path-defect diagnosis, JSON/HTML report.
+- `src/trading_app/services/p2_exit_activity.py`: offline CLI; no broker calls.
+- `src/trading_app/p2/exit_capacity.py`: optional explicit partition boundaries;
+  original default calendar split preserved.
+- `docs/p2_exit_activity_protocol.json`: fixed activity split and sample floors.
+- `tests/test_p2_exit_activity.py`: 8 focused tests, 31 with adjacent suites.
+- `docs/p2_exit_activity.md`: actual results, phase status, commands and next step.
+- `data/p2/reports/exit_activity/`: ignored binding/JSON/HTML artifacts. NOT_READY;
+  53 same-millisecond quote conflicts and 3 gaps were first censor causes in
+  56 flagged episodes. No prediction/financial conclusion follows.
+
 ## October 20: SL20/skip30 policy and expired-limit source repair
 
 Owner confirmed: keep SL distances up to20, cap greater-than20/below30 to20,

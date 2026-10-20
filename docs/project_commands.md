@@ -1,5 +1,24 @@
 # Project command reference
 
+## October 20: offline exit activity / quality report (Phase 3.2)
+
+From the existing VS Code venv terminal:
+
+```powershell
+python -m trading_app.services.p2_exit_activity
+Start-Process ".\data\p2\reports\exit_activity\index.html"
+python -m unittest discover -s tests -p test_p2_exit_activity.py -v
+python -m unittest discover -s tests -p test_p2_exit_capacity.py -v
+python -m unittest discover -s tests -p test_p2_prospective_dataset.py -v
+```
+
+Already run: report NOT_READY, 31 tests passed. Optional repeats; no MT5 or orders.
+NOT_READY is a completed audit with insufficient independent resolved setups,
+not a command failure. Frozen-source/binding errors need inspection, not evidence
+deletion. Full results, start/status/stop/recovery commands and phase table:
+[p2_exit_activity.md](p2_exit_activity.md). Demo startup settings are unchanged;
+no migration or second controller is needed for this offline research.
+
 ## October 20: SL20/skip30 policy and expired-limit source repair
 
 Owner confirmed: keep SL distances up to20, cap greater-than20/below30 to20,

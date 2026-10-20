@@ -1,0 +1,17 @@
+{
+  "version": "p2-exit-activity-capacity-v1",
+  "question": "Does a fixed availability-based chronological partition improve usable exit-data coverage, and what caused the original path censoring?",
+  "partition_method": "NONEMPTY_PAGE_COUNT_60_20_20",
+  "fractions_percent": [60, 80],
+  "page_seconds": 300,
+  "embargo_seconds": 3600,
+  "reserved_horizon_seconds": 7203,
+  "minimum_resolved_episodes_per_stage": {"train": 10, "validation": 5, "evaluation": 10},
+  "selection": "All existing independently selected setups. Every decision from one setup stays together. No relabelling, balancing, feature search or selection by outcome.",
+  "partition_freeze": "Use only chronological page timestamps and whether tick_rows is positive. Equal weight per nonempty page, not tick count. Freeze exact boundary binding before auditing outcomes. Retain closures/gaps in paths.",
+  "quality": "Diagnose the existing five-second gap, invalid quote and same-millisecond conflict censoring without changing it. First unsafe event only is counted per eligible episode.",
+  "evaluation_status": "Development reanalysis of already inspected data; not an untouched test or a replacement for the v1 conclusion.",
+  "training_enabled": false,
+  "orders_enabled": false,
+  "promotion_enabled": false
+}

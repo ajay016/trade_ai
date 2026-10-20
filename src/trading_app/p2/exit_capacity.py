@@ -16,11 +16,14 @@ STAGES=('PRE_TP1','POST_TP1')
 SPLITS=('train','validation','evaluation')
 
 
-def audit(plan,report,episodes,decisions,outcomes,protocol):
+def audit(plan,report,episodes,decisions,outcomes,protocol,*,boundaries=None):
     start=datetime.fromisoformat(plan['start']).timestamp()
     end=datetime.fromisoformat(plan['end']).timestamp()
-    bounds=[start,start+(end-start)*.6,start+(end-start)*.8,end]
+    bounds=boundaries if boundaries is not None else [start,start+(end-start)*.6,start+(end-start)*.8,end]
     if end<=start:raise ValueError('P2_EXIT_CAPACITY_WINDOW')
+    if (len(bounds)!=4 or bounds[0]!=start or bounds[-1]!=end
+            or not all(a<b for a,b in zip(bounds,bounds[1:]))):
+        raise ValueError('P2_EXIT_CAPACITY_BOUNDARIES')
     groups={}; assignment={}; excluded=Counter()
     for episode in episodes:
         key=episode['episode'];at=episode['decision_epoch']

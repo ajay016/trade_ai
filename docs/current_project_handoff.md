@@ -1,5 +1,27 @@
 # Current project handoff
 
+## October 20: Phase 3.2 activity split and path-censor diagnosis
+
+Implemented and ran the separate saved-file audit `python -m
+trading_app.services.p2_exit_activity`. Details, full phase status and commands:
+[p2_exit_activity.md](p2_exit_activity.md). Report:
+`data/p2/reports/exit_activity/index.html`.
+
+Actual result: 72 broker-only setups / 124 decision rows, NOT_READY. Availability
+split increases validation nonempty pages from 34 to 380. Resolved independent
+pre/post-TP1 setups: train9/6, validation3/4, evaluation3/1; floors remain10/5/10
+per stage. Among56 CENSORED_PREFIX episodes, first defects were53 differing quotes
+at the same millisecond and3 gaps over5seconds. These are not losing-trade counts
+and do not establish bad broker data. No labels were changed.
+
+31 tests passed (8 new plus adjacent capacity/dataset suites). Original v1 report,
+source dataset report and saved demo settings hashes unchanged. Zero fits/orders;
+no controller command or MT5 call. This is previously inspected development data,
+not an untouched test. Next finite Phase3.2 package: investigate tied-quote order
+and outcome invariance, test ambiguous entry/exit sequences, then publish a
+separate versioned label/capacity result. Do not relax criteria to obtain a pass.
+Phase2 operational acceptance continues separately; this does not enable ML.
+
 ## October 20: SL20/skip30 policy and expired-limit source repair
 
 Owner confirmed: keep SL distances up to20, cap greater-than20/below30 to20,
