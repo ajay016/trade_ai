@@ -1,5 +1,24 @@
 # Current project handoff
 
+## October 20, 18:16 Dhaka: missed 17:54 signal diagnosed (read-only)
+
+VIP message17448 published11:54:52UTC, received11:54:52.720074UTC, correctly
+parsed SELL4125-4126 / SL4143 / TP1 4122 / TP2 4110. Quote quality OK.
+Saved demo_shadow blocker=P2_DEMO_COMBINED_RISK_LIMIT; decision REHEARSAL_REJECTED.
+The owner-started controller still has legacy0.02/USD50 settings and grammar5;
+new equity/provider-stop implementation and later repairs are not loaded/applied.
+No Telegram delay or parser failure caused this particular rejection. No orders
+were submitted for it. Native ledger has zero submission attempts on October20
+Dhaka; last saved fill is October16. This is controller-ledger evidence, not a
+fresh account-wide broker history query. Today's saved full-signal rejections:
+4 old combined-risk-cap and2 entry-distance. Two short-call message IDs also
+report P2_BINDING_SOURCE_UNAVAILABLE; this separate issue is not explained or
+fixed by policy migration. Do not claim migration resolves every missed entry.
+No controller stop/start/resume, migration, broker call or order was performed.
+Owner activation instructions remain p2_demo_operator_guide.md. Next diagnosis:
+source-binding failure for17431 and17452 without disturbing the running journal.
+
+
 ## October 20: explicit provisional hedges (Phase 2.3b/e/f)
 
 The retained October12 sequence contained an explicit SELL hedge while keeping
