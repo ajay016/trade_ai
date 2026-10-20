@@ -1,5 +1,21 @@
 # Current project handoff
 
+## October 20, 23:46 Dhaka: user-started controller healthy
+
+Read-only check: MT5 and the user-started Python launcher/child were running.
+Two status snapshots advanced heartbeat from17:46:17 to17:46:32 UTC (ages0.3/0.4s),
+with advancing broker reconciliation and Telegram roundtrip. CONNECTED_IDLE,
+DEMO_EXECUTION, orders_enabled=true, fresh_signal_shadow_verified=true,
+quote_quality=OK,last_error=null; no saved halt or stop request. Continuous mode,
+no expiry,0open/0pending; controller-reported balance/equity398.20USD. Settings
+digest unchanged. Started17:18:24UTC; no new submission attempts (21 cumulative).
+Existing historical warnings/old-message rejection counters are not new fills.
+Group status RECONCILED; execution_eligible=false is the reconciliation result,
+not global order disablement (per-group admission is checked on each request).
+No controller/broker mutations performed. Next: observe next eligible live signal;
+this health check does not itself prove a future fill or complete acceptance.
+
+
 ## October 20, 23:17 Dhaka: owner restart status check
 
 Read-only p2_demo_run status returned STOPPED/READY_TO_START with last_error null;
