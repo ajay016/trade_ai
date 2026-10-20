@@ -1,0 +1,16 @@
+{
+  "version": "p2-exit-ties-v1",
+  "method": "SUFFICIENT_ORDER_INVARIANCE",
+  "source": "Frozen exit_activity binding and original prospective snapshot",
+  "selection": "Keep every original setup, original activity boundaries and sample floors. Do not select by profit.",
+  "safe_ties": "Retain all quotes. Permit conflicting ties only when no permutation can change a sampled entry/decision/reactive-close/horizon quote or a stop execution. Fixed-price target hits may remain order invariant.",
+  "unsafe_ties": "Censor at the start of an uncertified group. No sequence identifiers exist in the retained three-field tick schema; array order alone is not proof.",
+  "gap_seconds": 5,
+  "horizon_seconds": 7200,
+  "latency_seconds": 1,
+  "slippage_price_units": 0.1,
+  "training_enabled": false,
+  "orders_enabled": false,
+  "promotion_enabled": false,
+  "evaluation": "Previously inspected development reanalysis; gross proxy labels, not net profit or untouched evaluation."
+}

@@ -1,5 +1,21 @@
 # Project command reference
 
+## October 20: saved-data tied-quote study (Phase 3.2)
+
+Already executed:312 decisions,281 resolved labels;63 relevant tests passed.
+Optional repeat from the existing VS Code venv:
+
+```powershell
+python -m trading_app.services.p2_exit_ties
+Start-Process ".\data\p2\reports\exit_ties\index.html"
+python -m unittest discover -s tests -p test_p2_exit_ties.py -v
+```
+
+NOT_READY is the successful audit result: post-TP1 evaluation has5 independent
+setups against10 required. No MT5/controller/orders/fitting. Binding errors need
+inspection, not deletion of evidence. Full regression commands, results, phase
+status and unchanged demo operating commands: [p2_exit_ties.md](p2_exit_ties.md).
+
 ## October 20: execution reliability regression checks
 
 Already verified1,512 distinct P2 tests passing, including five new mixed

@@ -1,5 +1,27 @@
 # P2: Telegram signal collection and evaluation
 
+## October 20: Phase 3.2 tied-quote invariance study completed
+
+Implemented and ran `python -m trading_app.services.p2_exit_ties` on the same72
+broker-only setups. New separate dataset:312 decisions,281 resolved/31 censored
+labels versus124/56/68 previously. All56 original resolved labels and features
+preserved exactly. No sorting or guessed sequence:3,292 of5,815 conflicting groups
+certified order invariant;2,523 conservatively blocked (full-window counts, not
+trade losses). Original datasets/reports and saved demo settings hashes unchanged.
+
+63 distinct tests passed (14 new,49 adjacent); real saved-data report inspected.
+No MT5, Telegram, controller, orders, settings changes, fitting or P1 work.
+Capacity:train pre/post30/17, validation11/6, evaluation10/5. Five of six floors
+pass; post-TP1 evaluation remains5 short of10. NOT_READY is not a trading result.
+Report:data/p2/reports/exit_ties/index.html. Details/commands/full phase status:
+[p2_exit_ties.md](p2_exit_ties.md).
+
+Next finite3.2 implementation: freeze one additional separate development block,
+October14 00:10 toOctober20 00:10Dhaka, exclusive end; max1,728 five-minute pages,
+5million ticks,100MiB. Keep prior splits and thresholds; no claim of untouched
+final test. Count capacity once, then protocol/fitting if ready or INCONCLUSIVE
+without automatic extension.2.1-2.2 operational acceptance remains independent.
+
 ## October 20: Phase 2.3f full P2 reliability verification
 
 Owner requested thorough crash/continuation tests before demo observation.

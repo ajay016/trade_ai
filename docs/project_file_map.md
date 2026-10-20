@@ -1,5 +1,16 @@
 # Project file map
 
+## October 20: tie-order invariance research
+
+- `src/trading_app/p2/exit_ties.py`: sufficient tie certificate and separately
+  versioned path math; frozen input/split bindings and original-label checks.
+- `src/trading_app/services/p2_exit_ties.py`: offline dataset/report command.
+- `docs/p2_exit_ties_protocol.json`: frozen rules; no sorting/quote selection.
+- `tests/test_p2_exit_ties.py`:14 tests, including exhaustive small-group orderings.
+- `docs/p2_exit_ties.md`: result, finite next data block, commands and phase status.
+- `data/p2/reports/exit_ties/`:ignored binding, separate decisions/outcomes/episodes,
+  group diagnostics and JSON/HTML report.281 resolved comparisons; no profit claim.
+
 ## October 20: repeated lifecycle and fault verification
 
 - `tests/test_p2_reliability_sequences.py`: five native-fake integration tests;
