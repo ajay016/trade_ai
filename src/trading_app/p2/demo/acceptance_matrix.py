@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-9'
+VERSION='workflow-acceptance-10'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -10,6 +10,14 @@ def case(module, cls, method, label, kind='WORKFLOW'):
 
 
 CASES = [
+    case('test_p2_stop_distance','StopDistanceTests','buy_sell_boundaries_and_tick_rounding','SL20 cap / skip30 exact BUY and SELL boundaries'),
+    case('test_p2_stop_distance','StopDistanceTests','market_and_limit_use_executable_entry_and_keep_targets','Market and pending entries apply owner stop-distance policy'),
+    case('test_p2_stop_distance','StopLifecycleTests','short_call_capped_details_closes_and_restart','Short-call detail cap, TP closes, restart and break-even'),
+    case('test_p2_stop_distance','StopLifecycleTests','thirty_unit_details_preserve_provisional_protection','Oversized later details retain existing protection'),
+    case('test_p2_stop_distance','StopLifecycleTests','full_signal_thirty_rejected_without_native_send','Oversized full signal sends no orders'),
+    case('test_p2_stop_distance','StopLifecycleTests','numeric_sl_is_capped_and_break_even_still_works','Numeric SL cap preserves move-to-entry management'),
+    case('test_p2_workflow_binding','BindingTests','expired_limit_without_source_does_not_block_new_context','Verified expired limit does not require expired source'),
+    case('test_p2_workflow_binding','BindingTests','unverified_expiry_without_source_still_blocks','Unverified expiry cannot bypass ownership checks'),
     case('test_p2_weekly_workflow','WeeklyLanguageTests','reviewed_short_call_word_order_and_lead_ins','Reviewed NOW/AGAIN short calls and bounded lead-ins'),
     case('test_p2_weekly_workflow','WeeklyLanguageTests','short_call_lead_ins_do_not_erase_conditions_or_retrospectives','Short-call negatives and historical claims cannot execute'),
     case('test_p2_provisional','ProvisionalTests','reviewed_short_call_sequence_uses_same_positions','Reviewed short call, details, closes and next opposite call'),

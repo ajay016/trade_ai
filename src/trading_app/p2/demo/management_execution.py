@@ -122,6 +122,11 @@ def prepare(broker,request,operation,key,deadline):
                 state['actions'][key]=action;return state,None,action
         elif operation['action'] in ('AMEND_SL','AMEND_TP'):
             targets['sl' if operation['action']=='AMEND_SL' else 'tp']=operation['price']
+            from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
+            if operation['action']=='AMEND_SL' and broker.settings.max_combined_risk_usd==DISTANCE_RISK:
+                sl,audit=select_stop(targets['sl'],p.price_open,request['side'],
+                                    snapshot['tick_size'],management=True)
+                targets['sl']=str(sl);action['stop_distance_audit']=audit
         elif operation['action']=='AMEND_PROTECTION':
             # A source-bound detail batch may widen temporary protection after
             # account-wide risk and margin checks, not a per-original-stop veto.

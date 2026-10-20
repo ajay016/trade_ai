@@ -18,6 +18,16 @@ def position_contract(position):
                 sl=str(number(position.sl)), tp=str(number(position.tp)))
 
 
+def finished(request, evidence):
+    """Expired/cancelled LIMITs cannot require retained language context forever."""
+    allowed = {'CLOSED'}
+    if request.get('entry_kind') == 'LIMIT':
+        allowed.update(('EXPIRED', 'CANCELED'))
+    return (evidence.get('status') in allowed
+            and evidence.get('history_verified') is True
+            and evidence.get('client_key') == request['client_key'])
+
+
 def capture(controller, workflow):
     """Join engine requests, durable broker attempts, source rows and native evidence.
 
@@ -37,12 +47,13 @@ def capture(controller, workflow):
             request=leg['request']; client=request['client_key']
             attempt=attempts.get(client)
             if not attempt or attempt['request']!=request:raise ValueError('P2_BINDING_NOT_OWNED')
-            if attempt.get('status')=='CLOSED' and attempt.get('evidence',{}).get('history_verified'):
+            if (attempt.get('status') == attempt.get('evidence',{}).get('status')
+                    and finished(request, attempt.get('evidence',{}))):
                 continue  # A verified closed allocation cannot become open again.
             evidence=broker.evidence(request)
             # Verified closed history need not keep expired source messages alive
             # or block management of unrelated currently open allocations.
-            if evidence.get('status')=='CLOSED' and evidence.get('history_verified'):continue
+            if finished(request,evidence):continue
             originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==request['signal_key']]
             if not originals:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
             original=min(originals,key=lambda r:r['observation']['observed_at'])

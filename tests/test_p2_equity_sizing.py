@@ -141,7 +141,8 @@ class EquityMigrationTests(TestCase):
         before=json.loads(f.p['ledger'].read_text())
         result=migrate(f.native.source,old,f.root,f.root/'equity-scratch',POLICY,2,f.native.clock.now)
         self.assertEqual(result['status'],'P2_SETTINGS_APPLIED')
-        revised=replace(old,lots_per_allocation=POLICY,max_combined_risk_usd=PROVIDER_RISK)
+        from trading_app.p2.demo.stop_distance import POLICY as STOP_POLICY
+        revised=replace(old,lots_per_allocation=POLICY,max_combined_risk_usd=STOP_POLICY)
         b=NativeBroker(f.native.source,revised,f.p['ledger'],f.p['engine'],f.secret,clock=f.native.clock.now)
         configure(b,f.root/'concurrency_approval.json',f.secret)
         self.assertEqual(b.read()['attempts'],before['attempts'])

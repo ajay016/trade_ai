@@ -5,6 +5,8 @@ from trading_app.p2.shadow.inputs import number
 
 POLICY = 'EQUITY_TIERS_V1'
 PROVIDER_RISK = 'PROVIDER_SL_V1'
+from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK
+PRICE_POLICIES = (PROVIDER_RISK, DISTANCE_RISK)
 TIERS = (
     ('0', '0.01'), ('100', '0.02'), ('600', '0.03'), ('800', '0.04'),
     ('1000', '0.05'), ('1500', '0.06'), ('2000', '0.08'),
@@ -49,9 +51,9 @@ def request_lots(settings, snapshot, request):
 
 def exceeds_cap(settings, risk):
     """The owner removed the fixed USD cap, not margin/ownership/broker checks."""
-    return (settings.max_combined_risk_usd != PROVIDER_RISK
+    return (settings.max_combined_risk_usd not in PRICE_POLICIES
             and number(risk) > number(settings.max_combined_risk_usd, positive=True))
 
 
 def risk_limit(settings):
-    return None if settings.max_combined_risk_usd == PROVIDER_RISK else settings.max_combined_risk_usd
+    return None if settings.max_combined_risk_usd in PRICE_POLICIES else settings.max_combined_risk_usd

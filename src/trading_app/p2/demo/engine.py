@@ -13,7 +13,8 @@ from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
 from trading_app.p2.storage.journal import WriterLock, atomic_json
-from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PROVIDER_RISK, freeze, lots, exceeds_cap
+from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PRICE_POLICIES, freeze, lots, exceeds_cap
+from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
 
 
 @dataclass(frozen=True)
@@ -38,10 +39,10 @@ class Settings:
         for key,value in asdict(self).items():
             if key not in {'expected_server','broker_symbol'}:
                 if (key == 'lots_per_allocation' and value == EQUITY_POLICY or
-                        key == 'max_combined_risk_usd' and value == PROVIDER_RISK):
+                        key == 'max_combined_risk_usd' and value in PRICE_POLICIES):
                     continue
                 number(value,positive=key not in {'slippage_buffer','cost_buffer_usd'})
-        if (self.lots_per_allocation == EQUITY_POLICY) != (self.max_combined_risk_usd == PROVIDER_RISK):
+        if (self.lots_per_allocation == EQUITY_POLICY) != (self.max_combined_risk_usd in PRICE_POLICIES):
             raise ValueError('P2_EQUITY_POLICY_SETTINGS_MISMATCH')
 
     @property
@@ -115,7 +116,11 @@ def plans(signal, snapshot, settings, now):
             'max_entry_deviation':settings.max_entry_deviation,'slippage_buffer':settings.slippage_buffer})
     sl=number(signal['sl'],positive=True)
     stop_audit=signal.get('stop_audit')
-    if signal.get('apply_stop_cap') and settings.max_combined_risk_usd != PROVIDER_RISK:
+    if settings.max_combined_risk_usd == DISTANCE_RISK:
+        # Before a fill exists use the executable quote (LIMIT uses its price).
+        # Slippage remains included separately in money-risk/funding checks.
+        sl,stop_audit=select_stop(sl,entry,signal['side'],snapshot['tick_size'])
+    elif signal.get('apply_stop_cap') and settings.max_combined_risk_usd not in PRICE_POLICIES:
         from trading_app.p2.demo.stop_cap import capped_stop
         sl,stop_audit=capped_stop(sl,worst,signal['side'],snapshot,settings)
     minimum=number(snapshot['stops_distance'])
@@ -207,7 +212,7 @@ class Engine:
                 raise ValueError('P2_DEMO_HALTED')
             signal=candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             key=signal['key']
-            if self.stop_cap_enabled and self.settings.max_combined_risk_usd != PROVIDER_RISK:
+            if self.stop_cap_enabled and self.settings.max_combined_risk_usd not in PRICE_POLICIES:
                 signal['apply_stop_cap']=True
             if key in state['signals']:
                 return state['signals'][key]
@@ -253,7 +258,7 @@ class Engine:
             if entry_lineage:
                 for request in requests:request['entry_lineage']=dict(entry_lineage)
             if concurrent:NativeGroups(broker).preview(requests)
-            if self.stop_cap_enabled and self.settings.max_combined_risk_usd != PROVIDER_RISK:
+            if self.stop_cap_enabled and self.settings.max_combined_risk_usd not in PRICE_POLICIES:
                 # Freeze one SL for both allocations, even if equity/quotes move
                 # between sends. Rechecks may reject, never silently resize risk.
                 signal['sl']=requests[0]['sl']

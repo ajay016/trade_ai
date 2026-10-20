@@ -12,7 +12,8 @@ from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.workflow import understand
 from trading_app.p2.storage.journal import atomic_json
-from trading_app.p2.demo.equity_sizing import PROVIDER_RISK, freeze
+from trading_app.p2.demo.equity_sizing import PRICE_POLICIES, freeze
+from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
 
 VERSION = 'PROVISIONAL_ENTRY_1'
 
@@ -65,7 +66,7 @@ def envelope(row, snapshot, settings, max_groups):
     tick = number(snapshot['tick_size'], positive=True)
     sign = Decimal(1) if op.side == 'BUY' else Decimal(-1)
     entry = number(snapshot['ask' if sign == 1 else 'bid'], positive=True)
-    if settings.max_combined_risk_usd == PROVIDER_RISK:
+    if settings.max_combined_risk_usd in PRICE_POLICIES:
         # Owner explicitly selected these temporary PRICE distances. They are
         # not a monetary loss cap or a rule overriding subsequent provider levels.
         budget = None
@@ -90,7 +91,7 @@ def envelope(row, snapshot, settings, max_groups):
         expires_at=None, reason=VERSION)
     provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
                       budget=None if budget is None else str(budget), parsed=parsed)
-    if settings.max_combined_risk_usd == PROVIDER_RISK:
+    if settings.max_combined_risk_usd in PRICE_POLICIES:
         provenance['equity_sizing'] = freeze(snapshot['equity_usd'])
     return dict(row, signal_parse=parsed, provisional_entry=provenance)
 
@@ -254,10 +255,17 @@ def amend_details(controller, row, parsed, target):
         seconds=float(controller.settings.max_signal_age_seconds))).isoformat()
     requests = {leg['request']['client_key']: leg['request'] for leg in record['legs']}
     operations = []
+    snapshot = controller.broker.snapshot()
     for a in owned:
-        op = dict(action='AMEND_PROTECTION', allocation=a['allocation'], sl=parsed['stop_loss'],
+        sl, audit = parsed['stop_loss'], None
+        if controller.settings.max_combined_risk_usd == DISTANCE_RISK:
+            sl, audit = select_stop(sl, a['entry'], parsed['side'], snapshot['tick_size'],
+                                    management=True)
+        op = dict(action='AMEND_PROTECTION', allocation=a['allocation'], sl=str(sl),
                   tp=dict(parsed['targets'])[a['allocation']],
                   expected_position={k:a[k] for k in ('position_id', 'ticket', 'volume', 'entry')})
+        if audit:
+            op['stop_distance_audit'] = audit
         key = fingerprint([VERSION, row['key'], row['revision'], a['client_key']])
         operations.append(dict(key=key, client_key=a['client_key'], operation=op))
     saved = dict(target_key=target, target_message_id=original['observation']['message_id'],

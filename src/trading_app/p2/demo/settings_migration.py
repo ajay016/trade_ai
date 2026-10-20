@@ -46,7 +46,7 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
     from trading_app.services.p2_demo_run import paths, pending_approved, management_approved, stop_cap_approved, replacement_mode
     from trading_app.p2.demo.concurrency import POLICY
     from trading_app.p2.demo.group_reservations import TERMINAL
-    from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PROVIDER_RISK, risk_limit
+    from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, DISTANCE_RISK, risk_limit
     p = paths(root); secret = p['key'].read_bytes()
     # This release implements the owner's exact request, not a risk-setting editor.
     if lots not in ('0.02',EQUITY_POLICY) or max_groups != 2:
@@ -61,7 +61,7 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
         raise ValueError('P2_DEMO_APPROVAL_INVALID')
     policy = p['ledger'].with_name('concurrency_approval.json')
     revised = replace(old, lots_per_allocation=lots,
-                      max_combined_risk_usd=PROVIDER_RISK if lots==EQUITY_POLICY else old.max_combined_risk_usd)
+                      max_combined_risk_usd=DISTANCE_RISK if lots==EQUITY_POLICY else old.max_combined_risk_usd)
     if old == revised and policy.exists():
         value = unseal(policy, secret)
         if (value.get('settings_digest') == old.digest and value.get('max_groups') == max_groups

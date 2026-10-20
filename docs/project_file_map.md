@@ -1,5 +1,34 @@
 # Project file map
 
+## October 20: SL20/skip30 policy and expired-limit source repair
+
+Owner confirmed: keep SL distances up to20, cap greater-than20/below30 to20,
+and skip30 or more. New signed policy SL20_SKIP30_V1 replaces the old USD50
+cap through the existing stopped/flat migration; equity tiers remain unchanged.
+Market plans use executable quotes, LIMIT plans their limit price, later details
+actual fills. TP targets remain unchanged. Oversized later details preserve the
+already-open trade's protection. No automatic replay of today's rejected signals.
+
+Phase2.3b/c/e/f: repaired verified expired/cancelled LIMIT source binding and
+implemented/tested the distance policy. Three historical expired allocations in
+two groups had no retained source; they must not block unrelated new messages.
+Unknown history still blocks. 2.1-2.2 operational acceptance remains, and Phase3
+causal dataset/protocol work remains separate. P1 is unchanged.
+
+See [p2_stop_distance_policy.md](p2_stop_distance_policy.md) for exact boundaries,
+changed files, commands and the final executed verification/activation result.
+No .env changes. Do not mistake compiled code for the policy loaded by a running
+process. Owner explicitly authorized stopping, migrating, then leaving stopped.
+
+ACTUALLY RUN:166 regression tests passed;161/161 acceptance cases;780-message
+replay160/160 reviewed,620unlabelled,0halts. Counts overlap; no profitability proof.
+Owner-authorized stop and no-order migration completed18:36Dhaka:SL20_SKIP30_V1
+and EQUITY_TIERS_V1 are now SAVED/APPLIED. Broker checkedUSD438.55 equity,0open,
+0pending.20 historical requests unchanged; signed bindings verified. No halt
+present, no orders sent, controller LEFT STOPPED. Account report refreshed.
+Owner can run p2_demo_run run with the documented terminal path; do not repeat
+migration. Status fields from the last stopped run remain historical until start.
+
 ## October 20: explicit provisional hedges (Phase 2.3b/e/f)
 
 The retained October12 sequence contained an explicit SELL hedge while keeping

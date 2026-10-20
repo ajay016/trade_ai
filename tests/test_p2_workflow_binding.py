@@ -31,6 +31,51 @@ class BindingTests(TestCase):
     def snapshot(self):return capture(self.c,self.w)
     def bind(self,r,s=None):return bind(self.w,r,s or self.snapshot(),self.c.settings,self.c.clock())
 
+    def terminal_without_source(self, verified):
+        # Add an old settled LIMIT independently of the currently open pair.
+        # It has no retained Telegram source, as with the observed September orders.
+        engine=self.c.engine.read();attempts=self.native.broker.read()['attempts']
+        old=deepcopy(next(iter(engine['signals'].values())))
+        old['state']='SETTLED';old['legs']=old['legs'][:1]
+        request=old['legs'][0]['request']
+        request.update(client_key='expired-client',signal_key='expired-source',entry_kind='LIMIT')
+        engine['signals']['expired-source']=old
+        attempts['expired-client']=dict(request=request,status='EXPIRED',
+            evidence=dict(status='EXPIRED',history_verified=verified,client_key='expired-client'))
+        return engine,attempts
+
+    def test_expired_limit_without_source_does_not_block_new_context(self):
+        engine,attempts=self.terminal_without_source(True)
+        native=dict(self.native.broker.read(),attempts=attempts)
+        with patch.object(self.c.engine,'read',return_value=engine), patch.object(
+                self.native.broker,'read',return_value=native):
+            self.assertEqual(len(self.snapshot()['allocations']),2)
+
+    def test_unverified_expiry_without_source_still_blocks(self):
+        engine,attempts=self.terminal_without_source(False)
+        native=dict(self.native.broker.read(),attempts=attempts)
+        original=self.native.broker.evidence
+        def evidence(request):
+            if request['client_key']=='expired-client':
+                return attempts['expired-client']['evidence']
+            return original(request)
+        with patch.object(self.c.engine,'read',return_value=engine), patch.object(
+                self.native.broker,'read',return_value=native), patch.object(
+                self.native.broker,'evidence',side_effect=evidence):
+            with self.assertRaisesRegex(ValueError,'SOURCE_UNAVAILABLE'):
+                self.snapshot()
+
+    def test_terminal_limit_proof_requires_identity_and_history(self):
+        from trading_app.p2.demo.workflow_binding import finished
+        request=dict(client_key='old',entry_kind='LIMIT')
+        for status in ('EXPIRED','CANCELED','CLOSED'):
+            proof=dict(status=status,history_verified=True,client_key='old')
+            self.assertTrue(finished(request,proof))
+            self.assertFalse(finished(request,dict(proof,client_key='wrong')))
+            self.assertFalse(finished(request,dict(proof,history_verified=False)))
+        self.assertFalse(finished(dict(client_key='old'),
+                         dict(status='EXPIRED',history_verified=True,client_key='old')))
+
     def tearDown(self):
         self.assertEqual(len(self.native.sends),self.sent)  # Binding must never send.
 
