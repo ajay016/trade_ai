@@ -1,5 +1,39 @@
 # Project command reference
 
+## October 21: saved-week controller testing (Phase 2.3f)
+
+Completed 780 saved VIP messages from October 12-16 with 1,228,458 loaded broker
+ticks: 114 simulated allocations, 94 message-time management requests, zero
+halted message rows. The 35-message October 20 incident completed normally and
+with four injected final no-send rejections: 8 allocations/no halt in both.
+Five harness tests passed; fixed nested quote reads replaying older test ticks.
+Continuity is demonstrated, NOT complete instruction acceptance: 91 reviewed
+management messages partial/blocked; 10 missing/ambiguous parents; one OPEN
+unfilled after quote checks. Pending activation is excluded. Bulk monitoring
+is event-driven; receipts/fills assumed. No real P&L or ML conclusion.
+No real orders, controller start/stop/restart, risk or .env changes this task.
+Retry repair deab2bf still needs owner-approved process reload. Next execution
+work: inspect unresolved references/conditions against trade state and test
+pending-enabled sequences. 2.1-2.2 ten-day acceptance remains; research next is
+3.2 fixed protocol, then conditional Phase 4 model comparison.
+
+Changed test helpers: tests/replay_p2_channel_sequence.py (chronology/monitoring),
+tests/replay_p2_week_sequence.py (saved sources, native rejection injection),
+tests/test_p2_saved_sequence_replay.py (five regressions). No runtime code changed.
+Commands (VS Code terminal with venv/Scripts/python.exe):
+```powershell
+python -m unittest discover -s tests -p test_p2_saved_sequence_replay.py -v
+python tests/replay_p2_week_sequence.py --fast-storage
+python tests/replay_p2_week_sequence.py --incident
+python tests/replay_p2_week_sequence.py --incident --inject-no-send
+Start-Process ".\data\p2\reports\quote_retry_week\index.html"
+```
+Private source data must be present. Fast-storage omits healthy no-op polls and
+fsync only inside temporary fixtures; normal incident runs retain both.
+Detailed results, unresolved cases, file purposes and failure meanings:
+[p2_saved_week_execution_test.md](p2_saved_week_execution_test.md).
+
+
 ## October 21: first-order quote retry repaired (Phase 2.3e/f)
 
 Fixed the 01:43 Dhaka OPEN/late-details incident: a proven-unsent first order now

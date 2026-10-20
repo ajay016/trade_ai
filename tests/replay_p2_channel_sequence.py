@@ -15,7 +15,11 @@ import numpy as np
 import test_p2_stop_distance as fixtures
 
 
-def replay(rows, ticks, *, balance=438.55, receipt_delay=.5):
+def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, monitor_events=False):
+    # Materialize columns once: archive access otherwise decompresses per tick,
+    # and strided structured-array timestamps cause repeated searchsorted copies.
+    # This changes storage layout only, never quote values or ordering.
+    ticks = {name: np.ascontiguousarray(ticks[name]) for name in ('time_msc','bid','ask')}
     fixture = fixtures.StopLifecycleTests()
     fixture.setUp()
     f = fixture.f
@@ -42,9 +46,22 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5):
         closes = []
         decisions = []
         heartbeat = initial
+        monitor_due = True
+        waiting = False
+        tick_count = 0
+        skipped_consumed_ticks = 0
+
+        def waiting_conditions():
+            from trading_app.p2.demo.management_execution import read
+            from trading_app.p2.demo.exit_conditions import WAITING_CODES
+            return any(v in WAITING_CODES for e in read(f.b).get('events',{}).values()
+                       for v in e.get('target_outcomes',{}).values())
 
         def update_tick(index):
-            nonlocal cursor
+            nonlocal cursor, monitor_due, tick_count
+            if index <= cursor:
+                raise AssertionError("REPLAY_QUOTE_TIME_REWIND")
+            tick_count += 1
             cursor = index
             f.m.raw.bid, f.m.raw.ask = float(ticks['bid'][index]), float(ticks['ask'][index])
             # Shift both messages and quotes by the same offset into the isolated
@@ -58,6 +75,7 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5):
                 reason = (4 if sign*(price-p.sl) <= 0 else
                           5 if sign*(price-p.tp) >= 0 else None)
                 if reason is not None:
+                    monitor_due = True
                     profit = sign*(price-p.price_open)*p.volume*100
                     closes.append(dict(position=p.identifier, reason='SL' if reason==4 else 'TP',
                                        tick_msc=int(ticks['time_msc'][index]), price=price))
@@ -72,15 +90,29 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5):
             f.m.account.margin_free = f.m.account.equity - 10*len(f.n.positions)
 
         def advance(target, monitor=True):
-            nonlocal heartbeat
+            nonlocal heartbeat, monitor_due, waiting, skipped_consumed_ticks
             limit = int((start + target-initial)*1000)
             end = int(np.searchsorted(ticks['time_msc'], limit, side='right'))
             for index in range(cursor+1, end):
+                # Status can request another quote and recursively consume ticks.
+                # Never replay those ticks against newly changed positions.
+                if index <= cursor:
+                    skipped_consumed_ticks += 1
+                    continue
                 clock.seconds = max(clock.seconds, initial+int(ticks['time_msc'][index])/1000-start)
                 update_tick(index)
                 if monitor and clock.seconds-heartbeat >= 5:
-                    f.c.status('CONNECTED_IDLE')
+                    # Bulk history tests can omit known-healthy, no-op polls.
+                    # Still poll waiting exits every five seconds, and reconcile
+                    # quote-triggered exits and all messages. This is NOT a
+                    # heartbeat/outage/durability test; those have separate tests.
                     heartbeat = clock.seconds
+                    if ((not monitor_events or monitor_due or waiting)
+                            and (monitor_idle or f.n.positions or f.m.orders_get() or monitor_due)):
+                        monitor_due = False
+                        f.c.status('CONNECTED_IDLE')
+                        waiting = waiting_conditions()
+                        heartbeat = clock.seconds
             clock.seconds = max(clock.seconds, target)
 
         # Native request checks consume time too: sample actual subsequent ticks
@@ -94,10 +126,15 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5):
                                                r['observation']['message_id'])):
             o = row['observation']
             advance(initial + datetime.fromisoformat(o['published_at']).timestamp()-start+receipt_delay)
+            # In accelerated history tests, omit redundant flat-account heartbeats;
+            # still run full status at every message; waiting exits also get timed polls.
+            if not monitor_idle:
+                f.c.status('CONNECTED_IDLE')
             before = len(f.n.sends), len(f.calls)
             event = replace(f.f.event(o['message_id']), text=o.get('text'), caption=o.get('caption'),
                             reply_to_message_id=o.get('reply_to_message_id'))
             f.c.persist([event])
+            waiting = waiting_conditions()
             decision = f.decision(o['message_id'])
             from trading_app.p2.demo.management_execution import read as management_state
             from trading_app.p2.signals.management import interpret
@@ -108,11 +145,12 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5):
                 management_calls=len(f.calls)-before[1], open_positions=len(f.n.positions),
                 halted=f.c.engine.read()['halted'], management_outcomes=management.get('outcomes', [])))
         return dict(assumptions={
-            'receipt_delay_seconds': receipt_delay, 'latest_saved_message_text': True,
+            'receipt_delay_seconds': receipt_delay, 'idle_heartbeats_omitted': not monitor_idle, 'event_driven_monitoring': monitor_events, 'latest_saved_message_text': True,
             'original_edits_and_receipts_unknown': True, 'native_calls': 'FAKE_ONLY',
             'margin_per_position': 10, 'fills': 'request quote; stops/targets first crossing tick',
             'historical_quote_order': 'broker array order; not an outcome-invariance study',
             'purpose': 'workflow failure detection, NOT profitability proof'},
+            ticks_processed=tick_count, consumed_ticks_skipped=skipped_consumed_ticks,
             decisions=decisions, closes=closes, simulated_allocations=len(f.n.sends),
             actual_orders_sent=0, halted=f.c.engine.read()['halted'])
     finally:
