@@ -1,0 +1,320 @@
+"""Short-call entries and durable detail aliases; all sends use the native guards."""
+from datetime import timedelta
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+import json
+
+from trading_app.p2.demo.delivery import delivery_blocker
+from trading_app.p2.demo.engine import candidate, plans
+from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
+from trading_app.p2.signals.management import conflicting_management_revision
+from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
+from trading_app.p2.signals.pipeline import observation_from_row
+from trading_app.p2.signals.workflow import understand
+from trading_app.p2.storage.journal import atomic_json
+
+VERSION = 'PROVISIONAL_ENTRY_1'
+
+
+def short_call(row):
+    intent = understand(observation_from_row(row), row['provider_id'])
+    ops = [o for o in intent.operations if o.action != 'SIZE']
+    if (intent.status == 'INTERPRETED' and len(ops) == 1
+            and ops[0].action in ('PRECURSOR', 'ADD') and ops[0].side in ('BUY', 'SELL')
+            and ops[0].condition != 'HEDGE_MISSING_COMPLETE_CONTRACT'):
+        return ops[0]
+    return None
+
+
+def fresh(controller, row):
+    blocker = delivery_blocker(controller.journal, row, controller.started_at)
+    if blocker:
+        raise ValueError('P2_PROVISIONAL_' + blocker)
+    if conflicting_management_revision(controller.journal, row):
+        raise ValueError('P2_PROVISIONAL_SOURCE_CHANGED')
+    obs = row['observation']
+    if timestamp(obs['observed_at']) < controller.started_at:
+        raise ValueError('P2_PROVISIONAL_PRE_SESSION')
+    for field, limit in (('published_at', controller.settings.max_signal_age_seconds),
+                         ('observed_at', controller.settings.max_processing_age_seconds)):
+        if not 0 <= (controller.clock()-timestamp(obs[field])).total_seconds() <= float(limit):
+            raise ValueError('P2_PROVISIONAL_STALE_MESSAGE')
+
+
+def envelope(row, snapshot, settings, max_groups):
+    """Freeze protection once. Never recompute a wider stop between allocations."""
+    op = short_call(row)
+    if not op:
+        raise ValueError('P2_PROVISIONAL_CALL_REQUIRED')
+    tick = number(snapshot['tick_size'], positive=True)
+    sign = Decimal(1) if op.side == 'BUY' else Decimal(-1)
+    entry = number(snapshot['ask' if sign == 1 else 'bid'], positive=True)
+    budget = number(settings.max_combined_risk_usd) / max_groups
+    units = number(snapshot['contract_size'], positive=True)*number(settings.lots_per_allocation)*2
+    distance = (budget-number(settings.cost_buffer_usd))/units-number(settings.slippage_buffer)
+    if distance <= 0:
+        raise ValueError('P2_PROVISIONAL_BUDGET_TOO_SMALL')
+    def rounded(value, up):
+        return (value/tick).to_integral_value(rounding=ROUND_CEILING if up else ROUND_FLOOR)*tick
+    sl = rounded(entry-sign*distance, sign == 1)  # Round towards entry, never enlarge risk.
+    distance = sign*(entry-sl)
+    targets = [[i, str(rounded(entry+sign*distance*i, sign == 1))] for i in (1, 2)]
+    parsed = dict(parser_version=PARSER_VERSION, provider_id=row['provider_id'],
+        source_key=row['key'], source_revision=row['revision'], status='PARSED',
+        action='NEW_SIGNAL', symbol='XAUUSD', side=op.side, entry_kind='PROVIDER_PRICE',
+        entry_low=str(entry), entry_high=str(entry), stop_loss=str(sl), targets=targets,
+        expires_at=None, reason=VERSION)
+    provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
+                      budget=str(budget), parsed=parsed)
+    return dict(row, signal_parse=parsed, provisional_entry=provenance)
+
+
+def verify(controller, record):
+    saved = record.get('provisional_entry', {})
+    row = controller.journal.rows.get(saved.get('source_revision'))
+    op = short_call(row) if row else None
+    if (saved.get('version') != VERSION or not op
+            or conflicting_management_revision(controller.journal, row)
+            or op.side != saved['parsed']['side'] or op.action != saved['role']
+            or saved['parsed']['source_key'] != row['key']):
+        raise ValueError('P2_PROVISIONAL_SOURCE_CHANGED')
+    return dict(row, signal_parse=saved['parsed'], provisional_entry=saved)
+
+
+def path(controller):
+    return controller.broker.path.with_suffix('.provisional.json')
+
+
+def read(controller):
+    state = json.loads(path(controller).read_text()) if path(controller).exists() else dict(
+        account_key=controller.broker.account_key(), settings_digest=controller.settings.digest, details={})
+    if (state['account_key'] != controller.broker.account_key()
+            or state['settings_digest'] != controller.settings.digest):
+        raise ValueError('P2_PROVISIONAL_BINDING_CHANGED')
+    return state
+
+
+def restore_context(controller, workflow, event_record, *, records=None, details=None):
+    """Expose owned short-call groups and detail reply aliases to normal management."""
+    if not event_record:
+        return
+    mid = str(event_record['message_id'])
+    source_key = f'telegram-mtproto:{workflow.chat_id}:{mid}'
+    if records is None:
+        records = controller.engine.read()['signals']
+    if details is None:
+        details = read(controller)['details']
+    record = records.get(fingerprint(source_key), {})
+    if record.get('provisional_entry'):
+        derived = verify(controller, record)
+        parsed = derived['signal_parse']
+        if workflow.state['nodes'].get(mid, {}).get('invalidated'):
+            return
+        workflow.state['ideas'][mid] = dict(side=parsed['side'], at=event_record['context_at'],
+            source_key=source_key, sl=parsed['stop_loss'], entry_low=parsed['entry_low'],
+            entry_high=parsed['entry_high'], targets=dict(parsed['targets']),
+            mode='INDEPENDENT_IDEA', invalidated=False, broker_status='REQUIRES_NATIVE_EVIDENCE')
+        workflow.state['nodes'][mid]['targets'] = [mid]
+    detail = details.get(source_key)
+    if detail:
+        # The details are another name for the existing idea, never a second group.
+        target = str(detail['target_message_id'])
+        workflow.state['ideas'].pop(mid, None)
+        node = workflow.state['nodes'].get(mid)
+        if node and not node.get('invalidated'):
+            node['targets'] = [target]
+
+
+def parent(controller, row, side):
+    from trading_app.p2.demo.workflow_execution import context
+    from trading_app.p2.demo.workflow_binding import capture
+    broker = controller.broker
+    if not getattr(broker, 'linked_entries_enabled', False) or getattr(broker, 'max_active_groups', 1) < 2:
+        raise ValueError('P2_WORKFLOW_ADDON_NOT_ENABLED')
+    broker.concurrency_guard()
+    if not controller.engine.read()['signals']:
+        raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+    workflow, record = context(controller, row)
+    owned = capture(controller, workflow)['allocations']
+    candidates = {a['idea_id'] for a in owned if a['state'] == 'OPEN' and a['side'] == side}
+    event = observation_from_row(row)
+    if event.reply_to_message_id is not None:
+        targets, _ = workflow._reply(event, timestamp(record['context_at']))
+        candidates &= set(targets)
+    engine = controller.engine.read()['signals']
+    candidates = {i for i in candidates if not engine[fingerprint(workflow.state['ideas'][i]['source_key'])].get('entry_lineage')}
+    if len(candidates) != 1:
+        raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+    target = next(iter(candidates))
+    return dict(role='ADDON', parent=fingerprint(workflow.state['ideas'][target]['source_key']),
+                marker_revision=row['revision'], marker_message_id=event.message_id)
+
+
+def detail_target(controller, row, parsed):
+    """An explicit reply wins; implicit matching requires a single unconsumed call."""
+    state = read(controller)
+    if row['key'] in state['details']:
+        return state['details'][row['key']]['target_key']
+    obs = row['observation']; candidates = []
+    consumed = {d['target_key'] for d in state['details'].values()}
+    for key, record in controller.engine.read()['signals'].items():
+        saved = record.get('provisional_entry')
+        if not saved or not saved['parsed']['source_key'].startswith(row['key'].rsplit(':', 1)[0] + ':'):
+            continue
+        if obs.get('reply_to_message_id') is None and (key in consumed or record.get('state') == 'SETTLED'):
+            continue
+        if obs.get('reply_to_message_id') is not None:
+            if saved['parsed']['source_key'] != row['key'].rsplit(':', 1)[0] + ':' + str(obs['reply_to_message_id']):
+                continue
+            if obs.get('reply_to_chat_id') not in (None, obs['chat_id']):
+                raise ValueError('P2_PROVISIONAL_DETAILS_CROSS_CHANNEL')
+            if saved['parsed']['side'] != parsed['side']:
+                raise ValueError('P2_PROVISIONAL_DETAILS_SIDE_MISMATCH')
+        original = verify(controller, record)
+        o = original['observation']
+        if (original['provider_id'] != row['provider_id'] or o['chat_id'] != obs['chat_id']
+                or timestamp(o['observed_at']) > timestamp(obs['observed_at'])
+                or original['signal_parse']['side'] != parsed['side']):
+            continue
+        if obs.get('reply_to_message_id') is not None:
+            if (obs.get('reply_to_chat_id') not in (None, obs['chat_id'])
+                    or o['message_id'] != obs['reply_to_message_id']):
+                continue
+        candidates.append((key, original))
+    if not candidates:
+        return None
+    if len(candidates) != 1:
+        raise ValueError('P2_PROVISIONAL_DETAILS_AMBIGUOUS')
+    key, original = candidates[0]
+    if obs.get('reply_to_message_id') is None:
+        # A newer independent call/envelope breaks implicit adjacency, including
+        # rejected calls. Never attach new details to an older surviving position.
+        start = timestamp(original['observation']['observed_at'])
+        for r in controller.journal.rows.values():
+            o = r['observation']
+            if (r['provider_id'] != row['provider_id'] or o['chat_id'] != obs['chat_id']
+                    or r['key'] in (row['key'], original['key'])):
+                continue
+            if start < timestamp(o['observed_at']) <= timestamp(obs['observed_at']):
+                intent = understand(observation_from_row(r), r['provider_id'])
+                if any(op.action in ('ENTRY', 'PRECURSOR', 'ADD', 'HEDGE') for op in intent.operations):
+                    raise ValueError('P2_PROVISIONAL_DETAILS_AMBIGUOUS')
+    return key
+
+
+def amend_details(controller, row, parsed, target):
+    from trading_app.p2.demo.management_execution import prepare
+    from trading_app.p2.demo.workflow_execution import context, SUCCESS
+    from trading_app.p2.demo.workflow_binding import capture
+    state = read(controller)
+    if row['key'] in state['details']:
+        controller.record_decision(row, 'PROVISIONAL_DETAILS_ALREADY_PROCESSED')
+        return
+    if parsed['entry_kind'] != 'PROVIDER_PRICE':
+        raise ValueError('P2_PROVISIONAL_DETAILS_MARKET_REQUIRED')
+    controller.guard()
+    controller.reconcile()
+    record = controller.engine.read()['signals'][target]
+    original = verify(controller, record)
+    workflow, _ = context(controller, row)
+    owned = [a for a in capture(controller, workflow)['allocations']
+             if a['idea_id'] == str(original['observation']['message_id'])]
+    if any(a['state'] != 'OPEN' for a in owned):
+        raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
+    deadline = min(timestamp(row['observation']['observed_at']) + timedelta(
+        seconds=float(controller.settings.max_processing_age_seconds)),
+        timestamp(row['observation']['published_at']) + timedelta(
+        seconds=float(controller.settings.max_signal_age_seconds))).isoformat()
+    requests = {leg['request']['client_key']: leg['request'] for leg in record['legs']}
+    operations = []
+    for a in owned:
+        op = dict(action='AMEND_PROTECTION', allocation=a['allocation'], sl=parsed['stop_loss'],
+                  tp=dict(parsed['targets'])[a['allocation']],
+                  expected_position={k:a[k] for k in ('position_id', 'ticket', 'volume', 'entry')})
+        key = fingerprint([VERSION, row['key'], row['revision'], a['client_key']])
+        operations.append(dict(key=key, client_key=a['client_key'], operation=op))
+    saved = dict(target_key=target, target_message_id=original['observation']['message_id'],
+                 revision=row['revision'], status='PREPARED', operations=operations, outcomes={},
+                 deadline=deadline, at=controller.clock().isoformat())
+    # Freeze ownership before any send. A crash or duplicate never runs the
+    # remaining operations again; native reconciliation resolves uncertain sends.
+    state['details'][row['key']] = saved
+    atomic_json(path(controller), state)
+    controller.arm()
+    try:
+        for item in operations:
+            prepare(controller.broker, requests[item['client_key']], item['operation'], item['key'], deadline)
+        for item in operations:
+            controller.guard()
+            outcome = controller.broker.manage(requests[item['client_key']], item['operation'], item['key'], deadline)
+            saved['outcomes'][item['key']] = outcome
+            atomic_json(path(controller), state)
+            if outcome not in SUCCESS:
+                break
+        saved['status'] = ('UPDATED' if operations and len(saved['outcomes']) == len(operations)
+                           and all(v in SUCCESS for v in saved['outcomes'].values())
+                           else 'NO_OPEN_ALLOCATIONS' if not operations else 'PARTIAL_OR_BLOCKED')
+    except Exception as error:
+        from trading_app.services.p2_demo_shadow import safe_code
+        saved.update(status='PARTIAL_OR_BLOCKED', reason=safe_code(error))
+        raise
+    finally:
+        atomic_json(path(controller), state)
+    controller.record_decision(row, 'PROVISIONAL_DETAILS_' + saved['status'])
+
+
+def handle(controller, row):
+    """Route before the complete-envelope rehearsal gate; never loosen its guards."""
+    op = short_call(row)
+    parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
+    target = None
+    try:
+        if not op and parsed['status'] == 'PARSED' and parsed['action'] == 'NEW_SIGNAL':
+            target = detail_target(controller, row, parsed)
+        if not op and target is None:
+            return False
+        fresh(controller, row)
+        if not getattr(controller.broker, 'management_enabled', False):
+            raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
+        if target is not None:
+            amend_details(controller, row, parsed, target)
+            return True
+        if fingerprint(row['key']) in controller.engine.read()['signals']:
+            controller.record_decision(row, 'PROVISIONAL_DUPLICATE')
+            return True
+        broker = controller.broker
+        snapshot = broker.snapshot()
+        derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
+        lineage = parent(controller, row, op.side) if op.action == 'ADD' else None
+        # Use the same geometry, broker preview and aggregate reservations before
+        # certifying startup; the engine repeats them immediately before sending.
+        signal = candidate(derived, controller.clock(), controller.settings)
+        from trading_app.p2.demo.native_groups import NativeGroups
+        if getattr(broker, 'max_active_groups', 1) > 1:
+            snapshot = NativeGroups(broker).project(snapshot, signal['key'])
+        requests = plans(signal, snapshot, controller.settings, controller.clock())
+        if lineage:
+            for r in requests:
+                r['entry_lineage'] = lineage
+        check = broker.check_pair(requests, snapshot, controller.settings)
+        if check['blockers']:
+            raise ValueError(check['blockers'][0])
+        candidate(derived, controller.clock(), controller.settings)
+        checked_at = controller.clock().isoformat()
+        controller.journal.save_demo_check(row['revision'], dict(status='PASSED_REQUEST_CHECKS',
+            settings_digest=controller.settings.digest, checked_at=checked_at, orders_sent=0,
+            execution_eligible=False, provisional_entry=derived['provisional_entry'], blockers=[]))
+        from trading_app.p2.demo.controller import seal
+        atomic_json(controller.proof_path, seal(dict(account_key=broker.account_key(),
+            settings_digest=controller.settings.digest, revision=row['revision'], checked_at=checked_at), controller.secret))
+        controller.execute_entry(row, derived, provisional_lineage=lineage)
+    except Exception as error:
+        from trading_app.services.p2_demo_shadow import safe_code
+        from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
+        controller.record_decision(row, safe_code(error), error=error)
+        if controller.engine.read()['halted']:
+            controller.fail(error)
+        elif isinstance(error, AccountInfoUnavailable):
+            controller.pause_broker(error)
+    finally:
+        controller.broker.permit = None
+    return True

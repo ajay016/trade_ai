@@ -27,10 +27,16 @@ def context(controller,row):
         if at>decision_source_at:continue
         entries.append((at,e.message_id,e.observed_at,e))
     result=None
+    from trading_app.p2.demo.provisional import restore_context, read as read_provisional
+    # Rebuild one causal message against one durable snapshot, rather than reading
+    # both ledgers for every historical message in its context.
+    provisional_records=controller.engine.read()['signals']
+    provisional_details=read_provisional(controller)['details']
     for at,_,__,e in sorted(entries,key=lambda x:x[:3]):
         r=w.apply(e,at)
         from trading_app.p2.demo.corrected_entries import restore_idea
         restore_idea(controller,w,r)
+        restore_context(controller,w,r,records=provisional_records,details=provisional_details)
         if e==event:result=r
     if result is None:raise ValueError('P2_WORKFLOW_CONTEXT_UNAVAILABLE')
     return w,result

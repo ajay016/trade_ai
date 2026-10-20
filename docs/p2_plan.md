@@ -1,5 +1,35 @@
 # P2: Telegram signal collection and evaluation
 
+## October 20: Phase 2.3 provisional-entry extension (implemented; offline tests passed)
+
+Owner explicitly requests immediate OPEN GOLD BUY/SELL entries, EXTRA entries,
+and later details amending the same positions. Earlier 2.3f completion covered
+complete envelopes, not this sequence. The runtime extension and fake-native sequence/restart tests are implemented.
+21 new tests, 126 fixed acceptance checks, and the 780-message fake sequence
+passed (128 reviewed expectations;652 unlabelled). Operational evidence remains. No trading start or
+risk-setting changes are authorised by this task.
+
+2.3a/b: recognise short calls and durably link the later full envelope; explicit
+replies first, otherwise uniquely latest compatible call, never guess between
+multiple unresolved groups. 2.3c/d: provisional SL/TP protection and guarded later
+amendment. 2.3e: explicit EXTRA linked to an owned parent under existing limits.
+2.3f: first-call execution, duplicates, edits, restart, stale messages, ambiguous
+links, failed amendments, and aggregate risk regression tests.
+
+Provisional policy v1: allocate at most total approved risk / allowed group count,
+subtract the existing cost/slippage buffers, round the stop inward to broker tick
+size, and use 1R/2R price distances for provisional TP1/TP2. Keep approved lots.
+This is a transparent initial engineering policy, not an optimal exit claim.
+Existing native margin, stop/freeze, protection and aggregate risk checks remain.
+Missing or rejected later details leave provisional server protection intact.
+No automatic timeout close, synthetic replay entry, or risk-limit increase.
+
+Phase 2.1–2.2 operational acceptance must exercise this new sequence. Phase 3
+causal data quality / bounded Phase 4 ML remain subsequent research work; neither
+is required to obey an applicable provider instruction. P1 and phases 5–9 remain
+as previously recorded.
+
+
 ## October 20: Phase3.1–3.2 source catch-up and exit capacity
 
 Completed the original Oct4–14 Dhaka registered window:2880pages,1601715ticks,

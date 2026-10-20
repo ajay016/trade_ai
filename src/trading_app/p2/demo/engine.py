@@ -256,6 +256,8 @@ class Engine:
             state['account_key']=snapshot['account_key']
             record={'state':'PREPARED','legs':[]}
             if entry_lineage:record['entry_lineage']=dict(entry_lineage)
+            if row.get('provisional_entry'):
+                record['provisional_entry'] = row['provisional_entry']
             if row.get('entry_correction'):
                 # Persist the exact two-source lineage before any external send.
                 record['entry_correction']=row['entry_correction']

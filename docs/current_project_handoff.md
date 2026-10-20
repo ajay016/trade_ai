@@ -1,5 +1,49 @@
 # Current project handoff
 
+## October 20: Phase 2.3 short-call provisional entries implemented
+
+Owner requested immediate OPEN GOLD BUY/SELL, later detail amendments, and EXTRA
+entries; no trading start or risk changes. Implemented PROVISIONAL_ENTRY_1 before
+the full-envelope startup gate. Frozen provisional SL budget is approved total
+risk / allowed groups less existing buffers; TP1/TP2 distances1R/2R. Approved
+0.02 per target, two groups and USD50 cap unchanged. Later details bind to the
+same owned group, exact replies first or unique non-intervened context; no second
+entry or entry-distance test on an amendment. EXTRA requires an owned parent and
+normal aggregate reservations. Stop widening remains rejected. Missing details
+retain server protection; no invented timeout exit. Aliases preserve later close/
+SL/TP replies. Durable source contract, detail mapping, per-leg native results,
+duplicate/restart protection; uncertain sends still require reconciliation.
+
+Code: demo/provisional.py (envelope,handle,detail_target,amend_details,restore_context),
+controller routing/proof/status,engine provenance,workflow context/binding and
+management_execution atomic SLTP amendment. Tests:test_p2_provisional.py. Fixed
+acceptance matrix now126 cases/version6. Exact scope/commands/limits:
+[p2_provisional_entries.md](p2_provisional_entries.md).
+
+ACTUALLY RUN:178 affected regression tests passed; final21 provisional tests pass
+(including two additional full-sequence/0.02 sizing cases);126/126 fixed offline
+acceptance checks passed. Counts overlap. No actual orders, no profitability or
+ML conclusion. Saved15:55Dhaka status CONNECTED_IDLE,no error,0 open/pending;
+old process has no provisional_entry_policy field. Owner must stop/restart once
+when ready to load changes. No agent start/stop/resume/settings/.env/P1 change.
+
+Phases: this extends2.3a–f;2.1–2.2 operational observation must exercise it.
+Next demo check is fresh short call -> protected fills -> linked details ->
+management/EXTRA reconciliation.3 data quality/bounded4 ML remain separate;
+5–6 conditional;7hosting/API,8multi-user,9real-money remain pending. Existing
+current observation window/history is not reset by this implementation.
+
+Final after context-read optimisation:56/56 focused tests pass;126/126 matrix
+passes. Retained Oct12–16 replay:780 messages,128/128 reviewed expectations pass,
+652 unlabelled,0 halted rows,4 fake entry calls and1 fake management call. Both
+acceptance reports match source digest94dacdd6ec19b9ff94815541cea8f37226fd8d7b31ddf74cd4891e622afe7d00.
+Many fake sequence entries remain capacity-blocked because the replay has no
+market path/automatic TP hits; this is not a trading performance comparison.
+The first slow replay was interrupted by the agent; a completed replay replaced
+it after caching ledger snapshots once per context reconstruction. The initial
+sandbox test invocation had temp-directory permission errors; tests were rerun
+using an ignored workspace temporary directory. No broker actions were taken.
+
 ## October 20: Phase3.1–3.2 source catch-up and exit capacity
 
 Completed the original Oct4–14 Dhaka registered window:2880pages,1601715ticks,

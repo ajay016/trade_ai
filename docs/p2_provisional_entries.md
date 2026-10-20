@@ -1,0 +1,156 @@
+# P2: enter on the short call, amend on the details
+
+October 20, 2026. Phase 2.3a–f extension requested by the owner.
+
+## Behaviour
+
+An explicit `OPEN GOLD BUY/BUYS/SELL/SELLS` can now open two protected market
+allocations immediately. It does not need a full provider envelope to pass the
+first-message gate. `OPEN EXTRA GOLD BUYS/SELLS` opens a linked additional pair
+only when one eligible owned parent is resolved (a reply takes precedence).
+Unknown direction, an ambiguous parent, recursive extras and excess capacity
+are rejected. Size annotations do not multiply the approved volume.
+
+The current approved settings remain **0.02 lot per target**, **0.04 per signal**,
+**two groups**, and **USD50 aggregate gross risk**. No approval, `.env`, secret,
+broker/account choice or risk setting was changed by this implementation.
+
+Provisional protection policy `PROVISIONAL_ENTRY_1`:
+
+1. Per-group provisional budget = approved aggregate cap / allowed group count.
+   Current values give USD25 including the existing USD1 cost buffer.
+2. Price distance = `(budget - cost buffer) / (contract size * lot * 2) -
+   slippage buffer`. Round the stop towards entry to a supported tick.
+3. Place SL at that distance from the current executable ask for BUY / bid for
+   SELL, TP1 at one distance in the profit direction, TP2 at two distances.
+4. Freeze these prices for the pair. The normal engine rechecks quote age,
+   spread, distance from the frozen entry, lot step, protection, margin, native
+   order checks and gross account reservations before sending.
+
+For a 100-ounce contract and the current settings, this gives an approximately
+5.90 price-unit stop distance, TP1 distance 5.90 and TP2 distance 11.80 (subject
+to tick rounding). This is transparent temporary protection, **not a researched
+optimal exit or a promise of profit**. The existing USD2 price-movement bound
+still applies between the short call's frozen quote and actual submission.
+
+Later full details are amendments, not another entry, when linked to an owned
+provisional group. An explicit reply wins. Without a reply, exactly one
+unconsumed compatible group and no intervening independent entry/call are
+required. Details may arrive much later than the initial call, but the details
+themselves must be received live and processed within the existing deadlines.
+Their stated entry price is not used to re-enter or apply an entry-distance
+rejection to an already-open position.
+
+Both allocations are preflighted first. Each native modification sets its SL
+and TP together. **Details cannot widen the original or current stop.** Invalid
+broker geometry or increased risk retains the existing protection and records
+the rejection. Missing details also leave protection intact; there is no
+invented timeout close. Closed allocations are never reopened.
+
+The detail message becomes an alias for the original trade identity, so later
+replies to either message can close TP1/TP2 or amend protection. Two unlinked
+groups awaiting details are ambiguous: the bot requires a usable reply rather
+than guessing.
+
+## Persistence and failures
+
+The engine records the source revision and frozen provisional contract before
+any submission. `native.provisional.json`, beside the native ledger, freezes
+detail-to-group mappings and per-allocation outcomes before amendments. It is
+private runtime data, not a config file. Do not delete it to retry.
+
+Duplicate delivery and restart do not resend an entry or unfinished amendment.
+If one amendment succeeds and the next fails, the report records a partial
+result; the already-confirmed change is preserved. An uncertain send uses the
+existing halt/reconciliation mechanism. A later fresh explicit instruction can
+be processed after recovery; old commands are not automatically replayed.
+Two MT5 orders/modifications cannot be made atomic.
+
+## Owner commands
+
+Open the repository in VS Code and select `venv\Scripts\python.exe`.
+No install or `.env` edits are required. In a PowerShell terminal:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run status
+```
+
+**The agent did not start or stop trading. An already-running Python process
+does not acquire this new entry handler automatically.**
+
+When you choose to switch to this release, stop the old controller with Ctrl+C
+in its trading terminal and wait for the prompt. Alternatively, from a second
+terminal:
+
+```powershell
+python -m trading_app.services.p2_demo_run stop
+python -m trading_app.services.p2_demo_run status
+```
+
+Wait until the controller has actually stopped before starting another instance.
+Stopping the controller does not close positions or cancel broker pending orders.
+If the saved status indicates a fault/halt, run read-only reconciliation:
+
+```powershell
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Proceed only after `P2_DEMO_RESTART_CHECK_PASSED`; do not delete halt/ledger files.
+This task did not run resume. When you choose to start execution, run **one**:
+
+```powershell
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+This command can place DEMO orders. In a separate terminal, check:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+```
+
+Look for `provisional_entry_policy: PROVISIONAL_ENTRY_1`, a fresh advancing
+heartbeat, connected state, and no `last_error`. A short call can produce
+`PROVISIONAL_OPEN_PAIR`; later details can produce `PROVISIONAL_DETAILS_UPDATED`.
+`P2_PROVISIONAL_DETAILS_AMBIGUOUS` means ownership could not be resolved;
+`P2_MANAGEMENT_RISK_INCREASE` means the proposed stop would widen protection.
+Broker rejections, quote problems and capacity limits still prevent execution.
+
+For the account report and ongoing observation:
+
+```powershell
+python -m trading_app.services.p2_account_report
+Start-Process ".\data\p2\reports\account\index.html"
+python -m trading_app.services.p2_demo_acceptance --current --watch
+```
+
+Run only one acceptance watcher. Ctrl+C in the watcher stops reporting, not
+trading. Existing observation history is preserved; release-specific operational
+review must include this new sequence rather than claiming old checks proved it.
+
+## Tests and phase completion
+
+Offline tests use invented messages, quotes, fake native positions and broker
+responses. They exercise the actual controller/engine/management boundary.
+
+```powershell
+python -m unittest discover -s tests -p test_p2_provisional.py -v
+python -m trading_app.services.p2_workflow_acceptance
+python -m trading_app.services.p2_workflow_week_acceptance --input data/p2/reports/week_messages_20261012_16.json --expectations data/p2/reports/week_workflow_expectations_entry_exit_20261019.json
+```
+
+The week check requires those retained private artifacts; it does not download
+messages, contact MT5 or place orders. It uses invented prices and cannot
+establish historical P/L. Actual results: 178 affected regression tests passed during implementation;
+after the final context-read optimisation, 56 focused tests (including all 21
+new provisional cases) passed. Fixed matrix:126/126. Saved week:780 messages,
+128/128 reviewed expectations,652 unlabelled,0 halted rows,4 fake entries and1
+fake management call. Counts overlap. Both acceptance reports match current
+source. No actual broker orders or market-outcome conclusions.
+
+This extends 2.3a/b interpretation/linking, 2.3c/d protection updates, 2.3e EXTRA
+concurrency and 2.3f integrated tests. Operational acceptance in 2.1–2.2 remains
+the next demo step. Phase3 data quality and bounded Phase4 ML are separate
+research tasks; phases5–6 remain conditional,7 hosting/API,8 multi-user and9
+real-money release remain pending. No ML, real-money execution or P1 change was
+introduced here.

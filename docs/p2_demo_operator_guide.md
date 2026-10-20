@@ -1,5 +1,22 @@
 # P2 demo — start, status, stop and restart
 
+## October 20: provisional entry release — owner restart required
+
+**The short-call → details → EXTRA sequence is implemented and offline-tested.**
+An already-running controller does not load the new entry handler automatically.
+The agent has NOT stopped/started trading or changed settings. Check status first;
+stop your old instance with Ctrl+C, wait for its prompt, then use the usual run
+command once. If halted, use the documented read-only resume and proceed only
+on P2_DEMO_RESTART_CHECK_PASSED. Do not delete ledgers or run a second controller.
+
+After restarting, status must show `provisional_entry_policy: PROVISIONAL_ENTRY_1`.
+Sizing remains0.02 per target, two groups, USD50 aggregate risk. Provisional risk
+is divided across the allowed groups; initial TP1/TP2 are1R/2R. Later details
+update the same positions, subject to broker checks and no stop-risk widening.
+Full behaviour, exact commands, failure meanings and tests:
+[p2_provisional_entries.md](p2_provisional_entries.md).
+
+
 ## Current observation report — October 20 update
 
 Current-release window is already registered from14:57:33Dhaka October20.

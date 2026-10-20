@@ -108,10 +108,19 @@ class DemoController(ShadowRecorder):
         if not row or row['provider_id'] in self.journal.blocked:
             return False
         check = row.get('demo_shadow', {})
+        if check.get('provisional_entry'):
+            from trading_app.p2.demo.provisional import verify
+            try:
+                verify(self, check)
+            except ValueError:
+                return False
+            valid_source = True
+        else:
+            valid_source = not conflicting_revision(self.journal, row)
         return (check.get('status') == 'PASSED_REQUEST_CHECKS' and
                 check.get('settings_digest') == self.settings.digest and
                 check.get('checked_at') == proof['checked_at'] and
-                not conflicting_revision(self.journal, row))
+                valid_source)
 
     def guard(self):
         if self.broker_error:
@@ -247,6 +256,7 @@ class DemoController(ShadowRecorder):
             'pending_policy': 'PENDING_V1' if self.engine.pending_enabled else 'DISABLED',
             'management_policy': 'CHANNEL_MANAGEMENT_V1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'management_workflow_version': 'CONTEXT_MANAGEMENT_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
+            'provisional_entry_policy': 'PROVISIONAL_ENTRY_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'linked_entries_enabled': getattr(self.broker,'linked_entries_enabled',False),
             'management_grammar_version': GRAMMAR_VERSION,
             'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',
@@ -319,6 +329,9 @@ class DemoController(ShadowRecorder):
         self.seen.update(self.journal.rows)
         for row in fresh:
             self.broker.last_quote_diagnostics={}
+            from trading_app.p2.demo.provisional import handle
+            if handle(self, row):
+                continue
             if not self.proof_valid():
                 # Validate this receipt in sequence, then execute the SAME row
                 # through the ordinary gates. Persist the entire batch first so
@@ -411,14 +424,14 @@ class DemoController(ShadowRecorder):
             self.execute_entry(row)
             if self.engine.read()['halted']:break
 
-    def execute_entry(self, row, corrected=None):
+    def execute_entry(self, row, corrected=None, *, provisional_lineage=None):
         """Both ordinary and corrected entries share every execution gate/sender."""
         self.evaluated += 1
         try:
             if (self.journal.rows[row['revision']].get('signal_parse',{}).get('reason')=='EXPLICIT_CLOSE_THEN_ENTRY'
                     and not getattr(self.broker,'management_enabled',False)):
                 raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
-            lineage=None
+            lineage=provisional_lineage
             if corrected is None:
                 if getattr(self.broker,'management_enabled',False):
                     from trading_app.p2.demo.linked_entries import resolve
@@ -436,7 +449,9 @@ class DemoController(ShadowRecorder):
             result = self.engine.execute(corrected or self.journal.rows[row['revision']], self.broker, self.settings.digest,
                                          entry_lineage=lineage)
             self.execution_reasons[result['state']] += 1
-            self.record_decision(row, ('CORRECTED_ENTRY_' if corrected else '') + result['state'])
+            prefix = ('PROVISIONAL_' if corrected and corrected.get('provisional_entry')
+                      else 'CORRECTED_ENTRY_' if corrected else '')
+            self.record_decision(row, prefix + result['state'])
         except Exception as error:
             from trading_app.services.p2_demo_shadow import safe_code
             self.execution_reasons[safe_code(error)] += 1

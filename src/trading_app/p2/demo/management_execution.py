@@ -122,6 +122,12 @@ def prepare(broker,request,operation,key,deadline):
                 state['actions'][key]=action;return state,None,action
         elif operation['action'] in ('AMEND_SL','AMEND_TP'):
             targets['sl' if operation['action']=='AMEND_SL' else 'tp']=operation['price']
+        elif operation['action']=='AMEND_PROTECTION':
+            # Later details amend both protective levels in one broker request.
+            # The original stop-risk bound and every native check still apply.
+            targets.update(sl=operation['sl'],tp=operation['tp'])
+            if direction*(number(targets['sl'])-number(p.sl))<0:
+                raise ValueError('P2_MANAGEMENT_RISK_INCREASE')
         else:raise ValueError('P2_MANAGEMENT_ACTION_UNSUPPORTED')
         step=number(getattr(raw,'trade_tick_size',0) or point,positive=True)
         if any(number(x,positive=True)%step for x in targets.values()):raise ValueError('P2_MANAGEMENT_PRICE_STEP')

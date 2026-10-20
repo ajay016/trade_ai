@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-5'
+VERSION='workflow-acceptance-6'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -17,6 +17,16 @@ CASES = [
     case('test_p2_acceptance_sequences','AcceptanceSequences','wrong_reply_then_linked_close_and_numeric_runner_stop','Wrong reply, correct close, numeric SL amendment, TP2 close'),
     case('test_p2_acceptance_sequences','AcceptanceSequences','conditional_context_does_not_replace_explicit_close','Conditional context followed by an explicit applicable close'),
 ]
+for method, label in [
+    ('first_call_details_and_close_using_details_reply','Short call, protected pair, details alias, TP1/TP2 closes'),
+    ('late_details_no_entry_distance_check_and_restart_no_duplicates','Later details amend after restart without another entry'),
+    ('extra_group_has_parent_and_third_call_hits_limit','EXTRA group preserves parent and aggregate limits'),
+    ('ambiguous_details_do_not_open_third_or_modify_wrong_group','Ambiguous details cannot redirect positions'),
+    ('risk_increasing_details_keep_original_protection','Risk-increasing details retain existing protection'),
+    ('lost_amend_ack_preserves_binding_and_no_resend','Lost amendment acknowledgement cannot replay'),
+    ('lost_entry_ack_stops_second_leg_without_resend','Lost short-entry acknowledgement cannot replay'),
+]:
+    CASES.append(case('test_p2_provisional','ProvisionalTests',method,label))
 for method,label,kind in [
     ('early_close_then_runner_protection_and_tp2_close','Corrected entry retains TP1/TP2 ownership','WORKFLOW'),
     ('newer_skipped_corrected_idea_does_not_close_older_pair','Skipped corrected idea cannot close older pair','GUARD'),
@@ -37,7 +47,8 @@ for method,label,kind in [
 LIMITS=[
     ('AROUND_ENTRY','Around-entry adverse tolerance is undefined; no close is guessed.'),
     ('EXTENDED_WAIT','No wait beyond the original message/receipt deadline; restart cancels unsent triggers.'),
-    ('LINKED_ENTRY_LIMITS','Signed concurrency policy required; one complete linked child per original; no recursive, incomplete or ambiguous entries.'),
+    ('LINKED_ENTRY_LIMITS','Signed concurrency policy required; one linked child per original. Explicit directional EXTRA can use provisional protection; ambiguous/recursive entries remain blocked.'),
+    ('PROVISIONAL_DETAILS','1R/2R temporary targets are a deterministic policy, not a proven optimum. Later details cannot widen existing stops; missing details retain protection.'),
     ('INCOMPLETE_REFERENCE','Ambiguous trade/allocation references and conditional continuations can remain blocked.'),
     ('CORRECTION_SCOPE','Corrections require exact replies, valid complete contracts and both sources fresh in the same healthy session.'),
     ('REAL_BROKER','Actual broker reconciliation and observed operational acceptance remain pending.'),
