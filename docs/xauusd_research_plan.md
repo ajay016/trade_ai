@@ -1,5 +1,31 @@
 # XAUUSD research plan
 
+## October 20: Phase 2.3f full P2 reliability verification
+
+Owner requested thorough crash/continuation tests before demo observation.
+Added five mixed lifecycle/fault tests: ten cycles /40 fake allocations, short
+OPEN/details/EXTRA, targeted SL changes, TP1/runner/TP2 closes, restart/dedup and
+subsequent entry; transient post-fill history failure, ticket-history fallback,
+monitor outage recovery, and uncertain-second-fill halt without resend.
+
+ACTUALLY RUN:1,512 distinct P2 tests passed after bounded/resumed execution and
+targeted reruns; discovery cross-check found zero missing/unresolved cases.
+Fixed one stale test assertion (acceptance version5 ->10). A test-temp location
+caused a diagnostic-path assertion failure; isolated rerun passed all51 recorder
+tests. No production execution defect was demonstrated; no runtime behavior,
+risk setting or controller state changed. Saved settings hash unchanged.
+
+Details/limits/commands: [p2_reliability_verification.md](p2_reliability_verification.md).
+Evidence: data/p2/reliability_verified_summary.json and its five test logs.
+Initial test folders nested under data/p2 routed injected error diagnostics into
+application logs; preserve them but do not mistake test-time faults for orders.
+Use normal system temp or data/reliability_test_temp for future test isolation.
+
+2.3f gained regression evidence;2.1-2.2 actual ten-day acceptance still remains.
+Unknown fills still intentionally halt rather than resend. Zero-crash/all-wording
+coverage is not promised. Next research implementation remains3.2 tied-quote
+ordering/outcome ambiguity; no new strategy or ML activation in this task.
+
 ## October 20: Phase 3.2 activity split and path-censor diagnosis
 
 Implemented and ran the separate saved-file audit `python -m

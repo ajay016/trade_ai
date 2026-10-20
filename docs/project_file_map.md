@@ -1,5 +1,16 @@
 # Project file map
 
+## October 20: repeated lifecycle and fault verification
+
+- `tests/test_p2_reliability_sequences.py`: five native-fake integration tests;
+  repeated40-allocation lifecycle, history fallback/retry, monitoring recovery,
+  durable uncertain-fill halt, restart and duplicate prevention.
+- `tests/test_p2_acceptance_matrix.py`: corrected obsolete expected report version.
+- `docs/p2_reliability_verification.md`: actual1,512-test result, covered scenarios,
+  harness limitations, commands, operational limits and next phase.
+- `data/p2/reliability_verified_summary.json`: ignored per-discovery coverage summary
+  referencing five local test logs. No real broker calls; runtime code unchanged.
+
 ## October 20: Phase 3.2 activity split and censor diagnosis
 
 - `src/trading_app/p2/exit_activity.py`: frozen availability-only partitions,

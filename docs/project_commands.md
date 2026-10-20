@@ -1,5 +1,23 @@
 # Project command reference
 
+## October 20: execution reliability regression checks
+
+Already verified1,512 distinct P2 tests passing, including five new mixed
+lifecycle/fault tests. Optional repeats from the existing VS Code venv:
+
+```powershell
+python -m unittest discover -s tests -p test_p2_reliability_sequences.py -v
+python -m unittest discover -s tests -p "test_p2*.py" -v
+python -m trading_app.services.p2_demo_run status
+```
+
+The first two commands use fake execution; success ends with OK. The third only
+reads controller status. No trading start/stop/resume was performed in this task.
+Use normal system temporary storage; if overriding it, use data/reliability_test_temp
+outside data/p2 so injected diagnostic logs stay isolated. Full executed result,
+limits and phase status: [p2_reliability_verification.md](p2_reliability_verification.md).
+Demo operating commands remain p2_demo_operator_guide.md; do not start twice.
+
 ## October 20: offline exit activity / quality report (Phase 3.2)
 
 From the existing VS Code venv terminal:
