@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-8'
+VERSION='workflow-acceptance-9'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -22,6 +22,14 @@ CASES = [
     case('test_p2_acceptance_sequences','AcceptanceSequences','conditional_context_does_not_replace_explicit_close','Conditional context followed by an explicit applicable close'),
 ]
 for method, label in [
+    ('explicit_short_hedge_details_and_closes_retain_parent','Explicit hedge, retained parent, details, closes and duplicate after restart'),
+    ('buy_hedge_against_sell_parent','BUY provisional hedge retains SELL parent'),
+    ('hedge_without_parent_never_becomes_independent','Missing hedge parent never becomes an independent entry'),
+    ('hedge_wrong_reply_and_historical_source_do_not_enter','Wrong reply and historical hedge cannot enter'),
+    ('contradictory_or_conditional_hedge_cannot_open','Contradictory and conditional hedge messages cannot enter'),
+    ('short_hedge_lost_ack_preserves_parent_and_does_not_repeat','Lost hedge acknowledgement preserves parent and prevents resend'),
+    ('hedge_hold_supersedes_unsent_parent_close','Retain-parent HOLD supersedes its older unsent conditional close'),
+    ('hedge_hold_does_not_hide_failed_close_submission','HOLD cannot bypass failed close submission evidence'),
     ('first_call_details_and_close_using_details_reply','Short call, protected pair, details alias, TP1/TP2 closes'),
     ('late_details_no_entry_distance_check_and_restart_no_duplicates','Later details amend after restart without another entry'),
     ('extra_group_has_parent_and_third_call_hits_limit','EXTRA group preserves parent and aggregate limits'),
@@ -35,6 +43,11 @@ for method, label in [
     ('lost_entry_ack_stops_second_leg_without_resend','Lost short-entry acknowledgement cannot replay'),
 ]:
     CASES.append(case('test_p2_provisional','ProvisionalTests',method,label))
+for method, label in [
+    ('hedge_marker_keeps_opposite_side_then_full_details_enter','Hedge marker can retain opposite side before complete entry'),
+    ('hedge_marker_hold_same_as_new_side_blocks','Conflicting retained-side hedge marker blocks complete entry'),
+]:
+    CASES.append(case('test_p2_linked_entries','LinkedTests',method,label))
 for cls,method,label in [
     ('EquitySizingTests','every_boundary_and_just_below','Every equity tier and boundary'),
     ('EquitySizingTests','plan_sizes_both_targets_retains_provider_stop_over_fifty','Provider stop retained above old USD50 cap'),

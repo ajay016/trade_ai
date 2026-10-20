@@ -41,6 +41,19 @@ class LinkedTests(TestCase):
     def test_marker_alone_never_opens(self):
         self.marker();self.assertEqual(len(self.f.f.f.f.positions),2)
 
+    def test_hedge_marker_keeps_opposite_side_then_full_details_enter(self):
+        self.marker('We gonna hedge\nKeep gold buys open')
+        self.hedge()
+        self.assertEqual(len(self.f.f.f.f.positions), 4, self.c.execution_reasons)
+        self.assertTrue(any(g['contract']['role']=='HEDGE'
+                            for g in NativeGroups(self.b).store().read()['groups'].values()))
+
+    def test_hedge_marker_hold_same_as_new_side_blocks(self):
+        self.marker('We gonna hedge\nKeep gold sells open')
+        self.hedge()
+        self.assertEqual(len(self.f.f.f.f.positions), 2)
+        self.assertIn('P2_LINKED_ENTRY_CONTEXT_DIRECTION', self.c.execution_reasons)
+
     def test_missing_parent_never_falls_back(self):
         self.marker(reply=999);self.hedge()
         self.assertEqual(len(self.f.f.f.f.positions),2)

@@ -257,6 +257,8 @@ class DemoController(ShadowRecorder):
             'management_policy': 'CHANNEL_MANAGEMENT_V1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'management_workflow_version': 'CONTEXT_MANAGEMENT_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
             'provisional_entry_policy': 'PROVISIONAL_ENTRY_1' if getattr(self.broker,'management_enabled',False) else 'DISABLED',
+            'provisional_hedge_policy': ('EXPLICIT_HEDGE_V1' if getattr(self.broker,'management_enabled',False)
+                                         and getattr(self.broker,'linked_entries_enabled',False) else 'DISABLED'),
             'linked_entries_enabled': getattr(self.broker,'linked_entries_enabled',False),
             'management_grammar_version': GRAMMAR_VERSION,
             'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',

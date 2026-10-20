@@ -13,10 +13,12 @@ def check(controller, row):
     old rejected replacement must not poison every later independent idea.
     """
     workflow, record = context(controller, row)
-    saved = read(controller.broker)['events']
+    management = read(controller.broker)
+    saved = management['events']
     native = controller.broker.read()['attempts']
     events=workflow.state['events']
     events=events[:events.index(record)+1]
+    causal_sources = {row['key'].rsplit(':',1)[0]+':'+str(e['message_id']) for e in events}
     current_id=row['observation']['message_id']
     previous=[i for i,e in enumerate(events) if e['message_id']!=current_id
               and any(o['action']=='ENTRY' for o in e['intent']['operations'])]
@@ -45,7 +47,20 @@ def check(controller, row):
         if len(operations) != len(closes) or any(not op['targets'] and op['reason']!='NO_OWNED_OPEN_ALLOCATION' for op in operations):
             raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
         for op in operations:
-            for target in op['targets']:
+            for target, action_key in zip(op['targets'], op['action_keys'], strict=True):
+                # A confirmed later HOLD can revoke an UNSENT conditional close.
+                # It cannot forgive a failed/uncertain send or an unrelated HOLD.
+                revoked = (matches[0].get('target_outcomes',{}).get(action_key)=='SUPERSEDED_BY_NEW_INSTRUCTION'
+                           and action_key not in management['actions']
+                           and any(e.get('source') in causal_sources and timestamp(e['at'])>=timestamp(matches[0]['at'])
+                               and any(item['operation']['action']=='HOLD'
+                                   and any(t['client_key']==target['client_key']
+                                           and e.get('target_outcomes',{}).get(k)=='HOLD_RECORDED'
+                                           for t,k in zip(item['targets'],item['action_keys'],strict=True))
+                                   for item in e.get('plan',{}).get('operations',[]))
+                               for e in saved.values()))
+                if revoked:
+                    continue
                 attempt = native.get(target['client_key'])
                 evidence = controller.broker.evidence(attempt['request']) if attempt else {}
                 if evidence.get('status') != 'CLOSED' or evidence.get('history_verified') is not True:

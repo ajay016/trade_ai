@@ -1,5 +1,6 @@
 """Short-call entries and durable detail aliases; all sends use the native guards."""
 from datetime import timedelta
+from dataclasses import replace
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import json
 
@@ -19,7 +20,22 @@ VERSION = 'PROVISIONAL_ENTRY_1'
 def short_call(row):
     intent = understand(observation_from_row(row), row['provider_id'])
     ops = [o for o in intent.operations if o.action != 'SIZE']
-    if (intent.status == 'INTERPRETED' and len(ops) == 1
+    if intent.status != 'INTERPRETED':
+        return None
+    # A hedge is an explicit new direction plus retained opposite exposure.
+    # Do not strip closes, conditions or arbitrary management clauses to enter.
+    entries = [o for o in ops if o.action == 'PRECURSOR' and o.side in ('BUY', 'SELL')]
+    if len(entries) == 1:
+        entry = entries[0]
+        markers = [o for o in ops if o.action == 'HEDGE']
+        holds = [o for o in ops if o.action == 'HOLD']
+        explicit = len(markers) == 1 or entry.condition == 'HEDGE_MISSING_COMPLETE_CONTRACT'
+        if (explicit and len(markers) <= 1 and len(holds) <= 1
+                and len(ops) == 1 + len(markers) + len(holds)
+                and all(o.scope == 'SIDE' and o.side in ('BUY', 'SELL')
+                        and o.side != entry.side and o.condition is None for o in holds)):
+            return replace(entry, action='HEDGE')
+    if (len(ops) == 1
             and ops[0].action in ('PRECURSOR', 'ADD') and ops[0].side in ('BUY', 'SELL')
             and ops[0].condition != 'HEDGE_MISSING_COMPLETE_CONTRACT'):
         return ops[0]
@@ -135,18 +151,19 @@ def restore_context(controller, workflow, event_record, *, records=None, details
             node['targets'] = [target]
 
 
-def parent(controller, row, side):
+def parent(controller, row, side, role='ADDON'):
     from trading_app.p2.demo.workflow_execution import context
     from trading_app.p2.demo.workflow_binding import capture
     broker = controller.broker
     if not getattr(broker, 'linked_entries_enabled', False) or getattr(broker, 'max_active_groups', 1) < 2:
-        raise ValueError('P2_WORKFLOW_ADDON_NOT_ENABLED')
+        raise ValueError('P2_WORKFLOW_HEDGE_NOT_ENABLED' if role == 'HEDGE' else 'P2_WORKFLOW_ADDON_NOT_ENABLED')
     broker.concurrency_guard()
     if not controller.engine.read()['signals']:
         raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
     workflow, record = context(controller, row)
     owned = capture(controller, workflow)['allocations']
-    candidates = {a['idea_id'] for a in owned if a['state'] == 'OPEN' and a['side'] == side}
+    candidates = {a['idea_id'] for a in owned if a['state'] == 'OPEN'
+                  and (a['side'] != side if role == 'HEDGE' else a['side'] == side)}
     event = observation_from_row(row)
     if event.reply_to_message_id is not None:
         targets, _ = workflow._reply(event, timestamp(record['context_at']))
@@ -156,7 +173,7 @@ def parent(controller, row, side):
     if len(candidates) != 1:
         raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
     target = next(iter(candidates))
-    return dict(role='ADDON', parent=fingerprint(workflow.state['ideas'][target]['source_key']),
+    return dict(role=role, parent=fingerprint(workflow.state['ideas'][target]['source_key']),
                 marker_revision=row['revision'], marker_message_id=event.message_id)
 
 
@@ -295,7 +312,23 @@ def handle(controller, row):
         broker = controller.broker
         snapshot = broker.snapshot()
         derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
-        lineage = parent(controller, row, op.side) if op.action == 'ADD' else None
+        lineage = (parent(controller, row, op.side, 'HEDGE' if op.action == 'HEDGE' else 'ADDON')
+                   if op.action in ('ADD', 'HEDGE') else None)
+        if op.action == 'HEDGE' and any(
+                o.action == 'HOLD' for o in understand(observation_from_row(row), row['provider_id']).operations):
+            # Retain is a real workflow instruction: cancel older unsent exits
+            # through the existing durable HOLD path before admitting the hedge.
+            from trading_app.p2.demo.workflow_execution import process
+            from trading_app.p2.demo.management_execution import read as read_management
+            process(controller, row)
+            events = [e for e in read_management(broker)['events'].values() if e['revision'] == row['revision']]
+            holds = [key for e in events for item in e['plan']['operations']
+                     if item['operation']['action'] == 'HOLD' for key in item['action_keys']]
+            if (len(events) != 1 or not holds
+                    or any(events[0]['target_outcomes'].get(key) != 'HOLD_RECORDED' for key in holds)):
+                raise ValueError('P2_PROVISIONAL_HEDGE_HOLD_NOT_CONFIRMED')
+            snapshot = broker.snapshot()  # HOLD processing may have consumed quote freshness.
+            derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
         # Use the same geometry, broker preview and aggregate reservations before
         # certifying startup; the engine repeats them immediately before sending.
         signal = candidate(derived, controller.clock(), controller.settings)

@@ -1,5 +1,38 @@
 # Project command reference
 
+## October 20: explicit provisional hedges (Phase 2.3b/e/f)
+
+The retained October12 sequence contained an explicit SELL hedge while keeping
+BUY positions open. Two implementation gaps are repaired: the opposite HOLD no
+longer conflicts with the new hedge direction, and a directional OPEN + HEDGE
+message can enter using the approved provisional protection before details arrive.
+It requires a unique owned opposite original group (or an exact applicable reply).
+Later details/TP1/TP2 closes stay bound to the hedge; original exposure is retained.
+HOLD cancels its older unsent conditional close, but not an uncertain/failed send.
+No direction is inferred from a hedge announcement alone. Sizing, group capacity,
+funding and risk policy are unchanged; no production migration/start/stop/orders.
+
+Next remaining2.3 work: reviewed two-week sequence coverage and demonstrated gaps;
+this fixes a specific native execution case, not universal language coverage.
+2.1-2.2 actual operational acceptance remains separate. Phase3 data/protocol work
+can proceed alongside it;4 bounded ML,5shadow,6model demo,7hosting/API,8multi-user,
+9real-money release remain as recorded. Phase1 implementation is complete.
+See p2_provisional_entries.md for behavior, executed tests and limits, and
+p2_demo_operator_guide.md for start/status/stop/recovery commands.
+
+Offline checks: `python -m unittest discover -s tests -p test_p2_provisional.py -v`; `python -m unittest discover -s tests -p test_p2_linked_entries.py -v`; `python -m trading_app.services.p2_workflow_acceptance`. A loaded controller now reports provisional_hedge_policy=EXPLICIT_HEDGE_V1 when linked management is enabled. No new CLI option or .env key.
+
+ACTUALLY RUN:122 affected regression tests passed; workflow-acceptance-9
+153/153 passed; saved-week780messages,160/160 reviewed expectations,620unlabelled,
+0halt rows. Source-bound acceptance gate and diff checks passed. Counts overlap;
+no actual orders/profitability result. Fingerprint:
+6cfda4aacbc79c73a62ba249299859e8ddda952ec33ac9317e796082b4a94f26.
+Status inspected12:09:15UTC:CONNECTED_IDLE,heartbeat0.6s,no error,0positions/
+0pending,legacy0.02/USD50,no hedge-policy field. Historical snapshot; owner restart
+is needed to load this code, and equity migration remains separate. No production
+start/stop/resume/configure command was run. Logs: data/p2/hedge_*.log (ignored).
+
+
 ## October 20: reviewed short-call wording repaired (Phase 2.3a/b/f)
 
 Inspected the saved October12-16 source and surrounding messages for32 rejected

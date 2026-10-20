@@ -1,5 +1,16 @@
 # P2 demo — start, status, stop and restart
 
+## October 20: explicit hedge repair
+
+The supported OPEN + HEDGE + KEEP OPPOSITE OPEN sequence now uses protected
+provisional entries, followed by details on the same hedge positions. No sizing
+or risk change. After owner restart, status reports
+`provisional_hedge_policy: EXPLICIT_HEDGE_V1` when linked management is enabled.
+Use the start/status/stop/recovery steps immediately below; no extra process or
+command flag. Equity migration remains a separate stopped/flat operation.
+Tests and limits: [p2_provisional_entries.md](p2_provisional_entries.md).
+
+
 ## Latest October 20: load the short-call repair without duplicate controllers
 
 **The NOW/AGAIN/lead-in repair is implemented; it is not loaded by an already-running process.**

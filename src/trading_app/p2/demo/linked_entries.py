@@ -7,6 +7,16 @@ from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.workflow import entry_marker, entry_mode
 
 
+def direction_conflict(operations, side, role):
+    """An opposite HOLD describes the retained parent, not the new hedge side."""
+    for op in operations:
+        if op['action'] in ('ENTRY', 'PRECURSOR', 'ADD') and op.get('side') not in (None, side):
+            return True
+        if role == 'HEDGE' and op['action'] == 'HOLD' and op.get('side') == side:
+            return True
+    return False
+
+
 def resolve(controller, row):
     w,record=context(controller,row)
     events=[e for e in w.state['events'] if e is not record]
@@ -26,7 +36,7 @@ def resolve(controller, row):
         raise ValueError('P2_LINKED_ENTRY_CONTEXT_NOT_FRESH')
     role='HEDGE' if mode=='HEDGE_CANDIDATE' else 'ADDON'
     side=row['signal_parse']['side']
-    if any(o.get('side') not in (None,side) for o in marker['intent']['operations']):
+    if direction_conflict(marker['intent']['operations'], side, role):
         raise ValueError('P2_LINKED_ENTRY_CONTEXT_DIRECTION')
     snapshot=capture(controller,w)
     candidates={a['idea_id'] for a in snapshot['allocations'] if a['state']=='OPEN'

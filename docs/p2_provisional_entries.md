@@ -1,5 +1,93 @@
 # P2: enter on the short call, amend on the details
 
+## October 20: explicit provisional hedges (Phase 2.3b/e/f)
+
+The retained October12 sequence contained an explicit SELL hedge while keeping
+BUY positions open. Two implementation gaps are repaired: the opposite HOLD no
+longer conflicts with the new hedge direction, and a directional OPEN + HEDGE
+message can enter using the approved provisional protection before details arrive.
+It requires a unique owned opposite original group (or an exact applicable reply).
+Later details/TP1/TP2 closes stay bound to the hedge; original exposure is retained.
+HOLD cancels its older unsent conditional close, but not an uncertain/failed send.
+No direction is inferred from a hedge announcement alone. Sizing, group capacity,
+funding and risk policy are unchanged; no production migration/start/stop/orders.
+
+Next remaining2.3 work: reviewed two-week sequence coverage and demonstrated gaps;
+this fixes a specific native execution case, not universal language coverage.
+2.1-2.2 actual operational acceptance remains separate. Phase3 data/protocol work
+can proceed alongside it;4 bounded ML,5shadow,6model demo,7hosting/API,8multi-user,
+9real-money release remain as recorded. Phase1 implementation is complete.
+See p2_provisional_entries.md for behavior, executed tests and limits, and
+p2_demo_operator_guide.md for start/status/stop/recovery commands.
+
+ACTUALLY RUN:122 affected regression tests passed; workflow-acceptance-9
+153/153 passed; saved-week780messages,160/160 reviewed expectations,620unlabelled,
+0halt rows. Source-bound acceptance gate and diff checks passed. Counts overlap;
+no actual orders/profitability result. Fingerprint:
+6cfda4aacbc79c73a62ba249299859e8ddda952ec33ac9317e796082b4a94f26.
+Status inspected12:09:15UTC:CONNECTED_IDLE,heartbeat0.6s,no error,0positions/
+0pending,legacy0.02/USD50,no hedge-policy field. Historical snapshot; owner restart
+is needed to load this code, and equity migration remains separate. No production
+start/stop/resume/configure command was run. Logs: data/p2/hedge_*.log (ignored).
+
+The first regression run exposed the cancelled-close dependency bug, which was
+fixed and tested. One test initially expected the lower entry gate, but the
+controller correctly halted earlier after a rejected close; the assertion now
+verifies that earlier halt and no new sends. A misspelled test module in the
+initial command was corrected. The final six-module regression run passed.
+
+### What this hedge repair does
+
+For example: an owned BUY pair is open; the provider explicitly says OPEN GOLD
+SELLS / hedge / keep the buys open. The controller can open a separate protected
+SELL pair under the existing signed policy. It does not close the BUY pair or
+net the two risks away. Later SELL details update the SELL positions, and replies
+to those details close the appropriate SELL allocation. BUY and SELL directions
+are both tested. A standalone hedge announcement still waits for a direction.
+
+If a prior close-at-entry instruction is waiting without a broker submission,
+the explicit HOLD supersedes that trigger before admitting the hedge. A failed
+or uncertain submitted close is not erased by HOLD. The entry prerequisite check
+still blocks it for reconciliation. A HOLD remains effective even if admission
+of the new hedge fails a separate capacity or funding check.
+
+Exact replies cannot fall back to another group. Missing/ambiguous parents,
+conflicting directions, historical messages, recursive children and ordinary
+capacity/funding failures remain non-executable. Unknown clauses are not stripped
+from the message. Duplicate receipts and restart cannot repeat the hedge. Lost
+acknowledgement intentionally blocks further sends until broker reconciliation.
+
+Updated tests are in tests/test_p2_provisional.py and tests/test_p2_linked_entries.py;
+fixed matrix is workflow-acceptance-9. The real-source example motivated invented
+native-broker sequences; those tests are not original broker fills or P&L.
+The retained-week report still has160 reviewed expectations/780 messages; no
+extra message-accuracy count is claimed from these new synthetic test scenarios.
+
+### Run instructions
+
+No .env changes; ICMarkets and commented Exness example blocks are preserved.
+No dependency installation or new approval is required for this code repair.
+An already-running Python process must be restarted by the owner to load it.
+In VS Code select venv/Scripts/python.exe and use the consolidated operator guide.
+Do not start a second controller. Stop/start does not close positions or cancel
+pending orders. Equity-policy migration is separate and requires stopped/flat.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_demo_run status
+# After stopping the old controller and only if a saved halt exists:
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# After successful recovery, or normal clean stop, start ONE controller:
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Second terminal: status should have a fresh heartbeat, no error, and
+provisional_hedge_policy=EXPLICIT_HEDGE_V1. Stop with Ctrl+C in the trading
+terminal, or `python -m trading_app.services.p2_demo_run stop` elsewhere.
+Refresh the account page with `python -m trading_app.services.p2_account_report`.
+These production commands were NOT run by the agent during this repair.
+
+
 ## October 20: reviewed short-call wording repaired (Phase 2.3a/b/f)
 
 Inspected the saved October12-16 source and surrounding messages for32 rejected

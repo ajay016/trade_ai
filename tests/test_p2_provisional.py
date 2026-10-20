@@ -2,6 +2,7 @@
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+import json
 from types import SimpleNamespace as Bag
 from unittest import TestCase
 from unittest.mock import patch
@@ -111,6 +112,105 @@ class ProvisionalTests(TestCase):
         self.emit('NOW OPEN GOLD SELLS', 3)
         self.assertEqual(len(self.n.positions), 4, self.decision(3))
         self.assertEqual(len(self.n.sends), 4)  # Existing two-group policy still applies.
+
+    def test_explicit_short_hedge_details_and_closes_retain_parent(self):
+        self.emit('OPEN GOLD BUYS', 1)
+        parent = {p.identifier: (p.sl, p.tp) for p in self.n.positions}
+        hedge = self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 2,
+                          reply_to_message_id=1)
+        self.assertEqual(len(self.n.positions), 4, self.decision(2))
+        child = next(r for r in self.c.engine.read()['signals'].values() if r.get('entry_lineage'))
+        self.assertEqual(child['entry_lineage']['role'], 'HEDGE')
+        self.assertEqual(child['provisional_entry']['role'], 'HEDGE')
+        self.emit('NEW TRADE IDEA\nSELL GOLD @ 3000\nSL: 3004\nTP1: 2998\nTP2: 2990\n'
+                  'Trade accordingly and only trade with money you can afford to LOSE', 3)
+        self.assertEqual(self.decision(3)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        self.assertEqual(len(self.n.sends), 4)
+        self.assertEqual({p.identifier: (p.sl,p.tp) for p in self.n.positions if p.identifier in parent}, parent)
+        self.m.raw.bid=2997; self.m.raw.ask=2997.2
+        self.emit('Close TP1 here', 4, reply_to_message_id=3)
+        sells = [p for p in self.n.positions if p.type == self.m.ORDER_TYPE_SELL]
+        self.assertEqual(len(sells), 1, self.decision(4))
+        self.assertEqual(sells[0].sl, sells[0].price_open)
+        self.emit('Close TP2 here', 5, reply_to_message_id=3)
+        self.assertEqual({p.identifier for p in self.n.positions}, set(parent))
+        self.c = self.f.make_controller()
+        self.c.persist([hedge])
+        self.assertEqual(len(self.n.sends), 4)
+
+    def test_buy_hedge_against_sell_parent(self):
+        self.emit('OPEN GOLD SELLS', 1)
+        self.emit('Opening gold buys aswell for the hedge', 2, reply_to_message_id=1)
+        self.assertEqual(len(self.n.positions), 4, self.decision(2))
+        self.assertEqual(sum(p.type == self.m.ORDER_TYPE_BUY for p in self.n.positions), 2)
+        self.c.status('CONNECTED_IDLE')
+        self.assertEqual(json.loads(self.c.report_path.read_text())['provisional_hedge_policy'],
+                         'EXPLICIT_HEDGE_V1')
+
+    def test_hedge_hold_supersedes_unsent_parent_close(self):
+        from trading_app.p2.demo.management_execution import read as management_read
+        from trading_app.p2.demo.workflow_execution import poll_conditions
+        self.emit('OPEN GOLD BUYS', 1)
+        parent = {p.identifier for p in self.n.positions}
+        self.emit('Close at entry', 2, reply_to_message_id=1)
+        saved = next(e for e in management_read(self.b)['events'].values()
+                     if e['source'].endswith(':2'))
+        self.assertEqual(saved['status'], 'WAITING_PRICE')
+        self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 3)
+        self.assertEqual(len(self.n.positions), 4, self.decision(3))
+        saved = next(e for e in management_read(self.b)['events'].values()
+                     if e['source'].endswith(':2'))
+        self.assertEqual(set(saved['target_outcomes'].values()), {'SUPERSEDED_BY_NEW_INSTRUCTION'})
+        self.m.raw.bid=3005; self.m.raw.ask=3005.2
+        poll_conditions(self.c)
+        self.assertTrue(parent <= {p.identifier for p in self.n.positions})
+        self.assertFalse(self.calls)
+
+    def test_hedge_hold_does_not_hide_failed_close_submission(self):
+        self.emit('OPEN GOLD BUYS', 1)
+        self.behavior = 'reject'
+        self.emit('Close gold buys', 2, reply_to_message_id=1)
+        self.assertTrue(self.calls)
+        self.behavior = None
+        self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 3)
+        self.assertEqual(len(self.n.sends), 2)
+        self.assertEqual(self.decision(3)['outcome'], 'SESSION_NOT_ACCEPTING_ORDERS')
+        self.assertTrue(self.c.engine.read()['halted'])
+
+    def test_hedge_without_parent_never_becomes_independent(self):
+        self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 1)
+        self.assertFalse(self.n.sends)
+        self.assertEqual(self.decision(1)['outcome'], 'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+
+    def test_hedge_wrong_reply_and_historical_source_do_not_enter(self):
+        self.emit('OPEN GOLD BUYS', 1)
+        self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 2, reply_to_message_id=999)
+        self.assertEqual(len(self.n.sends), 2)
+        self.assertEqual(self.decision(2)['outcome'], 'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+        self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 3,
+                  reply_to_message_id=1, capture_mode=CaptureMode.BACKFILL)
+        self.assertEqual(len(self.n.sends), 2)
+
+    def test_contradictory_or_conditional_hedge_cannot_open(self):
+        self.emit('OPEN GOLD BUYS', 1)
+        for mid, text in enumerate((
+                'Open gold sells\nWe gonna hedge\nKeep gold sells open',
+                'Open gold sells\nWe gonna hedge\nIf news is bad',
+                'We gonna hedge\nKeep gold buys open'), 2):
+            self.emit(text, mid, reply_to_message_id=1)
+            self.assertEqual(len(self.n.sends), 2, self.decision(mid))
+
+    def test_short_hedge_lost_ack_preserves_parent_and_does_not_repeat(self):
+        self.emit('OPEN GOLD BUYS', 1)
+        parent = {p.identifier for p in self.n.positions}
+        self.n.behaviors=['lost_ack']
+        e = self.emit('Open gold sells\nWe gonna hedge\nKeep gold buys open', 2)
+        self.assertEqual(len(self.n.sends), 3)
+        self.assertTrue(parent <= {p.identifier for p in self.n.positions})
+        self.assertTrue(self.c.engine.read()['halted'])
+        self.c = self.f.make_controller()
+        self.c.persist([e])
+        self.assertEqual(len(self.n.sends), 3)
 
     def test_sell_uses_bid_and_keeps_protection_without_details(self):
         self.emit('OPEN GOLD SELLS',1)
