@@ -46,6 +46,8 @@ def render(report):
             row['status'],row['reason'],row['observations']))+'</tr>')
     health_section=("<section><h2>Controller health history</h2><p>Times: Asia/Dhaka (UTC+6). "
         "READY means eligible to evaluate a signal, not a promise to place it. "
+        "READY_FOR_SIGNAL_VALIDATION means the current controller is listening: the first eligible signal "
+        "can validate and execute in the same cycle. Orders are not yet enabled; validation can reject it. "
         "WAITING_FOR_MT5 means collection is running with entries paused. "
         "STALE_STATUS cannot tell whether the process stopped or stopped reporting.</p>"
         +table([('Saved health observations',health.get('observation_count',0)),
@@ -95,6 +97,8 @@ def render(report):
             ('Minutes between adjacent healthy samples',report['sampled_connected_minutes']),
             ('Controller state at generation',report['controller_state']),
             ('Controller healthy at generation',report['controller_healthy_now']),
+            ('Ready for first-signal inline validation',report.get('controller_inline_validation_ready',False)),
+            ('Orders enabled in saved status',report.get('controller_orders_enabled',False)),
             ('Review due',report['review_due'])])+"</section><section><h2>Recorded signal coverage</h2>"+table([
             ('Retained initial signals',counts.get('initial_signals_in_retained_window',0)),
             ('Initial signals received live',counts.get('live_initials',0)),
@@ -130,6 +134,10 @@ def build_once(root,*,now=None):
         before=versions()
         engine,native=[read_json(v) for v in source_paths]
         controller=read_json(p['report'])
+        if controller.get('settings_digest') != settings.digest:
+            # A fresh heartbeat from a different configuration must not certify
+            # this policy's observation window.
+            controller=dict(controller,state='SETTINGS_NOT_RUNNING',orders_enabled=False)
         if report_name=='acceptance_dynamic' and controller.get('management_policy')!=policy['policy']:
             # A still-running old process cannot contribute healthy samples.
             controller=dict(controller,state='POLICY_NOT_RUNNING',orders_enabled=False)

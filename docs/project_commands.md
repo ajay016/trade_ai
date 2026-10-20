@@ -1,5 +1,16 @@
 # Project command reference
 
+## October 20: observe demo operation without another controller
+
+Run `python -m trading_app.services.p2_demo_acceptance` for a saved-file refresh,
+or `python -m trading_app.services.p2_demo_acceptance --watch` in another terminal
+for minute-by-minute samples. Open `data/p2/reports/acceptance_dynamic/index.html`.
+Ctrl+C stops this reporter only; the browser alone does not collect samples.
+The owner controller was already running: do not start a second one or resume it.
+READY_FOR_SIGNAL_VALIDATION means first eligible receipt may validate and execute;
+it does not claim orders_enabled=true. Overall acceptance can still fail on legacy
+issues. Details/tests: [p2_observation_readiness_20261020.md](p2_observation_readiness_20261020.md).
+
 ## October 19: first-signal startup commands corrected
 
 Use [p2_demo_operator_guide.md](p2_demo_operator_guide.md). After saved-fault `resume`

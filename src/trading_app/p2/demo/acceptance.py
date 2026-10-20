@@ -21,16 +21,41 @@ def signed(value):
     return result
 
 
+def inline_validation_ready(controller, now):
+    """Recognize the current first-signal path without claiming orders are enabled."""
+    try:
+        return (controller.get('controller_version') == 'signal-risk-5'
+                and controller.get('mode') == 'WAITING_FOR_FRESH_SHADOW'
+                and controller.get('orders_enabled') is False
+                and controller.get('fresh_signal_shadow_verified') is False
+                and controller.get('owner_approved') is True
+                and controller.get('telegram_connected_once') is True
+                and controller.get('stop_requested') is False
+                and controller.get('group_reservations', {}).get('status') == 'RECONCILED'
+                and controller.get('state') in {'CONNECTED_IDLE', 'RECORDING'}
+                and controller.get('quote_quality') == 'OK'
+                and not controller.get('last_error')
+                and 0 <= (now-timestamp(controller['heartbeat_at'])).total_seconds() <= 30
+                and 0 <= (now-timestamp(controller['last_reconciled_at'])).total_seconds() <= 30
+                and 0 <= (now-timestamp(controller['last_telegram_roundtrip_at'])).total_seconds() <= 45)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def healthy_sample(controller, now):
     """Only an actually observed recent heartbeat counts; never infer overnight uptime."""
     try:
         return (controller.get('state') in {'CONNECTED_IDLE', 'RECORDING'}
                 and controller.get('quote_quality') == 'OK'
-                and controller.get('orders_enabled') is True
+                # Version 5 validates and executes the same eligible receipt.
+                # Waiting for it is observation time, not an executed order.
+                and (controller.get('orders_enabled') is True or inline_validation_ready(controller, now))
+                and controller.get('mode') not in {'HALTED', 'WAITING_FOR_MT5'}
+                and controller.get('stop_requested') is not True
                 and not controller.get('last_error')
                 and 0 <= (now-timestamp(controller['heartbeat_at'])).total_seconds() <= 30
                 and 0 <= (now-timestamp(controller['last_reconciled_at'])).total_seconds() <= 30)
-    except (ValueError, KeyError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         return False
 
 
@@ -207,7 +232,10 @@ def summarize(rows, engine, native, controller, samples, *, phase_start, setting
             'issues': sorted(issues), 'missing_evidence': sorted(set(needs)),
             'review_due': len(days) >= 10, 'controller_state': controller.get('state'),
             'controller_healthy_now': healthy_sample(controller, now),
+            'controller_orders_enabled': controller.get('orders_enabled') is True,
+            'controller_inline_validation_ready': inline_validation_ready(controller, now),
             'limits': ['Samples do not establish whole-day uptime or maximum intraday drawdown.',
+                       'Inline-validation waiting samples do not prove a signal passed validation or an order was placed.',
                        'Historical receipts are not evidence of live observation or missed eligible orders.',
                        'Final acceptance needs review of gaps, pending cancellation/expiry and restart/stop evidence.',
                        'Operational readiness is not a profitability claim or trading approval.']}

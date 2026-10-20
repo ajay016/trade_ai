@@ -1,5 +1,15 @@
 # P2 demo — start, status, stop and restart
 
+## October 20: reporter status clarification
+
+The controller was already running when checked. Do not start a second copy.
+The operational report now distinguishes READY_FOR_SIGNAL_VALIDATION from enabled
+orders: the first eligible signal may validate and execute in the same cycle.
+Run `python -m trading_app.services.p2_demo_acceptance --watch` in a separate
+terminal to collect observations; open `data/p2/reports/acceptance_dynamic/index.html`.
+Ctrl+C there stops only reporting. A legacy acceptance FAIL is separate from
+current controller health. [Details and tests](p2_observation_readiness_20261020.md).
+
 **READY TO START DEMO TRADING for the supported signal workflow — Phase 2.3f is complete.**
 Start only after saved-fault recovery returns P2_DEMO_RESTART_CHECK_PASSED.
 The first eligible signal now validates and can execute in the same cycle.

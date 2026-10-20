@@ -2,7 +2,7 @@
 from collections import Counter
 import re
 
-from trading_app.p2.demo.acceptance import healthy_sample
+from trading_app.p2.demo.acceptance import healthy_sample, inline_validation_ready
 from trading_app.p2.shadow.inputs import timestamp
 
 
@@ -30,6 +30,8 @@ def observe(controller, now):
         status = 'STOPPED'
     elif controller.get('mode') == 'WAITING_FOR_MT5':
         status = 'WAITING_FOR_MT5'
+    elif inline_validation_ready(controller, now):
+        status = 'READY_FOR_SIGNAL_VALIDATION'
     elif healthy_sample(controller, now):
         status = 'READY'
     else:

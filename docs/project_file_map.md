@@ -1,5 +1,16 @@
 # Project file map
 
+## October 20: first-signal observation reporting
+
+- `p2/demo/acceptance.py::inline_validation_ready`: strictly recognizes version-5
+  inline waiting; counts observation without manufacturing enabled orders/fills.
+- `p2/demo/health_timeline.py::observe`: distinct READY_FOR_SIGNAL_VALIDATION state.
+- `services/p2_demo_acceptance.py`: shows readiness versus enabled orders and excludes
+  controller snapshots with a different settings digest from healthy samples.
+- `tests/test_p2_demo_acceptance.py`, `tests/test_p2_health_timeline.py`: readiness,
+  version/staleness/blocker checks, transitions and read-only persistence tests.
+- `docs/p2_observation_readiness_20261020.md`: implementation and actual evidence.
+
 ## October 19: same-signal validation and execution
 
 - `p2/demo/coordinator.py::ShadowRecorder.check_rows`: shared read-only validation

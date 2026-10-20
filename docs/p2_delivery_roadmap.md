@@ -1,5 +1,29 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 20: Phase 2.1–2.2 observation readiness corrected
+
+The owner-started signal-risk-5 controller has a fresh heartbeat, connected
+Telegram, good quotes and no error in the inspected saved status. No agent start,
+stop, resume, broker call, order or risk/settings change occurred. Acceptance
+reporting now recognizes READY_FOR_SIGNAL_VALIDATION while preserving
+orders_enabled=false: the next eligible receipt can validate and execute in one
+cycle. Old controller versions and stale/mismatched settings cannot earn that credit.
+
+Actual refreshed report: one sampled date (not a complete test day); overall FAIL
+still reflects the September30 window's DECISION_SETTINGS_MISMATCH and other
+missing/legacy evidence. Five old completed pairs are not new-release results.
+Do not clear old evidence or infer acceptance from a current healthy heartbeat.
+Next remains actual 2.1–2.2 observation/reconciliation over 10 active trading days,
+with release/settings-window separation before certification. 2.3a–f supported
+implementation complete; 3 data quality, bounded 4 follow-up, conditional 5–6,
+7 hosting, 8 multi-user and 9 real-money gates remain as documented.
+
+Details, commands and test results: [p2_observation_readiness_20261020.md](p2_observation_readiness_20261020.md).
+
+ACTUALLY RUN: 41/41 focused tests;119/119 fixed workflow cases;128/128 reviewed
+week expectations (780 total,652 unlabelled),0 halt rows. Fake execution only.
+Saved acceptance page refreshed; no trading/runtime policy changed.
+
 ## October 19: first-signal correction — Phase 2.3f
 
 **READY TO START DEMO TRADING for the supported signal workflow — Phase 2.3f is complete.**

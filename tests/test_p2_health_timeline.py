@@ -70,6 +70,44 @@ class HealthTests(TestCase):
                 ({'orders_enabled':False},'ORDERS_DISABLED')]:
             self.assertEqual(observe(self.c | changes, self.now)['reason'], reason)
 
+    def inline_status(self):
+        return self.c | {'controller_version':'signal-risk-5','mode':'WAITING_FOR_FRESH_SHADOW',
+            'orders_enabled':False,'fresh_signal_shadow_verified':False,
+            'owner_approved':True,'telegram_connected_once':True,'stop_requested':False,
+            'group_reservations':{'status':'RECONCILED'},
+            'last_telegram_roundtrip_at':self.now.isoformat()}
+
+    def test_inline_wait_is_distinct_from_enabled_orders_and_old_rehearsal(self):
+        from trading_app.p2.demo.acceptance import add_sample
+        c=self.inline_status()
+        self.assertEqual(observe(c,self.now)['status'],'READY_FOR_SIGNAL_VALIDATION')
+        self.assertFalse(observe(c,self.now)['orders_enabled'])
+        self.assertEqual(len(add_sample([],c,self.now,self.start)),1)
+        self.assertEqual(observe(c | {'controller_version':'signal-risk-4'},self.now)['status'],'NOT_READY')
+
+    def test_inline_readiness_requires_current_connections_and_no_blockers(self):
+        from trading_app.p2.demo.acceptance import healthy_sample
+        c=self.inline_status()
+        for change in (
+            {'owner_approved':False}, {'telegram_connected_once':False},
+            {'stop_requested':True}, {'group_reservations':{'status':'BLOCKED'}},
+            {'group_reservations':None}, {'state':'POLICY_NOT_RUNNING'},
+            {'quote_quality':'STALE'}, {'last_error':'P2_TEST_FAILURE'},
+            {'heartbeat_at':None}, {'last_reconciled_at':'bad'},
+            {'last_telegram_roundtrip_at':None},
+            {'last_telegram_roundtrip_at':(self.now-timedelta(seconds=46)).isoformat()},
+            {'last_telegram_roundtrip_at':(self.now+timedelta(seconds=1)).isoformat()},
+        ):
+            with self.subTest(change=change):
+                self.assertFalse(healthy_sample(c | change,self.now))
+                self.assertNotEqual(observe(c | change,self.now)['status'],'READY_FOR_SIGNAL_VALIDATION')
+        self.assertEqual(observe(c,self.now+timedelta(seconds=31))['status'],'STALE_STATUS')
+
+    def test_inline_wait_to_execution_is_a_preserved_transition(self):
+        points=add_observation([],self.inline_status(),self.now,self.start)
+        points=add_observation(points,self.c,self.now+timedelta(seconds=5),self.start)
+        self.assertEqual([p['status'] for p in points],['READY_FOR_SIGNAL_VALIDATION','READY'])
+
     def test_clock_regression_and_storage_bound_are_explicit(self):
         points = add_observation([], self.c, self.now, self.start)
         with self.assertRaisesRegex(ValueError,'CLOCK_REGRESSION'):

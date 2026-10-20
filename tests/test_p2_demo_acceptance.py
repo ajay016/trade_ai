@@ -14,6 +14,7 @@ class AcceptanceTests(TestCase):
         self.engine={'settings_digest':f.settings.digest,'signals':{},'halted':False}
         self.native={'settings_digest':f.settings.digest,'attempts':{}}
         self.controller={'state':'CONNECTED_IDLE','quote_quality':'OK','orders_enabled':True,
+            'settings_digest':f.settings.digest,
             'last_error':None,'heartbeat_at':self.now.isoformat(),'last_reconciled_at':self.now.isoformat(),
             'started_at':self.start,'equity_usd':'100','balance_usd':'100'}
         self.samples=[]
@@ -227,6 +228,37 @@ class AcceptanceTests(TestCase):
         policy['approved_at']=(self.now-timedelta(minutes=1)).isoformat()
         atomic_json(p['pending_approval'],seal(policy,secret))
         with self.assertRaisesRegex(ValueError,'PHASE_CHANGED'):build(root,now=self.now)
+
+    def test_fresh_status_from_different_settings_does_not_count_as_observation(self):
+        from trading_app.services.p2_demo_acceptance import build
+        from trading_app.p2.storage.journal import atomic_json
+        root,p,raw=self.build_fixture()
+        atomic_json(p['report'],self.controller | {'settings_digest':'old-configuration'})
+        result,_=build(root,now=self.now)
+        self.assertEqual(result['observed_market_dates'],0)
+        self.assertFalse(result['controller_healthy_now'])
+        self.assertEqual(result['controller_state'],'SETTINGS_NOT_RUNNING')
+
+    def test_first_signal_wait_counts_observation_without_claiming_execution(self):
+        from trading_app.services.p2_demo_acceptance import build
+        from trading_app.p2.storage.journal import atomic_json
+        root,p,raw=self.build_fixture()
+        atomic_json(p['report'],self.controller | {
+            'controller_version':'signal-risk-5','mode':'WAITING_FOR_FRESH_SHADOW',
+            'orders_enabled':False,'fresh_signal_shadow_verified':False,
+            'owner_approved':True,'telegram_connected_once':True,'stop_requested':False,
+            'group_reservations':{'status':'RECONCILED'},
+            'last_telegram_roundtrip_at':self.now.isoformat()})
+        before={v:v.read_bytes() for v in (p['report'],p['engine'],p['ledger'],raw)}
+        result,page=build(root,now=self.now)
+        self.assertEqual(result['observed_market_dates'],1)
+        self.assertTrue(result['controller_inline_validation_ready'])
+        self.assertFalse(result['controller_orders_enabled'])
+        self.assertEqual(result['orders_sent'],0)
+        self.assertEqual(result['pairs']['complete_closed_pairs'],0)
+        self.assertEqual(result['status'],'INSUFFICIENT_OBSERVATIONS')
+        self.assertIn('READY_FOR_SIGNAL_VALIDATION',page.read_text())
+        for path,content in before.items():self.assertEqual(path.read_bytes(),content)
 
     def test_watch_read_race_retries_bounded_without_touching_demo(self):
         from trading_app.services.p2_demo_acceptance import build
