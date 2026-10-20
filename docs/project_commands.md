@@ -1,5 +1,15 @@
 # Project command reference
 
+## October 20: completed ML source window and capacity report
+
+ALREADY RUN:bounded p2_prospective_market catch-up, p2_prospective_dataset and
+`python -m trading_app.services.p2_exit_capacity`. Source is WINDOW_QUERIED;
+do not repeat collection/re-register. View `data/p2/reports/exit_capacity/index.html`.
+Optional report refresh:`python -m trading_app.services.p2_exit_capacity` (offline).
+Tests:`python -m unittest discover -s tests -p test_p2_exit_capacity.py` and
+`python -m unittest discover -s tests -p test_p2_prospective_dataset.py`.
+Demo/reporting commands unchanged. [Results and next step](p2_exit_capacity.md).
+
 ## October 20: current-release observation commands
 
 ALREADY RUN: `python -m trading_app.services.p2_demo_acceptance --begin-window`.

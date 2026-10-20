@@ -1,5 +1,16 @@
 # Project file map
 
+## October 20: prospective exit capacity
+
+- `p2/exit_capacity.py::audit`:fixed chronological whole-setup partitions, embargo,
+  causal join checks and per-stage independent resolved counts;no label-sign selection.
+- `build/render`:verify existing snapshot hashes, report calendar-source coverage,
+  censored population and shortfalls;write private HTML/JSON without fitting.
+- `services/p2_exit_capacity.py`:offline report command,no broker/Telegram calls.
+- `docs/p2_exit_capacity_protocol.json`:frozen exploratory floors/partitions/limits.
+- `tests/test_p2_exit_capacity.py`:11 focused population/leakage/integrity tests.
+- `docs/p2_exit_capacity.md`:actual completed acquisition,results,commands,next step.
+
 ## October 20: pinned prospective operational window
 
 - `services/p2_demo_acceptance.py::begin_window/checked_window`: signed prospective

@@ -1,0 +1,14 @@
+{
+  "version": "p2-prospective-exit-capacity-v1",
+  "question": "Can the registered broker-only window support a bounded exploratory close-versus-hold experiment before and after TP1?",
+  "population": "All independently selected setups in the existing prospective snapshot, including no-decision, pending and censored cases. No Telegram or P1 join.",
+  "partitions": "Fixed 60/20/20 of the originally registered calendar interval. Assign whole episodes by setup time before inspecting outcomes. Full reserved 7203-second path must fit inside its partition; later partitions have a 3600-second embargo. Past completed bars may inform causal indicators; future features or labels cannot cross a boundary.",
+  "minimum_resolved_episodes_per_stage": {"train": 10, "validation": 5, "evaluation": 10},
+  "interpretation": "Exploratory capacity floors only: train/validation reuse the prior bounded experiment floors; ten evaluation episodes is a small diagnostic floor, not statistical confidence or permission to deploy. Repeated rows do not increase independent sample counts.",
+  "features": "Frozen existing market and position-state features from dynamic_exit_dataset; no new feature search",
+  "target": "Existing close_minus_hold_atr gross proxy; unknown is censored, not a loss. Audit reads label availability only, not advantage values or winning direction.",
+  "scope": "Register capacity protocol before assembling the completed window. Previously inspected prefixes remain development evidence; no claim of untouched evaluation.",
+  "orders_enabled": false,
+  "training_enabled": false,
+  "promotion_enabled": false
+}

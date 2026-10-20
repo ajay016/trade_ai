@@ -1,5 +1,29 @@
 # Current project handoff
 
+## October 20: Phase3.1–3.2 source catch-up and exit capacity
+
+Completed the original Oct4–14 Dhaka registered window:2880pages,1601715ticks,
+25007562bytes,WINDOW_QUERIED. Added805290ticks; no date extension or re-registration.
+Sandbox MT5 connection failed; bounded host read-only catch-up succeeded. No
+trading stop/start/order/risk/.env/P1 change; no background collector left running.
+Actual assembly:72 broker-only setups,124decisions,56resolved/68censored labels.
+Capacity NOT_READY:resolved pre/post setups train10/7,validation0/1,evaluation4/2.
+Fixed calendar validation is mostly weekend (34/576 nonempty pages);56 paths have
+CENSORED_PREFIX. These are not VIP trade counts or account profits. No new fits.
+Frozen capacity checks count independent episodes,not repeated rows; hash/causality
+checks,full-horizon splits/embargoes and unknown labels preserved.23/23 tests pass.
+
+Next existing3.2:market-activity-aware chronological protocol from availability
+metadata plus censored-path diagnosis,without rewriting this v1 conclusion or
+claiming untouched evaluation.4 fitting stays bounded and conditional on data;
+previous four-fit run remains closed/no deployable edge.2.3a–f implemented;
+2.1–2.2 actual demo observation continues;5–6 conditional,7hosting/API,8multi-user,
+9real-money pending. Full commands/results: [p2_exit_capacity.md](p2_exit_capacity.md).
+
+Final source-bound evidence:119/119 fixed cases,128/128 reviewed week expectations
+(780total,652unlabelled,0halts),fingerprints matched. Final15:20Dhaka demo status
+fresh/CONNECTED_IDLE/noerror;0.02allocation,2groups,USD50 cap unchanged.
+
 ## October 20: current-release observation window registered (Phase 2.1–2.2)
 
 Implemented a separate signed prospective window in acceptance_current. Actual
