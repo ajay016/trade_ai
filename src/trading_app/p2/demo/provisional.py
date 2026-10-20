@@ -169,6 +169,18 @@ def parent(controller, row, side, role='ADDON'):
     if event.reply_to_message_id is not None:
         targets, _ = workflow._reply(event, timestamp(record['context_at']))
         candidates &= set(targets)
+    elif role == 'ADDON':
+        from trading_app.p2.demo.entry_context import latest, CONTEXT_SECONDS
+        anchor = latest(controller, row)
+        if anchor:
+            age = (timestamp(row['observation']['published_at'])
+                   - timestamp(anchor['observation']['published_at'])).total_seconds()
+            if len(candidates) > 1 and not 0 <= age <= CONTEXT_SECONDS:
+                raise ValueError('P2_LINKED_ENTRY_CONTEXT_NOT_FRESH')
+            # Detail aliases resolve to the original idea. A rejected/newer
+            # entry remains a barrier: never fall back to an older open trade.
+            node = workflow.state['nodes'].get(str(anchor['observation']['message_id']), {})
+            candidates &= set(node.get('targets', []))
     engine = controller.engine.read()['signals']
     candidates = {i for i in candidates if not engine[fingerprint(workflow.state['ideas'][i]['source_key'])].get('entry_lineage')}
     if len(candidates) != 1:
@@ -179,42 +191,73 @@ def parent(controller, row, side, role='ADDON'):
 
 
 def detail_target(controller, row, parsed):
-    """An explicit reply wins; implicit matching requires a single unconsumed call."""
+    """Explicit replies win; otherwise details belong to the latest short call."""
     state = read(controller)
     if row['key'] in state['details']:
         return state['details'][row['key']]['target_key']
     obs = row['observation']; candidates = []
+    records = controller.engine.read()['signals']
+    selected = None
+    if obs.get('reply_to_message_id') is not None:
+        if obs.get('reply_to_chat_id') not in (None, obs['chat_id']):
+            raise ValueError('P2_PROVISIONAL_DETAILS_CROSS_CHANNEL')
+        from trading_app.p2.demo.workflow_execution import context
+        workflow, event_record = context(controller, row)
+        targets, _ = workflow._reply(observation_from_row(row), timestamp(event_record['context_at']))
+        owned = [fingerprint(workflow.state['ideas'][i]['source_key']) for i in targets
+                 if i in workflow.state['ideas']]
+        provisional = [key for key in owned if records.get(key, {}).get('provisional_entry')]
+        if len(provisional) == 1:
+            selected = provisional[0]
+        elif provisional or any(
+                r.get('provisional_entry', {}).get('parsed', {}).get('source_key', '').startswith(
+                    row['key'].rsplit(':', 1)[0] + ':') for r in records.values()):
+            raise ValueError('P2_PROVISIONAL_DETAILS_REFERENCE_UNRESOLVED')
+    else:
+        from trading_app.p2.demo.entry_context import latest, CONTEXT_SECONDS
+        anchor = latest(controller, row)
+        if anchor:
+            call = short_call(anchor)
+            if not call:
+                # A complete independent envelope consumes the preceding context.
+                return None
+            age = (timestamp(obs['published_at']) -
+                   timestamp(anchor['observation']['published_at'])).total_seconds()
+            anchor_key = fingerprint(anchor['key'])
+            if (age > CONTEXT_SECONDS
+                    and not records.get(anchor_key, {}).get('provisional_entry')):
+                return None  # An old unexecuted call cannot poison future signals.
+            if call.side != parsed['side']:
+                raise ValueError('P2_PROVISIONAL_DETAILS_AMBIGUOUS')
+            selected = anchor_key
+            if not records.get(selected, {}).get('provisional_entry'):
+                raise ValueError('P2_PROVISIONAL_DETAILS_CALL_NOT_EXECUTED')
     consumed = {d['target_key'] for d in state['details'].values()}
-    for key, record in controller.engine.read()['signals'].items():
+    for key, record in records.items():
+        if selected is not None and key != selected:
+            continue
         saved = record.get('provisional_entry')
         if not saved or not saved['parsed']['source_key'].startswith(row['key'].rsplit(':', 1)[0] + ':'):
             continue
-        if obs.get('reply_to_message_id') is None and (key in consumed or record.get('state') == 'SETTLED'):
+        if obs.get('reply_to_message_id') is None and selected is None and (key in consumed or record.get('state') == 'SETTLED'):
             continue
         if obs.get('reply_to_message_id') is not None:
-            if saved['parsed']['source_key'] != row['key'].rsplit(':', 1)[0] + ':' + str(obs['reply_to_message_id']):
-                continue
-            if obs.get('reply_to_chat_id') not in (None, obs['chat_id']):
-                raise ValueError('P2_PROVISIONAL_DETAILS_CROSS_CHANNEL')
             if saved['parsed']['side'] != parsed['side']:
                 raise ValueError('P2_PROVISIONAL_DETAILS_SIDE_MISMATCH')
         original = verify(controller, record)
         o = original['observation']
         if (original['provider_id'] != row['provider_id'] or o['chat_id'] != obs['chat_id']
                 or timestamp(o['observed_at']) > timestamp(obs['observed_at'])
+                or timestamp(o['published_at']) > timestamp(obs['published_at'])
                 or original['signal_parse']['side'] != parsed['side']):
             continue
-        if obs.get('reply_to_message_id') is not None:
-            if (obs.get('reply_to_chat_id') not in (None, obs['chat_id'])
-                    or o['message_id'] != obs['reply_to_message_id']):
-                continue
         candidates.append((key, original))
     if not candidates:
         return None
     if len(candidates) != 1:
         raise ValueError('P2_PROVISIONAL_DETAILS_AMBIGUOUS')
     key, original = candidates[0]
-    if obs.get('reply_to_message_id') is None:
+    if obs.get('reply_to_message_id') is None and selected is None:
         # A newer independent call/envelope breaks implicit adjacency, including
         # rejected calls. Never attach new details to an older surviving position.
         start = timestamp(original['observation']['observed_at'])

@@ -252,15 +252,18 @@ class ProvisionalTests(TestCase):
         self.assertFalse(self.n.sends)
         self.assertEqual(self.decision(1)['outcome'],'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
 
-    def test_ambiguous_details_do_not_open_third_or_modify_wrong_group(self):
+    def test_latest_extra_details_do_not_open_third_or_modify_parent(self):
         self.emit('OPEN GOLD BUYS',1)
+        parent = {p.identifier: (p.sl, p.tp) for p in self.n.positions}
         self.emit('OPEN EXTRA GOLD BUYS',2,reply_to_message_id=1)
         self.detail(mid=3)
         self.assertEqual(len(self.n.sends),4)
-        self.assertFalse(self.calls)
-        self.assertEqual(self.decision(3)['outcome'],'P2_PROVISIONAL_DETAILS_AMBIGUOUS')
+        self.assertEqual(len(self.calls),2)
+        self.assertEqual(self.decision(3)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
+        self.assertEqual({p.identifier:(p.sl,p.tp) for p in self.n.positions if p.identifier in parent},parent)
         self.detail(mid=4,reply=2)
-        self.assertEqual(len(self.calls),2,self.decision(4))
+        self.assertEqual(len(self.calls),4,self.decision(4))
+        self.assertEqual({p.identifier:(p.sl,p.tp) for p in self.n.positions if p.identifier in parent},parent)
 
     def test_risk_increasing_details_keep_original_protection(self):
         self.m.order_calc_profit=lambda side,symbol,volume,start,end: (end-start)*volume*100*(1 if side==0 else -1)

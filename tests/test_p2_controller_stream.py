@@ -165,6 +165,26 @@ class ControllerStreamTests(TestCase):
                          self.message(12, 'OPEN GOLD SELLS'),
                          lambda: self.assert_state(8, 2)])
 
+    def test_unscoped_extra_details_close_alias_and_next_signal(self):
+        f=self.f
+        original={}
+        def remember():
+            original.update({p.identifier:(p.sl,p.tp) for p in f.n.positions})
+        def untouched():
+            self.assertEqual({p.identifier:(p.sl,p.tp) for p in f.n.positions
+                              if p.identifier in original},original)
+        self.run_stream([
+            self.message(1,'OPEN NEW GOLD SELLS'),remember,
+            self.message(2,'OPEN EXTRA GOLD SELLSSS'),
+            self.message(3,'NEW TRADE IDEA\nSELL GOLD @ 3000\nTP1: 2996\nTP2: 2990\nSL: 3018\n'
+                         'Trade accordingly and only trade with money you can afford to LOSE'),
+            lambda:self.assert_state(4,4),untouched,
+            self.message(4,'Close this here',3),
+            lambda:self.assert_state(4,2),untouched,
+            self.message(5,'OPEN NEW GOLD SELLS'),
+            lambda:self.assert_state(6,4)])
+        self.assertEqual(f.decision(3)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
+
     def test_queued_batch_close_before_next_entry_and_capacity_rejection(self):
         f = self.f
         def batch():

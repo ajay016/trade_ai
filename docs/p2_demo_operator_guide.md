@@ -1,5 +1,26 @@
 # P2 demo — start, status, stop and restart
 
+## October 20: EXTRA/latest-details linking repaired and verified
+
+Implemented causal same-channel entry anchors (entry_context.latest), latest
+owned-original selection for unscoped EXTRA, and latest-short-call detail binding
+in provisional.parent/detail_target. Explicit replies/detail aliases win. A
+rejected newer call never redirects details to an older trade; closed targets
+never reopen. Existing two-group/lot/SL policy and settings stay unchanged.
+
+491 distinct tests passed (489 broad,16 final focused; overlaps counted once).
+Full35-message real-text/broker-tick replay:8 simulated allocations,0halts;17522
+now resolves but reaches the existing group cap,17525 is CALL_NOT_EXECUTED.
+Separate capacity-available9-message replay:4 allocations,2 EXTRA amendments,
+0halts. No actual orders or controller start. Saved status remains historical
+STOPPED/READY_TO_START. Phase2.3b/c/f linking repair;2.1-2.2 acceptance remains.
+Next: owner-started operational observation; Phase3 research stays separate.
+Unknown/conflicting/stale ambiguous references still cannot authorize guessing.
+Functions, commands, exact limitations and results:
+[p2_extra_detail_linking.md](p2_extra_detail_linking.md).
+Report:data/p2/reports/entry_linking/index.html.
+
+
 ## October 20: supervised receive-loop verification and stale-close repair
 
 474 distinct execution tests passed, including14 new scenarios through the
