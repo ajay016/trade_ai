@@ -137,9 +137,13 @@ class ConditionalExitTests(TestCase):
         self.update(capture_mode=CaptureMode.BACKFILL);self.quote(3004.5);poll_conditions(self.c)
         self.assertFalse(self.f.calls)
 
-    def test_vague_entry_exit_still_does_not_invent_tolerance(self):
+    def test_approved_around_entry_uses_actual_entry_without_loss_tolerance(self):
+        self.quote(3000)  # BUY fill is3001: do not invent a loss-taking band.
         self.update('Close around entry');self.assertFalse(self.f.calls)
-        self.assertNotIn(WAITING,self.outcomes())
+        from trading_app.p2.demo.exit_conditions import ENTRY_WAITING
+        self.assertEqual(self.outcomes(),[ENTRY_WAITING]*2)
+        self.quote(3001);poll_conditions(self.c)
+        self.assertEqual(len(self.f.calls),2)
 
     def test_range_validation(self):
         with self.assertRaises(ValueError):bounds(dict(action='CLOSE',price='3005',condition='EXIT_RANGE:3004'))

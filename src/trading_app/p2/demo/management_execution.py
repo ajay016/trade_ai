@@ -1,11 +1,36 @@
 """Deterministic management journal and native preflight; submission stays in NativeBroker."""
 import json
 from decimal import Decimal
+from math import ulp
 
 from trading_app.p2.shadow.inputs import number, timestamp, fingerprint
 from trading_app.p2.storage.journal import atomic_json, WriterLock
 
 POLICY='CHANNEL_MANAGEMENT_V1'
+
+
+class ManagementPreflightRejected(ValueError):
+    """Raised only before the native send intent is persisted or submitted."""
+    native_send_attempted = False
+
+
+UNSENT_RUNNER_REJECTIONS = frozenset((
+    'P2_MANAGEMENT_STOP_DISTANCE', 'P2_MANAGEMENT_FROZEN',
+    'P2_MANAGEMENT_CHECK_REJECTED', 'P2_MANAGEMENT_PRICE_STEP',
+))
+
+
+def broker_price(value, step):
+    """Remove binary float residue, never round a materially off-grid price.
+
+    Only native broker prices use this tolerance. Explicit channel amendments
+    still pass the exact tick check below; this is not a risk/price allowance.
+    """
+    price=number(value,positive=True);step=number(step,positive=True)
+    aligned=(price/step).to_integral_value()*step
+    tolerance=min(Decimal(str(ulp(float(price))))*4,step*Decimal('0.000001'))
+    if abs(price-aligned)>tolerance:raise ValueError('P2_MANAGEMENT_PRICE_STEP')
+    return aligned
 
 
 def path(broker):
@@ -53,7 +78,11 @@ def refresh(broker):
                 action['status']='CONFIRMED' if action['kind']=='CLOSE' else 'SUPERSEDED_CLOSED'
                 action['confirmed_at']=broker.clock().isoformat();changed=True
             elif action['kind']=='SLTP' and evidence.get('status')=='FILLED':
-                if all(number(evidence[k])==number(action['protection'][k]) for k in ('sl','tp')):
+                raw=broker.source.module.symbol_info(request['symbol'])
+                step=getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
+                try:matches=all(broker_price(evidence[k],step)==number(action['protection'][k]) for k in ('sl','tp'))
+                except ValueError:matches=False  # Uncertain confirmation must never authorize a retry.
+                if matches:
                     action['status']='CONFIRMED';action['confirmed_at']=broker.clock().isoformat();changed=True
         from trading_app.p2.demo.workflow_execution import reconcile_events
         changed=reconcile_events(state) or changed
@@ -113,11 +142,12 @@ def prepare(broker,request,operation,key,deadline):
                     type_time=m.ORDER_TIME_GTC,magic=26091801,comment='p2manage:'+key[:20])
         action['kind']='CLOSE'
     else:
-        targets=dict(sl=str(p.sl),tp=str(p.tp))
+        step=number(getattr(raw,'trade_tick_size',0) or point,positive=True)
+        targets=dict(sl=str(broker_price(p.sl,step)),tp=str(broker_price(p.tp,step)))
         if operation['action']=='MOVE_SL_TO_ENTRY':
-            targets['sl']=str(p.price_open)
+            targets['sl']=str(broker_price(p.price_open,step))
             # Do not move an already better stop backwards to entry.
-            if direction*(number(p.sl)-number(p.price_open))>=0:
+            if direction*(broker_price(p.sl,step)-number(targets['sl']))>=0:
                 action.update(kind='SLTP',protection=targets,status='ALREADY_PROTECTED')
                 state['actions'][key]=action;return state,None,action
         elif operation['action'] in ('AMEND_SL','AMEND_TP'):
@@ -134,7 +164,6 @@ def prepare(broker,request,operation,key,deadline):
             from trading_app.p2.demo.amendment_risk import check as check_amendment_risk
             action['aggregate_risk_usd'] = check_amendment_risk(broker,request,operation,key,deadline)
         else:raise ValueError('P2_MANAGEMENT_ACTION_UNSUPPORTED')
-        step=number(getattr(raw,'trade_tick_size',0) or point,positive=True)
         if any(number(x,positive=True)%step for x in targets.values()):raise ValueError('P2_MANAGEMENT_PRICE_STEP')
         distance=max(freeze,number(getattr(raw,'trade_stops_level',0))*point)
         if direction*(quote-number(targets['sl']))<=distance or direction*(number(targets['tp'])-quote)<=distance:
@@ -266,7 +295,9 @@ def protect_runner(controller):
             broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,
                           (controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat())
         except ValueError as error:
-            if str(error) not in ('P2_MANAGEMENT_STOP_DISTANCE','P2_MANAGEMENT_FROZEN','P2_MANAGEMENT_CHECK_REJECTED'):
+            # Only the adapter's pre-send proof permits continuing. An identically
+            # named exception after order_send, or unknown confirmation, still halts.
+            if not isinstance(error,ManagementPreflightRejected) or str(error) not in UNSENT_RUNNER_REJECTIONS:
                 raise
             controller.execution_reasons[str(error)]+=1
         finally:broker.permit=None

@@ -78,9 +78,14 @@ def capture(controller, workflow):
                 matches=[p for p in positions if p['position_id']==evidence.get('position_id')]
                 if len(matches)!=1:raise ValueError('P2_BINDING_POSITION_MISSING')
                 p=matches[0]
+                # Evidence normalizes native binary residue. Compare the same
+                # tick representation here without relaxing identity or volume.
+                from trading_app.p2.demo.management_execution import broker_price
+                raw=broker.source.module.symbol_info(request['symbol'])
+                step=getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
                 if (p['side']!=request['side'] or p['symbol']!=request['symbol'] or
                     number(p['volume'])!=number(request['volume']) or
-                    any(number(p[k])!=number(evidence[k]) for k in ('sl','tp')) or
+                    any(broker_price(p[k],step)!=number(evidence[k]) for k in ('sl','tp')) or
                     number(p['entry'])!=number(evidence['price'])):
                     raise ValueError('P2_BINDING_POSITION_CHANGED')
                 opened=(evidence.get('fill') or {}).get('at')

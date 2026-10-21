@@ -413,7 +413,13 @@ class NativeBroker(NativeChecks):
         if len(present) != 1 or exit_volume != 0:
             return unknown
         p = present[0]
+        raw=m.symbol_info(request['symbol'])
+        step=getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
         def canonical(name, value):
+            if name in ('sl','tp') and number(value)>0:
+                from trading_app.p2.demo.management_execution import broker_price
+                try:value=broker_price(value,step)
+                except ValueError:pass  # Preserve real mismatches for reconciliation.
             return request[name] if number(value) == number(request[name]) else str(number(value))
         from trading_app.p2.demo.management_execution import protection
         expected=protection(self,request)
@@ -536,9 +542,14 @@ class NativeBroker(NativeChecks):
 
     def _manage(self,request,operation,key,deadline):
         """One durable, account-owned close/modification; never resend uncertainty."""
-        from trading_app.p2.demo.management_execution import path,read,prepare,refresh
+        from trading_app.p2.demo.management_execution import (path,read,prepare,refresh,
+            ManagementPreflightRejected,UNSENT_RUNNER_REJECTIONS)
         with WriterLock(path(self).with_suffix('.lock')):
-            state,native,action=prepare(self,request,operation,key,deadline)
+            try:state,native,action=prepare(self,request,operation,key,deadline)
+            except ValueError as error:
+                if str(error) in UNSENT_RUNNER_REJECTIONS:
+                    raise ManagementPreflightRejected(str(error)) from error
+                raise
             if native is None:
                 if action:atomic_json(path(self),state)
                 previous=state['actions'][key]['status']

@@ -1,5 +1,26 @@
 # Project command reference
 
+## October 21: management precision repair (Phase 2.3f)
+
+Native price representation is normalized to the broker tick grid only within
+binary floating-point residue; genuine off-grid channel prices remain rejected.
+TP1 runner protection, native confirmation and management binding now share that
+representation. Typed preflight proof keeps an unsent validation rejection from
+terminating later management; uncertain sends still halt without resubmission.
+331 distinct tests pass across the main run and focused reruns, including9 new
+precision regressions. Full saved-day replay:165 messages,
+24 fake allocations,32 fake management requests,zero halts; no real orders.
+Around-entry recognition works, but its current10-second conditional lifetime
+expired before a later price return. Extension to the existing5-minute signal
+window is awaiting the owner's answer; no settings changed. Runtime repair is
+not a claim of completed ten-day operational acceptance or resolution of every
+blocked message. No controller restart, recovery, trade or risk-setting change.
+Private audit/account/message artifacts remain local and excluded from commits.
+Details and commands: [p2_management_precision_fix.md](p2_management_precision_fix.md).
+Read-only status: `python -m trading_app.services.p2_demo_run status`.
+Focused tests: `python -m unittest discover -s tests -p test_p2_management_precision.py -v`.
+
+
 ## P2 October21: workflow and pending regression commands
 
 Open the repository in VS Code and select venv/Scripts/python.exe. All following

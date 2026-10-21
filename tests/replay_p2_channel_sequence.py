@@ -15,7 +15,7 @@ import numpy as np
 import test_p2_stop_distance as fixtures
 
 
-def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, monitor_events=False, pending=False, diagnostics=False):
+def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, monitor_events=False, pending=False, diagnostics=False, broker_float_residue=False, progress=None):
     # Materialize columns once: archive access otherwise decompresses per tick,
     # and strided structured-array timestamps cause repeated searchsorted copies.
     # This changes storage layout only, never quote values or ordering.
@@ -35,6 +35,21 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             from p2_replay_pending import PendingAPI
             pending_api = PendingAPI(f)
         f.c = f.f.make_controller()
+        if broker_float_residue:
+            from math import nextafter, inf
+            native_send=f.m.order_send
+            def noisy_send(request):
+                before={p.identifier for p in f.n.positions}
+                result=native_send(request)
+                # Model native double representation on new fills only; never
+                # change requests, sizing, or the controller's admission rules.
+                for p in f.n.positions:
+                    if p.identifier not in before:
+                        p.price_open=nextafter(p.price_open,inf)
+                        for d in f.n.deals:
+                            if d.position_id==p.identifier and d.entry==0:d.price=p.price_open
+                return result
+            f.m.order_send=noisy_send
         f.c.expires_at = None
         f.m.account.balance = f.m.account.equity = f.m.account.margin_free = balance
         from trading_app.p2.storage.journal import atomic_json
@@ -178,12 +193,18 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
                     w, rec = context(f.c,source)
                     decisions[-1]['diagnostic']['links'] = rec['links']
                     decisions[-1]['diagnostic']['ideas'] = w.state['ideas']
+            if progress:progress(len(decisions),decisions[-1])
         return dict(assumptions={
             'receipt_delay_seconds': receipt_delay, 'idle_heartbeats_omitted': not monitor_idle, 'event_driven_monitoring': monitor_events, 'latest_saved_message_text': True,
             'original_edits_and_receipts_unknown': True, 'native_calls': 'FAKE_ONLY',
             'margin_per_position': 10, 'fills': 'request quote; stops/targets first crossing tick',
             'historical_quote_order': 'broker array order; not an outcome-invariance study',
             'purpose': 'workflow failure detection, NOT profitability proof'},
+            broker_float_residue_injected=broker_float_residue,
+            **(dict(management_requests=[dict(x) for x in f.calls],
+                    management_state=management_state(f.b),
+                    final_positions=[vars(p).copy() for p in f.n.positions]) if diagnostics else {}),
+            execution_reasons=dict(f.c.execution_reasons),
             pending_events=pending_api.events if pending_api else [],
             ticks_processed=tick_count, consumed_ticks_skipped=skipped_consumed_ticks,
             decisions=decisions, closes=closes, simulated_allocations=len(f.n.sends),
