@@ -1,5 +1,15 @@
 # Project command reference
 
+## October 22: deployment sequence updated; no new command
+
+Finish the existing ten active demo trading days before MetaApi integration.
+Migration then has separate adapter/failure tests and an initial 2-3 active-day
+coverage window. No MetaApi CLI exists yet; existing commands are unchanged.
+Message-linking/entry-stop repairs wait for the owner to request implementation.
+No trading, recovery, settings migration or tests ran in this planning turn.
+See `docs/p2_delivery_roadmap.md` for the controlling sequence and ML status.
+
+
 ## October 21: approved conditional-close deadline implemented (Phase 2.3f)
 
 Supersedes the earlier pending-decision notice below. The owner approved waiting

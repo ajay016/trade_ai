@@ -1,5 +1,51 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 22: owner-approved order of work; documentation only
+
+This notice supersedes earlier deployment sequencing. No runtime implementation,
+repair, training, data collection, risk-setting change or trading start/restart is
+authorized by this planning turn. The owner will explicitly say when to fix next.
+
+1. Next authorized repair (Phase 2.3b/c/f): investigate unresolved trade references
+   and TP1-confirmation-dependent entry-stop instructions against complete message
+   sequences. Bind explicit replies/context to the correct owned allocation;
+   distinguish an explicit move-SL-to-entry command from an instruction conditional
+   on TP1 actually closing. Test overlap, wrong targets, duplicates and restart
+   behavior. Preserve the owner's risk settings. Do not implement until requested.
+2. Finish Phase 2.1-2.2: the agreed ten active trading days and broker/message
+   reconciliation on the existing local MT5 route. Keep evidence of defects and
+   corrections; do not label an unverified or failed session an acceptance pass.
+3. Then Phase 7.1: integrate MetaApi as the Linux-hosted broker route. Preserve the
+   existing interpreter, linking and risk semantics; verify the exact demo server,
+   required broker operations and service costs before deployment. No purchase or
+   credential transfer is authorized by this plan update.
+4. Phase 7.2: test migration separately with automated adapter tests, controlled
+   demo orders and disconnect/restart/duplicate/reconciliation drills, followed
+   by an initial target of 2-3 active trading days covering required scenarios.
+   This is coverage-based acceptance, not an automatic time-based pass. Retain
+   the original ten-day evidence; do not automatically restart ten days. Material
+   behavior changes or critical failures require extending affected checks.
+5. Phase 8 multi-user/accounting and Phase 9 real-money release remain later gates.
+
+ML is a parallel research track, not required to enable MetaApi hosting. Phase
+3.1 causal-data tooling exists. Phase 3.2's bounded extension is complete and
+READY_FOR_PROTOCOL (all six exploratory sample floors pass); its development
+sample is not an untouched final test. Next ML implementation: freeze costs,
+features, decisions, baselines, chronological splits, acceptance criteria and a
+later untouched evaluation interval. Then Phase 4 performs a bounded comparison
+(maximum two model families/12 fits). An earlier four-fit Ridge/tree exit cycle
+already ran and closed without promotion; no ML model controls demo orders.
+Phases 5 shadow and 6 ML-assisted demo remain conditional on evidence and approval.
+Do not confuse predictive exit research with language interpretation of provider
+instructions. Explicit applicable instructions do not wait for model agreement.
+
+Commands and file/function inventory are unchanged. There is no implemented
+MetaApi start command yet. Supporting ML evidence: `docs/p2_exit_extension.md`
+and `docs/p2_exit_baselines.md`. Current workflow repair details remain in
+`docs/p2_management_precision_fix.md`. No runtime tests were needed or run for
+this documentation-only update; validate the scoped documentation diff.
+
+
 ## October 21: Phase 3.2 extension completed - READY_FOR_PROTOCOL
 
 Built a separate, bounded broker-data extension for October 14 at 00:10 through

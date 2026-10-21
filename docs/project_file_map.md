@@ -1,5 +1,15 @@
 # Project file map
 
+## October 22: plan-only MetaApi sequencing
+
+`docs/p2_delivery_roadmap.md` and `docs/p2_plan.md` now specify completion of the
+local ten-day demo acceptance before Phase 7 MetaApi integration and separate
+migration testing. No adapter, runtime function or command was added. Current
+ML preparation evidence is in `docs/p2_exit_extension.md`; the earlier closed
+model experiment is in `docs/p2_exit_baselines.md`. Remaining linking/entry-stop
+repairs are planned but wait for a subsequent owner implementation request.
+
+
 ## October 21: approved conditional-close deadline implemented (Phase 2.3f)
 
 Supersedes the earlier pending-decision notice below. The owner approved waiting
