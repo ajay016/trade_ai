@@ -110,11 +110,6 @@ class NativeBroker(NativeChecks):
         positions = self.source.module.positions_get()
         if positions is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
-        known = {a.get('position_id'): a for a in state['attempts'].values() if a.get('position_id')}
-        facts['positions'] = [{'signal_key': known[p.identifier]['request']['signal_key']
-                               if p.identifier in known else 'EXISTING_EXPOSURE',
-                               'client_key':known[p.identifier]['request']['client_key'] if p.identifier in known else None,
-                               'volume':str(p.volume),'floating_net_usd':str(signed(p.profit)+signed(p.swap))} for p in positions]
         orders=self.source.module.orders_get()
         if orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
@@ -127,10 +122,16 @@ class NativeBroker(NativeChecks):
         account = self.source.check_identity()
         equity = number(account.equity, positive=True)
         closed_net = Decimal(0); spent = Decimal(0); known_tickets = set()
+        verified_positions = {}
         for attempt in state['attempts'].values():
             evidence = self.evidence(attempt['request'])
             if evidence['status'] == 'UNKNOWN':
                 raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+            # A pending order can fill between reconciliation cycles. Its old
+            # durable position_id may be empty; current verified deal/position
+            # evidence, not that stale cache, establishes snapshot ownership.
+            if confirmed(attempt['request'], evidence):
+                verified_positions[evidence['position_id']] = attempt
             net = signed(evidence['net_realized_usd'])
             tickets = set(evidence.get('deal_tickets', []))
             if known_tickets & tickets:
@@ -138,6 +139,12 @@ class NativeBroker(NativeChecks):
             known_tickets.update(tickets)
             closed_net += net
             spent += max(Decimal(0), -net)
+        facts['positions'] = [{'signal_key': verified_positions[p.identifier]['request']['signal_key']
+                               if p.identifier in verified_positions else 'EXISTING_EXPOSURE',
+                               'client_key': verified_positions[p.identifier]['request']['client_key']
+                               if p.identifier in verified_positions else None,
+                               'volume': str(p.volume),
+                               'floating_net_usd': str(signed(p.profit)+signed(p.swap))} for p in positions]
         floating_loss = sum(max(Decimal(0), -(signed(p.profit) + signed(p.swap))) for p in positions)
         from trading_app.p2.demo.account_movements import reconcile
         cash, external_net, external_losses = reconcile(self, state, account.balance, closed_net, known_tickets)

@@ -35,7 +35,7 @@ def prepare(root):
                       end_utc=datetime.fromtimestamp(end,UTC).isoformat())
 
 
-def run(rows, ticks, inject=False, monitor_idle=True, monitor_events=False):
+def run(rows, ticks, inject=False, monitor_idle=True, monitor_events=False, pending=False, diagnostics=False):
     """Exercise native pre-send proof without ever invoking a real broker API."""
     from trading_app.p2.demo.native_broker import NativeBroker
     submit,check=NativeBroker.submit,NativeBroker.check
@@ -53,7 +53,7 @@ def run(rows, ticks, inject=False, monitor_idle=True, monitor_events=False):
             raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
         return result
     with patch.object(NativeBroker,'submit',submitting),patch.object(NativeBroker,'check',checking):
-        result=replay(rows,ticks,monitor_idle=monitor_idle,monitor_events=monitor_events)
+        result=replay(rows,ticks,monitor_idle=monitor_idle,monitor_events=monitor_events,pending=pending,diagnostics=diagnostics)
     result['injected_no_send_checks']=len(injected)
     return result
 
@@ -63,10 +63,14 @@ if __name__=='__main__':
     parser.add_argument('--fast-storage',action='store_true',help='Event-driven bulk replay; omit healthy no-op polls and fsync in disposable fixtures (not a durability/heartbeat test)')
     parser.add_argument('--incident',action='store_true',help='Use saved October 20 incident instead of full week')
     parser.add_argument('--inject-no-send',action='store_true',help='Inject one final no-send quote rejection per first allocation')
+    parser.add_argument('--pending',action='store_true',help='Model resting limit orders, activation and expiry in the fake broker')
+    parser.add_argument('--diagnostics',action='store_true',help='Record per-message trade state, binding and quote checks')
     args=parser.parse_args()
     root=Path.cwd()
     name='quote_retry_incident' if args.incident else 'quote_retry_week'
     if args.inject_no_send:name+='_stress'
+    if args.pending:name+='_pending'
+    if args.diagnostics:name+='_diagnostic'
     out=root/'data/p2/reports'/name;out.mkdir(parents=True,exist_ok=True)
     if args.incident:
         messages=root/'data/p2/incident_sequence_20261020.json'
@@ -84,7 +88,7 @@ if __name__=='__main__':
     # All writable fixtures are temporary. This changes only flush-to-disk
     # durability in this test process; atomic writes and execution checks remain.
     with patch('os.fsync',lambda fd:None) if args.fast_storage else nullcontext():
-        result=run(rows,ticks,args.inject_no_send,monitor_idle=not args.fast_storage,monitor_events=args.fast_storage)
+        result=run(rows,ticks,args.inject_no_send,monitor_idle=not args.fast_storage,monitor_events=args.fast_storage,pending=args.pending,diagnostics=args.diagnostics)
     result['assumptions']['test_fsync_disabled']=args.fast_storage
     (out/'report.json').write_text(json.dumps(result,indent=2))
     title='October 20 incident replay' if args.incident else 'October 12-16 complete saved-message replay'

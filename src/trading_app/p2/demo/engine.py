@@ -327,7 +327,13 @@ class Engine:
                                 'P2_DEMO_PROTECTION_INVALID', 'P2_STOP_DISTANCE_30_OR_MORE',
                                 'P2_DEMO_COMBINED_RISK_LIMIT', 'P2_GROUP_MARGIN_LIMIT',
                                 'P2_GROUP_GROSS_RISK_LIMIT'}
-                            if quote_attempt and leg is None and str(error) in retry_rejections:
+                            # A limit can cease resting between initial planning
+                            # and this pre-submit recheck, even on attempt zero.
+                            # No leg means no native submission for this allocation;
+                            # preserve any accepted first leg, never chase the price.
+                            invalid_unsent_limit = (signal.get('entry_kind')=='LIMIT'
+                                and str(error)=='P2_DEMO_LIMIT_NOT_RESTING')
+                            if leg is None and (invalid_unsent_limit or quote_attempt and str(error) in retry_rejections):
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2],
@@ -349,6 +355,7 @@ class Engine:
                             # Proven pre-send failures may refresh either allocation;
                             # ambiguous submits never enter this handler.
                             if quote_attempt == 2:
+                                record['retry_rejection']='P2_DEMO_QUOTE_RETRY_EXHAUSTED'
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2])
@@ -506,7 +513,7 @@ class Engine:
                                      record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED'})
                 if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED','NOT_SENT'} for s in statuses):
                     record['state']='SETTLED'
-                elif (len(statuses)==1 and statuses==['FILLED'] and
+                elif (len(statuses)==1 and statuses[0] in ('FILLED','PENDING') and
                       record.get('completion') in ('PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED')):
                     record['state']='OPEN_PARTIAL'
                 elif len(statuses)==2 and all(s in {'CLOSED','FILLED','PENDING','CANCELED','EXPIRED','REJECTED'} for s in statuses):

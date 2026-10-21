@@ -1,5 +1,18 @@
 # Project file map
 
+## P2 October21: remaining workflow repair files
+
+- p2/demo/workflow_execution.py: causal latest-entry binding and frozen management reply aliases.
+- p2/demo/native_broker.py: current verified pending-fill ownership in snapshots.
+- p2/demo/engine.py: proven-unsent invalid limits skip without halting; explicit exhausted quote reason.
+- p2/signals/workflow.py and workflow_phrases.py: explicit entry-stop directive and approved AROUND ENTRY semantics.
+- tests/p2_replay_pending.py: fake pending placement/activation/cancellation/expiry API.
+- tests/test_p2_remaining_workflow.py and test_p2_pending_sequences.py:18 new controller cases.
+- tests/replay_p2_channel_sequence.py and replay_p2_week_sequence.py: pending/diagnostic flags and source-publication timing.
+- docs/p2_remaining_workflow_fixes.md:252-test and780-message results, remaining cases and commands.
+No new production settings or .env variables.
+
+
 ## October 21: saved-week controller testing (Phase 2.3f)
 
 Completed 780 saved VIP messages from October 12-16 with 1,228,458 loaded broker

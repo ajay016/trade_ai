@@ -102,16 +102,16 @@ class EntryExitTests(TestCase):
 
     def test_unknown_or_ambiguous_condition_never_becomes_market_close(self):
         self.quote(3005)
-        for mid,text in enumerate(('Close around entry','Close around entry between 3001',
+        for mid,text in enumerate(('Close around entry between 3001',
                                    'Do not close at entry','Close at entry unless it pumps'),3):
             self.update(text,mid=mid)
         self.assertFalse(self.f.calls)
 
-    def test_at_and_around_are_different_full_clause_conditions(self):
+    def test_at_and_around_share_owner_approved_entry_trigger(self):
         for text in ('Close at entry','Close this one at entry','Close also at entry',
                      'It missed tp by 2 pips lol\nClose at entry'):
             self.assertEqual(understand(event(1,text),PROVIDER).operations[0].condition,'ENTRY_AT_OR_BETTER')
-        self.assertEqual(understand(event(1,'Close around entry'),PROVIDER).operations[0].condition,'ENTRY_EXIT_CONDITION')
+        self.assertEqual(understand(event(1,'Close around entry'),PROVIDER).operations[0].condition,'ENTRY_AT_OR_BETTER')
 
     def test_stale_trigger_quote_is_rejected(self):
         self.native.clock.sleep(10)

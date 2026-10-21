@@ -1,5 +1,25 @@
 # Project command reference
 
+## P2 October21: workflow and pending regression commands
+
+Open the repository in VS Code and select venv/Scripts/python.exe. All following
+tests use fake APIs; no trading restart or settings migration is needed:
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest discover -s tests -p test_p2_remaining_workflow.py -v
+python -m unittest discover -s tests -p test_p2_pending_sequences.py -v
+python -m unittest discover -s tests -p test_p2_quote_retry.py -v
+python tests/replay_p2_week_sequence.py --fast-storage --pending --diagnostics
+Start-Process ".\data\p2\reports\quote_retry_week_pending_diagnostic\index.html"
+python -m trading_app.services.p2_demo_run status
+```
+Tests must print OK; replay must finish780messages with halted=false. Check
+individual skips too. Final evidence:252distinct tests,zero replay halts.
+The replay requires the private saved source/tick files. Status is read-only.
+Reload/restart requires owner approval; no start/resume command was run.
+[Findings and remaining cases](p2_remaining_workflow_fixes.md).
+
+
 ## October 21: saved-week controller testing (Phase 2.3f)
 
 Completed 780 saved VIP messages from October 12-16 with 1,228,458 loaded broker

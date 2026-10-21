@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-7'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-8'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -142,8 +142,8 @@ def understand(event, provider):
     first=any(o.allocation=='1' and o.action in ('CLOSE','CLAIM') for o in ops)
     if first:
         ops=[replace(o,allocation='2',condition='CONFIRMED_TP1_CLOSE') if o.action=='MOVE_SL_TO_ENTRY' and o.scope=='CONTEXT' else o for o in ops]
-    elif any(o.action=='CLAIM' and o.condition=='TP_UNSPECIFIED' for o in ops):
-        ops=[replace(o,condition='TP_ALLOCATION_UNSPECIFIED') if o.action=='MOVE_SL_TO_ENTRY' else o for o in ops]
+    # An unspecified TP boast supplies no allocation or fill evidence. Preserve
+    # a separate explicit move-to-entry instruction for the owned open legs.
     if any(o.action=='HOLD' for o in ops) and any(o.action=='CLOSE' for o in ops):
         return Intent('UNSUPPORTED',reason='CONFLICTING_ACTIONS',evidence=evidence)
     return Intent('INTERPRETED' if ops else 'ANNOTATION',tuple(ops),evidence=evidence)

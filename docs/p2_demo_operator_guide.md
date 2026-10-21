@@ -1,5 +1,19 @@
 # P2 demo — start, status, stop and restart
 
+## October21: pending-race and management fixes verified; no restart performed
+
+252distinct regressions passed; full780-message replay completed with zero halts.
+The pending limit rejection that previously blocked156later messages now skips
+without halting. Latest-entry management, reply aliases and pending-fill ownership
+were repaired. AROUND ENTRY uses the actual fill or better, as approved.
+This does not make every ambiguous message executable or complete the ten-day
+operational test. Risk settings and .env were preserved. Any running Python
+controller must be reloaded to use these changes; owner approval is required
+before we stop/restart it. No start, stop, resume or migration was run here.
+Read-only check: `python -m trading_app.services.p2_demo_run status`.
+[Exact results, unresolved cases and test commands](p2_remaining_workflow_fixes.md).
+
+
 ## October 20: EXTRA/latest-details linking repaired and verified
 
 Implemented causal same-channel entry anchors (entry_context.latest), latest

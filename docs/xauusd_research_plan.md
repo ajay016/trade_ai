@@ -1,5 +1,16 @@
 # XAUUSD research plan
 
+## P2 October21: execution verification; research scope unchanged
+
+Phase2.3f repaired pending quote-race halts, current fill ownership and management
+binding/replies.252distinct tests and full780-message replay passed with zero
+halts;128fake allocations,100message-time management requests. This is workflow
+evidence, not P&L or ML evidence. Ambiguous parents/conditional messages remain
+listed in [the investigation](p2_remaining_workflow_fixes.md).2.1-2.2 operational
+acceptance remains;3.2 causal protocol/data and later4model evaluation unchanged.
+No real trading, restart, risk change or P1 implementation change.
+
+
 ## October 21: saved-week controller testing (Phase 2.3f)
 
 Completed 780 saved VIP messages from October 12-16 with 1,228,458 loaded broker

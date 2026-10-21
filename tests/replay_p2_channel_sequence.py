@@ -5,7 +5,7 @@ message versions and assumed receipts are not a reconstructed live event stream.
 """
 import argparse
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, UTC
 import json
 from pathlib import Path
 import tempfile
@@ -15,7 +15,7 @@ import numpy as np
 import test_p2_stop_distance as fixtures
 
 
-def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, monitor_events=False):
+def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, monitor_events=False, pending=False, diagnostics=False):
     # Materialize columns once: archive access otherwise decompresses per tick,
     # and strided structured-array timestamps cause repeated searchsorted copies.
     # This changes storage layout only, never quote values or ordering.
@@ -30,6 +30,10 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
         if len(providers) != 1:
             raise ValueError('Replay one provider at a time')
         f.f.journal = Journal(f.n.root/'replay-vip.jsonl', {CHAT: providers.pop()})
+        pending_api = None
+        if pending:
+            from p2_replay_pending import PendingAPI
+            pending_api = PendingAPI(f)
         f.c = f.f.make_controller()
         f.c.expires_at = None
         f.m.account.balance = f.m.account.equity = f.m.account.margin_free = balance
@@ -68,6 +72,8 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             # fixture clock. Do not replace old quote timestamps with receipt time.
             seconds = int(ticks['time_msc'][index])/1000 - start
             f.m.raw.time_msc = int((epoch + seconds)*1000)
+            if pending_api and pending_api.tick():
+                monitor_due = True
             for i in range(len(f.n.positions)-1, -1, -1):
                 p = f.n.positions[i]
                 price = f.m.raw.bid if p.type == 0 else f.m.raw.ask
@@ -122,6 +128,20 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             advance(clock.seconds, monitor=False)
             return f.m.raw
         f.m.symbol_info_tick = quote
+        check_trace = []
+        original_check = f.b.check
+        def checked(request):
+            try:
+                result = original_check(request); reason = 'OK'
+                return result
+            except Exception as error:
+                reason = str(error); raise
+            finally:
+                if diagnostics:
+                    check_trace.append(dict(at=clock.now().isoformat(), price=request.get('price'),
+                        sl=request.get('sl'), tp=request.get('tp'), allocation=request.get('allocation'),
+                        bid=f.m.raw.bid, ask=f.m.raw.ask, reason=reason))
+        f.b.check = checked
         for row in sorted(rows, key=lambda r:(r['observation']['published_at'],
                                                r['observation']['message_id'])):
             o = row['observation']
@@ -131,7 +151,10 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             if not monitor_idle:
                 f.c.status('CONNECTED_IDLE')
             before = len(f.n.sends), len(f.calls)
-            event = replace(f.f.event(o['message_id']), text=o.get('text'), caption=o.get('caption'),
+            trace_start = len(check_trace)
+            positions_before = [vars(p).copy() for p in f.n.positions]
+            published=datetime.fromtimestamp(epoch + datetime.fromisoformat(o['published_at']).timestamp()-start,UTC)
+            event = replace(f.f.event(o['message_id']), published_at=published, text=o.get('text'), caption=o.get('caption'),
                             reply_to_message_id=o.get('reply_to_message_id'))
             f.c.persist([event])
             waiting = waiting_conditions()
@@ -144,12 +167,24 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
                 outcome=decision.get('outcome'), opens=len(f.n.sends)-before[0],
                 management_calls=len(f.calls)-before[1], open_positions=len(f.n.positions),
                 halted=f.c.engine.read()['halted'], management_outcomes=management.get('outcomes', [])))
+            if diagnostics:
+                from trading_app.p2.shadow.inputs import fingerprint
+                source = next(x for x in f.f.journal.rows.values() if x['observation']['message_id']==o['message_id'])
+                entry = f.c.engine.read()['signals'].get(fingerprint(source['key']), {})
+                decisions[-1]['diagnostic'] = dict(decision=decision, positions_before=positions_before,
+                    quote_checks=check_trace[trace_start:], entry=entry, management=management)
+                if management.get('plan') or decision.get('outcome')=='P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING':
+                    from trading_app.p2.demo.workflow_execution import context
+                    w, rec = context(f.c,source)
+                    decisions[-1]['diagnostic']['links'] = rec['links']
+                    decisions[-1]['diagnostic']['ideas'] = w.state['ideas']
         return dict(assumptions={
             'receipt_delay_seconds': receipt_delay, 'idle_heartbeats_omitted': not monitor_idle, 'event_driven_monitoring': monitor_events, 'latest_saved_message_text': True,
             'original_edits_and_receipts_unknown': True, 'native_calls': 'FAKE_ONLY',
             'margin_per_position': 10, 'fills': 'request quote; stops/targets first crossing tick',
             'historical_quote_order': 'broker array order; not an outcome-invariance study',
             'purpose': 'workflow failure detection, NOT profitability proof'},
+            pending_events=pending_api.events if pending_api else [],
             ticks_processed=tick_count, consumed_ticks_skipped=skipped_consumed_ticks,
             decisions=decisions, closes=closes, simulated_allocations=len(f.n.sends),
             actual_orders_sent=0, halted=f.c.engine.read()['halted'])

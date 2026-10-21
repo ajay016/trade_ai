@@ -1,5 +1,24 @@
 # P2: Telegram signal collection and evaluation
 
+## P2 October 21: remaining workflow fixes verified
+
+Fixed pending pre-send limit-race halts, pending-fill ownership, latest-entry
+management binding and persisted reply aliases. Owner selected actual-entry-or-
+better for AROUND ENTRY; explicit entry-stop directives survive unspecified TP
+claims. Risk settings, .env and real trading process were not changed.
+252 distinct regression tests passed. Full780-message pending-enabled replay:
+128 fake allocations,100 message-time management requests,zero halted rows.
+Pending14placed/6filled/8expired. Repaired16949 no-send rejection now permits
+14 later allocations instead of blocking156 subsequent messages. Original
+OPEN16269 still exhausts the existing3quote checks; nine parent references and
+incomplete/conditional wording remain non-executable, with reasons documented.
+Phase2.3f corrections verified;2.1-2.2 ten-day operational acceptance remains.
+Phase3.2 protocol/data work and later Phase4 model evaluation remain separate.
+No actual orders, account recovery or restart. Reload requires owner approval.
+Details/results: [p2_remaining_workflow_fixes.md](p2_remaining_workflow_fixes.md).
+Report:data/p2/reports/quote_retry_week_pending_diagnostic/index.html.
+
+
 ## October 21: saved-week controller testing (Phase 2.3f)
 
 Completed 780 saved VIP messages from October 12-16 with 1,228,458 loaded broker

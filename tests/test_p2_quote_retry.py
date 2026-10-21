@@ -112,6 +112,7 @@ class QuoteRetryTests(TestCase):
         record=next(iter(f.c.engine.read()['signals'].values()))
         self.assertEqual(record['completion'],'UNSENT_QUOTE_MOVED')
         self.assertEqual(len(record['quote_rejections']),3)
+        self.assertEqual(record['retry_rejection'],'P2_DEMO_QUOTE_RETRY_EXHAUSTED')
         self.assertEqual(f.decision(2)['outcome'],'PROVISIONAL_DETAILS_NO_OPEN_ALLOCATIONS')
 
     def test_lost_ack_after_refresh_is_not_retried(self):
@@ -236,4 +237,4 @@ class QuoteRetryTests(TestCase):
             s.run_stream([s.message(1,'OPEN GOLD SELLS'),lambda:s.assert_state(1,1),
                           s.message(2,'Close this here',1),lambda:s.assert_state(1,0),
                           s.message(3,'OPEN GOLD SELLS'),lambda:s.assert_state(3,2)])
-        self.assertEqual(f.decision(1)['outcome'],'PROVISIONAL_PARTIAL_PAIR_QUOTE_MOVED')
+        self.assertEqual(f.decision(1)['outcome'],'PROVISIONAL_P2_DEMO_QUOTE_RETRY_EXHAUSTED')

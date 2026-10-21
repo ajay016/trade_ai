@@ -25,35 +25,53 @@ def context(controller,row):
         # Backfill can supply context, never its missing pre-edit wording.
         at=max(e.published_at,e.edited_at or e.published_at)
         if at>decision_source_at:continue
-        entries.append((at,e.message_id,e.observed_at,e))
+        entries.append((at,e.message_id,e.observed_at,e,r))
     result=None
     from trading_app.p2.demo.provisional import restore_context, read as read_provisional
     # Rebuild one causal message against one durable snapshot, rather than reading
     # both ledgers for every historical message in its context.
     provisional_records=controller.engine.read()['signals']
     provisional_details=read_provisional(controller)['details']
-    for at,_,__,e in sorted(entries,key=lambda x:x[:3]):
+    management_events=read(controller.broker)['events']
+    for at,_,__,e,source_row in sorted(entries,key=lambda x:x[:3]):
         r=w.apply(e,at)
         from trading_app.p2.demo.corrected_entries import restore_idea
         restore_idea(controller,w,r)
         restore_context(controller,w,r,records=provisional_records,details=provisional_details)
+        saved=management_events.get(interpret(e,row['provider_id'])['event_id'],{})
+        node=w.state['nodes'].get(str(e.message_id),{})
+        # Replies inherit the original frozen ownership, never today's surviving
+        # position. Edited/deleted messages cannot revive an old target alias.
+        if (saved.get('workflow_version')==VERSION and saved.get('source')==source_row['key']
+                and saved.get('revision')==source_row['revision'] and node and not node.get('invalidated')):
+            targets=sorted({t['idea_id'] for op in saved['plan']['operations'] for t in op['targets']})
+            if targets and all(t in w.state['ideas'] and not w.state['ideas'][t].get('invalidated') for t in targets):
+                node['targets']=targets
         if e==event:result=r
     if result is None:raise ValueError('P2_WORKFLOW_CONTEXT_UNAVAILABLE')
     return w,result
 
 
-def qualify_unscoped(w,record,snapshot):
-    # Match the existing latest-signal safeguard: an untraded NEWER idea must
-    # never redirect its command onto our older position. Closed history alone
-    # does not prove what the channel meant.
+def qualify_unscoped(w,record,snapshot,controller,row):
+    """Resolve the latest causal entry anchor, never the last surviving position."""
+    from trading_app.p2.demo.entry_context import latest
     opened={r['idea_id'] for r in snapshot['allocations'] if r['state']=='OPEN'}
-    if len(opened)!=1:return
-    idea=next(iter(opened));source_times={k:timestamp(v['at']) for k,v in w.state['ideas'].items() if not v.get('invalidated')}
-    latest=max(source_times.values(),default=None)
-    if {k for k,v in source_times.items() if v==latest}!={idea}:return
-    for link in record['links']:
-        if link['reason']=='AMBIGUOUS_SOURCE_CONTEXT' and idea in link.get('candidates',[]):
-            link.update(targets=[idea],reason='UNIQUE_OWNED_LATEST_CONTEXT')
+    unscoped=[link for link in record['links'] if link['reason'] in
+              ('UNIQUE_SOURCE_CONTEXT','AMBIGUOUS_SOURCE_CONTEXT')]
+    try:anchor=latest(controller,row)
+    except ValueError:anchor=None
+    node=w.state['nodes'].get(str(anchor['observation']['message_id']),{}) if anchor else {}
+    targets=node.get('targets',[])
+    # Apply the barrier even with only one old idea. A rejected newer short call
+    # has no owned idea, so source-only resolution could otherwise close the old one.
+    for link in unscoped:
+        candidates=link.get('candidates',link.get('targets',[]))
+        if (not node.get('invalidated') and len(targets)==1 and targets[0] in opened
+                and targets[0] in candidates):
+            link.update(targets=targets[:],reason='OWNED_LATEST_ENTRY_CONTEXT')
+        else:
+            link.update(targets=[],reason='LATEST_ENTRY_NOT_OPEN_OR_OWNED')
+
 
 
 def process(controller,row):
@@ -64,7 +82,7 @@ def process(controller,row):
     # Native refresh resolves ATTEMPTED actions by broker evidence only.
     if event_key in state['events']:return 'MANAGEMENT_DUPLICATE'
     w,record=context(controller,row);snapshot=capture(controller,w)
-    qualify_unscoped(w,record,snapshot)
+    qualify_unscoped(w,record,snapshot,controller,row)
     # A numeric correction may amend only an unambiguous prior SL directive.
     # Its receipt is a new decision time; neither the old price nor old action
     # is rewritten. Missing/multiple references stay non-executable.
@@ -82,7 +100,10 @@ def process(controller,row):
                 if (live_snapshot(dict(prior_record,published_at=prior_record['source_at'],observed_at=prior_record['received_at']))
                         and timestamp(prior_record['received_at'])>=controller.started_at
                         and controller.clock()<deadline):
-                    qualify_unscoped(w,prior_record,snapshot)
+                    prior_row=next((r for r in controller.journal.rows.values()
+                        if r['provider_id']==row['provider_id'] and r['observation']['chat_id']==w.chat_id
+                        and r['observation']['message_id']==prior_record['message_id']),None)
+                    if prior_row:qualify_unscoped(w,prior_record,snapshot,controller,prior_row)
                     prior=[l for l in prior_record['links'] if l['operation'].get('condition')=='ALLOCATION_UNSPECIFIED']
                     if len(prior)==1 and prior[0]['targets']:
                         link['targets']=prior[0]['targets']
