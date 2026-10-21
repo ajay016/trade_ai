@@ -1,4 +1,4 @@
-"""Exact provider exit bands; no inferred entry tolerance or extended lifetime."""
+"""Exact provider exit triggers; binding freezes their approved publication expiry."""
 from decimal import Decimal
 import re
 

@@ -28,6 +28,8 @@ class SavedSequenceReplayTests(TestCase):
         self.assertEqual(original,columns)
         self.assertEqual(original['simulated_allocations'],2)
         self.assertFalse(original['halted'])
+        self.assertEqual(original['assumptions']['max_signal_age_seconds'],'300')
+        self.assertEqual(original['assumptions']['max_processing_age_seconds'],'10')
 
     def test_injected_native_recheck_preserves_entries_and_detail_link(self):
         rows,ticks=self.source();result=run(rows,ticks,inject=True)

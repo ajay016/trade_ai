@@ -146,11 +146,14 @@ def execute_plan(controller,event_key,*,only_waiting=False):
     state=read(broker);saved=state['events'][event_key];plan=saved['plan']
     from trading_app.p2.demo.exit_conditions import WAITING_CODES,bounds
     for item in plan['operations']:
+        # Old persisted plans keep their original expiry; upgrades must not
+        # revive previously accepted or expired instructions.
+        deadline=item.get('deadline',plan['deadline'])
         for target,key in zip(item['targets'],item['action_keys']):
             if only_waiting and saved['target_outcomes'].get(key) not in WAITING_CODES:continue
             try:
                 controller.guard()
-                if controller.clock()>=timestamp(plan['deadline']):raise ValueError('P2_MANAGEMENT_EXPIRED')
+                if controller.clock()>=timestamp(deadline):raise ValueError('P2_MANAGEMENT_EXPIRED')
                 request=broker.read()['attempts'][target['client_key']]['request']
                 if fingerprint(request)!=target['request_digest']:raise ValueError('P2_BINDING_REQUEST_CHANGED')
                 op=item['operation']
@@ -168,7 +171,7 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                         band=bounds(op)
                         if band:operation['exit_range']=list(band)
                         if op.get('condition')=='ENTRY_AT_OR_BETTER':operation['exit_at_entry']=True
-                        outcome=broker.manage(request,operation,key,plan['deadline'])
+                        outcome=broker.manage(request,operation,key,deadline)
                 record_outcome(broker,event_key,key,outcome)
             except Exception as error:
                 from trading_app.services.p2_demo_shadow import safe_code
@@ -197,7 +200,6 @@ def poll_conditions(controller):
         row=controller.journal.rows.get(saved['revision'])
         reason=None
         if saved.get('session_started_at')!=controller.started_at.isoformat():reason='CONDITIONAL_EXIT_RESTART_REVIEW_REQUIRED'
-        elif controller.clock()>=timestamp(saved['plan']['deadline']):reason='P2_MANAGEMENT_EXPIRED'
         elif row is None or conflicting_management_revision(controller.journal,row):reason='CONDITIONAL_EXIT_SOURCE_CHANGED'
         else:
             w,_=context(controller,row)

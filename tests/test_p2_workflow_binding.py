@@ -91,6 +91,22 @@ class BindingTests(TestCase):
         self.assertEqual(len(r['operations'][0]['targets']),2)
         self.assertEqual(len(set(r['operations'][0]['action_keys'])),2)
 
+    def test_conditional_close_does_not_extend_amendment_in_same_message(self):
+        from trading_app.p2.shadow.inputs import timestamp
+        record=self.event('Close TP1\nMove SL to entry')
+        # Exercise the binder's mixed-operation contract independently of which
+        # compound phrasings the language interpreter currently supports.
+        record['links'][0]['operation']['condition']='ENTRY_AT_OR_BETTER'
+        settings=replace(self.c.settings,max_signal_age_seconds='300')
+        snapshot=self.snapshot();snapshot['settings_digest']=settings.digest
+        result=bind(self.w,record,snapshot,settings,self.c.clock())
+        self.assertEqual(len(result['operations']),2)
+        close,amend=result['operations']
+        self.assertEqual(close['operation']['action'],'CLOSE')
+        self.assertEqual(timestamp(close['deadline']),timestamp(record['source_at'])+timedelta(seconds=300))
+        self.assertEqual(amend['deadline'],result['deadline'])
+        self.assertEqual(timestamp(amend['deadline']),timestamp(record['received_at'])+timedelta(seconds=10))
+
     def test_manual_position_not_in_basket(self):
         p=deepcopy(self.native.positions[0]);p.identifier+=100;p.ticket+=100
         self.native.positions.append(p)

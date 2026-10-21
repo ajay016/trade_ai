@@ -21,7 +21,7 @@ class DemoTests(TestCase):
         self.root=Path(self.tmp.name)
         j=Journal(self.root/'journal.jsonl',{CHAT:PROVIDER}); j.commit([message()]); parse_journal(j,PROVIDER)
         self.row=next(iter(j.rows.values()))
-        self.settings=replace(proposed('Exness-Test','XAUUSDm'),max_signal_age_seconds='10'); self.now=NOW+timedelta(seconds=1)
+        self.settings=replace(proposed('Exness-Test','XAUUSDm'),max_signal_age_seconds=getattr(self,'signal_age_seconds','10')); self.now=NOW+timedelta(seconds=1)
         self.engine=Engine(self.root/'state.json',self.settings,lambda:self.now)
         self.facts={'broker':'Exness','server':'Exness-Test','symbol':'XAUUSDm','currency':'USD',
             'demo':True,'hedging':True,'connected':True,'trade_allowed':True,'loss_used_usd':'0',

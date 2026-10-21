@@ -75,7 +75,10 @@ class CorrectionProposalTests(TestCase):
 
 class ConditionalExitTests(TestCase):
     def setUp(self):
-        self.f=fixtures.ManagementExecutionTests();self.f.setUp();self.addCleanup(self.f.doCleanups)
+        from test_p2_demo import DemoTests
+        self.f=fixtures.ManagementExecutionTests()
+        with patch.object(DemoTests,'signal_age_seconds','300',create=True):self.f.setUp()
+        self.addCleanup(self.f.doCleanups)
         self.c=self.f.c;self.b=self.f.b;self.m=self.f.m
 
     def update(self,text='Close somewhere between 3004-3005',mid=3,**kw):return self.f.update(text,mid=mid,**kw)
@@ -104,9 +107,13 @@ class ConditionalExitTests(TestCase):
         self.assertFalse(self.c.engine.read()['halted'])
 
     def test_original_deadline_expires_without_extending(self):
-        self.update();self.f.f.f.clock.sleep(11);self.quote(3004.5)
+        self.update();self.f.f.f.clock.sleep(301);self.quote(3004.5)
         poll_conditions(self.c);self.assertFalse(self.f.calls)
         self.assertEqual(self.outcomes(),['P2_MANAGEMENT_EXPIRED']*2)
+
+    def test_range_can_trigger_after_short_processing_window(self):
+        self.update();self.f.f.f.clock.sleep(50);self.quote(3004.5)
+        poll_conditions(self.c);self.assertEqual(len(self.f.calls),2)
 
     def test_restart_does_not_reactivate_pending_range(self):
         self.update();self.c.started_at+=timedelta(microseconds=1);self.quote(3004.5)

@@ -26,18 +26,24 @@ files and replay artifacts remain local and must not be staged or uploaded.
   and waits for the actual fill price or better. It does not mean an immediate
   loss-taking close, and does not use the advertised channel entry as the fill.
 
-## Remaining policy decision
+## Approved conditional-close lifetime
 
-The full saved-day replay exposed a separate lifetime limitation: an accepted
-conditional close currently expires after the existing 10-second processing
-window. A later return to entry cannot execute that expired instruction. The
-owner has been asked whether accepted conditional closes should instead remain
-active within the existing 5-minute publication-age window, while initial receipt
-validation stays at 10 seconds. No extension has been applied without an answer.
-Do not claim this conditional-close case is fully resolved or the system has
-completed operational acceptance.
+The owner approved waiting up to five minutes after publication. Newly accepted
+entry-or-better and explicit price-band closes use the existing 300-second signal
+age window. Initial validation still requires the existing 10-second processing
+window. These are different checks: acceptance must happen promptly, but the
+accepted price condition may take longer to occur.
 
-## Verification
+Each operation stores its own immutable deadline. Immediate closes, SL/TP
+amendments and automatic runner protection retain their short deadlines. A
+mixed-operation binding cannot extend an unrelated amendment. Duplicate delivery
+does not reset expiry. Existing saved plans without per-operation deadlines keep
+their old deadlines; restart, changed source and superseding instructions still
+cancel outstanding conditions. Expiry is exclusive: at publication + 300 seconds
+no close is sent. Actual fill or better remains the entry trigger, with no new
+loss tolerance. No settings, approvals or risk limits were migrated.
+
+## Previous precision verification (before the lifetime extension)
 
 New fake-native regressions cover SELL and BUY fill residue, TP1 broker closure,
 automatic runner protection, explicit TP2 close, subsequent entries, overlapping
@@ -62,11 +68,40 @@ tests in those two suites then passed. Nine focused precision regressions also
 passed after strengthening entry and rejection assertions.
 
 The complete165-message replay used206,577 saved ticks and injected native fill
-residue:24 simulated allocations,32 simulated management requests,zero halts,
+residue:24 simulated allocations,32 simulated management requests, zero halts,
 zero actual orders. Explicit TP2 close completed; TP1 runner protection was
 confirmed. The around-entry event was recognized but expired under the unchanged
 10-second deadline. No profitability conclusion is drawn.
 No new live-broker execution test was performed, as the owner requested no restart.
+
+## Conditional lifetime verification (approved follow-up)
+
+141 distinct selected tests passed across the regression run and focused reruns:
+entry exits, exact range exits, binding, management execution, price precision,
+remaining workflow sequences, controller streams, saved replay and core engine.
+Initial failures exposed old 10-second fixture settings, a test publication
+predating its target trade, an over-tight fake-send boundary, and an unsupported
+compound wording used in a binding-only test. Fixtures were corrected and the
+affected suites rerun successfully; no parser capability is claimed from the
+synthetic mixed-operation binding test.
+
+The final full-day replay processed 165 messages and 206,577 saved ticks using
+300-second publication age and injected floating-point fill residue: 22 simulated
+allocations, 30 simulated management requests, zero halts and zero actual orders.
+The early around-entry condition completed both intended closes after waiting.
+Another accepted condition expired without satisfying its price trigger. The
+unchanged group cap and unresolved/context-only messages still caused rejections.
+An earlier close changes later exposure: the later TP1/TP2 example had no owned
+allocation in this full replay because its entry was rejected by the group cap.
+Separate complete fake-native tests verify TP1 close, entry-stop protection and
+TP2 close on owned positions. Do not claim every instruction executed, that this
+reproduces actual fills/profit, or that ten-day operational acceptance is done.
+
+The first replay in this follow-up still inherited the core fixture's 10-second
+signal age. That artifact is superseded by `conditional_exit_day_final`; the
+saved-sequence runner now constructs its fixture with 300 seconds before creating
+approvals/ledgers, and tests assert both timing settings. Runtime settings remain
+unchanged. Local reports and underlying messages/account audit stay out of Git.
 
 ## Files
 
@@ -76,6 +111,8 @@ No new live-broker execution test was performed, as the owner requested no resta
   distinguish preparation rejection from post-send uncertainty.
 - `src/trading_app/p2/demo/workflow_binding.py`: compare native tick representations
   consistently when binding a management message to owned allocations.
+- `src/trading_app/p2/demo/workflow_execution.py`: execute/poll each frozen operation deadline; retain legacy-plan expiry.
+- `tests/test_p2_entry_exits.py`, `tests/test_p2_exit_conditions.py`, `tests/test_p2_workflow_binding.py`: publication expiry, initial validation, duplicate/restart behavior and deadline isolation.
 - `tests/test_p2_management_precision.py`: complete fake-native regressions.
 - `tests/replay_p2_channel_sequence.py`: optional fill residue injection, progress,
   final management ledger/requests and positions.
@@ -91,6 +128,9 @@ interpreter, and open a PowerShell terminal in the repository folder:
 python -m unittest discover -s tests -p test_p2_management_precision.py -v
 python -m unittest discover -s tests -p test_p2_remaining_workflow.py -v
 python -m unittest discover -s tests -p test_p2_entry_exits.py -v
+python -m unittest discover -s tests -p test_p2_exit_conditions.py -v
+python -m unittest discover -s tests -p test_p2_workflow_binding.py -v
+python -m unittest discover -s tests -p test_p2_saved_sequence_replay.py -v
 python -m unittest discover -s tests -p test_p2_controller_stream.py -v
 python -m trading_app.services.p2_demo_run status
 ```
@@ -101,8 +141,8 @@ prove a controller is running. A saved halt is not removed by these commands.
 Replay the locally saved audit inputs, without connecting to MT5 or Telegram:
 
 ```powershell
-python tests/replay_p2_saved_day.py --messages data/p2/reports/message_review_20261021.json --ticks data/p2/audit_ticks_20261021.npz --output data/p2/reports/management_precision_day_final --fast-storage --broker-float-residue
-Start-Process ".\data\p2\reports\management_precision_day_final\index.html"
+python tests/replay_p2_saved_day.py --messages data/p2/reports/message_review_20261021.json --ticks data/p2/audit_ticks_20261021.npz --output data/p2/reports/conditional_exit_day_final --fast-storage --broker-float-residue
+Start-Process ".\data\p2\reports\conditional_exit_day_final\index.html"
 ```
 
 Missing private input files are a replay-input error. The output must show
@@ -111,10 +151,10 @@ messages as well. These test commands cannot recover or manage real positions.
 
 ## Phase and next step
 
-This is Phase 2.3f reliability work, not an ML training result. Finish the pending
-conditional-exit lifetime decision, verify any resulting change, then perform
-owner-authorized read-only recovery and a separately authorized restart. Existing
-open positions and old instructions must not be silently replayed. Phases 2.1-2.2
-still require the ten trading days of operational evidence; Phase 3 research and
-later model evaluation remain separate. No claim that every possible crash or
-language ambiguity is eliminated.
+This is Phase 2.3f reliability work, not an ML training result. The approved
+conditional-exit lifetime is now implemented and tested. The next operational
+step is owner-authorized read-only recovery and a separately authorized restart;
+this task does neither. Existing open positions and old instructions must not be
+silently replayed. Phases 2.1-2.2 still require ten trading days of operational
+evidence; Phase 3 research/model evaluation remains separate. Not every wording
+or broker failure is solved, and no crash-free guarantee is claimed.

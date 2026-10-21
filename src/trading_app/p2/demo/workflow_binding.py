@@ -165,7 +165,14 @@ def bind(workflow, record, snapshot, settings, now):
             else:
                 targets=[deepcopy(r) for r in candidates if r['state']=='OPEN']
                 reason='BOUND_FOR_PREFLIGHT' if targets else 'NO_OWNED_OPEN_ALLOCATION'
+        # Acceptance still uses the short processing deadline above. Only an
+        # accepted price-triggered close may wait until publication + signal age;
+        # immediate amendments in the same message retain the short deadline.
+        conditional_close=op['action']=='CLOSE' and (exit_band is not None or op.get('condition')=='ENTRY_AT_OR_BETTER')
+        operation_deadline=(timestamp(record['source_at'])+timedelta(seconds=float(settings.max_signal_age_seconds))
+                            if conditional_close else deadline)
         result['operations'].append(dict(index=index,operation=op,reason=reason,targets=targets,
+            deadline=operation_deadline.isoformat(),
             action_keys=[fingerprint([snapshot['account_key'],workflow.provider,workflow.chat_id,
                                     record['message_id'],index,t['client_key']]) for t in targets]))
     return result

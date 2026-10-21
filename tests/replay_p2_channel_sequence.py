@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import tempfile
 from html import escape
+from unittest.mock import patch
 
 import numpy as np
 import test_p2_stop_distance as fixtures
@@ -21,7 +22,10 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
     # This changes storage layout only, never quote values or ordering.
     ticks = {name: np.ascontiguousarray(ticks[name]) for name in ('time_msc','bid','ask')}
     fixture = fixtures.StopLifecycleTests()
-    fixture.setUp()
+    from test_p2_demo import DemoTests
+    # Core unit fixtures shorten signal age to ten seconds. Historical replay
+    # must use the approved 300-second publication window before ledger setup.
+    with patch.object(DemoTests,'signal_age_seconds','300',create=True):fixture.setUp()
     f = fixture.f
     try:
         from trading_app.p2.storage.journal import Journal
@@ -196,6 +200,8 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             if progress:progress(len(decisions),decisions[-1])
         return dict(assumptions={
             'receipt_delay_seconds': receipt_delay, 'idle_heartbeats_omitted': not monitor_idle, 'event_driven_monitoring': monitor_events, 'latest_saved_message_text': True,
+            'max_signal_age_seconds': f.c.settings.max_signal_age_seconds,
+            'max_processing_age_seconds': f.c.settings.max_processing_age_seconds,
             'original_edits_and_receipts_unknown': True, 'native_calls': 'FAKE_ONLY',
             'margin_per_position': 10, 'fills': 'request quote; stops/targets first crossing tick',
             'historical_quote_order': 'broker array order; not an outcome-invariance study',

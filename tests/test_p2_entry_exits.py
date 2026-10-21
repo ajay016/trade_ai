@@ -16,7 +16,12 @@ from trading_app.p2.signals.workflow import understand
 
 class EntryExitTests(TestCase):
     def setUp(self):
-        self.f=fixtures.ManagementExecutionTests();self.f.setUp();self.addCleanup(self.f.doCleanups)
+        from test_p2_demo import DemoTests
+        self.f=fixtures.ManagementExecutionTests()
+        # Match the approved publication window before any fixture approvals or
+        # ledger bindings are constructed. Runtime settings are never migrated.
+        with patch.object(DemoTests,'signal_age_seconds','300',create=True):self.f.setUp()
+        self.addCleanup(self.f.doCleanups)
         self.c=self.f.c;self.b=self.f.b;self.m=self.f.m;self.native=self.f.f.f
         self.quote(3000.8)
 
@@ -69,7 +74,53 @@ class EntryExitTests(TestCase):
         self.assertFalse(self.c.engine.read()['halted'])
 
     def test_original_deadline_not_extended(self):
-        self.update();self.native.clock.sleep(11);self.quote(3001.2);poll_conditions(self.c)
+        e=self.update();self.native.clock.sleep(250)
+        self.c.persist([e])  # A duplicate cannot reset the publication deadline.
+        self.native.clock.sleep(50);self.quote(3001.2);poll_conditions(self.c)
+        self.assertFalse(self.f.calls);self.assertEqual(self.outcomes(),['P2_MANAGEMENT_EXPIRED']*2)
+
+    def test_entry_return_after_fifty_seconds_closes_once(self):
+        self.update('Close around entry');self.native.clock.sleep(50)
+        self.quote(3001.2);poll_conditions(self.c);poll_conditions(self.c)
+        self.assertEqual(len(self.f.calls),2);self.assertFalse(self.native.positions)
+        self.assertEqual(self.outcomes(),['CONFIRMED']*2)
+
+    def test_just_before_publication_deadline_can_close(self):
+        e=self.update();self.native.clock.sleep(299)
+        self.quote(3001.2);poll_conditions(self.c)
+        self.assertEqual(len(self.f.calls),2)
+        self.assertLess((self.c.clock()-e.published_at).total_seconds(),300)
+
+    def test_exact_publication_deadline_expires(self):
+        e=self.update()
+        self.native.clock.sleep(300-(self.c.clock()-e.published_at).total_seconds()-.1)
+        self.quote(3001.2);poll_conditions(self.c)
+        self.assertEqual(self.c.clock(),e.published_at+timedelta(seconds=300))
+        self.assertFalse(self.f.calls);self.assertEqual(self.outcomes(),['P2_MANAGEMENT_EXPIRED']*2)
+
+    def test_delayed_receipt_does_not_get_another_five_minutes(self):
+        # Publish after the owned entry, but deliver much later. A message
+        # predating the entry must not be bound to that future trade at all.
+        self.native.clock.sleep(251);self.quote(3000.8)
+        self.update(published_at=self.c.clock()-timedelta(seconds=250))
+        self.assertEqual(self.outcomes(),[ENTRY_WAITING]*2)
+        self.native.clock.sleep(51);self.quote(3001.2);poll_conditions(self.c)
+        self.assertFalse(self.f.calls);self.assertEqual(self.outcomes(),['P2_MANAGEMENT_EXPIRED']*2)
+
+    def test_initial_processing_still_requires_ten_seconds(self):
+        self.update(published_at=self.c.clock()-timedelta(seconds=11),
+                    observed_at=self.c.clock()-timedelta(seconds=11))
+        self.quote(3001.2);poll_conditions(self.c)
+        self.assertFalse(self.f.calls);self.assertNotIn(ENTRY_WAITING,self.outcomes())
+
+    def test_legacy_saved_plan_keeps_short_deadline(self):
+        from trading_app.p2.demo.management_execution import path
+        from trading_app.p2.storage.journal import atomic_json
+        self.update();state=read(self.b)
+        for e in state['events'].values():
+            for item in e['plan']['operations']:item.pop('deadline',None)
+        atomic_json(path(self.b),state)
+        self.native.clock.sleep(11);self.quote(3001.2);poll_conditions(self.c)
         self.assertFalse(self.f.calls);self.assertEqual(self.outcomes(),['P2_MANAGEMENT_EXPIRED']*2)
 
     def test_restart_cancels_pending_entry_exit(self):

@@ -1,5 +1,29 @@
 # XAUUSD research plan
 
+## October 21: approved conditional-close deadline implemented (Phase 2.3f)
+
+Supersedes the earlier pending-decision notice below. The owner approved waiting
+up to five minutes after publication for an accepted conditional close. Binding
+now stores each operation's immutable deadline using the existing 300-second
+signal window. Initial processing validation remains 10 seconds; immediate closes
+and SL/TP amendments retain their short deadlines. Duplicates do not extend time,
+old frozen plans are not revived, and restart/source-change cancellation remains.
+No risk setting, .env broker preset, approval, actual position or halt was changed.
+No trading was started or restarted.
+
+141 distinct selected tests passed across the main run and focused reruns.
+Final private full-day replay: 165 messages, 22 simulated allocations, 30 management
+requests, zero halts andzero actual orders. The early entry-or-better close now
+completed. The unchanged group cap still rejects entries; some later instructions
+have no owned target. These are workflow tests, not a profit/readiness guarantee.
+The earlier replay inherited a 10-second fixture window and is superseded by the
+final replay using 300 seconds. See `docs/p2_management_precision_fix.md` for
+scope, verification details, limitations, file roles and exact no-order commands.
+Private artifacts stay local: `data/p2/reports/conditional_exit_day_final/`.
+Next: owner-authorized reconciliation/restart, then operational evidence for
+Phases 2.1-2.2. Phase 3 ML remains separate; this turn adds no predictive model.
+
+
 ## October 21: management precision repair (Phase 2.3f)
 
 Native price representation is normalized to the broker tick grid only within
