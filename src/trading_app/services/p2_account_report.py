@@ -44,10 +44,12 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
          if draft.get('lots_per_allocation')=='EQUITY_TIERS_V1'
          else str(draft.get('lots_per_allocation', 'Not configured')) + ' lot; two equal allocations'),
         ('Positions per signal', 'TP1 allocation + TP2 allocation; active groups limited by signed concurrency policy'),
-        ('Stop policy (last run)', 'Keep SL up to 20 units; cap below 30; skip 30 or more'
+        ('Stop policy (last run)', 'Keep provider SL when pair loss is at most 90% equity; otherwise cap distance at 32; no skip30'
+         if controller.get('stop_policy') == 'EQUITY90_SL32_V1' else 'Keep SL up to 20 units; cap below 30; skip 30 or more'
          if controller.get('stop_policy') == 'SL20_SKIP30_V1' else 'Cap an over-limit SL below $500 equity; keep provider SL at $500 or more'
          if controller.get('stop_policy') == 'CAP_BELOW_500_V1' else 'Keep the original provider SL on both allocations'),
-        ('Configured stop policy for next run', 'SL20_SKIP30_V1: keep up to 20; cap below 30; skip 30 or more'
+        ('Configured stop policy for next run', 'EQUITY90_SL32_V1: provider SL within 90% equity, otherwise distance cap32; no skip30'
+         if draft.get('max_combined_risk_usd')=='EQUITY90_SL32_V1' else 'SL20_SKIP30_V1: keep up to 20; cap below 30; skip 30 or more'
          if draft.get('max_combined_risk_usd')=='SL20_SKIP30_V1' else 'Provider SL; early calls temporarily SL20 / TP1 5 / TP2 10 price units'
          if draft.get('max_combined_risk_usd')=='PROVIDER_SL_V1'
          else proposal.get('configured_stop_policy', 'KEEP_ORIGINAL_SL')),
@@ -55,7 +57,7 @@ def render(proposal, shadow, now, account=None, controller=None, approved=False)
         ('Runner stop policy (last run)',controller.get('runner_stop_policy','ORIGINAL_STOP')),
         ('Replacement policy on next run',proposal.get('configured_replacement_mode','DISABLED')),
         ('Estimated combined stop-risk limit', 'Provider SL; no fixed USD cap; funding checks remain'
-         if draft.get('max_combined_risk_usd') in ('PROVIDER_SL_V1','SL20_SKIP30_V1')
+         if draft.get('max_combined_risk_usd') in ('PROVIDER_SL_V1','SL20_SKIP30_V1','EQUITY90_SL32_V1')
          else str(draft.get('max_combined_risk_usd'))+' USD'),
         ('Cumulative loss restriction on next run', 'Removed by owner', 'Loss history is retained for reporting'),
         ('Cumulative loss restriction (last run)', controller.get('cumulative_loss_gate', 'OLD_OR_UNKNOWN_RUNTIME; restart to load signal-risk-4')),

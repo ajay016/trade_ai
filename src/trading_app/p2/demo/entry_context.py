@@ -27,7 +27,11 @@ def latest(controller, row):
         if order >= boundary:
             continue
         intent = understand(observation_from_row(prior), prior['provider_id'])
-        if any(o.action in ('ENTRY', 'PRECURSOR', 'ADD', 'HEDGE') for o in intent.operations):
+        # A complete signal rejected for invalid prices still supersedes older
+        # context. Its later correction may remain unexecuted; do not redirect
+        # an unscoped close to the older surviving position in that case.
+        rejected_contract=(prior.get('signal_parse') or {}).get('reason')=='INVALID_PRICE_GEOMETRY'
+        if rejected_contract or any(o.action in ('ENTRY', 'PRECURSOR', 'ADD', 'HEDGE') for o in intent.operations):
             found.append((order, prior))
     if not found:
         return None

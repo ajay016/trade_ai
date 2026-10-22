@@ -262,7 +262,7 @@ class ProvisionalTests(TestCase):
         self.assertEqual(self.decision(3)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
         self.assertEqual({p.identifier:(p.sl,p.tp) for p in self.n.positions if p.identifier in parent},parent)
         self.detail(mid=4,reply=2)
-        self.assertEqual(len(self.calls),4,self.decision(4))
+        self.assertEqual(len(self.calls),2,self.decision(4))  # Same protection: confirm without another send.
         self.assertEqual({p.identifier:(p.sl,p.tp) for p in self.n.positions if p.identifier in parent},parent)
 
     def test_risk_increasing_details_keep_original_protection(self):

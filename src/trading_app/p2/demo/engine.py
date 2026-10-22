@@ -15,6 +15,7 @@ from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
 from trading_app.p2.storage.journal import WriterLock, atomic_json
 from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PRICE_POLICIES, freeze, lots, exceeds_cap
 from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
+from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, entry_stop
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,9 @@ def plans(signal, snapshot, settings, now):
             'max_entry_deviation':settings.max_entry_deviation,'slippage_buffer':settings.slippage_buffer})
     sl=number(signal['sl'],positive=True)
     stop_audit=signal.get('stop_audit')
-    if settings.max_combined_risk_usd == DISTANCE_RISK:
+    if settings.max_combined_risk_usd == EQUITY_STOP:
+        sl,stop_audit=entry_stop(sl,entry,signal['side'],snapshot,lot,settings)
+    elif settings.max_combined_risk_usd == DISTANCE_RISK:
         # Before a fill exists use the executable quote (LIMIT uses its price).
         # Slippage remains included separately in money-risk/funding checks.
         sl,stop_audit=select_stop(sl,entry,signal['side'],snapshot['tick_size'])

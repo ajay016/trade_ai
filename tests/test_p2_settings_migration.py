@@ -59,6 +59,38 @@ class MigrationTests(TestCase):
         self.assertEqual(r['status'],'P2_SETTINGS_ALREADY_APPLIED')
         self.assertEqual(self.p['ledger'].read_bytes(),before)
 
+    def test_equity_stop_migration_preserves_open_requests_positions_and_halt(self):
+        from trading_app.p2.demo.equity_sizing import POLICY as SIZE, DISTANCE_RISK
+        from trading_app.p2.demo.equity_stop import POLICY as STOP
+        from trading_app.p2.demo.run_control import recover_halt
+        result=migrate(self.native.source,self.old,self.root,self.root/'initial',SIZE,2,self.native.clock.now)
+        self.assertEqual(result['status'],'P2_SETTINGS_APPLIED')
+        old=replace(self.old,lots_per_allocation=SIZE,max_combined_risk_usd=DISTANCE_RISK)
+        b=NativeBroker(self.native.source,old,self.p['ledger'],self.p['engine'],self.secret,clock=self.native.clock.now)
+        configure(b,self.root/'concurrency_approval.json',self.secret)
+        recover_halt(b,old,self.p['approval'],self.secret,self.root/'recovered.json',self.native.clock.now)
+        self.f.f.settings=old;self.native.broker=b
+        c=self.f.f.make_controller()
+        self.native.m.raw.time_msc=int(self.native.clock.now().timestamp()*1000)
+        c.persist([self.f.f.event(20)])
+        self.assertEqual(len(self.native.positions),2)
+        before_positions=[vars(p).copy() for p in self.native.positions]
+        before_requests={k:a['request'] for k,a in b.read()['attempts'].items()}
+        sends=len(self.native.sends)
+        result=migrate(self.native.source,old,self.root,self.root/'newpolicy',SIZE,2,
+                       self.native.clock.now,stop_policy=STOP)
+        self.assertEqual(result['status'],'P2_SETTINGS_APPLIED',result)
+        self.assertTrue(result['inspection']['open_positions_preserved'])
+        self.assertFalse(result['halt_cleared'])
+        self.assertEqual([vars(p) for p in self.native.positions],before_positions)
+        self.assertEqual(len(self.native.sends),sends)
+        changed=json.loads(self.p['ledger'].read_text())
+        self.assertEqual({k:a['request'] for k,a in changed['attempts'].items()},before_requests)
+        new=replace(old,max_combined_risk_usd=STOP)
+        self.assertEqual(changed['settings_digest'],new.digest)
+        self.assertEqual(migrate(self.native.source,new,self.root,self.root/'againstop',SIZE,2,
+                         self.native.clock.now,stop_policy=STOP)['status'],'P2_SETTINGS_ALREADY_APPLIED')
+
     def test_recovered_controller_uses_new_lots_and_old_history(self):
         self.run_migration()
         revised=replace(self.old,lots_per_allocation='0.02')

@@ -262,7 +262,7 @@ class DemoController(ShadowRecorder):
             'linked_entries_enabled': getattr(self.broker,'linked_entries_enabled',False),
             'management_grammar_version': GRAMMAR_VERSION,
             'runner_stop_policy': 'ENTRY_AFTER_CONFIRMED_TP1_CLOSE' if getattr(self.broker,'management_enabled',False) else 'ORIGINAL_STOP',
-            'stop_policy': ('SL20_SKIP30_V1' if self.settings.max_combined_risk_usd=='SL20_SKIP30_V1'
+            'stop_policy': (self.settings.max_combined_risk_usd if self.settings.max_combined_risk_usd in ('SL20_SKIP30_V1','EQUITY90_SL32_V1')
                             else 'KEEP_ORIGINAL_SL' if self.settings.max_combined_risk_usd=='PROVIDER_SL_V1'
                             else 'CAP_BELOW_500_V1' if self.engine.stop_cap_enabled else 'KEEP_ORIGINAL_SL'),
             'replacement_policy': 'LOSING_OPPOSITE_V1' if self.engine.replacement_enabled or self.engine.replacement_shadow else 'DISABLED',

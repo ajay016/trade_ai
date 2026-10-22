@@ -5,6 +5,7 @@ from math import ulp
 
 from trading_app.p2.shadow.inputs import number, timestamp, fingerprint
 from trading_app.p2.storage.journal import atomic_json, WriterLock
+from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, management_stop
 
 POLICY='CHANNEL_MANAGEMENT_V1'
 
@@ -157,19 +158,33 @@ def prepare(broker,request,operation,key,deadline):
                 sl,audit=select_stop(targets['sl'],p.price_open,request['side'],
                                     snapshot['tick_size'],management=True)
                 targets['sl']=str(sl);action['stop_distance_audit']=audit
+            elif operation['action']=='AMEND_SL' and broker.settings.max_combined_risk_usd==EQUITY_STOP:
+                sl,audit=management_stop(broker,request,targets['sl'],snapshot)
+                targets['sl']=str(sl);action['stop_distance_audit']=audit
         elif operation['action']=='AMEND_PROTECTION':
             # A source-bound detail batch may widen temporary protection after
             # account-wide risk and margin checks, not a per-original-stop veto.
             targets.update(sl=operation['sl'],tp=operation['tp'])
             from trading_app.p2.demo.amendment_risk import check as check_amendment_risk
             action['aggregate_risk_usd'] = check_amendment_risk(broker,request,operation,key,deadline)
+            if broker.settings.max_combined_risk_usd==EQUITY_STOP:
+                checked,audit=management_stop(broker,request,operation['stop_distance_audit']['provider_sl'],snapshot)
+                if checked!=number(targets['sl']):raise ValueError('P2_MANAGEMENT_EQUITY_CHANGED')
+                action['stop_distance_audit']=audit
         else:raise ValueError('P2_MANAGEMENT_ACTION_UNSUPPORTED')
         if any(number(x,positive=True)%step for x in targets.values()):raise ValueError('P2_MANAGEMENT_PRICE_STEP')
+        # A valid instruction may already match broker protection. Do not send
+        # an unchanged SLTP request and turn a broker no-change response into failure.
+        if all(number(targets[k])==broker_price(getattr(p,k),step) for k in ('sl','tp')):
+            action.update(kind='SLTP',protection=targets,status='ALREADY_PROTECTED')
+            state['actions'][key]=action;return state,None,action
         distance=max(freeze,number(getattr(raw,'trade_stops_level',0))*point)
         if direction*(quote-number(targets['sl']))<=distance or direction*(number(targets['tp'])-quote)<=distance:
             raise ValueError('P2_MANAGEMENT_STOP_DISTANCE')
         # Explicit amendments cannot widen risk beyond the original approved stop.
-        if operation['action']!='AMEND_PROTECTION' and direction*(number(targets['sl'])-number(request['sl']))<0:
+        if (operation['action'] not in ('AMEND_PROTECTION','AMEND_TP')
+                and not (operation['action']=='AMEND_SL' and broker.settings.max_combined_risk_usd==EQUITY_STOP)
+                and direction*(number(targets['sl'])-number(request['sl']))<0):
             raise ValueError('P2_MANAGEMENT_RISK_INCREASE')
         if direction*(number(targets['tp'])-number(p.price_open))<=0:
             raise ValueError('P2_MANAGEMENT_TARGET_NOT_PROFIT_SIDE')
@@ -187,6 +202,15 @@ def prepare(broker,request,operation,key,deadline):
         raise ValueError('P2_MANAGEMENT_POSITION_CHANGED')
     if operation['action']=='AMEND_PROTECTION':
         action['aggregate_risk_usd'] = check_amendment_risk(broker,request,operation,key,deadline)
+    if operation['action'] in ('AMEND_SL','AMEND_PROTECTION') and broker.settings.max_combined_risk_usd==EQUITY_STOP:
+        # Revalue after native preflight; changed equity cannot admit a wider
+        # provider stop using the earlier snapshot's budget.
+        provider_sl=(operation['price'] if operation['action']=='AMEND_SL'
+                     else operation['stop_distance_audit']['provider_sl'])
+        checked,audit=management_stop(broker,request,provider_sl,broker.snapshot())
+        if checked!=number(action['protection']['sl']):
+            raise ValueError('P2_MANAGEMENT_EQUITY_CHANGED')
+        action['stop_distance_audit']=audit
     if band:
         # order_check may take time. A changed price cannot bypass the explicit
         # exit condition using an earlier in-range snapshot.

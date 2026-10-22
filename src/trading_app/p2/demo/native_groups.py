@@ -13,7 +13,12 @@ from trading_app.p2.demo.equity_sizing import risk_limit
 def contract(request):
     # Existing execution refreshes entry price between legs. All protection,
     # volume, source and deadline fields remain bound; money is recalculated.
-    return fingerprint({k:v for k,v in request.items() if k not in ('price','combined_risk_usd')})
+    value={k:v for k,v in request.items() if k not in ('price','combined_risk_usd')}
+    if (value.get('stop_audit') or {}).get('policy')=='EQUITY90_SL32_V1':
+        # Equity/P&L are observations, not a changed order contract. Protection
+        # and provider SL remain bound; otherwise each price tick invalidates a reservation.
+        value['stop_audit']={k:value['stop_audit'][k] for k in ('policy','provider_sl','effective_sl')}
+    return fingerprint(value)
 
 
 class NativeGroups:
@@ -164,7 +169,8 @@ class NativeGroups:
         if not old_pair or not self.path.exists():
             return
         from trading_app.p2.demo.stop_distance import POLICY, select
-        if b.settings.max_combined_risk_usd != POLICY:
+        from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, entry_stop
+        if b.settings.max_combined_risk_usd not in (POLICY,EQUITY_STOP):
             return
         if all(contract(old) == contract(new) for old, new in zip(old_pair, pair)):
             return
@@ -213,11 +219,19 @@ class NativeGroups:
                                != {k:v for k,v in new.items() if k not in allowed}):
                         raise ValueError('P2_GROUP_REQUEST_CHANGED')
                     previous = old.get('stop_audit') or {}
-                    if previous.get('policy') != POLICY:
+                    if previous.get('policy') != b.settings.max_combined_risk_usd:
                         raise ValueError('P2_GROUP_REQUEST_CHANGED')
                     spec = b.source.module.symbol_info(new['symbol'])
-                    sl, audit = select(previous['provider_sl'], new['price'], new['side'],
-                                       str(spec.trade_tick_size))
+                    if b.settings.max_combined_risk_usd==EQUITY_STOP:
+                        # Validate the recorded decision's arithmetic, not equality
+                        # with a later floating-equity observation. Native admission
+                        # independently checks current broker funding before sending.
+                        snapshot=dict(b.snapshot(),equity_usd=new['stop_audit']['equity_usd'])
+                        sl,audit=entry_stop(previous['provider_sl'],new['price'],new['side'],
+                                            snapshot,new['volume'],b.settings)
+                    else:
+                        sl, audit = select(previous['provider_sl'], new['price'], new['side'],
+                                           str(spec.trade_tick_size))
                     if new.get('stop_audit') != audit or number(new['sl']) != sl:
                         raise ValueError('P2_GROUP_REQUEST_CHANGED')
                     amounts = self.amounts(new)

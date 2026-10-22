@@ -1,5 +1,37 @@
 # XAUUSD research plan
 
+## October 22: approved equity90 / cap32 stop policy (Phase 2.3c/f)
+
+The owner approved `EQUITY90_SL32_V1`: keep provider SL when projected loss
+across the signal's two allocations is at most 90% of current equity; otherwise
+cap loss-side distance to 32 price units. No skip at30. Existing equity lot tiers,
+two-group limit, provisional SL20/TP1 5/TP2 10, and funding/ownership checks stay.
+This explicitly supersedes older SL20/skip30 instructions for the migrated demo
+configuration. It is not an ML policy or proof of profitability.
+
+Numeric SL and later-details amendments use the same policy. Unchanged SL/TP
+instructions complete without native sends. A rejected invalid-price signal now
+blocks an unscoped close from falling back to an older trade. Exact behavior,
+files, test commands, one-time configuration and daily start/status/stop/recovery:
+[p2_equity_stop_policy.md](p2_equity_stop_policy.md).
+
+The owner authorized stopping, applying settings without orders, and leaving
+stopped. Do not restart trading on their behalf. Private deployment evidence and
+channel text stay local. Phase2.1-2.2 ten-day acceptance remains; next ML work is
+Phase3.2's frozen protocol, then bounded Phase4 fits. MetaApi follows the ten-day
+acceptance with separate migration tests. No .env or broker presets changed.
+
+Validation and activation completed:229 focused regression tests passed;
+source-matched acceptance170/170 passed (overlaps with focused tests, not an
+additional170 unique tests). Saved-week replay processed780 messages with0halts;
+160/160 reviewed expectations passed,620 remain unlabelled. All test orders were
+fake. Approved no-order migration returned P2_SETTINGS_APPLIED. Exactly one
+Settings field changed:the stop-policy marker. Signed approval/concurrency
+bindings match; sizing and maxgroups are unchanged. Controller left STOPPED,
+orders disabled, no saved halt, and read-only broker inspection found no open
+positions/pending orders at that check. No restart or actual orders performed.
+
+
 ## October 22: owner-approved order of work; documentation only
 
 This notice supersedes earlier deployment sequencing. No runtime implementation,

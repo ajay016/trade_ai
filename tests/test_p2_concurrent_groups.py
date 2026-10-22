@@ -85,11 +85,14 @@ class ConcurrentTests(TestCase):
         self.assertIn('P2_GROUP_GROSS_RISK_LIMIT',self.c.execution_reasons)
         self.assertFalse(self.c.engine.read()['halted'])
 
-    def test_ambiguous_unscoped_close_does_not_guess_a_group(self):
+    def test_unscoped_close_uses_latest_entry_and_preserves_older_group(self):
+        older={p.identifier for p in self.f.f.f.positions}
         self.enter();before=len(self.f.calls)
         self.update('Close TP1 here',11,None)
-        self.assertEqual(len(self.f.calls),before)
-        self.assertEqual(len(self.f.f.f.positions),4)
+        self.assertEqual(len(self.f.calls),before+2)  # Latest TP1 close plus its runner SL.
+        self.assertEqual(len(self.f.f.f.positions),3)
+        self.assertEqual({p.identifier for p in self.f.f.f.positions if p.identifier in older},older)
+        self.assertTrue(all(p.sl==2990 for p in self.f.f.f.positions if p.identifier in older))
 
     def test_explicit_buy_basket_closes_both_buy_groups(self):
         self.enter()

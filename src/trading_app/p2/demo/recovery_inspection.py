@@ -31,7 +31,7 @@ def inventory(directory):
     return result
 
 
-def inspect_recovery(source, settings, root, scratch, clock=utcnow):
+def inspect_recovery(source, settings, root, scratch, clock=utcnow, *, allow_owned_open=False):
     from trading_app.services.p2_demo_run import paths, pending_approved
     p = paths(root)
     report = dict(status='P2_RECOVERY_INSPECTION_BLOCKED', checked_at=clock().isoformat(),
@@ -67,11 +67,37 @@ def inspect_recovery(source, settings, root, scratch, clock=utcnow):
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
         report.update(open_position_count=len(positions), pending_order_count=len(orders),
                       positions_without_sl=sum(float(position.sl)==0 for position in positions))
-        checked = recover_halt(broker, settings, copied['approval'], secret,
-                               scratch/'inspection_result.json', clock)
+        if allow_owned_open and (positions or orders):
+            # Policy migration only: keep every existing request and server stop.
+            # This must not clear a halt or retire/resubmit any live allocation.
+            from trading_app.p2.demo.controller import bind_consent
+            from trading_app.p2.demo.engine import Engine
+            from trading_app.p2.demo.native_groups import NativeGroups
+            bind_consent(copied['approval'], settings, secret, broker)
+            native=broker.reconcile()
+            facts=broker.snapshot(require_fresh_quote=False)
+            engine=Engine(copied['engine'],settings,clock).reconcile(broker,monitoring=True)
+            if (any(r['state'] not in ('OPEN_PAIR','OPEN_PARTIAL','PENDING_PAIR','SETTLED')
+                    for r in engine['signals'].values())
+                    or any(a['status'] not in ('FILLED','PENDING','CLOSED','CANCELED','EXPIRED','REJECTED')
+                           for a in native['attempts'].values())):
+                raise ValueError('P2_SETTINGS_OPEN_EXPOSURE_UNRESOLVED')
+            adapter=NativeGroups(broker)
+            if adapter.sync()['status']!='RECONCILED':
+                raise ValueError('P2_SETTINGS_OPEN_EXPOSURE_UNRESOLVED')
+            if any(l['state'] not in ('OPEN','PENDING','CLOSED','CANCELLED','REJECTED')
+                   for g in adapter.store().read()['groups'].values() for l in g['legs'].values()):
+                raise ValueError('P2_SETTINGS_OPEN_EXPOSURE_UNRESOLVED')
+            checked=dict(facts,tracked_attempts=len(native['attempts']),recovered_partial_pairs=0)
+            report.update(open_positions_preserved=True,
+                          interpretation='OWNED_EXPOSURE_VERIFIED_POLICY_MIGRATION_ONLY')
+        else:
+            checked = recover_halt(broker, settings, copied['approval'], secret,
+                                   scratch/'inspection_result.json', clock)
         report.update({k:checked[k] for k in ('balance_usd','equity_usd','realized_net_usd',
                                              'tracked_attempts','recovered_partial_pairs')})
-        report.update(status='P2_RECOVERY_INSPECTION_PASSED', restart_check_would_pass=True)
+        report.update(status='P2_RECOVERY_INSPECTION_PASSED',
+                      restart_check_would_pass=not report.get('open_positions_preserved',False))
     except Exception as error:
         report['error'] = safe_code(error)
     finally:

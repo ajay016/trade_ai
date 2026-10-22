@@ -42,14 +42,17 @@ def rollback(root, secret):
     atomic_json(p, seal(dict(value, state='ROLLED_BACK'), secret))
 
 
-def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
+def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow, *, stop_policy=None):
     from trading_app.services.p2_demo_run import paths, pending_approved, management_approved, stop_cap_approved, replacement_mode
     from trading_app.p2.demo.concurrency import POLICY
     from trading_app.p2.demo.group_reservations import TERMINAL
     from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, DISTANCE_RISK, risk_limit
+    from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP
     p = paths(root); secret = p['key'].read_bytes()
     # This release implements the owner's exact request, not a risk-setting editor.
     if lots not in ('0.02',EQUITY_POLICY) or max_groups != 2:
+        raise ValueError('P2_SETTINGS_MIGRATION_UNSUPPORTED_REQUEST')
+    if stop_policy is not None and (stop_policy!=EQUITY_STOP or lots!=EQUITY_POLICY):
         raise ValueError('P2_SETTINGS_MIGRATION_UNSUPPORTED_REQUEST')
     proposal_path = root/'data/p2/demo/settings.proposed.json'
     proposal_bytes = proposal_path.read_bytes()
@@ -61,7 +64,7 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
         raise ValueError('P2_DEMO_APPROVAL_INVALID')
     policy = p['ledger'].with_name('concurrency_approval.json')
     revised = replace(old, lots_per_allocation=lots,
-                      max_combined_risk_usd=DISTANCE_RISK if lots==EQUITY_POLICY else old.max_combined_risk_usd)
+                      max_combined_risk_usd=(stop_policy or DISTANCE_RISK) if lots==EQUITY_POLICY else old.max_combined_risk_usd)
     if old == revised and policy.exists():
         value = unseal(policy, secret)
         if (value.get('settings_digest') == old.digest and value.get('max_groups') == max_groups
@@ -80,7 +83,8 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
                 or previous_policy.get('group_ledger') not in (None,p['ledger'].stem+'.groups.concurrent.json')):
             raise ValueError('P2_SETTINGS_EXISTING_POLICY_DIFFERS')
     before = inventory(p['ledger'].parent)
-    checked = inspect_recovery(source, old, root, scratch, clock)
+    allow_owned_open = stop_policy==EQUITY_STOP and lots==old.lots_per_allocation==EQUITY_POLICY
+    checked = inspect_recovery(source, old, root, scratch, clock, allow_owned_open=allow_owned_open)
     if checked['status'] != 'P2_RECOVERY_INSPECTION_PASSED':
         return dict(status='P2_SETTINGS_MIGRATION_BLOCKED', inspection=checked, orders_sent=0)
     if inventory(p['ledger'].parent) != before or proposal_path.read_bytes() != proposal_bytes:
@@ -128,7 +132,8 @@ def migrate(source, old, root, scratch, lots, max_groups, clock=utcnow):
         change(p[key], seal(value, secret))
     old_group_name = (previous_policy or {}).get('group_ledger') or p['ledger'].stem+'.groups.json'
     groups = json.loads((scratch/old_group_name).read_text())
-    if any(l['state'] not in TERMINAL for g in groups['groups'].values() for l in g['legs'].values()):
+    allowed_states = TERMINAL | {'OPEN','PENDING'} if checked.get('open_positions_preserved') else TERMINAL
+    if any(l['state'] not in allowed_states for g in groups['groups'].values() for l in g['legs'].values()):
         raise ValueError('P2_SETTINGS_GROUPS_NOT_SETTLED')
     groups['binding'].update(settings_digest=revised.digest,max_groups=max_groups,independent_groups=True,
                              risk_limit=risk_limit(revised))

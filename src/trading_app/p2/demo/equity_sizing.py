@@ -6,7 +6,8 @@ from trading_app.p2.shadow.inputs import number
 POLICY = 'EQUITY_TIERS_V1'
 PROVIDER_RISK = 'PROVIDER_SL_V1'
 from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK
-PRICE_POLICIES = (PROVIDER_RISK, DISTANCE_RISK)
+from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP
+PRICE_POLICIES = (PROVIDER_RISK, DISTANCE_RISK, EQUITY_STOP)
 TIERS = (
     ('0', '0.01'), ('100', '0.02'), ('600', '0.03'), ('800', '0.04'),
     ('1000', '0.05'), ('1500', '0.06'), ('2000', '0.08'),

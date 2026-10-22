@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-10'
+VERSION='workflow-acceptance-11'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -10,6 +10,15 @@ def case(module, cls, method, label, kind='WORKFLOW'):
 
 
 CASES = [
+    case('test_p2_equity_stop','SelectionTests','both_sides_threshold_inclusive_and_no_skip30','Equity90/cap32 BUY/SELL boundary selection'),
+    case('test_p2_equity_stop','SelectionTests','market_and_pending_pair_risk_uses_two_lots','Market and pending combined allocation risk'),
+    case('test_p2_equity_stop','LifecycleTests','open_extra_details_widen_noop_tp1_entry_tp2_then_next_signal','Equity-stop OPEN/EXTRA/details/SL/TP/closes/full next signal'),
+    case('test_p2_equity_stop','LifecycleTests','unfunded_details_and_numeric_update_cap32_without_skip','Details and amendment cap32 without skip30'),
+    case('test_p2_equity_stop','LifecycleTests','equity_change_during_preflight_does_not_send_wide_stop','Recheck equity after broker preflight'),
+    case('test_p2_equity_stop','LifecycleTests','management_unknown_profit_and_wrong_reply_send_nothing','Unknown valuation and wrong target cannot amend'),
+    case('test_p2_equity_stop','RetryTests','refresh_refuses_changed_target_or_volume_or_lineage_or_native_attempt','Cap32 reservation refresh preserves immutable ownership'),
+    case('test_p2_equity_stop','PendingTests','pending_fill_tp1_entry_stop_tp2_then_next_open','New-policy pending fill, TP1, entry-stop, TP2 and next signal'),
+    case('test_p2_settings_migration','MigrationTests','equity_stop_migration_preserves_open_requests_positions_and_halt','No-order policy migration preserves owned open positions'),
     case('test_p2_stop_distance','StopDistanceTests','buy_sell_boundaries_and_tick_rounding','SL20 cap / skip30 exact BUY and SELL boundaries'),
     case('test_p2_stop_distance','StopDistanceTests','market_and_limit_use_executable_entry_and_keep_targets','Market and pending entries apply owner stop-distance policy'),
     case('test_p2_stop_distance','StopLifecycleTests','short_call_capped_details_closes_and_restart','Short-call detail cap, TP closes, restart and break-even'),
@@ -41,7 +50,7 @@ for method, label in [
     ('first_call_details_and_close_using_details_reply','Short call, protected pair, details alias, TP1/TP2 closes'),
     ('late_details_no_entry_distance_check_and_restart_no_duplicates','Later details amend after restart without another entry'),
     ('extra_group_has_parent_and_third_call_hits_limit','EXTRA group preserves parent and aggregate limits'),
-    ('ambiguous_details_do_not_open_third_or_modify_wrong_group','Ambiguous details cannot redirect positions'),
+    ('latest_extra_details_do_not_open_third_or_modify_parent','Latest EXTRA details bind the child, never the parent'),
     ('risk_increasing_details_keep_original_protection','Over-cap details retain existing protection under the legacy signed cap'),
     ('wider_provider_stop_allowed_within_aggregate_cap','Wider provider SL accepted under account-wide risk check'),
     ('wider_stop_counts_other_open_group','Other open groups count before widening SL'),
@@ -86,8 +95,8 @@ for method,label,kind in [
 # This inventory is intentionally separate from passing checks. Unsupported
 # functionality must not disappear behind a green rejection-test result.
 LIMITS=[
-    ('AROUND_ENTRY','Around-entry adverse tolerance is undefined; no close is guessed.'),
-    ('EXTENDED_WAIT','No wait beyond the original message/receipt deadline; restart cancels unsent triggers.'),
+    ('AROUND_ENTRY','Owner-approved actual fill or better; no adverse tolerance is invented.'),
+    ('EXTENDED_WAIT','Accepted conditional closes wait at most five minutes after publication; initial processing remains10seconds and restart cancels unsent triggers.'),
     ('LINKED_ENTRY_LIMITS','Signed concurrency policy required; one linked child per original. Explicit directional EXTRA can use provisional protection; ambiguous/recursive entries remain blocked.'),
     ('PROVISIONAL_DETAILS','Equity policy uses owner-selected temporary SL20/TP1 5/TP2 10 price units; legacy policy retains 1R/2R. Later details may widen under account funding/risk checks; missing details retain protection. Neither policy proves an optimal exit.'),
     ('INCOMPLETE_REFERENCE','Ambiguous trade/allocation references and conditional continuations can remain blocked.'),
@@ -147,7 +156,7 @@ CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','reply_to_older_
 CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','sl_and_tp_amendments_do_not_leak_between_groups','Sl and tp amendments do not leak between groups'))
 CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','third_group_rejection_does_not_halt_or_cancel_existing_groups','Third group rejection does not halt or cancel existing groups'))
 CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','gross_risk_not_per_group_budget_blocks_without_halt','Gross risk not per group budget blocks without halt'))
-CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','ambiguous_unscoped_close_does_not_guess_a_group','Ambiguous unscoped close does not guess a group'))
+CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','unscoped_close_uses_latest_entry_and_preserves_older_group','Latest causal entry resolves unscoped close; older group untouched'))
 CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','explicit_buy_basket_closes_both_buy_groups','Explicit buy basket closes both buy groups'))
 CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','restart_retains_targeting_and_duplicates_do_not_reopen','Restart retains targeting and duplicates do not reopen'))
 CASES.append(case('test_p2_concurrent_groups','ConcurrentTests','revoked_policy_prevents_next_entry','Revoked policy prevents next entry'))

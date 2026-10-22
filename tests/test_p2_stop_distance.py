@@ -116,7 +116,7 @@ class StopLifecycleTests(TestCase):
         f=self.f;f.emit('OPEN GOLD BUY',1)
         f.emit('Move SL to 2976',2,reply_to_message_id=1)
         self.assertEqual([p.sl for p in f.n.positions],[2981,2981])
-        self.assertEqual(len(f.calls),2,f.decision(2))
+        self.assertEqual(len(f.calls),0,f.decision(2))  # Capped SL is already set; no native no-op.
         f.m.raw.bid=3005;f.m.raw.ask=3005.2
         f.emit('Move SL to entry',3,reply_to_message_id=1)
         self.assertEqual([p.sl for p in f.n.positions],[3001,3001],f.decision(3))

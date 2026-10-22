@@ -14,6 +14,7 @@ from trading_app.p2.signals.workflow import understand
 from trading_app.p2.storage.journal import atomic_json
 from trading_app.p2.demo.equity_sizing import PRICE_POLICIES, freeze
 from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
+from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, management_stop
 
 VERSION = 'PROVISIONAL_ENTRY_1'
 
@@ -301,7 +302,9 @@ def amend_details(controller, row, parsed, target):
     snapshot = controller.broker.snapshot()
     for a in owned:
         sl, audit = parsed['stop_loss'], None
-        if controller.settings.max_combined_risk_usd == DISTANCE_RISK:
+        if controller.settings.max_combined_risk_usd == EQUITY_STOP:
+            sl, audit = management_stop(controller.broker, requests[a['client_key']], sl, snapshot)
+        elif controller.settings.max_combined_risk_usd == DISTANCE_RISK:
             sl, audit = select_stop(sl, a['entry'], parsed['side'], snapshot['tick_size'],
                                     management=True)
         op = dict(action='AMEND_PROTECTION', allocation=a['allocation'], sl=str(sl),
