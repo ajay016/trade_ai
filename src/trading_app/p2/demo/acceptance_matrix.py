@@ -230,6 +230,21 @@ CASES.append(case('test_p2_first_signal','FirstSignalTests','lost_ack_on_first_s
 CASES.append(case('test_p2_first_signal','FirstSignalTests','backfill_and_conflicting_batch_cannot_certify_startup','Backfill and conflicting batch cannot certify startup'))
 CASES.append(case('test_p2_first_signal','FirstSignalTests','crash_after_proof_does_not_replay_saved_signal_on_restart','Crash after proof does not replay saved signal on restart'))
 
+for method in (
+    'tp1_claim_and_explicit_stop_protect_both_open_allocations',
+    'claim_alone_does_not_close_or_move_any_stop',
+    'reply_to_older_details_amends_only_older_group',
+    'unscoped_instruction_only_latest_open_group',
+    'missing_reply_does_not_guess_surviving_group',
+    'rejected_new_entry_does_not_redirect_stop',
+    'duplicate_and_restart_never_resend_old_instruction',
+    'changed_reply_source_never_falls_back',
+    'rejected_compound_close_cannot_unlock_runner_stop',
+):
+    CASES.append(case('test_p2_explicit_entry_stop', 'ExplicitEntryStopTests', method,
+                      method.replace('_', ' ').capitalize()))
+
+
 def summarize(rows):
     expected={c['test'] for c in CASES}
     contracts={c['test']:(c['label'],c['kind']) for c in CASES}

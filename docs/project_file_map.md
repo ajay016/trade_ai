@@ -1,5 +1,29 @@
 # Project file map
 
+## October 22: explicit entry-stop repair (Phase 2.3b/c/f)
+
+An explicit move-SL-to-entry command following a TP1 claim now protects the linked
+still-open allocations without inventing a TP1-closed prerequisite. An actual
+close-TP1-then-protect command still requires confirmed closure first. Missing
+reply references and rejected newer entries cannot retarget an older open trade;
+frozen operations now retain the precise source_reason diagnostic.
+
+See [p2_explicit_entry_stop.md](p2_explicit_entry_stop.md) for behavior, source/test
+files, verification results, private replay command and owner-controlled reload
+instructions. Risk policy, sizing, approvals and broker presets are unchanged.
+No trading stop/start/restart or real orders were performed. The existing running
+process is not claimed to have loaded this repair; a deliberate owner reload is
+needed. No old instruction is replayed on open positions.
+
+Phase 2.1-2.2 ten-day operational acceptance remains; next research is Phase 3.2's
+frozen ML protocol, then bounded Phase 4 fits. MetaApi stays after the ten-day run
+with separate migration validation. This repair is not an ML implementation.
+
+Verification:225 distinct selected tests passed across the main run and focused
+rerun. The 165-message saved-day fake replay had zero halts and five repaired
+explicit entry-stop messages with confirmed amendments. Two source-reference
+blocks were retained deliberately; see the focused document for their causes.
+
 ## October 22: approved equity90 / cap32 stop policy (Phase 2.3c/f)
 
 The owner approved `EQUITY90_SL32_V1`: keep provider SL when projected loss

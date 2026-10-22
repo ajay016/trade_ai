@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-8'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-9'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -139,7 +139,9 @@ def understand(event, provider):
                 if c['kind']=='TP_CLAIM':add('CLAIM',allocation=str(c['allocation']),condition='TP_HIT')
             continue
         return Intent('UNSUPPORTED',reason='UNRECOGNISED_CLAUSE',evidence=evidence)
-    first=any(o.allocation=='1' and o.action in ('CLOSE','CLAIM') for o in ops)
+    # A claim is not a command or a broker fill. Only an explicit TP1 close
+    # requires closing that allocation before protecting the runner.
+    first=any(o.allocation=='1' and o.action=='CLOSE' for o in ops)
     if first:
         ops=[replace(o,allocation='2',condition='CONFIRMED_TP1_CLOSE') if o.action=='MOVE_SL_TO_ENTRY' and o.scope=='CONTEXT' else o for o in ops]
     # An unspecified TP boast supplies no allocation or fill evidence. Preserve

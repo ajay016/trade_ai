@@ -171,9 +171,12 @@ class ManagementExecutionTests(TestCase):
         self.c.reconcile();protect_runner(self.c)
         self.assertEqual(self.calls,[])
 
-    def test_claim_without_actual_tp1_close_does_not_modify(self):
+    def test_claim_does_not_block_explicit_stop_before_actual_tp1_close(self):
+        self.m.raw.bid=3005;self.m.raw.ask=3005.2
         self.update('TP1 hit\nMove SL to entry')
-        self.assertEqual(self.calls,[])
+        self.assertEqual(len(self.f.f.positions),2)
+        self.assertEqual(len(self.calls),2)
+        self.assertTrue(all(p.sl==p.price_open for p in self.f.f.positions))
 
     def test_backfill_and_wrong_reply_never_send(self):
         self.update('Close TP1',capture_mode=CaptureMode.BACKFILL)

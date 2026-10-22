@@ -85,12 +85,12 @@ def interpret(event, provider):
             if clause in ('HOLD', 'KEEP HOLDING', 'KEEP HOLDING IT'):
                 ops.append(dict(action='HOLD', allocation='OPEN')); continue
             return reject('UNSUPPORTED_WORDING_OR_SCOPE')
-    # A compound TP1 close or TP1 claim scopes the following stop instruction to
-    # the runner. The claim does not establish that our first allocation closed.
+    # An actual close command creates a sequencing dependency. A provider's TP1
+    # claim does not: a separate explicit stop command protects our still-open
+    # allocations even when our fill/TP differs from the provider's.
     first = any(o == dict(action='CLOSE', allocation='1') for o in ops)
-    first_claim = any(c.get('allocation') == 1 for c in claims)
     for op in ops:
-        if op['action']=='MOVE_SL_TO_ENTRY' and (first or first_claim):
+        if op['action']=='MOVE_SL_TO_ENTRY' and first:
             op['allocation']='2';op['requires_confirmed_tp1_close']=True
     if any(o['action']=='HOLD' for o in ops) and len(ops)>1:
         return reject('CONFLICTING_INSTRUCTIONS')

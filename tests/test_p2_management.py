@@ -26,7 +26,7 @@ def resolve(e,contexts):
 class InterpretationTests(TestCase):
     def test_reviewed_forms_and_allocations(self):
         cases=[('Close here','CLOSE','OPEN'),('Close + 10 pips profit','CLOSE','OPEN'),
-               ('TP 1 hit\n+ 40 pips profit\nMove sl to entry','MOVE_SL_TO_ENTRY','2'),
+               ('TP 1 hit\n+ 40 pips profit\nMove sl to entry','MOVE_SL_TO_ENTRY','OPEN'),
                ('Move tp 2 to 4130','AMEND_TP','2'),('Close tp 2 here\n+ 150 pips profit','CLOSE','2'),
                ('Close tp 1 here\n+ 30 pips profit\nMove sl to entry','CLOSE','1')]
         for text,action,allocation in cases:
