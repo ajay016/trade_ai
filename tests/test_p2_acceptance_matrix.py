@@ -40,7 +40,7 @@ class MatrixTests(TestCase):
         r=summarize(rows)|dict(cases=rows)
         self.assertIn('AROUND_ENTRY',{x['code'] for x in r['limitations']})
         self.assertIn('Sequence steps',render(r));self.assertNotIn('<script>',render(r))
-        self.assertEqual(r['version'],'workflow-acceptance-10')
+        self.assertEqual(r['version'],'workflow-acceptance-12')
 
     def test_report_escapes_text(self):
         r=summarize(self.rows())|dict(cases=self.rows(),failure_code='<script>bad</script>')
@@ -78,3 +78,15 @@ class MatrixTests(TestCase):
                     r=run(root)
                 self.assertEqual(r['status'],'OFFLINE_ACCEPTANCE_FAILED')
                 self.assertFalse(r['execution_eligible'])
+
+
+class NetworkGuardTests(TestCase):
+    def test_arbitrary_network_and_loopback_remain_blocked(self):
+        from trading_app.services.p2_workflow_acceptance import deny_network
+        for event,args in [('socket.connect',(None,('127.0.0.1',443))),
+                           ('socket.connect',(None,('203.0.113.1',443))),
+                           ('socket.getaddrinfo',('example.test',443)),
+                           ('socket.sendto',(None,b'x',('127.0.0.1',443)))]:
+            with self.subTest(event=event,args=args):
+                with self.assertRaisesRegex(RuntimeError,'NETWORK_BLOCKED'):
+                    deny_network(event,args)

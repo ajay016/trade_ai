@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import json
+from time import sleep
 
 from trading_app.p2.demo.quote_guard import DecisionRejected, NoSendQuoteMove
 from trading_app.p2.demo.delivery import live_snapshot
@@ -143,6 +144,7 @@ def plans(signal, snapshot, settings, now):
     return [{'client_key':fingerprint([signal['key'],i]),'signal_key':signal['key'],
              'allocation':i,'side':signal['side'],'symbol':settings.broker_symbol,
              'volume':str(lot),'price':str(entry),'sl':str(sl),'tp':str(targets[i-1]),
+             'entry_context':{k:signal[k] for k in ('entry_low','entry_high','sl')},
              **({'equity_sizing':sizing} if sizing else {}),
              **({'stop_audit':stop_audit} if stop_audit else {}),
              'combined_risk_usd':str(risk),'slippage_buffer':settings.slippage_buffer,
@@ -165,7 +167,7 @@ def confirmed(request, evidence):
 
 def adverse_slippage(request, evidence):
     direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)
-    return max(Decimal(0),direction*(number(evidence['price'])-number(request['price'])))
+    return max(Decimal(0),direction*(number(evidence['price'])-number(evidence.get('submitted_price',request['price']))))
 
 
 def confirmation_problem(request, evidence):
@@ -186,6 +188,7 @@ def accepted(request,evidence):
 
 class Engine:
     def __init__(self,path,settings,clock, *, pending_enabled=False, stop_cap_enabled=False, replacement_enabled=False, replacement_shadow=False):
+        self.retry_sleep = sleep
         self.replacement_enabled=replacement_enabled
         self.replacement_shadow=replacement_shadow
         self.stop_cap_enabled=stop_cap_enabled
@@ -278,6 +281,8 @@ class Engine:
             if entry_lineage:record['entry_lineage']=dict(entry_lineage)
             if row.get('provisional_entry'):
                 record['provisional_entry'] = row['provisional_entry']
+            if row.get('context_entry'):
+                record['context_entry'] = row['context_entry']
             if row.get('entry_correction'):
                 # Persist the exact two-source lineage before any external send.
                 record['entry_correction']=row['entry_correction']
@@ -289,7 +294,7 @@ class Engine:
                 for index in range(2):
                     if self.path.with_suffix('.stop').exists():
                         raise ValueError('P2_DEMO_HALTED')
-                    for quote_attempt in range(3):
+                    for quote_attempt in range(100):
                         leg = None
                         try:
                             fresh=broker.snapshot()
@@ -328,7 +333,7 @@ class Engine:
                                 'P2_DEMO_ENTRY_DISTANCE', 'P2_DEMO_STALE_SIGNAL',
                                 'P2_DEMO_STALE_QUOTE', 'P2_DEMO_SPREAD_LIMIT',
                                 'P2_DEMO_PROTECTION_INVALID', 'P2_STOP_DISTANCE_30_OR_MORE',
-                                'P2_DEMO_COMBINED_RISK_LIMIT', 'P2_GROUP_MARGIN_LIMIT',
+                                'P2_DEMO_COMBINED_RISK_LIMIT', 'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_GROUP_MARGIN_LIMIT',
                                 'P2_GROUP_GROSS_RISK_LIMIT'}
                             # A limit can cease resting between initial planning
                             # and this pre-submit recheck, even on attempt zero.
@@ -336,7 +341,7 @@ class Engine:
                             # preserve any accepted first leg, never chase the price.
                             invalid_unsent_limit = (signal.get('entry_kind')=='LIMIT'
                                 and str(error)=='P2_DEMO_LIMIT_NOT_RESTING')
-                            if leg is None and (invalid_unsent_limit or quote_attempt and str(error) in retry_rejections):
+                            if leg is None and (invalid_unsent_limit or str(error) in retry_rejections):
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2],
@@ -353,17 +358,21 @@ class Engine:
                                 record['legs'].pop()
                             record['state'] = 'SUBMITTING' if record['legs'] else 'PREPARED'
                             record.setdefault('quote_rejections', []).append(dict(
-                                allocation=index+1, at=self.clock().isoformat(), native_send_attempted=False))
+                                allocation=index+1, at=self.clock().isoformat(), native_send_attempted=False,
+                                diagnostics=getattr(error,'diagnostics',{})))
                             atomic_json(self.path,state)
                             # Proven pre-send failures may refresh either allocation;
                             # ambiguous submits never enter this handler.
-                            if quote_attempt == 2:
+                            if quote_attempt == 99:
                                 record['retry_rejection']='P2_DEMO_QUOTE_RETRY_EXHAUSTED'
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2])
                                 atomic_json(self.path,state)
                                 return record
+                            # Bounded by the original receipt/publication deadline on
+                            # every replan, plus a hard cap for a stalled test/system clock.
+                            self.retry_sleep(0.1)
                             continue
                         break
                     if not accepted(request,evidence):

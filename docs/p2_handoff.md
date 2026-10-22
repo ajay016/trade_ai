@@ -1,5 +1,37 @@
 # P2 continuation handoff
 
+## October 22: executable-quote refresh and contextual re-entry repair (Phase 2.3b/c/f)
+
+New market entries validate the refreshed executable quote against the original
+channel entry bounds (existing 2-unit limit), protection, sizing and funding.
+The 0.10 intermediate-quote movement rejection no longer blocks these requests;
+the signed broker execution/slippage tolerance remains unchanged. Persisted
+submitted prices distinguish pre-send movement from actual fill slippage.
+Proven-unsent quote refreshes use the existing receipt/publication deadline,
+not a three-attempt cutoff; uncertain sends are never repeated. Exact ENTER AGAIN
+uses a unique recent complete source and its own trade identity, with reply-bound
+management and duplicate protection. Missing, changed, old or wrong-channel
+context is blocked explicitly. No risk setting, approval, ledger migration or
+.env broker preset change is needed. No trading was stopped, started or restarted.
+
+See [p2_entry_refresh.md](p2_entry_refresh.md) for implementation, tests, limitations
+and exact owner-controlled reload/status/recovery commands. The running process
+must be deliberately reloaded by its owner to use this code; old skipped messages
+are not replayed. Private incident wording and reports remain under ignored data/p2.
+
+This is Phase 2.3b/c/f maintenance. Phase 2.1-2.2 ten-trading-day acceptance remains.
+Phase 3.2 ML experiment protocol and later bounded Phase 4 fitting remain next;
+no predictive model is enabled. MetaApi follows the ten-day run with separate
+migration validation. Do not label the complete product or all possible failures
+as verified by these regression tests.
+
+
+Final-source acceptance: 187/187 matrix cases passed (workflow-acceptance-12),
+780-message week replay passed all 160 reviewed expectations with zero halts.
+The startup acceptance/source-digest check passed. Operational acceptance remains
+pending; this is not an assertion that the owner-run process has loaded the fix.
+
+
 ## October 22: explicit entry-stop repair (Phase 2.3b/c/f)
 
 An explicit move-SL-to-entry command following a TP1 claim now protects the linked

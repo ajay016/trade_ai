@@ -133,8 +133,12 @@ def restore_context(controller, workflow, event_record, *, records=None, details
     if details is None:
         details = read(controller)['details']
     record = records.get(fingerprint(source_key), {})
-    if record.get('provisional_entry'):
-        derived = verify(controller, record)
+    if record.get('provisional_entry') or record.get('context_entry'):
+        if record.get('context_entry'):
+            from trading_app.p2.demo.context_entry import verify as verify_reentry
+            derived = verify_reentry(controller,record)
+        else:
+            derived = verify(controller, record)
         parsed = derived['signal_parse']
         if workflow.state['nodes'].get(mid, {}).get('invalidated'):
             return

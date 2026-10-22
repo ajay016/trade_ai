@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-11'
+VERSION='workflow-acceptance-12'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -243,6 +243,22 @@ for method in (
 ):
     CASES.append(case('test_p2_explicit_entry_stop', 'ExplicitEntryStopTests', method,
                       method.replace('_', ' ').capitalize()))
+
+
+for module, cls, methods in (
+    ('test_p2_quote_retry','QuoteRetryTests',(
+        'fresh_eligible_quote_moving_over_point_one_sends_both_without_retry',
+        'four_proven_unsent_failures_recover_inside_original_deadline',
+        'final_check_distance_failure_does_not_crash_or_send',
+        'lost_ack_after_refresh_is_not_retried',
+        'second_allocation_exhaustion_keeps_first_and_can_close_then_continue')),
+    ('test_p2_context_entry','ContextEntryTests',(
+        'unsent_full_signal_then_enter_again_close_and_next_signal',
+        'reentry_while_original_open_targets_new_group_only',
+        'unknown_reply_does_not_fall_back_to_latest')),
+):
+    for method in methods:
+        CASES.append(case(module,cls,method,method.replace('_',' ').capitalize()))
 
 
 def summarize(rows):

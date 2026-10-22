@@ -219,7 +219,25 @@ class NativeBroker(NativeChecks):
         exit_price = bid if direction == 1 else ask
         if ask < bid or ask - bid > number(s.max_spread):
             raise ValueError('P2_DEMO_SPREAD_LIMIT')
-        if abs(price - number(request['price'])) > number(s.slippage_buffer):
+        if request.get('entry_context'):
+            # A fresh executable quote is judged against the provider's entry,
+            # not against a stale intermediate quote. Recompute protection/risk
+            # before admitting it; changed capped protection needs a new plan.
+            from trading_app.p2.demo.engine import plans
+            pair = self.pairs.get(request['signal_key'])
+            if not pair or request not in pair:
+                raise ValueError('P2_DEMO_PAIR_NOT_PREPARED')
+            signal = dict(request['entry_context'], key=request['signal_key'],
+                          side=request['side'], valid_until=request['valid_until'],
+                          targets={r['allocation']:r['tp'] for r in pair})
+            if request.get('equity_sizing'):
+                signal['equity_sizing'] = request['equity_sizing']
+            computed = plans(signal, snapshot, s, self.clock())
+            expected = computed[request['allocation']-1]
+            if any(request[k] != expected[k] for k in ('symbol','side','volume','sl','tp')):
+                raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
+        elif abs(price - number(request['price'])) > number(s.slippage_buffer):
+            # Legacy durable requests have no original entry bounds to validate.
             raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
         lot = number(request['volume'], positive=True)
         from trading_app.p2.demo.equity_sizing import request_lots, exceeds_cap
@@ -262,14 +280,19 @@ class NativeBroker(NativeChecks):
             raise ValueError('P2_DEMO_COMBINED_RISK_LIMIT')
         if margin + risk > number(snapshot['margin_free']):
             raise ValueError('P2_DEMO_COMBINED_MARGIN_LIMIT')
-        return getattr(m.order_check(self.native_request(request, snapshot)), 'retcode', None) == 0
+        checked = getattr(m.order_check(self.native_request(request, snapshot)), 'retcode', None) == 0
+        if checked:
+            self.checked_snapshot = (request, snapshot)
+        return checked
 
     def native_request(self, request, snapshot):
         m = self.source.module
         if request.get('entry_kind')=='LIMIT':
             return native_limit_request(m,request)
         return {'action': m.TRADE_ACTION_DEAL, 'symbol': self.settings.broker_symbol,
-                'volume': float(request['volume']), 'price': float(request['price']),
+                'volume': float(request['volume']),
+                'price': float(snapshot['ask' if request['side']=='BUY' else 'bid']
+                               if request.get('entry_context') else request['price']),
                 'type': m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL,
                 'sl': float(request['sl']), 'tp': float(request['tp']),
                 'deviation': int(number(self.settings.slippage_buffer) / number(snapshot['point'], positive=True)),
@@ -298,20 +321,49 @@ class NativeBroker(NativeChecks):
             except ValueError as error:
                 # The native send intent below has not been written. This typed
                 # proof must never wrap an error from order_send or confirmation.
-                if str(error) == 'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED':
+                if str(error) in {
+                        'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED', 'P2_DEMO_ENTRY_DISTANCE',
+                        'P2_DEMO_STALE_QUOTE', 'P2_DEMO_STALE_SIGNAL', 'P2_DEMO_SPREAD_LIMIT',
+                        'P2_DEMO_PROTECTION_INVALID', 'P2_DEMO_COMBINED_RISK_LIMIT',
+                        'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_STOP_DISTANCE_30_OR_MORE'}:
                     from trading_app.p2.demo.quote_guard import NoSendQuoteMove
-                    raise NoSendQuoteMove() from error
+                    raise NoSendQuoteMove(dict(reason=str(error), planned_price=request['price'],
+                        **getattr(error,'diagnostics',{}))) from error
                 raise
             if checked is not True:
                 raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
-            native = self.native_request(request, self.snapshot())
+            if request.get('entry_context') and request.get('entry_kind') != 'LIMIT':
+                checked_request, snapshot = self.checked_snapshot
+                if checked_request != request:
+                    raise ValueError('P2_DEMO_CHECK_REQUEST_MISMATCH')
+                # Reserve using the just-checked executable price too. Existing
+                # fills retain their immutable requests/evidence; only unsent
+                # quote estimates change, never source, volume or protection.
+                repriced = [dict(r,price=snapshot['ask' if r['side']=='BUY' else 'bid'])
+                            if r['client_key'] not in state['attempts'] else r
+                            for r in self.pairs[request['signal_key']]]
+                try:
+                    NativeGroups(self).admit(repriced,repriced[request['allocation']-1])
+                except ValueError as error:
+                    if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT'}:
+                        from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                        raise NoSendQuoteMove({'reason':str(error)}) from error
+                    raise
+                if not 0 <= (self.clock()-timestamp(snapshot['quote_at'])).total_seconds() <= float(self.settings.max_quote_age_seconds):
+                    from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                    raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_QUOTE'})
+            else:
+                snapshot = self.snapshot()
+            native = self.native_request(request, snapshot)
             # Evidence/calculations can take time: refresh authorization/deadline
             # after reservation, still before recording any native send intent.
             self.authorized()
             if self.clock() > timestamp(request['valid_until']):
-                raise ValueError('P2_DEMO_STALE_SIGNAL')
+                from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
             attempt = {'request': request, 'attempted_at': self.clock().isoformat(), 'status': 'UNCERTAIN',
-                       'order_ticket': None, 'position_id': None}
+                       'order_ticket': None, 'position_id': None,
+                       'submitted_price': str(native['price']), 'submitted_quote_at': snapshot['quote_at']}
             state['attempts'][request['client_key']] = attempt
             # The second journal protects even direct adapter calls and a crash
             # after the native side effect but before its response is persisted.
@@ -401,7 +453,8 @@ class NativeBroker(NativeChecks):
         net = str(sum(signed(value) for value in costs.values()))
         present = [p for p in positions if p.identifier == entry.position_id]
         self.source.check_identity()
-        base = {'client_key': request['client_key'], 'position_id': entry.position_id,
+        base = {'submitted_price': attempt.get('submitted_price', request['price']),
+                'client_key': request['client_key'], 'position_id': entry.position_id,
                 'net_realized_usd': net, 'broker_amounts_signed': costs,
                 'deal_tickets': sorted(d.ticket for d in deals),
                 'history_lookup': lookup, 'history_error_code': lookup_error}

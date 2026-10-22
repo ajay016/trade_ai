@@ -66,6 +66,9 @@ def capture(controller, workflow):
             if record.get('provisional_entry'):
                 from trading_app.p2.demo.provisional import verify
                 verify(controller, record)
+            elif record.get('context_entry'):
+                from trading_app.p2.demo.context_entry import verify as verify_reentry
+                verify_reentry(controller,record)
             elif record.get('entry_correction'):
                 from trading_app.p2.demo.corrected_entries import verify_saved
                 corrected=verify_saved(controller,record)

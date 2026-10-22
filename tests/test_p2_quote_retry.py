@@ -22,9 +22,10 @@ class QuoteRetryTests(TestCase):
         self.f.c.expires_at = None
         self.f.c.retention_days = 36500
         self.f.c.stop_path = self.f.n.root/'retry-stop.json'
+        self.f.c.engine.retry_sleep = lambda seconds: None
 
     @contextmanager
-    def race(self, *, failures=1, allocation=1, delta=-.3, after=None):
+    def race(self, *, failures=1, allocation=1, delta=-.3, after=None, force_recheck=True):
         """Move the real fake quote AFTER admission, inside native submit/check."""
         f = self.f
         submit, check = f.b.submit, f.b.check
@@ -46,6 +47,10 @@ class QuoteRetryTests(TestCase):
                 count[0] += 1
                 f.m.raw.bid = round(f.m.raw.bid + delta, 3)
                 f.m.raw.ask = round(f.m.raw.ask + delta, 3)
+                if force_recheck:
+                    # Inject a proven pre-send check failure, independently of
+                    # the removed intermediate-price movement gate.
+                    raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
             return check(request)
         with patch.object(f.b, 'submit', side_effect=guarded), patch.object(f.b, 'check', side_effect=moving):
             yield count
@@ -102,17 +107,18 @@ class QuoteRetryTests(TestCase):
         self.assertEqual(len(f.n.sends),2)
         self.assertNotEqual(f.n.sends[0]['price'],f.n.sends[1]['price'])
 
-    def test_three_failed_rechecks_settle_unsent_and_next_signal_still_works(self):
+    def test_expired_unsent_pair_settles_and_next_signal_still_works(self):
         s,f=self.stream,self.f
-        with self.race(failures=3) as count:
+        def expire(request):
+            f.n.clock.sleep(11)
+            f.m.raw.time_msc=int(f.n.clock.now().timestamp()*1000)
+        with self.race(failures=1,delta=0,after=expire):
             s.run_stream([s.message(1,'OPEN GOLD SELLS'),lambda:s.assert_state(0,0),
                           self.details(2,1),s.message(3,'OPEN GOLD SELLS'),
                           self.details(4,3),lambda:s.assert_state(2,2)])
-        self.assertEqual(count[0],3)
         record=next(iter(f.c.engine.read()['signals'].values()))
         self.assertEqual(record['completion'],'UNSENT_QUOTE_MOVED')
-        self.assertEqual(len(record['quote_rejections']),3)
-        self.assertEqual(record['retry_rejection'],'P2_DEMO_QUOTE_RETRY_EXHAUSTED')
+        self.assertEqual(record['retry_rejection'],'P2_DEMO_STALE_SIGNAL')
         self.assertEqual(f.decision(2)['outcome'],'PROVISIONAL_DETAILS_NO_OPEN_ALLOCATIONS')
 
     def test_lost_ack_after_refresh_is_not_retried(self):
@@ -233,8 +239,50 @@ class QuoteRetryTests(TestCase):
         self.assertFalse(f.n.sends)
     def test_second_allocation_exhaustion_keeps_first_and_can_close_then_continue(self):
         s,f=self.stream,self.f
-        with self.race(failures=3,allocation=2):
+        def expire(request):
+            f.n.clock.sleep(11)
+            f.m.raw.time_msc=int(f.n.clock.now().timestamp()*1000)
+        with self.race(failures=1,allocation=2,delta=0,after=expire):
             s.run_stream([s.message(1,'OPEN GOLD SELLS'),lambda:s.assert_state(1,1),
                           s.message(2,'Close this here',1),lambda:s.assert_state(1,0),
                           s.message(3,'OPEN GOLD SELLS'),lambda:s.assert_state(3,2)])
-        self.assertEqual(f.decision(1)['outcome'],'PROVISIONAL_P2_DEMO_QUOTE_RETRY_EXHAUSTED')
+        self.assertEqual(f.decision(1)['outcome'],'PROVISIONAL_P2_DEMO_STALE_SIGNAL')
+
+    def test_fresh_eligible_quote_moving_over_point_one_sends_both_without_retry(self):
+        s,f=self.stream,self.f
+        with self.race(failures=2,delta=.3,force_recheck=False):
+            s.run_stream([s.message(1,'OPEN GOLD SELLS'),self.details(2,1),
+                          lambda:s.assert_state(2,2),s.message(3,'Close this here',2),
+                          s.message(4,'OPEN GOLD BUYS'),lambda:s.assert_state(4,2)])
+        first=next(r for r in f.c.engine.read()['signals'].values() if r['legs'][0]['request']['side']=='SELL')
+        self.assertFalse(first.get('quote_rejections'))
+        for leg in first['legs']:
+            attempt=f.b.read()['attempts'][leg['request']['client_key']]
+            if leg['request']['allocation']==1:
+                self.assertNotEqual(attempt['request']['price'],attempt['submitted_price'])
+            self.assertEqual(attempt['submitted_price'],f.b.evidence(attempt['request'])['submitted_price'])
+        self.assertFalse(first.get('unsent_allocations'))
+
+    def test_four_proven_unsent_failures_recover_inside_original_deadline(self):
+        s,f=self.stream,self.f
+        with self.race(failures=4,delta=0):
+            s.run_stream([s.message(1,'OPEN GOLD SELLS'),lambda:s.assert_state(2,2)])
+        record=next(iter(f.c.engine.read()['signals'].values()))
+        self.assertEqual(len(record['quote_rejections']),4)
+
+    def test_final_check_distance_failure_does_not_crash_or_send(self):
+        s=self.stream
+        with self.race(delta=-3,force_recheck=False):
+            s.run_stream([s.message(1,'OPEN GOLD SELLS'),lambda:s.assert_state(0,0),
+                          s.message(2,'OPEN GOLD SELLS'),lambda:s.assert_state(2,2)])
+
+    def test_adverse_movement_before_send_is_not_mislabeled_fill_slippage(self):
+        s,f=self.stream,self.f
+        with self.race(failures=1,delta=-.3,force_recheck=False):
+            s.run_stream([self.details(1,None),lambda:s.assert_state(2,2)])
+        record=next(iter(f.c.engine.read()['signals'].values()))
+        self.assertFalse(record.get('quote_rejections'))
+        self.assertEqual(record['state'],'OPEN_PAIR')
+        first=record['legs'][0]
+        self.assertNotEqual(first['request']['price'],f.b.evidence(first['request'])['submitted_price'])
+        self.assertNotIn('fill_warning',first)

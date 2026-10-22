@@ -115,6 +115,13 @@ class DemoController(ShadowRecorder):
             except ValueError:
                 return False
             valid_source = True
+        elif check.get('context_entry'):
+            from trading_app.p2.demo.context_entry import verify
+            try:
+                verify(self,check)
+            except ValueError:
+                return False
+            valid_source=True
         else:
             valid_source = not conflicting_revision(self.journal, row)
         return (check.get('status') == 'PASSED_REQUEST_CHECKS' and
@@ -333,6 +340,9 @@ class DemoController(ShadowRecorder):
         self.seen.update(self.journal.rows)
         for row in fresh:
             self.broker.last_quote_diagnostics={}
+            from trading_app.p2.demo.context_entry import handle as handle_reentry
+            if handle_reentry(self,row):
+                continue
             from trading_app.p2.demo.provisional import handle
             if handle(self, row):
                 continue
@@ -454,6 +464,7 @@ class DemoController(ShadowRecorder):
                                          entry_lineage=lineage)
             self.execution_reasons[result['state']] += 1
             prefix = ('PROVISIONAL_' if corrected and corrected.get('provisional_entry')
+                      else 'CONTEXT_ENTRY_' if corrected and corrected.get('context_entry')
                       else 'CORRECTED_ENTRY_' if corrected else '')
             # Surface why an unsent entry ended instead of hiding it as SETTLED.
             outcome = result['state']

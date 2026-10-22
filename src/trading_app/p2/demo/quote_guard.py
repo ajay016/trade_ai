@@ -10,7 +10,8 @@ class DecisionRejected(ValueError):
 
 class NoSendQuoteMove(ValueError):
     """Native adapter proof: price check failed before its durable send intent."""
-    def __init__(self):
+    def __init__(self, diagnostics=None):
+        self.diagnostics = diagnostics or {}
         super().__init__('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
 
 

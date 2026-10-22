@@ -121,7 +121,10 @@ class EquityNativeTests(TestCase):
 
     def test_insufficient_margin_still_prevents_orders(self):
         self.f.m.account.margin_free=1
-        with self.assertRaisesRegex(ValueError,'MARGIN_LIMIT'):self.f.execute()
+        result=self.f.execute()
+        self.assertEqual(result['state'],'SETTLED')
+        self.assertIn('MARGIN_LIMIT',result['retry_rejection'])
+        self.assertFalse(self.f.engine.read()['halted'])
         self.assertEqual(self.f.sends,[])
 
 

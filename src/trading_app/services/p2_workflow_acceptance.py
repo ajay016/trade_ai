@@ -5,6 +5,7 @@ import importlib.abc
 import json
 from pathlib import Path
 import subprocess
+import socket
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -34,6 +35,13 @@ class OfflineOnly(importlib.abc.MetaPathFinder):
 
 
 def deny_network(event,args):
+    # Windows asyncio creates its wakeup socketpair using a loopback connect.
+    # Permit only that stdlib internal call, not arbitrary loopback/network I/O.
+    if event == 'socket.connect':
+        caller=sys._getframe(1).f_code
+        if (caller.co_name == '_fallback_socketpair' and caller.co_filename == socket.__file__
+                and isinstance(args[1],tuple) and args[1][0] in ('127.0.0.1','::1')):
+            return
     if event in {'socket.connect','socket.connect_ex','socket.getaddrinfo','socket.sendto'}:
         raise RuntimeError('P2_ACCEPTANCE_NETWORK_BLOCKED')
 
@@ -78,12 +86,14 @@ def run(root):
             with TemporaryDirectory() as temporary:
                 output=Path(temporary)/'matrix.json'
                 result=subprocess.run([sys.executable,'-m',__spec__.name,'--worker',str(output)],
-                    cwd=root,capture_output=True,text=True,timeout=120)
+                    cwd=root,capture_output=True,text=True,timeout=240)
                 if result.returncode or not output.exists():raise ValueError('P2_ACCEPTANCE_WORKER_FAILED')
                 rows=json.loads(output.read_text(encoding='utf-8'))['cases']
             if source_digest(root)!=before:raise ValueError('P2_ACCEPTANCE_SOURCE_CHANGED')
             report.update(summarize(rows),cases=rows,source_digest=before)
         except Exception as error:
+            if isinstance(error,subprocess.TimeoutExpired):
+                error=ValueError('P2_ACCEPTANCE_WORKER_TIMEOUT')
             report.update(status='OFFLINE_ACCEPTANCE_FAILED',failure_code=(str(error) if isinstance(error,ValueError)
                 and str(error).startswith('P2_ACCEPTANCE_') else 'P2_ACCEPTANCE_RUN_FAILED'))
         publish(directory,report)

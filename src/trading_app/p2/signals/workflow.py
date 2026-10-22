@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-9'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-10'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -74,6 +74,8 @@ def understand(event, provider):
     lines=[clause for line in lines for clause in re.split(
         r'\s+(?:AND THEN|THEN|AND)\s+(?=OPEN(?:ING)?(?: ONE)?(?: NEW)? GOLD (?:BUYS?|SELLS?)\b)',line)]
     joined='\n'.join(lines)
+    if joined == 'ENTER AGAIN':
+        return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',condition='REENTER_RECENT_CONTRACT'),),evidence=evidence)
     precursor=re.fullmatch(r'OPEN GOLD (BUYS|SELLS) DOUBLE LOTSIZE\n('+NUMBER+r')',joined)
     if precursor:
         return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',side='BUY' if precursor[1]=='BUYS' else 'SELL',

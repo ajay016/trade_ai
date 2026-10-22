@@ -1,5 +1,16 @@
 # P2 demo — start, status, stop and restart
 
+## October 22: loading the executable-price / ENTER AGAIN repair
+
+The latest repair is documented in [p2_entry_refresh.md](p2_entry_refresh.md).
+The 0.10 intermediate-price rejection is removed for new market requests;
+original entry bounds, signed risk settings and broker execution tolerance remain.
+A running Python controller does not reload this code automatically. Its owner
+must stop it, wait for the prompt, inspect status, reconcile only if halted, and
+start one controller. Exact commands and test results are in that document.
+This implementation did not stop/restart trading or replay historical messages.
+
+
 ## October 22: explicit entry-stop repair (Phase 2.3b/c/f)
 
 An explicit move-SL-to-entry command following a TP1 claim now protects the linked
