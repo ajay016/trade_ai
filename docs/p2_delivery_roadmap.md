@@ -1,5 +1,39 @@
 # P2 delivery roadmap: finite phases and completion criteria
 
+## October 23: Phase 4.1 bounded training completed
+
+Actual new experiment run completed12/12 fixed fits and saved sealed validation
+choices before development scoring: PRE_TP1 tree depth4/minleaf8; POST_TP1 Ridge
+alpha10. Repeating run/status verifies cached artifacts; no extra fits. Earlier
+four-fit exploratory run remains separate. Frozen Phase3.2 protocol unchanged.
+
+Development combined mean gross ATR advantage: selected ML -0.161072, reference
+HOLD0, first-close -0.028113, first-post-TP1 close +0.060880 on48shared resolved
+setups. Post-TP1 alone: ML +0.067397 versus simple close +0.097408 on30setups.
+These broker-only reconstructed setups are not VIP trades or dollar account P&L.
+Conclusion DEVELOPMENT_ONLY_NO_PROMOTION; no evidence to enable these models.
+No outcome-based retuning or new search. Future evaluation remains reserved,
+not collected, October24 00:00 UTC through November7 00:00 UTC exclusive.
+
+Implemented durable STARTED-before-fit accounting, consumed failed/interrupted
+slots, cached JSON model state, train-only scaling, validation selection, sealed
+choices, first-close replay, shared-cohort censor handling, cost stress and paired
+date-cluster intervals.99research tests passed (18new); saved-week fake replay
+160/160reviewed expectations passed over780messages,0halts,620unlabelled.
+Controller acceptance202/202 and source-matched verification also passed.
+No actual orders, risk/settings change or controller stop/start/restart. Read-only
+status showed continued execution readiness; this is a snapshot, not a guarantee.
+
+Phase4.1 complete; next4.2 bounded acquisition/evaluator for the reserved future
+window, then one evaluation of sealed models with no refits. Missing net costs,
+broker acceptance/capital and live receipt parity remain deployment blockers.
+Phase2.1/2.2 operational ten-day evidence continues separately; supported2.3a-f
+implementation stays unchanged.3.1/3.2 complete for this experiment;5/6conditional,
+7MetaApi/Linux after ten-day trial with separate migration tests,8/9pending.
+See [p2_exit_training.md](p2_exit_training.md) for results, commands and phase map.
+Use exit_training status for current fits; exit_experiment remains the historical
+zero-fit registration receipt. No .env changes; both broker presets preserved.
+
 ## October 23: Phase 3.2 exit experiment frozen; Phase 4.1 next
 
 Implemented and actually ran the new offline exit-experiment registration and

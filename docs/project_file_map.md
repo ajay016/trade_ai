@@ -1,5 +1,22 @@
 # Project file map
 
+## October 23: bounded offline model fitting (Phase4.1)
+
+- `src/trading_app/p2/exit_training.py`: durable fixed-slot `build`, `fit_one`,
+  JSON-state `predict`, validation `choose`, first-close `compare`, paired
+  date-cluster summaries and `publish`. No trading adapter imported.
+- `src/trading_app/services/p2_exit_training.py`: offline run/status and diagnostics.
+- `tests/test_p2_exit_training.py`:18synthetic budget, interrupt, cache, leakage,
+  shared-cohort, cost/runner arithmetic and artifact-integrity tests.
+- `docs/p2_exit_training.md`: actual fit results, limitations, commands/phase map.
+- Ignored `data/p2/research/exit_training_v2/`: fit ledger, JSON model states,
+  selection seal, predictions, policy decisions and final report.
+- Ignored `data/p2/reports/exit_training/`: HTML/JSON owner report.
+
+Twelve fits completed; no model promoted. Phase4.2 future acquisition/evaluation
+is next. Runtime/risk/broker presets unchanged; original frozen registration
+files are preserved. No additional dependencies or environment variables.
+
 ## October 23: frozen exit experiment (Phase 3.2)
 
 - `docs/p2_exit_experiment_protocol.json`: fixed features, two families/twelve fit

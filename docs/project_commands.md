@@ -1,5 +1,23 @@
 # Project command reference
 
+## October 23: Phase4.1 offline bounded training
+
+Use a second VS Code terminal with the venv active; no demo restart is needed.
+
+```powershell
+python -m trading_app.services.p2_exit_training run
+python -m trading_app.services.p2_exit_training status
+Start-Process ".\data\p2\reports\exit_training\index.html"
+python -m unittest discover -s tests -p "test_p2_exit_training.py"
+```
+
+Run consumes each fixed slot at most once; repeat uses cache. Status never fits.
+Success: BOUNDED_TRAINING_COMPLETE,12attempts/12completed,orders_sent0,execution
+ineligible. This is training completion, not a profitable-model verdict.
+18newtests/99research tests passed; full regression command and failure handling:
+[p2_exit_training.md](p2_exit_training.md). Daily start/status/stop/recovery remains
+in [p2_project_start_commands.md](p2_project_start_commands.md). No new env values.
+
 ## October 23: offline exit experiment v2 (Phase 3.2)
 
 In a second VS Code PowerShell terminal, activate the existing venv. Leave the
