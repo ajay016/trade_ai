@@ -1,0 +1,84 @@
+# P2 demo trading: start, status, stop and restart
+
+## 1. Prepare once per terminal
+
+Open this project in VS Code. Select **Python: Select Interpreter → venv/Scripts/python.exe**.
+Open MT5, connect your approved Exness **demo** account and enable **Algo Trading**.
+In the VS Code PowerShell terminal:
+
+```powershell
+Set-Location "E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai"
+.\venv\Scripts\Activate.ps1
+```
+
+Keep the PC awake, internet connected, MT5 open and the trading terminal open.
+
+## 2. Start trading — Terminal 1
+
+```powershell
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+**Start only one controller.** This runs continuously until you stop it or a fault
+halts it. It can place demo orders on the first eligible fresh signal after validation.
+Leave this terminal running. You do not need a separate SELL LIMIT start command;
+the saved pending-order policy is loaded automatically.
+
+## 3. Check status — Terminal 2
+
+Open another VS Code terminal, repeat step 1, then run:
+
+```powershell
+python -m trading_app.services.p2_demo_run status
+```
+
+Run it again after a few seconds. `heartbeat_at` should advance, heartbeat age
+should stay small, and `last_error` should be `null`. `CONNECTED_IDLE` means the
+controller is connected and waiting. `WAITING_FOR_FRESH_SHADOW` is a legacy label
+for initial inline validation; it does not mean the first eligible signal is discarded.
+`orders_enabled: false` alone does not prove it stopped. `FAILED`, `HALTED`,
+`STALE_PROCESS` or an ageing heartbeat requires investigation/recovery below.
+
+## 4. Stop automation
+
+Press **Ctrl+C in Terminal 1**, or run this in Terminal 2:
+
+```powershell
+python -m trading_app.services.p2_demo_run stop
+```
+
+**Wait until Terminal 1 returns to the PowerShell prompt.** Then check `status`.
+`STOP_REQUESTED` only means the request was saved; it is not confirmation of exit.
+
+**Stopping automation does not close open trades or cancel pending orders.**
+Existing broker SL/TPs remain, but channel instructions are no longer processed.
+For a completely flat account, after stopping the controller use MT5 to close
+remaining positions and cancel pending orders. Confirm both lists are empty.
+
+## 5. Restart after a normal stop / PC restart / code update
+
+Make sure the old controller has exited. Repeat step 1 if needed, run the
+**start command in step 2**, then check status using step 3.
+Normal restarts do not require `resume` unless a saved halt is reported.
+
+## 6. Restart after `P2_DEMO_HALTED` or a crash
+
+With MT5 connected and the old controller stopped, run:
+
+```powershell
+python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+This checks broker records and clears a recoverable halt. **It does not start
+trading or send orders.** Only after **`P2_DEMO_RESTART_CHECK_PASSED`**, run:
+
+```powershell
+python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+```
+
+Check status in Terminal 2. If recovery does not pass, keep the error output;
+do not repeatedly run startup or delete halt/ledger files. `run` deliberately
+refuses an unresolved saved halt so it cannot trade using unverified account state.
+
+**Routine: start → check status → Ctrl+C/stop → wait for exit.**
+**After a halt: resume → wait for PASSED → start → check status.**

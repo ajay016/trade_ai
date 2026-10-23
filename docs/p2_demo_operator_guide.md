@@ -1,5 +1,15 @@
 # P2 demo — start, status, stop and restart
 
+## Quick start/stop instructions
+
+Use [p2_project_start_commands.md](p2_project_start_commands.md) for the concise
+VS Code/PowerShell guide: setup, one continuous controller, status in a second
+terminal, graceful stop, normal restart, saved-halt recovery and flat-account
+shutdown. This is the primary daily command reference; longer historical notes
+below remain implementation history. Commands were checked against the CLI;
+no trading commands were executed and no runtime/settings changes were made.
+
+
 ## October 23: balance/history snapshot race repair (Phase 2.3 reliability)
 
 The native adapter now retries an inconsistent full read-only account snapshot
