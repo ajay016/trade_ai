@@ -1,5 +1,21 @@
 # Project file map
 
+## October 23: reserved holdout acquisition/evaluator (Phase 4.2)
+
+- `src/trading_app/p2/exit_holdout.py`: frozen source/model binding, isolated
+  register/inspect/collect, fixed label assembly, criteria verdict, single-use
+  evaluate and report publishing. No model refits or order adapters.
+- `src/trading_app/services/p2_exit_holdout.py`: CLI, finite read-only MT5 child,
+  demo-health guard, timeout limited to its own process.
+- `tests/test_p2_exit_holdout.py`: 23 synthetic collection/integrity/evaluation tests.
+- `docs/p2_exit_holdout.md`: measured results, commands, limitations, phase map.
+- Ignored `data/p2/research/exit_holdout_v2/`: fixed registration, collection
+  checkpoints/pages, eventual evaluation receipt/result.
+- Ignored `data/p2/reports/exit_holdout/`: local HTML/JSON status/result.
+
+Tooling complete; actual future acquisition/evaluation pending. No new fits, risk
+changes, environment variables or scheduler. Existing runtime files unchanged.
+
 ## October 23: bounded offline model fitting (Phase4.1)
 
 - `src/trading_app/p2/exit_training.py`: durable fixed-slot `build`, `fit_one`,

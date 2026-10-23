@@ -1,5 +1,26 @@
 # Project command reference
 
+## October 23: Phase 4.2 reserved holdout tools
+
+Use the venv in a second VS Code terminal; demo controller stays running.
+
+```powershell
+python -m trading_app.services.p2_exit_holdout register
+python -m trading_app.services.p2_exit_holdout status
+Start-Process ".\data\p2\reports\exit_holdout\index.html"
+# After Oct 24 06:00 Dhaka, finite resumable read-only acquisition:
+python -m trading_app.services.p2_exit_holdout collect --batches 24 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+# Only after Nov 7 06:00 Dhaka and completed acquisition:
+python -m trading_app.services.p2_exit_holdout evaluate
+python -m unittest discover -s tests -p "test_p2_exit_holdout.py"
+```
+
+Registration already succeeded; no future data exists yet. No scheduler installed.
+Repeat bounded collect calls to advance the checkpoint; no controller restart.
+Early evaluation is blocked without consuming the one look. 23 new /153 combined
+research tests passed. Full commands/failure handling/results: [p2_exit_holdout.md](p2_exit_holdout.md).
+Daily trading lifecycle remains [p2_project_start_commands.md](p2_project_start_commands.md).
+
 ## October 23: Phase4.1 offline bounded training
 
 Use a second VS Code terminal with the venv active; no demo restart is needed.

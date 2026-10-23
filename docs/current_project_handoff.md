@@ -1,5 +1,36 @@
 # Current project handoff
 
+## October 23: Phase 4.2 collection/evaluation tooling implemented
+
+Built and tested isolated read-only collection and single-use frozen-model
+holdout evaluation. Registered the existing October 24 00:00 UTC to November 7
+00:00 UTC interval (Dhaka 06:00 endpoints). Actual register passed; collect
+returned before native connection because the window is future; early evaluate
+correctly returned P2_EXIT_HOLDOUT_WINDOW_NOT_FINISHED without consuming a look.
+Zero actual pages, new fits or orders. No controller stop/restart or risk changes.
+
+Collection uses five-minute checkpointed pages, training broker/symbol identity,
+4,032-page / 10-million-tick / 512-million-byte limits and a bounded read-only
+worker. No scheduler installed: run collect periodically, preserve checkpoints,
+then finish retrieval after the interval. This is not an always-running collector.
+Evaluation is unavailable until the interval and acquisition finish, consumes
+one look before labels, and reuses hashed results. Insufficient coverage yields
+INCONCLUSIVE; failed criteria NO_PROMOTION; even gross success stays deployment
+blocked by unverified net costs, broker/capital and live receipt parity.
+
+153 research/collector tests passed (23 new); controller acceptance 202/202;
+saved-week fake replay 160/160 reviewed expectations over 780 messages with zero
+halts, 620 unlabelled. Source-matched validation passed. Read-only controller
+status remained healthy; no universal recognition/uptime/profit claim is made.
+
+3.1-3.2 and 4.1 remain complete for this bounded broker experiment. 4.2 tooling
+is complete but actual collection and one-time result remain pending; next action
+is that fixed acquisition/evaluation, not additional fits. 2.1-2.2 ten-day demo
+acceptance continues independently; supported 2.3a-f is unchanged. 5-6 conditional,
+7 MetaApi/Linux after the ten-day trial with migration tests, 8-9 pending.
+See [p2_exit_holdout.md](p2_exit_holdout.md) for commands, limits and phase map.
+.env.example and both broker presets are unchanged. Private artifacts stay local.
+
 ## October 23: Phase 4.1 bounded training completed
 
 Actual new experiment run completed12/12 fixed fits and saved sealed validation
