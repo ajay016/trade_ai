@@ -1,5 +1,24 @@
 # Project command reference
 
+## October 23: offline exit experiment v2 (Phase 3.2)
+
+In a second VS Code PowerShell terminal, activate the existing venv. Leave the
+running demo controller alone. These commands do not train models or send orders:
+
+```powershell
+python -m trading_app.services.p2_exit_experiment register
+python -m trading_app.services.p2_exit_experiment status
+Start-Process ".\data\p2\reports\exit_experiment\index.html"
+python -m unittest discover -s tests -p "test_p2_exit_experiment.py"
+```
+
+Registration is idempotent; status verifies hashes and refreshes the report. Success:
+EXPERIMENT_PROTOCOL_FROZEN, ready_for_bounded_training=true, training_fits=0.
+17 new tests /81 combined research tests passed; no new environment variables.
+Full regression command, observed results and Phase4 next steps:
+[p2_exit_experiment.md](p2_exit_experiment.md). Daily trading operations remain in
+[p2_project_start_commands.md](p2_project_start_commands.md); no restart needed.
+
 ## Quick start/stop instructions
 
 Use [p2_project_start_commands.md](p2_project_start_commands.md) for the concise

@@ -1,0 +1,125 @@
+{
+  "version": "p2-exit-experiment-v2",
+  "question": "Close all remaining allocations now or hold the fixed reference path, separately before and after TP1.",
+  "source": "Frozen exit_ties plus exit_extension; broker-only setups, not VIP signals or actual fills.",
+  "features": [
+    "atr14",
+    "return1",
+    "return5",
+    "ema20_distance_atr",
+    "ema60_distance_atr",
+    "ema20_slope_atr",
+    "ema60_slope_atr",
+    "sma20_distance_atr",
+    "sma60_distance_atr",
+    "sma20_slope_atr",
+    "sma60_slope_atr",
+    "rsi14",
+    "rsi14_slope",
+    "body_atr",
+    "range_atr",
+    "side",
+    "age_seconds",
+    "unrealized_atr",
+    "entry_stop_active",
+    "spread_atr",
+    "maximum_favorable_atr",
+    "maximum_adverse_atr",
+    "stop_distance_atr",
+    "target_distance_atr",
+    "since_tp1_seconds"
+  ],
+  "stages": [
+    "PRE_TP1",
+    "POST_TP1"
+  ],
+  "models": [
+    {
+      "family": "RIDGE",
+      "alpha": 1,
+      "standardize": "TRAIN_ONLY_EPISODE_WEIGHTED"
+    },
+    {
+      "family": "RIDGE",
+      "alpha": 10,
+      "standardize": "TRAIN_ONLY_EPISODE_WEIGHTED"
+    },
+    {
+      "family": "RIDGE",
+      "alpha": 100,
+      "standardize": "TRAIN_ONLY_EPISODE_WEIGHTED"
+    },
+    {
+      "family": "TREE",
+      "max_depth": 2,
+      "min_samples_leaf": 8,
+      "random_state": 0
+    },
+    {
+      "family": "TREE",
+      "max_depth": 3,
+      "min_samples_leaf": 8,
+      "random_state": 0
+    },
+    {
+      "family": "TREE",
+      "max_depth": 4,
+      "min_samples_leaf": 8,
+      "random_state": 0
+    }
+  ],
+  "max_fits": 12,
+  "fit_rule": "Six candidates per stage; each attempt consumes its slot including failed/interrupted fits. No refits or automatic search extension.",
+  "weighting": "Equal total weight per episode within stage; scalers fit on training rows only.",
+  "selection": "Minimum episode-weighted validation MAE per stage; ties within 1e-12 prefer RIDGE then listed candidate order. No selection using development evaluation or reserved holdout.",
+  "policy": "Reassess at each retained one-minute decision while exposed; CLOSE at first prediction > 1e-12, else HOLD. Once closed ignore all subsequent rows. Fixed reference SL/TP and confirmed simulated TP1 entry-stop remain; no amended-path prediction.",
+  "baselines": [
+    "HOLD_REFERENCE",
+    "CLOSE_FIRST_DECISION",
+    "CLOSE_FIRST_POST_TP1"
+  ],
+  "splits": "Preserve original activity boundaries and purges; append extension only to development_evaluation. No train/validation expansion.",
+  "costs": {
+    "bid_ask": "Already included in gross labels",
+    "base_adverse_slippage_price_units": 0.1,
+    "latency_seconds": 1,
+    "additional_close_penalty_atr": [
+      0,
+      0.05,
+      0.1
+    ],
+    "sensitivity": "Subtract penalty times open_allocations/2 from selected close advantage, including baseline closes; conservative CLOSE-only stress, not verified net cost. Does not re-simulate fills.",
+    "commission_swap_fees": "UNVERIFIED; never label results net dollars or account profit",
+    "broker_rejects_stop_freeze_margin": "NOT_MODELLED; deployment blocker"
+  },
+  "holdout": {
+    "start_rule": "NEXT_UTC_MIDNIGHT_AFTER_REGISTRATION",
+    "calendar_days": 14,
+    "minimum_resolved_episodes_per_stage": 10,
+    "minimum_distinct_decision_dates_utc": 10,
+    "minimum_shared_resolved_fraction": 0.8,
+    "embargo_seconds": 3600,
+    "reserved_horizon_seconds": 7203,
+    "collection": "Reservation only; acquisition and evaluation are separate commands to be implemented. No collection or scheduler starts here.",
+    "one_use": "Seal chosen model and baseline hashes before opening outcome labels; one final evaluation; no refit or extension after inspecting results."
+  },
+  "evaluation": {
+    "unit": "One value per episode, allocation-weighted gross ATR advantage relative to HOLD; shared resolved episode cohort across policies",
+    "primary": "Mean paired episode advantage over strongest simple baseline",
+    "uncertainty": "2000 paired resamples of UTC decision-date clusters, seed 0; 95% percentile interval; use identical clusters across policies",
+    "criterion": "On reserved holdout, both stages and combined policy must beat all baselines with lower 95% paired interval > 0, including all frozen CLOSE-penalty stresses. Paired advantage 10th percentile must be >= -0.25 ATR against each baseline; report loss frequency separately. Otherwise NO_PROMOTION; insufficient samples/coverage => INCONCLUSIVE.",
+    "secondary": [
+      "episode_weighted_MAE",
+      "direction_accuracy",
+      "shared_resolved_coverage",
+      "negative_advantage_fraction",
+      "worst_episode_advantage_atr"
+    ],
+    "development": "Already inspected development evaluation is descriptive only, never an untouched test or a promotion gate."
+  },
+  "explicit_provider_instructions": "Applicable close/SL/TP instructions retain priority in future integration; models cannot send orders.",
+  "orders_enabled": false,
+  "promotion_enabled": false,
+  "training_implemented": false,
+  "experiment_stop": "One bounded experiment. No automatic data extension, retuning, or live promotion."
+}

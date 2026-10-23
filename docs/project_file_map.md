@@ -1,5 +1,21 @@
 # Project file map
 
+## October 23: frozen exit experiment (Phase 3.2)
+
+- `docs/p2_exit_experiment_protocol.json`: fixed features, two families/twelve fit
+  slots, selection, cost stresses and future evaluation rules.
+- `src/trading_app/p2/exit_experiment.py`: source/hash/chronology audits, copied
+  split-preserving dataset (`assemble`), immutable `register`/`verify`, report
+  `publish`; no broker/Telegram/fitting clients.
+- `src/trading_app/services/p2_exit_experiment.py`: register/status CLI.
+- `tests/test_p2_exit_experiment.py`:17 synthetic integrity/leakage/isolation tests.
+- `docs/p2_exit_experiment.md`: measured results, limitations, commands, phase map.
+- Ignored `data/p2/research/exit_experiment_v2/`: frozen manifest/digest, protocol,
+  fit plan and row copies. Ignored `data/p2/reports/exit_experiment/`: HTML/JSON.
+
+Phase3.2 registration complete; Phase4.1 bounded training is next. New experiment
+has zero fits and no execution eligibility. Existing demo code/settings unchanged.
+
 ## Quick start/stop instructions
 
 Use [p2_project_start_commands.md](p2_project_start_commands.md) for the concise

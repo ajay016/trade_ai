@@ -1,5 +1,34 @@
 # Current project handoff
 
+## October 23: Phase 3.2 exit experiment frozen; Phase 4.1 next
+
+Implemented and actually ran the new offline exit-experiment registration and
+verification. It preserves source hashes, chronological splits/purges, the twelve
+fixed fit slots and a later untouched evaluation reservation. No model trained:
+zero fits in this new experiment; earlier four-fit exploration was not promoted.
+582 included rows:175 training,70 validation,337 previously inspected development
+rows;544 resolved,38 censored,23 boundary-purged rows excluded. These are independent
+broker setup decision histories, not VIP signals or actual account profits.
+
+The reserved interval is October24 00:00 UTC through November7 00:00 UTC exclusive.
+It is RESERVED_NOT_COLLECTED; no collection/scheduler started. Next is Phase4.1's
+bounded Ridge/small-tree training (two families,12 fits maximum) and separate
+holdout acquisition, then4.2 one-time evaluation. Do not call development data
+untouched, and do not enable models on gross proxy results. Costs/fill/capital
+validation, Phase5 shadow and later approval remain separate requirements.
+
+81 research tests passed, controller acceptance202/202 passed, saved-week replay
+160/160 reviewed expectations passed among780 messages with0halts (620unlabelled).
+These are offline fake-execution checks, not profitability or universal recognition
+claims. Source-matched acceptance validation passed. No controller stop/start,
+orders, risk/settings or broker-presets change. Phase2.1/2.2 ten-day observation
+continues; MetaApi follows it with separate migration validation. Phase2.3a-f
+supported implementation is tested, not a claim of fault-free future operation.
+
+See [p2_exit_experiment.md](p2_exit_experiment.md) for precise results, limitations,
+all phase/subphase statuses and reproducible commands. Phases5-9 remain conditional
+or pending; this closes the current Phase3.2 registration package.
+
 ## Quick start/stop instructions
 
 Use [p2_project_start_commands.md](p2_project_start_commands.md) for the concise
