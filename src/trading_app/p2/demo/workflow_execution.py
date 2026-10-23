@@ -62,15 +62,54 @@ def qualify_unscoped(w,record,snapshot,controller,row):
     except ValueError:anchor=None
     node=w.state['nodes'].get(str(anchor['observation']['message_id']),{}) if anchor else {}
     targets=node.get('targets',[])
+    prefix=f'telegram-mtproto:{w.chat_id}:'
+    executed=controller.engine.read()['signals']
+    # A deleted newer entry remains a chronology barrier even after its tickets
+    # close. Do not make an older survivor the implicit "latest trade".
+    deleted_barrier=any(key.startswith(prefix) and key[len(prefix):].isdigit()
+        and proof.get('reason')=='TELEGRAM_DELETE_NOTICE' and fingerprint(key) in executed
+        and (anchor is None or int(key[len(prefix):])>anchor['observation']['message_id'])
+        and int(key[len(prefix):])<row['observation']['message_id']
+        for key,proof in controller.journal.redactions.items())
     # Apply the barrier even with only one old idea. A rejected newer short call
     # has no owned idea, so source-only resolution could otherwise close the old one.
     for link in unscoped:
         candidates=link.get('candidates',link.get('targets',[]))
-        if (not node.get('invalidated') and len(targets)==1 and targets[0] in opened
+        if (not deleted_barrier and not node.get('invalidated') and len(targets)==1 and targets[0] in opened
                 and targets[0] in candidates):
             link.update(targets=targets[:],reason='OWNED_LATEST_ENTRY_CONTEXT')
         else:
             link.update(targets=[],reason='LATEST_ENTRY_NOT_OPEN_OR_OWNED')
+
+
+def qualify_deleted(w,record,snapshot,row):
+    """Fresh explicit scope may manage owned tickets whose source was deleted.
+
+    Never add deleted ideas to language context: doing so could invent a parent
+    for a new EXTRA or make an unscoped close select an old surviving position.
+    """
+    obs=row['observation'];reply=obs.get('reply_to_message_id')
+    if obs.get('reply_to_chat_id') not in (None,w.chat_id):return
+    deleted={a['idea_id']:a for a in snapshot['allocations'] if a.get('deleted_source')}
+    target=None
+    if reply is not None:
+        key=str(reply);visited=set()
+        for _ in range(8):
+            if key in visited:break
+            visited.add(key)
+            if key in deleted:target=key;break
+            node=w.state['nodes'].get(key,{})
+            if node.get('invalidated') or node.get('reply') is None:break
+            key=str(node['reply'])
+    for link in record['links']:
+        op=link['operation']
+        if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):continue
+        if op.get('condition')=='ENTRY_REFERENCE':continue  # Removed advertised entry is not recoverable.
+        if target and op.get('side') in (None,deleted[target]['side']):
+            link.update(targets=[target],reason='EXACT_OWNED_DELETED_REFERENCE')
+        elif reply is None and op['scope'] in ('BASKET','SIDE'):
+            targets=[mid for mid,a in deleted.items() if op.get('side') in (None,a['side'])]
+            link.update(targets=sorted(set(link['targets'])|set(targets)),reason='EXPLICIT_OWNED_SCOPE')
 
 
 
@@ -83,6 +122,7 @@ def process(controller,row):
     if event_key in state['events']:return 'MANAGEMENT_DUPLICATE'
     w,record=context(controller,row);snapshot=capture(controller,w)
     qualify_unscoped(w,record,snapshot,controller,row)
+    qualify_deleted(w,record,snapshot,row)
     # A numeric correction may amend only an unambiguous prior SL directive.
     # Its receipt is a new decision time; neither the old price nor old action
     # is rewritten. Missing/multiple references stay non-executable.
@@ -123,7 +163,7 @@ def process(controller,row):
         raise ValueError('P2_WORKFLOW_CONFLICTING_TARGET_ACTIONS')
     targets={t['idea_id'] for op in plan['operations'] for t in op['targets']}
     state['events'][event_key]=dict(source=row['key'],revision=row['revision'],workflow_version=VERSION,
-        linked_source=w.state['ideas'][next(iter(targets))]['source_key'] if len(targets)==1 else None,
+        linked_source=next((a['source_key'] for a in snapshot['allocations'] if a['idea_id'] in targets),None) if len(targets)==1 else None,
         status='PREPARED',at=controller.clock().isoformat(),session_started_at=controller.started_at.isoformat(),
         plan=plan,target_outcomes={},outcomes=[])
     # A later resolved management directive supersedes an unsent price trigger
@@ -208,7 +248,9 @@ def poll_conditions(controller):
             # the command was frozen. Never retarget or ignore that invalidation.
             originals=[r for r in controller.journal.rows.values() if r['provider_id']==row['provider_id']
                        and r['observation']['chat_id']==w.chat_id and str(r['observation']['message_id']) in targets]
-            if (any(w.state['ideas'].get(t,{}).get('invalidated',True) for t in targets)
+            deleted_targets={t['idea_id'] for item in saved['plan']['operations'] for t in item['targets']
+                             if t.get('deleted_source') and controller.journal.redactions.get(t['source_key'],{}).get('reason')=='TELEGRAM_DELETE_NOTICE'}
+            if (any(w.state['ideas'].get(t,{}).get('invalidated',True) for t in targets-deleted_targets)
                     or any(conflicting_management_revision(controller.journal,r) for r in originals)):
                 reason='CONDITIONAL_EXIT_TRADE_SOURCE_CHANGED'
         if reason:

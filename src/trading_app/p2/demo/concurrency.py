@@ -39,3 +39,5 @@ def configure(broker, path, secret):
         broker.group_reservation_path=broker.path.with_name(ledger)
         if not broker.group_reservation_path.is_file():raise ValueError('P2_GROUP_MIGRATION_MISSING')
     broker.concurrency_guard=guard
+    from trading_app.p2.demo.group_capacity import configure_capacity
+    configure_capacity(broker,path,secret)

@@ -1,5 +1,43 @@
 # XAUUSD research plan
 
+## October 23: remove group count cap and repair deleted-source management
+
+Owner authorized no numerical group cap, with existing equity/risk checks retained.
+Implemented EQUITY_RISK_GROUP_CAPACITY_V1: staged signed policy, adopted only on the
+next session into a new reservation generation preserving every exposure and ledger.
+Repeated explicit linked children are risk-checked rather than count-limited; exact
+parent/direction rules remain. Status reports max_active_groups=null and
+EQUITY_AND_RISK_ONLY once adopted. Existing settings and approval hashes unchanged.
+
+Deleted-source ownership now uses exact native requests plus Telegram tombstones,
+without restoring text. Unrelated later details, explicit replies/reply chains and
+side/basket close/SL/TP commands can manage verified owned allocations. Deleted
+latest entries remain chronology barriers; ambiguous context cannot target older
+survivors. Deleted executed rehearsal proof remains valid only with matching
+signed account/settings proof and verified native fill/history. Manual trades
+remain observation-only and count toward funding.
+
+Verification: 315 combined offline tests passed (zero failures/errors), plus the
+separate persisted staging-isolation test. Full receive-loop test kept four groups
+(eight allocations) open, processed management and then accepted the next entry.
+Includes pending orders, duplicate/wrong-target cases and failure recovery. These
+use synthetic broker responses and incident wording/topology, not exact historical
+fill replay or real test orders. Logs: data/p2/capacity_deleted_complete.log and
+capacity_staging_test.log. No real orders or process restart were performed.
+
+Operator action performed: saved P2_GROUP_COUNT_REMOVAL_STAGED, effective NEXT_SESSION.
+Read-only saved status still showed the original CONNECTED_IDLE session and max2;
+the current process has NOT loaded these fixes. Existing approval/settings hashes
+were unchanged. Private staging audit: data/p2/reports/group_capacity_staged.json.
+Owner-controlled restart is still required. Do not replay old missed signals.
+
+Phase 2.3e/f reliability maintenance. Ten-day acceptance remains operational work;
+Phase 3 ML stays offline; MetaApi follows acceptance with separate migration tests.
+Ambiguous/removed entry contracts, unknown ownership, stale prices, broker rejects
+and insufficient funding remain blockers. See p2_group_capacity_deleted_linking.md
+and p2_project_start_commands.md for limitations and exact commands.
+
+
 ## October 23: consecutive entry after a verified partial group
 
 The latest OPEN NEW message was recognized but rejected as

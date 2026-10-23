@@ -39,7 +39,7 @@ def resolve(controller, row):
     if direction_conflict(marker['intent']['operations'], side, role):
         raise ValueError('P2_LINKED_ENTRY_CONTEXT_DIRECTION')
     snapshot=capture(controller,w)
-    candidates={a['idea_id'] for a in snapshot['allocations'] if a['state']=='OPEN'
+    candidates={a['idea_id'] for a in snapshot['allocations'] if a['state']=='OPEN' and not a.get('deleted_source')
                 and (a['side']!=side if role=='HEDGE' else a['side']==side)}
     # An explicit reply overrides inference, even if its target is not owned/open.
     # Without a reply there must be precisely one eligible owned original group.

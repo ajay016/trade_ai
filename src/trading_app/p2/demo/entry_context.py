@@ -1,5 +1,5 @@
 """Causal entry anchors shared by provisional parent and detail resolution."""
-from trading_app.p2.shadow.inputs import timestamp
+from trading_app.p2.shadow.inputs import timestamp, fingerprint
 from trading_app.p2.signals.management import conflicting_management_revision
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.workflow import understand
@@ -33,9 +33,18 @@ def latest(controller, row):
         rejected_contract=(prior.get('signal_parse') or {}).get('reason')=='INVALID_PRICE_GEOMETRY'
         if rejected_contract or any(o.action in ('ENTRY', 'PRECURSOR', 'ADD', 'HEDGE') for o in intent.operations):
             found.append((order, prior))
-    if not found:
-        return None
-    prior = max(found, key=lambda item: item[0])[1]
+    prior = max(found, key=lambda item: item[0])[1] if found else None
+    prefix=f"telegram-mtproto:{current['chat_id']}:"
+    executed=controller.engine.read()['signals']
+    # Removing a newer executed call cannot turn its later details or EXTRA
+    # reference into a reference to an older surviving trade.
+    if any(key.startswith(prefix) and key[len(prefix):].isdigit()
+           and proof.get('reason')=='TELEGRAM_DELETE_NOTICE' and fingerprint(key) in executed
+           and (prior is None or int(key[len(prefix):])>prior['observation']['message_id'])
+           and int(key[len(prefix):])<current['message_id']
+           for key,proof in controller.journal.redactions.items()):
+        raise ValueError('P2_LINKED_ENTRY_CONTEXT_REMOVED')
+    if prior is None:return None
     if conflicting_management_revision(controller.journal, prior):
         raise ValueError('P2_LINKED_ENTRY_CONTEXT_REVISED')
     return prior

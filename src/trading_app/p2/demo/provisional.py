@@ -168,7 +168,7 @@ def parent(controller, row, side, role='ADDON'):
         raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
     workflow, record = context(controller, row)
     owned = capture(controller, workflow)['allocations']
-    candidates = {a['idea_id'] for a in owned if a['state'] == 'OPEN'
+    candidates = {a['idea_id'] for a in owned if a['state'] == 'OPEN' and not a.get('deleted_source')
                   and (a['side'] != side if role == 'HEDGE' else a['side'] == side)}
     event = observation_from_row(row)
     if event.reply_to_message_id is not None:
@@ -211,6 +211,7 @@ def entry_lineage(controller, row, op, derived):
                       and line.startswith(('OPEN ', 'OPENING ', 'NOW OPEN ', 'I AM OPEN')))
         if not standalone or str(error) not in (
                 'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING',
+                'P2_LINKED_ENTRY_CONTEXT_REMOVED',
                 'P2_LINKED_ENTRY_CONTEXT_NOT_FRESH'):
             raise
         derived['provisional_entry']['entry_link'] = dict(
@@ -454,7 +455,7 @@ def handle(controller, row):
             quote_rejections=list(rejections)))
         from trading_app.p2.demo.controller import seal
         atomic_json(controller.proof_path, seal(dict(account_key=broker.account_key(),
-            settings_digest=controller.settings.digest, revision=row['revision'], checked_at=checked_at), controller.secret))
+            settings_digest=controller.settings.digest, revision=row['revision'], source_key=row['key'], checked_at=checked_at), controller.secret))
         controller.execute_entry(row, derived, provisional_lineage=lineage)
     except Exception as error:
         from trading_app.services.p2_demo_shadow import safe_code

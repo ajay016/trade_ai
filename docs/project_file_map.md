@@ -1,5 +1,22 @@
 # Project file map
 
+## October 23: capacity and deleted-source binding
+
+- `p2/demo/group_capacity.py`: signed count-only policy staging and idempotent
+  next-session reservation generation, preserving active/pending/unknown exposure.
+- `services/p2_group_capacity.py`: no-order staging command.
+- `p2/demo/group_reservations.py`, `native_groups.py`, `concurrency.py`: optional
+  no-count-cap mode while preserving risk/margin/ownership controls.
+- `p2/demo/workflow_binding.py`, `workflow_execution.py`: native-owned deleted
+  source identity, exact replies/baskets and conditional exits without deleted text.
+- `p2/demo/entry_context.py`, `provisional.py`, `linked_entries.py`: deletion
+  chronology barriers and separation of management identity from entry inference.
+- `p2/demo/controller.py`: deletion-safe executed validation proof and capacity status.
+- `tests/test_p2_group_capacity_deleted.py`: full sequence, migration, manual
+  exclusion, ambiguity, funding and staging tests.
+- `docs/p2_group_capacity_deleted_linking.md`: scope, results, commands and limits.
+
+
 `p2/demo/engine.py::verified_unsent_partial` verifies known partial ownership and
 unsent proof before concurrent admission; it does not change the group cap.
 `tests/test_p2_partial_admission.py` tests consecutive/EXTRA entries, group limits,

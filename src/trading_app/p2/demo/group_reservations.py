@@ -34,7 +34,8 @@ class GroupReservations:
     def __init__(self, path, *, account_key, settings_digest, risk_limit, margin_limit,
                  max_groups=1, max_age_seconds=5, independent_groups=False):
         self.path = Path(path)
-        if type(max_groups) is not int or max_groups < 1 or not 0 < max_age_seconds <= 60:
+        if (max_groups is not None and (type(max_groups) is not int or max_groups < 1)
+                or max_groups is None and not independent_groups or not 0 < max_age_seconds <= 60):
             raise ValueError('P2_GROUP_INVALID_LIMITS')
         if (not account_key or not settings_digest or (risk_limit is not None and not money(risk_limit))
                 or (margin_limit is not None and not money(margin_limit))):
@@ -122,7 +123,7 @@ class GroupReservations:
             current = self.exposure(state)
             if current['unknown']:
                 raise ValueError('P2_GROUP_UNRESOLVED_FILL')
-            if len(active) >= self.binding['max_groups']:
+            if self.binding['max_groups'] is not None and len(active) >= self.binding['max_groups']:
                 raise ValueError('P2_GROUP_COUNT_LIMIT')
             if role == 'ORIGINAL':
                 if (active and not self.binding.get('independent_groups')) or parent is not None:
@@ -135,7 +136,7 @@ class GroupReservations:
                 extra_used=(any(g['contract']['parent']==parent for g in state['groups'].values())
                             if independent else state['extra_used'])
                 if (not original or original['contract']['role'] != 'ORIGINAL'
-                        or extra_used or any(l['state'] in ('RESERVED','UNKNOWN','PENDING')
+                        or (extra_used and self.binding['max_groups'] is not None) or any(l['state'] in ('RESERVED','UNKNOWN','PENDING')
                                                    for l in original['legs'].values())):
                     raise ValueError('P2_GROUP_EXTRA_NOT_ELIGIBLE')
                 pnl = Decimal(str(snapshot['floating_by_group'].get(parent, 'NaN')))

@@ -28,6 +28,17 @@ def finished(request, evidence):
             and evidence.get('client_key') == request['client_key'])
 
 
+def deleted_reference(controller, workflow, request):
+    prefix=f'telegram-mtproto:{workflow.chat_id}:'
+    if controller.journal.providers.get(workflow.chat_id)!=workflow.provider:return None
+    matches=[key for key,proof in controller.journal.redactions.items()
+             if key.startswith(prefix) and key[len(prefix):].isdigit()
+             and proof.get('reason')=='TELEGRAM_DELETE_NOTICE'
+             and fingerprint(key)==request['signal_key']]
+    if len(matches)!=1:return None
+    return matches[0],matches[0][len(prefix):]
+
+
 def capture(controller, workflow):
     """Join engine requests, durable broker attempts, source rows and native evidence.
 
@@ -55,26 +66,34 @@ def capture(controller, workflow):
             # or block management of unrelated currently open allocations.
             if finished(request,evidence):continue
             originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==request['signal_key']]
-            if not originals:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
-            original=min(originals,key=lambda r:r['observation']['observed_at'])
-            obs=original['observation']
-            if original['provider_id']!=workflow.provider or obs['chat_id']!=workflow.chat_id:continue
-            idea=workflow.state['ideas'].get(str(obs['message_id']))
-            if not idea or idea.get('invalidated') or idea['source_key']!=original['key']:
-                raise ValueError('P2_BINDING_SOURCE_CHANGED')
-            from trading_app.p2.demo.coordinator import conflicting_revision
-            if record.get('provisional_entry'):
-                from trading_app.p2.demo.provisional import verify
-                verify(controller, record)
-            elif record.get('context_entry'):
-                from trading_app.p2.demo.context_entry import verify as verify_reentry
-                verify_reentry(controller,record)
-            elif record.get('entry_correction'):
-                from trading_app.p2.demo.corrected_entries import verify_saved
-                corrected=verify_saved(controller,record)
-                if corrected['key']!=original['key']:raise ValueError('P2_BINDING_SOURCE_CHANGED')
-            elif conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
-            item=dict(idea_id=str(obs['message_id']),client_key=client,allocation=request['allocation'],
+            deleted=deleted_reference(controller,workflow,request) if not originals else None
+            if not originals and not deleted:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
+            if deleted:
+                # Operational identity comes from the native request plus a deletion
+                # tombstone, never from reconstructed Telegram text or parsed levels.
+                source_key,mid=deleted
+            else:
+                original=min(originals,key=lambda r:r['observation']['observed_at'])
+                obs=original['observation']
+                if original['provider_id']!=workflow.provider or obs['chat_id']!=workflow.chat_id:continue
+                idea=workflow.state['ideas'].get(str(obs['message_id']))
+                if not idea or idea.get('invalidated') or idea['source_key']!=original['key']:
+                    raise ValueError('P2_BINDING_SOURCE_CHANGED')
+                from trading_app.p2.demo.coordinator import conflicting_revision
+                if record.get('provisional_entry'):
+                    from trading_app.p2.demo.provisional import verify
+                    verify(controller, record)
+                elif record.get('context_entry'):
+                    from trading_app.p2.demo.context_entry import verify as verify_reentry
+                    verify_reentry(controller,record)
+                elif record.get('entry_correction'):
+                    from trading_app.p2.demo.corrected_entries import verify_saved
+                    corrected=verify_saved(controller,record)
+                    if corrected['key']!=original['key']:raise ValueError('P2_BINDING_SOURCE_CHANGED')
+                elif conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
+                source_key,mid=original['key'],str(obs['message_id'])
+            item=dict(idea_id=mid,source_key=source_key,deleted_source=bool(deleted),
+                      client_key=client,allocation=request['allocation'],
                       side=request['side'],symbol=request['symbol'],state='UNRESOLVED',
                       request_digest=fingerprint(request))
             if confirmed(request,evidence):
@@ -124,7 +143,7 @@ def bind(workflow, record, snapshot, settings, now):
         raise ValueError('P2_BINDING_DUPLICATE_OWNERSHIP')
     for r in rows:
         idea=workflow.state['ideas'].get(r['idea_id'])
-        if (not idea or idea.get('invalidated') or idea['side']!=r['side'] or
+        if ((not r.get('deleted_source') and (not idea or idea.get('invalidated') or idea['side']!=r['side'])) or
             r['allocation'] not in (1,2) or r['state'] not in ('OPEN','CLOSED','UNRESOLVED')):
             raise ValueError('P2_BINDING_ALLOCATION_INVALID')
         if r['state']=='OPEN' and (r['ticket']<=0 or r['position_id']<=0 or number(r['volume'])<=0):
@@ -200,7 +219,7 @@ def freeze(path, workflow, record, snapshot, settings, now):
         old=state['messages'].get(key)
         if old:
             if old['content']!=content:raise ValueError('P2_BINDING_INSTRUCTION_CHANGED')
-            if any(workflow.state['ideas'].get(t['idea_id'],{}).get('invalidated',True)
+            if any(not t.get('deleted_source') and workflow.state['ideas'].get(t['idea_id'],{}).get('invalidated',True)
                    for op in old['result']['operations'] for t in op['targets']):
                 raise ValueError('P2_BINDING_SOURCE_CHANGED')
             return deepcopy(old['result'])

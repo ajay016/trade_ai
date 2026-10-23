@@ -11,7 +11,7 @@ from trading_app.p2.demo.delivery import delivery_blocker
 from trading_app.p2.demo.engine import Engine
 from trading_app.p2.demo.native_broker import DemoPermit, signed
 from trading_app.p2.recorder import Recorder
-from trading_app.p2.shadow.inputs import timestamp
+from trading_app.p2.shadow.inputs import timestamp, fingerprint
 from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
 from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
@@ -105,7 +105,9 @@ class DemoController(ShadowRecorder):
         if proof['account_key'] != self.broker.account_key() or proof['settings_digest'] != self.settings.digest:
             return False
         row = self.journal.rows.get(proof['revision'])
-        if not row or row['provider_id'] in self.journal.blocked:
+        if not row:
+            return self.deleted_execution_proof(proof)
+        if row['provider_id'] in self.journal.blocked:
             return False
         check = row.get('demo_shadow', {})
         if check.get('provisional_entry'):
@@ -128,6 +130,35 @@ class DemoController(ShadowRecorder):
                 check.get('settings_digest') == self.settings.digest and
                 check.get('checked_at') == proof['checked_at'] and
                 valid_source)
+
+    def deleted_execution_proof(self, proof):
+        """Deletion cannot revoke a completed validation backed by a real fill.
+
+        Unsent rehearsal, privacy removal, unknown ownership and revised sources
+        remain invalid. Retain only identity; never recreate the removed text.
+        """
+        from trading_app.p2.demo.engine import confirmed
+        source=proof.get('source_key')
+        if not source:
+            candidates=[r['provisional_entry']['parsed']['source_key']
+                for r in self.engine.read()['signals'].values()
+                if r.get('provisional_entry',{}).get('source_revision')==proof['revision']]
+            if len(candidates)!=1:return False
+            source=candidates[0]
+        if self.journal.redactions.get(source,{}).get('reason')!='TELEGRAM_DELETE_NOTICE':return False
+        parts=source.split(':')
+        if len(parts)!=3 or parts[0]!='telegram-mtproto':return False
+        provider=self.journal.providers.get(int(parts[1]))
+        if not provider or provider in self.journal.blocked:return False
+        record=self.engine.read()['signals'].get(fingerprint(source),{})
+        attempts=self.broker.read()['attempts']
+        for leg in record.get('legs',[]):
+            request=leg['request'];attempt=attempts.get(request['client_key'],{})
+            if attempt.get('request')!=request or attempt.get('status') not in ('FILLED','CLOSED'):continue
+            evidence=self.broker.evidence(request)
+            if confirmed(request,evidence) or (evidence.get('status')=='CLOSED'
+                    and evidence.get('history_verified') is True and evidence.get('client_key')==request['client_key']):return True
+        return False
 
     def guard(self):
         if self.broker_error:
@@ -233,7 +264,8 @@ class DemoController(ShadowRecorder):
                 state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
             'group_reservations': getattr(self,'group_reservations',{'status':'NOT_INITIALIZED'}),
             'manual_exposure': self.result.get('manual_exposure'),
-            'max_active_groups': getattr(self.broker,'max_active_groups',1),
+            'max_active_groups': None if getattr(self.broker,'group_count_unlimited',False) else getattr(self.broker,'max_active_groups',1),
+            'group_capacity_policy': 'EQUITY_AND_RISK_ONLY' if getattr(self.broker,'group_count_unlimited',False) else 'COUNT_LIMITED',
             'concurrency_policy': ('INDEPENDENT_GROUPS_V1'
                 if getattr(self.broker,'max_active_groups',1)>1 else 'DISABLED'),
             'submission_attempts_total': len(native['attempts']),
@@ -363,7 +395,7 @@ class DemoController(ShadowRecorder):
                 # demo_shadow retains validation evidence. The immutable final
                 # decision must describe execution/rejection, not intermediate PASS.
                 proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
-                         'revision': row['revision'], 'checked_at': check['checked_at']}
+                         'revision': row['revision'], 'source_key':row['key'], 'checked_at': check['checked_at']}
                 atomic_json(self.proof_path, seal(proof, self.secret))
                 # execute_entry counts this signal; validation is not a second signal.
                 self.evaluated -= 1

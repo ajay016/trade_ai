@@ -115,21 +115,22 @@ class ControllerTests(TestCase):
             return result
         self.f.m.order_send=slipped
         self.controller.persist([self.event(2)])
-        self.assertEqual(len(self.f.sends),1)
+        self.assertEqual(len(self.f.sends),2)
         record=next(iter(self.controller.engine.read()['signals'].values()))
-        self.assertEqual(record['state'],'OPEN_PARTIAL')
-        self.assertEqual(record['unsent_allocations'],[2])
+        self.assertEqual(record['state'],'OPEN_PAIR')
+        self.assertEqual(record['legs'][0].get('fill_warning'),'P2_DEMO_SLIPPAGE_EXCEEDED')
         self.assertFalse(self.controller.engine.read()['halted'])
         self.controller.reconcile()
         self.assertIsNone(self.controller.execution_error)
         self.assertEqual(self.controller.group_reservations['status'],'RECONCILED')
         self.controller.persist([self.event(3)])
-        self.assertEqual(len(self.f.sends),1)  # One active signal restriction stays.
+        self.assertEqual(len(self.f.sends),2)  # Legacy fixture has no concurrency approval.
+        self.f.close(0,3.82)
         self.f.close(0,3.82)
         self.controller.reconcile()
         self.assertEqual(next(iter(self.controller.engine.read()['signals'].values()))['state'],'SETTLED')
         self.controller.persist([self.event(4)])
-        self.assertEqual(len(self.f.sends),3)
+        self.assertEqual(len(self.f.sends),4)
         self.assertFalse(self.controller.engine.read()['halted'])
 
     def test_report_sharing_violation_does_not_stop_next_signal(self):

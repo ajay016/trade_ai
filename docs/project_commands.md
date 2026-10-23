@@ -1,5 +1,19 @@
 # Project command reference
 
+## October 23: stage group-count removal, verify after owner restart
+
+`python -m trading_app.services.p2_group_capacity` stages the authorized count-only
+policy without stopping/starting or sending orders. Already run successfully here.
+`python -m trading_app.services.p2_demo_run status` reads runtime status; after the
+next owner restart expect max_active_groups=null and EQUITY_AND_RISK_ONLY. An old
+running process keeps max2 until then. Do not start a second controller.
+`python -m unittest discover -s tests -p test_p2_group_capacity_deleted.py -v`
+runs the focused synthetic controller/native tests; success is OK. Combined suite:
+315 passed, plus the separate staging-isolation test. See
+p2_project_start_commands.md for stop/resume/start and
+p2_group_capacity_deleted_linking.md for the change and practical limits.
+
+
 Partial-group verification: `python -m unittest discover -s tests -p "test_p2_partial_admission.py" -v`.
 Success is OK; synthetic accounts only. No new settings command. A normal
 owner-controlled restart loads the updated code; existing runtime is unchanged.
