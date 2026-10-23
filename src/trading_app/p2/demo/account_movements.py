@@ -57,7 +57,12 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
         if old and any(events.get(k) != v for k, v in old['events'].items()):
             raise ValueError('P2_DEMO_ACCOUNT_HISTORY_CHANGED')
         if abs(difference - cash - external) > Decimal('0.02'):
-            raise ValueError('P2_DEMO_UNRECONCILED_BALANCE_CHANGE')
+            error = ValueError('P2_DEMO_UNRECONCILED_BALANCE_CHANGE')
+            error.diagnostics = dict(balance_usd=str(balance),
+                starting_balance_usd=str(state['starting_balance']),
+                controller_net_usd=str(closed_net), cashflow_usd=str(cash),
+                external_net_usd=str(external), unexplained_usd=str(difference-cash-external))
+            raise error
         broker.source.check_identity()
         audit = dict(account_key=binding, events=events, cashflow_usd=str(cash),
                      external_realized_usd=str(external), external_loss_usd=str(losses))

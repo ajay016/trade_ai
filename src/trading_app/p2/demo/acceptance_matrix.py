@@ -2,7 +2,7 @@
 from html import escape
 import json
 
-VERSION='workflow-acceptance-12'
+VERSION='workflow-acceptance-13'
 
 
 def case(module, cls, method, label, kind='WORKFLOW'):
@@ -10,6 +10,22 @@ def case(module, cls, method, label, kind='WORKFLOW'):
 
 
 CASES = [
+    case('test_p2_controller_stream','ControllerStreamTests','tp_closes_during_snapshot_then_management_overlap_and_next_signal','TP closes during reconciliation; management, overlap and next signal continue'),
+    case('test_p2_snapshot_race','PendingSnapshotTests','pending_fill_during_snapshot_reloads_exposure_without_resend','Pending fill between account reads refreshes exposure without resend'),
+    *[case('test_p2_snapshot_race','SnapshotRaceTests',method,label) for method,label in [
+        ('tp_close_between_balance_and_history','TP closure between balance and history recovers'),
+        ('sl_close_between_balance_and_history','SL closure between balance and history recovers'),
+        ('two_closes_between_reads','Two closures during observation reconcile together'),
+        ('close_after_own_evidence_before_account_history','Late own close in account history reloads earlier evidence'),
+        ('close_after_balanced_fast_path_is_still_detected','Close after balance match cannot return stale exposure'),
+        ('break_even_close_detected_even_if_balance_unchanged','Zero-net closure detected through exposure'),
+        ('ordinary_floating_price_changes_do_not_retry','Floating prices do not cause lifecycle retry'),
+        ('persistent_mismatch_remains_blocked_with_numeric_diagnostics','Persistent mismatch remains blocked with local numeric diagnostics'),
+        ('identity_error_not_retried','Identity fault is not retried'),
+        ('external_manual_close_still_requires_explicit_resume','External manual close still requires resume'),
+        ('account_history_lag_recovers_but_persistent_unmapped_deal_blocks','History lag recovers; persistently missing/unmapped evidence blocks'),
+        ('diagnostic_disk_failure_does_not_undo_recovered_snapshot','Diagnostic disk failure cannot halt a recovered snapshot'),
+        ('continuously_changing_exposure_has_bounded_reads','Unstable observation retries are bounded')]],
     case('test_p2_equity_stop','SelectionTests','both_sides_threshold_inclusive_and_no_skip30','Equity90/cap32 BUY/SELL boundary selection'),
     case('test_p2_equity_stop','SelectionTests','market_and_pending_pair_risk_uses_two_lots','Market and pending combined allocation risk'),
     case('test_p2_equity_stop','LifecycleTests','open_extra_details_widen_noop_tp1_entry_tp2_then_next_signal','Equity-stop OPEN/EXTRA/details/SL/TP/closes/full next signal'),

@@ -278,6 +278,40 @@ class ControllerStreamTests(TestCase):
                              lambda: self.assert_state(4, 2)])
         self.assertEqual(len(failures), 2)
 
+    def test_tp_closes_during_snapshot_then_management_overlap_and_next_signal(self):
+        f = self.f
+        original = f.b._snapshot_once
+        fired = []
+        enabled = []
+        def snapshot(**kwargs):
+            if not enabled or fired:
+                return original(**kwargs)
+            evidence = f.b.evidence
+            def close_during_read(request):
+                if not fired:
+                    fired.append(True)
+                    f.n.close(0, 6)
+                return evidence(request)
+            with patch.object(f.b, 'evidence', side_effect=close_during_read):
+                return original(**kwargs)
+        with patch.object(f.b, '_snapshot_once', side_effect=snapshot):
+            self.run_stream([
+                self.message(1, 'OPEN GOLD BUYS'),
+                lambda: enabled.append(True) and None,
+                self.message(2, 'Move SL to entry', 1, lambda: self.price(3007, 3007.2)),
+                lambda: self.assert_state(2, 1),
+                self.message(3, 'OPEN EXTRA GOLD BUYS', 1),
+                lambda: self.assert_state(4, 3),
+                self.message(4, 'Move TP2 to 3030', 1),
+                self.message(5, 'Close TP2 here', 1),
+                self.message(6, 'Close this here', 3),
+                lambda: self.assert_state(4, 0),
+                self.message(7, 'OPEN GOLD SELLS'),
+                lambda: self.assert_state(6, 2)])
+        self.assertEqual(len(fired), 1)
+        self.assertEqual(f.b.last_snapshot_diagnostics['outcome'], 'RECOVERED')
+        self.assertTrue(any(call.get('tp') == 3030 for call in f.calls))
+
     def test_monitor_account_outage_recovers_then_management_and_entry(self):
         f = self.f
         account = f.m.account_info

@@ -105,22 +105,67 @@ class NativeBroker(NativeChecks):
             raise ValueError('P2_DEMO_HALTED')
 
     def snapshot(self, *, require_fresh_quote=True):
+        # MT5 account, positions and deal history are separate reads. Retry the
+        # entire observation, never a submission, when a close/fill crosses them.
+        retryable = {'P2_DEMO_UNRECONCILED_BALANCE_CHANGE',
+                     'P2_DEMO_UNMAPPED_CONTROLLER_DEAL',
+                     'P2_DEMO_ACCOUNT_HISTORY_INCOMPLETE',
+                     'P2_DEMO_SNAPSHOT_CHANGED'}
+        failures = []
+        for attempt in range(3):
+            try:
+                facts = self._snapshot_once(require_fresh_quote=require_fresh_quote)
+            except ValueError as error:
+                if str(error) not in retryable:
+                    raise
+                failures.append(dict(code=str(error), **getattr(error, 'diagnostics', {})))
+                if attempt == 2:
+                    self._snapshot_diagnostics(failures, 'BLOCKED')
+                    raise
+                time.sleep(0.1)
+            else:
+                if failures:
+                    self._snapshot_diagnostics(failures, 'RECOVERED')
+                return facts
+
+    def _snapshot_diagnostics(self, failures, outcome):
+        # Local numeric evidence only; never serialize account IDs or credentials.
+        self.last_snapshot_diagnostics = dict(checked_at=self.clock().isoformat(),
+            outcome=outcome, failed_reads=failures, max_reads=3, orders_sent=0)
+        try:
+            atomic_json(self.path.with_suffix('.snapshot-check.json'), self.last_snapshot_diagnostics)
+        except OSError:
+            # A diagnostic write must not turn a recovered observation into a halt.
+            pass
+
+    @staticmethod
+    def _exposure_version(rows):
+        if rows is None:
+            raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
+        # Exclude floating P/L and market price: ordinary ticks are not lifecycle
+        # changes. Include partial fills, protection and pending-order volume.
+        names = ('ticket', 'identifier', 'type', 'symbol', 'volume', 'volume_current',
+                 'price_open', 'sl', 'tp', 'time_expiration')
+        return sorted(tuple(str(getattr(row, key, None)) for key in names) for row in rows)
+
+    def _snapshot_once(self, *, require_fresh_quote=True):
         facts = super().snapshot(require_fresh_quote=require_fresh_quote)
         state = self.read()
+        account = self.source.check_identity()
+        balance = signed(account.balance)
         positions = self.source.module.positions_get()
         if positions is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
         orders=self.source.module.orders_get()
         if orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
+        exposure = (self._exposure_version(positions), self._exposure_version(orders))
         known_orders={a.get('order_ticket'):a for a in state['attempts'].values() if a.get('order_ticket')}
         facts['pending_orders']=[{'signal_key':known_orders[o.ticket]['request']['signal_key']
             if o.ticket in known_orders else 'EXISTING_EXPOSURE'} for o in orders]
         # Preserve historical accounting across restart for reports, not entry
         # eligibility. The owner removed the cumulative-loss gate. Cash movements
         # that do not reconcile to our known trading ledger block later entries.
-        account = self.source.check_identity()
-        equity = number(account.equity, positive=True)
         closed_net = Decimal(0); spent = Decimal(0); known_tickets = set()
         verified_positions = {}
         for attempt in state['attempts'].values():
@@ -147,8 +192,15 @@ class NativeBroker(NativeChecks):
                                'floating_net_usd': str(signed(p.profit)+signed(p.swap))} for p in positions]
         floating_loss = sum(max(Decimal(0), -(signed(p.profit) + signed(p.swap))) for p in positions)
         from trading_app.p2.demo.account_movements import reconcile
-        cash, external_net, external_losses = reconcile(self, state, account.balance, closed_net, known_tickets)
-        facts.update(account_key=self.account_key(), balance_usd=str(account.balance), equity_usd=str(equity),
+        cash, external_net, external_losses = reconcile(self, state, balance, closed_net, known_tickets)
+        current_exposure = (self._exposure_version(self.source.module.positions_get()),
+                            self._exposure_version(self.source.module.orders_get()))
+        current_account = self.source.check_identity()
+        if balance != signed(current_account.balance) or exposure != current_exposure:
+            raise ValueError('P2_DEMO_SNAPSHOT_CHANGED')
+        equity = number(current_account.equity, positive=True)
+        facts.update(account_key=self.account_key(), balance_usd=str(balance), equity_usd=str(equity),
+                     margin_free=str(number(current_account.margin_free)),
                      loss_used_usd=str(max(spent + external_losses + floating_loss,
                                           number(state['baseline_equity']) + cash - equity, Decimal(0))),
                      loss_basis='PERSISTENT_ANCHOR_AND_RECONCILED_DEAL_LOSSES', realized_net_usd=str(closed_net),

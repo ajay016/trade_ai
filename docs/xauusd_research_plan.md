@@ -1,5 +1,33 @@
 # XAUUSD research plan
 
+## October 23: balance/history snapshot race repair (Phase 2.3 reliability)
+
+The native adapter now retries an inconsistent full read-only account snapshot
+up to three times and compares balance plus structural position/pending state
+before returning. This covers TP/SL/break-even closures and pending fills between
+reads; it never retries order submission. Persistent discrepancies, uncertain
+execution and account identity faults remain blocked. Local numeric mismatch
+records are saved in ignored native.snapshot-check.json; diagnostic write failure
+does not halt a recovered read. Signed risk settings and broker presets are unchanged.
+
+Implementation, tests, file responsibilities and exact owner-controlled recovery/
+restart commands: [p2_balance_snapshot_recovery.md](p2_balance_snapshot_recovery.md).
+No trading was started/stopped/restarted and no actual orders or ledger recovery
+were performed. Existing saved halts are not automatically removed. A running
+process needs an owner-controlled reload. Ten-day Phase 2.1-2.2 acceptance remains;
+Phase 3.2 ML protocol work is still next, with MetaApi after the agreed observation
+period and separate migration tests. This repair does not reset collected days.
+
+
+Validation completed: 14/14 snapshot-race tests, 16/16 full controller-stream
+checks, 104/104 related broker/accounting/pending/recovery/report-tooling checks,
+and 202/202 fixed acceptance cases (workflow-acceptance-13). Final-source saved
+week replay: 780 messages, 160/160 reviewed expectations passed, 620 unlabelled,
+zero halts. The replay uses synthetic quotes/fills and is not profit evidence.
+Startup acceptance/source-digest validation passed. All orders were simulated.
+Operational acceptance and real runtime observation remain pending.
+
+
 ## October 22: executable-quote refresh and contextual re-entry repair (Phase 2.3b/c/f)
 
 New market entries validate the refreshed executable quote against the original

@@ -40,7 +40,7 @@ class MatrixTests(TestCase):
         r=summarize(rows)|dict(cases=rows)
         self.assertIn('AROUND_ENTRY',{x['code'] for x in r['limitations']})
         self.assertIn('Sequence steps',render(r));self.assertNotIn('<script>',render(r))
-        self.assertEqual(r['version'],'workflow-acceptance-12')
+        self.assertEqual(r['version'],'workflow-acceptance-13')
 
     def test_report_escapes_text(self):
         r=summarize(self.rows())|dict(cases=self.rows(),failure_code='<script>bad</script>')
