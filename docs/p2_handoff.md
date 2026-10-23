@@ -1,5 +1,22 @@
 # P2 continuation handoff
 
+## October 23: remove first-fill slippage cancellation
+
+Owner explicitly requested removal of the 0.10 post-fill rule that skipped TP2.
+Engine.execute now logs confirmed adverse slippage and continues to the ordinary
+second-allocation checks: actual first-fill protection/risk, fresh quote, original
+deadline, entry distance and account funding. Numeric settings and approvals are
+unchanged. Unknown sends are never retried, and legacy partial records are not
+backfilled on restart. 120 offline regressions passed, including observed 0.119
+slippage, OPEN NEW/EXTRA/details/closes, funding loss and second-order lost ack.
+
+Code changed; running controller was NOT stopped or restarted and still needs an
+owner-controlled restart to load it. No real orders sent by this work. Phase
+2.3e/f maintenance; missing/deleted-source isolation remains a separate unresolved
+binding issue. Ten-day acceptance and ML work are unchanged. See
+[p2_slippage_continuation.md](p2_slippage_continuation.md).
+
+
 ## October 23: manual and automated demo coexistence
 
 Owner confirmed the manual positions were opened after the earlier crash and

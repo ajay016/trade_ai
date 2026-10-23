@@ -117,13 +117,15 @@ class DemoTests(TestCase):
         self.assertEqual(record['legs'][1]['fill_warning'],'P2_DEMO_SLIPPAGE_EXCEEDED')
         self.assertFalse(self.engine.reconcile(self.broker)['halted'])
 
-    def test_slipped_partial_survives_restart_without_second_send(self):
+    def test_first_fill_slippage_continues_pair_and_restart_never_resends(self):
         self.broker.behaviors=['slippage']
-        self.assertEqual(self.execute()['state'],'OPEN_PARTIAL')
+        record=self.execute()
+        self.assertEqual(record['state'],'OPEN_PAIR')
+        self.assertEqual(record['legs'][0]['fill_warning'],'P2_DEMO_SLIPPAGE_EXCEEDED')
         restarted=Engine(self.engine.path,self.settings,lambda:self.now)
         self.assertFalse(restarted.reconcile(self.broker)['halted'])
-        self.assertEqual(restarted.execute(self.row,self.broker,self.settings.digest)['state'],'OPEN_PARTIAL')
-        self.assertEqual(len(self.broker.requests),1)
+        self.assertEqual(restarted.execute(self.row,self.broker,self.settings.digest)['state'],'OPEN_PAIR')
+        self.assertEqual(len(self.broker.requests),2)
 
     def test_tp1_close_does_not_move_survivor_stop(self):
         self.execute(); sl=self.broker.requests[1]['sl']

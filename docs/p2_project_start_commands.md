@@ -99,3 +99,7 @@ Manual coexistence setup (once, controller stopped, only after owner authorizati
 `python -m trading_app.services.p2_manual_trades`. It saves observation-only
 support; it changes no risk settings and starts nothing. See
 [p2_manual_trade_coexistence.md](p2_manual_trade_coexistence.md).
+
+First-fill slippage no longer cancels TP2 in the updated code. A running process
+needs a normal owner-controlled restart to load this change. See
+[p2_slippage_continuation.md](p2_slippage_continuation.md).

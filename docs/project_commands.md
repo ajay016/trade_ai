@@ -1,5 +1,12 @@
 # Project command reference
 
+Slippage continuation verification: `python -m unittest discover -s tests -p
+"test_p2_slippage_continuation.py" -v` (run as one line). Success: OK. No MT5
+connection or real orders. Updated code needs an owner-controlled normal restart;
+see [p2_project_start_commands.md](p2_project_start_commands.md). No new settings
+migration command is needed. Do not backfill a previously skipped second allocation.
+
+
 ## Manual trades alongside P2 automation
 
 With the controller stopped and owner authorization, run

@@ -1,5 +1,12 @@
 # Project file map
 
+`p2/demo/engine.py` now retains confirmed slippage as a warning and continues
+second-allocation validation. `tests/test_p2_slippage_continuation.py` covers the
+observed 0.119 case, full controller lifecycle, funding changes, acknowledgement
+loss and legacy partial records. `docs/p2_slippage_continuation.md` records behavior,
+testing and restart requirements. No risk-setting file changed.
+
+
 ## Manual coexistence additions
 
 - `p2/demo/manual_exposure.py`: signed policy validation; classify manual tickets

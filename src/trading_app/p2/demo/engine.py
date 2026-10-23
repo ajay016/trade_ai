@@ -400,15 +400,11 @@ class Engine:
                         raise ValueError('P2_DEMO_FILL_UNCONFIRMED')
                     leg['status']=evidence['status']
                     if confirmed(request,evidence) and adverse_slippage(request,evidence)>number(request['slippage_buffer']):
-                        # A verified fill cannot be made unknown by a price-quality
-                        # breach. Keep its protection/monitoring; do not add exposure.
+                        # Slippage is execution-quality evidence, not permission
+                        # to discard TP2. The next iteration rechecks protection,
+                        # actual first-fill risk, fresh quote and account funding.
                         leg['fill_warning']='P2_DEMO_SLIPPAGE_EXCEEDED'
                         leg['adverse_slippage']=str(adverse_slippage(request,evidence))
-                        if index==0:
-                            record.update(state='OPEN_PARTIAL',completion='PARTIAL_PAIR_SLIPPAGE',
-                                          unsent_allocations=[2])
-                            atomic_json(self.path,state)
-                            return record
                     atomic_json(self.path,state)
                 record['state']='PENDING_PAIR' if all(l['status']=='PENDING' for l in record['legs']) else 'OPEN_PAIR'
                 if key in state.get('replacements',{}):
