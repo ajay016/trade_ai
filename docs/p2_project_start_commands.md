@@ -103,3 +103,6 @@ support; it changes no risk settings and starts nothing. See
 First-fill slippage no longer cancels TP2 in the updated code. A running process
 needs a normal owner-controlled restart to load this change. See
 [p2_slippage_continuation.md](p2_slippage_continuation.md).
+
+The partial-group admission repair also requires a normal restart to load. It
+does not increase the saved maximum number of automated signal groups.

@@ -1,5 +1,12 @@
 # Project file map
 
+`p2/demo/engine.py::verified_unsent_partial` verifies known partial ownership and
+unsent proof before concurrent admission; it does not change the group cap.
+`tests/test_p2_partial_admission.py` tests consecutive/EXTRA entries, group limits,
+restart, targeted closes, uncertain first fills and hidden second attempts.
+`docs/p2_partial_admission.md` documents behavior and remaining linking limitations.
+
+
 `p2/demo/engine.py` now retains confirmed slippage as a warning and continues
 second-allocation validation. `tests/test_p2_slippage_continuation.py` covers the
 observed 0.119 case, full controller lifecycle, funding changes, acknowledgement

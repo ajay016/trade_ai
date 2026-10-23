@@ -1,5 +1,12 @@
 # Project command reference
 
+Partial-group verification: `python -m unittest discover -s tests -p "test_p2_partial_admission.py" -v`.
+Success is OK; synthetic accounts only. No new settings command. A normal
+owner-controlled restart loads the updated code; existing runtime is unchanged.
+See [p2_project_start_commands.md](p2_project_start_commands.md). Group capacity
+rejections remain enforced and should not be confused with parser failure.
+
+
 Slippage continuation verification: `python -m unittest discover -s tests -p
 "test_p2_slippage_continuation.py" -v` (run as one line). Success: OK. No MT5
 connection or real orders. Updated code needs an owner-controlled normal restart;

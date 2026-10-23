@@ -182,6 +182,28 @@ def accepted(request,evidence):
     return confirmed(request,evidence) or pending_confirmed(request,evidence)
 
 
+def verified_unsent_partial(record, broker):
+    """A proved one-fill/one-unsent pair is exposure, not an unknown submission.
+
+    Native reservation checks still count its slot and actual risk. Never infer
+    no-send from a missing engine leg alone, or retroactively submit that leg.
+    """
+    legs=record.get('legs',[])
+    if (record.get('state')!='OPEN_PARTIAL'
+            or record.get('completion') not in ('PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED')
+            or record.get('unsent_allocations')!=[2] or len(legs)!=1
+            or legs[0].get('status')!='FILLED' or legs[0]['request'].get('allocation')!=1):
+        return False
+    request=legs[0]['request']
+    native=broker.read().get('attempts',{})
+    attempts={k:a for k,a in native.items() if a['request']['signal_key']==request['signal_key']}
+    if (set(attempts)!={request['client_key']}
+            or attempts[request['client_key']]['request']!=request
+            or attempts[request['client_key']]['status']!='FILLED'):
+        return False
+    return confirmed(request,broker.evidence(request))
+
+
 class Engine:
     def __init__(self,path,settings,clock, *, pending_enabled=False, stop_cap_enabled=False, replacement_enabled=False, replacement_shadow=False):
         self.retry_sleep = sleep
@@ -228,7 +250,8 @@ class Engine:
                 broker.concurrency_guard()
                 # An unresolved submission is not another available group slot.
                 # Concurrent independent ideas never trigger opposite replacement.
-                if any(r['state'] not in ('OPEN_PAIR','PENDING_PAIR') for r in active):
+                if any(r['state'] not in ('OPEN_PAIR','PENDING_PAIR')
+                       and not verified_unsent_partial(r,broker) for r in active):
                     raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
             if not concurrent and (self.replacement_enabled or self.replacement_shadow) and len(active)==1 and active[0]['state']=='OPEN_PAIR':
                 self._replace_record(state,active[0],signal,row,broker)

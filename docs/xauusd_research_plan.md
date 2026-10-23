@@ -1,5 +1,25 @@
 # XAUUSD research plan
 
+## October 23: consecutive entry after a verified partial group
+
+The latest OPEN NEW message was recognized but rejected as
+P2_GROUP_RECONCILIATION_REQUIRED because a prior known one-fill/one-unsent group
+was OPEN_PARTIAL. Engine admission incorrectly treated all partials as unknown.
+Added verified_unsent_partial: exact known skip proof, one matching FILLED native
+attempt and current protected fill are required. Native risk/margin/group-slot
+checks still run; no missing second allocation is backfilled. 132 regression tests
+passed, followed by all five focused cases after the final uncertainty guard.
+
+The inspected account already had two active groups, matching its saved maximum
+of two. This repair does not make a third group eligible or change risk settings.
+The later basket SL message was separately blocked by deleted-source binding,
+which remains unresolved. The controller was not stopped/restarted, no real order
+was sent by this work, and running code needs an owner-controlled restart.
+Phase 2.3e/f maintenance; acceptance/ML plans unchanged. See
+[p2_partial_admission.md](p2_partial_admission.md). Private evidence is in
+`data/p2/reports/partial_admission_20261023.json`.
+
+
 ## October 23: remove first-fill slippage cancellation
 
 Owner explicitly requested removal of the 0.10 post-fill rule that skipped TP2.
