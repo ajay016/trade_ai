@@ -1,5 +1,23 @@
 # XAUUSD research plan
 
+## October 23: resume with verified owned exposure
+
+Fixed the startup deadlock where run refused a saved halt and resume required a
+flat account. Recovery now preserves verified bot-owned positions and pending
+orders while checking exact engine/native ownership, protection, coverage and
+reservations. Uncertain submissions, unowned exposure and unfinished replacement
+transactions still block. No automatic startup, risk change or liquidation.
+
+157 recovery/account/pending/concurrency regressions passed, followed by all 10
+focused recovery tests after the final adjustment. Actual no-order resume was
+attempted; it is still blocked by P2_DEMO_RECOVERY_UNOWNED_EXPOSURE. The broker
+contains positions outside this controller's ledger; ownership clarification is
+pending. Do not describe the controller as ready or the halt as cleared.
+See [p2_open_position_recovery.md](p2_open_position_recovery.md) and the updated
+[p2_project_start_commands.md](p2_project_start_commands.md). This is Phase 2.3e/f
+maintenance; ten-day acceptance and ML/holdout plans remain unchanged.
+
+
 ## October 23: stale-quote preflight recovery (Phase 2.3e/f)
 
 OPEN/EXTRA now refresh after parent resolution and retry stale read-only checks

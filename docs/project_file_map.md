@@ -1,5 +1,15 @@
 # Project file map
 
+## Owned-exposure restart recovery
+
+- `src/trading_app/p2/demo/run_control.py`: recover_owned_exposure verifies
+  existing positions/pending orders before clearing a halt without submitting.
+- `tests/test_p2_open_recovery.py`: overlap, management after recovery, pending
+  activation, duplicate prevention, ownership/protection and uncertainty checks.
+- `docs/p2_open_position_recovery.md`: failure explanation, commands and results.
+- `docs/p2_project_start_commands.md`: revised recovery instructions.
+
+
 ## Stale-quote recovery files
 
 - `p2/demo/quote_guard.py`: read-only bounded retry and snapshot-age validation.

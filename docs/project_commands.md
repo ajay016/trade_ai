@@ -1,5 +1,18 @@
 # Project command reference
 
+## Recover while bot-owned trades remain open
+
+`p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`
+now accepts fully verified owned open/pending trades without closing them. It
+sends no orders and does not start automation. Only after RESTART_CHECK_PASSED,
+use the normal run command. RECOVERY_UNOWNED_EXPOSURE means positions/orders
+outside the bot ledger need resolution; do not delete journals or repeat startup.
+See [p2_project_start_commands.md](p2_project_start_commands.md).
+
+Test: `python -m unittest discover -s tests -p "test_p2_open_recovery.py" -v`
+uses fake adapters; success is OK. Details: [p2_open_position_recovery.md](p2_open_position_recovery.md).
+
+
 ## Stale-quote recovery verification
 
 In a separate VS Code terminal using the venv interpreter:

@@ -70,7 +70,12 @@ python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Fi
 ```
 
 This checks broker records and clears a recoverable halt. **It does not start
-trading or send orders.** Only after **`P2_DEMO_RESTART_CHECK_PASSED`**, run:
+trading or send orders. Verified bot-owned open trades and pending orders can
+remain open: recovery preserves their sizes, SL/TPs and identities. Unknown
+positions, missing protection or unresolved submissions still block recovery.
+You do **not** need to close verified bot trades just to restart.
+
+Only after **`P2_DEMO_RESTART_CHECK_PASSED`**, run:
 
 ```powershell
 python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
@@ -79,6 +84,11 @@ python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files
 Check status in Terminal 2. If recovery does not pass, keep the error output;
 do not repeatedly run startup or delete halt/ledger files. `run` deliberately
 refuses an unresolved saved halt so it cannot trade using unverified account state.
+
+`P2_DEMO_ACCOUNT_MOVEMENTS_REQUIRE_RESUME` means account history needs reconciliation;
+use the same `resume` command above. The former `RESUME_REQUIRES_FLAT_ACCOUNT`
+deadlock is fixed for verified owned exposure. `resume` success leaves automation
+stopped (`READY_TO_START`, orders disabled); the following `run` starts it.
 
 **Routine: start → check status → Ctrl+C/stop → wait for exit.**
 **After a halt: resume → wait for PASSED → start → check status.**

@@ -41,17 +41,17 @@ class InspectionTests(TestCase):
         self.assertTrue(r['restart_check_would_pass'])
         self.assertTrue(self.b.engine_path.with_suffix('.stop').exists())
 
-    def test_open_account_blocks_and_retains_current_counts(self):
+    def test_owned_open_account_passes_without_clearing_original_halt(self):
         r=self.check()
-        self.assertEqual(r['status'],'P2_RECOVERY_INSPECTION_BLOCKED')
+        self.assertEqual(r['status'],'P2_RECOVERY_INSPECTION_PASSED')
         self.assertEqual(r['open_position_count'],2)
-        self.assertFalse(r['restart_check_would_pass'])
+        self.assertTrue(r['restart_check_would_pass'])
 
     def test_missing_protection_is_reported_without_repair(self):
         self.f.f.positions[0].sl=0
         r=self.check()
         self.assertEqual(r['status'],'P2_RECOVERY_INSPECTION_BLOCKED')
-        self.assertEqual(r['error'],'P2_DEMO_RESUME_REQUIRES_FLAT_ACCOUNT')
+        self.assertIn(r['error'],('P2_DEMO_RECONCILIATION_REQUIRED','P2_DEMO_RECOVERY_UNOWNED_EXPOSURE'))
         self.assertEqual(r['positions_without_sl'],1)
         self.assertEqual(self.f.f.positions[0].sl,0)
 

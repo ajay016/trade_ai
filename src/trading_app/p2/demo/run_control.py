@@ -42,7 +42,7 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
     if not all(facts[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
     if facts['positions'] or facts['pending_orders']:
-        raise ValueError('P2_DEMO_RESUME_REQUIRES_FLAT_ACCOUNT')
+        return recover_owned_exposure(broker, settings, native, facts, audit_path, clock)
     engine = Engine(broker.engine_path, settings, clock)
     state = engine.reconcile(broker, monitoring=True) if engine.path.exists() else None
     if any(a['status'] not in {'CLOSED','CANCELED','EXPIRED','REJECTED'} for a in native['attempts'].values()):
@@ -135,5 +135,72 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
     # before the final unlink still blocks trading; immutable attempts remain.
     if state:
         atomic_json(engine.path, state | {'halted': False})
+    engine.path.with_suffix('.stop').unlink(missing_ok=True)
+    return report
+
+
+def recover_owned_exposure(broker, settings, native, facts, audit_path, clock):
+    """Clear a halt only after exact owned exposure is reconciled; never send.
+
+    Open positions are not a reason to require liquidation. Unknown sends,
+    half-completed replacements and unmatched engine/native records still block.
+    """
+    engine = Engine(broker.engine_path, settings, clock)
+    if not engine.path.exists():
+        raise ValueError('P2_DEMO_EXECUTION_STATE_MISSING')
+    state = engine.reconcile(broker, monitoring=True)
+    allowed = {'FILLED','PENDING','CLOSED','CANCELED','EXPIRED','REJECTED'}
+    if (any(r['state'] not in {'OPEN_PAIR','OPEN_PARTIAL','PENDING_PAIR','SETTLED'}
+            for r in state['signals'].values())
+            or any(t['state'] in {'CLOSING','REQUIRES_REVIEW','ENTRY_ATTEMPTED'}
+                   for t in state.get('replacements',{}).values())):
+        raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+    covered = set(); seen = set()
+    for key, record in state['signals'].items():
+        for leg in record['legs']:
+            request = leg['request']; client = request['client_key']
+            if client in seen or request['signal_key'] != key:
+                raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+            seen.add(client)
+            attempt = native['attempts'].get(client)
+            if (attempt is None and leg.get('status')=='NOT_SENT'
+                    and record.get('completion')=='PAIR_WITH_UNSENT_ALLOCATIONS'):
+                from trading_app.p2.demo.native_groups import NativeGroups, contract
+                reserved = NativeGroups(broker).store().read()['groups'].get(key,{}).get('legs',{}).get(client)
+                if not reserved or reserved['request_digest']!=contract(request):
+                    raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+                continue  # Preserve prior durable no-send recovery; never fill it.
+            if (client in covered or not attempt or request['signal_key'] != key
+                    or attempt['request'] != request or attempt['status'] not in allowed
+                    or leg['status'] != attempt['status']):
+                raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+            covered.add(client)
+    if covered != set(native['attempts']):
+        raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
+    filled = {k for k,a in native['attempts'].items() if a['status']=='FILLED'}
+    pending = [a for a in native['attempts'].values() if a['status']=='PENDING']
+    # Snapshot ownership is established by exact broker evidence, not symbol or
+    # direction alone. Reject extra/manual exposure rather than adopting it.
+    if (len(facts['positions']) != len(filled)
+            or {p.get('client_key') for p in facts['positions']} != filled
+            or len(facts['pending_orders']) != len(pending)
+            or any(p['signal_key'] not in state['signals'] for p in facts['pending_orders'])):
+        raise ValueError('P2_DEMO_RECOVERY_UNOWNED_EXPOSURE')
+    atomic_json(engine.path, state | {'halted':True})
+    from trading_app.p2.demo.native_groups import NativeGroups
+    groups = NativeGroups(broker).sync()
+    if groups['status']=='BLOCKED':
+        raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+    report = dict(status='P2_DEMO_RESTART_CHECK_PASSED', checked_at=clock().isoformat(),
+                  orders_enabled=False, orders_sent_this_command=0,
+                  recovered_partial_pairs=0, tracked_attempts=len(native['attempts']),
+                  open_position_count=len(facts['positions']), pending_order_count=len(pending),
+                  group_reservations=groups, open_positions_preserved=True,
+                  interpretation='HALT_CLEARED_AFTER_OWNED_EXPOSURE_RECONCILIATION_START_SEPARATELY')
+    report.update({k:facts[k] for k in ('balance_usd','equity_usd','realized_net_usd','loss_used_usd')})
+    report.update({k:facts.get(k,'0') for k in ('external_cashflow_usd','external_realized_net_usd')})
+    # Publish evidence before clearing the halt. Neither operation arms the broker.
+    atomic_json(audit_path,report)
+    atomic_json(engine.path,state | {'halted':False})
     engine.path.with_suffix('.stop').unlink(missing_ok=True)
     return report

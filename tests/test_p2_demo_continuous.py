@@ -73,7 +73,9 @@ class ContinuousTests(TestCase):
         self.controller.persist([self.c.event(2)])
         self.assertFalse(self.f.sends)
         decision = self.c.journal.rows[next(reversed(self.c.journal.rows))]['demo_decision']
-        self.assertEqual(decision['outcome'], 'P2_DEMO_STALE_QUOTE')
+        # Bounded quote refresh consumes the original deadline; it never sends
+        # against the weekend's stale tick or renews the signal's validity.
+        self.assertEqual(decision['outcome'], 'P2_DEMO_STALE_SIGNAL')
 
     def test_decision_survives_restart_and_is_redacted_with_source(self):
         self.c.rehearse(); self.controller.persist([self.c.event(2)])
@@ -102,11 +104,15 @@ class ContinuousTests(TestCase):
         self.c.make_controller().persist([self.c.event(2)])
         self.assertEqual(len(self.f.sends), 2)
 
-    def test_recovery_refuses_open_pair(self):
+    def test_recovery_preserves_verified_open_pair(self):
         self.c.rehearse(); self.controller.persist([self.c.event(2)])
         self.controller.engine.stop()
-        with self.assertRaisesRegex(ValueError, 'FLAT_ACCOUNT'): self.recover()
-        self.assertTrue(self.controller.engine.read()['halted'])
+        before=len(self.f.sends)
+        result=self.recover()
+        self.assertEqual(result['open_position_count'],2)
+        self.assertEqual(len(self.f.sends),before)
+        self.assertFalse(self.controller.engine.read()['halted'])
+        self.assertFalse(result['orders_enabled'])
 
     def test_recovery_refuses_loss_budget_exhausted_and_account_change(self):
         self.c.rehearse(); self.controller.persist([self.c.event(2)])
