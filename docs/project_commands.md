@@ -1,5 +1,23 @@
 # Project command reference
 
+## Stale-quote recovery verification
+
+In a separate VS Code terminal using the venv interpreter:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2_stale_preflight.py" -v
+python -m unittest discover -s tests -p "test_p2_quote_retry.py" -v
+python -m unittest discover -s tests -p "test_p2_pending_sequences.py" -v
+python -m trading_app.services.p2_demo_run status
+```
+
+Tests use fake external adapters and temporary ledgers; success is OK. Status is
+read-only. Existing processes do not load the repair until deliberately restarted.
+See [p2_stale_quote_retry.md](p2_stale_quote_retry.md) for results and boundaries;
+[p2_project_start_commands.md](p2_project_start_commands.md) remains the short
+start/stop/recovery guide. No command or risk configuration migration is needed.
+
+
 ## October 23: explicit EXTRA independent-entry repair (Phase 2.3b/c/f)
 
 Standalone OPEN EXTRA BUY/SELL can proceed through ordinary independent-group

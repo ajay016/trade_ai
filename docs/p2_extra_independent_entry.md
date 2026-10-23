@@ -87,4 +87,6 @@ python -m trading_app.services.p2_demo_run status
 No `.env.example`, saved approval, lot schedule, stop policy or risk-setting
 migration is required. Tests establish these covered behaviours, not an error-free
 system or a guarantee every channel instruction will execute. The separately
-observed provisional precheck quote-aging gap remains outside this linking repair.
+observed provisional precheck quote-aging gap is addressed by the subsequent
+[stale-quote recovery repair](p2_stale_quote_retry.md); that repair also requires
+an operator-controlled restart to become active.

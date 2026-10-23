@@ -1,5 +1,15 @@
 # Project file map
 
+## Stale-quote recovery files
+
+- `p2/demo/quote_guard.py`: read-only bounded retry and snapshot-age validation.
+- `p2/demo/provisional.py`: refresh after parent/context resolution before OPEN/EXTRA preview.
+- `p2/demo/engine.py`: preflight and unsent-allocation retry with original deadlines.
+- `p2/demo/controller.py`: persist preflight rejection evidence in decision diagnostics.
+- `tests/test_p2_stale_preflight.py`: full streams, overlap, management and failure cases.
+- `docs/p2_stale_quote_retry.md`: behaviour, test commands/results and activation limits.
+
+
 ## October 23: explicit EXTRA independent-entry repair (Phase 2.3b/c/f)
 
 Standalone OPEN EXTRA BUY/SELL can proceed through ordinary independent-group

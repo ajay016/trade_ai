@@ -9,7 +9,7 @@ from decimal import Decimal
 import json
 from time import sleep
 
-from trading_app.p2.demo.quote_guard import DecisionRejected, NoSendQuoteMove
+from trading_app.p2.demo.quote_guard import DecisionRejected, NoSendQuoteMove, retry_unsent_check, require_fresh_snapshot
 from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
@@ -93,11 +93,7 @@ def plans(signal, snapshot, settings, now):
             snapshot['demo'] is not True or snapshot['hedging'] is not True or
             snapshot['connected'] is not True or snapshot['trade_allowed'] is not True):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
-    age=(now-timestamp(snapshot['quote_at'])).total_seconds()
-    if not 0<=age<=float(settings.max_quote_age_seconds):
-        raise DecisionRejected('P2_DEMO_STALE_QUOTE',{'quote_at':snapshot['quote_at'],
-            'quote_age_seconds':age,'max_quote_age_seconds':float(settings.max_quote_age_seconds),
-            'bid':snapshot['bid'],'ask':snapshot['ask']})
+    age=require_fresh_snapshot(snapshot,settings,now)
     bid,ask=number(snapshot['bid'],positive=True),number(snapshot['ask'],positive=True)
     if ask<bid or ask-bid>number(settings.max_spread):
         raise ValueError('P2_DEMO_SPREAD_LIMIT')
@@ -253,17 +249,30 @@ class Engine:
                 self._cancel_record(state,active[0],broker)
                 if active[0]['state']!='SETTLED':
                     raise ValueError('P2_DEMO_PENDING_ACTIVATED')
-            snapshot=broker.snapshot()
-            if state['account_key'] and snapshot['account_key']!=state['account_key']:
-                raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             from trading_app.p2.demo.native_groups import NativeGroups
-            if concurrent:snapshot=NativeGroups(broker).project(snapshot,key)
-            requests=plans(signal,snapshot,self.settings,self.clock())
+            preflight_rejections=getattr(broker,'last_preflight_quote_rejections',[])
+            broker.last_preflight_quote_rejections=preflight_rejections
+            def validate_preflight():
+                if self.path.with_suffix('.stop').exists():
+                    raise ValueError('P2_DEMO_HALTED')
+                candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
+            def preview():
+                snapshot=broker.snapshot()
+                if state['account_key'] and snapshot['account_key']!=state['account_key']:
+                    raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
+                if concurrent:snapshot=NativeGroups(broker).project(snapshot,key)
+                requests=plans(signal,snapshot,self.settings,self.clock())
+                if entry_lineage:
+                    for request in requests:request['entry_lineage']=dict(entry_lineage)
+                if concurrent:NativeGroups(broker).preview(requests)
+                require_fresh_snapshot(snapshot,self.settings,self.clock())
+                return snapshot,requests
+            # This callback only observes/previews; persisted entry intent and
+            # broker.submit are below, outside the retry boundary.
+            snapshot,requests=retry_unsent_check(preview,validate_preflight,self.retry_sleep,
+                self.clock,preflight_rejections,'ENGINE_PREVIEW')
             if requests[0].get('equity_sizing'):
                 signal['equity_sizing'] = requests[0]['equity_sizing']
-            if entry_lineage:
-                for request in requests:request['entry_lineage']=dict(entry_lineage)
-            if concurrent:NativeGroups(broker).preview(requests)
             if self.stop_cap_enabled and self.settings.max_combined_risk_usd not in PRICE_POLICIES:
                 # Freeze one SL for both allocations, even if equity/quotes move
                 # between sends. Rechecks may reject, never silently resize risk.
@@ -278,6 +287,8 @@ class Engine:
                 signal['pending_expires_at']=requests[0]['expires_at']
             state['account_key']=snapshot['account_key']
             record={'state':'PREPARED','legs':[]}
+            if preflight_rejections:
+                record['preflight_quote_rejections']=list(preflight_rejections)
             if entry_lineage:record['entry_lineage']=dict(entry_lineage)
             if row.get('provisional_entry'):
                 record['provisional_entry'] = row['provisional_entry']
@@ -297,6 +308,11 @@ class Engine:
                     for quote_attempt in range(100):
                         leg = None
                         try:
+                            if self.path.with_suffix('.stop').exists():
+                                raise ValueError('P2_DEMO_HALTED')
+                            # Validate before reading too: a stream of failed
+                            # quote reads must not bypass the original deadline.
+                            candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
                             fresh=broker.snapshot()
                             if fresh['account_key']!=state['account_key']:
                                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
@@ -326,6 +342,10 @@ class Engine:
                             atomic_json(self.path,state)
                             evidence=broker.submit(request)
                         except ValueError as error:
+                            # No leg has been persisted and submit has not been
+                            # invoked for this allocation. Refresh stale reads,
+                            # preserving any confirmed first allocation exactly.
+                            stale_unsent = leg is None and str(error)=='P2_DEMO_STALE_QUOTE'
                             # A quote retry can become ineligible. With no new
                             # submit intent, ordinary price/funding rejection is
                             # a skipped remainder, not an uncertain execution.
@@ -341,7 +361,7 @@ class Engine:
                             # preserve any accepted first leg, never chase the price.
                             invalid_unsent_limit = (signal.get('entry_kind')=='LIMIT'
                                 and str(error)=='P2_DEMO_LIMIT_NOT_RESTING')
-                            if leg is None and (invalid_unsent_limit or str(error) in retry_rejections):
+                            if leg is None and not stale_unsent and (invalid_unsent_limit or str(error) in retry_rejections):
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2],
@@ -351,14 +371,15 @@ class Engine:
                             # A generic failure after submit remains uncertain.
                             # Only the adapter's typed pre-intent proof permits
                             # removing this unsent engine leg and refreshing it.
-                            if (str(error) != 'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED' or
-                                    leg is not None and not isinstance(error, NoSendQuoteMove)):
+                            if (not stale_unsent and (str(error) != 'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED' or
+                                    leg is not None and not isinstance(error, NoSendQuoteMove))):
                                 raise
                             if leg is not None:
                                 record['legs'].pop()
                             record['state'] = 'SUBMITTING' if record['legs'] else 'PREPARED'
                             record.setdefault('quote_rejections', []).append(dict(
                                 allocation=index+1, at=self.clock().isoformat(), native_send_attempted=False,
+                                reason=str(error),
                                 diagnostics=getattr(error,'diagnostics',{})))
                             atomic_json(self.path,state)
                             # Proven pre-send failures may refresh either allocation;

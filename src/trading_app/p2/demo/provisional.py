@@ -391,7 +391,24 @@ def handle(controller, row):
             controller.record_decision(row, 'PROVISIONAL_DUPLICATE')
             return True
         broker = controller.broker
-        snapshot = broker.snapshot()
+        from trading_app.p2.demo.quote_guard import retry_unsent_check, require_fresh_snapshot
+        rejections = broker.last_preflight_quote_rejections = []
+        def validate():
+            # This preview creates the first inline-validation proof, so it
+            # cannot require that proof already exists. Sending still uses guard().
+            from trading_app.p2.demo.controller import bind_consent
+            bind_consent(controller.approval_path, controller.settings, controller.secret, broker)
+            if controller.engine.read()['halted']:
+                raise ValueError('P2_DEMO_HALTED')
+            if controller.stopping():
+                raise ValueError('P2_DEMO_STOP_REQUESTED')
+            if controller.expired():
+                raise ValueError('P2_DEMO_SESSION_EXPIRED')
+            fresh(controller, row)
+        def checked(operation, stage):
+            return retry_unsent_check(operation, validate, controller.engine.retry_sleep,
+                                      controller.clock, rejections, stage)
+        snapshot = checked(broker.snapshot, 'PROVISIONAL_SNAPSHOT')
         derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
         lineage = entry_lineage(controller, row, op, derived)
         if op.action == 'HEDGE' and any(
@@ -407,26 +424,34 @@ def handle(controller, row):
             if (len(events) != 1 or not holds
                     or any(events[0]['target_outcomes'].get(key) != 'HOLD_RECORDED' for key in holds)):
                 raise ValueError('P2_PROVISIONAL_HEDGE_HOLD_NOT_CONFIRMED')
-            snapshot = broker.snapshot()  # HOLD processing may have consumed quote freshness.
+            snapshot = checked(broker.snapshot, 'PROVISIONAL_AFTER_HOLD')
             derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
         # Use the same geometry, broker preview and aggregate reservations before
         # certifying startup; the engine repeats them immediately before sending.
-        signal = candidate(derived, controller.clock(), controller.settings)
         from trading_app.p2.demo.native_groups import NativeGroups
-        if getattr(broker, 'max_active_groups', 1) > 1:
-            snapshot = NativeGroups(broker).project(snapshot, signal['key'])
-        requests = plans(signal, snapshot, controller.settings, controller.clock())
-        if lineage:
-            for r in requests:
-                r['entry_lineage'] = lineage
-        check = broker.check_pair(requests, snapshot, controller.settings)
-        if check['blockers']:
-            raise ValueError(check['blockers'][0])
+        def preview():
+            # Re-read after parent/context work; it may have aged the envelope's
+            # quote. Freeze that envelope's SL/TP/entry bounds across retries.
+            snapshot = broker.snapshot()
+            signal = candidate(derived, controller.clock(), controller.settings)
+            if getattr(broker, 'max_active_groups', 1) > 1:
+                snapshot = NativeGroups(broker).project(snapshot, signal['key'])
+            requests = plans(signal, snapshot, controller.settings, controller.clock())
+            if lineage:
+                for r in requests:
+                    r['entry_lineage'] = lineage
+            check = broker.check_pair(requests, snapshot, controller.settings)
+            if check['blockers']:
+                raise ValueError(check['blockers'][0])
+            # Detect freshness consumed by native preview as well as projection.
+            require_fresh_snapshot(snapshot, controller.settings, controller.clock())
+        checked(preview, 'PROVISIONAL_PREVIEW')
         candidate(derived, controller.clock(), controller.settings)
         checked_at = controller.clock().isoformat()
         controller.journal.save_demo_check(row['revision'], dict(status='PASSED_REQUEST_CHECKS',
             settings_digest=controller.settings.digest, checked_at=checked_at, orders_sent=0,
-            execution_eligible=False, provisional_entry=derived['provisional_entry'], blockers=[]))
+            execution_eligible=False, provisional_entry=derived['provisional_entry'], blockers=[],
+            quote_rejections=list(rejections)))
         from trading_app.p2.demo.controller import seal
         atomic_json(controller.proof_path, seal(dict(account_key=broker.account_key(),
             settings_digest=controller.settings.digest, revision=row['revision'], checked_at=checked_at), controller.secret))

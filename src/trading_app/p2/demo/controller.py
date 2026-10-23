@@ -340,6 +340,7 @@ class DemoController(ShadowRecorder):
         self.seen.update(self.journal.rows)
         for row in fresh:
             self.broker.last_quote_diagnostics={}
+            self.broker.last_preflight_quote_rejections=[]
             from trading_app.p2.demo.context_entry import handle as handle_reentry
             if handle_reentry(self,row):
                 continue
@@ -492,6 +493,8 @@ class DemoController(ShadowRecorder):
     def record_decision(self, row, outcome, *, error=None, parse_reason=None):
         from trading_app.p2.demo.quote_guard import DecisionRejected
         diagnostics=dict(getattr(self.broker,'last_quote_diagnostics',{}) or {})
+        if getattr(self.broker,'last_preflight_quote_rejections',None):
+            diagnostics['preflight_quote_rejections']=list(self.broker.last_preflight_quote_rejections)
         if isinstance(error,DecisionRejected):
             diagnostics.update(error.diagnostics)
         decision = {

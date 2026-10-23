@@ -15,6 +15,43 @@ class NoSendQuoteMove(ValueError):
         super().__init__('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
 
 
+def require_fresh_snapshot(snapshot, settings, now):
+    """Recheck age after slow preview work without rebuilding order requests."""
+    age = (now - timestamp(snapshot['quote_at'])).total_seconds()
+    if not 0 <= age <= float(settings.max_quote_age_seconds):
+        raise DecisionRejected('P2_DEMO_STALE_QUOTE', {
+            'quote_at': snapshot['quote_at'], 'quote_age_seconds': age,
+            'max_quote_age_seconds': float(settings.max_quote_age_seconds),
+            'bid': snapshot['bid'], 'ask': snapshot['ask']})
+    return age
+
+
+def retry_unsent_check(check, validate, sleep, clock, rejections, stage):
+    """Retry a read-only check, never a callback that submits or manages orders.
+
+    Each caller is strictly before its entry send intent. Keep the original
+    message deadline and a hard bound even if the clock stalls. Non-quote
+    failures propagate unchanged; stale quotes do not grant risk exceptions.
+    """
+    for attempt in range(100):
+        validate()
+        try:
+            result = check()
+        except ValueError as error:
+            if str(error) != 'P2_DEMO_STALE_QUOTE':
+                raise
+            rejections.append(dict(stage=stage, at=clock().isoformat(),
+                native_send_attempted=False, reason=str(error),
+                diagnostics=getattr(error, 'diagnostics', {})))
+            if attempt == 99:
+                raise DecisionRejected('P2_DEMO_QUOTE_RETRY_EXHAUSTED',
+                                       {'stage': stage, 'refresh_attempts': 100}) from error
+            sleep(0.1)
+            continue
+        validate()  # A slow read/check must not extend receipt/publication age.
+        return result
+
+
 def quote_facts(source,max_age,require_fresh,sleep):
     initial=None
     for attempt in range(11):

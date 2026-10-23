@@ -1,5 +1,22 @@
 # XAUUSD research plan
 
+## October 23: stale-quote preflight recovery (Phase 2.3e/f)
+
+OPEN/EXTRA now refresh after parent resolution and retry stale read-only checks
+before entry intent. Unsent allocation checks also retry without repeating a
+confirmed fill. Original deadlines and all approved risk settings remain in force;
+unknown send outcomes still require reconciliation. See
+[p2_stale_quote_retry.md](p2_stale_quote_retry.md) for tests, limits and commands.
+
+No controller stop/restart or broker order was performed. The fix is on disk,
+not loaded into the existing process. A read-only status check found a separate
+saved ACCOUNT_MOVEMENTS_REQUIRE_RESUME halt with an old heartbeat; recovery was
+not run. Phase 2.1-2.2 ten-day acceptance and Phase 3/4 research remain unchanged.
+
+Verification: 320 tests passed across 17 suites, including 16 new stale-preflight
+tests. Fake external adapters only; final log: data/p2/stale_verified_regression.log.
+
+
 ## October 23: explicit EXTRA independent-entry repair (Phase 2.3b/c/f)
 
 Standalone OPEN EXTRA BUY/SELL can proceed through ordinary independent-group
