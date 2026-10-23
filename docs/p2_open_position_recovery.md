@@ -12,7 +12,8 @@ Both open positions and pending orders can survive recovery, including a pending
 pair with one allocation already filled. It does not fill a missing allocation,
 change SL/TP, cancel an order, change sizing or start a trading process.
 
-Manual/unowned exposure, mismatched requests, unknown fills, missing protection,
+Unowned exposure without the explicit manual-coexistence policy, mismatched requests,
+unknown fills, missing bot protection,
 unconfirmed management and unfinished replacement transactions still block.
 Verified one-leg states are preserved; unexplained incomplete pairs remain blocked.
 The existing flat-account reconciliation path is unchanged. Audit evidence is
@@ -67,3 +68,7 @@ the broker but remains blocked by RECOVERY_UNOWNED_EXPOSURE. Open positions
 outside the bot ledger need resolution; no positions were adopted, modified or
 closed, no risk settings changed, and trading was not started. This repair does
 not claim the current account is ready to run.
+
+Update: [manual coexistence](p2_manual_trade_coexistence.md) supports the owner-confirmed
+manual positions without adopting their ownership. The historical unowned-exposure
+block described above is superseded after that policy is saved and recovery passes.

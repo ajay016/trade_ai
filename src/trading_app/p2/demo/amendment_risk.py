@@ -46,7 +46,9 @@ def check(broker, request, operation, key, deadline):
         if fill.get('status') != 'FILLED':
             raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
         proposed[client] = number(adapter.amounts(r, dict(fill, sl=item['operation']['sl']))['risk'])
-    risk = Decimal(0)
+    from trading_app.p2.demo.manual_exposure import manual_risk,require_known
+    require_known(snapshot)
+    risk = manual_risk(snapshot)
     for group in state['groups'].values():
         for client, leg in group['legs'].items():
             if leg['state'] in TERMINAL:

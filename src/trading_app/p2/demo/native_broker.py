@@ -190,6 +190,13 @@ class NativeBroker(NativeChecks):
                                if p.identifier in verified_positions else None,
                                'volume': str(p.volume),
                                'floating_net_usd': str(signed(p.profit)+signed(p.swap))} for p in positions]
+        from trading_app.p2.demo.manual_exposure import observe
+        manual=observe(self,positions,orders,set(verified_positions),set(known_orders))
+        facts['manual_exposure']=manual
+        for p,row in zip(positions,facts['positions']):
+            if p.identifier in manual['position_ids']:row['signal_key']='MANUAL_EXPOSURE'
+        for o,row in zip(orders,facts['pending_orders']):
+            if o.ticket in manual['order_tickets']:row['signal_key']='MANUAL_EXPOSURE'
         floating_loss = sum(max(Decimal(0), -(signed(p.profit) + signed(p.swap))) for p in positions)
         from trading_app.p2.demo.account_movements import reconcile
         cash, external_net, external_losses = reconcile(self, state, balance, closed_net, known_tickets)
@@ -367,8 +374,8 @@ class NativeBroker(NativeChecks):
             if self.clock() > timestamp(request['valid_until']):
                 raise ValueError('P2_DEMO_STALE_SIGNAL')
             from trading_app.p2.demo.native_groups import NativeGroups
-            NativeGroups(self).admit(self.pairs[request['signal_key']],request)
             try:
+                NativeGroups(self).admit(self.pairs[request['signal_key']],request)
                 checked = self.check(request)
             except ValueError as error:
                 # The native send intent below has not been written. This typed
@@ -377,7 +384,8 @@ class NativeBroker(NativeChecks):
                         'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED', 'P2_DEMO_ENTRY_DISTANCE',
                         'P2_DEMO_STALE_QUOTE', 'P2_DEMO_STALE_SIGNAL', 'P2_DEMO_SPREAD_LIMIT',
                         'P2_DEMO_PROTECTION_INVALID', 'P2_DEMO_COMBINED_RISK_LIMIT',
-                        'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_STOP_DISTANCE_30_OR_MORE'}:
+                        'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_STOP_DISTANCE_30_OR_MORE',
+                        'P2_MANUAL_RISK_UNKNOWN', 'P2_GROUP_MARGIN_LIMIT', 'P2_GROUP_GROSS_RISK_LIMIT'}:
                     from trading_app.p2.demo.quote_guard import NoSendQuoteMove
                     raise NoSendQuoteMove(dict(reason=str(error), planned_price=request['price'],
                         **getattr(error,'diagnostics',{}))) from error
@@ -397,7 +405,7 @@ class NativeBroker(NativeChecks):
                 try:
                     NativeGroups(self).admit(repriced,repriced[request['allocation']-1])
                 except ValueError as error:
-                    if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT'}:
+                    if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}:
                         from trading_app.p2.demo.quote_guard import NoSendQuoteMove
                         raise NoSendQuoteMove({'reason':str(error)}) from error
                     raise
@@ -406,6 +414,15 @@ class NativeBroker(NativeChecks):
                     raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_QUOTE'})
             else:
                 snapshot = self.snapshot()
+                # Pending orders also recheck funding after broker order_check.
+                # A new manual position must not slip through the earlier preview.
+                try:
+                    NativeGroups(self).admit(self.pairs[request['signal_key']],request)
+                except ValueError as error:
+                    if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}:
+                        from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                        raise NoSendQuoteMove({'reason':str(error)}) from error
+                    raise
             native = self.native_request(request, snapshot)
             # Evidence/calculations can take time: refresh authorization/deadline
             # after reservation, still before recording any native send intent.

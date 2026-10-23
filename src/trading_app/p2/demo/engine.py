@@ -354,7 +354,7 @@ class Engine:
                                 'P2_DEMO_STALE_QUOTE', 'P2_DEMO_SPREAD_LIMIT',
                                 'P2_DEMO_PROTECTION_INVALID', 'P2_STOP_DISTANCE_30_OR_MORE',
                                 'P2_DEMO_COMBINED_RISK_LIMIT', 'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_GROUP_MARGIN_LIMIT',
-                                'P2_GROUP_GROSS_RISK_LIMIT'}
+                                'P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}
                             # A limit can cease resting between initial planning
                             # and this pre-submit recheck, even on attempt zero.
                             # No leg means no native submission for this allocation;

@@ -179,12 +179,14 @@ def recover_owned_exposure(broker, settings, native, facts, audit_path, clock):
         raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
     filled = {k for k,a in native['attempts'].items() if a['status']=='FILLED'}
     pending = [a for a in native['attempts'].values() if a['status']=='PENDING']
-    # Snapshot ownership is established by exact broker evidence, not symbol or
-    # direction alone. Reject extra/manual exposure rather than adopting it.
-    if (len(facts['positions']) != len(filled)
-            or {p.get('client_key') for p in facts['positions']} != filled
-            or len(facts['pending_orders']) != len(pending)
-            or any(p['signal_key'] not in state['signals'] for p in facts['pending_orders'])):
+    # Manual rows are observed separately, never inserted into engine ownership.
+    manual=facts.get('manual_exposure',{})
+    positions=[p for p in facts['positions'] if not (manual.get('policy') and p.get('signal_key')=='MANUAL_EXPOSURE')]
+    orders=[p for p in facts['pending_orders'] if not (manual.get('policy') and p.get('signal_key')=='MANUAL_EXPOSURE')]
+    if (manual.get('unowned') or len(positions)!=len(filled)
+            or {p.get('client_key') for p in positions}!=filled
+            or len(orders)!=len(pending)
+            or any(p['signal_key'] not in state['signals'] for p in orders)):
         raise ValueError('P2_DEMO_RECOVERY_UNOWNED_EXPOSURE')
     atomic_json(engine.path, state | {'halted':True})
     from trading_app.p2.demo.native_groups import NativeGroups
@@ -194,7 +196,8 @@ def recover_owned_exposure(broker, settings, native, facts, audit_path, clock):
     report = dict(status='P2_DEMO_RESTART_CHECK_PASSED', checked_at=clock().isoformat(),
                   orders_enabled=False, orders_sent_this_command=0,
                   recovered_partial_pairs=0, tracked_attempts=len(native['attempts']),
-                  open_position_count=len(facts['positions']), pending_order_count=len(pending),
+                  open_position_count=len(facts['positions']), pending_order_count=len(facts['pending_orders']),
+                  manual_exposure=manual,
                   group_reservations=groups, open_positions_preserved=True,
                   interpretation='HALT_CLEARED_AFTER_OWNED_EXPOSURE_RECONCILIATION_START_SEPARATELY')
     report.update({k:facts[k] for k in ('balance_usd','equity_usd','realized_net_usd','loss_used_usd')})

@@ -1,5 +1,20 @@
 # Project file map
 
+## Manual coexistence additions
+
+- `p2/demo/manual_exposure.py`: signed policy validation; classify manual tickets
+  without adopting them; broker-derived gross risk and margin observations.
+- `services/p2_manual_trades.py`: no-order, locked, account-bound policy enablement.
+- `p2/demo/account_movements.py`: reconcile verified manual trade events during runs.
+- `p2/demo/native_groups.py`, `group_reservations.py`, `equity_stop.py`,
+  `amendment_risk.py`: include manual exposure in existing funding/stop checks.
+- `p2/demo/native_broker.py`, `engine.py`, `run_control.py`, `controller.py`:
+  pre-send funding rechecks, recovery isolation and manual exposure status.
+- `tests/test_p2_manual_exposure.py`: controller, pending, ownership, funding,
+  manual history and no-order activation regression tests.
+- `docs/p2_manual_trade_coexistence.md`: behavior, limits, commands and results.
+
+
 ## Owned-exposure restart recovery
 
 - `src/trading_app/p2/demo/run_control.py`: recover_owned_exposure verifies

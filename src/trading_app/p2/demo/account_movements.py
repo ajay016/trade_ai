@@ -21,7 +21,7 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
         deals = broker.source.module.history_deals_get(start, broker.clock())
         if deals is None or len(deals) > 10000:
             raise ValueError('P2_DEMO_ACCOUNT_HISTORY_UNAVAILABLE')
-        events = {}; seen = set(); external = cash = losses = Decimal(0)
+        events = {}; manual_events = set(); seen = set(); external = cash = losses = Decimal(0)
         own_positions = {a.get('position_id') for a in state['attempts'].values()} - {None, 0}
         own_orders = {a.get('order_ticket') for a in state['attempts'].values()} - {None, 0}
         for deal in deals:
@@ -51,6 +51,8 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
                 losses += max(Decimal(0), -net)
             elif net != 0:
                 raise ValueError('P2_DEMO_UNSUPPORTED_ACCOUNT_MOVEMENT')
+            if kind in (0,1) and getattr(deal,'magic',None)==0 and not str(getattr(deal,'comment','')).startswith('p2'):
+                manual_events.add(str(ticket))
             events[str(ticket)] = dict(at=at, type=kind, amounts=amounts)
         if not known_tickets <= seen:
             raise ValueError('P2_DEMO_ACCOUNT_HISTORY_INCOMPLETE')
@@ -67,8 +69,12 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
         audit = dict(account_key=binding, events=events, cashflow_usd=str(cash),
                      external_realized_usd=str(external), external_loss_usd=str(losses))
         if audit != old:
-            # New external events cannot be silently admitted by an armed run.
-            if broker.permit is not None or not getattr(broker, 'review_account_movements', False):
+            from trading_app.p2.demo.manual_exposure import enabled
+            # Only verified new manual trade events may reconcile during a run.
+            # Deposits, unknown EA deals and changed history still require review.
+            new_events=set(events)-set((old or {}).get('events',{}))
+            manual_only=enabled(broker) and bool(new_events) and new_events<=manual_events
+            if not manual_only and (broker.permit is not None or not getattr(broker, 'review_account_movements', False)):
                 raise ValueError('P2_DEMO_ACCOUNT_MOVEMENTS_REQUIRE_RESUME')
             atomic_json(path, audit)
         return cash, external, losses

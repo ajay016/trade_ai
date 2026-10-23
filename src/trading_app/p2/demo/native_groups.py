@@ -45,7 +45,10 @@ class NativeGroups:
         store,evidence,current=self.capture(self.broker.pairs.get(signal_key,()))
         result=store.reconcile(evidence,snapshot=current,now=self.broker.clock())
         if result['status']!='RECONCILED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+        from trading_app.p2.demo.manual_exposure import require_known
+        require_known(snapshot)
         known=set(store.read()['groups'])|{signal_key}
+        if snapshot.get('manual_exposure',{}).get('policy'):known.add('MANUAL_EXPOSURE')
         if any(not isinstance(p,dict) or p.get('signal_key') not in known
                for p in snapshot['positions']+snapshot['pending_orders']):
             raise ValueError('P2_GROUP_ACCOUNT_OR_EXPOSURE_UNVERIFIED')
@@ -143,6 +146,8 @@ class NativeGroups:
                 elif request and record.get('state') in ('PREPARED','SUBMITTING','REQUIRES_REVIEW'):
                     proof.update(state='RESERVED',verified=True,**self.amounts(request))
                 evidence[key]=proof
+        from trading_app.p2.demo.manual_exposure import observe
+        manual=observe(b,m.positions_get(),m.orders_get(),owned_positions,owned_orders)
         if before!=(positions(),orders()) or b.read()!=native:
             raise ValueError('P2_GROUP_EXPOSURE_CHANGED')
         fresh_account=b.source.check_identity()
@@ -151,7 +156,7 @@ class NativeGroups:
         if b.engine_path.exists() and json.loads(b.engine_path.read_text())!=engine:
             raise ValueError('P2_GROUP_ENGINE_CHANGED')
         snapshot=dict(account_key=b.account_key(),demo=getattr(account,'trade_mode',None)==0,
-            complete=True,unowned_exposure=any(p[0] not in owned_positions for p in before[0]) or any(o[0] not in owned_orders for o in before[1]),
+            complete=True,unowned_exposure=manual['unowned'],manual_exposure=manual,
             sequence=state['sequence']+1,at=at.isoformat(),equity=str(number(fresh_account.equity,positive=True)),
             free_margin=str(number(fresh_account.margin_free)),floating_by_group={})
         return store,evidence,snapshot
@@ -261,6 +266,8 @@ class NativeGroups:
         if store.read()['groups']:
             result=store.reconcile(evidence,snapshot=snapshot,now=b.clock())
             if result['status']!='RECONCILED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+        from trading_app.p2.demo.manual_exposure import require_known
+        require_known(snapshot)
         key=request['signal_key'];existing=store.read()['groups'].get(key)
         lineage=self.lineage(pair)
         if existing:

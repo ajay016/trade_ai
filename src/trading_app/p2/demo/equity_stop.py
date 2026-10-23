@@ -33,6 +33,8 @@ def entry_stop(stop, entry, side, snapshot, lot, settings):
     worst = number(entry)+sign*number(settings.slippage_buffer)
     loss = max(Decimal(0), sign*(worst-number(stop))) * number(snapshot['contract_size'], positive=True)*number(lot, positive=True)*2
     loss += number(settings.cost_buffer_usd)
+    from trading_app.p2.demo.manual_exposure import manual_risk,require_known
+    require_known(snapshot);loss+=manual_risk(snapshot)
     return select(stop, entry, side, snapshot['tick_size'], snapshot['equity_usd'], loss)
 
 
@@ -65,6 +67,10 @@ def management_stop(broker, request, stop, snapshot):
     if request['client_key'] not in positions:
         raise ValueError('P2_MANAGEMENT_POSITION_NOT_OPEN')
     loss += number(broker.settings.cost_buffer_usd)
+    from trading_app.p2.demo.manual_exposure import manual_risk,require_known
+    if any((1 if p.type==0 else -1)*(number(stop)-number(p.sl))<0 for p in positions.values()):
+        require_known(snapshot)
+    loss+=manual_risk(snapshot)
     result, audit = select(stop, positions[request['client_key']].price_open,
         request['side'], snapshot['tick_size'], snapshot['equity_usd'], loss, management=True)
     audit['open_allocations'] = len(positions)

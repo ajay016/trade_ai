@@ -76,12 +76,13 @@ class GroupReservations:
     def exposure(state):
         legs = [leg for group in state['groups'].values() for leg in group['legs'].values()
                 if leg['state'] not in TERMINAL]
-        return dict(risk=sum((money(l['risk']) for l in legs), Decimal(0)),
-            margin=sum((money(l['margin']) for l in legs), Decimal(0)),
+        manual=(state.get('snapshot') or {}).get('manual_exposure',{})
+        return dict(risk=sum((money(l['risk']) for l in legs), money(manual.get('risk','0'))),
+            margin=sum((money(l['margin']) for l in legs), money(manual.get('margin','0'))),
             # Broker free margin already accounts for OPEN/PENDING legs. Reserve
             # uncertain/not-yet-submitted legs again, conservatively, until known.
             unbooked_margin=sum((money(l['margin']) for l in legs
-                                if l['state'] in ('RESERVED', 'UNKNOWN')), Decimal(0)),
+                                if l['state'] in ('RESERVED', 'UNKNOWN')), money(manual.get('pending_margin','0'))),
             unknown=any(l['state'] == 'UNKNOWN' for l in legs))
 
     def reserve(self, group_id, *, role, parent, side, legs, snapshot, now, persist=True):
@@ -112,6 +113,8 @@ class GroupReservations:
                 # A retry returns the old reservation, NEVER a new submission permit.
                 return dict(status='EXISTING', group=deepcopy(old), execution_eligible=False)
             self._snapshot(state, snapshot, now)
+            from trading_app.p2.demo.manual_exposure import require_known
+            require_known(snapshot)
             if any(k in g['legs'] for k in contracts for g in state['groups'].values()):
                 raise ValueError('P2_GROUP_CLIENT_REUSED')
             active = {k:g for k,g in state['groups'].items()

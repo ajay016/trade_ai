@@ -70,8 +70,10 @@ python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Fi
 ```
 
 This checks broker records and clears a recoverable halt. **It does not start
-trading or send orders. Verified bot-owned open trades and pending orders can
-remain open: recovery preserves their sizes, SL/TPs and identities. Unknown
+trading or send orders.** Verified bot-owned open trades and pending orders can
+remain open: recovery preserves their sizes, SL/TPs and identities. With the
+approved manual-coexistence policy, manual positions can remain open too; their
+exposure counts, but the bot never closes or modifies them. Unknown
 positions, missing protection or unresolved submissions still block recovery.
 You do **not** need to close verified bot trades just to restart.
 
@@ -92,3 +94,8 @@ stopped (`READY_TO_START`, orders disabled); the following `run` starts it.
 
 **Routine: start → check status → Ctrl+C/stop → wait for exit.**
 **After a halt: resume → wait for PASSED → start → check status.**
+
+Manual coexistence setup (once, controller stopped, only after owner authorization):
+`python -m trading_app.services.p2_manual_trades`. It saves observation-only
+support; it changes no risk settings and starts nothing. See
+[p2_manual_trade_coexistence.md](p2_manual_trade_coexistence.md).

@@ -1,5 +1,32 @@
 # Current project handoff
 
+## October 23: manual and automated demo coexistence
+
+Owner confirmed the manual positions were opened after the earlier crash and
+explicitly authorized observation-only coexistence. Implemented account-bound
+manual exposure accounting, exact bot-only management, manual P/L reconciliation,
+and recovery preserving verified owned/manual positions and pending orders.
+Manual risk participates in existing funding and equity90/SL32 calculations;
+lot tiers, risk settings and automated group limits are unchanged. Unknown manual
+risk blocks new entry while owned closes/tightening remain available.
+
+Verification: 225 regression tests passed, followed by 28 focused tests after
+stronger same-symbol and between-allocation assertions. No real test orders sent.
+Authorized observation policy saved; actual read-only resume returned
+P2_DEMO_RESTART_CHECK_PASSED and cleared the halt. Controller remains STOPPED /
+READY_TO_START, orders disabled. MT5 was already flat before this recovery and
+remained flat afterward; no positions were closed or modified by this work.
+Existing settings/approval file hashes are unchanged. Actual open-manual-position
+preservation was tested with fake brokers, not demonstrated on today's now-flat
+account. Private evidence stays under data/p2.
+
+Phase 2.3e/f maintenance; ten-day operational acceptance and Phase 3 ML/holdout
+work remain separate. Next: owner starts the controller and verifies its heartbeat;
+observe manual/bot coexistence during demo operation. No automatic restart.
+See [p2_manual_trade_coexistence.md](p2_manual_trade_coexistence.md) and
+[p2_project_start_commands.md](p2_project_start_commands.md).
+
+
 ## October 23: resume with verified owned exposure
 
 Fixed the startup deadlock where run refused a saved halt and resume required a

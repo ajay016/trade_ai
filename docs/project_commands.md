@@ -1,5 +1,20 @@
 # Project command reference
 
+## Manual trades alongside P2 automation
+
+With the controller stopped and owner authorization, run
+`python -m trading_app.services.p2_manual_trades` once. This saves account-bound
+observation-only support without changing risk settings or sending orders.
+Then use `p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`
+after a saved halt, wait for P2_DEMO_RESTART_CHECK_PASSED, and start manually using
+the full instructions in [p2_project_start_commands.md](p2_project_start_commands.md).
+Manual trades remain outside channel management; their exposure counts.
+
+Tests: `python -m unittest discover -s tests -p "test_p2_manual_exposure.py" -v`.
+Success is OK. Covers entry/EXTRA/details/closes/SL, pending/recovery, funding,
+manual history, policy locking and first-fill/second-fill exposure changes.
+
+
 ## Recover while bot-owned trades remain open
 
 `p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`

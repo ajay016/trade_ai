@@ -229,8 +229,10 @@ class DemoController(ShadowRecorder):
             'mode': 'HALTED' if self.execution_error else 'WAITING_FOR_MT5' if self.broker_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
             'orders_enabled': verified and not self.execution_error and not self.broker_error and not self.stopping() and
                 getattr(self,'group_reservations',{}).get('status')!='BLOCKED' and
+                self.result.get('manual_exposure',{}).get('risk_known',True) and
                 state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
             'group_reservations': getattr(self,'group_reservations',{'status':'NOT_INITIALIZED'}),
+            'manual_exposure': self.result.get('manual_exposure'),
             'max_active_groups': getattr(self.broker,'max_active_groups',1),
             'concurrency_policy': ('INDEPENDENT_GROUPS_V1'
                 if getattr(self.broker,'max_active_groups',1)>1 else 'DISABLED'),
