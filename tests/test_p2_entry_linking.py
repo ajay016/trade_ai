@@ -110,12 +110,12 @@ class EntryLinkingTests(TestCase):
         self.assertEqual(f.decision(3)['outcome'],'P2_PROVISIONAL_DETAILS_CROSS_CHANNEL')
         self.assertEqual(self.protection(),before)
 
-    def test_newer_rejected_call_is_barrier_not_permission_to_use_older_parent(self):
+    def test_newer_rejected_call_does_not_bypass_capacity_or_retarget_details(self):
         f=self.f
         f.emit('OPEN GOLD SELLS',1);f.emit('OPEN GOLD SELLS',2)
         f.emit('OPEN GOLD SELLS',3)
         f.emit('OPEN EXTRA GOLD SELLS',4)
-        self.assertEqual(f.decision(4)['outcome'],'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+        self.assertEqual(f.decision(4)['outcome'],'P2_GROUP_COUNT_LIMIT')
         self.details(5)
         self.assertEqual(f.decision(5)['outcome'],'P2_PROVISIONAL_DETAILS_CALL_NOT_EXECUTED')
         self.assertEqual(len(f.n.sends),4)
@@ -124,7 +124,7 @@ class EntryLinkingTests(TestCase):
         f=self.f
         f.emit('OPEN GOLD SELLS',1);f.emit('OPEN GOLD BUYS',2);before=self.protection()
         f.emit('OPEN EXTRA GOLD SELLS',3)
-        self.assertEqual(f.decision(3)['outcome'],'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+        self.assertEqual(f.decision(3)['outcome'],'P2_GROUP_COUNT_LIMIT')
         self.details(4)
         self.assertEqual(self.protection(),before);self.assertEqual(len(f.n.sends),4)
 
@@ -186,8 +186,107 @@ class EntryLinkingTests(TestCase):
         f.emit('OPEN GOLD SELLS',1);f.emit('OPEN GOLD SELLS',2)
         f.n.clock.sleep(360)
         f.emit('OPEN EXTRA GOLD SELLS',3)
-        self.assertEqual(f.decision(3)['outcome'],'P2_LINKED_ENTRY_CONTEXT_NOT_FRESH')
+        self.assertEqual(f.decision(3)['outcome'],'P2_GROUP_COUNT_LIMIT')
         self.assertEqual(len(f.n.sends),4)
+
+    def skipped(self, mid, side='SELL'):
+        # Valid provider geometry, but far outside the approved entry distance.
+        body=('XAUUSD SELL 3010\nTP 3006\nTP 2 3000\nSL @ 3028' if side=='SELL'
+              else 'XAUUSD BUY 2990\nTP 2996\nTP 2 3000\nSL @ 2972')
+        self.f.emit('NEW TRADE IDEA\n'+body+'\nTrade accordingly and only trade with money you can afford to LOSE',mid)
+        self.assertNotIn(fingerprint(self.row(mid)['key']),self.f.c.engine.read()['signals'])
+
+    def test_extra_after_skipped_signal_details_and_all_management_target_new_group(self):
+        f=self.f
+        self.details(1);older=self.protection()
+        self.skipped(2)
+        self.assertEqual(f.decision(2)['outcome'],'P2_DEMO_ENTRY_DISTANCE')
+        extra=f.emit('OPEN EXTRA GOLD SELLS.',3)
+        self.assertEqual(len(f.n.sends),4,f.decision(3))
+        record=f.c.engine.read()['signals'][fingerprint(self.row(3)['key'])]
+        self.assertNotIn('entry_lineage',record)
+        self.assertEqual(record['provisional_entry']['entry_link']['mode'],'INDEPENDENT_EXTRA')
+        details=self.details(4)
+        self.assertEqual(read(f.c)['details'][self.row(4)['key']]['target_message_id'],3)
+        self.assertEqual(f.decision(4)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
+        f.emit('Move TP2 to 2985',5,reply_to_message_id=4)
+        f.emit('Move SL to 3015',6,reply_to_message_id=3)
+        child=[p for p in f.n.positions if p.identifier not in older]
+        self.assertEqual([p.sl for p in child],[3015,3015])
+        self.assertEqual([p.tp for p in child],[2996,2985])
+        before=self.protection()
+        f.emit('Close this here',7,reply_to_message_id=2)
+        f.emit('Move SL to 3012',8,reply_to_message_id=999)
+        self.assertEqual(self.protection(),before)
+        f.m.raw.bid=2995;f.m.raw.ask=2995.2
+        f.emit('Close TP1 here and move SL to entry',9,reply_to_message_id=4)
+        child=[p for p in f.n.positions if p.identifier not in older]
+        self.assertEqual(len(child),1,f.decision(9))
+        self.assertEqual(child[0].sl,child[0].price_open)
+        f.emit('Close TP2 here',10,reply_to_message_id=4)
+        self.assertEqual(self.protection(),older)
+        counts=len(f.n.sends),len(f.calls)
+        f.c=f.f.make_controller();f.c.persist([extra,details])
+        self.assertEqual((len(f.n.sends),len(f.calls)),counts)
+        self.assertFalse(f.c.engine.read()['halted'])
+
+    def test_first_extra_after_skipped_buy_and_sell_opens_with_original_sizing(self):
+        f=self.f
+        for side,base in [('BUY',10),('SELL',20)]:
+            self.skipped(base,side)
+            f.emit('OPEN EXTRA GOLD '+side+'S',base+1)
+            self.assertEqual(len(f.n.positions),2,f.decision(base+1))
+            self.assertEqual([p.volume for p in f.n.positions],[.03,.03])
+            self.assertTrue(all(abs(p.sl-p.price_open)==20 for p in f.n.positions))
+            f.emit('Close this here',base+2,reply_to_message_id=base+1)
+            self.assertFalse(f.n.positions)
+        self.assertEqual(len(f.n.sends),4)
+
+    def test_consecutive_extra_calls_capacity_then_close_and_next_extra(self):
+        f=self.f
+        self.skipped(1)
+        first=f.emit('OPEN EXTRA GOLD SELLS',2)
+        f.emit('OPEN EXTRA GOLD SELLS',3)
+        self.assertEqual(len(f.n.positions),4)
+        f.emit('OPEN EXTRA GOLD SELLS',4)
+        self.assertEqual(f.decision(4)['outcome'],'P2_GROUP_COUNT_LIMIT')
+        f.emit('Close this here',5,reply_to_message_id=2)
+        f.emit('OPEN EXTRA GOLD SELLS',6)
+        self.assertEqual(len(f.n.sends),6,f.decision(6))
+        self.assertEqual(len(f.n.positions),4)
+        f.c.persist([first])
+        self.assertEqual(len(f.n.sends),6)
+        self.assertFalse(f.c.engine.read()['halted'])
+
+    def test_extra_keeps_unknown_reply_and_context_only_instructions_blocked(self):
+        f=self.f
+        self.skipped(1)
+        for mid,body,reply in [(2,'OPEN EXTRA GOLD SELLS',999),
+                               (3,'WITH EXTRA POSITIONS ON GOLD SELLS',None),
+                               (4,'OPEN EXTRA POSITIONS HERE',None),
+                               (5,'Do not open extra gold sells',None),
+                               (6,'If price drops open extra gold sells',None)]:
+            f.emit(body,mid,reply_to_message_id=reply)
+            self.assertFalse(f.n.sends,f.decision(mid))
+
+    def test_extra_does_not_swallow_ownership_or_approval_failure(self):
+        from unittest.mock import patch
+        f=self.f
+        for mid,reason in enumerate(('P2_BINDING_NOT_OWNED','P2_WORKFLOW_ADDON_NOT_ENABLED',
+                                      'P2_GROUP_ACCOUNT_OR_EXPOSURE_UNVERIFIED'),1):
+            with patch('trading_app.p2.demo.provisional.parent',side_effect=ValueError(reason)):
+                f.emit('OPEN EXTRA GOLD SELLS',mid)
+            self.assertFalse(f.n.sends)
+            self.assertEqual(f.decision(mid)['outcome'],reason)
+
+    def test_extra_lost_ack_never_retries_or_creates_second_allocation(self):
+        f=self.f;self.skipped(1)
+        f.n.behaviors=['lost_ack']
+        extra=f.emit('OPEN EXTRA GOLD SELLS',2)
+        self.assertEqual(len(f.n.sends),1)
+        self.assertTrue(f.c.engine.read()['halted'])
+        f.c=f.f.make_controller();f.c.persist([extra])
+        self.assertEqual(len(f.n.sends),1)
 
     def test_lost_details_ack_does_not_retarget_or_retry_after_restart(self):
         f=self.f

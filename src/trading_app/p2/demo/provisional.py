@@ -195,6 +195,29 @@ def parent(controller, row, side, role='ADDON'):
                 marker_revision=row['revision'], marker_message_id=event.message_id)
 
 
+def entry_lineage(controller, row, op, derived):
+    """A standalone EXTRA is an entry request, not permission to retarget management."""
+    if op.action not in ('ADD', 'HEDGE'):
+        return None
+    try:
+        return parent(controller, row, op.side, 'HEDGE' if op.action == 'HEDGE' else 'ADDON')
+    except ValueError as error:
+        # Preserve explicit reply, hedge, ownership and approval failures. Only
+        # a self-contained unscoped OPEN may proceed without an existing parent;
+        # the normal independent-group admission still checks all exposure limits.
+        intent = understand(observation_from_row(row), row['provider_id'])
+        line = intent.evidence[op.evidence_line].upper().strip() if intent.evidence else ''
+        standalone = (op.action == 'ADD' and row['observation'].get('reply_to_message_id') is None
+                      and line.startswith(('OPEN ', 'OPENING ', 'NOW OPEN ', 'I AM OPEN')))
+        if not standalone or str(error) not in (
+                'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING',
+                'P2_LINKED_ENTRY_CONTEXT_NOT_FRESH'):
+            raise
+        derived['provisional_entry']['entry_link'] = dict(
+            mode='INDEPENDENT_EXTRA', reason=str(error))
+        return None
+
+
 def detail_target(controller, row, parsed):
     """Explicit replies win; otherwise details belong to the latest short call."""
     state = read(controller)
@@ -370,8 +393,7 @@ def handle(controller, row):
         broker = controller.broker
         snapshot = broker.snapshot()
         derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
-        lineage = (parent(controller, row, op.side, 'HEDGE' if op.action == 'HEDGE' else 'ADDON')
-                   if op.action in ('ADD', 'HEDGE') else None)
+        lineage = entry_lineage(controller, row, op, derived)
         if op.action == 'HEDGE' and any(
                 o.action == 'HOLD' for o in understand(observation_from_row(row), row['provider_id']).operations):
             # Retain is a real workflow instruction: cancel older unsent exits

@@ -1,5 +1,21 @@
 # Current project handoff
 
+## October 23: explicit EXTRA independent-entry repair (Phase 2.3b/c/f)
+
+Standalone OPEN EXTRA BUY/SELL can proceed through ordinary independent-group
+admission when the latest previous signal did not open. Valid parents retain
+ADDON lineage. Later details and management remain bound to the new allocations;
+unknown explicit replies, ownership/approval faults and hedge-without-parent
+cases do not inherit this fallback. Risk settings and running controller unchanged.
+See [p2_extra_independent_entry.md](p2_extra_independent_entry.md) for behaviour,
+regressions, commands and operator-controlled activation. The old process must
+be deliberately restarted later to load this code; no restart was performed.
+Ten-day acceptance and the Phase 3/4 research/holdout plan remain unchanged.
+
+Verification: 243 passing regression tests plus a private 16-message sequence
+replay with simulated external adapters. No real/demo broker orders were sent.
+
+
 ## October 23: Phase 4.2 collection/evaluation tooling implemented
 
 Built and tested isolated read-only collection and single-use frozen-model

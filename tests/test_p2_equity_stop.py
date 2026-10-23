@@ -61,6 +61,20 @@ class LifecycleTests(TestCase):
         with patch.object(lifecycle,'POLICY',POLICY):fixture.setUp()
         self.addCleanup(fixture.doCleanups);self.f=fixture.f
 
+    def test_independent_extra_after_skipped_entry_preserves_equity_policy(self):
+        f=self.f;digest=f.c.settings.digest
+        f.emit('NEW TRADE IDEA\nBUY GOLD @ 2990\nTP1: 3000\nTP2: 3010\nSL: 2970\n'
+               'Trade accordingly and only trade with money you can afford to LOSE',1)
+        self.assertFalse(f.n.sends)
+        f.emit('OPEN EXTRA GOLD BUYS',2)
+        self.assertEqual(len(f.n.sends),2,f.decision(2))
+        self.assertEqual([p.volume for p in f.n.positions],[.03,.03])
+        self.assertEqual([p.sl for p in f.n.positions],[2981,2981])
+        f.detail(mid=3,reply=2,sl=2901)
+        self.assertEqual([p.sl for p in f.n.positions],[2969,2969],f.decision(3))
+        self.assertEqual(f.c.settings.digest,digest)
+        self.assertEqual(f.c.settings.max_combined_risk_usd,POLICY)
+
     def test_open_extra_details_widen_noop_tp1_entry_tp2_then_next_signal(self):
         f=self.f
         f.emit('OPEN GOLD BUYS',1)

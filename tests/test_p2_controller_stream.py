@@ -185,6 +185,41 @@ class ControllerStreamTests(TestCase):
             lambda:self.assert_state(6,4)])
         self.assertEqual(f.decision(3)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
 
+    def test_skipped_entry_extra_details_management_and_next_extra_in_receive_loop(self):
+        f=self.f;older={}
+        def remember():
+            older.update({p.identifier:(p.sl,p.tp) for p in f.n.positions})
+        def untouched():
+            self.assertEqual({p.identifier:(p.sl,p.tp) for p in f.n.positions
+                              if p.identifier in older},older)
+        def duplicate():
+            return (self.saved[3],)
+        self.run_stream([
+            self.message(1,'NEW TRADE IDEA\nSELL GOLD @ 3000\nTP1: 2996\nTP2: 2990\nSL: 3018\n'
+                         'Trade accordingly and only trade with money you can afford to LOSE'),remember,
+            self.message(2,'NEW TRADE IDEA\nSELL GOLD @ 3010\nTP1: 3006\nTP2: 3000\nSL: 3028\n'
+                         'Trade accordingly and only trade with money you can afford to LOSE'),
+            lambda:self.assert_state(2,2),
+            self.message(3,'OPEN EXTRA GOLD SELLS.'),duplicate,
+            lambda:self.assert_state(4,4),
+            self.message(4,'NEW TRADE IDEA\nSELL GOLD @ 3000\nTP1: 2996\nTP2: 2990\nSL: 3018\n'
+                         'Trade accordingly and only trade with money you can afford to LOSE'),
+            self.message(5,'Move TP2 to 2985',4),
+            self.message(6,'Move SL to 3015',4),untouched,
+            self.message(7,'Close this here',2),
+            lambda:self.assert_state(4,4),
+            self.message(8,'Close TP1 here and move SL to entry',4,
+                         lambda:self.price(2995,2995.2)),
+            lambda:self.assert_state(4,3),untouched,
+            self.message(9,'Close TP2 here',4),
+            lambda:self.assert_state(4,2),untouched,
+            self.message(10,'OPEN EXTRA GOLD SELLS'),
+            lambda:self.assert_state(6,4),
+            self.message(11,'OPEN EXTRA GOLD SELLS'),
+            lambda:self.assert_state(6,4)])
+        self.assertEqual(f.decision(4)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
+        self.assertEqual(f.decision(11)['outcome'],'P2_GROUP_COUNT_LIMIT')
+
     def test_queued_batch_close_before_next_entry_and_capacity_rejection(self):
         f = self.f
         def batch():

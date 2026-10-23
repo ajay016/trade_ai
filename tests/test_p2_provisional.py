@@ -247,10 +247,12 @@ class ProvisionalTests(TestCase):
         self.assertEqual(len(self.n.positions),4)
         self.assertFalse(self.c.engine.read()['halted'])
 
-    def test_extra_missing_parent_does_not_become_independent(self):
+    def test_explicit_extra_missing_parent_opens_independent_pair(self):
         self.emit('OPEN EXTRA GOLD SELLS',1)
-        self.assertFalse(self.n.sends)
-        self.assertEqual(self.decision(1)['outcome'],'P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+        self.assertEqual(len(self.n.sends),2,self.decision(1))
+        record=next(iter(self.c.engine.read()['signals'].values()))
+        self.assertNotIn('entry_lineage',record)
+        self.assertEqual(record['provisional_entry']['entry_link']['mode'],'INDEPENDENT_EXTRA')
 
     def test_latest_extra_details_do_not_open_third_or_modify_parent(self):
         self.emit('OPEN GOLD BUYS',1)
