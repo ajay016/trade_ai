@@ -1,13 +1,20 @@
-# Equity/risk capacity and deleted-source management
+# Three-group capacity and deleted-source management
 
-Owner request, October 23, 2026: remove the two-group limit, retain equity/risk checks,
-repair deleted-message linking, and do not restart the controller.
+Latest owner request, October 23, 2026: **three signal groups**, normally six trades.
+This supersedes the earlier unlimited-count request. Retain equity/risk checks and
+deleted-message repairs; do not restart the controller.
+
+Current three-group update: **68 offline tests passed**. Saved policy returned
+`P2_GROUP_COUNT_LIMIT_STAGED` with `max_groups: 3`, effective `NEXT_SESSION`.
+No restart or orders; existing settings and base approvals remain unchanged.
+Run `python -m unittest discover -s tests -p test_p2_three_groups.py -v` to test
+the current cap. The earlier 315-test result below covers the deleted-source work.
 
 ## What changed
 
 - The old limit counted **signal groups**, normally two allocations each. Two groups
   normally meant four automated trades. A partial group also occupied one slot.
-- A signed `EQUITY_RISK_GROUP_CAPACITY_V1` sidecar removes the numerical group cap
+- A signed `EQUITY_RISK_GROUP_CAPACITY_V1` sidecar sets the numerical group cap to three
   on the next session. Repeated explicit linked entries are no longer rejected solely
   because an original already has a child. Direction, ownership and parent checks remain.
 - A new reservation generation copies every old group/leg and snapshot, including
@@ -30,18 +37,18 @@ Open the repository in VS Code and select `venv/Scripts/python.exe`.
 These commands use the activated virtual environment.
 
 ```powershell
-# Stage count removal only: does not stop/start trading or send orders.
-python -m trading_app.services.p2_group_capacity
+# Stage the three-group limit only: no stop/start or orders.
+python -m trading_app.services.p2_group_capacity --max-groups 3
 
 # Read the running process status.
 python -m trading_app.services.p2_demo_run status
 ```
 
-The staging success code is `P2_GROUP_COUNT_REMOVAL_STAGED`, effective `NEXT_SESSION`.
+The staging success code is `P2_GROUP_COUNT_LIMIT_STAGED`, effective `NEXT_SESSION`.
 On an operator-controlled restart, ordinary `run` (or read-only `resume` if a halt
-requires it) adopts the staged policy. Status then shows `max_active_groups: null`
-and `group_capacity_policy: EQUITY_AND_RISK_ONLY`. Null here means no count cap,
-not unknown risk. A currently running old session still reports its old limit.
+requires it) adopts the staged policy. Status then shows `max_active_groups: 3`
+and `group_capacity_policy: COUNT_LIMITED`. Three groups normally mean six
+automated trades; a partial or pending group also occupies a slot. A currently running old session still reports its old limit.
 
 See [p2_project_start_commands.md](p2_project_start_commands.md) for stop, resume,
 start and status. No restart was performed by this implementation.
@@ -68,6 +75,7 @@ controller session remained CONNECTED_IDLE with max2; restart remains the owner'
 
 Not every message becomes an order. Unknown ownership/submission, insufficient funds,
 stale/out-of-range prices, invalid broker stops and ambiguous targets can still block.
+A fourth group is rejected until a slot frees; it is not queued or automatically replayed.
 An old missed signal is not replayed. Deleted text cannot supply a new entry contract;
 ambiguous details referring implicitly to a deleted newest entry remain blocked.
 Fresh explicit close/SL/TP instructions use owned allocation identity instead.

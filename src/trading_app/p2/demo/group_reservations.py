@@ -32,7 +32,7 @@ def stamp(value):
 
 class GroupReservations:
     def __init__(self, path, *, account_key, settings_digest, risk_limit, margin_limit,
-                 max_groups=1, max_age_seconds=5, independent_groups=False):
+                 max_groups=1, max_age_seconds=5, independent_groups=False, multiple_linked_children=False):
         self.path = Path(path)
         if (max_groups is not None and (type(max_groups) is not int or max_groups < 1)
                 or max_groups is None and not independent_groups or not 0 < max_age_seconds <= 60):
@@ -46,6 +46,8 @@ class GroupReservations:
             max_groups=max_groups, max_age_seconds=max_age_seconds)
         if independent_groups:
             self.binding['independent_groups'] = True
+        if multiple_linked_children:
+            self.binding['multiple_linked_children'] = True
 
     def read(self):
         if not self.path.exists():
@@ -136,7 +138,7 @@ class GroupReservations:
                 extra_used=(any(g['contract']['parent']==parent for g in state['groups'].values())
                             if independent else state['extra_used'])
                 if (not original or original['contract']['role'] != 'ORIGINAL'
-                        or (extra_used and self.binding['max_groups'] is not None) or any(l['state'] in ('RESERVED','UNKNOWN','PENDING')
+                        or (extra_used and self.binding['max_groups'] is not None and not self.binding.get('multiple_linked_children')) or any(l['state'] in ('RESERVED','UNKNOWN','PENDING')
                                                    for l in original['legs'].values())):
                     raise ValueError('P2_GROUP_EXTRA_NOT_ELIGIBLE')
                 pnl = Decimal(str(snapshot['floating_by_group'].get(parent, 'NaN')))

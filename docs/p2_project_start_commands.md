@@ -24,9 +24,10 @@ halts it. It can place demo orders on the first eligible fresh signal after vali
 Leave this terminal running. You do not need a separate SELL LIMIT start command;
 the saved pending-order policy is loaded automatically.
 
-The October 23 count-limit removal is staged separately from a running process.
-After your next restart, status should show `max_active_groups: null` and
-`group_capacity_policy: EQUITY_AND_RISK_ONLY`; equity/risk checks still apply.
+Your latest October 23 limit is **three signal groups**, normally six trades.
+It is staged separately from the running process. After your next restart, status
+should show `max_active_groups: 3` and `group_capacity_policy: COUNT_LIMITED`;
+equity/risk checks still apply. A fourth group is rejected until a slot frees; it is not automatically replayed.
 An older running process continues using its old limit until you restart it.
 
 ## 3. Check status — Terminal 2

@@ -1,5 +1,29 @@
 # Current project handoff
 
+## October 23: latest owner instruction sets THREE signal groups
+
+This supersedes the immediately preceding unlimited-group request. Saved signed
+capacity policy now has max_groups=3, effective NEXT_SESSION. Three groups normally
+mean six automated trades (TP1 + TP2 per signal); partial/pending groups occupy slots.
+A fourth group is rejected until capacity frees, never queued/replayed automatically.
+Other sizing, equity90/SL32, funding, ownership and manual-trade rules are unchanged.
+Repeated explicit linked children share the same total three-group capacity.
+
+Implemented finite staged capacity, truthful status and protection against replacing
+an already-adopted policy under a running controller. Existing active ledgers and
+base approvals are untouched. No controller stop/restart and no orders sent.
+Actual staging returned P2_GROUP_COUNT_LIMIT_STAGED / max_groups=3; settings and
+base-approval hashes unchanged. Private audit: data/p2/reports/three_groups_staged.json.
+68 offline tests passed, including three pairs/fourth rejection, close then new entry,
+partial counting, repeated EXTRA, funding rejection, stage replacement and regressions.
+Log: data/p2/three_group_tests.log. Phase 2.3e/f maintenance; ML/acceptance plan unchanged.
+
+Stage command (already run): python -m trading_app.services.p2_group_capacity --max-groups 3
+After the owner's next restart, status should show max_active_groups=3 and COUNT_LIMITED.
+Focused test: python -m unittest discover -s tests -p test_p2_three_groups.py -v
+See p2_project_start_commands.md and p2_group_capacity_deleted_linking.md.
+
+
 ## October 23: remove group count cap and repair deleted-source management
 
 Owner authorized no numerical group cap, with existing equity/risk checks retained.

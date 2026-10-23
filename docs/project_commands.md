@@ -1,5 +1,16 @@
 # Project command reference
 
+## October 23: THREE groups supersedes unlimited count
+
+`python -m trading_app.services.p2_group_capacity --max-groups 3` saves the approved
+three-group limit for NEXT_SESSION; already run. No restart/order occurs.
+`python -m trading_app.services.p2_demo_run status` should show max_active_groups=3
+and COUNT_LIMITED after the owner's next restart. Other risk settings unchanged.
+`python -m unittest discover -s tests -p test_p2_three_groups.py -v` verifies the cap,
+fourth rejection, slot release, partials, EXTRA and staging; success is OK.
+68 combined offline tests passed. Full start/stop/recovery: p2_project_start_commands.md.
+
+
 ## October 23: stage group-count removal, verify after owner restart
 
 `python -m trading_app.services.p2_group_capacity` stages the authorized count-only

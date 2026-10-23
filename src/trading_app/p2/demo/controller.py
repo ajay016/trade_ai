@@ -264,7 +264,7 @@ class DemoController(ShadowRecorder):
                 state in ('CONNECTED_IDLE', 'RECORDING') and self.result.get('quote_quality') == 'OK',
             'group_reservations': getattr(self,'group_reservations',{'status':'NOT_INITIALIZED'}),
             'manual_exposure': self.result.get('manual_exposure'),
-            'max_active_groups': None if getattr(self.broker,'group_count_unlimited',False) else getattr(self.broker,'max_active_groups',1),
+            'max_active_groups': getattr(self.broker,'group_capacity_limit',getattr(self.broker,'max_active_groups',1)),
             'group_capacity_policy': 'EQUITY_AND_RISK_ONLY' if getattr(self.broker,'group_count_unlimited',False) else 'COUNT_LIMITED',
             'concurrency_policy': ('INDEPENDENT_GROUPS_V1'
                 if getattr(self.broker,'max_active_groups',1)>1 else 'DISABLED'),

@@ -1,5 +1,15 @@
 # Project file map
 
+## October 23: finite three-group capacity
+
+`p2/demo/group_capacity.py` now stages a finite count and refuses to replace an
+adopted policy under a running controller. `services/p2_group_capacity.py` accepts
+`--max-groups` (default 3). `native_groups.py`, `group_reservations.py`, and
+`controller.py` enforce/report that count while retaining existing funding checks.
+`tests/test_p2_three_groups.py` tests three groups, fourth rejection, slot release,
+partial groups, repeated EXTRA and safe replacement of an unadopted policy.
+
+
 ## October 23: capacity and deleted-source binding
 
 - `p2/demo/group_capacity.py`: signed count-only policy staging and idempotent

@@ -32,7 +32,8 @@ class NativeGroups:
         return GroupReservations(self.path,account_key=b.account_key(),settings_digest=b.settings.digest,
             risk_limit=risk_limit(b.settings),
             margin_limit=None if risk_limit(b.settings) is None else b.read()['baseline_equity'],
-            max_groups=None if getattr(b,'group_count_unlimited',False) else limit,independent_groups=limit>1,
+            max_groups=getattr(b,'group_capacity_limit',None if getattr(b,'group_count_unlimited',False) else limit),independent_groups=limit>1,
+            multiple_linked_children=getattr(b,'group_capacity_limit',None) is not None,
             max_age_seconds=min(60,float(b.settings.max_quote_age_seconds)))
 
     def project(self, snapshot, signal_key):
