@@ -1,5 +1,10 @@
 # Phase 4.2 collection operations — October 24
 
+Automatic collection is now configured every 15 minutes through Codex. See
+[automatic collection controls](p2_exit_holdout_auto.md). This supersedes the
+earlier statements below that no scheduler was installed; the collector itself
+still runs as bounded, checkpointed calls.
+
 **Update at 23:09 Dhaka:** owner-approved read-only reconciliation passed and
 cleared the saved halt. Collection succeeded: 205 five-minute intervals covering
 06:00–23:05 Dhaka were checkpointed, with zero ticks and zero candles returned.

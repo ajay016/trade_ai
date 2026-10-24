@@ -1,5 +1,34 @@
 # P2 continuation handoff
 
+## October 24: automatic Phase 4.2 collection enabled
+
+Implemented `p2_exit_holdout_auto` with tick/status/enable/disable commands.
+A Codex chat schedule named Collect MT5 ML holdout data (id
+collect-mt5-ml-holdout-data) is ACTIVE at 15-minute intervals. This is local
+Codex scheduling, not a Windows service; the computer must be awake and Codex
+running. Scheduled agent runs use Codex account usage. No trading start/restart,
+risk changes, model training/evaluation or automatic halt clearing is authorized.
+
+Each tick verifies the configured terminal executable is running, uses the
+bounded collector with a repeated pre-initialize process check, and resumes its
+existing checkpoint. Separate tick/download locks prevent duplicate collection.
+MT5 absent -> WAITING_FOR_MT5; controller health failure -> BLOCKED; completed
+window/budget -> disable collection, report once and pause the schedule. No future
+labels are opened. Operator disable prevents later ticks from collecting; an
+already-running bounded collection may finish. Models remain disabled in trading.
+
+Verification: 180 research tests passed (14 new automatic-collection tests).
+A real automatic tick completed successfully: four additional empty weekend pages,
+209 total through October 24 17:25 UTC / 23:25 Dhaka, zero ticks, no errors.
+Demo status remained STOPPED / READY_TO_START, orders disabled, one open position;
+saved settings digest unchanged. Updated HTML explains the configured schedule
+without changing the sealed evaluator/source hash. No broker orders were sent.
+
+This is Phase 4.2 acquisition automation. Next remains collection over the reserved
+window and one-time evaluation after November 7 06:00 Dhaka. Phase 5 ML shadow
+remains conditional on results; ten-day operational demo acceptance is separate.
+See [p2_exit_holdout_auto.md](p2_exit_holdout_auto.md) for controls and limitations.
+
 ## October 24 23:09 Dhaka: approved reconciliation and collection succeeded
 
 Owner approved read-only reconciliation and collection, leaving demo trading stopped.

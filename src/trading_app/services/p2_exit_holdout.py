@@ -19,6 +19,8 @@ def save_attempt(root, state, *, error=None):
 
 
 def operational_status(root, result, *, now=None):
+    from trading_app.services.p2_exit_holdout_auto import config
+    auto=config(root)
     now=now or market.clock()
     cursor=datetime.fromisoformat(result['collection']['next_from'])
     end=datetime.fromisoformat(result['window_end'])
@@ -39,7 +41,8 @@ def operational_status(root, result, *, now=None):
     return dict(result,operations=dict(checked_at=now.isoformat(),state=state,
         blocker=reason,closed_pages_due=due,
         evaluation_window_finished=now>=end,
-        native_connection_verified=False, scheduler_installed=False,
+        native_connection_verified=False, scheduler_installed=bool(auto.get('automation_id')),
+        automatic_collection_enabled=auto['enabled'],
         last_attempt=json.loads(attempt.read_bytes()) if attempt.exists() else None,
         next_action=('Inspect demo status; restore MT5 connectivity and reconcile the saved halt. '
                      'Collection never clears halts or starts trading.' if reason else
@@ -52,13 +55,28 @@ def operational_status(root, result, *, now=None):
 def publish_status(root, result=None):
     result=operational_status(root,result if result is not None else holdout.inspect(root))
     holdout.publish(root,result)
+    if result['operations']['scheduler_installed']:
+        # Presentation-only overlay: do not edit the hash-bound evaluator simply
+        # to describe an optional scheduler installed after model registration.
+        from trading_app.p2.storage.journal import replace_with_retry
+        page=holdout.local_path(Path(root),holdout.REPORT)/'index.html'
+        enabled=result['operations']['automatic_collection_enabled']
+        text=page.read_text(encoding='utf-8').replace(
+            'No scheduler is installed; collect must\nbe run explicitly.',
+            'A Codex collection schedule is configured. Local collection is '+
+            ('enabled' if enabled else 'disabled')+'. Keep the PC awake and Codex running.')
+        temp=page.with_suffix('.auto.tmp');temp.write_text(text,encoding='utf-8')
+        replace_with_retry(temp,page)
     return result
 
 
-def worker(root,terminal,batches):
+def worker(root,terminal,batches,require_running=False):
     from trading_app.services.p2_market_bar_extension import BarSource
     class Source(BarSource):
         def initialize(self):
+            if require_running:
+                from trading_app.services.p2_exit_holdout_auto import terminal_running
+                if not terminal_running(terminal):raise ValueError('P2_HOLDOUT_AUTO_MT5_NOT_RUNNING')
             self.source.module=ReadOnlyMT5(self.source.module);super().initialize()
         def market_identity(self):
             self.source.check_identity();s=self.source.settings
@@ -78,7 +96,7 @@ def worker(root,terminal,batches):
         print(safe_code(error),flush=True);raise SystemExit(2) from None
 
 
-def download(root,terminal,batches):
+def download(root,terminal,batches,*,require_running=False):
     if not 1<=batches<=336:raise ValueError('P2_EXIT_HOLDOUT_BATCH_BUDGET')
     r=holdout.inspect(root)
     cursor=datetime.fromisoformat(r['collection']['next_from'])
@@ -95,7 +113,7 @@ def download(root,terminal,batches):
             if r['evaluation_started']:raise ValueError('P2_EXIT_HOLDOUT_EVALUATION_ALREADY_STARTED')
             demo_health(root)
             save_attempt(root,'STARTED')
-            p=multiprocessing.get_context('spawn').Process(target=worker,args=(str(root),terminal,batches));p.start()
+            p=multiprocessing.get_context('spawn').Process(target=worker,args=(str(root),terminal,batches,require_running));p.start()
             p.join(1800)
             if p.is_alive():raise ValueError('P2_EXIT_HOLDOUT_WORKER_TIMEOUT')
             if p.exitcode:

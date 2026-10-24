@@ -1,5 +1,17 @@
 # Project file map
 
+## October 24: automatic holdout collection
+
+- `src/trading_app/services/p2_exit_holdout_auto.py`: exact-path MT5 process check,
+  bounded singleton tick and separate research enable/disable/status controls.
+- `src/trading_app/services/p2_exit_holdout.py`: optional worker process-presence
+  recheck; scheduler status and presentation overlay preserving frozen evaluator.
+- `tests/test_p2_exit_holdout_auto.py`: 14 offline auto-collection/isolation tests.
+- `docs/p2_exit_holdout_auto.md`: schedule requirements, status/disable commands,
+  actual collection results and phase placement.
+- Ignored holdout workspace `automation.json` and `automation_status.json`: local
+  research-only control and last tick. `data/p2/holdout_auto_tests.log`: 180 tests.
+
 ## October 24: Phase 4.2 collection operations
 
 - `src/trading_app/services/p2_exit_holdout.py`: `operational_status` reports

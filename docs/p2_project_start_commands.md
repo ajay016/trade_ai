@@ -1,5 +1,8 @@
 # P2 demo trading: start, status, stop and restart
 
+ML collection is separately [scheduled every 15 minutes](p2_exit_holdout_auto.md).
+It neither starts nor requires demo trading; keep Codex and MT5 running for it.
+
 Read-only ML collection has separate [commands and recovery notes](p2_exit_holdout_operations.md).
 It does not require starting the trading controller; MT5 must remain connected.
 

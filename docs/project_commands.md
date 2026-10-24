@@ -1,5 +1,24 @@
 # Project command reference
 
+## October 24: automatic ML collection controls
+
+A 15-minute Codex chat schedule is now configured. Keep Codex and the PC running.
+No daily manual collection is needed while the schedule can execute and MT5 is
+connected. See [p2_exit_holdout_auto.md](p2_exit_holdout_auto.md).
+
+```powershell
+python -m trading_app.services.p2_exit_holdout_auto status
+python -m trading_app.services.p2_exit_holdout_auto disable
+python -m trading_app.services.p2_exit_holdout_auto enable
+python -m trading_app.services.p2_exit_holdout status
+python -m unittest discover -s tests -p "test_p2_exit_holdout*.py"
+```
+
+Disable stops future collection ticks, not trading or any already-running bounded
+collection. If the Codex schedule was paused, resume it in Scheduled as well as
+enabling the local flag. A BLOCKED result needs inspection; no automatic resume,
+halt clearance, risk changes or model evaluation is performed.
+
 ## October 24: Phase 4.2 collection readiness and failure diagnostics
 
 See [p2_exit_holdout_operations.md](p2_exit_holdout_operations.md) for the complete
