@@ -1,5 +1,20 @@
 # Project file map
 
+## October 24: Windows Task Scheduler integration
+
+- `services/p2_exit_holdout_task.py`: project-specific task name/XML, current-user
+  least-privilege installation, ownership verification, lifecycle commands and
+  hidden worker with two rotating local logs.
+- `services/p2_exit_holdout_auto.py`: research scheduler metadata supports Windows
+  tasks and clears the former Codex automation id.
+- `services/p2_exit_holdout.py`: Windows-aware status/presentation only; sealed
+  research evaluator remains unchanged.
+- `tests/test_p2_exit_holdout_task.py`: 14 task-definition/ownership/lifecycle tests.
+- `docs/p2_exit_holdout_auto.md`: canonical Windows collector instructions.
+- Ignored holdout workspace `windows_task.xml`, `windows_task.log`,
+  `windows_task.previous.log`: local definition and bounded console logs.
+- `data/p2/holdout_windows_task_tests.log`: 194-test regression result.
+
 ## October 24: automatic holdout collection
 
 - `src/trading_app/services/p2_exit_holdout_auto.py`: exact-path MT5 process check,

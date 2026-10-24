@@ -28,12 +28,14 @@ def config(root):
     return json.loads(p.read_bytes()) if p.exists() else dict(enabled=False,automation_id=None)
 
 
-def configure(root,enabled,automation_id=None):
+def configure(root,enabled,automation_id=None,*,windows_task=None):
     # This flag controls research only. It is not a trading approval or risk setting.
     with WriterLock(holdout.workspace(root)/'automation_config.lock'):
         value=config(root)
         value.update(enabled=enabled)
         if automation_id is not None:value['automation_id']=automation_id
+        if windows_task is not None:
+            value.update(automation_id=None,scheduler='WINDOWS_TASK_SCHEDULER',windows_task=windows_task)
         atomic_json(holdout.workspace(root)/'automation.json',value)
     return value
 

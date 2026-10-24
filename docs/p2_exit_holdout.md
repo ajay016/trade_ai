@@ -1,8 +1,9 @@
 # Phase 4.2: reserved collection and one-time ML evaluation
 
-Latest October 24 update: [automatic collection](p2_exit_holdout_auto.md) is
-configured through a 15-minute Codex chat schedule. Keep Codex and the PC awake;
-collection skips when MT5 is closed. This supersedes earlier no-scheduler notes.
+Latest October 24 update: [automatic collection](p2_exit_holdout_auto.md) uses
+Windows Task Scheduler every 15 minutes and at login. The Codex schedule was
+deleted. Keep Windows signed in, the PC awake and MT5 connected; Codex may be closed.
+This supersedes the historical Codex/no-scheduler notes below.
 
 October 24 operations update: preflight, persistent failure diagnostics and
 backlog status are now implemented; **166 tests passed**. Actual collection is

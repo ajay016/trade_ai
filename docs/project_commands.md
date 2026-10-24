@@ -1,5 +1,26 @@
 # Project command reference
 
+## October 24: Windows ML collector commands (supersedes Codex schedule)
+
+The Codex schedule is deleted. The installed Windows task runs the project's
+collector every 15 minutes and at login, with no AI usage or open terminal needed.
+Keep Windows signed in, the PC awake and MT5 connected. In the project venv:
+
+```powershell
+python -m trading_app.services.p2_exit_holdout_task status
+python -m trading_app.services.p2_exit_holdout_task run
+python -m trading_app.services.p2_exit_holdout_task disable
+python -m trading_app.services.p2_exit_holdout_task enable
+python -m trading_app.services.p2_exit_holdout_task remove
+```
+
+`run` triggers research collection, not demo trading. Disable prevents future
+starts; a currently running bounded collector may finish. `remove` unregisters
+only this project's task and preserves data. To reinstall, use `install`.
+Result 0 means the scheduled command succeeded; inspect collector state/counts
+because WAITING_FOR_MT5 is a successful skip. Commands and tests:
+[p2_exit_holdout_auto.md](p2_exit_holdout_auto.md).
+
 ## October 24: automatic ML collection controls
 
 A 15-minute Codex chat schedule is now configured. Keep Codex and the PC running.

@@ -1,94 +1,106 @@
-# Automatic ML data collection — Phase 4.2
+# Automatic ML collection — Windows Task Scheduler
 
-**Enabled:** the Codex chat schedule **Collect MT5 ML holdout data** checks every
-15 minutes. It runs the separate research command only; demo trading is independent.
+**Installed and enabled. The Codex schedule was deleted. Codex may be closed;
+collection uses no AI API or Codex quota.** Windows starts your project's Python
+collector every 15 minutes and when you sign in. Your code checks MT5, retrieves
+data, handles errors and saves checkpoints.
 
-Keep the PC awake, Codex running, and MT5 connected to the approved demo account.
-This is a Codex schedule, not a standalone Windows service, and scheduled agent
-runs use Codex account usage. If the PC sleeps or Codex is closed, runs cannot
-execute then. The next successful collection catches up from the saved cursor,
-subject to broker history availability and the frozen acquisition budget.
+Task name on this computer: `TradeAI-ML-Holdout-aecf4c165c27`.
 
-See [official scheduled-task documentation](https://learn.chatgpt.com/docs/automations?surface=app)
-for the local-app requirements.
-
-## Behaviour
-
-1. Check the research enable flag and frozen experiment integrity.
-2. If the collection window is complete, the budget is exhausted, or evaluation
-   already started, disable collection. The schedule is instructed to report once
-   and pause itself. It never starts evaluation or extends the window.
-3. Check the running MT5 executable matches the configured path. If absent, wait
-   for the next scheduled tick. Recheck before the collector initializes MT5.
-4. Run up to 24 existing batches, with the existing worker time limit, separate
-   locks, source identity checks, demo health checks and checkpoint protections.
-5. Persist the outcome. Retry a transient failure on a later tick from the saved
-   cursor. Notify on new actionable failures, recovery and completion; stay quiet
-   for routine success, empty weekends and MT5 being closed.
-
-It cannot send orders, alter risk settings, clear a halt, start/restart trading,
-train models or evaluate labels. Broker credentials are never sent to the scheduler.
-MT5 may close between a process check and initialization; this check is not an
-operating-system guarantee against that race. No explicit terminal-launch command
-is used. Broker identity is still checked after connection.
+Keep Windows signed in (locking the screen is fine), the PC awake and MT5 connected.
+The task runs as your current user with least privilege and no stored password.
+It does not wake the PC. After sleep/reboot, collection catches up from the saved
+cursor when it can run, subject to broker history availability and frozen budgets.
+No terminal window, VS Code or Codex is required. Do not move the project or delete
+its venv without reinstalling the task from the new location.
 
 ## Commands
 
-In VS Code, select `venv/Scripts/python.exe` and open a terminal in the project:
+For manual control, open the project in VS Code, select `venv/Scripts/python.exe`,
+and open a PowerShell terminal in the project:
 
 ```powershell
 .\venv\Scripts\Activate.ps1
 
-# Automatic collection configuration and most recent tick.
-python -m trading_app.services.p2_exit_holdout_auto status
+# Windows task status, next run, last result and collector outcome.
+python -m trading_app.services.p2_exit_holdout_task status
 
-# Collection progress and report (no MT5 connection).
+# Optional immediate research collection through Windows Task Scheduler.
+python -m trading_app.services.p2_exit_holdout_task run
+
+# Stop future collection starts. This does not stop demo trading.
+python -m trading_app.services.p2_exit_holdout_task disable
+
+# Re-enable automatic collection after disabling it.
+python -m trading_app.services.p2_exit_holdout_task enable
+
+# Uninstall only this project's scheduled task; saved data remains.
+python -m trading_app.services.p2_exit_holdout_task remove
+
+# Install/reinstall from this project (already done on this computer).
+python -m trading_app.services.p2_exit_holdout_task install
+
+# Data status and report; no broker connection.
 python -m trading_app.services.p2_exit_holdout status
 Start-Process ".\data\p2\reports\exit_holdout\index.html"
 
-# Stop future collection ticks; demo trading is unaffected.
-python -m trading_app.services.p2_exit_holdout_auto disable
-
-# Re-enable local collection. Also resume the schedule if paused in Codex.
-python -m trading_app.services.p2_exit_holdout_auto enable
-
-# Optional manual bounded tick; normally the schedule does this.
-python -m trading_app.services.p2_exit_holdout_auto tick --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
-
-# Offline tests; expected ending: OK.
+# Offline focused tests: success ends with OK.
 python -m unittest discover -s tests -p "test_p2_exit_holdout*.py"
 ```
 
-Use Codex's **Scheduled** view to pause/resume the named schedule. Local `disable`
-prevents later ticks; an already-running bounded collection may finish. A future
-scheduled tick seeing DISABLED is instructed to pause the schedule, so re-enabling
-may require both the local flag and Scheduled's resume control.
+`disable` prevents future starts; a collector already running may finish its bounded
+run. None of these commands starts, stops, restarts or reconciles demo trading.
+For trading commands use [p2_project_start_commands.md](p2_project_start_commands.md).
 
-| State | Meaning |
-| --- | --- |
-| WAITING_FOR_MT5 | Matching terminal not running; no collection attempted |
-| WAITING_FOR_CLOSED_PAGE | Caught up for now |
-| READY_TO_COLLECT | Current tick made progress; more closed pages may remain |
-| AUTO_TICK_BUSY / COLLECTOR_BUSY | Another collector owns the lock; no duplicate launched |
-| BLOCKED | Inspect `error`; the next tick may retry, but never clears a trading halt |
-| DISABLED | Local research flag is off |
-| FINISHED | Window/budget/evaluation terminal state reached; no further automatic collection |
+## Expected results and limits
 
-## Verification and remaining work
+- Windows state `Ready` means enabled and waiting; `Running` means a tick is active.
+- `last_result: 0` means the last task command succeeded. Check the collector state:
+  `WAITING_FOR_MT5` is a successful skip, not proof that market data was collected.
+- `WAITING_FOR_CLOSED_PAGE` means caught up; empty weekend intervals are not samples.
+- `BLOCKED` or Windows result `2`: inspect the saved error. Connectivity failures
+  can retry on the next tick, but the task never clears a controller halt or changes
+  risk settings. A failed run is not permission to bypass a gate.
+- Unexpected task actions produce `P2_HOLDOUT_TASK_ACTION_MISMATCH` rather than
+  overwriting another program. Windows registration/permission failures produce
+  `P2_HOLDOUT_TASK_WINDOWS_COMMAND_FAILED`; local diagnostics retain the details.
+- On completed acquisition, exhausted budget, or started evaluation, local
+  collection disables itself and the Windows worker disables its task. It does
+  not evaluate labels, fit models, expand the window or promote ML to trading.
 
-180 research tests passed, including 14 new automatic-collection tests. Tests cover
-MT5 absent/disappearing, health failures, retry, disable, duplicate runs, budget and
-window completion, safe path passing, report consistency and no evaluation side effects.
-The frozen protocol/model/evaluator binding still verifies unchanged.
+The exact MT5 executable is checked before collection and again before native
+initialization. The terminal can still exit between those checks; failures preserve
+the last committed cursor. Existing source identity and demo-health checks remain.
 
-The initial real tick added four empty weekend intervals: 209 total through
-October 24 23:25 Dhaka, zero ticks and no read errors. These records are not usable
-ML examples. Demo remained STOPPED / READY_TO_START, orders disabled, one open
-position preserved and the saved settings digest unchanged. No `.env.example`
-changes were needed; both broker examples remain.
+The Windows task ignores overlapping starts; project locks also protect automatic
+and manual collection. Each tick uses up to 24 existing batches, the collector's
+30-minute worker limit, and Windows' 35-minute outer task limit.
 
-Implementation is within **Phase 4.2**. This automates acquisition; it does not
-complete the experiment. Continue the reserved window, then run the single frozen
-evaluation after **November 7, 06:00 Dhaka** and collection completion. Phase 5 ML
-shadow remains conditional on evidence. The ten-day operational demo trial and
-later MetaApi migration keep their existing order.
+Logs are local:
+
+- `data/p2/research/exit_holdout_v2/windows_task.log` (latest run)
+- `data/p2/research/exit_holdout_v2/windows_task.previous.log` (previous run)
+- `data/p2/research/exit_holdout_v2/automation_status.json` (last outcome)
+- `data/p2/logs/` (detailed failures)
+
+There are no Codex chat notifications for this Windows task. Inspect status or the
+report when needed. The task works independently of Codex.
+
+## Verification and phase
+
+**194 offline tests passed**, including 14 new Windows task tests covering XML,
+least privilege, quoting, ownership, installation failure, enable/disable/removal,
+logging and status. Existing tests cover MT5 absent/disappearing, duplicate runs,
+retry, timeouts, budget boundaries, checkpoint integrity and frozen model bindings.
+
+Actual Windows installation and start-on-demand succeeded, ending with result 0.
+Disable/enable also passed and the task was left enabled. The first Windows run
+added six empty weekend intervals: 215 total through October 24 23:55 Dhaka,
+zero ticks, no errors. All 29 captured trading/configuration files remained
+byte-unchanged; demo remained STOPPED / READY_TO_START, orders disabled.
+No `.env.example` change was needed; both broker presets remain.
+
+This is **Phase 4.2 acquisition automation**. Next remains collection across the
+reserved window and one-time evaluation after **November 7, 06:00 Dhaka**, once
+collection completes. Phase 5 ML shadow remains conditional on evidence. The
+ten-day demo acceptance and later MetaApi migration keep their existing order.

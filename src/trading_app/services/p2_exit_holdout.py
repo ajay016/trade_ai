@@ -41,7 +41,8 @@ def operational_status(root, result, *, now=None):
     return dict(result,operations=dict(checked_at=now.isoformat(),state=state,
         blocker=reason,closed_pages_due=due,
         evaluation_window_finished=now>=end,
-        native_connection_verified=False, scheduler_installed=bool(auto.get('automation_id')),
+        native_connection_verified=False, scheduler_installed=bool(auto.get('automation_id') or auto.get('windows_task')),
+        scheduler_kind=auto.get('scheduler','CODEX' if auto.get('automation_id') else None),
         automatic_collection_enabled=auto['enabled'],
         last_attempt=json.loads(attempt.read_bytes()) if attempt.exists() else None,
         next_action=('Inspect demo status; restore MT5 connectivity and reconcile the saved halt. '
@@ -61,10 +62,14 @@ def publish_status(root, result=None):
         from trading_app.p2.storage.journal import replace_with_retry
         page=holdout.local_path(Path(root),holdout.REPORT)/'index.html'
         enabled=result['operations']['automatic_collection_enabled']
+        windows=result['operations']['scheduler_kind']=='WINDOWS_TASK_SCHEDULER'
         text=page.read_text(encoding='utf-8').replace(
             'No scheduler is installed; collect must\nbe run explicitly.',
-            'A Codex collection schedule is configured. Local collection is '+
-            ('enabled' if enabled else 'disabled')+'. Keep the PC awake and Codex running.')
+            ('A Windows Task Scheduler collection task is configured. Local collection is ' if windows else
+             'A Codex collection schedule is configured. Local collection is ')+
+            ('enabled' if enabled else 'disabled')+
+            ('. Keep Windows signed in, the PC awake and MT5 connected. Codex is not required.' if windows else
+             '. Keep the PC awake and Codex running.'))
         temp=page.with_suffix('.auto.tmp');temp.write_text(text,encoding='utf-8')
         replace_with_retry(temp,page)
     return result

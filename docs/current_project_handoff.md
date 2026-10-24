@@ -1,5 +1,34 @@
 # Current project handoff
 
+## October 24: Windows Task Scheduler replaces Codex collection
+
+Deleted the Codex heartbeat collect-mt5-ml-holdout-data. Installed and verified
+Windows task TradeAI-ML-Holdout-aecf4c165c27 for the current Windows login, every
+15 minutes and at login. Runs this project's pythonw.exe in its project directory,
+InteractiveToken / LeastPrivilege, no password, no wake request, IgnoreNew for
+parallel runs. Codex can be closed; collection uses no AI/API/Codex quota.
+Windows must be signed in and awake, and MT5 connected for data reads.
+
+Implemented p2_exit_holdout_task install/status/run/disable/enable/remove/work.
+Task ownership checks prevent modifying unexpected actions. Worker keeps latest
+and previous local logs, invokes the existing bounded tick, and disables this
+research task on FINISHED/DISABLED. No training/evaluation or trading action added.
+Research metadata and HTML now identify WINDOWS_TASK_SCHEDULER, not Codex.
+.env.example and both broker presets are unchanged.
+
+194 offline tests passed, including 14 new Windows task tests. Actual OS task
+installation, start-on-demand run, disable and enable all succeeded. Task result 0;
+first Windows-run collection added six empty intervals, 215 total through October
+24 17:55 UTC / 23:55 Dhaka, zero ticks, no read error. Empty records are not ML
+samples. All 29 captured trading/configuration files were byte-unchanged; saved
+demo remains STOPPED / READY_TO_START, orders disabled, same settings digest.
+Task left Ready/enabled. No demo controller start/restart or risk change occurred.
+
+This remains Phase 4.2 acquisition. Next: automatic collection over the frozen
+window, then one-time evaluation after November 7 06:00 Dhaka and acquisition
+completion. Ten-day demo acceptance and later conditional ML shadow remain
+separate. See p2_exit_holdout_auto.md for the Windows commands and limitations.
+
 ## October 24: automatic Phase 4.2 collection enabled
 
 Implemented `p2_exit_holdout_auto` with tick/status/enable/disable commands.
