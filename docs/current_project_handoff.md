@@ -1,5 +1,30 @@
 # Current project handoff
 
+## October 24 23:09 Dhaka: approved reconciliation and collection succeeded
+
+Owner approved read-only reconciliation and collection, leaving demo trading stopped.
+`p2_demo_run resume` returned P2_DEMO_RESTART_CHECK_PASSED at 17:09 UTC;
+owned open exposure was reconciled and preserved, saved halt cleared, zero orders.
+`p2_exit_holdout collect --batches 24` completed successfully with no read error.
+205 checkpointed five-minute intervals cover October 24 00:00–17:05 UTC
+(06:00–23:05 Dhaka). All 205 contain zero ticks and zero M1 candles, consistent
+with the weekend closure; these are empty retrieval records, not ML samples.
+Manifest/page integrity inspection passed. Collection state WAITING_FOR_CLOSED_PAGE,
+no backlog at completion, last attempt FINISHED, no blocker. No new fits or evaluation.
+
+Post-run saved demo state: STOPPED / READY_TO_START, orders disabled, last_error null,
+one owned position preserved, no pending orders at reconciliation. Settings digest
+matches the pre-run digest; risk settings were not changed. No controller start,
+restart or trade modification was performed. Native MT5 connection and training
+source identity were verified during collection; the status-only field
+native_connection_verified=false describes that status call, not a failed download.
+
+Next action remains periodic Phase 4.2 collection when new closed pages exist,
+especially after gold trading resumes. No scheduler installed. The one-time
+frozen evaluation remains pending until November 7 06:00 Dhaka and completed
+collection; no profitable-model or readiness conclusion follows from empty pages.
+No code changes or new automated tests in this operational run.
+
 ## October 24: Phase 4.2 collection operations and diagnostics
 
 Implemented collector preflight and persistent attempt diagnostics in the CLI,

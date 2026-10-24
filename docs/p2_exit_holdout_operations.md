@@ -1,6 +1,14 @@
 # Phase 4.2 collection operations — October 24
 
-**Collector orchestration is implemented and tested. Actual collection is blocked;
+**Update at 23:09 Dhaka:** owner-approved read-only reconciliation passed and
+cleared the saved halt. Collection succeeded: 205 five-minute intervals covering
+06:00–23:05 Dhaka were checkpointed, with zero ticks and zero candles returned.
+These empty weekend records are not new ML samples. Collection is caught up,
+waiting for the next closed page, with no error. Demo remains STOPPED / READY_TO_START,
+orders disabled, one owned open position preserved, risk settings unchanged.
+No new fitting or evaluation occurred. The earlier blocked attempt below is history.
+
+**Earlier result: collector orchestration was implemented and tested; collection was blocked;
 there is no new ML result and Phase 4.2 is not complete.**
 
 The first real collection attempt exposed inadequate failure reporting: the child
