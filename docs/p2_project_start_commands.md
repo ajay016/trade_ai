@@ -1,5 +1,8 @@
 # P2 demo trading: start, status, stop and restart
 
+Read-only ML collection has separate [commands and recovery notes](p2_exit_holdout_operations.md).
+It does not require starting the trading controller; MT5 must remain connected.
+
 ## 1. Prepare once per terminal
 
 Open this project in VS Code. Select **Python: Select Interpreter → venv/Scripts/python.exe**.

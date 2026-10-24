@@ -1,5 +1,10 @@
 # Phase 4.2: reserved collection and one-time ML evaluation
 
+October 24 operations update: preflight, persistent failure diagnostics and
+backlog status are now implemented; **166 tests passed**. Actual collection is
+blocked by saved demo health, with zero pages collected. See
+[collection operations and commands](p2_exit_holdout_operations.md).
+
 **Collection and evaluation tooling is implemented and tested. Actual future
 evaluation remains pending.** This is the next planned step after Phase 4.1's
 twelve fixed fits, not another training cycle.

@@ -1,5 +1,33 @@
 # P2 continuation handoff
 
+## October 24: Phase 4.2 collection operations and diagnostics
+
+Implemented collector preflight and persistent attempt diagnostics in the CLI,
+without changing frozen models, protocol, source bindings or evaluator code.
+Status now shows closed pages due, readiness/blocker, last attempt, and whether
+the evaluation window has ended. No scheduler is installed. Failure, interruption
+and timeout preserve committed pages; only the collector's own child is stopped.
+Worker failures retain their specific sanitized cause rather than only WORKER_FAILED.
+Budget exhaustion returns without launching another worker.
+
+Verification: 166 research tests passed, including 13 new orchestration tests.
+Actual collect was attempted and blocked by P2_EXIT_EXTENSION_DEMO_NOT_HEALTHY.
+At 09:42 UTC the saved report had zero pages/rows and 116 closed calendar pages
+due (not 116 trade samples; the interval includes the weekend). Evaluation has
+not started. MT5 was not visible; saved demo status was FAILED with
+P2_MT5_ACCOUNT_INFO_UNAVAILABLE, heartbeat 03:44 UTC and one recorded open position.
+This is not a current broker position check or proof of the underlying failure's
+cause. Three-group capacity was present in that saved runtime status.
+All 30 captured runtime/configuration files were unchanged after the commands.
+No trading, native connection, restart, halt clearance or risk change occurred.
+
+Phase 4.2 remains incomplete pending actual collection and its one-time evaluation
+after November 7 06:00 Dhaka. Phase 3.1-3.2 and 4.1 remain complete for the bounded
+experiment; 2.1-2.2 operational acceptance remains separate. Next action: restore
+MT5 connectivity, owner-run read-only resume if needed, then collect while trading
+can remain stopped. Do not bypass the existing health gate or open holdout labels
+early. See [p2_exit_holdout_operations.md](p2_exit_holdout_operations.md).
+
 ## October 23: latest owner instruction sets THREE signal groups
 
 This supersedes the immediately preceding unlimited-group request. Saved signed

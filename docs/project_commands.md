@@ -1,5 +1,26 @@
 # Project command reference
 
+## October 24: Phase 4.2 collection readiness and failure diagnostics
+
+See [p2_exit_holdout_operations.md](p2_exit_holdout_operations.md) for the complete
+run/test sequence. In the activated project terminal:
+
+```powershell
+python -m trading_app.services.p2_exit_holdout status
+python -m trading_app.services.p2_exit_holdout collect --batches 24 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+python -m unittest discover -s tests -p "test_p2_exit_holdout*.py"
+```
+
+`operations.state` distinguishes READY_TO_COLLECT (not broker-verified),
+BLOCKED_BY_DEMO_HEALTH, WAITING_FOR_CLOSED_PAGE, BUDGET_REACHED and finished work.
+`operations.last_attempt` retains failures even before a worker/page exists.
+Actual October 24 attempt is blocked by the saved demo failure. Collection never
+clears halts, starts trading or evaluates labels. The original cursor is preserved.
+Restore MT5 and use the read-only recovery instructions in
+[p2_project_start_commands.md](p2_project_start_commands.md) before retrying.
+No automatic collector/scheduler was installed. Evaluation remains unavailable
+before November 7 06:00 Dhaka and completion of the fixed collection.
+
 ## October 23: THREE groups supersedes unlimited count
 
 `python -m trading_app.services.p2_group_capacity --max-groups 3` saves the approved

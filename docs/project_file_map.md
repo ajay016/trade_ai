@@ -1,5 +1,19 @@
 # Project file map
 
+## October 24: Phase 4.2 collection operations
+
+- `src/trading_app/services/p2_exit_holdout.py`: `operational_status` reports
+  backlog/readiness without native calls; `save_attempt` persists sanitized
+  diagnostics; `download` checks demo health before spawning and preserves worker
+  causes, checkpoints and isolation on failure/interrupt/timeout.
+- `tests/test_p2_exit_holdout_operations.py`: 13 offline orchestration scenarios,
+  including failed launch, retry, timeout, interrupt, changing demo health, budget
+  exhaustion and no evaluation/native call from status.
+- `docs/p2_exit_holdout_operations.md`: result, limitations and operator commands.
+- Ignored `data/p2/research/exit_holdout_v2/collection_attempt.json`: last operational
+  attempt, separate from sealed research inputs. `data/p2/holdout_operations_tests.log`
+  records the 166-test regression result. Report remains under reports/exit_holdout.
+
 ## October 23: finite three-group capacity
 
 `p2/demo/group_capacity.py` now stages a finite count and refuses to replace an
