@@ -1,5 +1,22 @@
 # Project file map
 
+## October 25: P1 prediction-first data assembly
+
+- `src/trading_app/decision_episodes/forecast_features.py`: `feature_schema`,
+  `chart_inputs`, `setup_inputs` define969 inputs and causal as-of joins; labels
+  have no route into these input-building functions.
+- `src/trading_app/decision_episodes/forecast_dataset.py`: `checked_rows` validates
+  bound component payloads; `targets` converts price-only answers; `admit` prevents
+  horizon overlap across roles; `build_forecast_dataset` publishes separate
+  monthly feature/target/admission matrices; `inspect_forecast_dataset` verifies.
+- `src/trading_app/services/market_prediction_dataset.py`: build/inspect CLI;
+  explicit defaults for existing P1 components, never a terminal/Telegram reader.
+- `tests/test_market_prediction_dataset.py`: synthetic/manual math, source
+  isolation, missingness, leakage/chronology, corruption, persistence and CLI tests.
+- `docs/p1_market_prediction_plan.md`: active finite prediction-first phases,
+  relation to September roadmap, experiment budget and final-test limitations.
+- `docs/p1_market_prediction_dataset.md`: data schema, commands, teaching/results.
+
 ## October 24: Windows Task Scheduler integration
 
 - `services/p2_exit_holdout_task.py`: project-specific task name/XML, current-user

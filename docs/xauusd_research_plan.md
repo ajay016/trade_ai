@@ -1,5 +1,32 @@
 # XAUUSD research plan
 
+## October 25: P1 continuous prediction takes priority
+
+Owner clarified the objective: predict market direction, movement/range and
+uncertainty first; trade management is a later, separately tested layer.
+Active plan: `p1_market_prediction_plan.md`. This supersedes the old requirement
+to finish full lifecycle assembly before running any forecasting experiment.
+Existing graph/setup/price-only components and frozen artifacts are preserved.
+
+New Phase1 assembles price-only development data at5m checkpoints, horizons
+15/60/240 (primary60), with BASIC/GRAPH/SETUP input groups and chronological roles.
+Missing tick/H4/D1 data does not erase valid candle examples. No TP/SL or close/HOLD
+labels are used. Dataset readiness is not predictive success or trading approval.
+
+Actual Phase1 build and hash verification passed:199,353 checkpoints,35 monthly
+partitions,20 folds. Complete15/60/240m targets197,037/190,190/163,172 before
+fold admission. 36 new and152 related tests pass; independent whole-matrix checks
+and raw-candle examples pass. 154 all-missing descriptor columns remain explicitly
+unavailable; FIT-only handling is required. No accuracy/improvement claim yet.
+
+Next Phase2: freeze numerical experiment criteria, then run simple forecasting
+baselines and six fixed linear/tree x input-family configurations. Report all
+results, calibration, errors, sample coverage and chronological stability. At
+most one justified revision with four extra configurations; no endless tuning.
+The inherited history is inspected development only. Untouched final-test source
+provenance must be established separately; keep P2 collector/experiment outcomes
+reserved. No new model fitting, broker interaction or P2 changes in this delivery.
+
 ## October 24: Windows Task Scheduler replaces Codex collection
 
 Deleted the Codex heartbeat collect-mt5-ml-holdout-data. Installed and verified

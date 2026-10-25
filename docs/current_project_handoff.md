@@ -1,5 +1,41 @@
 # Current project handoff
 
+## October 25: P1 prediction-first assembly (ML chat)
+
+Owner assigns continuous XAUUSD market prediction to this chat and Telegram
+execution to the other chat. Active P1 sequence: `p1_market_prediction_plan.md`.
+This refines the September roadmap: assemble price-only prediction data now;
+do not wait for full lifecycle/TP/SL/close-HOLD assembly before forecasting.
+Frozen historical artifacts remain unchanged; P2 reservations remain separate.
+
+Implemented `forecast_features.py`, `forecast_dataset.py` and
+`services/market_prediction_dataset.py`: explicit BASIC/GRAPH/SETUP feature groups,
+as-of setup joins, separate 15/60/240m endpoint/up/down targets, primary60,
+shared maximum-horizon chronological admission, hash-bound monthly NumPy files.
+Uses only bound development chart/setup/price_paths payloads. Missing higher
+context/answers remain explicit; no future price in inputs, no cost/position gate.
+Historical reconstruction is not demonstrated live-arrival parity. Existing
+history is previously inspected development data, NOT an untouched final test.
+
+36 new offline tests and152 related P1 tests passed; pip check clean. Windows
+sandbox temp access required rerunning synthetic tests outside that restriction.
+Actual build/inspect succeeded: `icmarkets-xauusd-price-forecast-dev-20261025-01`
+under `data/features/xauusd/market_prediction`. 199,353 checkpoints,35 months,
+969 columns,20 development folds. Complete15/60/240m answers197,037/190,190/163,172
+before fold admission. All matrices/admissions/counts independently verified;
+four complete example horizons recalculated from original candles and two
+missing horizons correctly censored. 154 always-missing columns are disclosed;
+future trainer must handle unusable columns using FIT only. First full build
+caught a cutoff-equality bug, corrected/tested then rebuilt atomically; a cutoff
+checkpoint may contain past bar inputs but no complete future answer past cutoff.
+No training, P2 runtime access, collector/task changes, .env edits, MT5 connection
+or orders. New Phase1.1–1.3 complete for available prediction inputs, not full
+lifecycle assembly or forecast-skill evidence. Details in the dataset guide.
+Next: Phase2 freeze/run the bounded six-configuration forecasting comparison and
+simple forecasts, not another lifecycle or capacity detour. Final-test source
+assignment remains explicit and pending; do not borrow P2's reserved outcomes.
+See `p1_market_prediction_dataset.md` for commands, functions and artifact details.
+
 ## October 24: Windows Task Scheduler replaces Codex collection
 
 Deleted the Codex heartbeat collect-mt5-ml-holdout-data. Installed and verified

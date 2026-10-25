@@ -1,5 +1,14 @@
 # Finite P1 delivery roadmap
 
+## October 25 sequencing refinement — prediction first
+
+The active owner-approved sequence is now [p1_market_prediction_plan.md](p1_market_prediction_plan.md).
+Reuse the components below, but assemble the price-prediction subset of old1.4
+first and run forecasting baselines/models without waiting for full lifecycle
+assembly. TP/SL and close/HOLD are later trading research, not substitutes for
+continuous market prediction. Old protocols/artifacts remain unchanged; the
+six-phase text below records the earlier broader roadmap. P2 remains separate.
+
 ## Ownership and scope
 
 This roadmap records the six-phase plan explained to the owner on 22 September

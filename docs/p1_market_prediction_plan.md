@@ -1,0 +1,134 @@
+# P1 continuous market prediction — active plan, 25 October 2026
+
+## Ownership and priority
+
+This chat owns ML market-prediction research; another chat owns Telegram execution.
+Do not edit Telegram execution, change risk/configuration, operate demo trading,
+switch the terminal account, or change the existing Windows collector/task here.
+No P1 model is approved for trading. No direct model-to-order connection.
+
+This owner-approved sequencing refinement supersedes the *next-step ordering* in
+the September six-phase roadmap, not the product blueprint or frozen artifacts.
+Prediction is first: direction, movement magnitude/range and uncertainty, refreshed
+as new candles arrive. Close/HOLD, TP/SL geometry and execution are later tasks.
+Do not wait for complete lifecycle assembly to run forecasting experiments.
+
+## Evidence already available
+
+- Chart features, causal swing/channel measurements and independent setup states
+  are implemented and built on bound ICMarkets Standard XAUUSD history.
+- `outcomes.price_paths()` already supplies cost-independent BID endpoint/up/down
+  movements. These are not executed trades, P&L, or predicted values.
+- The inherited data is explicitly PREVIOUSLY_INSPECTED_DEVELOPMENT_ONLY. Later
+  chronological validation can measure development generalization but is not an
+  untouched final test. Do not relabel inspected data as a holdout.
+- The P2 close/HOLD experiment and Windows holdout collector answer a different
+  question. Preserve their frozen records and reserved outcomes; do not join them
+  into this dataset or wait for them to finish before P1 development experiments.
+- No predictive advantage follows from data quality tests or successful assembly.
+
+The current experiment uses existing ICMarkets history for a concrete starting
+point, not an exclusive broker policy. Other accessible free MT5 sources can add
+dates or cross-feed robustness in separately versioned data. Do not postpone this
+experiment to collect them, switch P2's terminal, or count same-date broker copies
+as independent training/test history. Results initially apply to the bound feed.
+
+## Finite phases and subphases
+
+### Phase 1: prediction data (current delivery)
+
+1.1 Reuse audited historical features and price-only answers. No new acquisition
+required to begin development. IMPLEMENTED AND BUILT.
+
+1.2 Assemble at five-minute checkpoints for 15/60/240-minute horizons; primary60.
+Keep BASIC, GRAPH and SETUP feature groups identifiable. H4/D1 and unavailable
+context stay missing, never synthetic. IMPLEMENTED AND BUILT.
+
+1.3 Persist separate feature, target and chronological admission matrices, with
+source hashes, missingness, masks, horizon counts and tests. All horizon labels
+at a checkpoint share one role per fold. IMPLEMENTED, BUILT AND VERIFIED:
+199,353 checkpoints,20 folds;36 new tests and152 related P1 tests pass. Actual
+counts/limitations/independent checks are recorded in
+`p1_market_prediction_dataset.md` and the shared handoff.
+
+Exit: verified development matrices usable by the bounded experiment. This is
+not the complete lifecycle episode dataset and not a profitability gate.
+Final-test provenance assignment remains Phase3.1, not a reason to stall Phase2.
+
+### Phase 2: fixed forecasting experiment (next)
+
+2.1 Freeze an experiment specification before fitting: exact input encodings,
+normalization/imputation using FIT only, forecasting tasks, model parameters,
+baselines, calibration method, metric decision thresholds and compute limit.
+No separate endless protocol-only cycle: implement the runner and its tests in
+the same delivery, then run the bounded comparison if resources allow.
+
+2.2 Compare zero-change, recent-momentum and earlier-history empirical-distribution
+baselines. Do not use NO_TRADE as a substitute for a forecasting benchmark.
+
+2.3 Compare two model families (regularized linear and gradient-boosted trees)
+with three cumulative input sets (BASIC; BASIC+GRAPH; BASIC+GRAPH+SETUP): six
+declared candidate configurations. Horizons15/60/240 and multiple targets/folds
+mean more than six actual fits; log the real count and runtime. No open-ended
+hyperparameter search. Missing-category encoding and all transforms are FIT-only.
+
+2.4 Report direction and probability scores, endpoint/up/down errors, quantile
+loss, uncertainty-interval coverage AND width, chronological stability, missing
+sample coverage, and time/volatility conditions defined from past data. Separate
+endpoint uncertainty from extrema along the path. Count overlapping rows honestly;
+use chronological blocks for uncertainty, not independent-row significance.
+
+Success requires predeclared improvement over relevant baselines, calibrated
+uncertainty and stability; primary60 cannot be replaced after seeing results.
+Publish negative and inconclusive results. A candidate may be useful only for a
+specific target/horizon: no claim that every output works. One bounded, justified
+revision at most (four extra configurations); otherwise close the experiment.
+Numeric promotion thresholds and compute limits are NOT yet frozen in this data
+delivery and must be frozen before fitting, never after scoring.
+
+### Phase 3: frozen final evaluation
+
+3.1 Identify and document a genuinely uninspected final period, source provenance
+and exclusions without opening its outcomes. Existing P1/P2 reservations retain
+their ownership. If no such historical period can be established, reserve a new
+forward period; do not falsely call familiar historical data unseen.
+
+3.2 Only a supported frozen candidate proceeds to one final evaluation. No tuning
+on this result. Failure or insufficient evidence is reported, not repaired by
+repeatedly opening the same final test.
+
+### Phase 4: read-only rolling forecasts
+
+4.1 Replay sequentially, then build read-only live forecasts every five minutes
+from completed bars. Validate live/historical feature parity, latency and outage
+behavior. Forecast refresh is not automatic retraining.
+
+4.2 Save timestamped predictions before outcomes, monitor calibration and errors.
+No trades. No requirement to change the P2 terminal/account; arrange data access
+without interfering with its approved operation.
+
+### Phase 5: separate trading layer
+
+5.1 Test whether forecasts help entries/waiting, target/stop proposals and dynamic
+exits after spreads, slippage, latency, commissions and broker/risk constraints.
+5.2 Shadow/demo only after their separate approvals and gates. Forecast quality
+does not authorize orders or guarantee profit. No live execution in this plan.
+
+## Relationship to the old roadmap
+
+Old Phase1.1/1.2/1.3 components are retained. The prediction subset of old1.4 is
+now newPhase1; full lifecycle assembly is deferred to newPhase5 as needed.
+Old reference/model phases2/3 are brought together into newPhase2 to avoid another
+preparation detour. Old simulation4 remains later, with explicit final-test and
+rolling-forecast phases preceding trading evaluation. P2 phase numbers are separate.
+
+## Sources informing the recommendation
+
+Linear versus tree models and quantile forecasts are practical alternatives, not
+proven winners for gold. Chronological evaluation and quantile-error/coverage
+checks follow standard forecasting practice:
+
+- https://scikit-learn.org/stable/auto_examples/applications/plot_time_series_lagged_features.html
+- https://otexts.com/fpp3/
+
+Do not assume a generic library example establishes financial forecasting skill.

@@ -1,5 +1,24 @@
 # Project command reference
 
+## October 25: P1 prediction-only dataset
+
+Active venv commands, no MT5 or .env change:
+
+```powershell
+python -m trading_app.services.market_prediction_dataset inspect --dataset "data\features\xauusd\market_prediction\icmarkets-xauusd-price-forecast-dev-20261025-01" --verify-shards --examples
+python -m unittest discover -s tests -p "test_market_prediction_dataset.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Creation command, only if its output does not exist:
+`python -m trading_app.services.market_prediction_dataset build --dataset-id icmarkets-xauusd-price-forecast-dev-20261025-01`.
+This artifact has already been built and verified (199,353 checkpoints).
+ID means the named local output folder. Do not rerun a completed build; inspect.
+Details/results: `p1_market_prediction_dataset.md`. Active phases:
+`p1_market_prediction_plan.md`. No forecasting model is trained by these commands.
+
 ## October 24: Windows ML collector commands (supersedes Codex schedule)
 
 The Codex schedule is deleted. The installed Windows task runs the project's
