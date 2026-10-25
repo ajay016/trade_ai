@@ -1,5 +1,16 @@
 # Current project handoff
 
+## October 25: P1 Git publication note
+
+P1 task commit `a3d68da36920a4ee39236fccea36a7dd29188010` contains only its11
+code/test/documentation files; pre-existing dirty work stayed unstaged. However,
+the push advanced remote main from `c1a3f7e` and also published12 already-existing
+local ancestor commits (`a99c72a` through `7ec6b55`) from P2/collector work. This
+exceeded the requested task-only publication scope; outgoing history should have
+been checked first. Their contents were not edited by this P1 task. No force-push,
+rollback, process restart or assumption of runtime loading was made. This note
+records the publication for the Telegram chat; do not rewrite shared history.
+
 ## October 25: P1 prediction-first assembly (ML chat)
 
 Owner assigns continuous XAUUSD market prediction to this chat and Telegram
