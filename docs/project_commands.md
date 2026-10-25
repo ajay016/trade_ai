@@ -1,5 +1,34 @@
 # Project command reference
 
+## October 25: P1 forecasting experiment — trained and inspected
+
+From the repository root in VS Code, with existing venv activated and its Python
+interpreter selected. No MT5 login, .env edit or installation required.
+Training is COMPLETE; run inspect now, not another training experiment:
+
+```powershell
+python -m trading_app.services.market_prediction_research inspect --research "data\research\xauusd\market_prediction\icmarkets-xauusd-price-forecast-research-20261025-01"
+python -m unittest discover -s tests -p "test_market_prediction_research.py" -v
+python -m unittest discover -s tests -p "test_market_prediction_dataset.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Expected:216 completed fits,15,823 primary rows, nominee=None,
+NO_CONFIGURATION_PASSES_DECLARED_PRIMARY_FORECAST_CRITERIA; all final-test/order/
+P2 flags false. This is a valid completed negative experiment, not a setup error.
+Tests25+36+152 pass; pip check clean. Existing unrelated Git changes are expected.
+No live forecast/order command is introduced. All P1 current run/test commands,
+result meanings and errors: `p1_market_prediction_research.md`.
+
+Archive of command already run by Codex (NOT required again):
+`python -u -m trading_app.services.market_prediction_research run --research-id icmarkets-xauusd-price-forecast-research-20261025-01`.
+Same completed ID verifies/returns results without refitting; do not invent a
+new ID to repeat trials. `Get-Content "data\research\xauusd\market_prediction\icmarkets-xauusd-price-forecast-research-20261025-01\state.json"`
+shows last checkpoint, not a live heartbeat. Next Phase2.5 revision is documented
+but not implemented; no command for it yet. Reserved/P2 outcomes stay closed.
+
 ## October 25: P1 prediction-only dataset
 
 Active venv commands, no MT5 or .env change:

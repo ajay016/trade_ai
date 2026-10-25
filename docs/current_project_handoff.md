@@ -1,5 +1,45 @@
 # Current project handoff
 
+## October 25: P1 forecasting comparison completed (ML owner)
+
+Active plan remains `p1_market_prediction_plan.md`, prediction before trading.
+New Phase2.1–2.4 implemented AND actually run: frozen request, simple forecasts,
+linear/tree x BASIC/GRAPH/SETUP,15/60/240m, preselected folds1/10/20. Training uses
+up to20,000 chronological FIT rows per cell; all eligible CAL/VAL. No random split.
+Prior Phase1 data is unchanged and previously inspected DEVELOPMENT only.
+
+Artifact: `data/research/xauusd/market_prediction/icmarkets-xauusd-price-forecast-research-20261025-01`.
+216/216 estimator fits,81 cells,478.56s through fit comparison, complete report
+inspected and all hashes checked. No process from this run remains active.
+25 new tests+36 dataset+152 related P1 tests passed; pip check clean. Independent
+recomputation of27 pooled scores matched MAE/Brier/coverage/counts/chronology.
+Import isolation check: no MT5/P2/config imports. These are separate software
+checks, not evidence of trading success. See `p1_market_prediction_research.md`.
+
+Research result: `NO_CONFIGURATION_PASSES_DECLARED_PRIMARY_FORECAST_CRITERIA`.
+Primary60m15,823 observations,13 flats,15 calendar-week blocks; November2024,
+August2025,June2026 validation. Best direction accuracy52.15% (LINEAR_GRAPH),
+but every model endpoint MAE is worse than zero-change5.9820; best model5.9906
+(TREE_SETUP). TREE_BASIC Brier0.250007, not better than50/50's0.25. Marginal80%
+bands cover about80% but average width about19.5 price units. Slight range-error
+improvements, notably secondary240m, do not rescue primary endpoint prediction.
+No nominated model, final test, P&L or orders. This failure is not a cost filter.
+
+Next Phase2.5 (PROPOSED, not built): ONE bounded revision, four TREE configs:
+BASIC/GRAPH x trailing6/12-month FIT. Same parameters/cap/CAL/VAL/horizons/gates;
+freeze exact dates/budget before fitting, compare original and window-matched
+baselines plus50/50 and CAL-only prevalence. Motivation: weak signal and time
+variation, not a guarantee. If it fails, close this bounded family; do not keep
+searching or open TEST. If supported, Phase3.1 final-test provenance next.
+Phases3 final test,4 rolling forecasts,5 trading translation remain pending.
+
+No .env/.env.example edits, credentials, MT5 connection, Telegram/P2 runtime,
+Windows collector/task, account, risk or execution changes. P2 chat can resume
+its own recorded work; do not assume this changes running P2 code or settings.
+Preserve pre-existing dirty/untracked files and shared documentation changes.
+Commands and function map updated; completed research ID is for inspection,
+not a request to repeat training. No reserved outcome files were opened.
+
 ## October 25: P1 Git publication note
 
 P1 task commit `a3d68da36920a4ee39236fccea36a7dd29188010` contains only its11

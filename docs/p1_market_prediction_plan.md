@@ -35,7 +35,7 @@ as independent training/test history. Results initially apply to the bound feed.
 
 ## Finite phases and subphases
 
-### Phase 1: prediction data (current delivery)
+### Phase 1: prediction data (completed)
 
 1.1 Reuse audited historical features and price-only answers. No new acquisition
 required to begin development. IMPLEMENTED AND BUILT.
@@ -55,7 +55,7 @@ Exit: verified development matrices usable by the bounded experiment. This is
 not the complete lifecycle episode dataset and not a profitability gate.
 Final-test provenance assignment remains Phase3.1, not a reason to stall Phase2.
 
-### Phase 2: fixed forecasting experiment (next)
+### Phase 2: fixed forecasting experiment
 
 2.1 Freeze an experiment specification before fitting: exact input encodings,
 normalization/imputation using FIT only, forecasting tasks, model parameters,
@@ -83,8 +83,33 @@ uncertainty and stability; primary60 cannot be replaced after seeing results.
 Publish negative and inconclusive results. A candidate may be useful only for a
 specific target/horizon: no claim that every output works. One bounded, justified
 revision at most (four extra configurations); otherwise close the experiment.
-Numeric promotion thresholds and compute limits are NOT yet frozen in this data
-delivery and must be frozen before fitting, never after scoring.
+Numeric thresholds, encodings, model parameters and compute limits are now
+implemented and frozen before fitting in the research artifact's `request.json`.
+See `p1_market_prediction_research.md`: three preselected folds (1/10/20),
+20,000 chronological FIT examples maximum per cell, two numerical threads and a
+45-minute cumulative budget. Six configurations across three horizons and three
+folds mean 54 model cells and nominally 216 estimator fits, not six total fits.
+The other 17 development folds are not part of this initial bounded comparison.
+
+**Phase2.1–2.4 implemented, run and inspected (25 October):** 216 estimator fits
+completed in478.56s plus aggregation;25 new tests and188 regression tests pass.
+Primary60m validation15,823 rows across three months: best model endpoint MAE
+5.9906 versus zero-change5.9820; best direction accuracy52.15%; all six fail the
+declared combined forecast criteria. No model nominated, TEST unopened.
+See the research guide for complete scores, calibration, samples and failures.
+
+**Phase2.5 next — the single allowed bounded revision, not yet implemented:**
+four TREE configurations, BASIC or BASIC+GRAPH crossed with trailing6/12-month
+FIT windows. Retain model parameters,20k FIT cap, CAL/VAL boundaries, horizons,
+primary60m and decision criteria. Freeze dates and compute budget before fitting.
+Compare original evidence and window-matched baselines, plus50/50 probability
+and CAL-only prevalence references. This tests the specific recency/regime-drift
+hypothesis suggested by time variation, not a promise to improve accuracy.
+Do not add setups/hyperparameter search, cherry-pick sessions or switch primary.
+If unsupported, close this bounded family; do not open TEST or automatically
+launch more variations. If supported, Phase3.1 is next. Phases3–5 remain unbuilt
+for this forecast system. The negative first comparison is completed evidence,
+not a broken implementation and not proof that all market prediction is impossible.
 
 ### Phase 3: frozen final evaluation
 

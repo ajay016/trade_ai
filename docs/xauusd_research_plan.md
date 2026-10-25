@@ -1,5 +1,31 @@
 # XAUUSD research plan
 
+## October 25: P1 primary forecasting result and bounded next step
+
+Phase2.1–2.4 of `p1_market_prediction_plan.md` is implemented, trained, tested and
+inspected, not just proposed. Artifact `icmarkets-xauusd-price-forecast-research-20261025-01`
+under `data/research/xauusd/market_prediction`:216 completed estimator fits,
+81 cells,three preselected development validation months,three horizons andsix
+candidate configurations. FIT capped20k; complete CAL/VAL retained.213 relevant
+tests pass and pip check clean; independent saved-score recomputation matched.
+
+No configuration passes declared primary60m criteria. Direction accuracy peaks
+52.15%, but every model endpoint MAE exceeds zero-change5.9820 (best model5.9906).
+Uncertainty coverage near80% is adequate marginally, with wide~19.5-unit bands;
+small range/secondary240m improvements do not establish reliable direction/size.
+This is price-only prediction: rejection is not due to spread or commission.
+No untouched final-test result, P&L result or tradable model is claimed.
+
+Next Phase2.5 is ONE proposed bounded revision: TREE BASIC/GRAPH x trailing6/12
+months of FIT, same hyperparameters/cap/CAL/VAL/horizons/primary criteria; freeze
+details/budget before running. Compare window-matched baselines and original
+artifacts; add50/50 and CAL-prevalence probability references. Time variation
+motivates testing recency, not claiming it will work. No post-result session
+selection or automatic hyperparameter sweep. If unsupported, close this bounded
+family; if supported, proceed to Phase3.1 genuinely untouched-test provenance.
+Phases3–5 are still pending. P2/collector/reserved data remain separate.
+Details/results/functions/commands: `p1_market_prediction_research.md`.
+
 ## October 25: P1 continuous prediction takes priority
 
 Owner clarified the objective: predict market direction, movement/range and

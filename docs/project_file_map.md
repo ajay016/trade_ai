@@ -1,5 +1,30 @@
 # Project file map
 
+## October 25: P1 forecast training and evaluation
+
+- `decision_episodes/forecast_models.py`: `Encoder.fit/transform` learn FIT-only
+  input transforms; `fit_model` fits Ridge/logistic or boosted regressors/classifier
+  and CAL-only adjustment; `ForecastModel.predict` returns direction probability
+  and endpoint/up/down quantiles; `baseline_forecasts` makes simple comparisons.
+- `decision_episodes/forecast_metrics.py`: `score` computes direction/error/band
+  metrics; `conditions` defines past-only subgroups; `weekly_difference_ci`
+  resamples calendar-week blocks; `development_gate` applies frozen criteria.
+- `decision_episodes/forecast_research.py`: `lock_request` freezes input/code/spec;
+  `load_data` verifies development-only matrices; `cell_inputs` defines FIT/CAL/VAL
+  slices; `run_research` runs bounded resumable comparisons; `save_cell` persists
+  predictions/models; `summarize` reports all candidates; `inspect_research`
+  verifies saved evidence without fitting or unpickling models.
+- `services/market_prediction_research.py`: run/inspect command; no MT5/P2 access.
+  The above module paths are relative to `src/trading_app/`.
+- `tests/test_market_prediction_research.py`:25 offline tests for arithmetic,
+  training/calibration isolation, encodings, chronology, frozen settings, file
+  integrity, concurrency and completed-run no-refit behavior.
+- `docs/p1_market_prediction_research.md`: teaching guide, frozen criteria,
+  exact commands, verified real scores, limitations and proposed Phase2.5.
+- `docs/p1_market_prediction_plan.md`: Phase1 and2.1–2.4 complete; one bounded
+  recency revision next; final evaluation/rolling forecasts/trading still pending.
+  Shared handoff/commands/research plan record this evidence. No .env change.
+
 ## October 25: P1 prediction-first data assembly
 
 - `src/trading_app/decision_episodes/forecast_features.py`: `feature_schema`,
