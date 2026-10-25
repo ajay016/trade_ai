@@ -1,5 +1,13 @@
 # P1 market-movement forecasting experiment — 25 October 2026
 
+## Latest status — the planned revision has now completed
+
+The Phase2.5 recency experiment described as "next" in this historical guide was
+subsequently implemented and run. It also produced no supported model. The one
+revision allowance is consumed and this bounded family is closed. Read
+`p1_market_prediction_recency.md` and the active plan/handoff for current results;
+do not repeat the proposed revision below or open reserved final-test outcomes.
+
 ## What question this answers
 
 Can numerical descriptions of the chart forecast future gold movement better

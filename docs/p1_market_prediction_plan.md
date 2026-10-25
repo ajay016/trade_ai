@@ -98,18 +98,37 @@ Primary60m validation15,823 rows across three months: best model endpoint MAE
 declared combined forecast criteria. No model nominated, TEST unopened.
 See the research guide for complete scores, calibration, samples and failures.
 
-**Phase2.5 next — the single allowed bounded revision, not yet implemented:**
-four TREE configurations, BASIC or BASIC+GRAPH crossed with trailing6/12-month
-FIT windows. Retain model parameters,20k FIT cap, CAL/VAL boundaries, horizons,
-primary60m and decision criteria. Freeze dates and compute budget before fitting.
-Compare original evidence and window-matched baselines, plus50/50 probability
-and CAL-only prevalence references. This tests the specific recency/regime-drift
-hypothesis suggested by time variation, not a promise to improve accuracy.
-Do not add setups/hyperparameter search, cherry-pick sessions or switch primary.
-If unsupported, close this bounded family; do not open TEST or automatically
-launch more variations. If supported, Phase3.1 is next. Phases3–5 remain unbuilt
-for this forecast system. The negative first comparison is completed evidence,
-not a broken implementation and not proof that all market prediction is impossible.
+**Phase2.5 completed — the single allowed bounded revision:**
+Four TREE configurations, BASIC or BASIC+GRAPH crossed with trailing6/12-month
+FIT windows, retained model parameters,20k FIT cap, CAL/VAL boundaries, horizons,
+primary60m and criteria. Dates and budget were frozen before fitting. Comparison
+included original evidence, window-matched baselines,50/50 probability and
+CAL-only prevalence. This tested recency/regime drift, not a promise of accuracy.
+No new setups/parameter search, selected sessions or primary-horizon switch.
+The predeclared stopping rule was to close this family if unsupported; otherwise
+Phase3.1 would follow. The outcome below applies that rule. Phases3–5 remain
+unbuilt for this forecast system. Negative comparisons are completed evidence,
+not broken implementations or proof that all market prediction is impossible.
+
+Actual recency run completed25 October:180/180 estimator fits,126 cells,295.59s.
+21 new tests plus213 regression tests pass. Artifact inspect and independent
+score/sample/training-window checks pass. Best revision direction52.54%, versus
+52.26% from CAL-only prevalence without chart inputs. Best endpoint MAE5.9844
+still loses to ZERO5.9820; every model Brier exceeds50/50's0.25. No candidate
+passes. See `p1_market_prediction_recency.md` for exact settings, all results and
+failure analysis. Original source code and artifacts are unchanged.
+
+**Current decision: BOUNDED_FORECAST_FAMILY_CLOSED_NO_SUPPORTED_MODEL.**
+Phase1 and Phase2.1–2.5 are complete as implementations and experiments, not
+as approved predictive performance. The sole revision allowance is consumed.
+Phases3–5 remain conditional and have no eligible model. No further automatic
+training/parameter-window trials or final-test opening under this experiment.
+The immediate next action is this documented closeout, completed with the run.
+Any new implementation needs a genuinely distinct, explicitly bounded hypothesis.
+One possibility, not an approved rescue, is auditing/restoring session-aware
+M30/H1 longer-context availability (a limitation already recorded in Phase1).
+That is outside this completed comparison, not Phase3 or another recency revision;
+its predictive benefit is unknown. P2 ownership and reservations remain unchanged.
 
 ### Phase 3: frozen final evaluation
 

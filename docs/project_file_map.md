@@ -1,5 +1,24 @@
 # Project file map
 
+## October 25: P1 Phase 2.5 recency revision
+
+- `src/trading_app/decision_episodes/forecast_recency.py`: `subtract_months` and
+  `window_bounds` define UTC calendar windows; `recent_inputs` restricts FIT only;
+  `recent_baselines` adds fair/recent-prevalence probability controls;
+  `lock_revision` binds the existing dataset and original experiment;
+  `run_revision` fits four fixed tree/window combinations and saves checkpoints;
+  `assert_paired` checks identical validation timestamps/answers;
+  `summarize_revision` compares references/original models and decides promotion
+  or bounded-family closure; `inspect_revision` checks all saved artifacts.
+- `src/trading_app/services/market_prediction_recency.py`: run/inspect CLI with
+  explicit existing P1 sources; no Telegram, MT5, config or execution imports.
+- `tests/test_market_prediction_recency.py`: 21 new offline tests covering
+  calendar subtraction, purged admission, immutable CAL/VAL, scale leakage,
+  reference arithmetic, source binding, budget/concurrency and no-refit reuse.
+- `docs/p1_market_prediction_recency.md`: exact protocol, commands, functions,
+  interpretation and real-result evidence. Original forecast files/artifacts are
+  unchanged; their fitted model/math functions are reused, not silently revised.
+
 ## October 25: P1 forecast training and evaluation
 
 - `decision_episodes/forecast_models.py`: `Encoder.fit/transform` learn FIT-only

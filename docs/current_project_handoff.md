@@ -1,5 +1,45 @@
 # Current project handoff
 
+## October 25: P1 Phase 2.5 completed; bounded forecast family closed
+
+Implemented the ONE planned recency revision in `forecast_recency.py` and
+`services/market_prediction_recency.py`. Four fixed TREE configs: BASIC/GRAPH x
+trailing6/12 calendar months. Same model parameters,20k FIT cap, horizons and
+CAL/VAL samples; fair50/50 and CAL-prevalence probability controls added. Strongest
+original/window-matched simple reference used per metric; no relaxed criteria.
+Original code and artifacts remain unchanged. Exact windows/specification/code/
+source hashes frozen in request.json before any new fitting.
+
+Actual artifact `data/research/xauusd/market_prediction_recency/icmarkets-xauusd-price-forecast-recency-20261025-01`:
+180/180 estimator fits,126 cells,295.59s, complete and inspected.21 new tests plus
+213 regressions (234 total) pass; pip check clean. Independent recomputation of42
+pooled scores, all paired VAL samples and36 actual FIT selections passed; six
+unchanged first-fold12m cases reproduce original forecasts. No worker from this
+run remains active. Do not assume anything about P2 worker state/code loading.
+
+Conclusion: BOUNDED_FORECAST_FAMILY_CLOSED_NO_SUPPORTED_MODEL, nominee=None.
+Primary60m15,823 observations,13 flats,three validation months,15 week blocks.
+Best revision M06_TREE_GRAPH accuracy52.54%, balanced52.34%, endpoint MAE5.9844
+versus ZERO5.9820, Brier0.250342 versus FAIR0.25. A chart-free CAL-frequency
+reference already reaches52.26% accuracy. Small gains over old models do not
+establish useful prediction; every revision still fails pooled endpoint/Brier
+criteria. Reasonable80% interval coverage is broad (~19.36 price units); some
+range improvements remain secondary. This is not a spread/commission failure.
+No trade/P&L or untouched final-test result. Full results and interpretation:
+`p1_market_prediction_recency.md`. Dataset is inspected development only.
+
+Phase1 and2.1–2.5 complete, sole revision consumed. Phases3 final test,4 rolling
+forecasts and5 trading have no eligible candidate. Closeout is done; no automatic
+next training job or TEST opening. A distinct future hypothesis would need explicit
+bounded scope. Known missing long M30/H1 context/session resets are one possible
+data question, NOT proven cause or promised rescue, and outside this completed
+experiment. Do not invent a third recency revision or silently change the gates.
+
+No .env/.env.example changes; both broker presets preserved. No MT5/Telegram/P2
+runtime, account, orders, risk, Windows collector/task or reserved outcomes touched.
+Pre-existing dirty/untracked work preserved. P2 chat resumes its own handoff,
+not this model. Owner only needs inspect now; no repeat training or new research ID.
+
 ## October 25: P1 forecasting comparison completed (ML owner)
 
 Active plan remains `p1_market_prediction_plan.md`, prediction before trading.

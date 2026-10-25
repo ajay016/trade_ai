@@ -1,5 +1,28 @@
 # XAUUSD research plan
 
+## October 25: P1 recency hypothesis tested; this family closed
+
+Phase2.5 is implemented, actually trained, inspected and closed. Four fixed
+TREE configurations use BASIC/GRAPH x trailing6/12-month FIT with unchanged
+model parameters and CAL/VAL boundaries.180 fits,126 cells,295.59s.21 new+213
+regression tests pass; pip check clean. Original artifact/code preserved.
+Independent score recomputation, actual FIT-window selections and matching
+original VAL samples passed. See `p1_market_prediction_recency.md`.
+
+Best new direction52.54% versus original best52.15%, but a CAL-only frequency
+reference achieves52.26% without chart inputs. Best new endpoint MAE5.9844 still
+loses to zero-change5.9820; all probability errors exceed50/50's0.25. Some range
+and interval results are useful descriptions, not reliable endpoint prediction.
+No configuration passes. The failure is price-prediction evidence, not costs.
+
+Decision: BOUNDED_FORECAST_FAMILY_CLOSED_NO_SUPPORTED_MODEL. Phase1 and2.1–2.5
+complete; sole revision consumed. Phases3–5 have no eligible candidate and remain
+pending, not approved. No automatic third revision, TEST opening or trade layer.
+Closeout is delivered here. Continuing research would require a new explicit
+bounded hypothesis; session-aware longer chart context is a possible separate
+question given Phase1 missingness, not evidence of a rescue or the next approved
+experiment. Existing P2/collector reservations and ownership remain separate.
+
 ## October 25: P1 primary forecasting result and bounded next step
 
 Phase2.1–2.4 of `p1_market_prediction_plan.md` is implemented, trained, tested and

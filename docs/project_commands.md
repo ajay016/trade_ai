@@ -1,5 +1,31 @@
 # Project command reference
 
+## October 25: P1 recency revision — complete, inspect only now
+
+VS Code repository root, existing venv activated/interpreter selected. No MT5
+login, account switch, package installation or .env edit. Training already done:
+
+```powershell
+python -m trading_app.services.market_prediction_recency inspect --research "data\research\xauusd\market_prediction_recency\icmarkets-xauusd-price-forecast-recency-20261025-01"
+python -m unittest discover -s tests -p "test_market_prediction_recency.py" -v
+python -m unittest discover -s tests -p "test_market_prediction_research.py" -v
+python -m unittest discover -s tests -p "test_market_prediction_dataset.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Expected completed_fits=180, nominee=None and
+BOUNDED_FORECAST_FAMILY_CLOSED_NO_SUPPORTED_MODEL; final-test/order/P2 flags false.
+That is a completed negative comparison, not a setup failure. Tests21+25+36+152
+pass (234); dependencies clean. Unrelated Git changes remain intentionally.
+Archive of command already run by Codex, NOT required again:
+`python -u -m trading_app.services.market_prediction_recency run --research-id icmarkets-xauusd-price-forecast-recency-20261025-01`.
+Same completed ID only verifies/returns; do not create a new ID for another trial.
+The revision allowance is consumed. No automatic next training or live-forecast
+command is authorized. All details/errors/results: `p1_market_prediction_recency.md`.
+Missing report/hash mismatch requires investigating evidence, not deleting it.
+
 ## October 25: P1 forecasting experiment — trained and inspected
 
 From the repository root in VS Code, with existing venv activated and its Python
