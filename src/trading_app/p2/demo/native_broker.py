@@ -663,6 +663,25 @@ class NativeBroker(NativeChecks):
             return self._manage(request,operation,key,deadline)
 
     def _manage(self,request,operation,key,deadline):
+        from trading_app.p2.demo.management_execution import read,refresh
+        refresh(self)
+        previous=read(self)['actions'].get(key,{})
+        if (previous.get('status')=='RETRY_PENDING'
+                and self.clock()<timestamp(previous['next_retry_at'])):
+            return 'RETRY_PENDING'
+        # Bound each dispatch; later heartbeats can retry a proven rejection.
+        # The original channel deadline is never extended by this loop.
+        for attempt in range(3):
+            refresh(self)
+            outcome=self._manage_once(request,operation,key,deadline)
+            if outcome!='RETRY_PENDING' or attempt==2:return outcome
+            action=read(self)['actions'][key]
+            delay=max(0,(timestamp(action['next_retry_at'])-self.clock()).total_seconds())
+            if self.clock()+timedelta(seconds=delay)>=timestamp(deadline):return outcome
+            time.sleep(delay)
+        return outcome
+
+    def _manage_once(self,request,operation,key,deadline):
         """One durable, account-owned close/modification; never resend uncertainty."""
         from trading_app.p2.demo.management_execution import (path,read,prepare,refresh,
             ManagementPreflightRejected,UNSENT_RUNNER_REJECTIONS)
@@ -677,7 +696,8 @@ class NativeBroker(NativeChecks):
                 previous=state['actions'][key]['status']
                 if previous=='ATTEMPTED':raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
                 return previous
-            action['status']='ATTEMPTED';atomic_json(path(self),state)
+            action['status']='ATTEMPTED';action['send_count']=action.get('send_count',0)+1
+            atomic_json(path(self),state)
         try:
             # Recheck revocation after durable intent storage, immediately before
             # submission. Any interruption remains conservatively reconcilable.
@@ -694,6 +714,8 @@ class NativeBroker(NativeChecks):
                 refresh(self)
                 status=read(self)['actions'][key]['status']
                 if status in ('CONFIRMED','SUPERSEDED_CLOSED'):return status
+            from trading_app.p2.demo.management_retry import defer_rejection
+            if defer_rejection(self,request,key):return 'RETRY_PENDING'
             raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
         except BaseException:
             atomic_json(self.engine_path.with_suffix('.stop'),{'stopped':True})

@@ -1,5 +1,15 @@
 # Project command reference
 
+## October 29: rejected management retry checks
+
+No retry setup or risk-policy migration is required. See [repair/test commands](p2_management_retry.md)
+and [start, status, stop and saved-halt recovery](p2_project_start_commands.md).
+Run `python -m unittest discover -s tests -p test_p2_management_retry.py -v` for the
+focused fake-broker regression, and the same command with `test_p2_controller_stream.py`
+for consecutive/overlapping controller sequences. Expected result: OK.
+No trading commands were run for this repair.
+
+
 ## October 25: P1 recency revision — complete, inspect only now
 
 VS Code repository root, existing venv activated/interpreter selected. No MT5

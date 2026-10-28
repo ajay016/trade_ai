@@ -1,5 +1,9 @@
 # P2 demo trading: start, status, stop and restart
 
+October 29 repair: rejected SL/TP changes now have [guarded retries](p2_management_retry.md).
+No new start command is needed. A saved halt still requires step 6; this code update
+does not itself clear the halt or restart the controller.
+
 ML collection is separately [scheduled by Windows every 15 minutes](p2_exit_holdout_auto.md).
 It neither starts nor requires demo trading. Keep Windows signed in, the PC awake
 and MT5 connected. Codex may be closed; the Codex schedule has been deleted.

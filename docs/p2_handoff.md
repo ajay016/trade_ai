@@ -1,5 +1,18 @@
 # P2 continuation handoff
 
+## October 29: rejected SLTP retry repair (Phase 2.3e/f)
+
+Implemented exact-position proof for rejected SLTP changes, bounded three-send dispatches,
+persisted RETRY_PENDING/backoff, fresh preflight on every retry, runner heartbeat recovery
+and same-session channel retry within the original deadline. Newer actions supersede
+old retries; uncertainty/close behavior remains conservative. Risk settings, current
+halt, trading process and ML untouched. See [repair and tests](p2_management_retry.md).
+
+Final validation: 145 fake-broker/controller regression tests passed (0 failures/errors);
+log data/p2/management_retry_final.log. Native behavior after deployment is not yet observed.
+The saved incident halt remains untouched; no claim of complete operational acceptance.
+
+
 ## October 24: Windows Task Scheduler replaces Codex collection
 
 Deleted the Codex heartbeat collect-mt5-ml-holdout-data. Installed and verified

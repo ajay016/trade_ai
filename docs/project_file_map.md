@@ -1,5 +1,15 @@
 # Project file map
 
+## October 29: rejected SLTP retry repair
+
+- `src/trading_app/p2/demo/management_retry.py`: unchanged-position proof, explicit rejection allowlist and durable backoff.
+- `management_execution.py` / `native_broker.py` in that directory: capture pre-send state, repeat full preflight, bounded native retry and automatic runner continuation.
+- `workflow_execution.py` / `exit_conditions.py`: revisit rejected channel amendments within the original deadline, without reviving expired instructions.
+- `tests/test_p2_management_retry.py`: fake rejection, confirmation, expiry and supersession regression tests.
+- `tests/test_p2_controller_stream.py`: complete receive-loop continuation after SLTP failure.
+- `docs/p2_management_retry.md`: incident explanation, behavior, tests, limits and operational handoff.
+
+
 ## October 25: P1 Phase 2.5 recency revision
 
 - `src/trading_app/decision_episodes/forecast_recency.py`: `subtract_months` and

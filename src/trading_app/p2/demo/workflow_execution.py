@@ -231,7 +231,7 @@ def execute_plan(controller,event_key,*,only_waiting=False):
 
 
 def poll_conditions(controller):
-    """Revisit only unsent price triggers, in the same session/original deadline."""
+    """Revisit price triggers and proven SLTP rejections within their original deadline."""
     from trading_app.p2.demo.exit_conditions import WAITING_CODES
     from trading_app.p2.signals.management import conflicting_management_revision
     broker=controller.broker
@@ -289,6 +289,11 @@ def reconcile_events(state):
         for op in event['plan']['operations']:
             for key in op['action_keys']:
                 action=state['actions'].get(key)
+                # Expiry/source invalidation must not be undone by read-only
+                # reconciliation of a still-persisted rejected amendment.
+                if (action and action['status']=='RETRY_PENDING'
+                        and event['target_outcomes'].get(key) not in
+                        (None,'ATTEMPTED','RETRY_PENDING')):continue
                 if action and event['target_outcomes'].get(key)!=action['status']:
                     event['target_outcomes'][key]=action['status'];changed=True
         outcomes=event['target_outcomes']

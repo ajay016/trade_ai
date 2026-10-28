@@ -132,6 +132,56 @@ class ControllerStreamTests(TestCase):
     def price(self, bid, ask):
         self.f.m.raw.bid, self.f.m.raw.ask = bid, ask
 
+    def test_rejected_sltp_recovers_and_full_consecutive_overlap_stream_continues(self):
+        from types import SimpleNamespace
+        f=self.f;original=f.m.order_send;rejected=[]
+        def send(request):
+            if request.get('action')==f.m.TRADE_ACTION_SLTP and not rejected:
+                rejected.append(dict(request))
+                return SimpleNamespace(retcode=10011)
+            return original(request)
+        def sleep(seconds):
+            f.n.clock.sleep(seconds)
+            f.m.raw.time_msc=int(f.n.clock.now().timestamp()*1000)
+        f.m.order_send=send
+        with patch('trading_app.p2.demo.native_broker.time.sleep',side_effect=sleep):
+            self.test_three_consecutive_groups_overlap_details_sl_tp_closes_and_restart()
+        self.assertEqual(len(rejected),1)
+
+    def test_runner_retry_pending_allows_opposite_entry_then_recovers_and_closes(self):
+        from types import SimpleNamespace
+        f=self.f;original=f.m.order_send;reject=[False];rejected=[]
+        def send(request):
+            if request.get('action')==f.m.TRADE_ACTION_SLTP and reject[0]:
+                rejected.append(dict(request));return SimpleNamespace(retcode=10011)
+            return original(request)
+        def sleep(seconds):
+            f.n.clock.sleep(seconds)
+            f.m.raw.time_msc=int(f.n.clock.now().timestamp()*1000)
+        def tp1():
+            reject[0]=True
+            self.price(3011,3011.2)
+            f.n.close(0,5);f.n.deals[-1].reason=5
+            sleep(6)
+        def recover():
+            reject[0]=False;sleep(6)
+        def protected():
+            buy=next(p for p in f.n.positions if p.type==f.m.ORDER_TYPE_BUY)
+            self.assertEqual(buy.sl,buy.price_open)
+        f.m.order_send=send
+        with patch('trading_app.p2.demo.native_broker.time.sleep',side_effect=sleep):
+            self.run_stream([
+                self.message(1,'OPEN GOLD BUYS'),
+                self.message(2,'NEW TRADE IDEA\nBUY GOLD @ 3001\nTP1: 3010\nTP2: 3020\nSL: 2981\n'
+                             'Trade accordingly and only trade with money you can afford to LOSE',1),
+                tp1,lambda:self.assert_state(2,1),
+                self.message(3,'OPEN GOLD SELLS'),lambda:self.assert_state(4,3),
+                recover,protected,
+                self.message(4,'Close TP2 here',2),lambda:self.assert_state(4,2),
+                self.message(5,'Close this here',3),lambda:self.assert_state(4,0),
+                self.message(6,'OPEN GOLD SELLS'),lambda:self.assert_state(6,2)])
+        self.assertGreaterEqual(len(rejected),3)
+
     def test_three_consecutive_groups_overlap_details_sl_tp_closes_and_restart(self):
         f = self.f
         steps = [

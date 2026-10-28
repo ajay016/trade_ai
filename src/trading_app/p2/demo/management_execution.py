@@ -67,12 +67,12 @@ def owned_position(broker,request,evidence):
 
 
 def refresh(broker):
-    """Read-only resolution of submitted intents. Never retry a send after restart."""
+    """Read-only resolution of submitted intents, including rejected amendments."""
     if not path(broker).exists():return
     with WriterLock(path(broker).with_suffix('.lock')):
         state=read(broker);changed=False
         for action in state['actions'].values():
-            if action['status']!='ATTEMPTED':continue
+            if action['status'] not in ('ATTEMPTED','RETRY_PENDING'):continue
             request=broker.read()['attempts'][action['client_key']]['request']
             evidence=broker.evidence(request)
             if evidence.get('status')=='CLOSED' and evidence.get('history_verified'):
@@ -97,11 +97,14 @@ def prepare(broker,request,operation,key,deadline):
     broker.management_guard()
     if broker.clock()>=timestamp(deadline):raise ValueError('P2_MANAGEMENT_EXPIRED')
     state=read(broker)
+    previous=None
     if key in state['actions']:
         previous=state['actions'][key]
         if previous['client_key']!=request['client_key'] or previous['operation']!=operation:
             raise ValueError('P2_MANAGEMENT_INTENT_MISMATCH')
-        return state,None,None
+        if previous['status']!='RETRY_PENDING':return state,None,None
+        from trading_app.p2.demo.management_retry import retry_state
+        if not retry_state(broker,request,previous,state):return state,None,previous
     if any(a['status']=='ATTEMPTED' for a in state['actions'].values()):
         raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
     attempt=broker.read()['attempts'].get(request['client_key'])
@@ -135,6 +138,14 @@ def prepare(broker,request,operation,key,deadline):
     action=dict(client_key=request['client_key'],operation=operation,deadline=deadline,sequence=len(state['actions']),
                 position_ticket=int(p.ticket),position_id=int(p.identifier),status='PREPARED',
                 created_at=broker.clock().isoformat(),quote_at=snapshot['quote_at'])
+    from trading_app.p2.demo.management_retry import contract
+    action['before_position']=contract(p)
+    action['send_count']=0
+    if previous:
+        # Keep the original intent's ordering and submission history. Full
+        # ownership, quote, stop/freeze and risk preflight still runs below.
+        for field in ('sequence','created_at','send_count','rejections'):
+            if field in previous:action[field]=previous[field]
     if operation['action']=='CLOSE':
         if not getattr(raw,'filling_mode',0)&1:raise ValueError('P2_MANAGEMENT_FOK_UNAVAILABLE')
         native=dict(action=m.TRADE_ACTION_DEAL,symbol=p.symbol,position=int(p.ticket),volume=float(p.volume),
@@ -191,6 +202,8 @@ def prepare(broker,request,operation,key,deadline):
         native=dict(action=m.TRADE_ACTION_SLTP,position=int(p.ticket),symbol=p.symbol,
                     sl=float(targets['sl']),tp=float(targets['tp']))
         action.update(kind='SLTP',protection=targets)
+        if previous and targets!=previous['protection']:
+            raise ValueError('P2_MANAGEMENT_RETRY_TARGET_CHANGED')
     if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_MANAGEMENT_CHECK_REJECTED')
     broker.authorized();broker.management_guard()
     if (broker.clock()>=timestamp(deadline) or
@@ -313,11 +326,12 @@ def protect_runner(controller):
         early=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and a['status']=='CONFIRMED' for a in state['actions'].values())
         if not early and not first.get('closed_by_tp'):continue
         key=fingerprint(['TP1_TO_ENTRY',legs[2]['client_key']])
-        if key in state['actions']:continue
+        if key in state['actions'] and state['actions'][key]['status']!='RETRY_PENDING':continue
         try:
             controller.arm()
-            broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,
+            outcome=broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,
                           (controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat())
+            if outcome=='RETRY_PENDING':controller.execution_reasons['P2_MANAGEMENT_RETRY_PENDING']+=1
         except ValueError as error:
             # Only the adapter's pre-send proof permits continuing. An identically
             # named exception after order_send, or unknown confirmation, still halts.
