@@ -1,4 +1,4 @@
-# P1 continuous market prediction — active plan, updated 29 October 2026
+# P1 continuous market prediction — active plan, updated 30 October 2026
 
 ## Ownership and priority
 
@@ -161,6 +161,16 @@ Keep this narrow: the ten audited indicator/return/range fields per frame plus
 gap/span metadata; do not add H4/D1, news, new setups or change training targets.
 Deliver the builder, causal/prefix and gap tests, and new feature artifact together.
 Stop on parity/chronology failure; do not train against broken inputs.
+
+**C2 COMPLETE, 30 October:** separate observed-context sidecar built and inspected
+on all 199,353 parent checkpoints, 35 months, 34 additional columns (10 measured
+fields +7 gap/span fields per M30/H1). Old 969 columns and all labels/folds remain
+unchanged; target/admission payloads were not opened. H1 EMA60 availability rises
+from0 to95.37%, M30 from0 to97.86%; this is INPUT availability, not prediction accuracy.
+30 new tests +260 regression tests pass; 4,311 independent sampled numerical
+comparisons, all-row alignment/count checks and parent-feature hashes verified.
+See `p1_observed_context_dataset.md` for semantics, actual output and commands.
+No new model has been trained; C3 below is now the next implementation.
 
 C3. If C2 passes, freeze and run ONE paired development comparison of the fixed
 TREE_GRAPH forecasting configuration with/without that context. Retain original

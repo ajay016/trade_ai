@@ -1,5 +1,28 @@
 # XAUUSD research plan
 
+## October 30: P1 C2 complete — context availability improved, accuracy untested
+
+Built the bounded observed-complete M30/H1 feature sidecar described in C2 of
+`p1_market_prediction_plan.md`:199,353aligned checkpoints,35months,34additional
+columns. Separate immutable artifact; no parent features, labels, admission or
+experiment changes. H1 EMA60 availability0->95.37%, M30 0->97.86%; H1 EMA20-distance
+8.16->95.61%. Actual prices are used across observed buckets with seven explicit
+gap/time metadata fields per frame. No candle filling or closure classification;
+missing CURRENT expected buckets still suppress context output.
+
+Implemented/tested/built/inspected are all complete for C2.30new+260regression
+tests=290pass; pipcheck clean. Independent alignment, unchanged parent-feature
+hashes and4,311sampled numerical checks pass. No predictive improvement is claimed;
+no new model training or target/admission/final-test/holdout/prospective opening.
+See `p1_observed_context_dataset.md` for results, commands and caveats.
+
+Next C3 is from the same bounded plan: ONE fixed paired TREE_GRAPH forecast
+comparison, with/without new context, same parent folds/purge/cap/primary60/gates
+and15/60/240horizons, simple forecasting baselines. No tuning loop or automatic
+revision if unsupported. Original Phase2 remains closed negative. C1/C2 complete;
+Phase3final-test/4rolling forecasts/5trading conditional. No P2 runtime or settings
+access; no automatic Telegram/P1 data join. `.env.example` unchanged.
+
 ## October 29: P1 C1 audit quantifies absent longer context; C2 next
 
 Active prediction roadmap remains `p1_market_prediction_plan.md`. Phase1 and

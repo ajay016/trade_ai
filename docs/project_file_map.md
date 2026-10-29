@@ -1,5 +1,23 @@
 # Project file map
 
+## October 30: P1 C2 observed-candle context
+
+- `src/trading_app/decision_episodes/observed_context.py`: `ObservedContext.push`
+  accumulates real complete buckets across gaps; `values` calculates ten fields
+  plus seven gap/span measures. `ContextStream.push` handles M5 checkpoint joins,
+  complete-candle deduplication and missing/future/stale snapshot protection.
+- `src/trading_app/decision_episodes/context_dataset.py`: `bind_inputs` ties the
+  C1 audit to the exact parent/chart sources; `build_context_dataset` publishes
+  immutable month-partitioned additional features; `inspect_context_dataset`
+  checks hashes, counts and optionally all output arrays without reopening inputs.
+- `src/trading_app/services/market_prediction_context.py`: build/inspect CLI.
+- `tests/test_market_prediction_context.py`:30offline math, chronology, leakage,
+  gap, immutable-output and no-outcome-access tests.
+- `docs/p1_observed_context_dataset.md`: actual build/results, field semantics,
+  functions, commands, limitations and C3 next step. Audit guide links forward.
+- Active prediction plan and shared handoff/command/research docs: C2 complete,
+  C3 paired experiment next. Original model, chart, P2 and `.env` code unchanged.
+
 ## October 29: P1 C1 context availability audit
 
 - `src/trading_app/decision_episodes/context_audit.py`: `FrameAudit.push/report`
