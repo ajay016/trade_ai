@@ -1,5 +1,28 @@
 # Project command reference
 
+## October 29: P1 context audit completed — inspect, no rerun required
+
+Existing activated venv, repository root in VS Code; no MT5, configuration change,
+PYTHONPATH or new installation. No P2 controller commands are part of this work.
+
+```powershell
+python -m trading_app.services.chart_context_audit inspect --audit "data\research\xauusd\chart_context_audit\icmarkets-xauusd-chart-context-20261029-01"
+python -m unittest discover -s tests -p "test_chart_context_audit.py" -v
+python -m unittest discover -s tests -p "test_market_prediction*.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Inspection verifies saved hashes and prints199,353rows,154/969missing columns;
+H1/M30 maximum contiguous lengths22/45; no targets/training/orders. Tests26+82+152
+passed; dependency check clean. This is input diagnosis, not improved accuracy.
+The immutable build has ALREADY run:
+`python -m trading_app.services.chart_context_audit run --audit-id icmarkets-xauusd-chart-context-20261029-01`.
+Do not repeat it with the same ID; use inspect. Full explanation, failure messages
+and bounded C2 next step: [P1 chart context audit](p1_chart_context_audit.md).
+Prior experiment commands remain historical references, not a request to retrain.
+
 ## October 25: P1 recency revision — complete, inspect only now
 
 VS Code repository root, existing venv activated/interpreter selected. No MT5

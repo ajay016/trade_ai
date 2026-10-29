@@ -1,5 +1,24 @@
 # Project file map
 
+## October 29: P1 C1 context availability audit
+
+- `src/trading_app/decision_episodes/context_audit.py`: `FrameAudit.push/report`
+  count current/missing M30/H1 context and reconcile complete buckets/resets;
+  `audit_context` verifies bound chart/matrix availability and atomically saves
+  feature-only evidence; `inspect_audit` checks the small report without inputs.
+- `src/trading_app/services/chart_context_audit.py`: `main` exposes run/inspect.
+- `tests/test_chart_context_audit.py`:26synthetic/offline tests; no broker access.
+- `docs/p1_chart_context_audit.md`: actual results, interpretation, file/function
+  ownership, exact commands, failures and the bounded C1/C2/C3 follow-up.
+- `docs/p1_market_prediction_plan.md`: closed Phase2 retained; C1 complete,
+  C2 observed-bar context next, C3 one paired experiment, Phases3–5 conditional.
+- Shared handoff/commands/research plan: synchronized P1 status, P2 notices preserved.
+
+Relevant UNCHANGED functions: `chart_features.ChartState.push/snapshot` reset and
+calculate indicators; `GraphFeatureStream` only exposes complete expected frames;
+`forecast_features.chart_inputs` supplies the model feature mapping. No production
+feature policy, forecasting experiment, P2 code or environment setting was changed.
+
 ## October 25: P1 Phase 2.5 recency revision
 
 - `src/trading_app/decision_episodes/forecast_recency.py`: `subtract_months` and
