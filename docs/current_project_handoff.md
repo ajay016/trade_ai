@@ -1,5 +1,43 @@
 # Current project handoff
 
+## October 29: P1 C1 context-availability audit complete; C2 next
+
+P1-only implementation, distinct from the CLOSED Phase2 forecasting/recency
+family. No P2 execution/runtime/collector access or restart, MT5 connection,
+order, configuration change, training, target/admission payload reading or reserved
+outcome opening. Concurrent P2/unrelated dirty and untracked work preserved.
+
+Implemented `decision_episodes/context_audit.py`, `services/chart_context_audit.py`,
+26 tests and `p1_chart_context_audit.md`. Real command run and artifact inspected:
+`data/research/xauusd/chart_context_audit/icmarkets-xauusd-chart-context-20261029-01`.
+Source: existing `icmarkets-xauusd-price-forecast-dev-20261025-01` and its hashed
+chart snapshots. All199,353 checkpoints,35 partitions,969columns reconciled.
+154 entirely missing columns =4 BASIC+14 GRAPH+136 SETUP; inapplicable setup
+strengths are not automatically defects. M30/H1 longest uninterrupted sequence
+45/22candles,761/754resets. EMA60 and return60 unavailable everywhere. EMA20
+distance available53.43% M30 /8.16% H1. No prediction score was improved today.
+Missing context is proven; its role in failed predictions remains unproven.
+
+Counterfactual counts only: enough observed buckets without any resets for
+return60 at195,075 M30 /190,119 H1 checkpoints. NOT computed features, safe-gap
+classification, or permission to bridge outages. No synthetic candles. Complete
+bucket gaps include partial-bucket rejection; do not call them broker outage lengths.
+
+Tests run:26new+82forecast+152decision-episode=260passing targeted P1 tests;
+pipcheck clean. Independent matrix counts (all969), reset totals vs original chart
+report, run lengths and gap/snapshot totals verified. Original artifacts/code unchanged.
+No process from this task remains running. Use `inspect`, not rerun the same audit ID.
+
+Phase1.1–1.3 and2.1–2.5 completed; Phase2 remains closed/no nominee. New bounded
+context track C1 COMPLETE. NEXT C2: implement/test/build a separately versioned
+observed-complete M30/H1 context representation with span/gap metadata; retain old
+strict features and label admission. C3 then one paired fixed TREE_GRAPH comparison
+with/without context, unchanged primary60/gates, no extra search/revision. Failed
+C3 closes that hypothesis. Original Phases3–5 remain conditional, not implemented.
+See `p1_market_prediction_plan.md` and the audit guide for finite scope and commands.
+`.env`/`.env.example` and both broker presets unchanged. P2 can resume its separate
+handoff below; these P1 findings do not modify its approved execution or ML data.
+
 ## October 29: execution isolation and edited NEW delivery repair
 
 Supersedes the earlier pending-design note below. Phase 2.3e/f runtime repairs:

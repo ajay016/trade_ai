@@ -1,4 +1,4 @@
-# P1 continuous market prediction — active plan, 25 October 2026
+# P1 continuous market prediction — active plan, updated 29 October 2026
 
 ## Ownership and priority
 
@@ -125,10 +125,54 @@ Phases3–5 remain conditional and have no eligible model. No further automatic
 training/parameter-window trials or final-test opening under this experiment.
 The immediate next action is this documented closeout, completed with the run.
 Any new implementation needs a genuinely distinct, explicitly bounded hypothesis.
-One possibility, not an approved rescue, is auditing/restoring session-aware
-M30/H1 longer-context availability (a limitation already recorded in Phase1).
-That is outside this completed comparison, not Phase3 or another recency revision;
-its predictive benefit is unknown. P2 ownership and reservations remain unchanged.
+The owner's next-implementation request continues the distinct context-availability
+hypothesis below. It is not another recency revision or a model approval. P2
+ownership and reservations remain unchanged.
+
+### Bounded context follow-up C: diagnose inputs before any new training
+
+This is an explicitly identified addition after the closed Phase2 family, not a
+renumbering of Phases3–5. Hypothesis: strict resets at every missing interval make
+some longer M30/H1 inputs unavailable; measured complete-bar context might add
+information. Missing inputs do NOT establish the cause of poor model performance.
+
+C1. Audit existing DEVELOPMENT feature matrices and their bound chart snapshots.
+Reconcile missingness; report field availability, actual contiguous bucket lengths,
+resets and monthly counts. Count an optimistic no-reset warmup upper bound without
+computing replacement features, classifying closures, opening targets or fitting.
+Deliver code, tests and a real audit in this delivery. Stop if source hashes,
+chronology, or missingness do not reconcile; do not silently repair old artifacts.
+See `p1_chart_context_audit.md` for the inspected result and completion status.
+
+**C1 COMPLETE, 29 October:** 199,353 rows reconciled across 35 monthly partitions;
+26 new and234 regression tests pass. M30/H1 maximum contiguous lengths45/22;
+EMA60 and return60 never available; H1 EMA20 distance available8.16% of checkpoints.
+Independent matrix/count/reset checks pass. A material availability limitation is
+confirmed, not the cause of failure or a prediction improvement. C2 is justified
+as a narrowly bounded input implementation; no model training occurred in C1.
+
+C2. If C1 confirms a material limitation, build ONE separately versioned parallel
+context representation: the last observed COMPLETE M30/H1 buckets, with explicit
+elapsed-time, missing-interval and maximum-gap information. Preserve existing
+strict-continuity inputs, frozen experiments, labels and their admission rules.
+No fabricated candles and no claim that an unknown outage is a scheduled closure.
+Such context describes observed bars, NOT an uninterrupted 60-hour return.
+Keep this narrow: the ten audited indicator/return/range fields per frame plus
+gap/span metadata; do not add H4/D1, news, new setups or change training targets.
+Deliver the builder, causal/prefix and gap tests, and new feature artifact together.
+Stop on parity/chronology failure; do not train against broken inputs.
+
+C3. If C2 passes, freeze and run ONE paired development comparison of the fixed
+TREE_GRAPH forecasting configuration with/without that context. Retain original
+FIT/CAL/VAL boundaries, FIT cap, 15/60/240m horizons, primary60 and success gates;
+include ZERO/MOMENTUM/empirical and FAIR/CAL_PRIOR references. At most two feature
+configurations, no parameter/window search and no second revision in this track.
+Report all failures and the reuse of already inspected development months. Only
+supported improvement permits Phase3. Failure closes this context hypothesis;
+it does not authorize another automatic rescue loop or opening final outcomes.
+
+Prediction quality is not measured in C1/C2. These are bounded input diagnosis
+and engineering steps; C3 is the experiment that can accept/reject their benefit.
 
 ### Phase 3: frozen final evaluation
 

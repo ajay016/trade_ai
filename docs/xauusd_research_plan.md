@@ -1,5 +1,30 @@
 # XAUUSD research plan
 
+## October 29: P1 C1 audit quantifies absent longer context; C2 next
+
+Active prediction roadmap remains `p1_market_prediction_plan.md`. Phase1 and
+Phase2.1–2.5 are complete; bounded model family closed with no supported forecast.
+This is the distinct, explicitly bounded C1 input-context follow-up, not a new
+accuracy result or another automatic recency search. Real audit reconciled199,353
+checkpoints/969columns against their bound historical chart snapshots. M30/H1
+maximum uninterrupted runs45/22candles;60-candle EMA and60-interval returns always
+missing; H1 EMA20-distance available8.16%.154 all-missing columns include136SETUP
+fields which may be inapplicable; do not blame all missingness on one defect.
+
+C1 code/tests/real artifact inspected,260targeted P1 tests pass, pipcheck clean;
+independent matrix/reset/count checks pass. See `p1_chart_context_audit.md` for
+evidence, limits and commands. No new training, target/test/holdout opening, MT5
+access, P2 operation or environment edits. Missing context is not proof of why
+models failed and no predictive improvement has yet been demonstrated.
+
+C2 next: one parallel observed-complete M30/H1 context version with explicit
+elapsed time/gap information; no fabricated bars or assumed scheduled closures;
+retain strict original columns and label admission. C3 afterwards: one fixed paired
+forecast experiment with/without this context, original primary60 and gates,
+no parameter search or further revision. Failure closes this hypothesis. Original
+Phase3final evaluation/4rolling forecasts/5trading layer remain conditional.
+No automatic Telegram/P1 data join; P2's separate progress below is preserved.
+
 ## October 29: Telegram reliability repair, Phase 2.3e/f
 
 The current implementation fixes TP-only mismatch handling, preserves collection
