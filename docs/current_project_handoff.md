@@ -1,5 +1,47 @@
 # Current project handoff
 
+## October 30: P1 C2 observed-candle context built; C3 comparison next
+
+Completed the recorded C2 scope without P2 runtime/collector/account/settings
+access or changes. Original Phase2 forecasting family remains CLOSED/no nominee;
+no new training or target/admission/test/holdout/prospective outcome reading here.
+
+Implemented `decision_episodes/observed_context.py`, `context_dataset.py`,
+`services/market_prediction_context.py` and30 tests. Real build completed and
+inspected with all shard checks:
+`data/features/xauusd/observed_context/icmarkets-xauusd-observed-context-20261030-01`.
+Bound parent `icmarkets-xauusd-price-forecast-dev-20261025-01` and C1 audit
+`icmarkets-xauusd-chart-context-20261029-01`. 199,353 matching checkpoints,
+35 monthly files,34 columns; approximately5.7MB. Parent969features remain unchanged.
+
+Ten observed-candle fields plus seven gap/span fields per M30/H1; actual complete
+bucket counts32,600/15,920 and retained gaps761/754 reconcile with C1. H1 EMA60
+available95.37% (formerly0%), M30 EMA60 97.86% (formerly0%). H1 EMA20-distance
+95.61% (formerly8.16%). This is improved INPUT availability, NOT forecast accuracy.
+No synthetic candles or safe-closure claims. Missing expected current buckets
+still yield missing context. EMA/RSI advance per observed bucket, not wall time;
+actual jumps enter true range, retained61-bucket gap/span metadata and cumulative
+gap count expose missing intervals. See `p1_observed_context_dataset.md` for details.
+
+Testing:30new+260existing=290distinct targeted P1 tests pass; pipcheck clean.
+Independent all-row timestamp/count checks,35unchanged parent feature hashes and
+4,311sampled numerical comparisons across two months pass. A first causality
+fixture lacked enough warmup; expanded to30hours and final suite passed. No P2/full
+repository test claim. Build/inspect ran here; operator need only inspect, not rebuild.
+
+Status: Phase1.1–1.3 complete, Phase2.1–2.5 closed negative; C1 and C2 COMPLETE.
+NEXT C3: freeze/run ONE paired fixed TREE_GRAPH forecast experiment with/without
+these34columns, exact parent row/fold/target admission, existing horizons15/60/240,
+primary60/cap/gates, simple ZERO/MOMENTUM/empirical/FAIR/CAL_PRIOR baselines. No new
+parameter/window search or automatic revision. Report negatives; failure closes
+this context hypothesis. Phases3final-test/4rolling-forecast/5trading remain
+conditional. Existing training CLI does NOT automatically consume this sidecar.
+
+No `.env`/`.env.example` changes; both broker presets preserved. No task process
+left running. Shared pre-existing dirty/untracked work preserved. Publication uses
+P1-only branch `codex/p1-observed-context-20261030`, based on the prior P1 audit
+publication, to exclude unrelated unpublished P2 commits; shared checkout stays main.
+
 ## October 29: eight-day Telegram message audit and reviewed-language repairs
 
 Audited the eight UTC activity dates October 20–23 and 26–29 from frozen local

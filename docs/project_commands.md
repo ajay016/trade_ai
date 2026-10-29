@@ -1,5 +1,30 @@
 # Project command reference
 
+## October 30: P1 C2 context dataset completed — inspect now
+
+VS Code repository root, existing activated venv. No installation, environment
+edit, MT5 login, collector control or P2 commands are needed. Build already ran.
+
+```powershell
+python -m trading_app.services.market_prediction_context inspect --dataset "data\features\xauusd\observed_context\icmarkets-xauusd-observed-context-20261030-01" --verify-shards
+python -m unittest discover -s tests -p "test_market_prediction*.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m unittest discover -s tests -p "test_chart_context_audit.py" -v
+python -m pip check
+git status --short
+```
+
+Expected:199,353checkpoints,34additional columns; H1/M30 EMA60 availability
+95.37%/97.86%. This is NOT accuracy. Tests112+152+26=290pass, pipcheck clean.
+New-tests-only alternative: `python -m unittest discover -s tests -p "test_market_prediction_context.py" -v` (30).
+Original features/labels unchanged; training=False, targets/test/orders=False.
+
+Already executed build (do NOT repeat same ID):
+`python -m trading_app.services.market_prediction_context build --dataset-id icmarkets-xauusd-observed-context-20261030-01`.
+IDs name artifact folders; use inspect when the ID already exists. Full semantics,
+files/functions/failure messages: [C2 guide](p1_observed_context_dataset.md).
+No C3 training command yet; the paired comparison is the next implementation.
+
 ## Eight-day Telegram audit (offline, October 29)
 
 [Findings, limits and commands](p2_eight_day_message_audit.md). Use the existing

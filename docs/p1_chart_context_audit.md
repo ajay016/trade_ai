@@ -1,5 +1,9 @@
 # P1 chart-context availability audit — 29 October 2026
 
+**30 October continuation:** C2 is now implemented, built and verified; C3 is next.
+See [observed-candle context dataset](p1_observed_context_dataset.md). The dated C1
+results and next-step description below are preserved as the original audit record.
+
 ## Outcome in plain English
 
 We found a specific input limitation, **not a successful prediction model**.
