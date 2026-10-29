@@ -16,6 +16,7 @@ class HealthTests(TestCase):
 
     def test_health_categories_and_stale_status_overrides_old_readiness(self):
         for updates, status in [({}, 'READY'), ({'state':'FAILED'}, 'HALTED'),
+                ({'mode':'EXECUTION_PAUSED','orders_enabled':False}, 'EXECUTION_PAUSED'),
                 ({'state':'STOPPED'}, 'STOPPED'), ({'mode':'WAITING_FOR_MT5'}, 'WAITING_FOR_MT5'),
                 ({'quote_quality':'STALE_QUOTE'}, 'NOT_READY'),
                 ({'heartbeat_at':None}, 'STATUS_UNAVAILABLE'),
@@ -32,6 +33,12 @@ class HealthTests(TestCase):
         points = add_observation(points, paused, self.now+timedelta(seconds=5), self.start)
         points = add_observation(points, self.c, self.now+timedelta(seconds=10), self.start)
         self.assertEqual([p['status'] for p in points], ['READY','WAITING_FOR_MT5','READY'])
+
+    def test_execution_pause_never_counts_as_healthy_acceptance(self):
+        from trading_app.p2.demo.acceptance import healthy_sample
+        paused=self.c | {'mode':'EXECUTION_PAUSED','message_collection_active':True}
+        self.assertFalse(healthy_sample(paused,self.now))
+        self.assertEqual(observe(paused,self.now)['status'],'EXECUTION_PAUSED')
 
     def test_unsampled_hours_never_become_downtime(self):
         points = add_observation([], self.c, self.now, self.start)

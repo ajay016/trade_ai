@@ -11,9 +11,10 @@ async def supervise(controller, seconds):
                                                max_reconnects=None if seconds is None else 5))
     try:
         while not task.done():
-            if controller.stopping() or controller.execution_error:
+            if controller.stopping():
                 # No native call is interrupted here: synchronous order processing
                 # finishes before the event loop can perform this cancellation.
+                # Execution faults disarm orders but keep the recorder alive.
                 # A hung native call is handled by the parent's separate watchdog.
                 task.cancel()
                 try:

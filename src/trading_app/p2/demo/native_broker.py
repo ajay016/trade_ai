@@ -456,6 +456,7 @@ class NativeBroker(NativeChecks):
             attempt['evidence'] = evidence
             attempt['initial_confirmation'] = {k: evidence.get(k) for k in
                 ('status', 'reason', 'history_lookup', 'history_error_code')}
+            attempt['protection_verified'] = confirmed(request,evidence)
             attempt['status'] = evidence['status']
             atomic_json(self.path, state)
             return evidence
@@ -547,9 +548,11 @@ class NativeBroker(NativeChecks):
         expected=protection(self,request)
         if expected!={k:request[k] for k in ('sl','tp')}:
             base['managed_protection']=dict(expected,client_key=request['client_key'])
-        return base | {'status': 'FILLED', 'side': 'BUY' if p.type == m.ORDER_TYPE_BUY else 'SELL',
+        evidence = base | {'status': 'FILLED', 'side': 'BUY' if p.type == m.ORDER_TYPE_BUY else 'SELL',
                        'symbol': p.symbol, 'volume': canonical('volume', p.volume), 'price': str(number(p.price_open)),
                        'sl': canonical('sl', p.sl), 'tp': canonical('tp', p.tp)}
+        from trading_app.p2.demo.protection_drift import attach
+        return attach(self,request,attempt,evidence,expected)
 
     def limit_evidence(self,request,attempt):
         """Exact ticket + unchanged native contract; absence alone proves nothing."""
@@ -648,6 +651,7 @@ class NativeBroker(NativeChecks):
             for attempt in state['attempts'].values():
                 evidence = self.evidence(attempt['request'])
                 attempt['evidence'] = evidence
+                if confirmed(attempt['request'],evidence):attempt['protection_verified']=True
                 attempt['position_id'] = evidence.get('position_id')
                 attempt['status'] = evidence['status']
                 if attempt.get('replacement_close') and evidence['status']=='CLOSED':

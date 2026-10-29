@@ -1,5 +1,17 @@
 # Project file map
 
+## October 29: execution isolation and first-edited delivery
+
+- `src/trading_app/p2/demo/protection_drift.py`: prior protection proof and exact TP-only warning contract; preserves original intent and SL risk.
+- `native_broker.py` / `engine.py`: persist initial protection verification and carry explicit drift evidence through reconciliation.
+- `controller.py` / `run_control.py`: pause execution without canceling the recorder; mark every failed-burst receipt; expose collection and warning status.
+- `delivery.py`: first NEW events carrying an edit timestamp use the existing edit chronology and prior-snapshot checks.
+- `health_timeline.py` / `acceptance.py`: report execution pause distinctly and exclude it from healthy acceptance.
+- `tests/test_p2_execution_isolation.py`: drift, bad initial protection, fault continuation, burst duplicates, storage failure and actual delivery-shape sequences.
+- `docs/p2_execution_isolation.md`: behavior, test scope, real read-only evidence and remaining limits.
+
+<!-- execution-isolation-update-end -->
+
 ## October 29: rejected SLTP retry repair
 
 - `src/trading_app/p2/demo/management_retry.py`: unchanged-position proof, explicit rejection allowlist and durable backoff.

@@ -50,7 +50,7 @@ def healthy_sample(controller, now):
                 # Version 5 validates and executes the same eligible receipt.
                 # Waiting for it is observation time, not an executed order.
                 and (controller.get('orders_enabled') is True or inline_validation_ready(controller, now))
-                and controller.get('mode') not in {'HALTED', 'WAITING_FOR_MT5'}
+                and controller.get('mode') not in {'HALTED', 'WAITING_FOR_MT5', 'EXECUTION_PAUSED'}
                 and controller.get('stop_requested') is not True
                 and not controller.get('last_error')
                 and 0 <= (now-timestamp(controller['heartbeat_at'])).total_seconds() <= 30

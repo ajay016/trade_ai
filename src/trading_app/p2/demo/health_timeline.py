@@ -28,6 +28,8 @@ def observe(controller, now):
         status = 'HALTED'
     elif state == 'STOPPED':
         status = 'STOPPED'
+    elif controller.get('mode') == 'EXECUTION_PAUSED':
+        status = 'EXECUTION_PAUSED'
     elif controller.get('mode') == 'WAITING_FOR_MT5':
         status = 'WAITING_FOR_MT5'
     elif inline_validation_ready(controller, now):

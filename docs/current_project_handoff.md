@@ -1,5 +1,41 @@
 # Current project handoff
 
+## October 29: execution isolation and edited NEW delivery repair
+
+Supersedes the earlier pending-design note below. Phase 2.3e/f runtime repairs:
+TP-only drift on previously verified owned exposure is explicitly observed as a
+warning (original intent preserved; exact SL/volume/identity required). Execution
+uncertainty disarms orders but no longer cancels Telegram collection. Every message
+in a failed burst is recorded; duplicates and later recovery cannot replay it.
+NEW-with-edit first snapshots now use first-observed EDIT chronology checks. Actual
+20:08 EXTRA arrived after 1.5s but was rejected by the old NEW-plus-edit check.
+
+Code and tests: see [implementation, limits and commands](p2_execution_isolation.md).
+Validation: 559 distinct tests passed across the broad regression and targeted reruns;
+latest-outcome manifest: data/p2/reports/execution_isolation_test_results.json.
+The broad run initially had one temp-log-path test assertion failure; the corrected
+recorder/boundary rerun passed 59/59. Final delivery suite 183/183, acceptance suite
+57/57. Full-stream fake MT5/Telegram tests are not native order-execution trials.
+Native read-only probe confirmed both current SELL allocations, including the actual
+TP-only mismatch; two open positions, zero pending, zero orders/modifications sent.
+Operator command: read-only p2_demo_run resume PASSED at 2026-10-29 15:31:29 UTC
+(21:31:29 Dhaka). Saved halt cleared, two open positions preserved, zero pending,
+zero orders sent; trading left stopped. Balance 503.27 USD, equity 493.25 USD are
+that snapshot only. Owner may use normal run then status; no second resume needed
+unless another halt occurs.
+Risk settings, approvals, sizing, existing manual positions and ML work unchanged.
+No `.env.example` changes required. Private logs and native audit remain local.
+
+Remaining: operational verification on fresh channel messages, ten-day acceptance,
+unseen/ambiguous language and exact trade links, external TP-change provenance.
+Execution pause is NOT operational readiness; unknown fills, SL/volume/account
+changes still block orders until reconciled. OS/storage/hung-call failures can still
+stop the process. No claim to exhaustive testing or guaranteed profitability.
+Next: owner-controlled start and acceptance observation. ML belongs to the other
+chat; MetaApi integration follows the ten-day test with separate migration tests.
+
+<!-- execution-isolation-update-end -->
+
 ## October 29: rejected SLTP retry repair (Phase 2.3e/f)
 
 Implemented exact-position proof for rejected SLTP changes, bounded three-send dispatches,

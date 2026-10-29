@@ -1,5 +1,30 @@
 # P2 continuation handoff
 
+## October 29: execution isolation and edited NEW delivery repair
+
+Current Telegram scope: Phase 2.3e/f reliability. TP-only differences on previously
+verified owned positions become explicit warnings with unchanged SL/volume/identity.
+Uncertain execution pauses orders while Telegram collection continues. NEW messages
+already edited on first arrival are admitted through existing chronology/revision
+checks, fixing today's timely EXTRA rejection. Original risk settings are unchanged.
+
+Validation: 559 distinct tests passed across the broad regression and targeted reruns;
+latest-outcome manifest: data/p2/reports/execution_isolation_test_results.json.
+The broad run initially had one temp-log-path test assertion failure; the corrected
+recorder/boundary rerun passed 59/59. Final delivery suite 183/183, acceptance suite
+57/57. Full-stream fake MT5/Telegram tests are not native order-execution trials.
+Operator command: read-only p2_demo_run resume PASSED at 2026-10-29 15:31:29 UTC
+(21:31:29 Dhaka). Saved halt cleared, two open positions preserved, zero pending,
+zero orders sent; trading left stopped. Balance 503.27 USD, equity 493.25 USD are
+that snapshot only. Owner may use normal run then status; no second resume needed
+unless another halt occurs.
+Read-only MT5 verification: two existing SELL positions confirmed, zero pending,
+zero orders/modifications. Details: [repair](p2_execution_isolation.md).
+The ten-day operational gate is still outstanding; paused collection is not healthy
+trading. ML remains in the other chat. Do not claim all future messages are covered.
+
+<!-- execution-isolation-update-end -->
+
 ## October 29: rejected SLTP retry repair (Phase 2.3e/f)
 
 Implemented exact-position proof for rejected SLTP changes, bounded three-send dispatches,

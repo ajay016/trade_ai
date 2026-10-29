@@ -140,10 +140,16 @@ class BindingTests(TestCase):
         r=self.bind(self.event(mid=5,reply=None))
         self.assertEqual(r['operations'][0]['reason'],'UNRESOLVED_SOURCE_REFERENCE')
 
-    def test_history_and_edited_new_never_bound(self):
-        for mid,kw in [(3,dict(capture_mode=CaptureMode.BACKFILL)),(4,dict(edited_at=self.c.clock()))]:
+    def test_history_and_future_edit_never_bound(self):
+        for mid,kw in [(3,dict(capture_mode=CaptureMode.BACKFILL)),
+                      (4,dict(edited_at=self.c.clock()+timedelta(seconds=1)))]:
             r=self.bind(self.event(mid=mid,**kw))
             self.assertEqual(r['status'],'NOT_FRESH_LIVE_MESSAGE');self.assertFalse(r['operations'])
+
+    def test_first_new_already_edited_can_bind_exact_target(self):
+        r=self.bind(self.event(edited_at=self.c.clock()))
+        self.assertEqual(r['operations'][0]['reason'],'BOUND_FOR_PREFLIGHT')
+        self.assertEqual([x['allocation'] for x in r['operations'][0]['targets']],[1])
 
     def test_expired_message_and_stale_snapshot(self):
         r=self.event();s=self.snapshot();self.native.clock.sleep(11)

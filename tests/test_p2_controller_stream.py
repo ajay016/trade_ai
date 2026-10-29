@@ -429,7 +429,7 @@ class ControllerStreamTests(TestCase):
                              lambda: self.assert_state(4, 2)])
         self.assertEqual(len(rejected), 2)
 
-    def test_uncertain_second_fill_stops_supervisor_and_never_sends_third(self):
+    def test_uncertain_second_fill_pauses_execution_and_never_sends_third(self):
         f = self.f
         f.n.behaviors = ['filled', 'lost_ack']
         self.run_stream([self.message(1, 'OPEN GOLD SELLS'),
@@ -438,7 +438,7 @@ class ControllerStreamTests(TestCase):
         self.assertIsNotNone(f.c.execution_error)
         self.assertTrue(f.b.engine_path.with_suffix('.stop').exists())
 
-    def test_uncertain_management_close_stops_without_duplicate_close(self):
+    def test_uncertain_management_close_pauses_execution_without_duplicate_close(self):
         f = self.f
         def lose_ack():
             f.behavior = 'lost'
@@ -448,7 +448,7 @@ class ControllerStreamTests(TestCase):
         self.assert_state(2, 1, healthy=False)
         self.assertEqual(len(f.calls), 1)
 
-    def test_uncertain_sl_modification_stops_without_resending(self):
+    def test_uncertain_sl_modification_pauses_execution_without_resending(self):
         f = self.f
         def lose_ack():
             f.behavior = 'lost'

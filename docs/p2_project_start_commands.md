@@ -1,8 +1,13 @@
 # P2 demo trading: start, status, stop and restart
 
-October 29 repair: rejected SL/TP changes now have [guarded retries](p2_management_retry.md).
+October 29 repairs: rejected SL/TP changes have [guarded retries](p2_management_retry.md),
+and [TP-only warnings and execution pauses](p2_execution_isolation.md) preserve message collection.
 No new start command is needed. A saved halt still requires step 6; this code update
 does not itself clear the halt or restart the controller.
+
+At 21:31 Dhaka October 29, read-only recovery cleared the saved TP-only halt,
+preserved both open positions and left trading stopped. Start with step 2, then
+check step 3. This snapshot does not rule out a later halt.
 
 ML collection is separately [scheduled by Windows every 15 minutes](p2_exit_holdout_auto.md).
 It neither starts nor requires demo trading. Keep Windows signed in, the PC awake
@@ -13,7 +18,7 @@ It does not require starting the trading controller; MT5 must remain connected.
 
 ## 1. Prepare once per terminal
 
-Open this project in VS Code. Select **Python: Select Interpreter → venv/Scripts/python.exe**.
+Open this project in VS Code. Select **Python: Select Interpreter â†’ venv/Scripts/python.exe**.
 Open MT5, connect your approved Exness **demo** account and enable **Algo Trading**.
 In the VS Code PowerShell terminal:
 
@@ -24,14 +29,15 @@ Set-Location "E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai
 
 Keep the PC awake, internet connected, MT5 open and the trading terminal open.
 
-## 2. Start trading — Terminal 1
+## 2. Start trading â€” Terminal 1
 
 ```powershell
 python -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
 ```
 
-**Start only one controller.** This runs continuously until you stop it or a fault
-halts it. It can place demo orders on the first eligible fresh signal after validation.
+**Start only one controller.** This runs continuously until you stop it or a fatal
+process/storage fault stops it. An execution fault can pause orders while message
+collection continues. It can place demo orders on the first eligible fresh signal after validation.
 Leave this terminal running. You do not need a separate SELL LIMIT start command;
 the saved pending-order policy is loaded automatically.
 
@@ -41,7 +47,7 @@ should show `max_active_groups: 3` and `group_capacity_policy: COUNT_LIMITED`;
 equity/risk checks still apply. A fourth group is rejected until a slot frees; it is not automatically replayed.
 An older running process continues using its old limit until you restart it.
 
-## 3. Check status — Terminal 2
+## 3. Check status â€” Terminal 2
 
 Open another VS Code terminal, repeat step 1, then run:
 
@@ -55,6 +61,12 @@ controller is connected and waiting. `WAITING_FOR_FRESH_SHADOW` is a legacy labe
 for initial inline validation; it does not mean the first eligible signal is discarded.
 `orders_enabled: false` alone does not prove it stopped. `FAILED`, `HALTED`,
 `STALE_PROCESS` or an ageing heartbeat requires investigation/recovery below.
+
+`EXECUTION_PAUSED` with `message_collection_active: true` means Telegram collection
+continues, **but new orders and trade management are blocked**. Stop normally, then
+follow step 6. Messages received during that pause are not replayed as new orders.
+`protection_warnings` can report a TP-only difference without pausing execution;
+the original intent and current broker target are both retained for inspection.
 
 ## 4. Stop automation
 
@@ -109,8 +121,8 @@ use the same `resume` command above. The former `RESUME_REQUIRES_FLAT_ACCOUNT`
 deadlock is fixed for verified owned exposure. `resume` success leaves automation
 stopped (`READY_TO_START`, orders disabled); the following `run` starts it.
 
-**Routine: start → check status → Ctrl+C/stop → wait for exit.**
-**After a halt: resume → wait for PASSED → start → check status.**
+**Routine: start â†’ check status â†’ Ctrl+C/stop â†’ wait for exit.**
+**After a halt: resume â†’ wait for PASSED â†’ start â†’ check status.**
 
 Manual coexistence setup (once, controller stopped, only after owner authorization):
 `python -m trading_app.services.p2_manual_trades`. It saves observation-only

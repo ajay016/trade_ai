@@ -1,5 +1,35 @@
 # Project command reference
 
+## October 29: execution pause, TP warnings and edited NEW messages
+
+This supersedes the earlier unresolved TP-only incident note below. Use
+[p2_project_start_commands.md](p2_project_start_commands.md) for start/status/stop/resume.
+No new runtime flag or environment variable is required. `EXECUTION_PAUSED` records
+messages with orders disabled; stop normally, then use read-only `resume` before
+restarting. Never start a second controller. A TP-only `protection_warnings` entry
+by itself is not a halt; original and observed targets remain visible.
+
+Focused offline checks (project venv selected in VS Code):
+```powershell
+python -m unittest discover -s tests -p "test_p2_execution_isolation.py" -v
+python -m unittest discover -s tests -p "test_p2_controller_stream.py" -v
+python -m unittest discover -s tests -p "test_p2_pending_sequences.py" -v
+```
+Each must end `OK`; they test injected failures, complete message streams and pending
+order lifecycles respectively. [Coverage and limits](p2_execution_isolation.md).
+Validation: 559 distinct tests passed across the broad regression and targeted reruns;
+latest-outcome manifest: data/p2/reports/execution_isolation_test_results.json.
+The broad run initially had one temp-log-path test assertion failure; the corrected
+recorder/boundary rerun passed 59/59. Final delivery suite 183/183, acceptance suite
+57/57. Full-stream fake MT5/Telegram tests are not native order-execution trials.
+Operator command: read-only p2_demo_run resume PASSED at 2026-10-29 15:31:29 UTC
+(21:31:29 Dhaka). Saved halt cleared, two open positions preserved, zero pending,
+zero orders sent; trading left stopped. Balance 503.27 USD, equity 493.25 USD are
+that snapshot only. Owner may use normal run then status; no second resume needed
+unless another halt occurs.
+
+<!-- execution-isolation-update-end -->
+
 ## October 29: rejected management retry checks
 
 No retry setup or risk-policy migration is required. See [repair/test commands](p2_management_retry.md)

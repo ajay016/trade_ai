@@ -82,6 +82,7 @@ class DemoController(ShadowRecorder):
         self.message_outcomes = Counter()
         self.last_message_decision = None
         self.execution_error = None
+        self.last_native = {'attempts':{}}
         self.broker_error = None
         self.broker_retry_at = None
         self.broker_unavailable_since = None
@@ -220,7 +221,7 @@ class DemoController(ShadowRecorder):
         Recorder.status(self, state, **extra)
         verified = False
         try:
-            if not self.broker_retry_at or self.clock() >= self.broker_retry_at:
+            if not self.execution_error and (not self.broker_retry_at or self.clock() >= self.broker_retry_at):
                 if self.broker_error or self.last_reconciled is None or (self.clock()-timestamp(self.last_reconciled)).total_seconds() >= 5 or state == 'STOPPED':
                     self.reconcile()
                 verified = self.proof_valid()
@@ -233,9 +234,18 @@ class DemoController(ShadowRecorder):
             self.fail(error)
         if state == 'STOPPED' and self.last_roundtrip is None:
             state = 'FAILED'
-        if self.execution_error:
-            state = 'FAILED'
-        native = self.broker.read()
+        if self.execution_error and state not in ('FAILED','STOPPED'):
+            state = 'EXECUTION_PAUSED'
+        # An unavailable/wrong broker account must not break Telegram's recorder.
+        # Cached account facts are labelled with last_reconciled_at and never arm
+        # submission while paused. Do not touch the uncertain account again here.
+        native = self.last_native
+        if not self.execution_error:
+            try:
+                native = self.broker.read();self.last_native=native
+            except Exception as error:
+                self.fail(error)
+                if state not in ('FAILED','STOPPED'):state='EXECUTION_PAUSED'
         if (getattr(self.broker,'management_enabled',False) and verified and not self.execution_error and
                 not self.broker_error and not self.stopping() and state in ('CONNECTED_IDLE','RECORDING')):
             try:
@@ -244,7 +254,7 @@ class DemoController(ShadowRecorder):
                 poll_conditions(self)
                 protect_runner(self)
             except Exception as error:
-                self.fail(error);state='FAILED'
+                self.fail(error);state='EXECUTION_PAUSED'
         self.observe_exits(native)
         costs = {}
         for field in ('profit', 'commission', 'swap', 'fee'):
@@ -257,7 +267,11 @@ class DemoController(ShadowRecorder):
             'heartbeat_at': self.clock().isoformat(), 'started_at': self.started_at.isoformat(),
             'settings_digest': self.settings.digest, 'owner_approved': True,
             'fresh_signal_shadow_verified': verified, 'last_reconciled_at': self.last_reconciled,
-            'mode': 'HALTED' if self.execution_error else 'WAITING_FOR_MT5' if self.broker_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
+            'mode': 'EXECUTION_PAUSED' if self.execution_error else 'WAITING_FOR_MT5' if self.broker_error else 'DEMO_EXECUTION' if verified else 'WAITING_FOR_FRESH_SHADOW',
+            'message_collection_active': state in ('CONNECTED_IDLE','RECORDING','EXECUTION_PAUSED'),
+            'execution_paused': bool(self.execution_error),
+            'protection_warnings': [dict(a['evidence']['tp_drift'],client_key=k)
+                for k,a in native['attempts'].items() if a.get('evidence',{}).get('tp_drift')],
             'orders_enabled': verified and not self.execution_error and not self.broker_error and not self.stopping() and
                 getattr(self,'group_reservations',{}).get('status')!='BLOCKED' and
                 self.result.get('manual_exposure',{}).get('risk_known',True) and
@@ -335,7 +349,8 @@ class DemoController(ShadowRecorder):
     def fail(self, error):
         from trading_app.services.p2_demo_shadow import safe_code
         from trading_app.p2.storage.diagnostics import record_error, log_directory
-        record_error(log_directory(self.report_path), 'demo_controller', error)
+        if not self.execution_error:
+            record_error(log_directory(self.report_path), 'demo_controller', error)
         self.execution_error = self.execution_error or safe_code(error)
         self.broker.permit = None
         self.engine.stop()
@@ -373,6 +388,11 @@ class DemoController(ShadowRecorder):
         fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
         self.seen.update(self.journal.rows)
         for row in fresh:
+            if self.execution_error or self.engine.read()['halted']:
+                # Every member of an already-durable burst receives an explicit
+                # blocked outcome; none is replayed after later recovery.
+                self.record_decision(row,'SESSION_NOT_ACCEPTING_ORDERS')
+                continue
             self.broker.last_quote_diagnostics={}
             self.broker.last_preflight_quote_rejections=[]
             from trading_app.p2.demo.context_entry import handle as handle_reentry
@@ -471,7 +491,6 @@ class DemoController(ShadowRecorder):
                 self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL', parse_reason=parsed['reason'])
                 continue
             self.execute_entry(row)
-            if self.engine.read()['halted']:break
 
     def execute_entry(self, row, corrected=None, *, provisional_lineage=None):
         """Both ordinary and corrected entries share every execution gate/sender."""

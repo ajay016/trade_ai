@@ -89,7 +89,7 @@ class BrokerRecoveryTests(TestCase):
         self.f.m.account.login = 'another-private-login'
         self.advance()
         report = self.status()
-        self.assertEqual(report['mode'], 'HALTED')
+        self.assertEqual(report['mode'], 'EXECUTION_PAUSED')
         self.assertEqual(report['last_error'], 'P2_MT5_IDENTITY_CHANGED')
         self.assertFalse(report['orders_enabled'])
         self.assertTrue(self.c.engine.read()['halted'])

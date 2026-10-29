@@ -1,5 +1,30 @@
 # XAUUSD research plan
 
+## October 29: Telegram reliability repair, Phase 2.3e/f
+
+The current implementation fixes TP-only mismatch handling, preserves collection
+during execution uncertainty, and accepts valid first NEW-with-edit snapshots.
+This is repair work within existing Phase 2.3e/f, not a new phase or completion of
+operational acceptance. Risk/sizing/approval settings remain unchanged. ML work is
+assigned to the other chat and was not changed by this repair.
+
+Validation: 559 distinct tests passed across the broad regression and targeted reruns;
+latest-outcome manifest: data/p2/reports/execution_isolation_test_results.json.
+The broad run initially had one temp-log-path test assertion failure; the corrected
+recorder/boundary rerun passed 59/59. Final delivery suite 183/183, acceptance suite
+57/57. Full-stream fake MT5/Telegram tests are not native order-execution trials.
+Operator command: read-only p2_demo_run resume PASSED at 2026-10-29 15:31:29 UTC
+(21:31:29 Dhaka). Saved halt cleared, two open positions preserved, zero pending,
+zero orders sent; trading left stopped. Balance 503.27 USD, equity 493.25 USD are
+that snapshot only. Owner may use normal run then status; no second resume needed
+unless another halt occurs.
+Next: owner-controlled deployment, observe fresh Telegram sequences and record
+healthy trading days. Phase 2.1–2.2 operational acceptance still needs its ten-day
+record and review; paused intervals do not count as healthy readiness. MetaApi is
+after that gate with separate migration validation. See [repair](p2_execution_isolation.md).
+
+<!-- execution-isolation-update-end -->
+
 ## October 29: rejected SLTP retry repair (Phase 2.3e/f)
 
 Implemented exact-position proof for rejected SLTP changes, bounded three-send dispatches,

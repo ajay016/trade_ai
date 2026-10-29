@@ -331,7 +331,10 @@ class RecorderTests(IsolatedAsyncioTestCase):
         self.assertEqual(recorder.reconnects, 8)
         self.assertIsNone(recorder.last_error)
         self.assertEqual(read_status(recorder.status_path)["state"], "STOPPED")
-        self.assertTrue(list((recorder.status_path.parent / 'logs').glob('errors-*.jsonl')))
+        from trading_app.p2.storage.diagnostics import log_directory
+        # Temp roots under data/p2 use the same central diagnostic directory as
+        # the application; do not assume the status file's immediate parent.
+        self.assertTrue(list(log_directory(recorder.status_path).glob('errors-*.jsonl')))
 
     async def test_disconnect_and_retry_exhaustion_produce_failure(self):
         source = FakeRecorderSource(failures=[RetryableSourceError()] * 3)
