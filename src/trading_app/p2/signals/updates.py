@@ -4,6 +4,13 @@ import re
 
 
 def provider_update(lines, number):
+    # Reviewed cancellation requires a native reply in parser.py. It cannot
+    # cancel another pending order merely because its direction matches.
+    cancel = [x.rstrip('.!') for x in lines]
+    if cancel in (["REMOVE THE GOLD SELL LIMIT WHICH WE SET LAST NIGHT"],
+                  ["REMOVE THE GOLD SELL LIMIT WHICH WE SET LAST NIGHT",
+                   "GOLD IS FORMING HIGHER SUPPORT HERE"]):
+        return {"action": "CANCEL", "side": "SELL"}
     if len(lines) in (2, 3):
         claim = re.fullmatch(r"TP ([1-6])(?: & ([1-6]) ARE BOTH| IS) HIT", lines[0])
         profit = re.fullmatch(rf"\+ {number} PIPS PROFIT(?: SECURED)?(?: AS WE USED DOUBLE LOTSIZE)?", lines[1])

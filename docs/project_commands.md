@@ -1,5 +1,27 @@
 # Project command reference
 
+## Eight-day Telegram audit (offline, October 29)
+
+[Findings, limits and commands](p2_eight_day_message_audit.md). Use the existing
+VS Code venv interpreter. These commands do not connect to MT5/Telegram or control
+trading; status only reads saved state. Reports remain local/private.
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_message_evidence_audit --snapshot-dir data/p2/reports/eight_day_audit --dates 2026-10-20 2026-10-21 2026-10-22 2026-10-23 2026-10-26 2026-10-27 2026-10-28 2026-10-29
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_reviewed_eight_days.py -v
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_message_evidence_audit.py -v
+.\venv\Scripts\python.exe tests/replay_p2_eight_day_smoke.py --snapshot-dir data/p2/reports/eight_day_audit
+```
+
+The first command rebuilds from frozen evidence; the next two verify exact targeting
+and evidence categorization; the last checks full retained daily text sequences
+with synthetic quotes/fake accounts, not historical profitability. Existing
+[start/status/stop/recovery commands](p2_project_start_commands.md) are unchanged.
+The new code needs an owner-authorized restart; do not restart a running controller
+as part of an audit. Risk settings and broker presets remain unchanged.
+
+<!-- eight-day-audit-update-end -->
+
 ## October 29: P1 context audit completed — inspect, no rerun required
 
 Existing activated venv, repository root in VS Code; no MT5, configuration change,

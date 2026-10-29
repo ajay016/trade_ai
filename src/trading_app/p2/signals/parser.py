@@ -13,7 +13,7 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.4.3"
+PARSER_VERSION = "gold-explicit-1.4.4"
 PROFILES = {"fxtradingvision": "gold-explicit-v1",
             "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
@@ -106,6 +106,8 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
     lines = [re.sub(r"[ \t]+", " ", line.strip(DECORATIONS + "\r\t"))
              for line in text.splitlines()]
     lines = [line for line in lines if line]
+    from trading_app.p2.signals.reviewed_language import size_note
+    lines = [size_note(line) for line in lines]
     if len(lines) > 32:
         return result("UNPARSED", "LINE_LIMIT")
     if not lines:

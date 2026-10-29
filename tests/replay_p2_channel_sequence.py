@@ -39,6 +39,15 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             from p2_replay_pending import PendingAPI
             pending_api = PendingAPI(f)
         f.c = f.f.make_controller()
+        failure_context=[]
+        fail=f.c.fail
+        def tracked_fail(error):
+            import traceback
+            failure_context.append(dict(error=str(error),balance=f.m.account.balance,
+                equity=f.m.account.equity,margin_free=f.m.account.margin_free,
+                traceback=''.join(traceback.format_exception(error))))
+            return fail(error)
+        f.c.fail=tracked_fail
         if broker_float_residue:
             from math import nextafter, inf
             native_send=f.m.order_send
@@ -214,7 +223,9 @@ def replay(rows, ticks, *, balance=438.55, receipt_delay=.5, monitor_idle=True, 
             pending_events=pending_api.events if pending_api else [],
             ticks_processed=tick_count, consumed_ticks_skipped=skipped_consumed_ticks,
             decisions=decisions, closes=closes, simulated_allocations=len(f.n.sends),
-            actual_orders_sent=0, halted=f.c.engine.read()['halted'])
+            actual_orders_sent=0, halted=f.c.engine.read()['halted'],
+            halt_reason=f.c.engine.read().get('halt_reason'),
+            execution_error=str(getattr(f.c,'execution_error',None)),failure_context=failure_context)
     finally:
         fixture.doCleanups()
 

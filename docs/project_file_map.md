@@ -1,5 +1,29 @@
 # Project file map
 
+## Eight-day Telegram audit additions (October 29)
+
+- `p2/signals/reviewed_language.py`: reviewed whole-clause normalization and scoped
+  operations; preserves conditions/unknown text; provider sizing remains annotation.
+- `p2/signals/evidence_audit.py`: compares all retained revisions with saved native,
+  management and detail evidence; never treats a channel claim as a fill.
+- `services/p2_message_evidence_audit.py`: offline frozen-snapshot report CLI and
+  input hashes; no controller/broker imports or account operations.
+- `tests/test_p2_reviewed_eight_days.py`: consecutive OPEN/EXTRA/details, hedge,
+  exact close/stop/TP targeting, dependency boundaries and pending removal.
+- `tests/test_p2_message_evidence_audit.py`: receipt coverage, revision accounting,
+  explicit reply joins and safe HTML rendering.
+- `tests/replay_p2_eight_day_smoke.py`: full retained daily text streams on synthetic
+  quotes with fake accounts; no real-order or profitability evidence.
+- `docs/p2_eight_day_message_audit.md`: findings, evidence limitations, remaining
+  cases, phase mapping and reproducible commands.
+
+Existing `entry_dependencies.check` recognizes independent short entries as
+boundaries without releasing unconfirmed compound closes. `provisional.short_call`
+routes additional+hedge clauses. `Engine.cancel_pending` checks explicit side,
+and controller cancellation uses existing revision/delivery checks.
+
+<!-- eight-day-audit-update-end -->
+
 ## October 29: P1 C1 context availability audit
 
 - `src/trading_app/decision_episodes/context_audit.py`: `FrameAudit.push/report`

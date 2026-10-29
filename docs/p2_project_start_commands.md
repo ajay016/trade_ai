@@ -1,5 +1,10 @@
 # P2 demo trading: start, status, stop and restart
 
+October29 eight-day audit: [new wording/linking fixes and remaining cases](p2_eight_day_message_audit.md).
+The controller was left running. New code loads only after your authorized restart;
+no risk settings changed and no new trading command is needed. To inspect without
+interrupting it: `python -m trading_app.services.p2_demo_run status`.
+
 October 29 repairs: rejected SL/TP changes have [guarded retries](p2_management_retry.md),
 and [TP-only warnings and execution pauses](p2_execution_isolation.md) preserve message collection.
 No new start command is needed. A saved halt still requires step 6; this code update

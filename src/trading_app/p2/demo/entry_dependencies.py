@@ -54,7 +54,12 @@ def check(controller, row):
     causal_sources = {row['key'].rsplit(':',1)[0]+':'+str(e['message_id']) for e in events}
     current_id=row['observation']['message_id']
     previous=[i for i,e in enumerate(events) if e['message_id']!=current_id
-              and any(o['action']=='ENTRY' for o in e['intent']['operations'])]
+              and any(o['action']=='ENTRY' or
+                      (o['action'] in ('PRECURSOR','ADD') and o.get('side') in ('BUY','SELL')
+                       and not any(p['action']=='CLOSE' for p in e['intent']['operations']))
+                      for o in e['intent']['operations'])]
+    # A short OPEN/EXTRA is an entry boundary too. After one blocked replacement,
+    # an older unresolved close must not poison every independent short call.
     for event in events[max(previous,default=-1)+1:]:
         sequence=any(o['action'] in ('ENTRY','PRECURSOR') for o in event['intent']['operations'])
         closes = [o for o in event['intent']['operations']

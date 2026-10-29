@@ -522,7 +522,7 @@ class Engine:
             atomic_json(self.path,state)
             raise
 
-    def cancel_pending(self,key,broker,approved_digest):
+    def cancel_pending(self,key,broker,approved_digest,*,expected_side=None):
         with WriterLock(self.path.with_suffix('.lock')):
             state=self.read()
             if not self.pending_enabled or approved_digest!=self.settings.digest or state['halted']:
@@ -530,6 +530,11 @@ class Engine:
             record=state['signals'].get(fingerprint(key))
             if not record or record['state']!='PENDING_PAIR':
                 return 'P2_DEMO_NO_UNFILLED_LINKED_PAIR'
+            # A reply establishes identity but cannot override a contradictory
+            # explicit direction in the cancellation instruction.
+            if expected_side is not None and (expected_side not in ('BUY','SELL') or
+                    any(leg['request']['side']!=expected_side for leg in record['legs'])):
+                raise ValueError('P2_PENDING_CANCEL_SIDE_CONFLICT')
             self._cancel_record(state,record,broker)
             return record['state']
 

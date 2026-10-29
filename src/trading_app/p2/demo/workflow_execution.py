@@ -221,8 +221,9 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                 if broker.engine_path.with_suffix('.stop').exists() or not isinstance(error,ValueError):raise
     state=read(broker);saved=state['events'][event_key]
     outcomes=list(saved['target_outcomes'].values())
-    blocks=[op['reason'] for op in plan['operations'] if not op['targets']]
-    saved['outcomes']=outcomes+blocks
+    annotations=[op['reason'] for op in plan['operations'] if not op['targets']]
+    blocks=blocking_operations(plan)
+    saved['outcomes']=outcomes+annotations
     saved['status']='PROCESSED' if outcomes and all(x in SUCCESS for x in outcomes) and not blocks else 'PARTIAL_OR_BLOCKED'
     if any(x in WAITING_CODES for x in outcomes) and all(x in SUCCESS or x in WAITING_CODES for x in outcomes) and not blocks:
         saved['status']='WAITING_PRICE'
@@ -266,6 +267,16 @@ def poll_conditions(controller):
 SUCCESS={'CONFIRMED','SUPERSEDED_CLOSED','ALREADY_PROTECTED','ALREADY_CLOSED','HOLD_RECORDED'}
 
 
+def blocking_operations(plan):
+    """Claims/size annotations cannot turn a confirmed amendment into a failure.
+
+    Preserve their outcomes for review. Unexecuted entries, conditions, unknown
+    targets and real broker rejections remain blocking; this changes reporting only.
+    """
+    return [op for op in plan['operations'] if not op['targets'] and not (
+        op['reason']=='CONTEXT_OR_DEPENDENCY_ONLY' and op['operation']['action'] in ('CLAIM','SIZE'))]
+
+
 def first_closed(broker,request):
     attempts=broker.read()['attempts']
     first=[a['request'] for a in attempts.values() if a['request']['signal_key']==request['signal_key'] and a['request']['allocation']==1]
@@ -299,11 +310,11 @@ def reconcile_events(state):
         outcomes=event['target_outcomes']
         expected=[key for op in event['plan']['operations'] for key in op['action_keys']]
         status=('PROCESSED' if expected and all(outcomes.get(k) in SUCCESS for k in expected)
-                and all(op['targets'] for op in event['plan']['operations']) else 'PARTIAL_OR_BLOCKED')
+                and not blocking_operations(event['plan']) else 'PARTIAL_OR_BLOCKED')
         from trading_app.p2.demo.exit_conditions import WAITING_CODES
         if (any(outcomes.get(k) in WAITING_CODES for k in expected)
                 and all(outcomes.get(k) in SUCCESS or outcomes.get(k) in WAITING_CODES for k in expected)
-                and all(op['targets'] for op in event['plan']['operations'])):status='WAITING_PRICE'
+                and not blocking_operations(event['plan'])):status='WAITING_PRICE'
         if event['status']!=status:event['status']=status;changed=True
         updated=[outcomes.get(k,'NOT_ATTEMPTED') for k in expected]+[
             op['reason'] for op in event['plan']['operations'] if not op['targets']]

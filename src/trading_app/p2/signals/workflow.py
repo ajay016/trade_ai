@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-10'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-11'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -69,12 +69,14 @@ def understand(event, provider):
     if not evidence:return Intent('MEDIA_OR_EMPTY',reason='NO_TEXT')
     if len(evidence)>32:return Intent('UNSUPPORTED',reason='LINE_LIMIT')
     lines=[re.sub(r'\s+',' ',unicodedata.normalize('NFKC',x).upper()).replace('\u2019',"'").strip(' .!') for x in evidence]
+    from trading_app.p2.signals.reviewed_language import lines_for_workflow,extra_clause
+    lines=lines_for_workflow(lines)
     # A reviewed close followed by an entry announcement still lacks a full
     # contract. Execute the close; the later complete signal must verify it.
     lines=[clause for line in lines for clause in re.split(
         r'\s+(?:AND THEN|THEN|AND)\s+(?=OPEN(?:ING)?(?: ONE)?(?: NEW)? GOLD (?:BUYS?|SELLS?)\b)',line)]
     joined='\n'.join(lines)
-    if joined == 'ENTER AGAIN':
+    if lines and lines[0] == 'ENTER AGAIN' and all(x in ('DOUBLE LOTSIZE','DOUBLE LOT') for x in lines[1:]):
         return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',condition='REENTER_RECENT_CONTRACT'),),evidence=evidence)
     precursor=re.fullmatch(r'OPEN GOLD (BUYS|SELLS) DOUBLE LOTSIZE\n('+NUMBER+r')',joined)
     if precursor:
@@ -91,6 +93,10 @@ def understand(event, provider):
     ops=[]
     for index,line in enumerate(lines):
         def add(action,**kw):ops.append(Operation(action,evidence_line=index,**kw))
+        expanded=extra_clause(line,lines,NUMBER)
+        if expanded is not None:
+            for operation in expanded:add(**operation)
+            continue
         reviewed=reviewed_clause(line,lines)
         if reviewed is not None:
             for operation in reviewed:add(**operation)

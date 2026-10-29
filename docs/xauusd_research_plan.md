@@ -1,5 +1,44 @@
 # XAUUSD research plan
 
+## October 29: eight-day Telegram message audit and reviewed-language repairs
+
+Audited the eight UTC activity dates October 20–23 and 26–29 from frozen local
+records (refreshed snapshot 17:41:24 UTC; today partial): 1,464 retained
+messages/2,020 revisions, 518 actionable-or-review messages; 248 have live receipts,
+270 history-only. Native saved evidence records 109 filled allocations/56 groups.
+Four filled groups lack a retained source in the selected set. These are not
+8 accepted uninterrupted days. Current grammar recognition is not historical
+execution. Complete Telegram server history/atomic cross-ledger coverage is not
+certified; do not silently score missing records as successful trades.
+
+Implemented grammar 11 / parser 1.4.4 reviewed OPEN/EXTRA/hedge, stop/close/TP variants,
+short-entry dependency boundary repair, and explicitly replied SELL LIMIT removal
+with side-conflict protection. A TP claim/size annotation no longer makes an
+otherwise confirmed management action report PARTIAL_OR_BLOCKED; real rejects
+and unresolved executable operations remain blocked. 75 actionable/review wordings newly recognized
+(42 had live receipts); this is not 75 executed/recovered trades. Private per-message
+notes, broker evidence and HTML stay in ignored data/p2/reports/eight_day_audit/.
+See [full findings, limits and reproducible commands](p2_eight_day_message_audit.md).
+
+Phase 2.3a/b/c/f repairs; Phase 2.1–2.2 acceptance remains open. Remaining 15 reviewed
+cases include pending contract replacement, compound SL+entry, priced/ordinal
+references, ambiguous fragments and invalid provider geometry. Next engineering:
+guarded pending replacement and compound operation sequencing with exact targeting.
+No blanket completion claim. ML stays with the other chat; MetaApi follows acceptance.
+
+Controller kept running; no stop/start/restart/resume, no real test orders, no
+risk/approval changes. Confirmed same session and settings digest on read-only
+status. Running process remains grammar 10 / parser 1.4.3 until owner-authorized
+restart. Do not deploy/restart automatically. No .env.example changes required.
+
+Validation: 466 distinct automated tests passed (463 broad plus 115 affected
+rerun including 3 new tests). All 1,464 retained messages processed in fake daily
+streams: 6 without halts, 2 with expected negative-synthetic-equity order pauses;
+subsequent messages still recorded. Zero real test orders. Detailed evidence and
+limits are in the audit document; these are not 8 operational passes.
+
+<!-- eight-day-audit-update-end -->
+
 ## October 29: P1 C1 audit quantifies absent longer context; C2 next
 
 Active prediction roadmap remains `p1_market_prediction_plan.md`. Phase1 and

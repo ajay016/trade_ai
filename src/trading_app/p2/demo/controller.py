@@ -467,15 +467,15 @@ class DemoController(ShadowRecorder):
             if parsed['status']=='PARSED' and parsed['action']=='CANCEL' and self.engine.pending_enabled:
                 try:
                     obs=row['observation']
-                    if (not parsed.get('reply_target_key') or obs.get('edited_at') or
-                            any(r['key']==row['key'] and r['revision']!=row['revision'] for r in self.journal.rows.values()) or
+                    if (not parsed.get('reply_target_key') or conflicting_management_revision(self.journal,row) or
                             timestamp(obs['observed_at'])<self.started_at or
                             any(not 0<=(self.clock()-timestamp(obs[k])).total_seconds()<=float(limit)
                                 for k,limit in [('published_at',self.settings.max_signal_age_seconds),
                                                 ('observed_at',self.settings.max_processing_age_seconds)])):
                         raise ValueError('P2_DEMO_FRESH_LINKED_CANCEL_REQUIRED')
                     self.guard(); self.reconcile(); self.arm()
-                    outcome=self.engine.cancel_pending(parsed['reply_target_key'],self.broker,self.settings.digest)
+                    outcome=self.engine.cancel_pending(parsed['reply_target_key'],self.broker,self.settings.digest,
+                                                       expected_side=parsed.get('side'))
                     self.record_decision(row,outcome)
                 except Exception as error:
                     from trading_app.services.p2_demo_shadow import safe_code

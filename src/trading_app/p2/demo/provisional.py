@@ -26,7 +26,7 @@ def short_call(row):
         return None
     # A hedge is an explicit new direction plus retained opposite exposure.
     # Do not strip closes, conditions or arbitrary management clauses to enter.
-    entries = [o for o in ops if o.action == 'PRECURSOR' and o.side in ('BUY', 'SELL')]
+    entries = [o for o in ops if o.action in ('PRECURSOR','ADD') and o.side in ('BUY', 'SELL')]
     if len(entries) == 1:
         entry = entries[0]
         markers = [o for o in ops if o.action == 'HEDGE']

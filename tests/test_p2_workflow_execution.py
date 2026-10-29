@@ -25,6 +25,28 @@ class WorkflowExecutionTests(TestCase):
         self.assertEqual(self.f.f.f.positions[0].tp,3010)
         self.assertEqual(self.event_state()['status'],'PROCESSED')
 
+    def test_claim_plus_successful_amendment_is_not_reported_as_blocked(self):
+        self.m.raw.bid=3007;self.m.raw.ask=3007.2
+        self.update('TP1 hit\nMove SL to 3005')
+        self.assertEqual(len(self.f.calls),2)
+        self.assertEqual(self.event_state()['status'],'PROCESSED')
+        self.assertIn('CONTEXT_OR_DEPENDENCY_ONLY',self.event_state()['outcomes'])
+        refresh(self.b)
+        self.assertEqual(self.event_state()['status'],'PROCESSED')
+        self.assertEqual(len(self.f.calls),2)
+
+    def test_claim_cannot_hide_rejected_amendment(self):
+        self.update('TP1 hit\nMove SL to 2980')
+        self.assertFalse(self.f.calls)
+        self.assertEqual(self.event_state()['status'],'PARTIAL_OR_BLOCKED')
+        refresh(self.b)
+        self.assertEqual(self.event_state()['status'],'PARTIAL_OR_BLOCKED')
+
+    def test_unexecuted_entry_clause_remains_a_reporting_blocker(self):
+        from trading_app.p2.demo.workflow_execution import blocking_operations
+        plan=dict(operations=[dict(targets=[],reason='CONTEXT_OR_DEPENDENCY_ONLY',operation=dict(action='PRECURSOR'))])
+        self.assertTrue(blocking_operations(plan))
+
     def test_directional_basket_close_targets_both_owned_legs(self):
         self.update('Close gold buys with - 20 pips',reply_to_chat_id=None)
         self.assertEqual(len(self.f.calls),2)
