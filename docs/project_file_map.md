@@ -1,5 +1,31 @@
 # Project file map
 
+## October 30: P1 C3 paired forecast comparison
+
+- `src/trading_app/decision_episodes/context_research.py`: `lock_comparison`
+  freezes source/code/experiment bindings; `append_context` joins34columns at
+  identical parent timestamps; `configuration_schema` enables them only forWITH.
+  `run_comparison` runs/resumes the fixed paired fits and simple baselines;
+  `summarize_comparison` verifies the old control and measures/gates the results;
+  `paired_delta` reports paired changes; `inspect_comparison` verifies saved
+  hashes without source reload, model unpickling, training, MT5 or P2 access.
+- `src/trading_app/services/market_prediction_context_research.py`: `main`
+  exposes `run`/`inspect`, frozen input defaults and readable primary results.
+- `tests/test_market_prediction_context_research.py`:24new tests for exact
+  comparison scope, encoder exclusion/FIT isolation, a real synthetic tree fit,
+  paired math/joining, reserved-path rejection, bindings, concurrent lock,
+  incomplete budget state, resume, original-control parity and corruption.
+- `docs/p1_context_forecast_comparison.md`: complete method, real results,
+  metric explanations, phases, commands, stopping decision and failure meanings.
+- Updated `p1_market_prediction_plan.md`, `p1_observed_context_dataset.md`, shared
+  handoff/research plan/commands/file map; no environment or execution edits.
+- Reused unchanged: `forecast_research.cell_inputs/save_cell/load_predictions`,
+  `forecast_models.fit_model/Encoder`, `forecast_metrics.score/development_gate`,
+  `forecast_recency.recent_baselines` (references only, not recency windows).
+- Ignored output `data/research/xauusd/market_prediction_context/<research-id>/`:
+  frozen request, run-state, per-cell predictions/metrics/models/FIT timestamps,
+  hash manifests and aggregate report. Real90fits/63cells completed; no nominee.
+
 ## October 30: P1 C2 observed-candle context
 
 - `src/trading_app/decision_episodes/observed_context.py`: `ObservedContext.push`

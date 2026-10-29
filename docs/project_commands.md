@@ -1,5 +1,48 @@
 # Project command reference
 
+## October 30: P1 C3 completed — inspect the comparison, do not retrain
+
+VS Code project root, existing activated venv, selected `venv\Scripts\python.exe`.
+No installation, `.env` edit, MT5/account operation or P2 command needed.
+
+Run this now to see the completed result (no model fitting):
+
+```powershell
+python -m trading_app.services.market_prediction_context_research inspect --research "data\research\xauusd\market_prediction_context\icmarkets-xauusd-context-forecast-20261030-01"
+```
+
+Expected: primary60comparison; WITHOUT endpoint MAE5.9916, WITH5.9853, ZERO5.9820;
+accuracy51.94%/51.80%;90fits; `CONTEXT_HYPOTHESIS_CLOSED_NO_SUPPORTED_MODEL`,
+`nominee=None`; final-test/orders/P2 false. This is a completed negative experiment,
+not a setup failure. Inspect reads the saved comparison, not new market data.
+
+Optional local regression/dependency checks (already run here):
+
+```powershell
+python -m unittest discover -s tests -p "test_market_prediction*.py" -v
+python -m unittest discover -s tests -p "test_chart_context_audit.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Expected136+26+152=314distinct P1 tests `OK`; no broken requirements. Git status
+can show preserved unrelated shared work: do not clean/reset it. No full/P2 suite
+claim. Test math/provenance passing does not make the model predictive.
+
+Recorded build command, ALREADY EXECUTED; not another task for the owner:
+
+```powershell
+python -m trading_app.services.market_prediction_context_research run --research-id icmarkets-xauusd-context-forecast-20261030-01
+```
+
+This ID names the output directory, not a broker account. An identical completed
+request verifies/returns the result without fitting. Interrupted unchanged work
+can resume; a changed frozen request fails safely. Do not generate new IDs to
+evade that protection or search for a passing result. See
+`p1_context_forecast_comparison.md` for all flags, methodology and common errors.
+Current plan has closed C3; there is no new collection/training command to run.
+
 ## October 30: P1 C2 context dataset completed — inspect now
 
 VS Code repository root, existing activated venv. No installation, environment
