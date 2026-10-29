@@ -1,5 +1,36 @@
 # XAUUSD research plan
 
+## October 30: P1 C3 comparison complete — small mixed gains, no supported model
+
+Active plan remains `p1_market_prediction_plan.md`. Implemented its explicitC3
+paired TREE_GRAPH with/without34observed-context fields. Actual90fits/63cells,
+262.76seconds; identical training/evaluation rows, original settings/gates and
+three chronological folds/horizons. Old control forecasts reproduced exactly.
+
+Primary60m15,823rows: endpoint error5.9916 ->5.9853, still worse than ZERO5.9820.
+Accuracy51.94% ->51.80%, CAL-only reference52.26%; Brier0.249861 marginally beats
+50/50's0.25 but not the1%gain gate. AUC0.5338 and interval calibration are modest
+positive observations, not an approved model. Endpoint beats ZERO in only1of3
+months; the15week-block interval spans negative/positive improvement. Fiveof7
+gates fail.240m accuracy52.50% is not grounds to switch primary horizon: endpoint
+error worsened there. No execution costs were applied to these forecasting scores.
+
+Conclusion **CONTEXT_HYPOTHESIS_CLOSED_NO_SUPPORTED_MODEL**. C1 confirmed missing
+context, C2 improved availability, C3 showed that this particular addition did not
+resolve the predictive weakness. Not proof that all approaches fail, not grounds
+for another automatic rescue search. Phase1 and2.1–2.5 complete, C1–C3 complete;
+3final-test,4rolling forecast and5trading layers remain conditional/unstarted.
+Current next action is documented closeout with no nominee (done); no eligible
+Phase3implementation. Any distinct future hypothesis needs an explicit bounded
+plan, not reused final-test outcomes or an unannounced extra revision.
+
+314distinct targeted P1 tests pass, pipcheck clean; independent saved-score,
+162payload-hash and9paired FIT/control checks pass. All research ran here; operator
+only needs inspect. Previously inspected DEVELOPMENT labels were used; sealed
+test/holdout/prospective and P2 data stayed closed. MT5/P2 execution/collector and
+broker presets unchanged. Full results/functions/commands in
+`p1_context_forecast_comparison.md`; shared handoff updated for later P2 resumption.
+
 ## October 30: P1 C2 complete — context availability improved, accuracy untested
 
 Built the bounded observed-complete M30/H1 feature sidecar described in C2 of

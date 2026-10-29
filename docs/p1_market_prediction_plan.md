@@ -170,7 +170,7 @@ from0 to95.37%, M30 from0 to97.86%; this is INPUT availability, not prediction a
 30 new tests +260 regression tests pass; 4,311 independent sampled numerical
 comparisons, all-row alignment/count checks and parent-feature hashes verified.
 See `p1_observed_context_dataset.md` for semantics, actual output and commands.
-No new model has been trained; C3 below is now the next implementation.
+At the end of C2 no new model had been trained. C3 has since completed below.
 
 C3. If C2 passes, freeze and run ONE paired development comparison of the fixed
 TREE_GRAPH forecasting configuration with/without that context. Retain original
@@ -183,6 +183,28 @@ it does not authorize another automatic rescue loop or opening final outcomes.
 
 Prediction quality is not measured in C1/C2. These are bounded input diagnosis
 and engineering steps; C3 is the experiment that can accept/reject their benefit.
+
+**C3 COMPLETE, 30 October — CONTEXT_HYPOTHESIS_CLOSED_NO_SUPPORTED_MODEL.**
+Implemented and ran the exact paired comparison:90estimator fits,63cells,
+262.76seconds; original WITHOUT control reproduced exactly at all horizons.
+Primary60m,15,823validation rows: endpoint MAE5.9916 WITHOUT ->5.9853 WITH, still
+worse than ZERO5.9820; accuracy51.94% ->51.80%, versus CAL-only52.26%. WITH Brier
+0.249861 versus50/50's0.25 is a small improvement, not the declared1% gain.
+Ranking AUC0.5212 ->0.5338; interval coverage79.71% is reasonable, but simple
+reference ranges also calibrate adequately. Endpoint gain occurs in only1of3
+months; its week-block interval versus ZERO crosses zero. Fiveof7gates fail.
+At240m direction accuracy improves to52.50% but endpoint error worsens: not a
+reason to switch primary horizon after inspection. No final test/P2 data opened.
+314distinct targeted P1 tests pass (24new), pipcheck clean; saved predictions,
+control/sample parity and source bindings independently verified. See
+`p1_context_forecast_comparison.md` for full measurements, commands and functions.
+
+**Current next action: close out C1–C3 with no nominee (done in this delivery).**
+No automatic C4, hyperparameter/window search, selective session/horizon rescue,
+or final-test opening. Phase3 is conditional and NOT eligible now. The complete
+continuous forecasting product remains unvalidated. A genuinely distinct future
+experiment needs an explicit bounded hypothesis/plan; this result neither proves
+all market prediction impossible nor authorizes endless revisions of this family.
 
 ### Phase 3: frozen final evaluation
 

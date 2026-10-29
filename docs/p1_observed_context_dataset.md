@@ -8,8 +8,10 @@ longer M30/H1 indicators from warming up. C1 measured that limitation.
 
 C2 creates a SECOND notebook. It keeps the last observed complete candles across
 breaks, together with their real timestamps and information about those breaks.
-The first notebook remains unchanged. C3 will compare predictions with and without
-the second notebook. We have not trained that comparison yet.
+The first notebook remains unchanged. C3 has now compared predictions with and
+without the second notebook: small mixed changes, no supported forecast model.
+See `p1_context_forecast_comparison.md` for the completed30October experiment.
+The availability gains below remain valid; they are not prediction-accuracy gains.
 
 Example: 60 observed hourly candles can span more than 60 clock hours because of
 overnight/weekend gaps. We can calculate their average without inventing the

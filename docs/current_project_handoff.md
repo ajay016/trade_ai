@@ -1,5 +1,53 @@
 # Current project handoff
 
+## October 30: P1 C3 trained and checked — context hypothesis closed, no nominee
+
+Completed the owner's explicit C3 request. Added `context_research.py`, service
+`market_prediction_context_research.py`,24tests and `p1_context_forecast_comparison.md`.
+Real artifact:
+`data/research/xauusd/market_prediction_context/icmarkets-xauusd-context-forecast-20261030-01`.
+Bound original `icmarkets-xauusd-price-forecast-dev-20261025-01`, C2 sidecar
+`icmarkets-xauusd-observed-context-20261030-01`, original research
+`icmarkets-xauusd-price-forecast-research-20261025-01`. Original source/artifacts
+unchanged; immutable exact timestamp join, only34extra fields in WITH configuration.
+
+Actual training/evaluation complete:90/90estimator fits,63cells,262.76seconds.
+TREE_GRAPH versus TREE_GRAPH_CONTEXT; unchanged full FIT/cap20k, CAL/VAL, three
+folds/horizons, primary60, estimator settings and gates. No recency revision,
+new setups or search. Control predictions reproduce original exactly (maxdiff0).
+Previously inspected DEVELOPMENT labels opened, not final TEST/holdout/prospective.
+
+Primary60:15,823rows(15,810nonflat). WITHOUT ->WITH endpoint MAE5.9916 ->5.9853,
+still loses to no-change5.9820. Accuracy51.94% ->51.80% versus CAL-only52.26%.
+Brier0.250597 ->0.249861, barely better than50/50's0.25; AUC0.5212 ->0.5338.
+80%endpoint interval coverage79.71%, width19.5345; simple intervals also calibrate.
+Fiveof7gates fail; only1of3months beats ZERO endpoint error; week-block improvement
+interval versus ZERO[-0.03492,+0.02545]. Four-hour accuracy improves52.50% but
+endpoint error worsens. **CONTEXT_HYPOTHESIS_CLOSED_NO_SUPPORTED_MODEL**, no nominee.
+Small mixed gains are not reliable forecast approval. Trading costs were not used
+and cannot explain this price-only rejection. No claim all future approaches fail.
+
+Tests:24new;136forecast/context+26audit+152decision-episode=314distinct P1 tests
+pass; pipcheck clean. Independent recalculation of21aggregate score sets from
+63prediction cells,162payload hashes,9paired FIT/control samples, scales, original
+predictions and bound manifests verified. Real `run`/`inspect` executed here;
+operator only needs inspect, not retraining. Initial synthetic fixture path error
+was fixed before the real run. Nonfatal Windows core-detection warning did not
+prevent completion. No full-repository/P2 test claim or task process left running.
+
+Phase1.1–1.3 done; Phase2.1–2.5 closed negative; C1/C2/C3 DONE. Recorded next action
+is closeout with no nominee (completed); no automatic C4 or extra tuning. Phases
+3.1/3.2 final evaluation,4.1/4.2 rolling forecasts,5.1/5.2 trading remain conditional
+and not started for this forecast system. No eligible next-phase implementation
+until a distinct bounded hypothesis is explicitly planned and supported.
+
+P2 execution/collector/runtime/accounts/settings untouched; do not assume any P2
+process loaded this commit. `.env`/`.env.example` unchanged, both broker presets
+preserved. New artifacts ignored. Pre-existing shared dirty/untracked work remains.
+Publication uses P1-only `codex/p1-context-forecast-20261030`, based on P1 C2
+publication3838357; local checkout stays main and unrelated P2 commits are not pushed.
+See the C3 guide and the top commands/file-map sections for exact owner instructions.
+
 ## October 30: P1 C2 observed-candle context built; C3 comparison next
 
 Completed the recorded C2 scope without P2 runtime/collector/account/settings
