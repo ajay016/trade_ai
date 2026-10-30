@@ -1,5 +1,49 @@
 # Project command reference
 
+## October 30: P1 S1 complete — inspect ordered-candle inputs, not training
+
+VS Code project root; select `venv\Scripts\python.exe`. With your venv already
+activated use `python` below. No `.env`, MT5/account, Telegram/P2 or install action.
+
+**Run now to inspect the dataset already built here:**
+
+```powershell
+python -m trading_app.services.market_prediction_sequences inspect --dataset "data\features\xauusd\candle_sequences\icmarkets-xauusd-candle-sequences-20261030-01" --verify-shards
+```
+
+Expected:`SEQUENCE_INPUTS_BUILT_NOT_TRAINED checkpoints=199353 rows_dropped=0`.
+M5 full199258/partial95;H1 full190275/partial564/unavailable8514. Training,
+target-access,orders,P2 flagsFalse. This verifies data readiness, not prediction.
+
+**Optional verification, all already executed successfully here:**
+
+```powershell
+python -m unittest discover -s tests -p "test_market_prediction*.py" -v
+python -m unittest discover -s tests -p "test_chart_context_audit.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+python -m trading_app.services.market_prediction_sequences preflight
+git status --short
+```
+
+Expected167/26/152tests=345pass;pip has no broken requirements. Preflight is
+metadata-only: `TORCH_NOT_INSTALLED` is expected at S1, not a failure. No package
+changes were made. Git may show unrelated shared work; do not clean/stage it.
+For just the31new tests use pattern `test_market_prediction_sequences.py`.
+
+**Historical build command, ALREADY RUN; do not rerun with this ID:**
+
+```powershell
+python -m trading_app.services.market_prediction_sequences build --dataset-id icmarkets-xauusd-candle-sequences-20261030-01
+```
+
+The supplied ID is the output folder name, not an account number. Existing-ID
+errors protect this artifact; inspect instead. Source/hash/contract errors mean
+stop and inspect provenance, not overwrite. `--help` lists source/audit overrides.
+No training command is implemented for S2 yet: the next delivery builds and runs
+the fixed linear/TCN comparison. Full explanations in
+`p1_sequence_forecast_experiment.md`. No two-hour manual data collection required.
+
 ## October 30: P1 C3 completed — inspect the comparison, do not retrain
 
 VS Code project root, existing activated venv, selected `venv\Scripts\python.exe`.

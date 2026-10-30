@@ -1,5 +1,33 @@
 # XAUUSD research plan
 
+## October 30: new bounded S experiment — S1 inputs built, no model trained yet
+
+Owner approved the proposed ordered-candle alternative after C3 closed negative.
+Active phases are in `p1_market_prediction_plan.md`; full S specification,
+results/functions/commands in `p1_sequence_forecast_experiment.md`. This is a new
+representation hypothesis, not more indicator columns or a new trading rule.
+
+S1.1/S1.2DONE:96observedM5+48observedH1, OHLC/age/gap/mask, causal immutable banks
+and frozen experiment. Real artifact `icmarkets-xauusd-candle-sequences-20261030-01`
+under `data/features/xauusd/candle_sequences`:199,353aligned rows,35months,4.82MB.
+M5full199,258/partial95;H1full190,275/partial564/unavailable8,514;no row dropping.
+345targeted P1 tests pass(31new),pipcheck clean;101,808window scalars/156source
+prices,35parent hashes andalltimestamps independently checked. No labels opened.
+
+NextS2.1runner/tests/runtimepreflight+S2.2actual fitting:linear sequence baseline
+andone70,988parameterTCN, matchedtree/simple references,15/60/240horizons,primary60,
+threechronologicalfolds,threefixedseeds,ninejoint neural runs,20epochs,2CPUthreads,
+7200s,no revisions. One20ksharedFITpoolperfold with horizon-validity masks; refit
+controls fairly. Original chronology/calibration/gates retained. CurrentTorch
+absent;CPU dryrun resolved additions without existing replacements, no install.
+
+S3development decision then eitherclose S (unsupported) orproceedconditionallyto
+Phase3genuinelyuntouchedtest;Phase4rollingforecasts/5executiontestingremainlater.
+S2/S3notimplemented/run. S1success means correct inputs, NOT better accuracy;
+C3stillnegative, no P1trading approval. No P2/runtime/settings/sealed outcome
+access; no neworders,env edits,packagechanges or backgroundtask. Scope preserves
+graph-first independentdirection goals; no compulsory upwardH1/D1 condition.
+
 ## October 30: P1 C3 comparison complete — small mixed gains, no supported model
 
 Active plan remains `p1_market_prediction_plan.md`. Implemented its explicitC3

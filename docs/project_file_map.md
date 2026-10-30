@@ -1,5 +1,32 @@
 # Project file map
 
+## October 30: P1 S1 ordered-candle inputs and frozen sequence experiment
+
+- `src/trading_app/decision_episodes/sequence_windows.py`: `CandleIndex.push()`
+  validates/deduplicates complete M5/H1 candles with past-only availability;
+  `batch_windows()` creates bounded normalized OHLC/age/gap/mask tensors from
+  compact banks. No fake price filling. `CONTRACT`/`EXPERIMENT` freeze inputs and
+  S2 comparison/settings/limits before training, not an implemented neural model.
+- `src/trading_app/decision_episodes/sequence_dataset.py`: `build_sequence_dataset()`
+  binds audited parent/chart sources, joins exact timestamps and atomically saves
+  monthly banks. `inspect_sequence_dataset()` checks manifest/hash/array semantics;
+  `load_sequence_dataset()` loads compact banks without source/outcome access;
+  `environment_preflight()` reads version/platform metadata without Torch import,
+  installation, broker access or process management.
+- `src/trading_app/services/market_prediction_sequences.py`: `main()` exposes
+  `build`, `inspect`, `preflight`; safe failures and explicit NOT_TRAINED status.
+- `tests/test_market_prediction_sequences.py`:31tests of normalization/order,
+  gaps/masks/continuity, future exclusion, integrity, forbidden reads and failures.
+- `docs/p1_sequence_forecast_experiment.md`: S1 measured outcome, boundedS1–S3,
+  example, files/functions, instructions, limits and S2 next action.
+- `docs/p1_market_prediction_plan.md`: adds approvedS follow-up; S1done,S2/S3left;
+  preserves C3negative and conditionalPhase3–5. Shared handoff/commands/research
+  plan updated too. No `.env.example`, P2, execution, collector or package changes.
+
+Actual artifact:`data/features/xauusd/candle_sequences/icmarkets-xauusd-candle-sequences-20261030-01`
+(ignored):35monthly indexedsequence NPZfiles plusrequest/report/manifest;199,353
+rows,4.82MB. No targets/admission payloads or fitted model in this output.
+
 ## October 30: P1 C3 paired forecast comparison
 
 - `src/trading_app/decision_episodes/context_research.py`: `lock_comparison`

@@ -199,12 +199,53 @@ reason to switch primary horizon after inspection. No final test/P2 data opened.
 control/sample parity and source bindings independently verified. See
 `p1_context_forecast_comparison.md` for full measurements, commands and functions.
 
-**Current next action: close out C1–C3 with no nominee (done in this delivery).**
+**C3 exit: close out C1–C3 with no nominee (completed).**
 No automatic C4, hyperparameter/window search, selective session/horizon rescue,
 or final-test opening. Phase3 is conditional and NOT eligible now. The complete
 continuous forecasting product remains unvalidated. A genuinely distinct future
 experiment needs an explicit bounded hypothesis/plan; this result neither proves
 all market prediction impossible nor authorizes endless revisions of this family.
+
+### Bounded sequence follow-up S: ordered candles, not more indicator columns
+
+Owner approved the proposed S1–S3 experiment after C3's closeout. It tests whether
+ordered OHLC paths contain useful patterns lost by our fixed summaries, not
+whether another context-column tweak can rescue C3. No new market information
+is created and no profitable outcome is promised. This narrow offline small
+neural comparison follows completed linear/tree baselines; no RL/general search.
+See `p1_sequence_forecast_experiment.md` and the frozen `sequence_windows.EXPERIMENT`.
+
+S1.1 **DONE, 30 October:** indexed complete-candle banks for96observedM5 and
+48observedH1, seven channels including elapsed age/gaps/mask, no invented candles.
+All199,353parent rows retained,35months,4.82MB. M5 full199,258/partial95;
+H1 full190,275/partial564/unavailable8,514. No outcome/admission payloads read.
+
+S1.2 **DONE:** freeze protocol and dependency-resolution preflight.31new tests;
+345targeted P1 tests pass; all-row timestamps/35parent hashes,101,808window
+scalars/156source OHLC values independently verified. Existing venv unchanged,
+Torch absent. Official CPU wheel dry-run resolves nine additions with no existing
+replacements; import/learning/runtime budget smoke is explicitly S2 work.
+
+S2.1 **NEXT, not implemented:** fixed linear sequence and70,988parameter causal
+TCN runners, matched references, tests and runtime smoke. S2.2 **not run:** three
+fixedfolds/three seeds=9joint neural fits, all15/60/240horizons, primary60.
+One20kFITpoolperfold eligible for anyhorizon; same per-horizon masks in allmodels
+and matched C3 tree control. This is the explicit joint-training clarification,
+not nine fits secretly expanded to27 or comparison against mismatched old scores.
+20epochs,2CPUthreads,7200s training limit, no sweeps/revisions/bestseed selection.
+Reuse original chronological boundaries, masks, calibration and numerical gates.
+Implement and run S2 if resources permit; do not insert another preparation phase.
+
+S3 **not started:** judge direction/magnitude/uncertainty/stability against simple
+and matched learned references, with week blocks and inspected-development caveats.
+TCN must justify complexity versus linear; partial range-only gains are not whole
+system approval. If unsupported close S, not another automatic revision. Budget
+or runtime failure means incomplete, not a negative completed experiment.
+
+**Current next implementation: S2.1/S2.2, the actual bounded forecast comparison.**
+S1 engineering succeeded; forecasting improvement remains unknown. C3 stays
+closed negative. No P1 model approved; Phase3–5 below remain conditional. No P2
+operations, sealed outcomes, environment/settings changes or orders in S1.
 
 ### Phase 3: frozen final evaluation
 
