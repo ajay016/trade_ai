@@ -226,8 +226,9 @@ scalars/156source OHLC values independently verified. Existing venv unchanged,
 Torch absent. Official CPU wheel dry-run resolves nine additions with no existing
 replacements; import/learning/runtime budget smoke is explicitly S2 work.
 
-S2.1 **NEXT, not implemented:** fixed linear sequence and70,988parameter causal
-TCN runners, matched references, tests and runtime smoke. S2.2 **not run:** three
+S2 design (implementation/result status updated below): fixed linear sequence
+and70,988parameter causal TCN runners, matched references, tests and runtime smoke;
+three
 fixedfolds/three seeds=9joint neural fits, all15/60/240horizons, primary60.
 One20kFITpoolperfold eligible for anyhorizon; same per-horizon masks in allmodels
 and matched C3 tree control. This is the explicit joint-training clarification,
@@ -242,7 +243,22 @@ TCN must justify complexity versus linear; partial range-only gains are not whol
 system approval. If unsupported close S, not another automatic revision. Budget
 or runtime failure means incomplete, not a negative completed experiment.
 
-**Current next implementation: S2.1/S2.2, the actual bounded forecast comparison.**
+**S2.1 COMPLETE, 30 October:** fixed linear/TCN/control training, calibration,
+reporting, complete/incomplete inspection and tests implemented. CPU Torch installed
+as nine pinned additions without upgrading existing packages. Actual import and
+synthetic learning pass;70,988parameters verified.18new tests, including a fake-
+estimator nine-run/72-cell orchestration test (not real market training).
+
+**S2.2 ATTEMPTED, INCOMPLETE:** saved run `icmarkets-xauusd-sequence-forecast-20261030-01`
+projected9,448.43seconds against7,200seconds cap. Stopped after8.63seconds BEFORE
+development labels:0marketfits,0neuralruns,0epochs. Not a model rejection. S3 has
+no new forecast-quality evidence. See `p1_sequence_forecast_training.md`.
+
+**Current next action: proposed budget-only amendment, then S2.2 and S3.**
+Recommend one authorized2->3hour cap change, new ID, unchanged original artifact,
+architecture/epochs/seeds/folds/inputs/targets/gates. Not yet applied; no automatic
+restart or cap expansion. Faster approved compute with original cap is alternative.
+This does not restart the strategy plan or require new market collection.
 S1 engineering succeeded; forecasting improvement remains unknown. C3 stays
 closed negative. No P1 model approved; Phase3–5 below remain conditional. No P2
 operations, sealed outcomes, environment/settings changes or orders in S1.

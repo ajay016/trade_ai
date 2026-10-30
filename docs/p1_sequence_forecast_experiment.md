@@ -1,5 +1,10 @@
 # P1 S: bounded ordered-candle forecast experiment
 
+Latest: S2.1 is now implemented/tested. S2.2 stopped at CPU preflight before real
+training; see `p1_sequence_forecast_training.md` for the measured budget limit and
+status/start commands. The S1 record below is historical; its artifact/spec remain
+unchanged. No new forecast-quality result or model approval exists.
+
 ## Current outcome — S1 completed 30 October 2026
 
 S1 is implemented, tested, built on real historical inputs and independently

@@ -1,5 +1,27 @@
 # XAUUSD research plan
 
+## October 30: S2 implementation complete; experiment incomplete on compute, not forecasts
+
+S2.1 fixedlinear/TCN/shared-control runner implemented and tested, no newmodel
+selection. See `p1_sequence_forecast_training.md` and active
+`p1_market_prediction_plan.md`. S1 frozen inputs/spec and older results preserved.
+CPU Torch installed as pinned additions; existing package versions unchanged.
+363targetedP1tests pass(18new),pipcheck clean; synthetic gradients/learning and
+fake nine-run/72-cell orchestration pass. These are engineering results only.
+
+S2.2 actual attempted run `icmarkets-xauusd-sequence-forecast-20261030-01` stopped
+at preflight: projected9448.43seconds >7200cap. Median0.478656s/batch; no real
+targetpayloads/marketfits/epochs/validationresults. Savedstate andpreflight only,
+not report.json. `INCOMPLETE_NO_SELECTION`, not another failed forecasting model.
+No task backgroundprocess, sealedoutcomes or P2 operational access.
+
+Next: propose one explicit budget-only2->3hour amendment/newID to execute exactly
+the same experiment; do not apply silently or reduce epochs/architecture. Faster
+approvedcompute with oldcap is alternative. Still S2.2 then S3, not a newhypothesis
+or extra preparation phase. S3 pending; Phase3final/4rolling/5tradingconditional.
+No automatic retries, finaltest opening, liveforecasts, P&L or orders. Current
+P1forecasting remains unapproved; this attempt did not measure accuracy at all.
+
 ## October 30: new bounded S experiment — S1 inputs built, no model trained yet
 
 Owner approved the proposed ordered-candle alternative after C3 closed negative.

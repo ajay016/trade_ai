@@ -1,5 +1,48 @@
 # Project command reference
 
+## October 30: S2 start/status commands — CPU cap prevented real training
+
+VS Code project root, existing activated venv (`venv\Scripts\python.exe` selected).
+No `.env`,broker/account or P2 operation required. Dependencies already installed.
+
+**Run now: inspect why the attempted experiment stopped, without training:**
+
+```powershell
+python -m trading_app.services.market_prediction_sequence_research status --research "data\research\xauusd\sequence_forecasts\icmarkets-xauusd-sequence-forecast-20261030-01"
+```
+
+ExpectedINCOMPLETE_NO_SELECTION; projected9448.43s >7200s, budget_feasiblefalse;
+realneuralruns/epochs/estimatorfits0, development_target_payloads_openedfalse,
+running_lock_presentfalse. This is NOT a prediction rejection. No report.json yet.
+
+**Tests already passed here; safe to repeat:**
+
+```powershell
+python -m unittest discover -s tests -p "test_market_prediction*.py" -v
+python -m unittest discover -s tests -p "test_chart_context_audit.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py" -v
+python -m pip check
+git status --short
+```
+
+Expected185/26/152=363pass,pipcheckclean. Onlynew18:
+`python -m unittest discover -s tests -p "test_market_prediction_sequence_research.py" -v`.
+Optional synthetic CPU benchmark (not gold training):
+`python -m trading_app.services.market_prediction_sequence_research smoke`.
+
+**Start command NOW IMPLEMENTED, but ALREADY ATTEMPTED; do not rerun this ID:**
+
+```powershell
+python -m trading_app.services.market_prediction_sequence_research run --research-id icmarkets-xauusd-sequence-forecast-20261030-01
+```
+
+ID means outputfolder, not broker/account. A repeat refuses `incomplete run
+preserved` rather than reset its frozen budget. Proposed next action is explicit
+budget-only2->3hour amendment/newID, otherwise fasterapprovedcompute. No amendment
+applied here. Exact new run command will follow authorization, not an instruction
+to invent an ID now. `inspect --research ...` is for completed reports; use status
+for this one. Full explanation/install reference in `p1_sequence_forecast_training.md`.
+
 ## October 30: P1 S1 complete — inspect ordered-candle inputs, not training
 
 VS Code project root; select `venv\Scripts\python.exe`. With your venv already

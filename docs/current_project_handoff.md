@@ -1,5 +1,50 @@
 # Current project handoff
 
+## October 30: S2 runner built/tested; market training stopped at CPU budget preflight
+
+Latest guide:`p1_sequence_forecast_training.md`; active phase plan updated in
+`p1_market_prediction_plan.md`. S1 unchanged. Implemented `sequence_models.py`,
+`sequence_research.py`, service `market_prediction_sequence_research.py`,18tests,
+and pinned optional `requirements-p1-sequence-cpu.txt`. Linear/70,988parameterTCN,
+masked joint15/60/240horizons, primary60, original chronology/CAL/gates. Three
+folds/threefixedseeds=9neuralruns,20epochs,2CPUthreads,7200s. Matched shared20kFIT
+pool; equal-seed ensemble, no bestseed/epoch tuning. TCN gate also references
+linear. Includes atomic cells/weights, report/status, source/hash checks and
+incomplete-ID protection; no budget reset/retry under a stopped ID.
+
+Actual attempted record:
+`data/research/xauusd/sequence_forecasts/icmarkets-xauusd-sequence-forecast-20261030-01`.
+`INCOMPLETE_NO_SELECTION`. Runtime medianbatch0.478656s ->projected9448.43s
+(2h37m28s), above7200s. Stopped after8.63s BEFOREdevelopmenttarget payloads.
+0realestimatorfits,0marketneuralruns,0marketepochs. No report.json/forecast result.
+This is COMPUTE CAPACITY, NOT model rejection or gold accuracy failure.
+No finaltest/holdout/prospective/P2 outcomes opened. No task process remains.
+
+Actual runtime installed/imported:torch2.15.0+cpu and8previouslyabsent pinned
+dependencies, officialCPUindex,--no-deps; existingNumPy2.5.0/sklearn1.9.0 unchanged,
+pipcheck clean. No P2 restart/account/config changes; do not assume its process
+has loaded new files. Synthetic forward/backward learning works; runtime loss
+1.5745->1.4904 is NOTmarketaccuracy. Full nine-run/72-cell orchestration tested
+with fake estimators only.18new tests;185forecast/sequence+26audit+152episode=
+363targetedP1testspass. Source manifests and frozen code hashes unchanged.
+Fixed synthetic contract fixture and local zero-reference relative-metric edge
+case before real preflight. No entire-repository/P2 test claim.
+
+S2.1DONE; S2.2attempted/nottrained; S3unavailable. OldPhase1/2/C complete with
+unsupported forecasting; Phase3finaltest/4rolling/5tradingstillconditional. No P1
+model approved. Next recommendation is one EXPLICITbudget-only2->3hour amendment
+andnewID, same architecture/epochs/seeds/data/folds/primary/gates; preserve S1 and
+this stopped record. Proposal not applied automatically. Faster approved compute
+with oldcap is alternative. No new strategy/data collection/preparation cycle.
+
+Owner should run `market_prediction_sequence_research status --research ...`,
+not rerun this ID; exact commands top of `project_commands.md`. `run` now exists
+but refuses incomplete IDs; `inspect` requires a completed artifact. `.env`,
+`.env.example`,pyproject and bothbrokerpresets unchanged. P2 execution/collector/
+runtime/ledgers/settings untouched. Preserve pre-existing dirty/untracked work.
+Publish task-only branch `codex/p1-sequence-training-20261030` based on S1 P1-only
+publication158d407, never push localmain with unrelatedP2 ancestors.
+
 ## October 30: P1 S1 ordered-candle inputs complete; S2 training is next
 
 Owner approved the distinctly bounded S1–S3 sequence experiment after C3's
