@@ -1,5 +1,58 @@
 # Current project handoff
 
+## October 30: P1 S1 ordered-candle inputs complete; S2 training is next
+
+Owner approved the distinctly bounded S1–S3 sequence experiment after C3's
+negative closeout. This is not a reopened C3 search or permission for orders/RL.
+Active plan: `p1_market_prediction_plan.md`, detailed new guide:
+`p1_sequence_forecast_experiment.md`. C3 remains negative/no nominee.
+
+Implemented `sequence_windows.py`, `sequence_dataset.py`, CLI
+`market_prediction_sequences.py`,31offline tests. Actual artifact built/inspected:
+`data/features/xauusd/candle_sequences/icmarkets-xauusd-candle-sequences-20261030-01`.
+All199,353parent checkpoints/35months retained,4,819,112bytes. UniqueM5=199,353,
+H1=15,920.96M5window:full199,258/partial95/missing0;48H1window:full190,275/
+partial564/missing8,514. Observed ordered OHLC,age,gaps,mask; no filling prices.
+Missing current frame hides branch; state retained across gaps/months. Full means
+observed candles, not uninterrupted clock hours. Parent is the existing
+`icmarkets-xauusd-price-forecast-dev-20261025-01`, audit
+`icmarkets-xauusd-chart-context-20261029-01`; both bound hashes verified unchanged.
+
+Frozen `sequence_windows.EXPERIMENT`:15/60/240targets,primary60,folds1/10/20;
+one20kFITpoolperfold eligible for anyhorizon, per-horizon validity masks shared
+across models/control; original boundaries/purge/CAL/VAL and gates. Refit matched
+C3 WITH control on that pool rather than reuse differently trained scores.
+Linear sequence comparator plus one70,988parameter two-branch causalTCN;
+3seeds×3folds=9JOINT neural runs,20epochs,2CPUthreads,7200s,no search/revisions.
+No best-seed/validation-epoch selection; mean fixedseedensemble before calibration.
+Input/spec/hash frozen before any learning; TCN must justify complexity vslinear.
+
+31new tests pass;167forecast/sequence+26audit+152decision-episode=345distinct P1
+tests pass; pipcheck clean. Independent allrow alignment,35parentfeature hashes,
+101,808window scalars and156source OHLC checks pass. Initial synthetic aliasing
+test fixed; no real-source patch. No fullrepo/P2 test claim. Real build/inspect
+run here; owner only needs inspect, not rebuild with this existing ID.
+
+Environment unchanged:Python3.13.8/NumPy2.5.0/sklearn1.9.0;Torch NOT installed.
+OfficialCPU-index pipdryrun resolved torch2.15.0+cpu and8new dependencies, no
+existing replacements. Report:`data/research/xauusd/p1-sequence-dependency-preflight-20261030-01.json`.
+This is dependency resolution, not successful runtime import/learning/benchmark.
+S2 must check pinned additions, import and compute budget before actual fitting.
+
+**Next: S2.1 implement fixed linear/TCN/control runners and tests/runtime smoke;
+S2.2 run the bounded comparison if resources fit. Then S3 report/gate/close.**
+S1.1/S1.2done; S2/S3NOTdone. OldPhase1/2 andC1–C3 done (no supported model);
+Phase3finaltest/4rolling forecasts/5trading stillconditional. Do not insert another
+preparation-only cycle. Incomplete resource run is not a model failure; unsupported
+complete S closes with no further automatic revision. No accuracy improvement
+claimed by S1. No target/admission/test/holdout/prospective payloads opened here.
+
+P2 runtime/collector/accounts/settings/ledgers/execution and packages untouched;
+do not assume a running P2 process loaded any disk commit. No background process
+left by this task. `.env`/`.env.example`/pyproject unchanged; broker presets retained.
+Preserve all pre-existing dirty/untracked work. Task-only publication is based on
+P1 C3 publication3475140, never push localmain with unrelated P2 ancestors.
+
 ## October 30: P1 C3 trained and checked — context hypothesis closed, no nominee
 
 Completed the owner's explicit C3 request. Added `context_research.py`, service
