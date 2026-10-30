@@ -2847,3 +2847,15 @@ copy or overwrite the dirty working tree.
 - [Bot FAQ](https://core.telegram.org/bots/faq): bot visibility depends on chat access.
 
 Recheck the applicable terms and adapter documentation before enabling real access.
+
+<!-- management-unsent-20261030-start -->
+## October 30: management timing repair status
+
+2.3c/2.3f:known-unsent SL/TP expiry and stale quote handling implemented;
+184 distinct tests pass, including21 new tests and9 full-controller streams.
+See docs/p2_management_unsent_recovery.md. Saved legacy incident recovery and
+real-runtime observation remain; no automatic restart or risk changes.
+2.1–2.2 operational acceptance is not closed by these tests. Separate pending
+replacement/compound instruction/ambiguous linking work remains as recorded
+in the eight-day audit. ML work remains with the other chat.
+<!-- management-unsent-20261030-end -->

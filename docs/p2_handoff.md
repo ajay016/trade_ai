@@ -4317,3 +4317,15 @@ configuration/doc changes are eligible for this task's commit. No push or PR.
 After a real owner run, record its command, permitted status evidence, artifact
 inspected locally, limitations and next action here and in the shared handoff.
 Never copy private raw channel content into these documents.
+
+<!-- management-unsent-20261030-start -->
+## October 30: unsent management timing fix
+
+See docs/p2_management_unsent_recovery.md.184 distinct fake-broker/controller
+tests passed. Expired/stale pre-send SLTP no longer writes a global stop;
+no-send evidence is durable; bounded fresh preparations retain deadlines;
+both detail allocations keep outcomes; actual send uncertainty stays blocked.
+No risk change or controller restart. Final status STOPPED with old expiry saved;
+old intents require reconciliation, not automatic reclassification.2.3c/f repair,
+operational acceptance and separate grammar/linking cases remain.
+<!-- management-unsent-20261030-end -->

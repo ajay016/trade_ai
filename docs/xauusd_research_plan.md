@@ -4101,3 +4101,17 @@ References:
   https://www.mql5.com/en/docs/constants/chartconstants/enum_timeframes
 - MetaQuotes Python bar-history reference,
   https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
+
+<!-- management-unsent-20261030-start -->
+## October 30: P2 execution timing repair, independent of ML
+
+Phase2.3c/f repair implemented/tested: known-unsent SL/TP expiry is local to the
+instruction; stale quote preparations are bounded within original deadlines;
+both allocations and subsequent OPEN/EXTRA/management streams tested.
+184 distinct tests passed. No settings/risk changes or controller restart.
+The final status was STOPPED with the older expiry incident still saved.
+Next:authorized read-only incident reconciliation, then authorized deployment
+and operational observation. Do not infer broker acceptance from fake tests.
+Phase2.1–2.2 acceptance and remaining interpretation cases stay open. ML remains
+owned by the other chat; no training or model work was performed.
+<!-- management-unsent-20261030-end -->

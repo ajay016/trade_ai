@@ -11,14 +11,24 @@ POLICY='CHANNEL_MANAGEMENT_V1'
 
 
 class ManagementPreflightRejected(ValueError):
-    """Raised only before the native send intent is persisted or submitted."""
+    """Known-unsent rejection, including a durably cancelled pre-send intent."""
     native_send_attempted = False
 
 
 UNSENT_RUNNER_REJECTIONS = frozenset((
     'P2_MANAGEMENT_STOP_DISTANCE', 'P2_MANAGEMENT_FROZEN',
     'P2_MANAGEMENT_CHECK_REJECTED', 'P2_MANAGEMENT_PRICE_STEP',
+    'P2_MANAGEMENT_EXPIRED', 'P2_MANAGEMENT_QUOTE_STALE',
 ))
+
+
+def check_send_time(broker, deadline, quote_at=None):
+    """Known-unsent timing failure; never use this exception after order_send."""
+    now = broker.clock()
+    if now >= timestamp(deadline):
+        raise ManagementPreflightRejected('P2_MANAGEMENT_EXPIRED')
+    if quote_at is not None and not 0 <= (now-timestamp(quote_at)).total_seconds() <= float(broker.settings.max_quote_age_seconds):
+        raise ManagementPreflightRejected('P2_MANAGEMENT_QUOTE_STALE')
 
 
 def broker_price(value, step):
@@ -95,18 +105,19 @@ def prepare(broker,request,operation,key,deadline):
     broker.authorized()
     if not getattr(broker,'management_enabled',False):raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
     broker.management_guard()
-    if broker.clock()>=timestamp(deadline):raise ValueError('P2_MANAGEMENT_EXPIRED')
     state=read(broker)
     previous=None
     if key in state['actions']:
         previous=state['actions'][key]
         if previous['client_key']!=request['client_key'] or previous['operation']!=operation:
             raise ValueError('P2_MANAGEMENT_INTENT_MISMATCH')
-        if previous['status']!='RETRY_PENDING':return state,None,None
+        if previous['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE'):return state,None,None
+        check_send_time(broker,deadline)
         from trading_app.p2.demo.management_retry import retry_state
         if not retry_state(broker,request,previous,state):return state,None,previous
     if any(a['status']=='ATTEMPTED' for a in state['actions'].values()):
         raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
+    check_send_time(broker,deadline)
     attempt=broker.read()['attempts'].get(request['client_key'])
     if not attempt or attempt['request']!=request:raise ValueError('P2_MANAGEMENT_NOT_OWNED')
     evidence=broker.evidence(request)
@@ -144,7 +155,7 @@ def prepare(broker,request,operation,key,deadline):
     if previous:
         # Keep the original intent's ordering and submission history. Full
         # ownership, quote, stop/freeze and risk preflight still runs below.
-        for field in ('sequence','created_at','send_count','rejections'):
+        for field in ('sequence','created_at','send_count','rejections','unsent_checks'):
             if field in previous:action[field]=previous[field]
     if operation['action']=='CLOSE':
         if not getattr(raw,'filling_mode',0)&1:raise ValueError('P2_MANAGEMENT_FOK_UNAVAILABLE')
@@ -206,9 +217,7 @@ def prepare(broker,request,operation,key,deadline):
             raise ValueError('P2_MANAGEMENT_RETRY_TARGET_CHANGED')
     if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_MANAGEMENT_CHECK_REJECTED')
     broker.authorized();broker.management_guard()
-    if (broker.clock()>=timestamp(deadline) or
-            not 0<=(broker.clock()-timestamp(snapshot['quote_at'])).total_seconds()<=float(broker.settings.max_quote_age_seconds)):
-        raise ValueError('P2_MANAGEMENT_EXPIRED')
+    check_send_time(broker,deadline,snapshot['quote_at'])
     # Recheck exact live contract after a potentially slow native preflight.
     current=owned_position(broker,request,broker.evidence(request))
     if any(getattr(current,k)!=getattr(p,k) for k in ('ticket','volume','sl','tp')):
@@ -326,7 +335,7 @@ def protect_runner(controller):
         early=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and a['status']=='CONFIRMED' for a in state['actions'].values())
         if not early and not first.get('closed_by_tp'):continue
         key=fingerprint(['TP1_TO_ENTRY',legs[2]['client_key']])
-        if key in state['actions'] and state['actions'][key]['status']!='RETRY_PENDING':continue
+        if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE'):continue
         try:
             controller.arm()
             outcome=broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,

@@ -351,11 +351,28 @@ def amend_details(controller, row, parsed, target):
     atomic_json(path(controller), state)
     controller.arm()
     try:
+        from trading_app.p2.demo.management_execution import ManagementPreflightRejected
+        # An unsent timing failure belongs to its allocation, not the whole
+        # account. Keep the alias and per-target result so later instructions
+        # still address the right pair; never replay an expired detail batch.
         for item in operations:
-            prepare(controller.broker, requests[item['client_key']], item['operation'], item['key'], deadline)
+            try:
+                prepare(controller.broker, requests[item['client_key']], item['operation'], item['key'], deadline)
+            except ManagementPreflightRejected as error:
+                if str(error) not in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE'):raise
+                # A stale dry-run snapshot is rebuilt by manage's bounded retry.
+                if str(error)=='P2_MANAGEMENT_EXPIRED':saved['outcomes'][item['key']]=str(error)
         for item in operations:
+            if item['key'] in saved['outcomes']:continue
             controller.guard()
-            outcome = controller.broker.manage(requests[item['client_key']], item['operation'], item['key'], deadline)
+            try:
+                outcome = controller.broker.manage(requests[item['client_key']], item['operation'], item['key'], deadline)
+            except ManagementPreflightRejected as error:
+                if (str(error) not in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE')
+                        or controller.broker.engine_path.with_suffix('.stop').exists()):raise
+                saved['outcomes'][item['key']]=str(error)
+                atomic_json(path(controller),state)
+                continue
             saved['outcomes'][item['key']] = outcome
             atomic_json(path(controller), state)
             if outcome not in SUCCESS:

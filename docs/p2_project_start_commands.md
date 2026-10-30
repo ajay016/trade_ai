@@ -1,5 +1,10 @@
 # P2 demo trading: start, status, stop and restart
 
+October 30: [unsent SL/TP expiry and stale-quote handling fixed and tested](p2_management_unsent_recovery.md).
+No new start command or settings change. This task did not restart the controller.
+The last check showed STOPPED with the old expiry incident saved: follow step 6
+before starting, and require `P2_DEMO_RESTART_CHECK_PASSED`. Do not delete ledgers.
+
 October29 eight-day audit: [new wording/linking fixes and remaining cases](p2_eight_day_message_audit.md).
 The controller was left running. New code loads only after your authorized restart;
 no risk settings changed and no new trading command is needed. To inspect without

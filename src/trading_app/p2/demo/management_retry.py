@@ -51,7 +51,7 @@ def retry_state(broker, request, previous, state):
            for a in state['actions'].values()):
         previous['status'] = 'SUPERSEDED_UPDATE'
         return False
-    if broker.clock() < timestamp(previous['next_retry_at']):
+    if previous.get('next_retry_at') and broker.clock() < timestamp(previous['next_retry_at']):
         return False
     if not unchanged(broker, request, previous):
         raise ValueError('P2_MANAGEMENT_RETRY_POSITION_CHANGED')

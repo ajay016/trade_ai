@@ -5226,3 +5226,32 @@ the handoff, command reference, file map, and research plan where relevant, and
 explain in plain English which files and functions do what. Do not claim a
 model or artifact succeeded unless its real output was inspected.
 ```
+
+<!-- management-unsent-20261030-start -->
+## October 30: SL/TP known-unsent timing repair (not deployed by this task)
+
+Implemented pre-send timing proof in native_broker/management_execution;
+management_retry accepts proven-unsent retries with ownership/supersession checks;
+provisional details preserve both allocation outcomes and aliases. Stale quotes
+retry at most three preparations within the original deadline. Expired channel
+updates are not revived. True send uncertainty and proof-write failures still
+block execution. Automatic TP1 runner protection can retry a known-unsent check
+on a later monitor. No risk/settings/approval changes; no real orders; no
+stop/resume/restart or production ledger mutation.
+
+184 distinct tests pass:182 affected regressions plus final21 focused tests
+(19 overlap,2 additional SELL streams). Real controller/supervisor with fake
+Telegram/MT5 boundaries; BUY/SELL OPEN/details/EXTRA/close/SL/TP, both allocations,
+partial success, expired preflight/persistence, stale retries, lost acknowledgement,
+proof-write failure and later signals covered. Initial sandbox temp-directory
+failure and allocation-order assertion corrections are documented. Evidence:
+data/p2/reports/management_unsent_20261030/verified.json and logs (local only).
+Guide:docs/p2_management_unsent_recovery.md; start guide updated.
+
+Final read-only status reported STOPPED with saved P2_MANAGEMENT_EXPIRED,
+last heartbeat2026-10-30T12:57:25.767532+00:00 (18:57:25Dhaka). This task did
+not stop it. Same session/settings digest as initial investigation; no fresh
+MT5 inventory claim. Old ATTEMPTED has no new no-send proof: inspect/reconcile
+only with authorization; do not automatically clear it or restart. Phase2.3c/f
+repair;2.1–2.2 acceptance and separate interpretation cases remain. ML otherchat.
+<!-- management-unsent-20261030-end -->

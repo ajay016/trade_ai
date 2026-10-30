@@ -667,7 +667,7 @@ class NativeBroker(NativeChecks):
             return self._manage(request,operation,key,deadline)
 
     def _manage(self,request,operation,key,deadline):
-        from trading_app.p2.demo.management_execution import read,refresh
+        from trading_app.p2.demo.management_execution import read,refresh,ManagementPreflightRejected
         refresh(self)
         previous=read(self)['actions'].get(key,{})
         if (previous.get('status')=='RETRY_PENDING'
@@ -677,7 +677,14 @@ class NativeBroker(NativeChecks):
         # The original channel deadline is never extended by this loop.
         for attempt in range(3):
             refresh(self)
-            outcome=self._manage_once(request,operation,key,deadline)
+            try:
+                outcome=self._manage_once(request,operation,key,deadline)
+            except ManagementPreflightRejected as error:
+                # Rebuild against a new snapshot only with proof this invocation
+                # never sent. Keep the original deadline and bounded dispatch.
+                if (str(error)!='P2_MANAGEMENT_QUOTE_STALE' or attempt==2
+                        or self.engine_path.with_suffix('.stop').exists()):raise
+                continue
             if outcome!='RETRY_PENDING' or attempt==2:return outcome
             action=read(self)['actions'][key]
             delay=max(0,(timestamp(action['next_retry_at'])-self.clock()).total_seconds())
@@ -688,10 +695,12 @@ class NativeBroker(NativeChecks):
     def _manage_once(self,request,operation,key,deadline):
         """One durable, account-owned close/modification; never resend uncertainty."""
         from trading_app.p2.demo.management_execution import (path,read,prepare,refresh,
-            ManagementPreflightRejected,UNSENT_RUNNER_REJECTIONS)
+            ManagementPreflightRejected,UNSENT_RUNNER_REJECTIONS,check_send_time)
         with WriterLock(path(self).with_suffix('.lock')):
             try:state,native,action=prepare(self,request,operation,key,deadline)
             except ValueError as error:
+                if str(error)=='P2_DEMO_STALE_QUOTE':
+                    raise ManagementPreflightRejected('P2_MANAGEMENT_QUOTE_STALE') from error
                 if str(error) in UNSENT_RUNNER_REJECTIONS:
                     raise ManagementPreflightRejected(str(error)) from error
                 raise
@@ -702,13 +711,13 @@ class NativeBroker(NativeChecks):
                 return previous
             action['status']='ATTEMPTED';action['send_count']=action.get('send_count',0)+1
             atomic_json(path(self),state)
+        send_started=False
         try:
             # Recheck revocation after durable intent storage, immediately before
             # submission. Any interruption remains conservatively reconcilable.
             self.authorized();self.management_guard()
-            if (self.clock()>=timestamp(deadline) or
-                    not 0<=(self.clock()-timestamp(action['quote_at'])).total_seconds()<=float(self.settings.max_quote_age_seconds)):
-                raise ValueError('P2_MANAGEMENT_EXPIRED')
+            check_send_time(self,deadline,action['quote_at'])
+            send_started=True
             result=self.source.module.order_send(native)
             with WriterLock(path(self).with_suffix('.lock')):
                 state=read(self);state['actions'][key]['retcode']=getattr(result,'retcode',None)
@@ -721,7 +730,26 @@ class NativeBroker(NativeChecks):
             from trading_app.p2.demo.management_retry import defer_rejection
             if defer_rejection(self,request,key):return 'RETRY_PENDING'
             raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
-        except BaseException:
+        except BaseException as error:
+            if (not send_started and isinstance(error,ManagementPreflightRejected)
+                    and str(error) in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE')):
+                # ATTEMPTED is written before sending to survive process death.
+                # Only this same stack can prove the send never happened. Save
+                # that proof before allowing the controller to continue; never
+                # infer it later merely from a missing broker response.
+                try:
+                    with WriterLock(path(self).with_suffix('.lock')):
+                        state=read(self);saved=state['actions'][key]
+                        saved['status']=('NOT_SENT_EXPIRED' if str(error)=='P2_MANAGEMENT_EXPIRED'
+                                         else 'NOT_SENT_QUOTE_STALE')
+                        saved['send_count']-=1
+                        saved.setdefault('unsent_checks',[]).append(dict(
+                            reason=str(error),at=self.clock().isoformat(),native_send_attempted=False))
+                        atomic_json(path(self),state)
+                except BaseException:
+                    atomic_json(self.engine_path.with_suffix('.stop'),{'stopped':True})
+                    raise
+                raise
             atomic_json(self.engine_path.with_suffix('.stop'),{'stopped':True})
             raise
 

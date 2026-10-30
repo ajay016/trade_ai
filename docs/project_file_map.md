@@ -4941,3 +4941,23 @@ recreated from the retained raw archive.
 The existing collector was reused to create
 `icmarkets-xauusd-standard-m1-full-01`; its earlier pricing-type enhancement
 ensures this 34-month source cannot be silently confused with Raw Spread data.
+
+<!-- management-unsent-20261030-start -->
+## October 30: unsent SL/TP repair files
+
+- p2/demo/management_execution.py:check_send_time distinguishes pre-send expiry
+  and stale quote; automatic runner can retry a proven unsent check.
+- p2/demo/native_broker.py:records NOT_SENT proof before continuing, bounded
+  refresh attempts, preserves uncertain sends and original risk/deadline checks.
+- p2/demo/management_retry.py:revalidates ownership and supersession for no-send
+  records as well as explicit broker rejections.
+- p2/demo/provisional.py:records both detail-allocation outcomes and preserves
+  aliases after a known-unsent timing rejection.
+- tests/test_p2_management_unsent.py:12 native adapter timing/failure tests.
+- tests/test_p2_management_unsent_stream.py:9 full-controller BUY/SELL streams.
+- docs/p2_management_unsent_recovery.md:behavior,184 distinct test results,
+  unchanged settings, saved-incident recovery and deployment limitations.
+
+Runtime paths above are under src/trading_app. Private test evidence remains
+under data/p2/reports/management_unsent_20261030, outside Git.
+<!-- management-unsent-20261030-end -->

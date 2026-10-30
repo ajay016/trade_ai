@@ -5562,3 +5562,21 @@ git status --short
 
 The status output must always end with
 `outcomes_opened=False labels=False models_scored=False orders=False`.
+
+<!-- management-unsent-20261030-start -->
+## October 30: test unsent SL/TP timing handling
+
+Run from the repository root in VS Code with venv/Scripts/python.exe selected:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_management_unsent*.py" -v
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_management_retry.py -v
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run status
+```
+
+First command:21 new timing/full-stream tests, fake MT5 only.Second:13 existing
+rejection/lost-response tests.Third:read-only status, no trading start.
+Details:docs/p2_management_unsent_recovery.md. Start/stop/resume commands remain
+in docs/p2_project_start_commands.md. Current patch does not clear the prior
+saved incident or restart trading; recovery/restart requires owner authorization.
+<!-- management-unsent-20261030-end -->
