@@ -1,5 +1,31 @@
 # Project file map
 
+## October 30: P1 S2 sequence training runner and CPU-budget evidence
+
+- `src/trading_app/decision_episodes/sequence_models.py`: `make_tcn()` builds the
+  frozen70,988parametercausal network; `train_tcn()`/`masked_loss()` perform FIT-only
+  masked joint training; `predict_tcn()` batches forecasts; `LinearSequence` fits
+  the simpler ordered comparator; `Calibration` fits CAL-only bands/probabilities;
+  `runtime_smoke()` checks synthetic learning speed without market labels.
+- `src/trading_app/decision_episodes/sequence_research.py`: `lock_experiment()`
+  freezes sources/code/versions; `fold_inputs()` sharesFITpool/scales/masks;
+  `run_experiment()` coordinates ninefits/72cells and persistence; `summarize()`/
+  `checked_gate()` judge matched references; `inspect_experiment()` verifies final
+  artifacts without unpickling; `experiment_status()` explains incomplete runs.
+- `src/trading_app/services/market_prediction_sequence_research.py`: CLI `main()`
+  exposes run,inspect,status,smoke. No broker/P2 functions or settings.
+- `tests/test_market_prediction_sequence_research.py`:18offline tests, including
+  real synthetic learning and fake-estimator end-to-end persistence; not gold results.
+- `requirements-p1-sequence-cpu.txt`: nine pinned optional CPUdependencies, already
+  installed without upgrading existing sharedpackages. No pyproject/.env changes.
+- `docs/p1_sequence_forecast_training.md`: implementation, measuredpreflightstop,
+  exact start/status/test commands and proposed budget-only next step. Activeplan,
+  S1guide, sharedhandoff/commands/researchplan updated for S2.1done/S2.2incomplete.
+
+Saved record under`data/research/xauusd/sequence_forecasts/icmarkets-xauusd-sequence-forecast-20261030-01`
+contains request,state,runtime_preflight; no completedreport or market-trainedmodels.
+Projection9448.43s exceeds7200s; no real outcomes opened. P2 untouched.
+
 ## October 30: P1 S1 ordered-candle inputs and frozen sequence experiment
 
 - `src/trading_app/decision_episodes/sequence_windows.py`: `CandleIndex.push()`
