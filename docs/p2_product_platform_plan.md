@@ -26,9 +26,9 @@ separate migration tests. Offline web/billing work can proceed in parallel.
 ## 2. Architecture and proposed repository layout
 
 ```text
-Customer browser / owner operations browser
+Customer browser / owner browser / future Capacitor app
                   | HTTPS
-        Django web application (Linux-ready)
+        Shared bundled frontend -> Django API (Linux-ready)
         accounts.User / billing / reports / operations
                   |                 |
           PostgreSQL          background jobs + scheduler
@@ -40,9 +40,20 @@ Customer browser / owner operations browser
         existing MT5 adapter -> later MetaApi adapter
 ```
 
-- Start with a modular Django application, server-rendered templates, HTMX for
-  partial updates and Tailwind CSS for the design system. Avoid a separate SPA
-  until it provides a concrete benefit. Charts have accessible table alternatives.
+- Use a modular Django backend/API and a shared React + TypeScript + Vite frontend
+  with Tailwind design tokens. The owner's app-style mobile/tablet and Capacitor
+  requirement supersedes the earlier server-rendered/HTMX customer UI proposal.
+  Django still owns authentication, accounts.User, permissions and PostgreSQL.
+  Charts have accessible table alternatives.
+- Build the frontend into static assets for the website and future Capacitor
+  Android/iOS shells. The app calls the same versioned HTTPS API; it does not
+  bundle Django or depend on a remote website wrapper as the production design.
+  Browser and native authentication transports need separate security tests:
+  web cookies/CSRF, native revocable credentials in platform-secure storage,
+  explicit allowed origins and server-side authorization on every request.
+- Trading workers run on the execution host independently of whether the browser
+  or phone app is open. Offline screens may show labelled cached reports, never
+  queue trading/admin operations for silent replay after reconnection.
 - Use a supported Django release with pinned dependencies at implementation;
   PostgreSQL is required in integration tests as well as production.
 - A durable DB outbox records jobs/commands in the same transaction as state.
@@ -72,7 +83,10 @@ web/accounts/               # User, authentication, account ownership
 web/billing/                # packages, invoices, periods, grants, payment events
 web/trading/                # account records, reporting, worker-facing contracts
 web/operations/             # incidents, recovery commands, owner control panel
-web/templates/ + web/static/
+frontend/src/               # shared responsive customer/root UI and API client
+frontend/src/design/        # colors, typography, spacing and reusable components
+frontend/capacitor.config.ts # future native shell configuration
+frontend/android/ + frontend/ios/ # future platform projects, not yet created
 web/tests/ + web/tests/browser/
 ```
 
@@ -326,12 +340,66 @@ same execution state. Historical missing evidence stays explicitly unknown.
 Reference concept: [customer and owner screens](ui/p2_product_dashboard_concept.html).
 This is a static, labelled design preview with fictional values, not the product.
 
-Visual style: slate/navy navigation, pale workspace, white cards, teal primary
-actions, amber degraded states and red faults. Use red/green together with text
-and icons, not color alone. Consistent 8px spacing, readable tabular numbers,
-clear typography, modest corners and no distracting animation. Responsive
-desktop/sidebar and mobile drawer; keyboard focus, labelled fields and accessible
-contrast. Default light theme; optional dark theme after the main flows pass.
+The existing concept is a desktop-oriented visual reference, not a completed
+mobile app design. Phase 8.2 must implement the adaptive layouts below.
+
+### 9.1 Modern visual system
+
+| Token | Initial color | Purpose |
+|---|---|---|
+| Navigation | `#142C3B` | Deep navy sidebar and app chrome |
+| Primary | `#087F76` | Teal main actions and selection |
+| Workspace | `#F4F7F9` | Soft light background |
+| Surface | `#FFFFFF` | Cards, sheets and panels |
+| Text | `#182F3C` | Primary readable content |
+| Warning | `#936000` | Degraded/pending state text |
+| Error | `#AE3345` | Faults and destructive actions |
+
+Use shared tokens rather than page-specific colors. Consistent 8px spacing,
+readable tabular financial numbers, clear typography, restrained shadows and
+modest corners. Status always includes text/icon, not color alone. Verify contrast,
+visible keyboard focus and 200% text zoom. Respect reduced-motion preferences.
+Light theme first; prepare semantic tokens for dark mode without claiming that
+dark mode is already implemented or tested.
+
+### 9.2 Adaptive, app-style layouts
+
+- **Phone (initial target below 768px):** fixed bottom navigation Home, Accounts,
+  Trades and More; compact top bar with account switcher; full-screen detail
+  routes with a back button; bottom sheets for filters. Replace wide tables with
+  summary cards and drill-down details. Respect safe-area insets and the software
+  keyboard. Minimum 44px touch targets, no hover-only actions or page overflow.
+- **Tablet (768–1199px):** navigation rail, expanding sidebar when space permits,
+  and list/detail panes for accounts, trades and incidents. Portrait can collapse
+  to one pane; landscape uses the extra width. Never simply stretch phone cards.
+- **Desktop (1200px and above):** persistent sidebar, multi-column dashboard and
+  sortable tables. Filters, selected account and dates survive layout changes.
+- Breakpoints are starting design values; test content at intermediate widths,
+  including small phones, rather than using device-name detection.
+- Root mobile navigation prioritizes Fleet, Incidents, Users and More. Root
+  controls remain permission-checked; customers never receive trading controls.
+  A destructive action uses a dedicated confirmation view with scope and progress,
+  not a swipe gesture or a button beside ordinary navigation.
+
+### 9.3 Capacitor readiness and delivery
+
+Use the same routed frontend and UI components for web and native shells. Keep
+platform features behind adapters. Specify hardware-back behavior, deep links,
+app foreground/resume refresh, session expiry and keyboard/safe-area handling.
+On resume, fetch current account/incident state; cached "ready" must not imply
+the controller is still ready. Do not cache credentials in ordinary web storage
+or include broker credentials in the UI bundle.
+
+Phase 8.2 includes an early Android shell smoke test with fixtures to catch
+architecture problems. Phase 8.8 includes native device/emulator checks alongside
+browser tests; iOS verification needs a suitable macOS/Xcode environment.
+App signing, distribution and store release are separate Phase 9 work, not an
+automatic result of a responsive website. Native builds are not implemented yet.
+
+Capacitor packages the built web assets into native projects; see its official
+[build, sync and device-test workflow](https://capacitorjs.com/docs/basics/workflow).
+
+### 9.4 Screen content and permissions
 
 **Customer navigation:** Overview · Accounts · Trades & Reports · Subscription
 & Invoices · Notifications · Help · Profile. Global account/date filters and
@@ -377,15 +445,15 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 |---|---|---|---|
 | 2.1–2.2 | Operational evidence and ten-day acceptance | Reconciled coverage and failures, not day count alone | Open |
 | 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
-| 8.1 | Django skeleton, PostgreSQL, accounts.User, tenant permissions | Clean DB migrations, root/user login, cross-user denial | Planned; next implementation |
-| 8.2 | UI shell and customer/root screens using fixtures | Responsive browser navigation and all state layouts | Concept only |
+| 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Planned; next implementation |
+| 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Concept/specification only |
 | 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Planned; remaining-time rule confirmed |
 | 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Planned; provider pending |
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Planned |
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Planned; stop-all closes positions |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
 | 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Planned |
-| 8.8 | Integrated browser/system acceptance | All journeys pass on staging, multi-account demo sign-off | Planned |
+| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Planned |
 | 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
 
 Suggested order: 8.1 -> 8.2 -> 8.3 -> 8.4/8.5 -> 8.6 -> 8.7 -> 8.8.
@@ -419,6 +487,12 @@ on the number of trading days. Existing-user pricing/risk migration is separate.
 5. **Browser automation:** Playwright/pytest with separate owner, user A and user B
    sessions; deterministic seeded PostgreSQL fixtures, fake broker/payment provider.
    Retain failure screenshots/traces; CI runs repeatably without this chat.
+   Cover 360/390px phone, 768/1024px tablet and 1440px desktop widths, intermediate
+   resizing, portrait/landscape, touch targets, overflow and text zoom. Verify
+   bottom navigation, rail/sidebar, list/detail transitions and all UI states.
+   Browser emulation does not count as native testing: separately test Capacitor
+   back navigation, keyboard, safe areas, suspend/resume, deep links and revoked
+   login on a device/emulator. Report unavailable iOS/Android coverage explicitly.
 6. **Integrated browser walkthrough here:** use the available browser navigation
    tools on the local/staging app to click login, account-add, pricing calculator,
    checkout sandbox, invoices, extension requests/approvals, expiry screens,

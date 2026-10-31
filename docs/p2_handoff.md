@@ -1,5 +1,23 @@
 # P2 continuation handoff
 
+<!-- product-mobile-20261101-start -->
+## November 1: app-style responsive UI and Capacitor plan
+
+Updated `docs/p2_product_platform_plan.md` sections 2, 9–11 for the owner's
+phone/tablet app requirement. Shared React/TypeScript/Vite frontend with Tailwind
+supersedes the earlier Django-template/HTMX customer UI proposal; Django API,
+custom `User` and PostgreSQL remain. Defined navy/teal/light color tokens, phone
+bottom navigation, tablet rail/list-detail, desktop sidebar, accessibility,
+safe areas, offline/stale states and native lifecycle/security checks.
+
+Next: Phase 8.1 backend/API foundation, then 8.2 adaptive UI and early Capacitor
+fixture smoke test; 8.8 browser plus native acceptance, Phase 9 distribution.
+The existing HTML concept remains a desktop-oriented reference, not verified
+mobile/native UI. No new runtime files, runnable commands, dependencies or tests
+were added; no controller, trading, risk or ML changes. Documentation consistency
+checks only. Proposed `frontend/` paths are listed in the product plan, not created.
+<!-- product-mobile-20261101-end -->
+
 <!-- product-decisions-20261101-start -->
 ## November 1: confirmed billing and stop-all decisions
 
