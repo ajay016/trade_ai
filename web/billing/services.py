@@ -1,0 +1,178 @@
+from datetime import timedelta
+from zoneinfo import ZoneInfo
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+from .dates import next_month, resumed_expiry
+from .models import BillingPolicy, Subscription, Invoice, BillingAudit, AccessInterval, ExtensionRequest
+
+
+def root_required(actor):
+    if not actor.is_active or not actor.is_superuser:
+        raise PermissionDenied("Root permission required")
+
+
+@transaction.atomic
+def grant_trial(actor, owner, package, slots, days=None, at=None):
+    root_required(actor)
+    now = at or timezone.now()
+    owner = get_user_model().objects.select_for_update().get(pk=owner.pk)
+    policy, _ = BillingPolicy.objects.get_or_create(pk=1)
+    duration = policy.trial_days if days is None else days
+    if owner.ever_paid_at or not policy.trial_enabled or type(duration) is not int or duration <= 0 or not package.active:
+        raise ValidationError("Trial is not eligible")
+    package.cost(slots)
+    if Subscription.objects.filter(owner=owner).exists():
+        raise ValidationError("Subscription already exists; extend its trial instead")
+    sub = Subscription.objects.create(owner=owner, package=package, slots=slots,
+                                      trial_start=now, trial_end=now+timedelta(days=duration))
+    BillingAudit.objects.create(actor=actor,subscription=sub,action="trial_granted",reason="Root granted trial",
+                                after={"trial_end":sub.trial_end.isoformat(),"days":duration})
+    return sub
+
+
+@transaction.atomic
+def extend_trial(actor, subscription_id, days, reason):
+    root_required(actor)
+    sub = Subscription.objects.select_for_update().select_related("owner").get(pk=subscription_id)
+    if sub.owner.ever_paid_at or not sub.trial_end or type(days) is not int or days <= 0 or not reason.strip():
+        raise ValidationError("Only an unpaid trial can be extended with positive days and a reason")
+    before = sub.trial_end
+    sub.trial_end += timedelta(days=days)
+    sub.save(update_fields=["trial_end"])
+    BillingAudit.objects.create(actor=actor,subscription=sub,action="trial_extended",reason=reason,
+                               before={"trial_end":before.isoformat()},after={"trial_end":sub.trial_end.isoformat()})
+    return sub
+
+
+@transaction.atomic
+def issue_invoice(subscription_id, at=None):
+    """Internal billing command. Creating an invoice never confirms a payment."""
+    sub = Subscription.objects.select_for_update().select_related("package").get(pk=subscription_id)
+    pending = sub.invoices.filter(paid_at__isnull=True).first()
+    if pending:
+        return pending
+    start = sub.paid_through or at or timezone.now()
+    anchor = sub.anchor_day if sub.paid_through else start.astimezone(ZoneInfo(sub.billing_timezone)).day
+    end = next_month(start, anchor, sub.billing_timezone,sub.anchor_time)
+    policy, _ = BillingPolicy.objects.get_or_create(pk=1)
+    # First-payment invoices grant no access. Renewal grace snapshots its policy.
+    grace = policy.automatic_grace_days if sub.paid_through else 0
+    maximum = policy.max_extension_days if sub.paid_through else 0
+    invoice = Invoice.objects.create(subscription=sub, period_start=start, period_end=end,
+        access_end=start+timedelta(days=grace), maximum_access_end=start+timedelta(days=maximum),
+        amount=sub.package.cost(sub.slots), currency=sub.package.currency)
+    if grace:
+        AccessInterval.objects.create(invoice=invoice,start=start,end=invoice.access_end)
+    return invoice
+
+
+@transaction.atomic
+def extend_paid_access(actor, invoice_id, total_days, reason, at=None):
+    root_required(actor)
+    # Same lock order as settlement: subscription then invoice, preventing races.
+    sub_id = Invoice.objects.values_list("subscription_id",flat=True).get(pk=invoice_id)
+    sub = Subscription.objects.select_for_update().get(pk=sub_id)
+    invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+    now = at or timezone.now()
+    if invoice.paid_at or not sub.paid_through or type(total_days) is not int or total_days < 1 or not reason.strip():
+        raise ValidationError("An unpaid renewal and a reason are required")
+    new_end = invoice.period_start + timedelta(days=total_days)
+    if not max(invoice.access_end,now) < new_end <= invoice.maximum_access_end:
+        raise ValidationError("Extension must increase access within this invoice's policy ceiling")
+    before = invoice.access_end
+    invoice.access_end = new_end
+    invoice.save(update_fields=["access_end"])
+    AccessInterval.objects.create(invoice=invoice,start=max(before,now),end=new_end)
+    BillingAudit.objects.create(actor=actor,subscription=sub,action="paid_access_extended",reason=reason,
+        before={"access_end":before.isoformat()},after={"access_end":new_end.isoformat()})
+    return invoice
+
+
+@transaction.atomic
+def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
+    """Internal adapter boundary only; deliberately no public settlement endpoint.
+
+    A later payment adapter must verify evidence before invoking this function.
+    Runtime trading does not consume these local development entitlements.
+    """
+    sub_id = Invoice.objects.values_list("subscription_id",flat=True).get(pk=invoice_id)
+    sub = Subscription.objects.select_for_update().select_related("owner").get(pk=sub_id)
+    invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+    if amount != invoice.amount or currency != invoice.currency or not reference or len(reference)>160 or paid_at.tzinfo is None:
+        raise ValidationError("Payment evidence does not match invoice")
+    if invoice.paid_at:
+        if reference != invoice.payment_reference:
+            raise ValidationError("Invoice already allocated to a different payment")
+        return invoice
+    if sub.paid_through:
+        expiry = resumed_expiry(invoice.period_start,invoice.period_end,invoice.access_end,paid_at)
+        if paid_at >= invoice.access_end:
+            # Union actual access intervals, clipped to the invoiced calendar period.
+            # Adjacent or overlapping grants cannot consume the same second twice.
+            consumed = timedelta(0)
+            cursor = invoice.period_start
+            for interval in invoice.access_intervals.order_by("start","end"):
+                start=max(cursor,interval.start,invoice.period_start)
+                end=min(interval.end,invoice.period_end,paid_at)
+                if end > start:
+                    consumed += end-start
+                    cursor=end
+            expiry=paid_at+max(timedelta(0),invoice.period_end-invoice.period_start-consumed)
+    else:
+        # First payment activates a fresh calendar month, regardless of trial remainder.
+        expiry = next_month(paid_at,paid_at.astimezone(ZoneInfo(sub.billing_timezone)).day,sub.billing_timezone)
+    was_late = sub.paid_through and paid_at >= invoice.access_end
+    if not sub.paid_through:
+        sub.anchor_day = paid_at.astimezone(ZoneInfo(sub.billing_timezone)).day
+        sub.anchor_time = paid_at.astimezone(ZoneInfo(sub.billing_timezone)).time()
+    elif was_late:
+        sub.anchor_day = expiry.astimezone(ZoneInfo(sub.billing_timezone)).day
+        sub.anchor_time = expiry.astimezone(ZoneInfo(sub.billing_timezone)).time()
+    sub.paid_through = expiry
+    sub.trial_end = None
+    sub.save(update_fields=["paid_through","trial_end","anchor_day","anchor_time"])
+    invoice.paid_at, invoice.service_end, invoice.payment_reference = paid_at, expiry, reference
+    invoice.save(update_fields=["paid_at","service_end","payment_reference"])
+    get_user_model().objects.filter(pk=sub.owner_id,ever_paid_at__isnull=True).update(ever_paid_at=paid_at)
+    return invoice
+
+
+def entitlement(sub, at=None):
+    now = at or timezone.now()
+    if sub.paid_through and now < sub.paid_through:
+        return {"state":"paid", "access_until":sub.paid_through.isoformat(), "slots":sub.slots}
+    if sub.paid_through:
+        invoice = sub.invoices.filter(paid_at__isnull=True,period_start=sub.paid_through).first()
+        if invoice and invoice.access_intervals.filter(start__lte=now,end__gt=now).exists():
+            return {"state":"grace", "access_until":invoice.access_end.isoformat(), "slots":sub.slots}
+    elif sub.trial_end and sub.trial_start <= now < sub.trial_end:
+        return {"state":"trial", "access_until":sub.trial_end.isoformat(), "slots":sub.slots}
+    return {"state":"expired", "access_until":None, "slots":sub.slots}
+
+
+def subscription_revision(sub):
+    """Optimistic version, including expired trials whose visible deadline is null."""
+    last_audit=BillingAudit.objects.filter(subscription=sub).order_by("-pk").values_list("pk",flat=True).first()
+    return f"{sub.paid_through}|{sub.trial_end}|{last_audit}"
+
+
+@transaction.atomic
+def decide_extension(actor, request_id, approve, reason, at=None):
+    root_required(actor)
+    item=ExtensionRequest.objects.select_for_update().get(pk=request_id)
+    if item.status != "pending":
+        return item
+    sub=Subscription.objects.select_for_update().get(pk=item.subscription_id)
+    if approve:
+        if sub.paid_through:
+            invoice=issue_invoice(sub.id,at=at)
+            extend_paid_access(actor,invoice.id,item.days,reason,at=at)
+        else:
+            extend_trial(actor,sub.id,item.days,reason)
+    item.status="approved" if approve else "declined"
+    item.save(update_fields=["status"])
+    BillingAudit.objects.create(actor=actor,subscription=sub,action="extension_decided",reason=reason,
+                               after={"request_id":str(item.id),"status":item.status})
+    return item

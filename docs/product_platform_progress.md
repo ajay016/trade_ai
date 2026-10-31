@@ -51,3 +51,34 @@ override removed them. npm audit now0; build and Capacitor sync passed with over
 
 Phase8.2 is PARTIAL, not a completed native app. Independent8.3 billing foundation
 can proceed without those device/layout checks; no trading/ML changes are needed.
+
+## Phase 8.3 — billing core and owner/customer workflows
+
+Implemented versioned per-account/bundle packages, configurable default trial and
+paid grace policy, trial grants/extensions, invoices, interval-based grace,
+remaining-service renewal, root approval/direct grants and append-only service
+records. Customer requests cannot grant access. Root may grant without a request;
+expected revision prevents duplicate trial extensions, including expired trials.
+The framework admin is now root-only even for ordinary staff accounts.
+
+Paid example: Oct12 -> Nov12; grace extended through Nov27; pay Nov20 -> Dec12;
+pay Dec1 after suspension -> Dec16. If a root grant resumes access after a gap,
+actual access intervals exclude the gap from consumed service. Calendar anchors
+preserve month31 and original wall time through DST; post-suspension renewal uses
+the documented resumed-expiry anchor. Payments are synthetic internal tests only.
+No external provider, card processing or public settlement endpoint is connected.
+
+Evidence: 51-test combined suite passed before the final direct-grant/admin
+hardening. Final regression:52PostgreSQL-backed tests passed in95.6s, including8actual
+Chromium journeys. Frontend
+build and5unit tests passed. Browser coverage includes package creation/reload,
+trial grant, customer request, root approval and direct extension.
+A broad test label initially discovered the repository test directory; stopped
+that run and changed manage.py to bound discovery to web/. No trading or ML code
+was modified. An overlapping test invocation correctly refused the occupied test
+DB; subsequent tests run sequentially. Root admin import ordering and select
+accessible labels were corrected from observed startup/browser failures.
+
+Remaining: automatic invoice/entitlement worker integration, real payment provider,
+capacity enforcement, MFA/email/reset, report ingestion and runtime connection.
+Mid-cycle proration/refunds/payment terms still need owner/provider decisions.

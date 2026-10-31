@@ -12,9 +12,9 @@ if len(SECRET_KEY) < 32 or SECRET_KEY.startswith("replace-"):
 DEBUG = os.environ.get("WEB_DEBUG", "0") == "1"
 ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 INSTALLED_APPS = [
-    "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes",
+    "config.apps.RootAdminConfig", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "accounts", "trading",
+    "accounts", "trading", "billing",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",

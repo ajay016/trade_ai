@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import path
 from accounts import views
+from billing import views as billing_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -11,4 +12,11 @@ urlpatterns = [
     path("api/v1/accounts/", views.accounts),
     path("api/v1/accounts/<uuid:account_id>/", views.account),
     path("api/v1/root/status/", views.root_status),
+    path("api/v1/subscription/", billing_views.subscription),
+    path("api/v1/packages/", billing_views.packages),
+    path("api/v1/extension-requests/", billing_views.request_extension),
+    path("api/v1/root/customers/", billing_views.root_customers),
+    path("api/v1/root/trials/", billing_views.root_trial),
+    path("api/v1/root/extension-requests/<uuid:request_id>/", billing_views.root_extension_decision),
+    path("api/v1/root/subscriptions/<uuid:subscription_id>/extend/", billing_views.root_direct_extension),
 ]

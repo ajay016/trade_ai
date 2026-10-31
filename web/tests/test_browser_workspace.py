@@ -3,11 +3,14 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+from decimal import Decimal
 from urllib.request import urlopen
 from django.contrib.auth import get_user_model
 from django.test import LiveServerTestCase
 from playwright.sync_api import sync_playwright, expect
 from trading.models import TradingAccount
+from billing.models import PackageVersion
+from billing.services import grant_trial
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -48,6 +51,9 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         b = User.objects.create_user("web-bob", "b@example.test", "browser-fixture-password")
         TradingAccount.objects.create(owner=a, label="Alice only", broker="Fixture", server="fixture", masked_login="***01")
         TradingAccount.objects.create(owner=b, label="Bob private", broker="Fixture", server="fixture", masked_login="***02")
+        root=User.objects.create_superuser("web-root","root@example.test","browser-fixture-password")
+        package=PackageVersion.objects.create(name="Starter",mode="per_account",price=Decimal("25.00"),bundle_size=1)
+        grant_trial(root,a,package,1)
         self.p = sync_playwright().start()
         self.browser = self.p.chromium.launch()
         self.context = self.browser.new_context()
@@ -125,3 +131,66 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         expect(page.get_by_role("button", name="Retry connection")).to_have_count(0)
         page.goto("http://127.0.0.1:5178/preview/customer/controllers")
         expect(page.get_by_role("heading", name="Page not available")).to_be_visible()
+
+    def login(self, username):
+        self.page.goto("http://127.0.0.1:5178/")
+        self.page.get_by_label("Username",exact=True).fill(username)
+        self.page.get_by_label("Password",exact=True).fill("browser-fixture-password")
+        self.page.get_by_role("button",name="Sign in",exact=True).click()
+        expect(self.page.get_by_role("heading",name="Overview",exact=True)).to_be_visible()
+
+    def test_root_creates_package_through_browser(self):
+        self.login("web-root")
+        page=self.page
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Packages",exact=True).click()
+        page.get_by_label("Package name",exact=True).fill("Four accounts")
+        page.get_by_label("Price",exact=True).fill("100.00")
+        page.get_by_role("button",name="Create package",exact=True).click()
+        expect(page.get_by_text("Package version created. Existing subscribers keep their previous terms.",exact=True)).to_be_visible()
+        expect(page.get_by_role("heading",name="Four accounts v1",exact=True)).to_be_visible()
+        page.reload()
+        expect(page.get_by_role("heading",name="Four accounts v1",exact=True)).to_be_visible()
+
+    def test_trial_summary_and_extension_request(self):
+        self.login("web-alice")
+        page=self.page
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Subscription",exact=True).click()
+        expect(page.get_by_text("trial",exact=True)).to_be_visible()
+        page.get_by_label("Total extra days requested").fill("3")
+        page.get_by_label("Reason",exact=True).fill("Please extend the evaluation")
+        page.get_by_role("button",name="Request extension",exact=True).click()
+        expect(page.get_by_text("Extension requested. Your access deadline has not changed; owner approval is required.",exact=True)).to_be_visible()
+
+    def test_root_trial_grant_and_extension_approval(self):
+        self.login("web-bob")
+        self.page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Subscription",exact=True).click()
+        expect(self.page.get_by_role("heading",name="No subscription yet")).to_be_visible()
+        self.page.get_by_role("button",name="Sign out",exact=True).click()
+        self.login("web-root")
+        page=self.page
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Users",exact=True).click()
+        page.get_by_label("Customer",exact=True).select_option(label="web-bob")
+        page.get_by_label("Trial days (blank uses owner default)").fill("3")
+        page.get_by_role("button",name="Grant trial",exact=True).click()
+        expect(page.get_by_text("Trial granted. No broker connection or trade was started.",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        self.login("web-bob")
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Subscription",exact=True).click()
+        expect(page.get_by_text("trial",exact=True)).to_be_visible()
+        page.get_by_label("Total extra days requested").fill("2")
+        page.get_by_label("Reason",exact=True).fill("Two more days")
+        page.get_by_role("button",name="Request extension",exact=True).click()
+        expect(page.get_by_text("Extension requested. Your access deadline has not changed; owner approval is required.",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        self.login("web-root")
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Users",exact=True).click()
+        page.get_by_label("Decision",exact=True).select_option("approve")
+        page.get_by_label("Decision reason",exact=True).fill("Extra evaluation approved")
+        page.get_by_role("button",name="Save decision",exact=True).click()
+        expect(page.get_by_text("Extension approved.",exact=True)).to_be_visible()
+        customer=page.locator(".package-row").filter(has=page.get_by_role("heading",name="web-bob",exact=False))
+        customer.get_by_text("Grant an extension",exact=True).click()
+        customer.get_by_label("Extension days",exact=True).fill("1")
+        customer.get_by_label("Extension reason",exact=True).fill("Direct owner grant")
+        customer.get_by_role("button",name="Grant extension",exact=True).click()
+        expect(page.get_by_text("Access extended and recorded in the audit trail.",exact=True)).to_be_visible()

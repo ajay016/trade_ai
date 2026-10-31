@@ -98,3 +98,24 @@ npm.cmd run native:sync
 Sync copies web assets; it does NOT build/test an Android app. Android SDK/JDK and
 emulator/device still required. iOS requires a macOS/Xcode environment. Generated
 native directories are ignored and reproducible; no native login is enabled yet.
+
+## Billing workflows (Phase 8.3)
+
+Apply migrations, then start the two web/frontend terminals above. Root can create
+immutable package versions under Packages, grant trials under Users, and approve
+requests or grant extensions directly. Customers see their subscription and may
+request extensions; requests alone do not change their deadline. Root default
+trial/grace policy is currently under /admin/billing/billingpolicy/.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py test accounts billing tests.test_browser_foundation tests.test_browser_workspace --noinput
+```
+
+Keep ports8018/5178 free for browser tests. Run one suite at a time: concurrent
+suites share test_product_platform and must not drop each other's database.
+All CLI test discovery is now bounded to web/, even from the repository root.
+Billing tests verify calendar/DST boundaries, grace gaps, payment idempotency,
+trial eligibility, root permissions and concurrent duplicate settlements.
+No payment provider is selected and no command here collects real payment.
+API contracts: product_platform_api.md. No signup or password-reset email is sent.

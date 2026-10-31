@@ -7,7 +7,7 @@ class FoundationBrowserTests(LiveServerTestCase):
     def test_root_login_navigation_and_customer_denial(self):
         User = get_user_model()
         User.objects.create_superuser("browser-root", "root@example.test", "fixture-browser-only-password")
-        User.objects.create_user("browser-customer", "customer@example.test", "fixture-browser-only-password")
+        User.objects.create_user("browser-customer", "customer@example.test", "fixture-browser-only-password",is_staff=True)
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()

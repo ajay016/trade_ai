@@ -447,7 +447,7 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
 | 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Implemented locally; 12 PostgreSQL tests + 1 browser test passed |
 | 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Web shell tested; native device acceptance and layout refinements open |
-| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Planned; remaining-time rule confirmed |
+| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows implemented; 52 combined tests passed; payment/worker integration remains |
 | 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Planned; provider pending |
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Planned |
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Planned; stop-all closes positions |

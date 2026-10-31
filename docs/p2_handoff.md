@@ -1,5 +1,22 @@
 # P2 continuation handoff
 
+<!-- product-billing-20261101-start -->
+## November 1: Phase 8.3 billing core and browser workflows
+
+Implemented web/billing(models, calendar dates, transactional services, tenant API,
+root-only admin); frontend/BillingWorkspace and RootCustomers. Versioned prices,
+trials, grace intervals, exact calendar renewals, remaining-service late payment,
+owner approvals/direct extensions with retry protection and audit records.
+Final combined suite52tests passed, including8Chromium journeys; frontend build
+and5unit tests passed. No external payments, invoice scheduler, trading/ML or risk
+changes. Root MFA/email/reset remain release blockers; no production-ready claim.
+Evidence/commands/contracts: docs/product_platform_progress.md,
+product_platform_commands.md, product_platform_api.md. manage.py now scopes test
+execution to web/ to avoid repository test discovery. Framework admin is root-only.
+Next finish8.2 web layout refinements, then independent8.4 account-capacity tests;
+payment-provider integration and native-device acceptance remain blocked.
+<!-- product-billing-20261101-end -->
+
 <!-- product-ui-20261101-start -->
 ## November 1: Phase 8.2 responsive web shell
 
