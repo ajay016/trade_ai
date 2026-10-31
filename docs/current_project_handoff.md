@@ -1,5 +1,20 @@
 # Current project handoff
 
+<!-- product-reports-20261101-start -->
+## November 1: Phase 8.5 reports and diagnostics
+
+web/reporting provides typed immutable service records, deduplicated ingestion,
+private filtered totals/CSV and chronological controller observations. Frontend
+ReportingWorkspace shows accounting records and marks stale state unknown.
+81 PostgreSQL-backed tests passed, including ten browser journeys; frontend build
+and five unit tests passed. All evidence was synthetic, in the isolated product
+DB. No broker/ledger ingestion, production reconciliation or operations enabled.
+See product_platform_api.md, product_platform_commands.md and progress.md for
+contracts, commands and limits. Next: Phase 8.6 fake-adapter command/lease contracts.
+Demo trading, risk settings and ML remain untouched.
+<!-- product-reports-20261101-end -->
+
+
 <!-- product-capacity-20261101-start -->
 ## November 1: Phase 8.4 account capacity verified
 

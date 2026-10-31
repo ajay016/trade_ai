@@ -108,3 +108,28 @@ The dedicated WEB_ACCOUNT_FINGERPRINT_KEY is generated in the isolated local env
 Do not rotate it without a fingerprint migration. Real payment provider/webhook,
 automatic invoices and worker-side entitlement enforcement remain open. Provider
 country/currency question sent; independent report work can proceed while pending.
+
+## Phase 8.5 -- reporting and diagnostic read models
+
+Implemented typed append-only accounting/diagnostic records, per-account source
+idempotency, arrival timestamps, currency-separated totals and cashflow separation.
+Customers can filter/download only their reports; root can read the fleet.
+Controller status uses event chronology and marks evidence older than 120 seconds
+unknown; the page refreshes every 30 seconds. No observation means unknown.
+Structured diagnostic fields reject raw log/credential payloads. There is no
+public ingest or execution endpoint, and no actual broker history was accessed.
+
+Evidence: 81 PostgreSQL-backed tests passed in 112.2 seconds, including ten Chromium
+journeys. Five frontend unit tests and production build passed. The first report
+browser run exposed an ambiguous accessible label on the origin selector after
+CSV download; fixed and rerun successfully. Tests cover currencies, entry costs,
+partial accounting records, deposits, export formula escaping, private access,
+concurrent duplicates, changed evidence, exact UTC windows and stale/out-of-order
+observations. Mobile report layout screenshot inspected locally.
+
+Actual broker ingestion, complete trade/group reconciliation, correction workflow,
+incident traces with verified redaction and production retention remain open.
+Application-level immutability is not database-admin tamper protection. No claim
+that imported accounting rows equal completed signal trades or accepted profit.
+Next independent work: Phase 8.6 durable command/lease contracts with a fake adapter;
+the running demo remains isolated, and dashboard execution controls stay disabled.

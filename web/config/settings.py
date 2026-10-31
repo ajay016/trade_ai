@@ -14,7 +14,7 @@ ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split
 INSTALLED_APPS = [
     "config.apps.RootAdminConfig", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "accounts", "trading", "billing",
+    "accounts", "trading", "billing", "reporting",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",

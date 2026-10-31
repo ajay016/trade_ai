@@ -7,7 +7,7 @@ export function priceForSlots(slots:number, price:number, bundle:number):number 
   return Math.ceil(slots / bundle) * price;
 }
 export function navigation(role:Role) {
-  return role === 'root' ? ['overview','incidents','users','accounts','packages','subscription','controllers','help'] : ['overview','accounts','trades','subscription','notifications','help','profile'];
+  return role === 'root' ? ['overview','incidents','users','accounts','trades','packages','subscription','controllers','help'] : ['overview','accounts','trades','subscription','notifications','help','profile'];
 }
 export const titles:Record<string,string> = {overview:'Overview',accounts:'Accounts',trades:'Trades & reports',subscription:'Subscription',notifications:'Notifications',help:'Help & status',profile:'Profile',incidents:'Incidents',users:'Users',packages:'Packages',controllers:'Controllers',more:'More'};
 export const fixtures:Account[] = [

@@ -1,0 +1,62 @@
+import uuid
+from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
+from django.db import models
+
+
+class Evidence(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey("trading.TradingAccount", on_delete=models.PROTECT)
+    source_id = models.CharField(max_length=100)
+    digest = models.CharField(max_length=64, editable=False)
+    occurred_at = models.DateTimeField()
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Evidence is append-only; reconcile corrections separately")
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Evidence cannot be deleted through the application")
+
+
+class Deal(Evidence):
+    """Individual broker accounting rows, not inferred winning/losing signals."""
+    kind = models.CharField(max_length=8, choices=[("trade", "Trade"), ("cashflow", "Cash flow")])
+    origin = models.CharField(max_length=8, choices=[("bot", "Bot"), ("manual", "Manual"), ("unknown", "Unknown")])
+    currency = models.CharField(max_length=3, validators=[RegexValidator(r"^[A-Z]{3}$")])
+    symbol = models.CharField(max_length=32, blank=True)
+    side = models.CharField(max_length=4, choices=[("BUY", "Buy"), ("SELL", "Sell"), ("", "None")], blank=True)
+    entry = models.CharField(max_length=8, choices=[("in", "Entry"), ("out", "Exit"), ("inout", "Reversal"), ("", "None")], blank=True)
+    volume = models.DecimalField(max_digits=18, decimal_places=8, default=0)
+    profit = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+    commission = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+    swap = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+    fee = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+    cashflow = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+
+    class Meta:
+        ordering = ["-occurred_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["account", "source_id"], name="report_deal_once")]
+        indexes = [models.Index(fields=["account", "occurred_at"])]
+
+
+class Observation(Evidence):
+    status = models.CharField(max_length=8, choices=[(v, v) for v in ("running", "halted", "failed", "stopped", "unknown")])
+    code = models.CharField(max_length=40, choices=[(v, v) for v in (
+        "HEARTBEAT", "QUOTE_STALE", "BROKER_UNCONFIRMED", "MANAGEMENT_EXPIRED", "WORKER_EXCEPTION", "RECOVERED", "STOPPED")])
+    operation = models.CharField(max_length=8, choices=[(v, v) for v in ("none", "read", "entry", "close", "modify")])
+    retryable = models.BooleanField(default=False)
+    attempt = models.PositiveIntegerField(default=0)
+    broker_retcode = models.PositiveIntegerField(null=True, blank=True)
+    correlation_id = models.UUIDField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-occurred_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["account", "source_id"], name="report_observation_once")]
+        indexes = [models.Index(fields=["account", "occurred_at"])]

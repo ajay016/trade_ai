@@ -14,3 +14,6 @@
 @media(max-width:767px){.phone-filters{display:block}.trade-direction-filter{display:none}.account-detail-layout{display:block}.account-master{display:none}}
 
 .account-setup{margin-bottom:22px}.account-setup summary{font-weight:600;min-height:44px;display:flex;align-items:center;cursor:pointer}.account-setup p{font-size:12px;color:var(--muted);margin:12px 0}.setup-fields{display:grid;grid-template-columns:1fr 1fr;gap:18px}.setup-fields label+label{margin:0}@media(max-width:767px){.setup-fields{grid-template-columns:1fr}}
+
+.report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:24px}.incident dd{overflow-wrap:anywhere}.trade-row small{overflow-wrap:anywhere}.report-filters input{min-width:0}
+@media(max-width:600px){.report-filters{grid-template-columns:1fr}.trade-row{gap:12px}.trade-result{min-width:90px}}

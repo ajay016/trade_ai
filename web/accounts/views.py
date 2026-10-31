@@ -119,4 +119,4 @@ def root_status(request):
     if not request.user.is_superuser:
         return JsonResponse({"error": "root_required"}, status=403)
     return JsonResponse({"execution_connected": False, "controls_enabled": False,
-                         "account_count": TradingAccount.objects.count(), "phase": "8.1"})
+                         "account_count": TradingAccount.objects.count(), "phase": "8.5"})

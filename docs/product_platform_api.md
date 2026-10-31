@@ -52,3 +52,26 @@ changed request, duplicate identity, invalid metadata or no capacity/access; 503
 if fingerprint configuration is missing. No broker password is accepted. The
 response is draft metadata with execution_connected=false. This does not verify
 broker ownership or enable trading.
+
+## Phase 8.5 read-only reports
+
+GET reports/ and reports/export/ accept account UUID (or all), start/end dates
+(UTC, end exclusive, maximum 366 days), origin (all/bot/manual/unknown), and
+nonnegative offset. JSON pages contain at most 100 accounting rows, total count
+and whole-window totals per currency. CSV is bounded to 10,000 records; reduce
+its window when rejected. Trading net includes profit, commission, swap and fee;
+cash flow is separate. Partial deals are not complete signal-trade statistics.
+Every response is tenant scoped and private/no-store; foreign UUIDs return 404.
+
+GET observations/ accepts account UUID/all and returns the latest stored state
+and up to 100 diagnostic events. An observation over 120 seconds old is unknown,
+with its last reported state retained. No heartbeat is unknown, not healthy.
+Status here is evidence from storage, not a broker probe. POST is not supported.
+
+Internal reporting/services.py accepts typed deal/observation evidence with aware
+occurrence and arrival timestamps. Stable per-account IDs deduplicate retries;
+changed evidence under the same ID is rejected. Diagnostic input is a structured
+allowlist, not arbitrary raw logs/credentials. These functions have no network or
+execution side effects. Actual worker ingestion/authentication, broker history
+reconciliation and corrections are still unconnected. Records are application
+append-only, not cryptographic or database-administrator tamper protection.

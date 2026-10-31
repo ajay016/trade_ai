@@ -11,6 +11,9 @@ from playwright.sync_api import sync_playwright, expect
 from trading.models import TradingAccount
 from billing.models import PackageVersion
 from billing.services import grant_trial
+from reporting.services import record_deal, record_observation
+from django.utils import timezone
+from datetime import timedelta
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
@@ -54,6 +57,9 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         root=User.objects.create_superuser("web-root","root@example.test","browser-fixture-password")
         package=PackageVersion.objects.create(name="Starter",mode="per_account",price=Decimal("25.00"),bundle_size=1)
         grant_trial(root,a,package,2)
+        account=TradingAccount.objects.get(owner=a)
+        record_deal(account,{"source_id":"browser-deal","occurred_at":timezone.now(),"kind":"trade","origin":"bot","currency":"USD","symbol":"XAUUSD","side":"SELL","entry":"out","volume":"0.02","profit":"10","commission":"-1"})
+        record_observation(account,{"source_id":"browser-event","occurred_at":timezone.now()-timedelta(minutes=5),"status":"halted","code":"BROKER_UNCONFIRMED","operation":"modify","attempt":2,"retryable":True})
         self.p = sync_playwright().start()
         self.browser = self.p.chromium.launch()
         self.context = self.browser.new_context()
@@ -224,3 +230,33 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         page.get_by_role("button",name="Register details",exact=True).click()
         expect(page.get_by_text("All subscribed account slots are already in use",exact=True)).to_be_visible()
         expect(page.get_by_role("heading",name="Third account",exact=True)).to_have_count(0)
+
+    def test_reports_and_diagnostics_navigation_and_isolation(self):
+        self.page.set_viewport_size({"width":390,"height":844})
+        self.login("web-alice")
+        page=self.page
+        page.get_by_role("navigation",name="Mobile navigation").get_by_role("link",name="Trades & reports",exact=True).click()
+        expect(page.get_by_role("heading",name="Trading report",exact=True)).to_be_visible()
+        expect(page.get_by_text("9.00 USD",exact=True)).to_have_count(2)
+        with page.expect_download() as download:
+            page.get_by_role("link",name="Download CSV",exact=True).click()
+        self.assertEqual(download.value.suggested_filename,"account-report.csv")
+        page.get_by_label("Trade origin",exact=True).select_option("manual")
+        expect(page.get_by_role("heading",name="No imported records in this period")).to_be_visible()
+        page.get_by_role("link",name="Notifications",exact=True).click()
+        expect(page.get_by_text("unknown",exact=True)).to_be_visible()
+        page.get_by_text("Alice only · BROKER_UNCONFIRMED",exact=True).click()
+        expect(page.get_by_text("modify",exact=True)).to_be_visible()
+        expect(page.get_by_role("button",name="Operations unavailable")).to_be_disabled()
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        self.login("web-bob")
+        page.get_by_role("navigation",name="Mobile navigation").get_by_role("link",name="Trades & reports",exact=True).click()
+        expect(page.get_by_role("heading",name="No imported records in this period")).to_be_visible()
+        expect(page.get_by_text("9.00 USD",exact=True)).to_have_count(0)
+
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        self.login("web-root")
+        page.get_by_role("navigation",name="Mobile navigation").get_by_role("link",name="More",exact=True).click()
+        page.get_by_role("link",name="Trades & reports",exact=True).click()
+        expect(page.get_by_text("9.00 USD",exact=True)).to_have_count(2)

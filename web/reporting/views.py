@@ -1,0 +1,124 @@
+import csv
+import io
+from datetime import date, datetime, time, timedelta, timezone as tz
+from decimal import Decimal
+from uuid import UUID
+from django.db.models import Sum
+from django.http import JsonResponse, HttpResponse
+from django.utils import timezone
+from django.views.decorators.http import require_GET
+from accounts.views import authenticated
+from trading.models import TradingAccount
+from .models import Deal, Observation
+
+
+def scope(request):
+    accounts = TradingAccount.visible_to(request.user)
+    value = request.GET.get("account", "all")
+    if value != "all":
+        try:
+            accounts = accounts.filter(pk=UUID(value))
+        except ValueError:
+            return None
+        if not accounts.exists():
+            return None
+    return accounts
+
+
+def deal_query(request, accounts):
+    today = timezone.now().date()
+    start = date.fromisoformat(request.GET.get("start", str(today - timedelta(days=29))))
+    end = date.fromisoformat(request.GET.get("end", str(today + timedelta(days=1))))
+    if not 0 < (end - start).days <= 366:
+        raise ValueError
+    query = Deal.objects.filter(account__in=accounts, occurred_at__gte=datetime.combine(start, time(), tz.utc),
+                                occurred_at__lt=datetime.combine(end, time(), tz.utc))
+    origin = request.GET.get("origin", "all")
+    if origin not in ("all", "bot", "manual", "unknown"):
+        raise ValueError
+    if origin != "all":
+        query = query.filter(origin=origin)
+    offset = int(request.GET.get("offset", "0"))
+    if not 0 <= offset <= 100000:
+        raise ValueError
+    return query, start, end, offset
+
+
+def deal_data(obj):
+    return {"id": str(obj.id), "account": str(obj.account_id), "account_label": obj.account.label,
+            "occurred_at": obj.occurred_at.isoformat(), "kind": obj.kind, "origin": obj.origin,
+            "currency": obj.currency, "symbol": obj.symbol, "side": obj.side, "entry": obj.entry,
+            "volume": str(obj.volume), "net": str(obj.profit + obj.commission + obj.swap + obj.fee),
+            "cashflow": str(obj.cashflow)}
+
+
+@require_GET
+@authenticated
+def reports(request):
+    accounts = scope(request)
+    if accounts is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    try:
+        query, start, end, offset = deal_query(request, accounts)
+    except (ValueError, OverflowError):
+        return JsonResponse({"error": "invalid_window", "detail": "Choose a UTC date range of 1 to 366 days"}, status=400)
+    sums = []
+    # Aggregate every matching row, not just the displayed page. Never mix currencies.
+    for row in query.order_by().values("currency").annotate(**{k: Sum(k) for k in ("profit", "commission", "swap", "fee", "cashflow")}):
+        sums.append({"currency": row["currency"], "trading_net": str(sum((row[k] or Decimal(0) for k in ("profit", "commission", "swap", "fee")), Decimal(0))), "cashflow": str(row["cashflow"] or Decimal(0))})
+    return JsonResponse({"rows": [deal_data(o) for o in query.select_related("account")[offset:offset+100]],
+                         "totals": sorted(sums, key=lambda x: x["currency"]), "count": query.count(), "offset": offset,
+                         "start": str(start), "end_exclusive": str(end), "execution_connected": False,
+                         "reconciled": False})
+
+
+@require_GET
+@authenticated
+def export(request):
+    accounts = scope(request)
+    if accounts is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    try:
+        query, _, _, _ = deal_query(request, accounts)
+    except (ValueError, OverflowError):
+        return JsonResponse({"error": "invalid_window"}, status=400)
+    if query.count() > 10000:
+        return JsonResponse({"error": "narrow_export_window"}, status=400)
+    stream = io.StringIO(newline="")
+    fields = ["account_label", "occurred_at", "kind", "origin", "currency", "symbol", "side", "entry", "volume", "net", "cashflow"]
+    writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    for obj in query.select_related("account").iterator():
+        row = deal_data(obj)
+        # Labels/symbols can come from users/providers; keep them literal in spreadsheets.
+        for key in ("account_label", "symbol"):
+            if row[key].lstrip().startswith(("=", "+", "-", "@")) or row[key].startswith(("\t", "\r", "\n")):
+                row[key] = "'" + row[key]
+        writer.writerow(row)
+    response = HttpResponse(stream.getvalue(), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="account-report.csv"'
+    return response
+
+
+@require_GET
+@authenticated
+def observations(request):
+    accounts = scope(request)
+    if accounts is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    now = timezone.now()
+    states = []
+    for account in accounts[:100]:
+        latest = Observation.objects.filter(account=account).first()
+        age = max(0, int((now-latest.occurred_at).total_seconds())) if latest else None
+        states.append({"account": str(account.id), "label": account.label,
+                       "status": latest.status if latest and age <= 120 else "unknown",
+                       "last_reported_status": latest.status if latest else None, "age_seconds": age,
+                       "stale": latest is None or age > 120})
+    rows = []
+    for obj in Observation.objects.filter(account__in=accounts).select_related("account")[:100]:
+        rows.append({"id": str(obj.id), "account_label": obj.account.label, "occurred_at": obj.occurred_at.isoformat(),
+                     "received_at": obj.received_at.isoformat(), "status": obj.status, "code": obj.code,
+                     "operation": obj.operation, "retryable": obj.retryable, "attempt": obj.attempt,
+                     "broker_retcode": obj.broker_retcode, "correlation_id": str(obj.correlation_id) if obj.correlation_id else None})
+    return JsonResponse({"states": states, "observations": rows, "execution_connected": False, "controls_enabled": False})

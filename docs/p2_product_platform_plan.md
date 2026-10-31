@@ -449,7 +449,7 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Web shell/layouts tested; native device/auth acceptance open |
 | 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows implemented; 52 combined tests passed; payment/worker integration remains |
 | 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Capacity/registration implemented; 63 combined tests passed; real provider/webhooks and worker enforcement pending |
-| 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Planned |
+| 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Read models/UI implemented; 81 combined synthetic tests passed; actual ingestion/reconciliation open |
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Planned; stop-all closes positions |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
 | 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Planned |
