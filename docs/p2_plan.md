@@ -1,5 +1,27 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- product-decisions-20261101-start -->
+## November 1: confirmed billing and stop-all decisions
+
+Owner confirmed: post-suspension payment resumes unused service time. Fifteen
+remaining days resumed Dec1 08:00 end Dec16 08:00. Payment during active grace
+keeps the existing calendar anchor. No repeated trial or double grant from
+payment retries. The product plan proposes the resumed expiry as the subsequent
+renewal anchor and labels that follow-on detail as a planning default.
+
+Root STOP ALL TRADES closes all open positions across connected accounts,
+including manual positions in the displayed emergency scope; cancel pending
+entries and block new entries until root re-enables them. Routine signal
+management still does not touch manual trades. Show broker-confirmed completion
+or explicit partial/failure states. Customer cannot invoke the control.
+Subscription expiry is separate and does not automatically invoke liquidation.
+
+Updated docs/p2_product_platform_plan.md and its static UI button. This is a
+specification update only: no actual closes, orders, risk changes, runtime edits,
+controller operations or billing implementation. Previous pending-question text
+is historical and superseded here. Next implementation remains Phase8.1.
+<!-- product-decisions-20261101-end -->
+
 <!-- product-platform-20261101-start -->
 ## November 1: product platform direction and Phase8 subphases
 

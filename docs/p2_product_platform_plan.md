@@ -176,7 +176,7 @@ Intervals are `[start, end)`; exactly at the access deadline new entries are den
 - During valid grace, account access continues. At its exact end no new entries
   are allowed. Returning from expiry never backfills old missed entry messages.
 
-### Required date examples and unresolved late-payment rule
+### Required date examples and approved late-payment rule
 
 | Event | Expected result |
 |---|---|
@@ -184,19 +184,23 @@ Intervals are `[start, end)`; exactly at the access deadline new entries are den
 | No payment; one-day automatic grace | Entry access through Nov13 08:00 |
 | Root grants 15 total extra days | Entry access through Nov27 08:00 |
 | Pay Nov20 while extended access is active | Pay November renewal; next paid expiry Dec12 08:00, not Dec20 |
-| Pay Dec1 after Nov27 suspension | **Owner clarification pending** |
+| Pay Dec1 08:00 after Nov27 suspension | Resume15 unused days; access ends Dec16 08:00 |
 
-The last example was stated as Dec15 with “another 15 days.” Exactly 15 days
-after Dec1 08:00 is **Dec16 08:00**. Two coherent policies are possible:
+Owner confirmed November1: **resume the remaining service time from payment**.
+The30-day Nov12–Dec12 renewal period has15 days consumed through Nov27; the
+remaining15 days are frozen during suspension. Payment Dec1 at08:00 resumes them
+until **Dec16 at08:00**. Do not charge service time for Nov27–Dec1, erase consumed
+grace, grant a fresh full month, or issue a second trial. The Dec15 example is
+superseded by this explicit answer.
 
-1. Original calendar anchor continues: the November invoice still ends Dec12.
-2. After grace ends, suspend the unused service duration: a 30-day Nov12–Dec12
-   period minus15 days of used grace leaves15 days, resumed Dec1 -> Dec16.
-
-The second policy needs a separate resumed-service end and an explicit rule for
-the next renewal anchor; it cannot silently be presented as unchanged calendar
-billing. Keep the requested Dec15 example flagged, not “fixed” by hidden rounding.
-**Do not implement this branch or finalize checkout terms until clarified.**
+Record the original invoiced period, actual grace/access intervals, remaining
+duration, verified payment time and resumed expiry separately. Compute remaining
+duration from the actual calendar period, not a universal30-day constant; count
+overlapping grants once. Duplicate payment notifications must not extend it again.
+Active-grace payment still ends on the existing anchor (Nov20 -> Dec12). For
+post-suspension payment, proposed subsequent renewal uses the resumed expiry as
+its new anchor (Dec16 -> Jan16), shown explicitly in checkout and the receipt;
+this follow-on anchor is a planning default, not an additional owner quotation.
 
 ### Payments
 
@@ -222,7 +226,7 @@ Use a short-lived signed entitlement lease if workers cannot reach PostgreSQL;
 never extend access past the known deadline. If control-plane freshness cannot
 be verified, block new entries and continue permitted protective operations.
 
-Recommended expiry/global-pause behavior, pending owner confirmation:
+Proposed subscription-expiry behavior (distinct from root's explicit stop-all):
 
 - Block fresh entries, EXTRA and risk-increasing hedges/changes.
 - Cancel bot-owned pending entry orders as a worker operation with confirmation;
@@ -232,11 +236,22 @@ Recommended expiry/global-pause behavior, pending owner confirmation:
 - No forced liquidation on subscription expiry by default. Manual positions are
   counted under existing exposure rules and never modified as bot-owned trades.
 
-Owner “stop all” needs two distinct, unambiguous capabilities: **pause new entries**
-and, only if chosen, **close bot-owned positions/cancel pending entries**. They
-are not interchangeable. The latter requires explicit scope and confirmation,
-and shows failures/partial completion per account. No button can guarantee the
-broker closes a position while disconnected or the market is closed.
+Owner confirmed November1: **STOP ALL TRADES means close every open trade on
+the platform's connected trading accounts**, not merely pause new entries.
+This explicit root emergency action includes manual positions on those accounts;
+routine signal management remains restricted to bot-owned positions. The panel
+must show the full account/position scope, including manual exposure, before
+execution. This plan does not authorize closing anything in the current session.
+
+The action first blocks new entries, cancels pending entry orders so they cannot
+reopen exposure, and submits closes for all open positions. Reconcile fill/cancel
+races and every close result. Keep entries disabled until root explicitly enables
+them again. Customers have no access to this action. Show requested, in-progress,
+partially completed and confirmed-flat states; never equate a click or accepted
+request with successful closure. Unknown sends require reconciliation before retry.
+If a broker is disconnected or the market is closed, show the outstanding
+positions and reason; do not claim they were closed. A separate pause-new-entries
+control may exist, but it must never substitute for STOP ALL TRADES.
 
 ## 7. Operational dashboard, recovery and debugging
 
@@ -364,10 +379,10 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
 | 8.1 | Django skeleton, PostgreSQL, accounts.User, tenant permissions | Clean DB migrations, root/user login, cross-user denial | Planned; next implementation |
 | 8.2 | UI shell and customer/root screens using fixtures | Responsive browser navigation and all state layouts | Concept only |
-| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Planned; late-payment rule pending |
+| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Planned; remaining-time rule confirmed |
 | 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Planned; provider pending |
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Planned |
-| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Planned; stop-all semantics pending |
+| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Planned; stop-all closes positions |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
 | 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Planned |
 | 8.8 | Integrated browser/system acceptance | All journeys pass on staging, multi-account demo sign-off | Planned |
@@ -384,7 +399,7 @@ on the number of trading days. Existing-user pricing/risk migration is separate.
 ## 11. Test and browser-navigation plan
 
 1. **Unit/date tests:** exact expiry instant, month29/30/31, leap year, timezone,
-   DST, active-grace renewal, post-suspension renewal once clarified, default and
+   DST, active-grace renewal, post-suspension remaining-time renewal, default and
    individual trial extensions, paid-user trial denial, extension limits and
    automatic-day inclusion. Clock-controlled tests; no month-long waiting.
 2. **PostgreSQL integration:** migrations from an empty DB; authentication and
@@ -398,6 +413,9 @@ on the number of trading days. Existing-user pricing/risk migration is separate.
    terminal/network outage, process kill after intent and after send, duplicated
    commands, DB/queue outage, old-worker lease, crash loops, restart/reconciliation,
    callback outage, stop-all partially acknowledged and broker market closure.
+   Root stop-all includes manual positions in its explicit scope, cancels pending
+   entries, reconciles concurrent fills, and remains latched until root re-enables
+   entries. Routine subscription expiry must not accidentally invoke stop-all.
 5. **Browser automation:** Playwright/pytest with separate owner, user A and user B
    sessions; deterministic seeded PostgreSQL fixtures, fake broker/payment provider.
    Retain failure screenshots/traces; CI runs repeatably without this chat.
@@ -427,10 +445,9 @@ exact setup/run/test commands and `.env.example` without touching broker presets
 
 ## 12. Decisions to resolve before dependent implementation
 
-- Post-grace Dec1 payment calculation: Dec12 anchor versus15 remaining days/Dec16,
-  or a precisely specified alternative explaining the requested Dec15.
-- Global stop and expiry handling for open/pending trades; recommended protective
-  management policy above is not permission to close positions now.
+- Late-payment remaining-time and root stop-all definitions are now confirmed.
+  Subsequent renewal-anchor default and subscription-expiry treatment of existing
+  positions must be explicit in final terms; expiry is not a root stop-all command.
 - Payment provider/business country/currency, automatic vs customer-initiated
   renewals, proration and refund policy before payment work.
 - Production account connection/hosting method and deployment budget before
