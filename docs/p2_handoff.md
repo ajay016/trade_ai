@@ -1,5 +1,18 @@
 # P2 continuation handoff
 
+<!-- product-platform-20261101-start -->
+## November 1: subscription product planning
+
+Full plan docs/p2_product_platform_plan.md; UI concept docs/ui/p2_product_dashboard_concept.html.
+Phase8.1–8.8 are planned; next8.1Django/PostgreSQL/custom accounts.User/tenant isolation.
+Do not implement billing's post-graceDec1date branch or assume stop-all liquidation
+until owner clarifies the two questions. Default suggested protective management
+continues after entitlement expiry; customers get no stop/start controls. No
+trading/account/risk changes, migrations or tests of live payments. Browser file
+navigation was policy-blocked, so only static concept/date checks are claimed.
+Existing Phase2acceptance, Phase7MetaApi migration and Phase9live gates remain.
+<!-- product-platform-20261101-end -->
+
 ## October 29: eight-day Telegram message audit and reviewed-language repairs
 
 Audited the eight UTC activity dates October 20–23 and 26–29 from frozen local

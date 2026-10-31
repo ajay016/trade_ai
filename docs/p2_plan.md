@@ -1,5 +1,20 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- product-platform-20261101-start -->
+## November 1: product platform direction and Phase8 subphases
+
+New product specification: [Django/PostgreSQL platform plan](p2_product_platform_plan.md).
+This planning update supersedes older statements that a dashboard is outside the
+future product scope; it does not rewrite historical P2 acceptance or enable live
+trading. Phase8.1 foundation/User/tenants ->8.2UI ->8.3calendar billing/trials ->
+8.4payments/entitlements ->8.5reports/incidents ->8.6root controls/worker bridge ->
+8.7deployment/recovery ->8.8browser and multi-account demo acceptance. All planned,
+not implemented. Offline web work can proceed before Phase7 broker migration.
+Phase7 follows existing operational acceptance; Phase9 release remains gated.
+Next implementation8.1; ML remains with the other chat. Clarify post-grace late
+payment arithmetic and stop-all/open-position semantics before dependent code.
+<!-- product-platform-20261101-end -->
+
 ## October 29: eight-day Telegram message audit and reviewed-language repairs
 
 Audited the eight UTC activity dates October 20–23 and 26–29 from frozen local

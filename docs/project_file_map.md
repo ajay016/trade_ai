@@ -1,5 +1,20 @@
 # Project file map
 
+<!-- product-platform-20261101-start -->
+## November 1: product-platform planning artifacts
+
+- docs/p2_product_platform_plan.md: owner requirements, Django User/tenant/data
+  architecture, packages/calendar/trials/extensions, root controls, phased gates,
+  detailed browser/integration/failure test matrix and pending decisions.
+- docs/ui/p2_product_dashboard_concept.html: self-contained static customer/root
+  design preview with fictional data, role/navigation examples and inert action
+  dialogs. Not authentication, reporting or trading runtime. Browser inspection
+  blocked; basic static checks passed.
+
+web/ paths in the plan are proposed only, not implemented source modules. P2
+runtime and the other chat's ML files are unchanged by this planning task.
+<!-- product-platform-20261101-end -->
+
 ## October 30: P1 S2 sequence training runner and CPU-budget evidence
 
 - `src/trading_app/decision_episodes/sequence_models.py`: `make_tcn()` builds the

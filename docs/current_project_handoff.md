@@ -1,5 +1,36 @@
 # Current project handoff
 
+<!-- product-platform-20261101-start -->
+## November 1: multi-user Django product plan (planning only)
+
+Owner requested a subscription product around P2: PostgreSQL; custom model named
+exactly User; user reports/multiple accounts; root-configured per-account or bundle
+pricing, trials, grace/extension dates; root-only trading controls; durable incidents,
+status and guarded recovery; modern UI and browser navigation tests. Full proposal:
+docs/p2_product_platform_plan.md. Static, fictional customer/root concept:
+docs/ui/p2_product_dashboard_concept.html. No Django/runtime implementation, package
+installation, DB connection, payment setup, risk changes or controller operations.
+
+Existing Phase8 expanded into8.1–8.8; next8.1 is Django/PostgreSQL/accounts.User
+in the initial migration and tenant isolation. Offline web work may proceed while
+Phase2 acceptance continues. Phase7 MetaApi still follows existing acceptance;
+Phase9/live-money deployment requires separate gates/approval. Owner reports9days
+and profit; neither claim was independently re-audited this turn. ML otherchat.
+
+Two async clarifications remain pending: Dec1 payment after15days consumed grace
+is stated as endingDec15, but15elapsed days endsDec16; choose paused remaining
+service vs calendar anchor before billing implementation. Stop-all semantics need
+confirmation: recommended block entries/cancel bot pending entries, maintain
+protective management, versus explicit liquidation. No execution authorization.
+Default grace1day and proposed15total-day extension ceiling include that firstday,
+matchingNov12->Nov27. Payment provider/proration/renewal terms remain decisions.
+
+Documentation and static HTML/date checks only. Integrated browser refused local
+file:// concept by URL security policy; no browser workaround or navigation-pass
+claim. Future local/staging application browser journeys and automated Playwright
+are specified. Plan does not claim always-successful recovery of unknown sends.
+<!-- product-platform-20261101-end -->
+
 ## October 30: S2 runner built/tested; market training stopped at CPU budget preflight
 
 Latest guide:`p1_sequence_forecast_training.md`; active phase plan updated in

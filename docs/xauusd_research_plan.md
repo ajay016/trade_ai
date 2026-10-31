@@ -1,5 +1,17 @@
 # XAUUSD research plan
 
+<!-- product-platform-20261101-start -->
+## November 1: P2 commercial-product planning track
+
+See docs/p2_product_platform_plan.md for Phase8.1–8.8: Django/accounts.User,
+PostgreSQL, tenant dashboards, configurable pricing/trials/grace, root operations,
+incidents and browser testing. Planning only. Preserve P1/ML work in the other
+chat and current P2 execution/risk. Nine days/profit are owner-reported, not a new
+audit or acceptance pass. Phase2 operational work and remaining defects continue;
+MetaApi Phase7 migration and Phase9 live release retain separate gates. Next
+product implementation is8.1; billing ambiguity remains flagged, not guessed.
+<!-- product-platform-20261101-end -->
+
 ## October 30: S2 implementation complete; experiment incomplete on compute, not forecasts
 
 S2.1 fixedlinear/TCN/shared-control runner implemented and tested, no newmodel

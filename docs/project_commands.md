@@ -1,5 +1,18 @@
 # Project command reference
 
+<!-- product-platform-20261101-start -->
+## November 1: product-platform plan and UI concept
+
+Read docs/p2_product_platform_plan.md. Open docs/ui/p2_product_dashboard_concept.html
+in a browser manually to review the fictional customer and root designs. This
+file has no payment/broker connections. Integrated browser navigation was blocked
+by file-URL policy in the planning session; rendering/navigation is unverified.
+No Django/manage.py commands exist yet: Phase8.1 must supply actual PostgreSQL,
+migration, run and test instructions. Existing P2 CLI/start commands are unchanged.
+Do not run speculative Django migrations or change the trading environment based
+on this plan. No packages, services, accounts or risk settings were changed.
+<!-- product-platform-20261101-end -->
+
 ## October 30: S2 start/status commands — CPU cap prevented real training
 
 VS Code project root, existing activated venv (`venv\Scripts\python.exe` selected).
