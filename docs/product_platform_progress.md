@@ -82,3 +82,9 @@ accessible labels were corrected from observed startup/browser failures.
 Remaining: automatic invoice/entitlement worker integration, real payment provider,
 capacity enforcement, MFA/email/reset, report ingestion and runtime connection.
 Mid-cycle proration/refunds/payment terms still need owner/provider decisions.
+
+## Phase8.2 web refinements complete
+
+Phone filter sheet and tablet account master/detail built and tested.
+7workspace browser journeys passed in40.9s; production build passed.
+Native device/auth acceptance still blocked by missing tooling; no native-pass claim.

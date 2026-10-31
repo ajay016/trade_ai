@@ -1,5 +1,19 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- product-layout-20261101-start -->
+## November 1: Phase 8.2 web layout refinements verified
+
+Completed phone trade-filter sheet (focus/Escape/return handling) and tablet
+account list/detail panes in frontend/src/TradeFilters.tsx and AccountDetail.tsx.
+Build and7Chromium workspace journeys passed, including360/390/768/1024/1440px,
+no horizontal overflow, real billing/root workflows and customer isolation.
+Overview screenshots saved under frontend/test-results (fictional data, ignored).
+Remaining8.2 gate: actual native execution/auth/back/keyboard/device checks;
+Android SDK/JDK and macOS/iOS tooling are unavailable. Next independent step8.4
+account-slot/entitlement enforcement; external payments remain unconfigured.
+No demo trading, risk or ML changes. Commands remain in product_platform_commands.md.
+<!-- product-layout-20261101-end -->
+
 <!-- product-billing-20261101-start -->
 ## November 1: Phase 8.3 billing core and browser workflows
 

@@ -78,13 +78,27 @@ class WorkspaceBrowserTests(LiveServerTestCase):
             page.goto("http://127.0.0.1:5178/preview/customer/overview")
             expect(page.get_by_role("heading", name="Overview", exact=True)).to_be_visible()
             self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"overflow at {width}")
+            if width in (390,1440):
+                (FRONTEND / "test-results").mkdir(exist_ok=True)
+                page.screenshot(path=str(FRONTEND / "test-results" / f"workspace-overview-{width}.png"),full_page=True)
             nav = page.get_by_role("navigation", name="Mobile navigation" if width < 768 else "Main navigation")
             nav.get_by_role("link", name="Accounts", exact=True).click()
             page.get_by_role("link", name="Gold strategy", exact=False).click()
             expect(page.get_by_role("heading", name="Gold strategy", level=1)).to_be_visible()
+            if width >= 768:
+                expect(page.get_by_role("navigation", name="Account list")).to_be_visible()
             page.get_by_role("link", name="All accounts", exact=True).click()
             nav.get_by_role("link", name="Trades & reports", exact=True).click()
-            page.get_by_label("Direction", exact=True).select_option("SELL")
+            if width < 768:
+                page.get_by_role("button", name="Filter trades", exact=True).click()
+                page.get_by_label("Filter direction", exact=True).select_option("SELL")
+                page.get_by_role("button", name="Show results", exact=True).click()
+                expect(page.get_by_role("dialog", name="Trade filters")).to_have_count(0)
+                page.get_by_role("button",name="Filter trades",exact=True).click()
+                page.keyboard.press("Escape")
+                expect(page.get_by_role("button",name="Filter trades",exact=True)).to_be_focused()
+            else:
+                page.get_by_label("Direction", exact=True).select_option("SELL")
             expect(page.locator(".trade-row")).to_have_count(1)
             page.get_by_text("Allocation details", exact=True).click()
             expect(page.get_by_text("Stop loss filled", exact=True)).to_be_visible()
