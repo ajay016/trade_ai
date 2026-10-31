@@ -1,5 +1,21 @@
 # Current project handoff
 
+<!-- product-foundation-20261101-start -->
+## November 1: Phase 8.1 local foundation
+
+Implemented isolated `web/` Django/PostgreSQL app with custom `accounts.User`,
+session/CSRF/login throttle and tenant-scoped read-only account API. No broker or
+ML imports, controller operations or risk changes. Separate web/.env/environment;
+existing ICMarkets/Exness root presets unchanged. 12 PostgreSQL tests and1 actual
+Chromium login/navigation/denial test passed; migrations/checks passed. First
+browser attempt preceded browser installation completion; rerun passed.
+Details/status: `docs/product_platform_progress.md`. Exact setup/start/stop/test:
+`docs/product_platform_commands.md`. Files: web/config (settings/URLs), accounts
+(identity/API), trading (metadata only), scripts/local_postgres.py (isolated DB),
+web/tests (browser journeys). Next8.2 responsive React UI. Root MFA, signup/reset,
+payments and execution are not implemented or production-ready.
+<!-- product-foundation-20261101-end -->
+
 <!-- product-mobile-20261101-start -->
 ## November 1: app-style responsive UI and Capacitor plan
 

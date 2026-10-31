@@ -1,0 +1,111 @@
+import hashlib
+import json
+from datetime import timedelta
+from functools import wraps
+from django.contrib.auth import authenticate, login, logout
+from django.db import transaction
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+from .models import LoginAttempt
+from trading.models import TradingAccount
+
+
+def authenticated(view):
+    @wraps(view)
+    @never_cache
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "authentication_required"}, status=401)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def user_data(user):
+    return {"id": str(user.public_id), "username": user.username,
+            "role": "root" if user.is_superuser else "customer", "timezone": user.timezone}
+
+
+def account_data(obj):
+    return {"id": str(obj.id), "label": obj.label, "broker": obj.broker,
+            "masked_login": obj.masked_login, "environment": obj.environment, "status": obj.status}
+
+
+@require_GET
+def health(request):
+    return JsonResponse({"service": "product-platform", "status": "ok", "execution_connected": False})
+
+
+@require_GET
+@never_cache
+def session(request):
+    return JsonResponse({"user": user_data(request.user) if request.user.is_authenticated else None,
+                         "csrf_token": get_token(request)})
+
+
+@require_POST
+@never_cache
+def sign_in(request):
+    try:
+        body = json.loads(request.body)
+        username, password = body["username"], body["password"]
+        if not isinstance(username, str) or not isinstance(password, str) or len(username) > 150 or len(password) > 4096:
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"error": "invalid_request"}, status=400)
+    # DB locking makes limits work across processes. Never trust forwarded IP headers.
+    raw_keys = ["user:" + username.lower(), "ip:" + request.META.get("REMOTE_ADDR", "unknown")]
+    now = timezone.now()
+    with transaction.atomic():
+        buckets = []
+        for raw, limit in zip(raw_keys, (5, 30)):
+            key = hashlib.sha256(raw.encode()).hexdigest()
+            LoginAttempt.objects.get_or_create(key=key, defaults={"window_started_at": now})
+            bucket = LoginAttempt.objects.select_for_update().get(key=key)
+            if now - bucket.window_started_at >= timedelta(minutes=15):
+                bucket.failures, bucket.window_started_at = 0, now
+            if bucket.failures >= limit:
+                return JsonResponse({"error": "login_rate_limited"}, status=429)
+            buckets.append(bucket)
+        user = authenticate(request, username=username, password=password)
+        for bucket in buckets:
+            bucket.failures = 0 if user else bucket.failures + 1
+            bucket.save()
+    if user is None:
+        return JsonResponse({"error": "invalid_credentials"}, status=401)
+    login(request, user)
+    return JsonResponse({"user": user_data(user), "csrf_token": get_token(request)})
+
+
+@require_POST
+@never_cache
+def sign_out(request):
+    logout(request)
+    return JsonResponse({"ok": True})
+
+
+@require_GET
+@authenticated
+def accounts(request):
+    return JsonResponse({"accounts": [account_data(obj) for obj in TradingAccount.visible_to(request.user)[:100]],
+                         "execution_connected": False})
+
+
+@require_GET
+@authenticated
+def account(request, account_id):
+    obj = TradingAccount.visible_to(request.user).filter(pk=account_id).first()
+    if obj is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    return JsonResponse({"account": account_data(obj)})
+
+
+@require_GET
+@authenticated
+def root_status(request):
+    if not request.user.is_superuser:
+        return JsonResponse({"error": "root_required"}, status=403)
+    return JsonResponse({"execution_connected": False, "controls_enabled": False,
+                         "account_count": TradingAccount.objects.count(), "phase": "8.1"})

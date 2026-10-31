@@ -1,6 +1,6 @@
 # Telegram trading product: Django, subscriptions and account operations
 
-Planning baseline: November 1, 2026. **Specification and UI concept only; not implemented.**
+Planning baseline: November 1, 2026. **Phase 8.1 implemented locally; later phases tracked below. Not production-ready.**
 Owner: project root administrator. ML development remains with the other chat.
 
 ## 1. Product direction and existing work
@@ -445,7 +445,7 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 |---|---|---|---|
 | 2.1–2.2 | Operational evidence and ten-day acceptance | Reconciled coverage and failures, not day count alone | Open |
 | 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
-| 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Planned; next implementation |
+| 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Implemented locally; 12 PostgreSQL tests + 1 browser test passed |
 | 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Concept/specification only |
 | 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Planned; remaining-time rule confirmed |
 | 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Planned; provider pending |
@@ -532,3 +532,14 @@ Sources checked for engineering planning:
 - [Calendar billing anchor examples](https://docs.stripe.com/billing/subscriptions/billing-cycle) — reference only, provider not chosen.
 - [PostgreSQL row security and bypass roles](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
 - [Playwright pytest/browser traces](https://playwright.dev/python/docs/test-runners).
+
+## Implementation evidence: Phase 8.1 (November 1)
+
+See `product_platform_progress.md` and `product_platform_commands.md`. Separate
+Django5.2.18 environment and PostgreSQL18 cluster; custom User initial migration,
+read-only tenant-scoped account API, session/CSRF/login throttle, root-only status.
+Twelve DB tests and one Chromium navigation test passed. First browser attempt
+ran before the browser download finished; rerun passed after installation.
+No execution connector, signup/email verification, password reset, root MFA or
+production deployment yet. These security journeys remain release blockers.
+Next is Phase8.2; no demo/risk/ML changes.

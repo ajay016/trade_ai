@@ -1,0 +1,27 @@
+from django.contrib.auth import get_user_model
+from django.test import LiveServerTestCase
+from playwright.sync_api import sync_playwright, expect
+
+
+class FoundationBrowserTests(LiveServerTestCase):
+    def test_root_login_navigation_and_customer_denial(self):
+        User = get_user_model()
+        User.objects.create_superuser("browser-root", "root@example.test", "fixture-browser-only-password")
+        User.objects.create_user("browser-customer", "customer@example.test", "fixture-browser-only-password")
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page()
+            page.goto(self.live_server_url + "/admin/")
+            page.get_by_label("Username:").fill("browser-root")
+            page.get_by_label("Password:", exact=True).fill("fixture-browser-only-password")
+            page.get_by_role("button", name="Log in").click()
+            expect(page.get_by_role("heading", name="Site administration")).to_be_visible()
+            page.get_by_role("link", name="Users", exact=True).click()
+            expect(page.get_by_role("link", name="browser-customer", exact=True)).to_be_visible()
+            page.get_by_role("button", name="Log out").click()
+            page.goto(self.live_server_url + "/admin/")
+            page.get_by_label("Username:").fill("browser-customer")
+            page.get_by_label("Password:", exact=True).fill("fixture-browser-only-password")
+            page.get_by_role("button", name="Log in").click()
+            expect(page.locator(".errornote")).to_be_visible()
+            browser.close()
