@@ -1,0 +1,127 @@
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import time
+from urllib.request import urlopen
+from django.contrib.auth import get_user_model
+from django.test import LiveServerTestCase
+from playwright.sync_api import sync_playwright, expect
+from trading.models import TradingAccount
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
+
+
+class WorkspaceBrowserTests(LiveServerTestCase):
+    # The Vite proxy points only at this isolated test server, never the trading app.
+    port = 8018
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.frontend = subprocess.Popen(
+            [shutil.which("node"), str(FRONTEND / "node_modules/vite/bin/vite.js"),
+             "--host", "127.0.0.1", "--port", "5178", "--strictPort"], cwd=FRONTEND,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        for _ in range(100):
+            if cls.frontend.poll() is not None:
+                raise RuntimeError("Test frontend could not start; port5178 must be free")
+            try:
+                if urlopen("http://127.0.0.1:5178", timeout=1).status == 200:
+                    break
+            except OSError:
+                time.sleep(.1)
+        else:
+            cls.frontend.terminate()
+            raise RuntimeError("Frontend readiness timed out")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.frontend.terminate()
+        cls.frontend.wait(timeout=10)
+        super().tearDownClass()
+
+    def setUp(self):
+        User = get_user_model()
+        a = User.objects.create_user("web-alice", "a@example.test", "browser-fixture-password")
+        b = User.objects.create_user("web-bob", "b@example.test", "browser-fixture-password")
+        TradingAccount.objects.create(owner=a, label="Alice only", broker="Fixture", server="fixture", masked_login="***01")
+        TradingAccount.objects.create(owner=b, label="Bob private", broker="Fixture", server="fixture", masked_login="***02")
+        self.p = sync_playwright().start()
+        self.browser = self.p.chromium.launch()
+        self.context = self.browser.new_context()
+        self.context.tracing.start(screenshots=True, snapshots=True)
+        self.page = self.context.new_page()
+        self.page_errors = []
+        self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+
+    def tearDown(self):
+        target = FRONTEND / "test-results"
+        target.mkdir(exist_ok=True)
+        self.page.screenshot(path=str(target / (self._testMethodName + ".png")), full_page=True)
+        self.context.tracing.stop(path=str(target / (self._testMethodName + ".zip")))
+        self.browser.close()
+        self.p.stop()
+        self.assertEqual(self.page_errors, [])
+
+    def test_customer_navigation_responsive_and_filters(self):
+        page = self.page
+        for width in [360, 390, 768, 1024, 1440]:
+            page.set_viewport_size({"width": width, "height": 900})
+            page.goto("http://127.0.0.1:5178/preview/customer/overview")
+            expect(page.get_by_role("heading", name="Overview", exact=True)).to_be_visible()
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"overflow at {width}")
+            nav = page.get_by_role("navigation", name="Mobile navigation" if width < 768 else "Main navigation")
+            nav.get_by_role("link", name="Accounts", exact=True).click()
+            page.get_by_role("link", name="Gold strategy", exact=False).click()
+            expect(page.get_by_role("heading", name="Gold strategy", level=1)).to_be_visible()
+            page.get_by_role("link", name="All accounts", exact=True).click()
+            nav.get_by_role("link", name="Trades & reports", exact=True).click()
+            page.get_by_label("Direction", exact=True).select_option("SELL")
+            expect(page.locator(".trade-row")).to_have_count(1)
+            page.get_by_text("Allocation details", exact=True).click()
+            expect(page.get_by_text("Stop loss filled", exact=True)).to_be_visible()
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.assertEqual(page.get_by_role("link", name="Controllers", exact=True).count(), 0)
+
+    def test_mobile_more_subscription_and_root_directory(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto("http://127.0.0.1:5178/preview/customer/overview")
+        page.get_by_role("navigation", name="Mobile navigation").get_by_role("link", name="More", exact=True).click()
+        page.get_by_role("link", name="Subscription", exact=True).click()
+        page.get_by_label("Number of accounts").fill("5")
+        expect(page.locator(".price")).to_contain_text("$200.00")
+        page.reload()
+        expect(page.get_by_role("heading", name="Subscription", exact=True)).to_be_visible()
+        page.goto("http://127.0.0.1:5178/preview/root/users")
+        page.get_by_label("Search customers").fill("Jordan")
+        expect(page.locator(".directory-row")).to_have_count(1)
+        page.get_by_role("navigation", name="Mobile navigation").get_by_role("link", name="Incidents", exact=True).click()
+        page.get_by_text("Sample incident · Quote unavailable", exact=True).click()
+        expect(page.get_by_role("button", name="Operations unavailable")).to_be_disabled()
+
+    def test_real_session_only_own_metadata_and_logout(self):
+        page = self.page
+        page.goto("http://127.0.0.1:5178/")
+        page.get_by_label("Username", exact=True).fill("web-alice")
+        page.get_by_label("Password", exact=True).fill("browser-fixture-password")
+        page.get_by_role("button", name="Sign in", exact=True).click()
+        expect(page.get_by_role("heading", name="Overview", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Alice only", exact=True)).to_be_visible()
+        expect(page.get_by_text("Bob private", exact=True)).to_have_count(0)
+        expect(page.get_by_text("$1,248.40", exact=True)).to_have_count(0)
+        page.get_by_role("button", name="Sign out", exact=True).click()
+        expect(page.get_by_role("heading", name="Sign in to your workspace")).to_be_visible()
+
+    def test_loading_error_retry_and_unavailable_page(self):
+        page = self.page
+        page.route("**/api/v1/session/", lambda route: route.abort())
+        page.goto("http://127.0.0.1:5178/")
+        expect(page.get_by_role("button", name="Retry connection")).to_be_visible()
+        page.unroute("**/api/v1/session/")
+        page.get_by_role("button", name="Retry connection").click()
+        expect(page.get_by_role("button", name="Retry connection")).to_have_count(0)
+        page.goto("http://127.0.0.1:5178/preview/customer/controllers")
+        expect(page.get_by_role("heading", name="Page not available")).to_be_visible()

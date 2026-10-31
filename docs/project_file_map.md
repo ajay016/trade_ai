@@ -1,5 +1,21 @@
 # Project file map
 
+<!-- product-ui-20261101-start -->
+## November 1: Phase 8.2 responsive web shell
+
+Implemented frontend/ React/TypeScript/Vite/Tailwind customer/root views, mobile
+bottom navigation/tablet rail/desktop sidebar, real session + scoped metadata,
+explicit fictional previews, account details/trade filters/pricing calculator.
+5unit tests and4Chromium journeys across5widths passed; integrated browser verified
+navigation and5slots=$200. Fixed tablet accessible labels. Build and dependency
+audit(0findings) passed. Android scaffold/sync passed, but no SDK/JDK/emulator:
+native checks, native auth and remaining adaptive layout refinements stay open.
+Phase8.2 PARTIAL. Independent8.3 billing can proceed. No trading/risk/ML changes.
+Commands/evidence: docs/product_platform_commands.md and product_platform_progress.md.
+New files: frontend/src(App/UI, domain fixtures/calculation/tests, API client, CSS),
+frontend/capacitor.config.ts, package lock; web/tests/test_browser_workspace.py.
+<!-- product-ui-20261101-end -->
+
 <!-- product-foundation-20261101-start -->
 ## November 1: Phase 8.1 local foundation
 

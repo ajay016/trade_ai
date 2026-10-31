@@ -22,3 +22,32 @@ Next:8.2 shared React frontend; native checks require Android tooling and macOS/
 
 The Phase8 numbers here belong to the Telegram product plan, not the separate
 research blueprint's instrument-expansion phase numbering.
+
+## Phase 8.2 — responsive web shell implemented; native acceptance open
+
+Shared React/TypeScript/Vite/Tailwind app: customer/root navigation, phone bottom
+navigation, tablet rail, desktop sidebar, account detail, trade filters, sample
+pricing calculator, role-specific incident/directory views. Signed-in sessions
+show only owned PostgreSQL metadata, with empty states instead of fictional profit.
+Explicit /preview/customer and /preview/root routes contain labelled fixtures only.
+No account connection, payment, or execution buttons can submit broker operations.
+
+Evidence: production build and5 frontend unit tests passed;4 Chromium journeys
+passed across360/390/768/1024/1440px, including account drill-down/back, trade
+filters, customer/root navigation, real login/logout and cross-user isolation,
+network error/retry. Browser testing found and fixed missing accessible names on
+the tablet icon-only navigation. Fixture creation was moved before Playwright's
+loop to fix the test harness's synchronous DB context failure. Integrated browser
+also navigated Accounts/details/More/Subscription and verified5slots => $200.
+Screenshots/traces are ignored in frontend/test-results. Local fixture preview
+was visually inspected; it is not a report of real trading performance.
+
+Capacitor Android project generation and asset sync passed. Android SDK/JDK/emulator
+are unavailable: native execution/back/keyboard acceptance is BLOCKED. iOS also
+needs macOS/Xcode. Native auth, deep links, full tablet master/detail and mobile
+filter-sheet refinements remain open; web tests do not count as native passes.
+Build-tool audit found4moderate dependency findings; a scoped rimraf->glob14.0.3
+override removed them. npm audit now0; build and Capacitor sync passed with override.
+
+Phase8.2 is PARTIAL, not a completed native app. Independent8.3 billing foundation
+can proceed without those device/layout checks; no trading/ML changes are needed.

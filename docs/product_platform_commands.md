@@ -54,3 +54,47 @@ Expected:13 tests OK, system check no issues, no model changes. Tests create/dro
 Connection refused: start the isolated PG cluster. Password error: check web/.env.
 Missing Chromium: run the Playwright install command. CSRF403: reload/login through
 the session flow; don't disable CSRF. This development server is not production hosting.
+
+## Responsive interface (Phase 8.2)
+
+Keep the Django server on8018 in one terminal. In another:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open http://127.0.0.1:5178/ to sign in, or
+http://127.0.0.1:5178/preview/customer/overview for clearly labelled fictional UI.
+Owner preview: /preview/root/overview. Ctrl+C stops only the frontend server.
+Do not mistake preview figures or badges for your real broker account state.
+
+```powershell
+npm.cmd run build
+npm.cmd test
+npm.cmd audit
+```
+
+Build checks TypeScript and production assets;5unit tests check pricing/navigation.
+From the repository root, with ports8018/5178 free (stop only the web/frontend
+servers you started, NOT demo trading):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py test tests.test_browser_workspace --noinput
+```
+
+This starts its own temporary web/frontend servers and uses PostgreSQL test data.
+Expected4browser journeys OK, including five viewport widths and real session scope.
+Screenshots/traces: frontend/test-results (ignored, fictional accounts only).
+
+Optional native scaffold, from frontend, only once for a new checkout:
+
+```powershell
+npm.cmd exec cap add android
+npm.cmd run native:sync
+```
+
+Sync copies web assets; it does NOT build/test an Android app. Android SDK/JDK and
+emulator/device still required. iOS requires a macOS/Xcode environment. Generated
+native directories are ignored and reproducible; no native login is enabled yet.
