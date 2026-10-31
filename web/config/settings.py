@@ -29,6 +29,7 @@ TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIR
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = "accounts.User"
+ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
     "NAME": os.environ.get("WEB_DB_NAME", "product_platform"),
@@ -40,6 +41,8 @@ DATABASES = {"default": {
     "OPTIONS": {"connect_timeout": 5},
     "TEST": {"NAME": os.environ.get("WEB_TEST_DB_NAME", "test_product_platform")},
 }}
+if not DATABASES["default"]["TEST"]["NAME"].startswith("test_") or DATABASES["default"]["TEST"]["NAME"] == DATABASES["default"]["NAME"]:
+    raise ImproperlyConfigured("WEB_TEST_DB_NAME must start with test_ and differ from the application database")
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

@@ -43,6 +43,7 @@ def main():
             conn.execute("CREATE DATABASE product_platform OWNER product_app")
         ENV.write_text("\n".join([
             "WEB_SECRET_KEY=" + secrets.token_urlsafe(64), "WEB_DEBUG=1",
+            "WEB_ACCOUNT_FINGERPRINT_KEY=" + secrets.token_urlsafe(64),
             "WEB_ALLOWED_HOSTS=127.0.0.1,localhost", "WEB_DB_NAME=product_platform",
             "WEB_DB_USER=product_app", "WEB_DB_PASSWORD=" + app_password,
             "WEB_DB_HOST=127.0.0.1", f"WEB_DB_PORT={PORT}",

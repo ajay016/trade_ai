@@ -53,9 +53,9 @@ class IdentityTests(TestCase):
         self.assertEqual(self.client.get("/api/v1/root/status/").status_code, 403)
         self.assertEqual(len(self.client.get("/api/v1/accounts/").json()["accounts"]), 1)
 
-    def test_no_account_or_controller_mutation_endpoint(self):
+    def test_invalid_account_creation_and_no_controller_endpoint(self):
         self.client.force_login(self.a)
-        self.assertEqual(self.client.post("/api/v1/accounts/", {}).status_code, 405)
+        self.assertEqual(self.client.post("/api/v1/accounts/", {}).status_code, 400)
         self.assertEqual(self.client.post("/api/v1/root/start/", {}).status_code, 404)
 
     def test_csrf_required_and_session_rotates(self):

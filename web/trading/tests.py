@@ -1,0 +1,104 @@
+import uuid
+from decimal import Decimal
+from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import close_old_connections
+from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
+from billing.models import PackageVersion
+from billing.services import grant_trial
+from .models import TradingAccount
+from .services import create_draft_account
+
+KEY="test-only-account-fingerprint-key-not-used-for-real-data"
+
+def payload(login="12345678"):
+    return {"label":"Test account","broker":"Fixture Broker","server":"Fixture-Demo","login":login,
+            "environment":"demo","request_id":str(uuid.uuid4())}
+
+
+@override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
+class CapacityTests(TestCase):
+    def setUp(self):
+        User=get_user_model()
+        self.root=User.objects.create_superuser("root","root@example.test")
+        self.owner=User.objects.create_user("owner","owner@example.test")
+        self.other=User.objects.create_user("other","other@example.test")
+        self.package=PackageVersion.objects.create(name="Four",mode="bundle",price=Decimal("100"),bundle_size=4)
+        self.sub=grant_trial(self.root,self.owner,self.package,4)
+        grant_trial(self.root,self.other,self.package,4)
+
+    def test_addition_has_no_execution_or_raw_login_storage(self):
+        obj,created=create_draft_account(self.owner,payload())
+        self.assertTrue(created)
+        self.assertEqual(obj.status,"not_connected")
+        self.assertEqual(obj.masked_login,"***5678")
+        self.assertNotIn("12345678",str(obj.__dict__))
+
+    def test_duplicate_retry_returns_same_draft(self):
+        data=payload()
+        first,_=create_draft_account(self.owner,data)
+        again,created=create_draft_account(self.owner,data)
+        self.assertEqual(first.pk,again.pk);self.assertFalse(created)
+        self.assertEqual(TradingAccount.objects.count(),1)
+
+    def test_short_account_number_is_not_exposed(self):
+        obj,_=create_draft_account(self.owner,payload("123"))
+        self.assertEqual(obj.masked_login,"***")
+
+    def test_same_request_with_changed_payload_rejected(self):
+        data=payload();create_draft_account(self.owner,data);data["label"]="Changed"
+        with self.assertRaises(ValidationError):create_draft_account(self.owner,data)
+
+    def test_cross_user_identity_duplicate_normalization(self):
+        create_draft_account(self.owner,payload())
+        data=payload("0012345678");data["broker"]="fixture broker";data["server"]=" fixture-demo "
+        with self.assertRaises(ValidationError):create_draft_account(self.other,data)
+        self.assertEqual(TradingAccount.objects.filter(owner=self.other).count(),0)
+
+    def test_fifth_account_denied(self):
+        for n in range(4):create_draft_account(self.owner,payload(str(100000+n)))
+        with self.assertRaises(ValidationError):create_draft_account(self.owner,payload("999999"))
+
+    def test_expiry_exact_deadline_denies_new_account(self):
+        with self.assertRaises(ValidationError):create_draft_account(self.owner,payload(),at=self.sub.trial_end)
+        create_draft_account(self.owner,payload(),at=self.sub.trial_end-timedelta(seconds=1))
+
+    def test_credentials_owner_and_bad_request_never_accepted(self):
+        for field,value in [("password","secret"),("owner",self.other.pk),("risk_limit",999)]:
+            data=payload();data[field]=value
+            with self.assertRaises(ValidationError):create_draft_account(self.owner,data)
+        self.assertEqual(TradingAccount.objects.count(),0)
+
+    def test_customer_api_creates_only_own_metadata(self):
+        self.client.force_login(self.owner);data=payload()
+        first=self.client.post("/api/v1/accounts/",data,content_type="application/json")
+        self.assertEqual(first.status_code,201);self.assertFalse(first.json()["execution_connected"])
+        self.assertEqual(self.client.post("/api/v1/accounts/",data,content_type="application/json").status_code,200)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get("/api/v1/accounts/"+first.json()["account"]["id"]+"/").status_code,404)
+
+
+@override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
+class CapacityConcurrencyTests(TransactionTestCase):
+    def test_five_simultaneous_requests_cannot_take_four_slots(self):
+        User=get_user_model()
+        root=User.objects.create_superuser("root","root@example.test")
+        owner=User.objects.create_user("owner","owner@example.test")
+        package=PackageVersion.objects.create(name="Four",mode="bundle",price=Decimal("100"),bundle_size=4)
+        grant_trial(root,owner,package,4)
+        def add(n):
+            close_old_connections()
+            try:
+                create_draft_account(owner,payload(str(100000+n)))
+                return "created"
+            except ValidationError:
+                return "denied"
+            finally:close_old_connections()
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            outcomes=list(pool.map(add,range(5)))
+        self.assertEqual(outcomes.count("created"),4)
+        self.assertEqual(outcomes.count("denied"),1)
+        self.assertEqual(TradingAccount.objects.filter(owner=owner).count(),4)

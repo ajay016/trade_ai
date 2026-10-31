@@ -88,3 +88,23 @@ Mid-cycle proration/refunds/payment terms still need owner/provider decisions.
 Phone filter sheet and tablet account master/detail built and tested.
 7workspace browser journeys passed in40.9s; production build passed.
 Native device/auth acceptance still blocked by missing tooling; no native-pass claim.
+
+## Phase 8.4 -- account capacity and entitlement registration
+
+Implemented draft account registration with active trial/paid/grace checks,
+subscription-row locking, idempotent request IDs and unique HMAC account identity.
+Five concurrent requests for four slots admit exactly four accounts. Customer
+input cannot supply another owner, risk configuration or broker password. Raw
+account numbers are discarded after masking/fingerprinting. This registers
+metadata only: broker ownership verification and encrypted credentials remain open.
+
+Evidence: 63 PostgreSQL-backed tests passed in 102.5 seconds, including nine
+Chromium journeys; five frontend unit tests, production build and dependency audit
+passed. Coverage includes exact expiry, occupied capacity, concurrent submissions,
+repeated/changed requests, cross-owner duplicates, forbidden fields, and browser
+registration followed by a capacity rejection. No orders or broker connection.
+
+The dedicated WEB_ACCOUNT_FINGERPRINT_KEY is generated in the isolated local env.
+Do not rotate it without a fingerprint migration. Real payment provider/webhook,
+automatic invoices and worker-side entitlement enforcement remain open. Provider
+country/currency question sent; independent report work can proceed while pending.

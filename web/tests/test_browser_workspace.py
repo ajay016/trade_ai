@@ -53,7 +53,7 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         TradingAccount.objects.create(owner=b, label="Bob private", broker="Fixture", server="fixture", masked_login="***02")
         root=User.objects.create_superuser("web-root","root@example.test","browser-fixture-password")
         package=PackageVersion.objects.create(name="Starter",mode="per_account",price=Decimal("25.00"),bundle_size=1)
-        grant_trial(root,a,package,1)
+        grant_trial(root,a,package,2)
         self.p = sync_playwright().start()
         self.browser = self.p.chromium.launch()
         self.context = self.browser.new_context()
@@ -208,3 +208,19 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         customer.get_by_label("Extension reason",exact=True).fill("Direct owner grant")
         customer.get_by_role("button",name="Grant extension",exact=True).click()
         expect(page.get_by_text("Access extended and recorded in the audit trail.",exact=True)).to_be_visible()
+
+    def test_account_metadata_registration_respects_subscription_slots(self):
+        self.login("web-alice")
+        page=self.page
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Accounts",exact=True).click()
+        page.get_by_text("Register account details",exact=True).click()
+        for name,value in [("Account label","Second account"),("Broker name","Fixture Broker"),("Broker server","Fixture-Demo"),("Account number","87654321")]:
+            page.get_by_label(name,exact=True).fill(value)
+        page.get_by_role("button",name="Register details",exact=True).click()
+        expect(page.get_by_text("Account details registered. Broker connection and trading remain disabled.",exact=True)).to_be_visible()
+        expect(page.get_by_role("heading",name="Second account",exact=True)).to_be_visible()
+        for name,value in [("Account label","Third account"),("Broker name","Fixture Broker"),("Broker server","Fixture-Demo"),("Account number","87654322")]:
+            page.get_by_label(name,exact=True).fill(value)
+        page.get_by_role("button",name="Register details",exact=True).click()
+        expect(page.get_by_text("All subscribed account slots are already in use",exact=True)).to_be_visible()
+        expect(page.get_by_role("heading",name="Third account",exact=True)).to_have_count(0)

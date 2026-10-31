@@ -4,11 +4,12 @@ from datetime import timedelta
 from functools import wraps
 from django.contrib.auth import authenticate, login, logout
 from django.db import transaction
+from django.core.exceptions import ValidationError, ImproperlyConfigured
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from .models import LoginAttempt
 from trading.models import TradingAccount
 
@@ -86,9 +87,19 @@ def sign_out(request):
     return JsonResponse({"ok": True})
 
 
-@require_GET
+@require_http_methods(["GET","POST"])
 @authenticated
 def accounts(request):
+    if request.method == "POST":
+        from trading.services import create_draft_account
+        try:
+            obj,created=create_draft_account(request.user,json.loads(request.body))
+        except (ValueError,TypeError,ValidationError) as exc:
+            detail="; ".join(exc.messages) if isinstance(exc,ValidationError) else "Invalid JSON account metadata"
+            return JsonResponse({"error":"account_not_added","detail":detail},status=400)
+        except ImproperlyConfigured:
+            return JsonResponse({"error":"account_setup_unavailable"},status=503)
+        return JsonResponse({"account":account_data(obj),"execution_connected":False},status=201 if created else 200)
     return JsonResponse({"accounts": [account_data(obj) for obj in TradingAccount.visible_to(request.user)[:100]],
                          "execution_connected": False})
 

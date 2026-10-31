@@ -1,5 +1,20 @@
 # P2 continuation handoff
 
+<!-- product-capacity-20261101-start -->
+## November 1: Phase 8.4 account capacity verified
+
+Draft account registration now checks own active entitlement and subscription
+slots, serializes concurrent requests and deduplicates request/account identity.
+No credentials/raw account numbers are stored; broker connection is still absent.
+Implemented in web/trading/services.py and frontend/src/AccountSetup.tsx.
+Full regression: 63 tests passed, including nine browser journeys; frontend build,
+five unit tests and npm audit passed. Read product_platform_progress.md and
+product_platform_commands.md for evidence and commands. Real payments and worker
+entitlement integration remain open. Next independent step: Phase 8.5 reports and
+incidents, using synthetic ingestion only. Demo, risk settings and ML untouched.
+<!-- product-capacity-20261101-end -->
+
+
 <!-- product-layout-20261101-start -->
 ## November 1: Phase 8.2 web layout refinements verified
 

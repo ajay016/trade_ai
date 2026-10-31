@@ -448,7 +448,7 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Implemented locally; 12 PostgreSQL tests + 1 browser test passed |
 | 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Web shell/layouts tested; native device/auth acceptance open |
 | 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows implemented; 52 combined tests passed; payment/worker integration remains |
-| 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Planned; provider pending |
+| 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Capacity/registration implemented; 63 combined tests passed; real provider/webhooks and worker enforcement pending |
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Planned |
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Planned; stop-all closes positions |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |

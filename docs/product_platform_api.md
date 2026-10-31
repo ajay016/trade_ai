@@ -44,3 +44,11 @@ transport remain production release blockers.
 Direct extension fields: days, reason, expected_revision from root/customers.
 A stale revision returns409 rather than adding trial days twice. For paid access,
 days means total days beyond paid expiry; trial days add to the trial end.
+
+Phase 8.4: POST accounts/ accepts label, broker, server, login (digits),
+environment (demo/live), request_id (UUID). Requires active own entitlement and a
+free subscription slot. Returns 201 on creation, 200 for identical retry, 400 for
+changed request, duplicate identity, invalid metadata or no capacity/access; 503
+if fingerprint configuration is missing. No broker password is accepted. The
+response is draft metadata with execution_connected=false. This does not verify
+broker ownership or enable trading.
