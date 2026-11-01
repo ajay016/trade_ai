@@ -1,5 +1,9 @@
 # Project file map
 
+<!-- product-reporting-final-20261102-start -->
+8.5d/e additions: web/reporting/collection.py (bounded locked reporting/cursors), attribution.py (account-bound execution provenance), reconciliation.py (coverage/accounting audit), models and migrations0005/0006 (CollectionProgress/DealAttribution), product_reporting_tick/product_report_attribute/product_report_audit commands, web/scripts/product_reporting_task.ps1 (independent Windows task), owner collector-status and trade/CSV allocation UI plus tests. Evidence: docs/product_reporting_automation_20261102.md.262product tests including15browser journeys;107+275simulated controller tests passed. Customer broker workers remain unimplemented.
+<!-- product-reporting-final-20261102-end -->
+
 <!-- whop-plan-20261102-start -->
 docs/product_whop_payment_plan.md defines Whop selection, 8.4g.1–g.5 gates, calendar billing compatibility, verified events, tests and fee assumptions. docs/p2_product_platform_plan.md now marks manual USDT as optional and Whop as planned, not implemented. No runtime files changed.
 <!-- whop-plan-20261102-end -->

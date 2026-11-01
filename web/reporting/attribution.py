@@ -1,0 +1,98 @@
+"""Owner-local provenance verification; no MT5, controller or order imports."""
+import hashlib
+import hmac
+import json
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from .broker_import import validate, fingerprint
+from .models import Deal, DealAttribution
+from .services import record_deal
+
+
+def read_stable(path, limit=20*1024*1024):
+    before=path.stat()
+    if before.st_size>limit:
+        raise ValidationError('Evidence exceeds bound')
+    raw=path.read_bytes()
+    after=path.stat()
+    if (before.st_size,before.st_mtime_ns)!=(after.st_size,after.st_mtime_ns):
+        raise ValidationError('Evidence changed during read; retry later')
+    return raw
+
+
+@transaction.atomic
+def attribute_capture(account, owner, capture, ledger, secret):
+    if not owner.is_superuser or not owner.is_active or account.owner_id!=owner.pk or account.environment!='demo':
+        raise ValidationError('Legacy attribution is restricted to the owner demo account')
+    _,_,_,_,_,_,payloads=validate(capture)
+    identity=capture['account']
+    if identity['environment']!='demo' or not account.identity_fingerprint or not hmac.compare_digest(
+            fingerprint(account.broker,identity['server'],identity['login']),account.identity_fingerprint):
+        raise ValidationError('Capture belongs to another account')
+    if len(secret)<32:
+        raise ValidationError('Invalid local identity key')
+    # Reproduce only the legacy identity binding. Never instantiate its broker:
+    # construction could create ledgers or interact with controller state.
+    binding=hmac.new(secret,str([identity['login'],identity['server']]).encode(),hashlib.sha256).hexdigest()
+    if ledger.get('version')!=1 or ledger.get('scope')!='owner_demo' or not hmac.compare_digest(str(ledger.get('binding','')),binding):
+        raise ValidationError('Ledger belongs to another account')
+    attempts=ledger.get('attempts')
+    if not isinstance(attempts,dict) or len(attempts)>100000:
+        raise ValidationError('Invalid execution ledger')
+    digest=hashlib.sha256(json.dumps(ledger,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    tickets={}
+    for attempt in attempts.values():
+        evidence=attempt.get('evidence') or {}
+        if attempt.get('status') not in ('FILLED','CLOSED') or evidence.get('history_verified') is not True:
+            continue
+        req=attempt.get('request') or {}
+        position=evidence.get('position_id')
+        ids=evidence.get('deal_tickets')
+        signal=req.get('signal_key')
+        if type(position) is not int or position<=0 or type(req.get('allocation')) is not int or req.get('allocation') not in (1,2) or not isinstance(ids,list) or \
+                not isinstance(signal,str) or not 1<=len(signal)<=160 or any(ord(c)<32 for c in signal):
+            raise ValidationError('Invalid verified execution evidence')
+        for ticket in ids:
+            if type(ticket) is not int or ticket<=0 or ticket in tickets:
+                raise ValidationError('Duplicate or conflicting ledger deal ownership')
+            tickets[ticket]=(position,req,evidence)
+    # Verify existing stored amounts before adding provenance. record_deal checks
+    # the complete normalized digest; any mismatch rolls back the entire batch.
+    new=0;unknown=0
+    raw_rows={r['ticket']:r for r in capture['deals']}
+    for payload in payloads:
+        source=payload['source_id']
+        row=raw_rows[int(source.split(':')[1])]
+        if payload['kind']!='trade':continue
+        existing=Deal.objects.filter(account=account,source_id=source).first()
+        if existing is None:
+            raise ValidationError('Import broker evidence before attribution')
+        _,created=record_deal(account,payload)
+        assert not created
+        match=tickets.get(row['ticket'])
+        if match is None:
+            unknown+=1;continue
+        position,req,evidence=match
+        try:
+            requested_volume=Decimal(str(req.get('volume','0')))
+            if not requested_volume.is_finite() or requested_volume<=0:
+                raise ValueError
+        except (InvalidOperation,ValueError):
+            raise ValidationError('Invalid execution volume') from None
+        expected_side=0 if req.get('side')=='BUY' else 1 if req.get('side')=='SELL' else -1
+        expected_side=expected_side if row['entry']==0 else 1-expected_side
+        if row['position_id']!=position or row['symbol']!=req.get('symbol') or row['entry'] not in (0,1) or \
+                row['type']!=expected_side or Decimal(str(row['volume']))>requested_volume:
+            raise ValidationError('Broker deal conflicts with execution ownership')
+        values=dict(signal_key=req['signal_key'],allocation=req['allocation'],position_id=position)
+        attributed=DealAttribution.objects.filter(deal=existing).first()
+        if attributed:
+            if any(getattr(attributed,k)!=v for k,v in values.items()):
+                raise ValidationError('Existing attribution conflicts with execution evidence')
+        else:
+            DealAttribution.objects.create(deal=existing,ledger_digest=digest,**values);new+=1
+    return {'status':'ATTRIBUTION_VERIFIED','new_bot_links':new,'unmatched_trade_rows':unknown,
+            'manual_inference':False,'orders_sent':0}

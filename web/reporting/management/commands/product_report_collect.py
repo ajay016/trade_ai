@@ -17,6 +17,8 @@ class Command(BaseCommand):
     def add_arguments(self,parser):
         parser.add_argument('--terminal-path',required=True)
         parser.add_argument('--days',type=int,default=1)
+        parser.add_argument('--start')
+        parser.add_argument('--end')
         target=parser.add_mutually_exclusive_group(required=True)
         target.add_argument('--account')
         target.add_argument('--register-owner-account',action='store_true')
@@ -26,6 +28,8 @@ class Command(BaseCommand):
     def handle(self,*args,**options):
         if not 1 <= options['days'] <= 31:
             raise CommandError('--days must be 1–31')
+        if bool(options['start']) != bool(options['end']):
+            raise CommandError('--start and --end must be supplied together')
         if options['register_owner_account']:
             if not options['broker'] or not get_user_model().objects.filter(username=options['owner'],is_superuser=True,is_active=True).exists():
                 raise CommandError('Create the owner login first; provide --owner USERNAME and --broker BROKER')
@@ -39,8 +43,9 @@ class Command(BaseCommand):
         if not python.is_file():
             raise CommandError('The existing Windows MT5 virtual environment was not found; standalone capture is Windows-only')
         try:
+            window = ['--start',options['start'],'--end',options['end']] if options['start'] else ['--days',str(options['days'])]
             result=subprocess.run([str(python),str(settings.BASE_DIR/'reporting/mt5_source.py'),
-                '--terminal-path',options['terminal_path'],'--days',str(options['days'])],
+                '--terminal-path',options['terminal_path'],*window],
                 capture_output=True,text=True,timeout=60,cwd=root,
                 env={k:v for k,v in os.environ.items() if not k.startswith('WEB_')},
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))

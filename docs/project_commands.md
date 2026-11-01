@@ -1,5 +1,9 @@
 # Project command reference
 
+<!-- product-reporting-final-20261102-start -->
+Product reporting now runs in its own Windows task; see docs/product_platform_commands.md for status/disable/re-enable, bounded ticks, attribution, audit and isolated tests. Demo start/status/stop/resume instructions rewritten clearly in docs/p2_project_start_commands.md with exact venv Python (no activation). Controller remains stopped, last verified READY_TO_START after no-order resume. No risk settings or ML changes.
+<!-- product-reporting-final-20261102-end -->
+
 <!-- whop-plan-20261102-start -->
 Whop is the preferred planned payment provider; merchant approval and integration are pending. No Whop commands or environment variables are implemented yet. Existing website/test commands remain in docs/product_platform_commands.md. See docs/product_whop_payment_plan.md for subphases and testing. No restart or configuration edit is needed for this plan change.
 <!-- whop-plan-20261102-end -->

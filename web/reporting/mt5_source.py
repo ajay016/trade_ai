@@ -83,13 +83,18 @@ def main():
     parser = argparse.ArgumentParser(description='Capture a bounded read-only report from an already running MT5 terminal.')
     parser.add_argument('--terminal-path', required=True)
     parser.add_argument('--days', type=int, default=1)
+    parser.add_argument('--start')
+    parser.add_argument('--end')
     args = parser.parse_args()
     if not 1 <= args.days <= 31:
         parser.error('--days must be 1–31')
     try:
         import MetaTrader5 as mt5
-        end = datetime.now(timezone.utc)
-        data = capture(mt5, args.terminal_path, end-timedelta(days=args.days), end)
+        if bool(args.start) != bool(args.end):
+            raise CaptureError('INVALID_CAPTURE_WINDOW')
+        end = datetime.fromisoformat(args.end) if args.end else datetime.now(timezone.utc)
+        start = datetime.fromisoformat(args.start) if args.start else end-timedelta(days=args.days)
+        data = capture(mt5, args.terminal_path, start, end)
         folder = Path(__file__).resolve().parents[2] / 'data/product_platform/broker_reports'
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / ('mt5_' + data['collection_id'] + '.json')

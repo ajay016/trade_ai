@@ -54,6 +54,7 @@ class Command(BaseCommand):
                 'account':str(account.pk),'snapshot':str(snapshot.pk),'new_deals':new_deals,
                 'captured_deals':snapshot.deal_count,'positions':len(snapshot.positions),
                 'history_start':snapshot.window_start.isoformat(),'history_end':snapshot.window_end.isoformat(),
+                'report_file':str(path),
                 'orders_sent':0,'controller_changed':False}))
         except ValidationError as exc:
             raise CommandError('; '.join(exc.messages)) from None

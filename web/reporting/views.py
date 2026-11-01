@@ -36,8 +36,13 @@ def deal_query(request, accounts):
     origin = request.GET.get("origin", "all")
     if origin not in ("all", "bot", "manual", "unknown"):
         raise ValueError
-    if origin != "all":
-        query = query.filter(origin=origin)
+    if origin == 'bot':
+        from django.db.models import Q
+        query = query.filter(Q(origin='bot') | Q(attribution__isnull=False))
+    elif origin == 'unknown':
+        query = query.filter(origin='unknown',attribution__isnull=True)
+    elif origin == 'manual':
+        query = query.filter(origin='manual',attribution__isnull=True)
     offset = int(request.GET.get("offset", "0"))
     if not 0 <= offset <= 100000:
         raise ValueError
@@ -45,8 +50,11 @@ def deal_query(request, accounts):
 
 
 def deal_data(obj):
+    attributed = getattr(obj,'attribution',None)
     return {"id": str(obj.id), "account": str(obj.account_id), "account_label": obj.account.label,
-            "occurred_at": obj.occurred_at.isoformat(), "kind": obj.kind, "origin": obj.origin,
+            "occurred_at": obj.occurred_at.isoformat(), "kind": obj.kind, "origin": 'bot' if attributed else obj.origin,
+            "signal_key": attributed.signal_key if attributed else None,
+            "allocation": attributed.allocation if attributed else None,
             "currency": obj.currency, "symbol": obj.symbol, "side": obj.side, "entry": obj.entry,
             "volume": str(obj.volume), "net": str(obj.profit + obj.commission + obj.swap + obj.fee),
             "cashflow": str(obj.cashflow)}
@@ -66,7 +74,7 @@ def reports(request):
     # Aggregate every matching row, not just the displayed page. Never mix currencies.
     for row in query.order_by().values("currency").annotate(**{k: Sum(k) for k in ("profit", "commission", "swap", "fee", "cashflow")}):
         sums.append({"currency": row["currency"], "trading_net": str(sum((row[k] or Decimal(0) for k in ("profit", "commission", "swap", "fee")), Decimal(0))), "cashflow": str(row["cashflow"] or Decimal(0))})
-    return JsonResponse({"rows": [deal_data(o) for o in query.select_related("account")[offset:offset+100]],
+    return JsonResponse({"rows": [deal_data(o) for o in query.select_related("account","attribution")[offset:offset+100]],
                          "totals": sorted(sums, key=lambda x: x["currency"]), "count": query.count(), "offset": offset,
                          "start": str(start), "end_exclusive": str(end), "execution_connected": False,
                          "reconciled": False})
@@ -85,14 +93,14 @@ def export(request):
     if query.count() > 10000:
         return JsonResponse({"error": "narrow_export_window"}, status=400)
     stream = io.StringIO(newline="")
-    fields = ["account_label", "occurred_at", "kind", "origin", "currency", "symbol", "side", "entry", "volume", "net", "cashflow"]
+    fields = ["account_label", "occurred_at", "kind", "origin", "currency", "symbol", "side", "entry", "volume", "net", "cashflow", "signal_key", "allocation"]
     writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
-    for obj in query.select_related("account").iterator():
+    for obj in query.select_related("account","attribution").iterator():
         row = deal_data(obj)
         # Labels/symbols can come from users/providers; keep them literal in spreadsheets.
-        for key in ("account_label", "symbol"):
-            if row[key].lstrip().startswith(("=", "+", "-", "@")) or row[key].startswith(("\t", "\r", "\n")):
+        for key in ("account_label", "symbol", "signal_key"):
+            if row[key] and (row[key].lstrip().startswith(("=", "+", "-", "@")) or row[key].startswith(("\t", "\r", "\n"))):
                 row[key] = "'" + row[key]
         writer.writerow(row)
     response = HttpResponse(stream.getvalue(), content_type="text/csv; charset=utf-8")
@@ -152,7 +160,7 @@ def broker_snapshots(request):
 def controller_workspace(request):
     if not request.user.is_superuser:
         return JsonResponse({'error': 'root_required'}, status=403)
-    from .models import ControllerEvidence
+    from .models import ControllerEvidence, CollectionProgress
     evidence = ControllerEvidence.objects.filter(owner=request.user)
     try:
         offset = int(request.GET.get('offset', '0'))
@@ -181,4 +189,9 @@ def controller_workspace(request):
         'events': [row(o) for o in evidence[offset:offset+100]], 'count': evidence.count(),
         'offset': offset, 'next_offset': offset+100 if evidence.count()>offset+100 else None,
         'previous_offset': max(0,offset-100) if offset else None,
+        'collections': [{'account_label':p.account.label,'status':p.status,
+                         'controller_status':p.controller_status,'attempted_at':p.attempted_at,
+                         'succeeded_at':p.succeeded_at,'covered_from':p.covered_from,
+                         'covered_until':p.covered_until,'failure_count':p.failure_count}
+                        for p in CollectionProgress.objects.filter(account__owner=request.user).select_related('account')],
         'controls_enabled': False, 'current_process_verified': False})

@@ -8,6 +8,11 @@ Open the repository in VS Code. Select **web/.venv/Scripts/python.exe** as the P
 
 ## Start the website
 
+Automatic owner reporting is now installed independently as the Windows task
+`TradeAI-Product-Reporting`. It runs once a minute while signed in; MT5 and
+PostgreSQL must be available. The demo controller is not required. See the
+reporting section at the end for status, manual collection and disable commands.
+
 In a VS Code PowerShell terminal:
 
 ```powershell
@@ -238,3 +243,78 @@ Tests use the separate disposable database, not the product database on port 543
 ```
 
 The targeted command verifies privacy, replay, failure handling, stale status and browser navigation; the full command runs all product regressions. This stop command stops only the isolated test database.
+
+
+## Automatic product reporting — Phase 8.5d
+
+Installed task: **TradeAI-Product-Reporting**. It runs every minute while you are
+signed in and awake. It reads the already running MT5 account; it does not start,
+stop or resume trading. No Codex usage is required for scheduled runs.
+
+Check its Windows status and latest collection output:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File web/scripts/product_reporting_task.ps1 -Action Status
+Get-Content data/product_platform/reporting-task.log -Tail 5
+```
+
+Success: LastTaskResult0 and CAUGHT_UP or NOT_DUE. WAITING_FOR_MT5 means open the
+existing terminal and wait for the next minute. CATCHING_UP means bounded history
+pages are still being imported. COLLECTOR_BUSY means another reporting tick owns
+the lock. COLLECTION_FAILED preserves the previous checkpoint; inspect the owner
+Controllers page and rerun the manual report collector for the specific reason.
+None of these states indicate whether demo trading is running.
+
+Disable or remove **only reporting**:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File web/scripts/product_reporting_task.ps1 -Action Disable
+# Optional: remove the task, retaining reports and collection checkpoints.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File web/scripts/product_reporting_task.ps1 -Action Remove
+```
+
+Reinstall/re-enable using the existing private configuration (no credentials):
+
+```powershell
+$reportingConfig = Get-Content data/product_platform/reporting-task.json -Raw | ConvertFrom-Json
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File web/scripts/product_reporting_task.ps1 -Action Install -Account $reportingConfig.account -Owner $reportingConfig.owner -TerminalPath $reportingConfig.terminal
+```
+
+The temporary `$reportingConfig` variable holds the product account UUID, owner
+username and terminal path. It does not hold a broker password. ExecutionPolicy
+Bypass applies only to this launched PowerShell process, not Windows globally.
+First-time setup on a different PC requires owner reporting registration first;
+use the returned product UUID with Install. Never reuse another customer's UUID.
+
+Run one bounded tick manually using the same saved configuration:
+
+```powershell
+$reportingConfig = Get-Content data/product_platform/reporting-task.json -Raw | ConvertFrom-Json
+.\web\.venv\Scripts\python.exe web/manage.py product_reporting_tick --account $reportingConfig.account --owner $reportingConfig.owner --terminal-path $reportingConfig.terminal
+```
+
+## Attribution and captured-history audit — Phase 8.5e
+
+Automatic reporting attempts owner-demo attribution after each successful import.
+For a specific private capture, first import it, then verify its execution links:
+
+```powershell
+# Replace CAPTURE.json with the actual private capture filename.
+.\web\.venv\Scripts\python.exe web/manage.py product_report_attribute --account $reportingConfig.account --owner $reportingConfig.owner --file "data/product_platform/broker_reports/CAPTURE.json"
+.\web\.venv\Scripts\python.exe web/manage.py product_report_audit --account $reportingConfig.account --start "2026-10-01T20:51:29.173419+00:00" --end "2026-11-01T20:51:29.173419+00:00"
+```
+
+Use the desired timezone-aware start/end dates. ATTRIBUTION_VERIFIED reports new
+bot links; repeats add0. Unmatched rows remain unknown. COVERED_ACCOUNTING_MATCHED
+means imported capture coverage and accounting agree; it is not proof every
+Telegram message was acted on. No command above sends orders.
+
+Test the new reporting subphases in the isolated PostgreSQL test database:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting portal.test_browser
+```
+
+This checks imports, attribution, coverage, concurrency/recovery, privacy and
+browser navigation. The existing full regression command remains
+`.\web\.venv\Scripts\python.exe web/scripts/test_product.py`.

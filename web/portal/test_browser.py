@@ -205,10 +205,39 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go('/accounts/'+str(self.account.pk)+'/')
         expect(self.page.get_by_role('heading',name='Open positions at capture',exact=True)).to_be_visible()
 
+    @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
+    def test_verified_allocation_visible_in_report_and_filtered_csv(self):
+        from reporting.test_broker_import import fixture_report
+        from reporting.broker_import import fingerprint, import_capture
+        from reporting.models import Deal, DealAttribution
+        def seed():
+            data=fixture_report()
+            self.account.server=data['account']['server']
+            self.account.identity_fingerprint=fingerprint('Fixture',self.account.server,data['account']['login'])
+            self.account.save();import_capture(self.account,data)
+            DealAttribution.objects.create(deal=Deal.objects.get(account=self.account,source_id='mt5:100'),
+                signal_key='fixture-signal',allocation=2,position_id=99,ledger_digest='a'*64)
+        self.db(seed)
+        self.login();self.go('/trades/?origin=bot')
+        expect(self.page.get_by_text('fixture-signal',exact=False)).to_be_visible()
+        expect(self.page.locator('tbody')).to_contain_text('TP2')
+        expect(self.page.locator('tbody')).to_contain_text('bot')
+        response=self.page.request.get(self.live_server_url+'/api/v1/reports/export/?origin=bot')
+        self.assertEqual(response.status,200)
+        self.assertIn('fixture-signal',response.text())
+        self.assertIn('allocation',response.text())
+        self.page.get_by_label('Origin',exact=True).select_option('unknown')
+        self.page.get_by_role('button',name='Apply filters').click()
+        self.assertNotIn('fixture-signal',self.page.content())
+
     def test_saved_controller_evidence_owner_navigation_and_stale_status(self):
         from tempfile import TemporaryDirectory
         from reporting.test_controller_import import fixture
         from reporting.controller_import import import_workspace
+        from reporting.models import CollectionProgress
+        self.db(lambda:CollectionProgress.objects.create(account=TradingAccount.objects.create(
+            owner=self.owner,label='Owner automatic reports',broker='Fixture',masked_login='***03'),
+            status='WAITING_FOR_MT5',controller_status='IMPORTED',failure_count=1))
         with TemporaryDirectory() as directory:
             root=Path(directory)
             fixture(root,timezone.now()-timedelta(days=1))
@@ -222,6 +251,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(section).to_contain_text('Current controller state is unknown')
             expect(section).to_contain_text('P2_MANAGEMENT_EXPIRED')
             expect(section).to_contain_text('Historical evidence only')
+            expect(section.get_by_role('heading',name='Automatic report collection')).to_be_visible()
+            expect(section).to_contain_text('WAITING_FOR_MT5')
             section.locator('details').filter(has_text='diagnostic').locator('summary').click()
             expect(section.get_by_text('trading_app/p2/demo/controller.py:123',exact=True)).to_be_visible()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width)

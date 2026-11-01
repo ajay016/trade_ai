@@ -84,6 +84,29 @@ class BrokerSnapshot(Evidence):
         indexes = [models.Index(fields=['account', 'occurred_at'])]
 
 
+class DealAttribution(models.Model):
+    """Separate provenance preserves the original append-only broker evidence."""
+    deal = models.OneToOneField(Deal, on_delete=models.PROTECT, related_name='attribution')
+    signal_key = models.CharField(max_length=160)
+    allocation = models.PositiveSmallIntegerField()
+    position_id = models.PositiveBigIntegerField()
+    ledger_digest = models.CharField(max_length=64)
+    verified_at = models.DateTimeField(auto_now_add=True)
+
+
+class CollectionProgress(models.Model):
+    """Reporting-only cursor: it never grants trading entitlement or readiness."""
+    account = models.OneToOneField('trading.TradingAccount', on_delete=models.PROTECT)
+    covered_from = models.DateTimeField(null=True)
+    covered_until = models.DateTimeField(null=True)
+    attempted_at = models.DateTimeField(null=True)
+    succeeded_at = models.DateTimeField(null=True)
+    next_due_at = models.DateTimeField(null=True)
+    status = models.CharField(max_length=40, default='NOT_COLLECTED')
+    controller_status = models.CharField(max_length=40, default='NOT_COLLECTED')
+    failure_count = models.PositiveIntegerField(default=0)
+
+
 class ControllerEvidence(models.Model):
     """Owner workspace evidence: legacy logs cannot establish customer ownership."""
     owner = models.ForeignKey('accounts.User', on_delete=models.PROTECT)

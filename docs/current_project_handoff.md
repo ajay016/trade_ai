@@ -1,5 +1,60 @@
 # Current project handoff
 
+<!-- product-reporting-final-20261102-start -->
+## November 2 — automatic reporting, attribution and demo restart checkpoint
+
+Implemented product8.5d and owner-demo portion8.5e. Windows task
+TradeAI-Product-Reporting runs every minute while signed in, reads the already
+running MT5 terminal, catches up bounded history with persistent account/terminal
+locks/cursors and imports saved diagnostics. Real automatic runs: CAUGHT_UP,
+IMPORTED, attribution VERIFIED,0failures; LastTaskResult0. No Codex required.
+No controller lifecycle or order calls exist in the collector. Keep the PC awake.
+
+31-day owner capture294deal accounting rows,117new;282verified bot links and12
+unknown. Identity-bound ledger provenance is a separate table; original deal rows
+remain immutable. Reports/CSV show target allocation and signal. Unknown does not
+mean manual; no every-Telegram-message or ten-day acceptance conclusion. Coverage
+and selected full-capture accounting totals matched the requested31-day window.
+
+Validation:262product tests passed in187.734s, including15browser journeys;
+107focused controller tests passed in120.501s and275extended controller tests
+passed in151.109s, all simulated broker tests. Corrected fixture failures are
+recorded in product_reporting_automation_20261102.md. Product schema/pip/check
+passed; actual PostgreSQL5432 backup/restore matched40tables/37migrations.
+No .env/risk/ML changes or demo orders. No controller started/restarted.
+
+Actual MT5 process was running, controller absent. Read-only resume around02:41
+Dhaka cleared/reconciled saved state;0positions/pending orders and0orders sent.
+Final status around03:00Dhaka: P2_DEMO_READY_TO_START, STOPPED, last_error=null.
+This is a dated startup check, not a guarantee of later quotes/network/signals.
+Use docs/p2_project_start_commands.md: exact venv Python run/status/stop/resume,
+no activation needed. Product reporting commands are in product_platform_commands.
+
+Next dependent product work:8.4e–f verified customer account/worker binding and
+actual dispatch entitlement, then8.6c–g broker controls/failure/capacity acceptance.
+These are not implemented by this reporting change. Whop8.4g.1 research identified
+day-based billing_period and no multi-quantity renewal variants; preserve the
+owner's calendar and bundle rules pending approved API/merchant capability.
+Whop onboarding/API credentials, SMTP/domain/hosting and real customer-worker
+setup are external dependencies; do not invent approval or activate payments.
+ML remains the other chat's scope. Shared unrelated changes must be preserved.
+<!-- product-reporting-final-20261102-end -->
+
+## November 2 — Phase 8.5d automatic product reporting
+
+Implemented bounded incremental collection with persisted PostgreSQL coverage,
+account/terminal locks, overlap and restart recovery. Owner Controllers/Incidents
+shows collector failures separately from trading status. Tests: 51 initial backend
+checks passed; responsive browser journey passed; final 11 collector tests passed
+including clock rollback. Initial fixture and test-label failures were corrected.
+Actual owner tick CAUGHT_UP, diagnostics IMPORTED, failure_count0, orders_sent0;
+Windows task TradeAI-Product-Reporting installed every minute while signed in and
+verified LastTaskResult0. No demo controller started, no risk or ML changes.
+Existing controller was stopped; read-only resume passed with zero positions and
+pending orders. 107 simulated controller regression tests passed in120.501s.
+This is startup reconciliation/simulation evidence, not a new live-signal test.
+Next:8.5e report coverage and verified execution attribution.
+
 <!-- whop-plan-20261102-start -->
 Whop is now the preferred monthly card-subscription provider (owner decision November 2). Payment plan only: no Whop runtime, credentials, webhook, merchant application or real payment exists. Updated product plan 8.4g into g.1 eligibility/contract, g.2 checkout, g.3 verified events/reconciliation, g.4 date-rule compatibility, g.5 testing; production acceptance remains 8.8b. Preserve calendar anchors, remaining-service late renewal, trials/grace and per-account/bundle pricing. Manual Binance/USDT remains optional existing code; Paddle is not selected. Written approval must describe automatic Telegram-to-MT5 execution and verify merchant country/ownership and payouts. Read docs/product_whop_payment_plan.md. Independent next product step remains 8.5d reporting automation. Documentation checked only; no new application tests, controller/risk/ML/configuration changes.
 <!-- whop-plan-20261102-end -->

@@ -1,5 +1,9 @@
 # XAUUSD research plan
 
+<!-- product-reporting-final-20261102-start -->
+Separate product8.5d/e reporting implementation only: read-only scheduled broker/history/diagnostics collection and owner-demo attribution.294captured accounting rows,282verified bot links,12unknown; no ML/model/dataset or trading-risk modifications.262product tests and107+275simulated controller tests passed. Read-only restart check passed; controller remains stopped. Research and ML work remain owned by the other chat. See docs/product_reporting_automation_20261102.md.
+<!-- product-reporting-final-20261102-end -->
+
 <!-- whop-plan-20261102-start -->
 Separate product payment-plan decision only: Whop preferred for monthly subscriptions; merchant approval and integration pending under 8.4g.1–g.5/8.8b. See docs/product_whop_payment_plan.md. No ML/research, dataset, demo-controller or risk changes; no new research conclusion or runtime test result.
 <!-- whop-plan-20261102-end -->

@@ -493,8 +493,8 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.5a | Tenant-scoped report/event storage, filters and CSV exports | Local done |
 | 8.5b | Read-only import of broker balances/equity, positions and completed deals | Implemented; actual Exness owner capture/import verified (177 accounting rows, zero captured positions); bounded manual collection |
 | 8.5c | Import controller heartbeat, halt/failure reason and recovery history | Implemented for owner workspace: saved heartbeat/halt/recovery and sanitized diagnostics imported and browsed; no independent process proof or legacy customer attribution |
-| 8.5d | Checkpoints, duplicate prevention, late/out-of-order events and reconnection | Partial: atomic capture/import, retry/overlap and newest-snapshot selection tested; **Next implementation:** scheduled incremental reporting collection and recovery from interrupted collection; trading-controller recovery is not invoked |
-| 8.5e | Reconcile broker totals to dashboard; verify manual/bot attribution | Partial: captured177rows/count/net/balance/equity independently matched to PostgreSQL; full-period coverage and ledger attribution pending |
+| 8.5d | Checkpoints, duplicate prevention, late/out-of-order events and reconnection | Implemented locally: bounded incremental ticks, PostgreSQL account/terminal locks, one-day overlap, durable cursors, interruption recovery, scheduled minute task and owner status panel; real read-only tick and Windows task verified. Production scheduling remains8.7e |
+| 8.5e | Reconcile broker totals to dashboard; verify manual/bot attribution | Implemented for owner-demo captured history:31-day capture294rows;282 verified bot links,12 unknown; covering-window accounting/gap audit and report/CSV labels. Customer-worker/manual attribution and every-channel-message acceptance remain separate gates |
 
 ### 8.6 — Private worker API and owner controls
 
@@ -515,7 +515,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 | Subphase | Deliverable | Status |
 |---|---|---|
 | 8.7a | Local startup/recovery runbook and product readiness report | Local done |
-| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done:36tables/32migrations matched |
+| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done:40tables/37migrations matched (November2) |
 | 8.7c | Domain, hosting, HTTPS, restricted network and separate service deployment | Pending selection/configuration |
 | 8.7d | Production secret storage, restricted DB users and access/security review | Partial: application guards exist; deployed configuration/review pending |
 | 8.7e | Production job scheduling, failure alerts and operational monitoring | Pending |
@@ -525,7 +525,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 
 | Subphase | Deliverable | Status |
 |---|---|---|
-| 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done: 239 tests, including 14 browser journeys |
+| 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done: 262 tests, including 15 browser journeys |
 | 8.8b | Real SMTP and Whop payment/renewal acceptance; QR receipt acceptance if manual route enabled | Pending; sandbox evidence cannot replace real provider acceptance |
 | 8.8c | End-to-end multi-account broker/demo acceptance, entitlement and owner controls | Pending |
 | 8.8d | Deployment load, outage, recovery, isolation and security acceptance | Pending |
@@ -542,7 +542,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 
 **Ready now:** local Django website and tested product workflows. **Controlled multi-user demo pilot:** after8.8b–e plus the existing trading acceptance gates pass. **Commercial website:** Phase9 review after pilot acceptance. **Android:** separate native implementation/testing; no converted website. No full-project or production-ready claim is made from 239 local tests.
 
-Implementation order from here: **8.5d–e → 8.4e–f / 8.6c–g → 8.7 deployment work → 8.8 real integration acceptance → 9 website launch**. SMTP/payment configuration can proceed in parallel. Native Android8.2e–g follows stable APIs and has its own8.8f release gate. No demo controller, risk settings or ML changes in this planning update.
+Implementation order from here: **8.4e–f / 8.6c–g → 8.7 deployment work → 8.8 real integration acceptance → 9 website launch**. SMTP/payment configuration can proceed in parallel. Native Android8.2e–g follows stable APIs and has its own8.8f release gate. No demo controller, risk settings or ML changes in this planning update.
 
 ## 11. Test and browser-navigation plan
 

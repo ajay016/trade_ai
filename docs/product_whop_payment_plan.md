@@ -100,6 +100,20 @@ verified commands and `.env.example` placeholders when the adapter is built.
 
 ## Research basis and fee assumptions
 
+### API capability checkpoint — November 2 implementation session
+
+The previously indexed create-plan documentation now redirects to the Variants
+reference. It documents `billing_period` as a number of days (30 described as
+monthly), and says renewal variants cannot enable multiple quantity. Therefore
+do not assume either exact calendar-anniversary billing or multiple recurring
+units is implemented by simply sending a quantity/30-day interval. Preserve the
+owner's calendar and bundle rules; confirm the approved merchant API version,
+date adjustment and price/slot mapping before activating checkout.8.4g.1 has
+research evidence but still lacks merchant acceptance and a verified contract;
+8.4g.2–g.5 remain unimplemented. No Whop request, account application or charge
+was sent. Sources: [Variant reference](https://docs.whop.com/api-reference/beta/variants/variant)
+and [developer entry point](https://docs.whop.com/).
+
 Checked November 2, 2026; verify again before implementation/contracting.
 Whop markets trading communities/tools, but this is not blanket acceptance of
 automatic MT5 trading. Its financial-services restrictions and merchant review
