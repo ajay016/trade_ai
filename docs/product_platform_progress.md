@@ -188,3 +188,12 @@ encrypted off-site backup/secrets custody/retention, restore application journey
 alert delivery and production failure drills. No deployment or controller action.
 References: PostgreSQL 18 pg_dump and pg_restore documentation for snapshot export
 and single-transaction restore; these are local implementation mechanisms only.
+
+## Phase 8.8 -- local cumulative acceptance checkpoint
+
+107 tests passed in 129.6 seconds, including 13 Chromium journeys and a synthetic
+cross-module lifecycle. Five frontend tests, build, npm audit (0), pip check,
+migration drift check and Android asset sync passed. Added landscape/short-screen
+navigation and expired-session checks; sidebar now scrolls on short screens.
+No native execution, external payment or broker acceptance claimed. Full evidence
+and remaining gates: product_platform_acceptance_20261101.md.

@@ -285,3 +285,25 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         expect(page.get_by_role("heading",name="Payment provider",exact=True)).to_be_visible()
         page.get_by_role("button",name="Check readiness",exact=True).click()
         expect(page.get_by_text("Not ready for customer launch",exact=True)).to_be_visible()
+
+    def test_landscape_navigation_and_expired_session(self):
+        page=self.page
+        for width,height in [(844,390),(720,420),(1366,600)]:
+            page.set_viewport_size({"width":width,"height":height})
+            page.goto("http://127.0.0.1:5178/preview/root/overview")
+            nav=page.get_by_role("navigation",name="Mobile navigation" if width<768 else "Main navigation")
+            if width<768:
+                nav.get_by_role("link",name="More",exact=True).click()
+                page.get_by_role("link",name="Help & status",exact=True).click()
+            else:
+                nav.get_by_role("link",name="Help & status",exact=True).click()
+            expect(page.get_by_role("heading",name="Help & status",exact=True)).to_be_visible()
+            self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.login("web-alice")
+        page.goto("http://127.0.0.1:5178/controllers")
+        expect(page.get_by_role("heading",name="Page not available",exact=True)).to_be_visible()
+        session=page.request.get("http://127.0.0.1:5178/api/v1/session/").json()
+        response=page.request.post("http://127.0.0.1:5178/api/v1/logout/",data={},headers={"X-CSRFToken":session["csrf_token"]})
+        self.assertEqual(response.status,200)
+        page.reload()
+        expect(page.get_by_role("heading",name="Sign in to your workspace")).to_be_visible()

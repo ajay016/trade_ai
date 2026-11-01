@@ -17,3 +17,5 @@
 
 .report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:24px}.incident dd{overflow-wrap:anywhere}.trade-row small{overflow-wrap:anywhere}.report-filters input{min-width:0}
 @media(max-width:600px){.report-filters{grid-template-columns:1fr}.trade-row{gap:12px}.trade-result{min-width:90px}}
+
+.sidebar{overflow-y:auto}.sidebar-foot{flex-shrink:0}

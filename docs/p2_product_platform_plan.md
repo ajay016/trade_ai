@@ -453,7 +453,7 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts tested; actual worker/start/restart/broker gates remain open |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
 | 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Local signed backup/restore and readiness checks passed; production hosting/security/alerts remain |
-| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Planned |
+| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Local checkpoint passed: 107 tests; real payment/worker/native/deployment acceptance remains open |
 | 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
 
 Suggested order: 8.1 -> 8.2 -> 8.3 -> 8.4/8.5 -> 8.6 -> 8.7 -> 8.8.

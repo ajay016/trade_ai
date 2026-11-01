@@ -1,5 +1,21 @@
 # P2 continuation handoff
 
+<!-- product-acceptance-20261101-start -->
+## November 1: local product acceptance checkpoint
+
+107 PostgreSQL-backed tests passed (94 backend/integration + 13 browser journeys),
+plus five frontend tests, production build, npm audit (zero), pip check, migration
+drift check and Capacitor asset sync. Actual local restore verified 26 tables and
+27 migrations. Readiness correctly remains false. Full report:
+product_platform_acceptance_20261101.md; commands: product_platform_commands.md.
+Implemented foundations across 8.1-8.7 and a local 8.8 checkpoint. Real payments,
+identity hardening, broker workers/acceptance, native devices and production
+hosting/security remain open. No demo controller, risk, ledger or ML changes.
+New files include web/tests/test_product_acceptance.py and the acceptance report;
+frontend test screenshots/traces are synthetic and ignored.
+<!-- product-acceptance-20261101-end -->
+
+
 <!-- product-recovery-20261101-start -->
 ## November 1: Phase 8.7 local recovery drill verified
 
