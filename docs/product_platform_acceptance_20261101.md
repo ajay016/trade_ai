@@ -1,68 +1,91 @@
 # Product platform local acceptance - November 1, 2026
 
-**Local checkpoint passed. Customer launch and broker execution are NOT ready.**
+**Local product checkpoint PASSED. The full Phase 8 customer release is NOT complete.**
+Demo trading, risk settings and ML were not changed or operated during this work.
 
-## Evidence actually run
+## Final evidence actually run
 
-- 107 PostgreSQL-backed tests passed in 129.6 seconds: 94 backend/integration and
-  13 Chromium browser journeys. Fixtures and fake broker only.
-- Five frontend unit tests passed; TypeScript/production build passed.
-- npm audit: zero vulnerabilities; pip check: no broken requirements.
-- Django migration drift check: no changes detected.
-- Capacitor Android asset sync passed. No native app build/device test was run.
-- Actual isolated product DB backup/restore matched 26 table counts and 27
-  migration records; the disposable restore DB was removed.
-- Readiness command reported zero pending migrations and release_ready=false.
+- 147 tests passed in 198.762 seconds: 131 backend/integration checks and 16
+  Chromium browser journeys, against isolated PostgreSQL test data.
+- Five frontend unit tests passed; TypeScript and production build passed.
+- npm audit found zero vulnerabilities; pip check found no broken requirements.
+- Django migration drift check found no changes; local schema has zero pending migrations.
+- Capacitor Android asset sync passed. No Android/iOS native build/device test ran.
+- Fresh private product DB backup/restore passed: 28 table row counts and 29
+  migration records matched. The disposable restore database was removed.
+- billing_tick ran on the local product database: zero due subscriptions, zero
+  invoices issued, zero payments and zero orders. It completed successfully.
+- product_readiness explicitly reported release_ready:false and execution_connected:false.
+- Phone and desktop screenshots were visually inspected; figures are clearly
+  marked fictional. Integrated browser preview navigation and coded Chromium
+  journeys were both used during development.
 
-## Working locally
+Earlier checkpoints of 107 and 121 tests are superseded by this final run.
+The first 147-test cumulative run failed one admin browser check; it was fixed
+and the entire suite rerun. Failed runs are not reported as successful acceptance.
 
-| Product area | Evidence and limit |
-|---|---|
-| 8.1 foundation | PostgreSQL, custom accounts.User, session/CSRF, root/tenant isolation; production identity hardening remains |
-| 8.2 web UI | Phone bottom navigation, tablet list/detail, desktop sidebar, filters and landscape navigation; native gates remain |
-| 8.3 billing core | Versioned packages, exact calendar periods, trials, grace, extensions and remaining-service renewals; no real payment |
-| 8.4 capacity | Active entitlement, request/account deduplication and concurrent slot limits; metadata registration only |
-| 8.5 reports | Currency-separated accounting/CSV, cashflow separation and stale-aware diagnostic history; synthetic ingestion only |
-| 8.6 operations | Root simulation intent/history, leases, fencing epochs and unknown-result reconciliation; no real execution bridge |
-| 8.7 recovery | Signed local logical backup/restore and release-blocker diagnostics; no production hosting/alerts/off-site backup |
-| 8.8 local checkpoint | Cross-module trial/account/report/payment-fixture/operation-fixture lifecycle and browser journeys; not full release acceptance |
+## Phase and subphase status
 
-Browser coverage includes 360/390/768/1024/1440 widths plus 720x420, 844x390 and
-1366x600 landscape/short screens; real session login/logout, expired session,
-customer/root navigation, cross-user denial, account capacity, billing grants,
-reports/export, diagnostics, operation history and readiness. Short desktop
-navigation now scrolls rather than clipping root links. Screenshots/traces are
-under frontend/test-results and contain synthetic identities/figures only.
+| Phase | Implemented and tested locally | Still required |
+|---|---|---|
+| 8.1 | Separate Django/PostgreSQL app; custom accounts.User; tenant isolation; session/CSRF; throttling; owner MFA; customer verification/recovery | Real owner enrollment and email-delivery acceptance |
+| 8.2 | React phone/tablet/desktop shell, adaptive navigation, filters, master/detail, customer/root workflows; Capacitor asset scaffold | Native authentication, SDK/device acceptance and remaining integration-backed UI |
+| 8.3 | Versioned per-account/bundle pricing, calendar billing, trials, extensions, grace, invoices and bounded renewal maintenance | Final payment terms and deployment scheduling/monitoring |
+| 8.4 | Entitlement checks, race-safe slot enforcement, idempotent account metadata registration | Selected provider, signed webhooks, refunds/proration decisions, broker ownership/credential verification and worker enforcement |
+| 8.5 | Per-account accounting rows/CSV, currency and cashflow separation, stale-aware controller observations and incident history | Authenticated real ingestion, broker-to-report reconciliation and production retention/correction workflows |
+| 8.6 | Durable root simulation commands, account leases, takeover/unknown-result handling and fault-isolation tests | Real execution bridge, per-send entitlement/fencing, actual close-all/start/resume/restart acceptance |
+| 8.7 | Root MFA, identity recovery code, local signed backup/restore, release diagnostics | Hosting/TLS, real mail/alerts, restricted production DB role, encrypted off-site backups, secret recovery, operational jobs |
+| 8.8 | Integrated local lifecycle, 16 browser journeys and regression checkpoint | Real payment/worker/native/staging acceptance and separate trading operational gate |
 
-## Failures found and fixed during this implementation
+A fake close-all test is not permission or evidence that this web app can close
+real positions. Root controls remain disabled in the UI. The existing Telegram
+engine and its operational trading acceptance were not recertified here.
 
-Accessible names on tablet navigation and selectors; fixture setup before the
-Playwright event loop; root admin import order; expired-trial extension retry;
-calendar wall-time preservation through DST; browser locator scoped to one
-expanded account; and a test-only database mock that broke teardown. Failed runs
-were not counted as passes; fixes were rerun before moving forward.
+## Browser and failure coverage
 
-## Remaining release gates
+Browser journeys cover 360/390/768/1024/1440 widths, phone/tablet/desktop and short
+landscape screens; customer/root navigation; login/logout and expired sessions;
+MFA/admin; signup/verification/reset; account capacity; package/trial/extension
+workflows; renewal/grace invoices; reports/CSV; tenant denial; incident history;
+operation history; and readiness. Screenshots/traces are ignored files under
+frontend/test-results and contain synthetic identities only.
 
-Root MFA, verified email and password recovery; external payment provider and
-signed webhooks; authenticated broker ownership/credentials and actual workers;
-per-send entitlement/fencing plus real start/restart/close-all acceptance; complete
-broker/report reconciliation; production deployment/TLS, encrypted off-site
-backups, secrets recovery and alerts; Android/iOS native authentication/device
-checks; separate operational trading acceptance. Payment country/currency/provider
-question is pending. Native SDK/device and macOS tooling are not configured.
+Backend scenarios include calendar/DST boundaries, exact expiry, late payment
+remaining-service accounting, paid-user trial denial, duplicate/concurrent
+payments and capacity requests, renewal races, stale observations, report scope,
+OTP replay/lockouts, CSRF, rejected identity links, command lease takeover,
+lost acknowledgements, unknown outcomes and one-account failure isolation.
 
-No demo controller was started, stopped, resumed, restarted or reconciled in this
-implementation. No risk setting, broker approval, execution ledger or ML file was
-changed. The new web environment and product DB are separate from the trading app.
+## Failures found and fixed
 
-Commands: product_platform_commands.md. Current continuation: current_project_handoff.md.
+- Early browser setup/accessibility selectors and root-admin initialization.
+- Expired-trial extension retry and calendar wall-time drift around DST.
+- Delayed renewal creation incorrectly backdating grace access. Only actual
+  available intervals now reduce remaining service after suspension.
+- Global no-referrer policy broke admin HTML form CSRF validation. Django uses
+  same-origin referrers; token-bearing React pages retain no-referrer and fetch
+  submission. Admin, MFA and customer recovery browser checks all pass together.
+- Test fixture/mock isolation and short-screen root navigation.
 
-## Follow-up: owner MFA hardening
+The admin referrer fix follows the compatibility guidance in
+[Django's SecurityMiddleware documentation](https://docs.djangoproject.com/en/5.2/ref/middleware/#referrer-policy).
+No CSRF, tenant, MFA or risk protection was disabled in the real configuration.
 
-Later cumulative run: 121 tests passed in 162.9 seconds, including 14 browser
-journeys. Root TOTP, encryption, replay/rate controls, admin protection and audited
-reset are now implemented. Owner enrollment remains an operator step. Fresh
-restore verified 28 tables and 28 migrations. Customer email verification and
-password recovery are still open; earlier MFA-not-implemented entries above
-are superseded by this follow-up, not by a production-release claim.
+## Next implementation and external dependencies
+
+Continue Phase 8.4 with a verified payment adapter after the owner supplies the
+merchant/business country, billing currency and payment provider. Mail service
+configuration is needed for real customer verification/recovery. Production
+hosting/budget and native tooling are needed for their respective acceptance.
+The real broker bridge stays separate from this product prototype and follows
+the existing trading/MetaApi plan; it was not connected while the owner slept.
+No paid service, public deployment, external email or real broker action occurred.
+
+The product environment is web/.venv, with private config in web/.env. The root
+trading environment and ICMarkets/Exness presets are unchanged. Real owner login
+has not been created; only synthetic test users were used. Follow
+product_platform_commands.md for owner creation/MFA, startup, tests and recovery.
+All implementation changes were committed in small scoped commits; unrelated
+working-tree changes from the ML chat were preserved.
+
+Final cleanup: temporary product web/frontend servers were stopped, and the isolated product PostgreSQL cluster was stopped after testing. Use the documented product start commands to preview it. No trading process was stopped.

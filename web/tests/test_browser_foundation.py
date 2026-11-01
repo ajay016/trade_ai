@@ -14,7 +14,8 @@ class FoundationBrowserTests(LiveServerTestCase):
         with sync_playwright() as p:
             browser = p.chromium.launch()
             page = browser.new_page()
-            page.goto(self.live_server_url + "/admin/")
+            response=page.goto(self.live_server_url + "/admin/")
+            self.assertEqual(response.headers.get("referrer-policy"),"same-origin")
             page.get_by_label("Username:").fill("browser-root")
             page.get_by_label("Password:", exact=True).fill("fixture-browser-only-password")
             page.get_by_role("button", name="Log in").click()

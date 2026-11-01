@@ -1,5 +1,11 @@
 # Product platform implementation progress
 
+## Current checkpoint
+
+Final local product checkpoint: 147 tests passed in 198.762 seconds (131 backend/integration + 16 Chromium journeys); five frontend tests, build, dependency checks and Capacitor asset sync passed. Fresh backup/restore matched 28 tables and 29 migrations. Renewal command completed with zero due records/payments/orders. Fixed admin referrer/CSRF regression found by full browser coverage, then reran all tests. Full Phase 8 release remains incomplete: real payment, mail, broker workers, hosting/alerts and native acceptance are open. Demo trading, risk settings and ML were untouched.
+
+Current status: product_platform_acceptance_20261101.md. Sections below are chronological implementation history; their earlier next-step/test counts are superseded.
+
 ## Phase 8.1 — local foundation complete
 
 November 1, 2026. Separate `web/` app; no trading_app imports or controller operations.

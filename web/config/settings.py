@@ -45,7 +45,10 @@ EMAIL_USE_TLS = os.environ.get("WEB_EMAIL_USE_TLS", "1") == "1"
 EMAIL_TIMEOUT = 5
 DEFAULT_FROM_EMAIL = os.environ.get("WEB_FROM_EMAIL", "noreply@example.invalid")
 PASSWORD_RESET_TIMEOUT = 1800
-SECURE_REFERRER_POLICY = "no-referrer"
+# Django admin uses HTML form posts: suppressing same-origin referrers can
+# produce Origin:null and fail CSRF. Token-bearing React pages set their own
+# no-referrer meta policy and submit with fetch's normal CORS origin handling.
+SECURE_REFERRER_POLICY = "same-origin"
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
     "NAME": os.environ.get("WEB_DB_NAME", "product_platform"),

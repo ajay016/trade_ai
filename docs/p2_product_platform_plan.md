@@ -1,6 +1,6 @@
 # Telegram trading product: Django, subscriptions and account operations
 
-Planning baseline: November 1, 2026. **Phase 8.1 implemented locally; later phases tracked below. Not production-ready.**
+Planning baseline: November 1, 2026. **Local implementation checkpoint passed: 147 tests. Full Phase 8 release remains incomplete; see current phase table and product_platform_acceptance_20261101.md.**
 Owner: project root administrator. ML development remains with the other chat.
 
 ## 1. Product direction and existing work
@@ -445,15 +445,15 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 |---|---|---|---|
 | 2.1–2.2 | Operational evidence and ten-day acceptance | Reconciled coverage and failures, not day count alone | Open |
 | 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
-| 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Foundation, owner MFA and customer verification/recovery implemented locally; SMTP delivery acceptance open |
-| 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Web shell/layouts tested; native device/auth acceptance open |
-| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows implemented; 52 combined tests passed; payment/worker integration remains |
-| 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Capacity/registration implemented; 63 combined tests passed; real provider/webhooks and worker enforcement pending |
-| 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Read models/UI implemented; 81 combined synthetic tests passed; actual ingestion/reconciliation open |
-| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts tested; actual worker/start/restart/broker gates remain open |
+| 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Foundation/User/identity/MFA implemented locally; real owner and email-delivery acceptance open |
+| 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Responsive web implementation tested; native device/auth acceptance and integration-backed UI remain |
+| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows and bounded renewals implemented; deployment scheduling and final payment terms remain |
+| 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Capacity/idempotent registration implemented; provider/webhooks, broker ownership and worker enforcement remain |
+| 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Reporting/diagnostic read models and UI tested; actual ingestion and broker reconciliation remain |
+| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts tested; real worker/start/restart/close-all gates remain |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
-| 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Local signed backup/restore and readiness checks passed; production hosting/security/alerts remain |
-| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Local checkpoint passed: 107 tests; real payment/worker/native/deployment acceptance remains open |
+| 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | MFA/identity code, local restore and readiness tested; real mail/hosting/alerts/off-site recovery remain |
+| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Local checkpoint passed: 147 tests including 16 browser journeys; payment/worker/native/staging acceptance remains |
 | 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
 
 Suggested order: 8.1 -> 8.2 -> 8.3 -> 8.4/8.5 -> 8.6 -> 8.7 -> 8.8.
@@ -508,14 +508,13 @@ on the number of trading days. Existing-user pricing/risk migration is separate.
    unresolved payment-entitlement errors before pilot. Test results are published
    by phase with exact environment and fake vs broker evidence labelled.
 
-No application tests or Django migrations were run in this planning turn. Browser
+Historical planning snapshot (superseded by the implementation checkpoints and current phase table): no application tests or Django migrations were run in the initial planning turn. Browser
 verification of the local concept was blocked by the integrated browser's file-URL
 security policy; no workaround or alternate browser was used. Static HTML checks
 verified unique IDs, both role panels and absence of external resources/form
 endpoints. Date arithmetic for the15-day examples was checked separately. This
 does not validate navigation, responsive rendering or any functional gate.
-No `manage.py` run commands are available yet; 8.1 must deliver
-exact setup/run/test commands and `.env.example` without touching broker presets.
+Current setup/run/test commands are now in docs/product_platform_commands.md. Broker presets remain unchanged.
 
 ## 12. Decisions to resolve before dependent implementation
 
@@ -533,16 +532,14 @@ Sources checked for engineering planning:
 - [PostgreSQL row security and bypass roles](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
 - [Playwright pytest/browser traces](https://playwright.dev/python/docs/test-runners).
 
-## Implementation evidence: Phase 8.1 (November 1)
+## Historical first checkpoint: Phase 8.1 (November 1)
 
 See `product_platform_progress.md` and `product_platform_commands.md`. Separate
 Django5.2.18 environment and PostgreSQL18 cluster; custom User initial migration,
 read-only tenant-scoped account API, session/CSRF/login throttle, root-only status.
 Twelve DB tests and one Chromium navigation test passed. First browser attempt
 ran before the browser download finished; rerun passed after installation.
-No execution connector, signup/email verification, password reset, root MFA or
-production deployment yet. These security journeys remain release blockers.
-Next is Phase8.2; no demo/risk/ML changes.
+At that initial checkpoint these features were still open. Subsequent work below implemented root MFA and customer verification/password reset; actual delivery, execution connection and deployment remain release gates. No demo/risk/ML changes.
 
 ## Customer identity checkpoint
 
