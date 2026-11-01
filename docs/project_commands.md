@@ -1,5 +1,10 @@
 # Project command reference
 
+<!-- product-controller-reports-20261102-start -->
+New one-shot product command (repository root): `.\web\.venv\Scripts\python.exe web/manage.py product_controller_collect --owner platformowner`. Imports saved local controller evidence without MT5 or controller calls. View http://localhost:8000/controllers/ or /incidents/ as owner. Full start/stop/test commands and failures: docs/product_platform_commands.md. Actual import/replay/source-preservation evidence: docs/product_controller_reporting_20261102.md.
+Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.
+<!-- product-controller-reports-20261102-end -->
+
 <!-- product-broker-reports-20261102-start -->
 New product-only reporting commands: `web/manage.py product_report_collect` captures then imports; `product_report_import` replays a saved private JSON; standalone `venv/Scripts/python.exe web/reporting/mt5_source.py` captures without Django. Exact owner/account paths and examples in docs/product_platform_commands.md. One-shot read-only, no controller/order actions; same capture is idempotent. Full test helper remains web/scripts/test_product.py (222passed). Owner login exists; root_mfa enrollment is performed privately by owner.
 <!-- product-broker-reports-20261102-end -->

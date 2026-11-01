@@ -423,7 +423,7 @@ Tables support pagination/sorting, never unbounded downloads of private logs.
 
 This retains the existing Phase8 product numbering. The lettered subphases below break down the existing deliverables; they do not represent new completed work. Historical checkpoints below are evidence of earlier states, not the current roadmap.
 
-**Local done** = implemented and automated tests passed. **Simulated** = tested without real broker effects. **Pending** = no acceptance claim. **Partial** = some code exists but the real integration remains. Latest product evidence:222tests passed (13browser journeys;19HMAC/security tests retained). Reporting evidence: product_broker_reporting_20261102.md.
+**Local done** = implemented and automated tests passed. **Simulated** = tested without real broker effects. **Pending** = no acceptance claim. **Partial** = some code exists but the real integration remains. Latest product evidence: 239 tests passed (14 browser journeys; existing HMAC/security coverage retained). Evidence: product_controller_reporting_20261102.md.
 
 ### Existing trading and hosting dependencies
 
@@ -486,8 +486,8 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 |---|---|---|
 | 8.5a | Tenant-scoped report/event storage, filters and CSV exports | Local done |
 | 8.5b | Read-only import of broker balances/equity, positions and completed deals | Implemented; actual Exness owner capture/import verified (177 accounting rows, zero captured positions); bounded manual collection |
-| 8.5c | Import controller heartbeat, halt/failure reason and recovery history | **Next implementation**; stored-event UI/staleness handling exists, actual controller-log adapter pending |
-| 8.5d | Checkpoints, duplicate prevention, late/out-of-order events and reconnection | Partial: atomic capture/import, retry/overlap and newest-snapshot selection tested; scheduled incremental collection/controller recovery pending |
+| 8.5c | Import controller heartbeat, halt/failure reason and recovery history | Implemented for owner workspace: saved heartbeat/halt/recovery and sanitized diagnostics imported and browsed; no independent process proof or legacy customer attribution |
+| 8.5d | Checkpoints, duplicate prevention, late/out-of-order events and reconnection | Partial: atomic capture/import, retry/overlap and newest-snapshot selection tested; **Next implementation:** scheduled incremental reporting collection and recovery from interrupted collection; trading-controller recovery is not invoked |
 | 8.5e | Reconcile broker totals to dashboard; verify manual/bot attribution | Partial: captured177rows/count/net/balance/equity independently matched to PostgreSQL; full-period coverage and ledger attribution pending |
 
 ### 8.6 — Private worker API and owner controls
@@ -519,7 +519,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 
 | Subphase | Deliverable | Status |
 |---|---|---|
-| 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done:222tests, including13browser journeys |
+| 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done: 239 tests, including 14 browser journeys |
 | 8.8b | Real SMTP and payment/QR receipt acceptance | Pending |
 | 8.8c | End-to-end multi-account broker/demo acceptance, entitlement and owner controls | Pending |
 | 8.8d | Deployment load, outage, recovery, isolation and security acceptance | Pending |
@@ -534,9 +534,9 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 | 9.2 | Production website subscription service / separately approved real-money execution | Not authorized or ready; requires acceptance gates and owner approval |
 | 9.3 | Signed native Android distribution and device/release acceptance | Later; requires8.8f |
 
-**Ready now:** local Django website and tested product workflows. **Controlled multi-user demo pilot:** after8.8b–e plus the existing trading acceptance gates pass. **Commercial website:** Phase9 review after pilot acceptance. **Android:** separate native implementation/testing; no converted website. No full-project or production-ready claim is made from222local tests.
+**Ready now:** local Django website and tested product workflows. **Controlled multi-user demo pilot:** after8.8b–e plus the existing trading acceptance gates pass. **Commercial website:** Phase9 review after pilot acceptance. **Android:** separate native implementation/testing; no converted website. No full-project or production-ready claim is made from 239 local tests.
 
-Implementation order from here: **8.5c–e → 8.4e–f / 8.6c–g → 8.7 deployment work → 8.8 real integration acceptance → 9 website launch**. SMTP/payment configuration can proceed in parallel. Native Android8.2e–g follows stable APIs and has its own8.8f release gate. No demo controller, risk settings or ML changes in this planning update.
+Implementation order from here: **8.5d–e → 8.4e–f / 8.6c–g → 8.7 deployment work → 8.8 real integration acceptance → 9 website launch**. SMTP/payment configuration can proceed in parallel. Native Android8.2e–g follows stable APIs and has its own8.8f release gate. No demo controller, risk settings or ML changes in this planning update.
 
 ## 11. Test and browser-navigation plan
 
@@ -662,3 +662,10 @@ Next implementation from this plan is the isolated account-worker/report ingesti
 ## Read-only reporting implementation — November2
 
 8.5b collector/import/UI implemented and exercised on the owner's running Exness demo terminal.177accounting rows imported; identical replay and a new overlapping seven-day capture added zero duplicate deals. Source totals and balance/equity matched stored evidence. No orders/controller/risk/ML changes. Owner account registration is reporting-only and does not grant trading entitlement. No background collector/scheduler is installed. Next8.5c is controller heartbeat/incident ingestion;8.5d/e still need scheduling, broader coverage and execution-ledger attribution. Evidence and remaining limitations: product_broker_reporting_20261102.md. Current commands: product_platform_commands.md.
+
+
+## Controller reporting checkpoint — November 2, 2026
+
+8.5c implemented as an owner-only, read-only adapter. Final verification: 239 tests passed, including 14 browser journeys. Actual saved evidence imported: 1,421 records (1 status, 1 saved halt flag, 1 recovery result, 1,418 diagnostic entries). Replay added zero rows; all 222 source files remained byte-identical. This is not 1,418 controller crashes or a fresh runtime-health check. Historical status is stale and explicitly shown as unknown. No orders, controller lifecycle calls, risk changes or ML changes.
+
+Next 8.5d: automatic/incremental product reporting with durable checkpoints and recovery after interruptions, separate from trading and the ML collector. 8.5e: complete history reconciliation and verified account/manual/bot/signal attribution. Legacy shared error logs cannot be assigned to a customer just because that customer has a registered account. Remaining real broker worker/entitlement controls, production deployment and external acceptance retain their existing phase gates. See product_controller_reporting_20261102.md for test evidence and limitations.

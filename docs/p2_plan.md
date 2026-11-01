@@ -1,5 +1,10 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- product-controller-reports-20261102-start -->
+Product 8.5c owner controller reporting adapter/UI implemented; actual saved artifacts imported, no execution actions. Customer attribution and runtime readiness are not inferred. Next 8.5d automatic/incremental collection, then 8.5e complete coverage/ledger reconciliation. Current product table and evidence are in docs/p2_product_platform_plan.md and docs/product_controller_reporting_20261102.md. Existing trading/risk/ML roadmap untouched.
+Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.
+<!-- product-controller-reports-20261102-end -->
+
 <!-- product-broker-reports-20261102-start -->
 Product 8.5b implemented: bounded MT5 capture, exact account fingerprint import, append-only snapshot/history and responsive views. Actual 177 row source imported/replayed/reconciled;222 tests passed.8.5c controller heartbeat/incident adapter is next;8.5d scheduling and 8.5e full coverage/ledger attribution still partial. Existing risk/controller/ML unchanged. Current product phase table updated in docs/p 2_product_platform_plan.md.
 <!-- product-broker-reports-20261102-end -->

@@ -145,3 +145,40 @@ def broker_snapshots(request):
             'history_end':latest.window_end.isoformat(),'captured_deals':latest.deal_count})
     return JsonResponse({'snapshots':rows,'execution_connected':False,'controller_health_verified':False,
                          'note':'Point-in-time read-only captures; not a live broker connection or a controller heartbeat.'})
+
+
+@require_GET
+@authenticated
+def controller_workspace(request):
+    if not request.user.is_superuser:
+        return JsonResponse({'error': 'root_required'}, status=403)
+    from .models import ControllerEvidence
+    evidence = ControllerEvidence.objects.filter(owner=request.user)
+    try:
+        offset = int(request.GET.get('offset', '0'))
+        if not 0 <= offset <= 1000000: raise ValueError
+    except ValueError:
+        return JsonResponse({'error': 'invalid_offset'}, status=400)
+    def row(obj):
+        return {'kind': obj.kind, 'occurred_at': obj.occurred_at.isoformat(),
+                'received_at': obj.received_at.isoformat(), **obj.payload}
+    status = evidence.filter(kind='status').first()
+    age = (timezone.now()-status.occurred_at).total_seconds() if status else None
+    fresh = age is not None and 0 <= age <= 30
+    saved = status.payload if status else {}
+    # A fresh file is still only a report, never independent process/broker proof.
+    label = 'unknown'
+    if fresh:
+        if saved.get('state') == 'FAILED' or saved.get('mode') == 'HALTED': label = 'reported failure'
+        elif saved.get('state') == 'STOPPED': label = 'reported stopped'
+        elif saved.get('mode') in ('EXECUTION_PAUSED', 'WAITING_FOR_MT5'): label = 'reported paused'
+        else: label = 'recent report — readiness unverified'
+    return JsonResponse({'scope': 'Owner workspace; not attributed to customer accounts',
+        'summary': label, 'stale': not fresh, 'age_seconds': int(age) if age is not None else None,
+        'last_status': row(status) if status else None,
+        'last_halt': row(evidence.filter(kind='halt').first()) if evidence.filter(kind='halt').exists() else None,
+        'last_recovery': row(evidence.filter(kind='recovery').first()) if evidence.filter(kind='recovery').exists() else None,
+        'events': [row(o) for o in evidence[offset:offset+100]], 'count': evidence.count(),
+        'offset': offset, 'next_offset': offset+100 if evidence.count()>offset+100 else None,
+        'previous_offset': max(0,offset-100) if offset else None,
+        'controls_enabled': False, 'current_process_verified': False})

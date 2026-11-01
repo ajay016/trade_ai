@@ -151,6 +151,7 @@ def workspace(request,page='overview',account_id=None):
             c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()
             c['next_offset']=c['report']['offset']+100;c['previous_offset']=max(0,c['report']['offset']-100)
         if page in ('notifications','controllers','incidents'):c['observations']=read(request,reporting.observations)
+        if root and page in ('controllers','incidents'):c['controller_data']=read(request,reporting.controller_workspace)
         if page=='controllers':c['commands']=read(request,operations.commands)['commands']
         if page=='help' and root:c['readiness']=read(request,operations.readiness)
         if page in ('subscription','packages','users'):

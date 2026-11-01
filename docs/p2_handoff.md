@@ -1,5 +1,10 @@
 # P2 continuation handoff
 
+<!-- product-controller-reports-20261102-start -->
+Product 8.5c owner workspace reporting implemented and exercised: 1,421 saved controller evidence records, replay 0 duplicates, 222 source files unchanged. No trading lifecycle/risk/ML changes. Stale saved status is unknown current state; recovery and retained halt reasons remain separate. Docs/product_controller_reporting_20261102.md records tests, artifacts and limitations. Next product 8.5d automatic/incremental reporting; 8.5e attribution still partial.
+Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.
+<!-- product-controller-reports-20261102-end -->
+
 <!-- product-broker-reports-20261102-start -->
 Product 8.5b now imports actual read-only MT5 balances/positions/history into platformowner dashboard.177 source rows imported, duplicate replay and overlapping recapture add 0 deals; captured totals independently matched.222 tests passed,13 browser journeys. No controller/order/risk/ML actions. Owner MFA setup remains user-private. Next 8.5c controller logs/heartbeat. Evidence/commands: docs/product_broker_reporting_20261102.md and docs/product_platform_commands.md.
 <!-- product-broker-reports-20261102-end -->

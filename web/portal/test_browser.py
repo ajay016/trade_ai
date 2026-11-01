@@ -62,6 +62,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('button',name='Sign in',exact=True).click()
         expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
     def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
+    def browser_datetime(self,value):
+        # datetime-local normalizes zero seconds away; use its canonical value
+        # so Playwright's fill verification also works exactly on the minute.
+        return value.replace(tzinfo=None).isoformat(timespec='seconds' if value.second else 'minutes')
     def form(self,button):return self.page.locator('form').filter(has=self.page.get_by_role('button',name=button,exact=True))
     def saved(self):expect(self.page.get_by_role('status')).to_contain_text('Saved successfully')
 
@@ -133,19 +137,19 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         f.get_by_label('Original Binance Pay receive/share link').fill('https://pay.binance.com/fixture-only');f.get_by_label('I verified these receiving details in my Binance account.').check();f.get_by_role('button').click();self.saved()
         f=self.form('Create invoice');f.get_by_label('Invoice customer').select_option(str(self.b.public_id));f.get_by_label('Invoice package').select_option(str(self.package.pk));f.get_by_role('button').click();self.saved()
         f=self.form('Publish USDT quote');f.get_by_label('Quote receiving route').select_option(label='Fixture BEP20 · BNB Smart Chain (BEP20)');f.get_by_label('Quoted USDT amount').fill('25')
-        f.get_by_label('Quote expires (UTC)').fill((timezone.now()+timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%S'));f.get_by_role('button').click();self.saved()
+        f.get_by_label('Quote expires (UTC)').fill(self.browser_datetime((timezone.now()+timedelta(hours=1)).replace(second=0)));f.get_by_role('button').click();self.saved()
         self.logout();self.login('bob');self.page.set_viewport_size(dict(width=390,height=844));self.go('/subscription/')
         expect(self.page.get_by_role('img',name='Payment QR for Fixture BEP20')).to_be_visible()
         self.page.get_by_label('Transaction reference / Binance payment ID').fill('synthetic-receipt');self.page.get_by_role('button',name='Submit payment reference').click();self.saved()
         self.assertIsNone(self.db(lambda:get_user_model().objects.get(pk=self.b.pk).ever_paid_at))
         self.logout();self.login('owner');self.go('/packages/');f=self.form('Save receipt decision')
-        f.get_by_label('Receipt decision').select_option('true');f.get_by_label('Receipt time (UTC)').fill(timezone.now().strftime('%Y-%m-%dT%H:%M:%S'))
+        f.get_by_label('Receipt decision').select_option('true');f.get_by_label('Receipt time (UTC)').fill(self.browser_datetime(timezone.now()))
         f.get_by_label(re.compile('I checked the credited receipt')).check();f.get_by_label('Review reason').fill('Verified synthetic fixture');f.get_by_role('button').click();self.saved()
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         self.logout();self.login('bob');self.go('/subscription/');expect(self.page.get_by_text('Invoice settled. No further payment is required.')).to_be_visible()
 
     def test_incidents_unknown_heartbeat_and_simulated_history(self):
-        self.login('owner');self.go('/incidents/');expect(self.page.get_by_text('unknown',exact=True)).to_have_count(2)
+        self.login('owner');self.go('/incidents/');expect(self.page.locator('section').filter(has=self.page.get_by_role('heading',name='Account status',exact=True)).get_by_text('unknown',exact=True)).to_have_count(2)
         self.page.get_by_text('Alice account · BROKER_UNCONFIRMED',exact=True).click()
         expect(self.page.get_by_text('modify',exact=True)).to_be_visible()
         self.go('/controllers/');expect(self.page.get_by_role('button',name='Operations unavailable')).to_be_disabled()
@@ -200,3 +204,30 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_text('unknown',exact=True).first).to_be_visible()
         self.go('/accounts/'+str(self.account.pk)+'/')
         expect(self.page.get_by_role('heading',name='Open positions at capture',exact=True)).to_be_visible()
+
+    def test_saved_controller_evidence_owner_navigation_and_stale_status(self):
+        from tempfile import TemporaryDirectory
+        from reporting.test_controller_import import fixture
+        from reporting.controller_import import import_workspace
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            fixture(root,timezone.now()-timedelta(days=1))
+            self.db(lambda:import_workspace(self.owner,root))
+        self.login('owner')
+        for width,height in [(390,844),(768,1024),(1440,900)]:
+            self.page.set_viewport_size(dict(width=width,height=height))
+            self.go('/controllers/')
+            section=self.page.get_by_role('region',name='Saved controller evidence')
+            expect(section.get_by_role('heading',name='Saved controller evidence')).to_be_visible()
+            expect(section).to_contain_text('Current controller state is unknown')
+            expect(section).to_contain_text('P2_MANAGEMENT_EXPIRED')
+            expect(section).to_contain_text('Historical evidence only')
+            section.locator('details').filter(has_text='diagnostic').locator('summary').click()
+            expect(section.get_by_text('trading_app/p2/demo/controller.py:123',exact=True)).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width)
+            self.go('/incidents/')
+            expect(self.page.get_by_role('heading',name='Saved controller evidence')).to_be_visible()
+        self.assertNotIn('NEVER_COPY',self.page.content())
+        self.logout();self.login('alice');self.go('/notifications/')
+        self.assertNotIn('Saved controller evidence',self.page.content())
+        self.assertNotIn('P2_MANAGEMENT_EXPIRED',self.page.content())

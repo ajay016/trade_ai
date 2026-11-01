@@ -194,3 +194,43 @@ Targeted verification (start the isolated55438 test database as described above)
 ```
 
 This checks import identity, overlap/replay, atomic rollback, accounting, stale snapshots, collector failure behavior and browser report visibility. Real validation/results: product_broker_reporting_20261102.md.
+
+
+## Saved controller status and incidents — Phase 8.5c
+
+Open this repository in VS Code and select `web/.venv/Scripts/python.exe`. The website remains one Django project; MT5 does not need to be open for this file-only import. Do not run a demo trading command for reporting.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_controller_collect --owner platformowner
+```
+
+Success: `CONTROLLER_REPORT_IMPORTED`, `source_rows`, `new_rows`, `warnings`, `orders_sent: 0`, `controller_changed: false`. Repeat runs add only new evidence. `new_rows: 0` is normal. This command ends automatically and does not start a background job.
+
+Sign in at http://localhost:8000/login/, then open **Controllers** (http://localhost:8000/controllers/) or **Incidents** (http://localhost:8000/incidents/). The **Saved controller evidence** panel shows the last heartbeat/state/reason, saved halt flag, recovery result and paginated diagnostics. Refresh after each import. These legacy workspace logs are owner-only; they are not assigned to customer accounts. More than 30 seconds without a saved heartbeat means current status is unknown, not proof of a crash. A recent report is not independent proof that trading is ready. A recovery check does not start trading; retained halt reasons may predate the latest flag.
+
+- `MISSING_STATUS`, `MISSING_HALT`, `MISSING_RECOVERY`: that source file is absent; other valid evidence may import. Missing evidence does not clear past incidents.
+- `INCOMPLETE_LOG_TAIL`: the last log line is still being written. It is deferred; repeat later.
+- Source changed during read: retry the reporting command after the writer settles. No partial database import.
+- Malformed evidence / timestamp / bounds failure: preserve source files for investigation. Nothing is deleted and no controller halt is cleared.
+- Owner required: use the active superuser username you created, not a customer login.
+
+Sources are fixed to this repository's `data/p2/reports/demo_controller.json`, `demo_restart.json`, `data/p2/demo/owner_demo/engine.json` and selected controller operations in `data/p2/logs/errors-*.jsonl`. No credentials, message bodies, balances, order records or raw exception text are copied. Import limits: 512 log files, 32 MiB total, 50,000 log rows. Missing legacy information cannot be reconstructed by importing.
+
+Website start (only if not already running):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py runserver
+```
+
+Ctrl+C in that website terminal stops the website only; repeat `runserver` to restart it. It does not stop/resume/restart demo trading. No new environment variables are required.
+
+Tests use the separate disposable database, not the product database on port 5432:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin "E:\Software\PostgreSQL18\bin"
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting.test_controller_import portal.test_browser.TemplateBrowserTests.test_saved_controller_evidence_owner_navigation_and_stale_status
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py stop --bin "E:\Software\PostgreSQL18\bin"
+```
+
+The targeted command verifies privacy, replay, failure handling, stale status and browser navigation; the full command runs all product regressions. This stop command stops only the isolated test database.

@@ -1,5 +1,10 @@
 # XAUUSD research plan
 
+<!-- product-controller-reports-20261102-start -->
+Separate product 8.5c checkpoint only: saved controller reporting imported 1,421 owner-workspace records with duplicate-safe replay and unchanged source files. No ML/model/dataset/risk/controller behavior changes or research conclusions. Diagnostics do not measure crashes or verified uptime. Next product 8.5d collection automation, independent of ML work. See docs/product_controller_reporting_20261102.md.
+Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.
+<!-- product-controller-reports-20261102-end -->
+
 <!-- product-broker-reports-20261102-start -->
 Separate product 8.5b reporting checkpoint: read-only owner Exness history capture/import/UI verified (177 rows; duplicate-safe; captured totals match).222 product tests passed. This is reporting, not ML training or demo order execution. No research dataset/model/risk/controller changes. Next product 8.5c controller-log ingestion; details docs/product_broker_reporting_20261102.md.
 <!-- product-broker-reports-20261102-end -->

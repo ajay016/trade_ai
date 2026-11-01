@@ -82,3 +82,26 @@ class BrokerSnapshot(Evidence):
         ordering = ['-occurred_at', '-received_at']
         constraints = [models.UniqueConstraint(fields=['account', 'source_id'], name='broker_snapshot_once')]
         indexes = [models.Index(fields=['account', 'occurred_at'])]
+
+
+class ControllerEvidence(models.Model):
+    """Owner workspace evidence: legacy logs cannot establish customer ownership."""
+    owner = models.ForeignKey('accounts.User', on_delete=models.PROTECT)
+    source_id = models.CharField(max_length=64)
+    kind = models.CharField(max_length=12, choices=[(v, v) for v in ('status', 'halt', 'recovery', 'diagnostic')])
+    occurred_at = models.DateTimeField()
+    received_at = models.DateTimeField(auto_now_add=True)
+    payload = models.JSONField()
+
+    class Meta:
+        ordering = ['-occurred_at', '-id']
+        constraints = [models.UniqueConstraint(fields=['owner', 'source_id'], name='controller_evidence_once')]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError('Controller evidence is append-only')
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('Controller evidence cannot be deleted through the application')

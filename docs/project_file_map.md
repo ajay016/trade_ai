@@ -1,5 +1,10 @@
 # Project file map
 
+<!-- product-controller-reports-20261102-start -->
+web/reporting/controller_import.py: bounded stable source reads, sanitization, collect/import_workspace and atomic content-derived deduplication. reporting/management/commands/product_controller_collect.py: owner-only local CLI. reporting/models.py ControllerEvidence and migration 0004: append-only workspace evidence. reporting/views.py controller_workspace and config/urls.py: owner-private paginated API. portal/templates/portal/controller_evidence.html and portal/views.py/workspace.html: saved status/halt/recovery/history panel. reporting/test_controller_import.py and portal/test_browser.py: source/privacy/staleness/replay and browser tests. docs/product_controller_reporting_20261102.md: evidence, limits, commands and phase status.
+Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.
+<!-- product-controller-reports-20261102-end -->
+
 <!-- product-broker-reports-20261102-start -->
 New reporting files: web/reporting/mt 5_source.py (allowlisted MT5 read client, existing-terminal check, private capture); broker_import.py (strict validation/account binding/atomic import/owner reporting registration); models.py BrokerSnapshot + migrations 0002/0003; management/commands/product_report_collect.py (bounded subprocess + import) and product_report_import.py (trusted local import); test_broker_import.py (25 tests). Read-only API broker-snapshots in reporting/views.py/config/urls.py; portal broker_snapshots.html/views and browser test display captured balances/positions/history with stale labels. docs/product_broker_reporting_20261102.md contains actual capture/test evidence. No model/trading/risk code changed.
 <!-- product-broker-reports-20261102-end -->
