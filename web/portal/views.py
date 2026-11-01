@@ -9,6 +9,13 @@ from django.views.decorators.http import require_http_methods
 from accounts import views as accounts
 from accounts import identity
 from billing.models import PackageVersion
+from billing import views as billing
+from billing import payment_views as payments
+from reporting import views as reporting
+from operations import views as operations
+from . import forms
+from uuid import UUID
+from django.http import Http404
 
 
 def invoke(request, view, payload=None, **kwargs):
@@ -64,3 +71,96 @@ def auth_page(request, page="login"):
 def sign_out(request):
     accounts.sign_out(request)
     return redirect("/login/")
+
+
+PAGES={'overview':'Overview','accounts':'Accounts','trades':'Trades & reports','subscription':'Subscription',
+       'users':'Customers','packages':'Packages','incidents':'Incidents','controllers':'Controllers',
+       'notifications':'Notifications','profile':'Profile','help':'Help & readiness','more':'More'}
+OWNER_PAGES={'users','packages','incidents','controllers'}
+
+
+def allowed(request):
+    return json.loads(invoke(request, accounts.session).content)['user'] is not None
+
+
+def read(request, view, **kwargs):
+    result=invoke(request,view,**kwargs)
+    if result.status_code>=400:
+        raise PageError(result.status_code,json.loads(result.content))
+    return json.loads(result.content)
+
+
+class PageError(Exception):
+    def __init__(self,status,data):self.status,self.data=status,data
+
+
+@never_cache
+@require_http_methods(["POST"])
+def action(request, action):
+    if not allowed(request):return redirect('/login/')
+    if action not in forms.ACTIONS:raise Http404
+    try:
+        view,destination,payload,kwargs=forms.decode(action,request.POST)
+        result=invoke(request,view,payload,**kwargs)
+        data=json.loads(result.content)
+        if result.status_code>=400:
+            messages.error(request,data.get('detail') or data.get('error','Request failed').replace('_',' '))
+        else:
+            messages.success(request,'Saved successfully. Refreshing this page will not repeat the action.')
+    except (ValueError,TypeError,KeyError):
+        destination=forms.ACTIONS[action][1]
+        messages.error(request,'Check the form fields and UTC dates. No request was submitted.')
+    return redirect('/'+destination+'/')
+
+
+@never_cache
+@require_http_methods(["GET"])
+def workspace(request,page='overview',account_id=None):
+    if not allowed(request):return redirect('/login/')
+    if page not in PAGES:raise Http404
+    root=request.user.is_superuser
+    if page in OWNER_PAGES and not root:return HttpResponse('Owner access required',status=403)
+    menu=['overview','accounts','trades','users','packages','incidents','controllers','help'] if root else ['overview','accounts','trades','subscription','notifications','profile','help']
+    c={'title':PAGES[page],'page':page,'root':root,'nav':[(p,PAGES[p]) for p in menu],
+       'mobile_nav':[(p,PAGES[p]) for p in menu[:3]]+[('more','More')]}
+    try:
+        c.update(read(request,accounts.accounts))
+        if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
+        if page=='accounts' and not root:c['account_form']=forms.account_form()
+        if page=='trades':
+            c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()
+            c['next_offset']=c['report']['offset']+100;c['previous_offset']=max(0,c['report']['offset']-100)
+        if page in ('notifications','controllers','incidents'):c['observations']=read(request,reporting.observations)
+        if page=='controllers':c['commands']=read(request,operations.commands)['commands']
+        if page=='help' and root:c['readiness']=read(request,operations.readiness)
+        if page in ('subscription','packages','users'):
+            c.update(read(request,billing.packages))
+        if page=='subscription':
+            c.update(read(request,billing.subscription))
+            c['extension_form']=forms.form('request_extension','Request extension',[forms.field('days','Total extra days requested','number',1),forms.field('reason','Reason','textarea')])
+        if page=='packages':c['package_form']=forms.package_form()
+        if page in ('subscription','packages'):
+            c['payments']=read(request,payments.workspace)
+            if root:
+                customers=read(request,billing.root_customers)['customers']
+                c['payment_forms']=forms.payment_forms(c['payments'],customers,c['packages'])
+            for claim in c['payments']['claims']:
+                if root and claim['status']=='pending':claim['form']=forms.receipt_form(claim)
+            for route in c['payments'].get('routes',[]):
+                route['form']=forms.form('retire','Retire '+route['label'],[forms.field('reason','Retirement reason')],target=route['id'])
+        if page=='users':
+            c.update(read(request,billing.root_customers))
+            search=request.GET.get('search','').casefold()
+            c['customers']=[u for u in c['customers'] if search in u['username'].casefold()]
+            c['trial_form']=forms.form('trial','Grant trial',[
+                forms.field('owner','Customer','select',options=[(u['id'],u['username']) for u in c['customers'] if not u['ever_paid'] and not u['subscription']]),
+                forms.field('package','Package','select',options=[(p['id'],p['name']) for p in c['packages']]),
+                forms.field('slots','Account slots','number',1),forms.field('days','Trial days (blank uses owner default)','number',required=False)])
+            for customer in c['customers']:
+                sub=customer['subscription']
+                if sub:customer['form']=forms.form('extend','Grant extension',[forms.field('days','Extension days','number'),forms.field('reason','Extension reason'),forms.field('expected_revision','','hidden',sub['revision'])],target=sub['id'],note='Trial days add to its end. Paid extensions are the total days beyond original expiry.')
+            for item in c['requests']:
+                item['form']=forms.form('extension_decision','Save decision',[forms.field('approve','Decision','select',options=[('false','Decline'),('true','Approve within policy')]),forms.field('reason','Decision reason')],target=item['id'])
+    except PageError as exc:
+        return render(request,'portal/problem.html',{'error':exc.data.get('detail') or exc.data.get('error'),'title':'Request unavailable'},status=exc.status)
+    return render(request,'portal/workspace.html',c)

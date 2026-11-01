@@ -1,0 +1,173 @@
+"""Real Chromium journeys against Django's own test server, without Node/Vite."""
+from pathlib import Path
+from datetime import timedelta
+import re
+import uuid
+import pyotp
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.contrib.auth import get_user_model
+from django.test import override_settings
+from django.utils import timezone
+from django.core import mail
+from playwright.sync_api import sync_playwright, expect
+from billing.models import PackageVersion, Subscription, ExtensionRequest
+from billing.services import grant_trial
+from billing.maintenance import renewals
+from trading.models import TradingAccount
+from reporting.services import record_deal, record_observation
+from operations.services import request_simulation
+from accounts.mfa import enroll_root
+
+
+@override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
+                   PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class TemplateBrowserTests(StaticLiveServerTestCase):
+    def setUp(self):
+        U=get_user_model()
+        self.a=U.objects.create_user('alice','alice@example.test','fixture-password')
+        self.b=U.objects.create_user('bob','bob@example.test','fixture-password')
+        self.owner=U.objects.create_superuser('owner','owner@example.test','fixture-password')
+        self.package=PackageVersion.objects.create(name='Starter',mode='per_account',price='25',currency='USDT')
+        self.sub=grant_trial(self.owner,self.a,self.package,2)
+        self.account=TradingAccount.objects.create(owner=self.a,label='Alice account',broker='Fixture',masked_login='***01')
+        self.other=TradingAccount.objects.create(owner=self.b,label='Bob private',broker='Fixture',masked_login='***02')
+        record_deal(self.account,dict(source_id='fixture-deal',occurred_at=timezone.now(),kind='trade',origin='bot',currency='USD',symbol='XAUUSD',side='SELL',entry='out',volume='0.02',profit='10',commission='-1'))
+        record_observation(self.account,dict(source_id='fixture-event',occurred_at=timezone.now()-timedelta(minutes=5),status='halted',code='BROKER_UNCONFIRMED',operation='modify',attempt=2,retryable=True))
+        request_simulation(self.owner,uuid.uuid4(),'close_all','Synthetic template browser fixture')
+        self.p=sync_playwright().start();self.browser=self.p.chromium.launch()
+        self.context=self.browser.new_context();self.page=self.context.new_page()
+        self.page.set_default_timeout(8000)
+        self.errors=[];self.page.on('pageerror',lambda e:self.errors.append(str(e)))
+
+    def tearDown(self):
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+        folder.mkdir(parents=True,exist_ok=True)
+        self.page.screenshot(path=str(folder/(self._testMethodName+'.png')),full_page=True)
+        self.context.close();self.browser.close();self.p.stop()
+        self.assertEqual(self.errors,[])
+
+    def db(self, fn):
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import connections
+        def run():
+            try:return fn()
+            finally:connections.close_all()
+        with ThreadPoolExecutor(max_workers=1) as pool:return pool.submit(run).result()
+
+    def go(self,path):return self.page.goto(self.live_server_url+path)
+    def login(self,user='alice',password='fixture-password',otp=None):
+        self.go('/login/');self.page.get_by_label('Username',exact=True).fill(user)
+        self.page.get_by_label('Password',exact=True).fill(password)
+        if otp:self.page.get_by_label('Authenticator code (owner)',exact=True).fill(otp)
+        self.page.get_by_role('button',name='Sign in',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+    def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
+    def form(self,button):return self.page.locator('form').filter(has=self.page.get_by_role('button',name=button,exact=True))
+    def saved(self):expect(self.page.get_by_role('status')).to_contain_text('Saved successfully')
+
+    def test_customer_navigation_mobile_tablet_desktop(self):
+        self.login()
+        for width,height in [(360,800),(390,844),(768,1024),(1024,768),(1440,900),(844,390)]:
+            self.page.set_viewport_size(dict(width=width,height=height))
+            for path in ['overview','accounts','subscription','notifications','profile','help','more']:
+                self.go('/'+path+'/')
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
+            self.go('/accounts/');self.page.get_by_role('link',name=re.compile('Alice account')).click()
+            expect(self.page.get_by_role('heading',name='Alice account')).to_be_visible()
+        self.assertNotIn('Bob private',self.page.content())
+        self.page.go_back();self.page.reload()
+
+    def test_customer_register_account_and_capacity_failure(self):
+        self.login();self.go('/accounts/')
+        self.page.locator('summary').filter(has_text='Register account details').click()
+        f=self.form('Register account details')
+        for name,value in [('Account label','Added account'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123456')]:f.get_by_label(name,exact=True).fill(value)
+        f.get_by_role('button').click();self.saved()
+        self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+        self.page.reload();self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+        self.page.locator('summary').filter(has_text='Register account details').click();f=self.form('Register account details')
+        for name,value in [('Account label','Over capacity'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123457')]:f.get_by_label(name,exact=True).fill(value)
+        f.get_by_role('button').click();expect(self.page.get_by_role('alert')).to_be_visible()
+        self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+
+    def test_reports_filters_csv_and_private_targets(self):
+        self.login();self.go('/trades/')
+        expect(self.page.get_by_text(re.compile(r'USD · Trading net 9\.0+ · Cashflow 0'))).to_be_visible()
+        with self.page.expect_download() as d:self.page.get_by_role('link',name='Export CSV').click()
+        self.assertIn('Alice account',Path(d.value.path()).read_text())
+        self.page.get_by_label('Origin',exact=True).select_option('manual');self.page.get_by_role('button',name='Apply filters').click()
+        expect(self.page.get_by_text('No records in this period.')).to_be_visible()
+        self.assertEqual(self.go('/accounts/'+str(self.other.pk)+'/').status,404)
+        self.assertEqual(self.go('/users/').status,403)
+
+    def test_owner_navigation_package_creation_and_trial(self):
+        self.login('owner')
+        for width in [390,768,1440]:
+            self.page.set_viewport_size(dict(width=width,height=900))
+            for path in ['users','packages','incidents','controllers','help']:
+                self.go('/'+path+'/');self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
+        self.go('/packages/');f=self.form('Create package')
+        f.get_by_label('Package name').fill('Four accounts');f.get_by_label('Price',exact=True).fill('100')
+        f.get_by_role('button').click();self.saved()
+        self.assertTrue(self.db(lambda:PackageVersion.objects.filter(name='Four accounts').exists()))
+        self.go('/users/');f=self.form('Grant trial')
+        f.get_by_label('Customer',exact=True).select_option(str(self.b.public_id));f.get_by_label('Package',exact=True).select_option(str(self.package.pk))
+        f.get_by_role('button').click();self.saved()
+        self.assertTrue(self.db(lambda:Subscription.objects.filter(owner=self.b).exists()))
+
+    def test_extension_request_owner_decision_and_direct_extension(self):
+        self.login();self.go('/subscription/');f=self.form('Request extension')
+        f.get_by_label('Total extra days requested').fill('2');f.get_by_label('Reason',exact=True).fill('Fixture request')
+        f.get_by_role('button').click();self.saved();self.logout();self.login('owner');self.go('/users/')
+        f=self.form('Save decision');f.get_by_label('Decision',exact=True).select_option('true');f.get_by_label('Decision reason').fill('Fixture review');f.get_by_role('button').click();self.saved()
+        self.assertEqual(self.db(lambda:ExtensionRequest.objects.get().status),'approved')
+        self.page.get_by_text('Grant an extension',exact=True).click();f=self.form('Grant extension')
+        f.get_by_label('Extension days').fill('1');f.get_by_label('Extension reason').fill('Fixture direct grant');f.get_by_role('button').click();self.saved()
+
+    def test_payment_setup_customer_claim_and_owner_receipt(self):
+        self.login('owner');self.go('/packages/')
+        f=self.form('Save USDT wallet receiving instructions')
+        f.get_by_label('Route name').fill('Fixture BEP20');f.get_by_label('Receiving wallet address').fill('0x'+'1'*40)
+        f.get_by_label('I verified these receiving details in my Binance account.').check();f.get_by_role('button').click();self.saved()
+        f=self.form('Save Binance Pay receiving instructions');f.get_by_label('Route name').fill('Fixture Pay');f.get_by_label('Binance receiving UID / Pay ID').fill('12345678')
+        f.get_by_label('Original Binance Pay receive/share link').fill('https://pay.binance.com/fixture-only');f.get_by_label('I verified these receiving details in my Binance account.').check();f.get_by_role('button').click();self.saved()
+        f=self.form('Create invoice');f.get_by_label('Invoice customer').select_option(str(self.b.public_id));f.get_by_label('Invoice package').select_option(str(self.package.pk));f.get_by_role('button').click();self.saved()
+        f=self.form('Publish USDT quote');f.get_by_label('Quote receiving route').select_option(label='Fixture BEP20 · BNB Smart Chain (BEP20)');f.get_by_label('Quoted USDT amount').fill('25')
+        f.get_by_label('Quote expires (UTC)').fill((timezone.now()+timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M:%S'));f.get_by_role('button').click();self.saved()
+        self.logout();self.login('bob');self.page.set_viewport_size(dict(width=390,height=844));self.go('/subscription/')
+        expect(self.page.get_by_role('img',name='Payment QR for Fixture BEP20')).to_be_visible()
+        self.page.get_by_label('Transaction reference / Binance payment ID').fill('synthetic-receipt');self.page.get_by_role('button',name='Submit payment reference').click();self.saved()
+        self.assertIsNone(self.db(lambda:get_user_model().objects.get(pk=self.b.pk).ever_paid_at))
+        self.logout();self.login('owner');self.go('/packages/');f=self.form('Save receipt decision')
+        f.get_by_label('Receipt decision').select_option('true');f.get_by_label('Receipt time (UTC)').fill(timezone.now().strftime('%Y-%m-%dT%H:%M:%S'))
+        f.get_by_label(re.compile('I checked the credited receipt')).check();f.get_by_label('Review reason').fill('Verified synthetic fixture');f.get_by_role('button').click();self.saved()
+        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        self.logout();self.login('bob');self.go('/subscription/');expect(self.page.get_by_text('Invoice settled. No further payment is required.')).to_be_visible()
+
+    def test_incidents_unknown_heartbeat_and_simulated_history(self):
+        self.login('owner');self.go('/incidents/');expect(self.page.get_by_text('unknown',exact=True)).to_have_count(2)
+        self.page.get_by_text('Alice account · BROKER_UNCONFIRMED',exact=True).click()
+        expect(self.page.get_by_text('modify',exact=True)).to_be_visible()
+        self.go('/controllers/');expect(self.page.get_by_role('button',name='Operations unavailable')).to_be_disabled()
+        expect(self.page.get_by_text(re.compile('Alice account · close_all'))).to_be_visible()
+
+    def test_expired_session_and_owner_mfa(self):
+        secret=self.db(lambda:enroll_root(self.owner))
+        with override_settings(REQUIRE_ROOT_MFA=True):
+            self.login('owner',otp=pyotp.TOTP(secret).now())
+            self.go('/packages/');expect(self.page.get_by_role('heading',name='Packages',exact=True)).to_be_visible()
+            self.context.clear_cookies();self.go('/packages/');expect(self.page.get_by_role('heading',name='Sign in',exact=True)).to_be_visible()
+
+    def test_identity_signup_verify_and_password_recovery(self):
+        password='Strong-fixture-password-492!'
+        with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL=self.live_server_url):
+            self.go('/register/');self.page.get_by_label('Username',exact=True).fill('newcustomer');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Create an account',exact=True).click()
+            self.assertEqual(len(mail.outbox),1)
+            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Verify your email',exact=True).click()
+            self.login('newcustomer',password);self.logout();self.go('/forgot-password/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_role('button',name='Reset your password',exact=True).click()
+            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password+'new');self.page.get_by_role('button',name='Choose a new password',exact=True).click();self.login('newcustomer',password+'new')
+
+    def test_renewal_grace_invoice_visible(self):
+        now=timezone.now();self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(paid_through=now-timedelta(minutes=1),trial_end=None,anchor_day=now.day))
+        self.db(lambda:renewals(at=now));self.login();self.go('/subscription/')
+        expect(self.page.get_by_text('grace',exact=True)).to_be_visible();expect(self.page.get_by_text('Unpaid',exact=True)).to_have_count(1)

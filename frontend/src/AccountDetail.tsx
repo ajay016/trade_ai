@@ -1,6 +1,0 @@
-import {Link} from 'react-router-dom';
-import {ArrowLeft,Wallet} from 'lucide-react';
-import type {Account} from './domain';
-export default function AccountDetail({accounts,selected,prefix}:{accounts:Account[];selected:Account|undefined;prefix:string}){
- return <div className="account-detail-layout"><nav className="account-master panel" aria-label="Account list"><h2>Your accounts</h2>{accounts.map(a=><Link to={prefix+'accounts/'+a.id} key={a.id} className={selected?.id===a.id?'selected':''} aria-current={selected?.id===a.id?'page':undefined}><Wallet size={18}/><span>{a.label}<small>{a.masked_login}</small></span></Link>)}</nav><section className="panel"><Link className="text-link" to={prefix+'accounts'}><ArrowLeft size={16}/> All accounts</Link>{selected?<><h2>{selected.label}</h2><span className={'badge '+selected.status}>{selected.status.replaceAll('_',' ')}</span><dl className="details"><dt>Broker</dt><dd>{selected.broker}</dd><dt>Account</dt><dd>{selected.masked_login}</dd><dt>Environment</dt><dd>{selected.environment}</dd><dt>Execution</dt><dd>Not connected to this platform</dd></dl><p>Broker credentials are never displayed here. This screen cannot place or modify trades.</p></>:<div className="empty"><h3>Account not found</h3><p>This account is unavailable in your workspace.</p></div>}</section></div>
-}
