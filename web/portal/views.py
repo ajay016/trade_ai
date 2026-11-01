@@ -142,6 +142,10 @@ def workspace(request,page='overview',account_id=None):
     try:
         c.update(read(request,accounts.accounts))
         if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
+        if page in ('overview','accounts'):
+            c['broker_data']=read(request,reporting.broker_snapshots)
+            if account_id:
+                c['broker_data']['snapshots']=[s for s in c['broker_data']['snapshots'] if s['account']==str(account_id)]
         if page=='accounts' and not root:c['account_form']=forms.account_form()
         if page=='trades':
             c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()

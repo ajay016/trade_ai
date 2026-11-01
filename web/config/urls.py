@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/v1/root/readiness/", operations_views.readiness),
     path("api/v1/root/commands/", operations_views.commands),
     path("api/v1/reports/", reporting_views.reports),
+    path("api/v1/broker-snapshots/", reporting_views.broker_snapshots),
     path("api/v1/reports/export/", reporting_views.export),
     path("api/v1/observations/", reporting_views.observations),
     path("admin/", admin.site.urls),

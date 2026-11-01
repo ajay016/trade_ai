@@ -1,5 +1,9 @@
 # Project command reference
 
+<!-- product-broker-reports-20261102-start -->
+New product-only reporting commands: `web/manage.py product_report_collect` captures then imports; `product_report_import` replays a saved private JSON; standalone `venv/Scripts/python.exe web/reporting/mt5_source.py` captures without Django. Exact owner/account paths and examples in docs/product_platform_commands.md. One-shot read-only, no controller/order actions; same capture is idempotent. Full test helper remains web/scripts/test_product.py (222passed). Owner login exists; root_mfa enrollment is performed privately by owner.
+<!-- product-broker-reports-20261102-end -->
+
 <!-- native-android-roadmap-20261102-start -->
 Native Android direction supersedes Capacitor/npm native-sync commands. No Android project or run command exists yet. Website command remains web/manage.py runserver via web/.venv (localhost8000); current runbook docs/product_platform_commands.md. Phase/status detail is docs/p2_product_platform_plan.md section10. No commands executed against trading in this planning update.
 <!-- native-android-roadmap-20261102-end -->

@@ -1,5 +1,9 @@
 # P2 continuation handoff
 
+<!-- product-broker-reports-20261102-start -->
+Product 8.5b now imports actual read-only MT5 balances/positions/history into platformowner dashboard.177 source rows imported, duplicate replay and overlapping recapture add 0 deals; captured totals independently matched.222 tests passed,13 browser journeys. No controller/order/risk/ML actions. Owner MFA setup remains user-private. Next 8.5c controller logs/heartbeat. Evidence/commands: docs/product_broker_reporting_20261102.md and docs/product_platform_commands.md.
+<!-- product-broker-reports-20261102-end -->
+
 <!-- native-android-roadmap-20261102-start -->
 Product roadmap now uses native Android Studio/Kotlin/Compose, not Capacitor. Full current Phase8 lettered status table: docs/p2_product_platform_plan.md section10. Next8.5b read-only source ingestion; real worker and production gates remain pending.196local tests are the previous verified result, not a new trading acceptance claim. Documentation only; demo/risk/ML unchanged.
 <!-- native-android-roadmap-20261102-end -->

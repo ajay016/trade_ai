@@ -64,7 +64,7 @@ Owner navigation:
 - **Django admin → Billing policy:** default trial length, grace and extension limits.
 - **Controllers / Incidents:** stored observations and command history. Real broker controls are intentionally disconnected.
 
-Customer navigation: Accounts, Trades & reports, Subscription, Notifications, Profile and Help. Reports can be empty because the real broker-data importer is not connected. Registering account metadata does not start trading. Dates in owner forms are explicitly **UTC**. Manual payment setup: [product_manual_payments.md](product_manual_payments.md).
+Customer navigation: Accounts, Trades & reports, Subscription, Notifications, Profile and Help. Reports show imported broker captures; they remain empty until collection/import succeeds. Registering account metadata does not start trading. Dates in owner forms are explicitly **UTC**. Manual payment setup: [product_manual_payments.md](product_manual_payments.md).
 
 A customer's payment claim never activates access. The owner must independently verify the receipt before approval. Receiving addresses/Pay ID belong in the private owner UI, never .env, Git or chat.
 
@@ -138,7 +138,59 @@ Read [product_worker_security.md](product_worker_security.md) before provisionin
 | Email delivery unavailable | Configure/test SMTP before customer onboarding. |
 | Owner MFA required / code rejected | Enroll owner authenticator; use a fresh code and correct system time. |
 | CSRF403 | Reload the page and sign in through its normal origin; do not disable CSRF. |
-| Blank trading reports | No real broker-data ingestion is connected yet. |
+| Blank trading reports | Run the read-only collector below for the intended registered account; check the report date range. |
 | Test cluster unavailable | Start the isolated55438 test cluster; don't redirect tests into the product DB. |
 
 The Django development server is for local use. Production hosting, TLS, mail, receiving-route acceptance, native app packaging and real worker integration remain deployment gates.
+
+## Read your MT5 account into the dashboard — Phase 8.5
+
+This is **read-only reporting**, not demo trading. It does not start/stop/resume the controller, place/modify/close orders, switch MT5 accounts or change risk settings. Collection is a single bounded run, not a scheduler or live feed.
+
+1. Open the **MetaTrader 5 desktop application**, using the same account you normally view. This means the MT5 window, not a PowerShell trading command. Leave it connected; no broker password goes into the website or this command.
+2. Your owner username is **platformowner**, created by you. If owner MFA has not been enrolled yet, run the following privately and add the displayed setup key to your authenticator app. Do not paste the key into chat:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py root_mfa platformowner
+```
+
+3. From the repository root, collect seven days and import them into your owner's reporting account:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_report_collect --register-owner-account --owner platformowner --broker Exness --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --days 7
+```
+
+This first registers a reporting-only owner account from the captured broker identity if it does not already exist. Repeats reuse the same account. It does not grant a subscription, bypass customer capacity or enable execution. Customer imports require a previously registered matching product account UUID instead of owner registration:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_report_collect --account PRODUCT_ACCOUNT_UUID --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --days 7
+```
+
+Use the exact broker label used at registration. The source server/login/environment must match the account fingerprint; masked login digits alone are never sufficient. The command uses the existing root venv only for the MT5 read client and web/.venv for PostgreSQL import. It does not load the root trading .env or import the trading controller.
+
+4. Open http://localhost:8000/login/ and sign in as platformowner with your password/current authenticator code. **Overview → Broker account reports** shows balance/equity, positions and capture time; **Trades & reports** shows the imported deal rows. Refresh the browser after collection. Captures older than two minutes are labelled stale; that label does not mean the trading controller failed.
+
+Success: `REPORT_IMPORTED`, counts, `orders_sent:0`, `controller_changed:false`. A new capture can legitimately show `new_deals:0`. Re-importing the identical file returns `REPORT_ALREADY_IMPORTED`. Neither case duplicates trades or accounting rows.
+
+- `WAITING_FOR_MT5`: the specified MT5 application is not running. Open it manually; the collector will not deliberately launch it.
+- `MT5_DISCONNECTED` / `MT5_READ_FAILED`: check MT5 connectivity; no empty snapshot or partial history is saved as success.
+- Owner not found: create the owner login using the earlier createsuperuser command.
+- Account mismatch: check intended registered broker/server/account; do not switch accounts automatically or override the fingerprint.
+- Unsupported broker accounting type / changed source identifier: import is refused atomically. Preserve the private source file for investigation; no controller halt is created.
+
+For capture-only or re-importing a saved file:
+
+```powershell
+.\venv\Scripts\python.exe web/reporting/mt5_source.py --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --days 7
+.\web\.venv\Scripts\python.exe web/manage.py product_report_import --file "FULL_PATH_FROM_CAPTURE_OUTPUT.json" --register-owner-account --owner platformowner --broker Exness
+```
+
+Capture files contain private account data and stay under ignored data/product_platform/broker_reports. Do not upload them or commit them. The importer accepts absolute paths or repository-relative paths. Capture windows are1–31days, maximum10,000 deals/1,000 open positions; shorten the window if exceeded. The report does not yet infer bot/manual origin or reconstruct complete TP1/TP2 signal trades.
+
+Targeted verification (start the isolated55438 test database as described above):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting portal.test_browser.TemplateBrowserTests.test_broker_capture_readonly_reports_responsive_and_private
+```
+
+This checks import identity, overlap/replay, atomic rollback, accounting, stale snapshots, collector failure behavior and browser report visibility. Real validation/results: product_broker_reporting_20261102.md.

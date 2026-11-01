@@ -144,3 +144,11 @@ Public homepage is `/`; identity pages are `/login/`, `/register/`, `/forgot-pas
 Authenticated pages: `/overview/`, `/accounts/`, `/accounts/{uuid}/`, `/trades/`, `/subscription/`, `/notifications/`, `/profile/`, `/help/`, `/more/`. Owner pages: `/users/`, `/packages/`, `/incidents/`, `/controllers/`. Forms POST only to allowlisted `/actions/{name}/` routes and retain CSRF/owner/tenant checks. Logout requires POST. No React/Vite server is involved.
 
 An optional separate FastAPI worker service uses HMAC, not Django browser sessions. It defaults off and exposes simulated command reads/execution only. See product_worker_security.md for exact signing, scopes, replay protection and provisioning. It has no real broker-order endpoint.
+
+## Read-only broker captures — Phase8.5 (November2)
+
+GET `/api/v1/broker-snapshots/` uses the same authenticated tenant scope and optional account UUID filter as reports. It returns the latest capture per visible account (maximum100), balance/equity/credit/margin/floating P&L, captured open positions, history interval/counts/net/cashflow and observed/received timestamps. More than120seconds old is stale; none is unavailable. It never claims controller health or execution connectivity. A late imported older snapshot does not replace newer state.
+
+Trusted local CLI `product_report_collect` runs the allowlisted MT5 read client and passes its private capture to `product_report_import`. Registration of an owner's own reporting-only account requires an explicitly named active superuser; it grants no entitlement or execution permission. Existing customer accounts require their exact identity fingerprint/environment. There is no browser upload or public evidence-ingestion endpoint in this subphase. HMAC worker endpoints remain simulation-only.
+
+Broker history rows currently support BUY/SELL entries/exits/reversals/close-by and balance/credit/bonus cashflow rows. Unsupported accounting corrections/standalone charges are rejected explicitly instead of silently dropped or mislabelled. Deal attribution stays unknown until matched to execution-ledger evidence. Amounts use an8decimal-place storage contract; MT5 binary floating-point noise is normalized within that precision. Real source files remain private/ignored.

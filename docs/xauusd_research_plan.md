@@ -1,5 +1,9 @@
 # XAUUSD research plan
 
+<!-- product-broker-reports-20261102-start -->
+Separate product 8.5b reporting checkpoint: read-only owner Exness history capture/import/UI verified (177 rows; duplicate-safe; captured totals match).222 product tests passed. This is reporting, not ML training or demo order execution. No research dataset/model/risk/controller changes. Next product 8.5c controller-log ingestion; details docs/product_broker_reporting_20261102.md.
+<!-- product-broker-reports-20261102-end -->
+
 <!-- native-android-roadmap-20261102-start -->
 Separate product-roadmap update only: Django website plus future native Android Studio app replaces Capacitor direction. Full lettered statuses in docs/p2_product_platform_plan.md section10. Next product work is read-only reporting integration8.5b; no research/ML/risk/controller changes.196product tests remain prior evidence, no new test claim.
 <!-- native-android-roadmap-20261102-end -->

@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_GET
 from accounts.views import authenticated
 from trading.models import TradingAccount
-from .models import Deal, Observation
+from .models import Deal, Observation, BrokerSnapshot
 
 
 def scope(request):
@@ -122,3 +122,26 @@ def observations(request):
                      "operation": obj.operation, "retryable": obj.retryable, "attempt": obj.attempt,
                      "broker_retcode": obj.broker_retcode, "correlation_id": str(obj.correlation_id) if obj.correlation_id else None})
     return JsonResponse({"states": states, "observations": rows, "execution_connected": False, "controls_enabled": False})
+
+
+@require_GET
+@authenticated
+def broker_snapshots(request):
+    accounts = scope(request)
+    if accounts is None:
+        return JsonResponse({'error':'not_found'},status=404)
+    rows = []
+    for account in accounts[:100]:
+        latest = BrokerSnapshot.objects.filter(account=account).first()
+        if latest is None:
+            rows.append({'account':str(account.pk),'label':account.label,'available':False})
+            continue
+        age = max(0,int((timezone.now()-latest.occurred_at).total_seconds()))
+        rows.append({'account':str(account.pk),'label':account.label,'available':True,
+            'observed_at':latest.occurred_at.isoformat(),'received_at':latest.received_at.isoformat(),
+            'age_seconds':age,'stale':age>120,'currency':latest.currency,
+            **{k:str(getattr(latest,k)) for k in ('balance','equity','floating_profit','margin','free_margin','credit','trading_net','cashflow')},
+            'positions':latest.positions,'history_start':latest.window_start.isoformat(),
+            'history_end':latest.window_end.isoformat(),'captured_deals':latest.deal_count})
+    return JsonResponse({'snapshots':rows,'execution_connected':False,'controller_health_verified':False,
+                         'note':'Point-in-time read-only captures; not a live broker connection or a controller heartbeat.'})

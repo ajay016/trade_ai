@@ -1,5 +1,9 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- product-broker-reports-20261102-start -->
+Product 8.5b implemented: bounded MT5 capture, exact account fingerprint import, append-only snapshot/history and responsive views. Actual 177 row source imported/replayed/reconciled;222 tests passed.8.5c controller heartbeat/incident adapter is next;8.5d scheduling and 8.5e full coverage/ledger attribution still partial. Existing risk/controller/ML unchanged. Current product phase table updated in docs/p 2_product_platform_plan.md.
+<!-- product-broker-reports-20261102-end -->
+
 <!-- native-android-roadmap-20261102-start -->
 Product Phase8 roadmap expanded into explicit lettered subphases in docs/p2_product_platform_plan.md section10. Android8.2e–g/native acceptance8.8f planned; Capacitor superseded. Immediate work8.5b–e real read-only reporting, then8.4e–f/8.6c–g worker integration,8.7 deployment,8.8 real acceptance and9 launch. Existing demo and MetaApi gates retained; ML separate.
 <!-- native-android-roadmap-20261102-end -->

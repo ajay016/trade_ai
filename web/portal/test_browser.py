@@ -73,7 +73,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.go('/'+path+'/')
                 self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
             self.go('/accounts/');self.page.get_by_role('link',name=re.compile('Alice account')).click()
-            expect(self.page.get_by_role('heading',name='Alice account')).to_be_visible()
+            expect(self.page.get_by_role('heading',name='Alice account',level=2)).to_be_visible()
         self.assertNotIn('Bob private',self.page.content())
         self.page.go_back();self.page.reload()
 
@@ -171,3 +171,32 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         now=timezone.now();self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(paid_through=now-timedelta(minutes=1),trial_end=None,anchor_day=now.day))
         self.db(lambda:renewals(at=now));self.login();self.go('/subscription/')
         expect(self.page.get_by_text('grace',exact=True)).to_be_visible();expect(self.page.get_by_text('Unpaid',exact=True)).to_have_count(1)
+
+    @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
+    def test_broker_capture_readonly_reports_responsive_and_private(self):
+        from reporting.test_broker_import import fixture_report
+        from reporting.broker_import import fingerprint, import_capture
+        from reporting.models import BrokerSnapshot
+        def seed():
+            data=fixture_report()
+            self.account.server=data['account']['server']
+            self.account.identity_fingerprint=fingerprint('Fixture',self.account.server,data['account']['login'])
+            self.account.save()
+            import_capture(self.account,data)
+            BrokerSnapshot.objects.filter(account=self.account).update(occurred_at=timezone.now()-timedelta(minutes=5))
+        self.db(seed)
+        self.login()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.go('/overview/')
+            expect(self.page.get_by_role('heading',name='Broker account reports',exact=True)).to_be_visible()
+            expect(self.page.get_by_text('Stale capture',exact=True)).to_be_visible()
+            expect(self.page.get_by_text('XAUUSD BUY',exact=True)).to_be_visible()
+            expect(self.page.get_by_text('USD 1010.00000000',exact=True)).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            self.assertNotIn('Bob private',self.page.content())
+        self.page.get_by_role('link',name='View stored deal report →').click()
+        expect(self.page.get_by_role('heading',name='Trade history',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('unknown',exact=True).first).to_be_visible()
+        self.go('/accounts/'+str(self.account.pk)+'/')
+        expect(self.page.get_by_role('heading',name='Open positions at capture',exact=True)).to_be_visible()

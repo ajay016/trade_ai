@@ -60,3 +60,25 @@ class Observation(Evidence):
         ordering = ["-occurred_at", "-id"]
         constraints = [models.UniqueConstraint(fields=["account", "source_id"], name="report_observation_once")]
         indexes = [models.Index(fields=["account", "occurred_at"])]
+
+
+class BrokerSnapshot(Evidence):
+    """Complete allowlisted capture; a later failed/older import cannot erase it."""
+    window_start = models.DateTimeField()
+    window_end = models.DateTimeField()
+    currency = models.CharField(max_length=3)
+    balance = models.DecimalField(max_digits=20, decimal_places=8)
+    equity = models.DecimalField(max_digits=20, decimal_places=8)
+    floating_profit = models.DecimalField(max_digits=20, decimal_places=8)
+    margin = models.DecimalField(max_digits=20, decimal_places=8)
+    free_margin = models.DecimalField(max_digits=20, decimal_places=8)
+    credit = models.DecimalField(max_digits=20, decimal_places=8)
+    positions = models.JSONField(default=list, blank=True)
+    deal_count = models.PositiveIntegerField()
+    trading_net = models.DecimalField(max_digits=20, decimal_places=8)
+    cashflow = models.DecimalField(max_digits=20, decimal_places=8)
+
+    class Meta:
+        ordering = ['-occurred_at', '-received_at']
+        constraints = [models.UniqueConstraint(fields=['account', 'source_id'], name='broker_snapshot_once')]
+        indexes = [models.Index(fields=['account', 'occurred_at'])]
