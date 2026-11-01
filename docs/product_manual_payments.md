@@ -29,7 +29,7 @@ terms. Bundle/per-account pricing and subscription/grace rules are unchanged.
    Set an explicit expiry. USDT invoices require the exact invoiced USDT amount.
    A USD invoice requires an explicit USDT quote; there is no assumed exchange rate.
 
-All owner date inputs use the device timezone and are stored as aware timestamps.
+All owner date inputs are explicitly labelled UTC and stored as aware timestamps.
 The quote retains its amount, route, receiving details and validity period.
 Customer Subscription shows only that customer's quotes and claims.
 
@@ -80,15 +80,15 @@ are untouched. No customer can start/stop broker trades from these screens.
   and atomic settlement with duplicate protection.
 - web/billing/payment_views.py: scoped APIs and locally generated private QR SVG.
 - web/billing/test_payments.py: amount/time/auth/duplicate/concurrency boundaries.
-- frontend/src/PaymentWorkspace.tsx: owner setup/review and customer submission.
-- web/tests/test_browser_workspace.py: synthetic owner/customer payment journey.
+- web/portal/templates/portal/payments.html and forms.py: owner setup/review and customer submission.
+- web/portal/test_browser.py: synthetic owner/customer payment journey.
 
 From the repository root, with the isolated product PostgreSQL cluster running
-and web/frontend test ports free:
+(browser tests allocate their own ports):
 
 ```powershell
 .\web\.venv\Scripts\python.exe web/manage.py migrate
-.\web\.venv\Scripts\python.exe web/manage.py test billing.test_payments tests.test_browser_workspace.WorkspaceBrowserTests.test_manual_usdt_invoice_quote_reference_and_owner_receipt_review --noinput
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_payments portal.test_browser.TemplateBrowserTests.test_payment_setup_customer_claim_and_owner_receipt
 ```
 
 Success ends in OK. Wrong amount, receipt time, reused receipt or changed approval
@@ -101,4 +101,4 @@ requires matching the sending and receiving network. No network fee or availabil
 is promised by this implementation. QR generation follows the
 [python-qrcode project](https://github.com/lincolnloop/python-qrcode).
 
-Verified checkpoint: 167 cumulative tests passed in 218.146 seconds (19 payment backend tests and one payment browser journey included). Five frontend unit tests, production build and Android asset sync passed. PostgreSQL schema has no pending migrations. Real Binance receipt/QR acceptance remains pending.
+Current Django-template evidence is in product_django_migration_20261102.md. The payment subset has 19 backend tests plus one real browser journey using synthetic receipts. The previous 167-test React checkpoint is historical; React and its build/sync commands were removed. Real Binance receipt/QR acceptance remains pending.

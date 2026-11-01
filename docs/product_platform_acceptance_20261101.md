@@ -1,5 +1,7 @@
 # Product platform local acceptance - November 1, 2026
 
+> Historical React-era checkpoint. Current Django-template implementation and test evidence: [product_django_migration_20261102.md](product_django_migration_20261102.md). Do not use the retired frontend commands below.
+
 **Local product checkpoint PASSED. The full Phase 8 customer release is NOT complete.**
 Demo trading, risk settings and ML were not changed or operated during this work.
 

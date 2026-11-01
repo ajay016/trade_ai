@@ -17,8 +17,8 @@ BACKUPS = settings.BASE_DIR.parent / "data" / "product_platform" / "backups"
 
 def local_config():
     db = settings.DATABASES["default"]
-    if not settings.DEBUG or db["HOST"] != "127.0.0.1" or str(db["PORT"]) != "55438" or db["NAME"] not in ("product_platform", "test_product_platform"):
-        raise CommandError("This drill is restricted to the isolated local product database on port 55438")
+    if not settings.DEBUG or db["HOST"] != "127.0.0.1" or str(db["PORT"]) not in ("5432", "55438") or db["NAME"] not in ("product_platform", "test_product_platform", "test_product_templates"):
+        raise CommandError("This drill is restricted to the named local product database on port 5432 or isolated test port 55438")
     return {"host":db["HOST"], "port":db["PORT"], "user":db["USER"], "password":db["PASSWORD"], "dbname":db["NAME"], "connect_timeout":5}
 
 

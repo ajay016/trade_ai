@@ -1,5 +1,12 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- product-django-final-20261102-start -->
+## Product plan revision — Django templates (2026-11-02)
+
+Current Phase8 plan is docs/p2_product_platform_plan.md. 8.2a homepage/identity,8.2b customer,8.2c owner,8.2d React retirement are implemented. Local billing/payment/report regression and8.6 HMAC simulated gateway,8.7 local recovery and8.8 browser acceptance passed196tests. No npm/Vite website required. Product remains disconnected from trading; real broker bridge/report ingestion/entitlement enforcement are next8.4–8.6 integration work, followed by real external/staging/native acceptance. Existing P2 acceptance/MetaApi ordering and all risk settings unchanged. ML is the other chat's scope.
+<!-- product-django-final-20261102-end -->
+
+
 <!-- django-pages-20261101-start -->
 Django customer/owner template migration passed43 tests, including11 browser journeys with no Vite server. All previous real product workflows are available: accounts, reports/CSV, trials/extensions, manual Binance/USDT receipts, MFA/recovery and incident/command history. Deleted tracked React source and obsolete Vite-only tests after parity. Application PostgreSQL5432 schema check passed; settings untouched. Next: HMAC private FastAPI contract, cumulative acceptance and new command guide. Trading/risk/ML untouched. Files: web/portal/forms.py, views.py, templates and test_workspace.py/test_browser.py. Run website with web/manage.py runserver; no npm.
 <!-- django-pages-20261101-end -->

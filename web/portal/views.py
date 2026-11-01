@@ -49,11 +49,25 @@ AUTH = {
 @require_http_methods(["GET", "POST"])
 def auth_page(request, page="login"):
     view, fields, title = AUTH[page]
+    link_page = page in ("verify-email", "reset-password")
+    flow_key = "identity_link_" + page
+    if link_page and request.method == "GET" and ("uid" in request.GET or "token" in request.GET):
+        # Remove bearer tokens before rendering assets/forms. Keep each purpose
+        # separate in the server-side session; the identity service checks expiry.
+        request.session[flow_key] = {k: request.GET.get(k, "")[:4096] for k in ("uid", "token")}
+        response = redirect("/" + page + "/")
+        response["Referrer-Policy"] = "no-referrer"
+        return response
     error = None
     if request.method == "POST":
-        result = invoke(request, view, {k: request.POST.get(k, "") for k in fields})
+        payload = {k: request.POST.get(k, "") for k in fields}
+        if link_page:
+            payload.update(request.session.get(flow_key, {"uid": "", "token": ""}))
+        result = invoke(request, view, payload)
         data = json.loads(result.content)
         if result.status_code < 400:
+            if link_page:
+                request.session.pop(flow_key, None)
             if page == "login":
                 return redirect("/overview/")
             messages.success(request, data.get("detail") or "Request accepted. Check your email when delivery is configured, or sign in after verification.")
@@ -61,6 +75,8 @@ def auth_page(request, page="login"):
         error = data.get("detail") or data.get("error", "Request failed").replace("_", " ")
     controls = []
     for field in fields:
+        if link_page and field in ("uid", "token"):
+            continue
         controls.append({"name": field, "label": "Authenticator code (owner)" if field == "otp" else field.replace('_',' ').capitalize(),
                          "type": "hidden" if field in ("uid","token") else "password" if field == "password" else "email" if field == "email" else "text",
                          "value": request.GET.get(field, "") if field in ("uid","token") else "", "required": field != "otp"})

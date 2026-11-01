@@ -1,5 +1,18 @@
 # Current project handoff
 
+<!-- product-django-final-20261102-start -->
+## Product Phase8 — Django migration and HMAC checkpoint (2026-11-02)
+
+Owner requested one Django-template website, sequential testing, no demo/risk/ML changes. Homepage and identity pages, all existing customer/root workflows and responsive layouts now run from Django; tracked React/Vite source removed. Start: `.\web\.venv\Scripts\python.exe web/manage.py runserver`, open http://localhost:8000/. Existing user website/PG5432 left running; web/.env/root .env preserved. Custom model remains accounts.User.
+
+Private FastAPI gateway implemented with encrypted/scoped/expiring/revocable HMAC keys, persistent replay nonces, timestamp/body integrity, rate limits and account leases. Disabled by default; simulated commands only; no broker-order/controller endpoint. Identity link tokens redirect into purpose-specific server sessions before rendering.
+
+Final cumulative verification: **196 PostgreSQL tests passed in189.941s**, including12 browser journeys and19 HMAC tests. Schema/check/pip/static checks passed. Private PostgreSQL5432 backup/restore matched36tables/32migrations; temporary restore DB removed. Actual public homepage/sign-in/registration inspected via integrated browser. No external mail/payment/order sent. Tests ran in isolated55438/test_product_templates, not the website DB.
+
+Read docs/product_django_migration_20261102.md, docs/product_platform_commands.md, docs/product_worker_security.md and updated docs/p2_product_platform_plan.md. Older React167-test reports are historical. Phase8.2a-d and local8.3-8.8 checks complete; production release false. Remaining real SMTP/owner MFA enrollment, payment/QR acceptance, broker ownership/ingestion/worker entitlement integration, hosting/TLS/recovery/alerts and native acceptance. Next integration: isolated account worker/report bridge (8.4–8.6), without attaching to the existing controller under the current no-touch constraint. Do not confuse product-phase8 with ML/research phase numbers.
+<!-- product-django-final-20261102-end -->
+
+
 <!-- django-pages-20261101-start -->
 Django customer/owner template migration passed43 tests, including11 browser journeys with no Vite server. All previous real product workflows are available: accounts, reports/CSV, trials/extensions, manual Binance/USDT receipts, MFA/recovery and incident/command history. Deleted tracked React source and obsolete Vite-only tests after parity. Application PostgreSQL5432 schema check passed; settings untouched. Next: HMAC private FastAPI contract, cumulative acceptance and new command guide. Trading/risk/ML untouched. Files: web/portal/forms.py, views.py, templates and test_workspace.py/test_browser.py. Run website with web/manage.py runserver; no npm.
 <!-- django-pages-20261101-end -->

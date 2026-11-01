@@ -49,7 +49,7 @@ def main():
             "WEB_ALLOWED_HOSTS=127.0.0.1,localhost", "WEB_DB_NAME=product_platform",
             "WEB_DB_USER=product_app", "WEB_DB_PASSWORD=" + app_password,
             "WEB_DB_HOST=127.0.0.1", f"WEB_DB_PORT={PORT}",
-            "WEB_CSRF_TRUSTED_ORIGINS=http://127.0.0.1:5178,http://localhost:5178",
+            "WEB_CSRF_TRUSTED_ORIGINS=http://127.0.0.1:8000,http://localhost:8000",
             "WEB_TEST_DB_NAME=test_product_platform", ""]), encoding="utf-8")
         print("Isolated PostgreSQL initialized; random local credentials saved only in ignored files.")
     else:

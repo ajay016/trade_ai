@@ -14,7 +14,7 @@ ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split
 INSTALLED_APPS = [
     "config.apps.RootAdminConfig", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "accounts", "trading", "billing", "reporting", "operations", "portal",
+    "accounts", "trading", "billing", "reporting", "operations", "portal", "worker_gateway",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
@@ -35,7 +35,7 @@ MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
 REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"
-PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://127.0.0.1:8018")
+PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://localhost:8000")
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ.get("WEB_EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("WEB_EMAIL_PORT", "587"))
@@ -46,8 +46,8 @@ EMAIL_TIMEOUT = 5
 DEFAULT_FROM_EMAIL = os.environ.get("WEB_FROM_EMAIL", "noreply@example.invalid")
 PASSWORD_RESET_TIMEOUT = 1800
 # Django admin uses HTML form posts: suppressing same-origin referrers can
-# produce Origin:null and fail CSRF. Token-bearing React pages set their own
-# no-referrer meta policy and submit with fetch's normal CORS origin handling.
+# produce Origin:null and fail CSRF. Identity links redirect to a clean URL
+# before any HTML is rendered; their tokens stay in the server-side session.
 SECURE_REFERRER_POLICY = "same-origin"
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
@@ -55,7 +55,7 @@ DATABASES = {"default": {
     "USER": os.environ.get("WEB_DB_USER", "product_app"),
     "PASSWORD": os.environ.get("WEB_DB_PASSWORD", ""),
     "HOST": os.environ.get("WEB_DB_HOST", "127.0.0.1"),
-    "PORT": os.environ.get("WEB_DB_PORT", "55438"),
+    "PORT": os.environ.get("WEB_DB_PORT", "5432"),
     "CONN_MAX_AGE": 0,
     "OPTIONS": {"connect_timeout": 5},
     "TEST": {"NAME": os.environ.get("WEB_TEST_DB_NAME", "test_product_platform")},
@@ -88,3 +88,7 @@ X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_AGE = 28800
 LOGIN_URL = "/admin/login/"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
+WORKER_GATEWAY_ENABLED = os.environ.get("WEB_WORKER_GATEWAY_ENABLED", "0") == "1"
+WORKER_ENCRYPTION_KEY = os.environ.get("WEB_WORKER_ENCRYPTION_KEY", "")
+WORKER_ALLOWED_HOSTS = os.environ.get("WEB_WORKER_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+WORKER_ALLOW_LOOPBACK_HTTP = DEBUG and os.environ.get("WEB_WORKER_ALLOW_LOOPBACK_HTTP", "0") == "1"

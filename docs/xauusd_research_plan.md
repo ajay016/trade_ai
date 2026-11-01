@@ -1,5 +1,12 @@
 # XAUUSD research plan
 
+<!-- product-django-final-20261102-start -->
+## Separate product-interface checkpoint — 2026-11-02
+
+Phase8 product website migrated from React to Django templates; optional private HMAC FastAPI simulation boundary tested.196 product tests passed, including12browser journeys; local5432 backup/restore verified. Product remains disconnected from execution. This changes no XAUUSD dataset, ML model, research gate, demo controller or risk setting. Current product plan/commands/evidence are docs/p2_product_platform_plan.md, docs/product_platform_commands.md and docs/product_django_migration_20261102.md. ML implementation continues in the other chat.
+<!-- product-django-final-20261102-end -->
+
+
 <!-- django-pages-20261101-start -->
 Django customer/owner template migration passed43 tests, including11 browser journeys with no Vite server. All previous real product workflows are available: accounts, reports/CSV, trials/extensions, manual Binance/USDT receipts, MFA/recovery and incident/command history. Deleted tracked React source and obsolete Vite-only tests after parity. Application PostgreSQL5432 schema check passed; settings untouched. Next: HMAC private FastAPI contract, cumulative acceptance and new command guide. Trading/risk/ML untouched. Files: web/portal/forms.py, views.py, templates and test_workspace.py/test_browser.py. Run website with web/manage.py runserver; no npm.
 <!-- django-pages-20261101-end -->

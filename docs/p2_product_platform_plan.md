@@ -1,6 +1,6 @@
 # Telegram trading product: Django, subscriptions and account operations
 
-Planning baseline: November 1, 2026. **Local implementation checkpoint passed: 167 tests. Full Phase 8 release remains incomplete; see current phase table and product_platform_acceptance_20261101.md.**
+Planning baseline: November 1, 2026; Django migration update: November 2, 2026. **Django-template implementation and local regression passed. Full Phase 8 production release remains incomplete. Current evidence: product_django_migration_20261102.md; the earlier 167-test React checkpoint is historical.**
 Owner: project root administrator. ML development remains with the other chat.
 
 ## 1. Product direction and existing work
@@ -28,7 +28,7 @@ separate migration tests. Offline web/billing work can proceed in parallel.
 ```text
 Customer browser / owner browser / future Capacitor app
                   | HTTPS
-        Shared bundled frontend -> Django API (Linux-ready)
+        Django templates + session APIs (Linux-ready)
         accounts.User / billing / reports / operations
                   |                 |
           PostgreSQL          background jobs + scheduler
@@ -40,17 +40,10 @@ Customer browser / owner browser / future Capacitor app
         existing MT5 adapter -> later MetaApi adapter
 ```
 
-- Use a modular Django backend/API and a shared React + TypeScript + Vite frontend
-  with Tailwind design tokens. The owner's app-style mobile/tablet and Capacitor
-  requirement supersedes the earlier server-rendered/HTMX customer UI proposal.
-  Django still owns authentication, accounts.User, permissions and PostgreSQL.
-  Charts have accessible table alternatives.
-- Build the frontend into static assets for the website and future Capacitor
-  Android/iOS shells. The app calls the same versioned HTTPS API; it does not
-  bundle Django or depend on a remote website wrapper as the production design.
-  Browser and native authentication transports need separate security tests:
-  web cookies/CSRF, native revocable credentials in platform-secure storage,
-  explicit allowed origins and server-side authorization on every request.
+- Use one modular Django project with server-rendered templates, static CSS and minimal progressive JavaScript. The owner's explicit Django-template instruction supersedes the React/Vite choice. PostgreSQL, accounts.User, permissions, billing and reports remain in Django. No npm/frontend server is needed to run the website.
+- Preserve responsive phone/tablet layouts, bottom navigation and desktop sidebar navigation. Customer and root views reuse the same validated application services. HTML forms use Django CSRF/session protections and POST-redirect-GET.
+- Keep FastAPI private and optional for worker communication, using HMAC-SHA256, TLS, scoped credentials, durable replay protection and account leases. It is not browser authentication. The current gateway handles simulated commands only; it does not connect the existing controller.
+- Native Capacitor packaging remains a separate acceptance gate. Django templates are rendered on the server; the retired React asset scaffold cannot simply be synchronized into an offline native app. A future secure hosted-webview/native-auth design must be tested on actual devices before claiming native support.
 - Trading workers run on the execution host independently of whether the browser
   or phone app is open. Offline screens may show labelled cached reports, never
   queue trading/admin operations for silent replay after reconnection.
@@ -74,7 +67,7 @@ Customer browser / owner browser / future Capacitor app
   control. Worker identity, demo/live environment and broker/account ownership
   are checked on every command. No network-wide retry of unknown submissions.
 
-Proposed new paths (not commands/files already implemented):
+Current product paths (real broker/native integration remains pending):
 
 ```text
 web/manage.py
@@ -83,10 +76,9 @@ web/accounts/               # User, authentication, account ownership
 web/billing/                # packages, invoices, periods, grants, payment events
 web/trading/                # account records, reporting, worker-facing contracts
 web/operations/             # incidents, recovery commands, owner control panel
-frontend/src/               # shared responsive customer/root UI and API client
-frontend/src/design/        # colors, typography, spacing and reusable components
-frontend/capacitor.config.ts # future native shell configuration
-frontend/android/ + frontend/ios/ # future platform projects, not yet created
+web/portal/                # Django homepage, customer/root templates and CSS
+web/worker_gateway/        # private HMAC FastAPI simulation boundary
+web/portal/test_browser.py # responsive browser workflow acceptance
 web/tests/ + web/tests/browser/
 ```
 
@@ -383,15 +375,14 @@ dark mode is already implemented or tested.
 
 ### 9.3 Capacitor readiness and delivery
 
-Use the same routed frontend and UI components for web and native shells. Keep
+Use the responsive Django website as the current UI source. A future hosted native shell requires a separately tested authentication/transport design; no native build is claimed. Keep
 platform features behind adapters. Specify hardware-back behavior, deep links,
 app foreground/resume refresh, session expiry and keyboard/safe-area handling.
 On resume, fetch current account/incident state; cached "ready" must not imply
 the controller is still ready. Do not cache credentials in ordinary web storage
 or include broker credentials in the UI bundle.
 
-Phase 8.2 includes an early Android shell smoke test with fixtures to catch
-architecture problems. Phase 8.8 includes native device/emulator checks alongside
+The previous React Android asset-sync experiment is superseded and is not evidence for the Django-template version. Phase 8.8 requires native device/emulator checks alongside
 browser tests; iOS verification needs a suitable macOS/Xcode environment.
 App signing, distribution and store release are separate Phase 9 work, not an
 automatic result of a responsive website. Native builds are not implemented yet.
@@ -446,14 +437,14 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 2.1–2.2 | Operational evidence and ten-day acceptance | Reconciled coverage and failures, not day count alone | Open |
 | 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
 | 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Foundation/User/identity/MFA implemented locally; real owner and email-delivery acceptance open |
-| 8.2 | Django templates, homepage, customer/root screens and responsive layouts | Responsive navigation, state layouts and bundled Android fixture flow | Django-template parity passed43 tests; React removed; native acceptance remains |
+| 8.2 | Django templates, homepage, customer/root screens and responsive layouts | Responsive navigation, state layouts and tested customer/root forms | Homepage, customer/root templates and React removal completed locally; native acceptance remains |
 | 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows and bounded renewals implemented; deployment scheduling and final payment terms remain |
 | 8.4 | Payment adapter and entitlement service | Manual receipt replay, capacity race and expiry tests; webhook tests when a provider is added | Capacity/idempotent registration and manual Binance/USDT receipt adapter implemented; real payment acceptance, broker ownership and worker enforcement remain; automated provider deferred |
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Reporting/diagnostic read models and UI tested; actual ingestion and broker reconciliation remain |
-| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts tested; real worker/start/restart/close-all gates remain |
+| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts plus private HMAC FastAPI implemented/tested; real worker/start/restart/close-all gates remain |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
 | 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | MFA/identity code, local restore and readiness tested; real mail/hosting/alerts/off-site recovery remain |
-| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Local checkpoint passed: 167 tests including 17 browser journeys; payment/worker/native/staging acceptance remains |
+| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Django-template cumulative local acceptance passed; current counts in product_django_migration_20261102.md; real payment/worker/native/staging acceptance remains |
 | 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
 
 Suggested order: 8.1 -> 8.2 -> 8.3 -> 8.4/8.5 -> 8.6 -> 8.7 -> 8.8.
@@ -576,3 +567,13 @@ verified end-to-end receipt test, separate from synthetic browser/unit tests.
 ## Django template migration (November 1)
 
 Owner replaces React/Vite with one Django-template website. Sequential phases: 8.2a homepage/navigation; 8.2b customer screens; 8.2c owner screens; 8.2d remove React after parity; 8.3-8.5 feature regression; 8.6 private HMAC FastAPI and simulated worker checks; 8.7 startup/security/recovery; 8.8 cumulative browser acceptance. Preserve PostgreSQL configuration (currently port5432), custom User, billing and all data. No demo/risk/ML changes. External payment/mail/worker/hosting/native gates remain pending.
+
+## Current sequential implementation checkpoint — November 2, 2026
+
+- **8.2a–8.2d done locally:** public homepage and identity pages; customer pages; owner pages; React retirement after feature parity tests.
+- **8.3–8.5 local regression done:** subscription/date/extension rules, manual payment and account capacity, reports/CSV/incidents retain their backend enforcement.
+- **8.6 private interface done locally:** scoped HMAC keys, timestamp/nonce checks, encrypted secrets, simulated concurrent-account work and idempotency/failure tests. Real trading integration remains explicitly disconnected.
+- **8.7 local recovery/security checks done:** PostgreSQL5432 backup and disposable restore verified, clean identity URLs, startup commands and release blockers documented.
+- **8.8 local browser acceptance done:** actual Django forms/navigation, responsive layouts and PostgreSQL tests. This is not production or broker acceptance.
+
+Next implementation from this plan is the isolated account-worker/report ingestion adapter and entitlement enforcement contract (8.4–8.6), followed by separately authorized broker validation. This must not attach to or alter the current demo controller under the present no-touch instruction. Independent deployment work requires the actual hosting/domain/mail inputs. Owner enrollment, real receiving-route/QR checks, production scheduling, off-site recovery and native acceptance remain open. ML belongs to the other chat.

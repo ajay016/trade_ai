@@ -19,9 +19,15 @@ class BackupGuardTests(SimpleTestCase):
     @override_settings(DEBUG=True)
     def test_local_config_rejects_other_host_database_port(self):
         baseline=dict(settings.DATABASES['default'])
-        for changed in ({'HOST':'remote.example'},{'PORT':'5432'},{'NAME':'trading_ledger'}):
+        for changed in ({'HOST':'remote.example'},{'PORT':'5433'},{'NAME':'trading_ledger'}):
             with patch.object(settings,'DATABASES',{'default':dict(baseline,**changed)}):
                 with self.assertRaises(CommandError):backup.local_config()
+
+    @override_settings(DEBUG=True)
+    def test_standard_port_named_product_database_is_allowed(self):
+        baseline=dict(settings.DATABASES['default'],HOST='127.0.0.1',PORT='5432',NAME='product_platform')
+        with patch.object(settings,'DATABASES',{'default':baseline}):
+            self.assertEqual(backup.local_config()['port'],'5432')
 
     @override_settings(DEBUG=False)
     def test_production_database_never_touched_by_local_drill(self):

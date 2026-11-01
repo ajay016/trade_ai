@@ -29,8 +29,29 @@ class HomeTests(TestCase):
     def test_form_csrf_and_html_escape(self):
         from django.test import Client
         self.assertEqual(Client(enforce_csrf_checks=True).post('/login/',{'username':'x'}).status_code,403)
-        response=self.client.get('/verify-email/',{'token':'"><script>alert(1)</script>'})
+        response=self.client.get('/verify-email/',{'token':'"><script>alert(1)</script>'},follow=True)
         self.assertNotContains(response,'<script>alert(1)</script>')
+
+    def test_identity_link_stays_in_session_and_is_cleared_after_success(self):
+        from accounts.identity import verification_token
+        from django.utils.http import urlsafe_base64_encode
+        from django.utils.encoding import force_bytes
+        user=get_user_model().objects.create_user('pending',email='pending@example.invalid',password='fixture-strong-password',is_active=False,signup_pending=True)
+        token=verification_token.make_token(user)
+        uid=urlsafe_base64_encode(force_bytes(user.public_id))
+        response=self.client.get('/verify-email/',{'uid':uid,'token':token})
+        self.assertRedirects(response,'/verify-email/')
+        self.assertEqual(response['Referrer-Policy'],'no-referrer')
+        self.assertNotContains(self.client.get('/verify-email/'),token)
+        # A verification token cannot be consumed through the reset form.
+        self.client.post('/reset-password/',{'password':'another-strong-password','uid':uid,'token':token})
+        user.refresh_from_db();self.assertTrue(user.signup_pending)
+        self.client.post('/verify-email/',{'password':'wrong'})
+        self.assertIn('identity_link_verify-email',self.client.session)
+        response=self.client.post('/verify-email/',{'password':'fixture-strong-password'})
+        self.assertRedirects(response,'/login/')
+        self.assertNotIn('identity_link_verify-email',self.client.session)
+        user.refresh_from_db();self.assertFalse(user.signup_pending)
 
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase

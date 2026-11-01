@@ -1,5 +1,22 @@
 # Project file map
 
+<!-- product-django-final-20261102-start -->
+## Django product migration files — 2026-11-02
+
+- web/portal/views.py and forms.py: public/auth/workspace pages, strict form action map, existing API/service permission reuse; identity tokens held purpose-specifically in server sessions.
+- web/portal/templates/portal/ and static/portal/: responsive server-rendered customer/root UI, homepage and CSS; no React runtime.
+- web/portal/test_home.py, test_workspace.py, test_browser.py: backend and actual browser acceptance.
+- web/worker_gateway/models.py and migrations/: worker assignments, encrypted credential records, durable nonces, security audit.
+- web/worker_gateway/security.py: canonical HMAC signing, key lifecycle, scope/replay/expiry/rate checks.
+- web/worker_gateway/api.py: optional private FastAPI GET commands and POST simulation; no real order endpoint.
+- web/worker_gateway/management/commands/: trusted key provisioning/revocation/list and bounded nonce cleanup.
+- web/worker_gateway/tests.py:19 tamper/replay/scope/fault/concurrency tests.
+- web/scripts/test_product.py: product-only isolated PostgreSQL test execution.
+- docs/product_django_migration_20261102.md:196-test acceptance and remaining gates; docs/product_worker_security.md: protocol/setup; docs/product_platform_commands.md: one-Django startup guide.
+- frontend/ tracked source and old React browser suite retired; existing ignored build/dependency remnants are unused.
+<!-- product-django-final-20261102-end -->
+
+
 <!-- django-pages-20261101-start -->
 Django customer/owner template migration passed43 tests, including11 browser journeys with no Vite server. All previous real product workflows are available: accounts, reports/CSV, trials/extensions, manual Binance/USDT receipts, MFA/recovery and incident/command history. Deleted tracked React source and obsolete Vite-only tests after parity. Application PostgreSQL5432 schema check passed; settings untouched. Next: HMAC private FastAPI contract, cumulative acceptance and new command guide. Trading/risk/ML untouched. Files: web/portal/forms.py, views.py, templates and test_workspace.py/test_browser.py. Run website with web/manage.py runserver; no npm.
 <!-- django-pages-20261101-end -->

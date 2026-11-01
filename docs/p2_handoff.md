@@ -1,5 +1,12 @@
 # P2 continuation handoff
 
+<!-- product-django-final-20261102-start -->
+## Product website checkpoint — 2026-11-02
+
+Django templates now replace React; homepage at http://localhost:8000/. Existing customer/root features preserved and browser-tested. Optional HMAC FastAPI interface is disabled and simulated-only. Final196tests passed, including12browser and19HMAC cases; local5432 backup/restore matched36tables/32migrations. No demo controller/risk/ML changes. See product_django_migration_20261102.md and product_platform_commands.md. Product8.2a-d/local8.3-8.8 complete; real worker/mail/payment/hosting/native acceptance still pending; no new claim about P2 trading acceptance.
+<!-- product-django-final-20261102-end -->
+
+
 <!-- django-pages-20261101-start -->
 Django customer/owner template migration passed43 tests, including11 browser journeys with no Vite server. All previous real product workflows are available: accounts, reports/CSV, trials/extensions, manual Binance/USDT receipts, MFA/recovery and incident/command history. Deleted tracked React source and obsolete Vite-only tests after parity. Application PostgreSQL5432 schema check passed; settings untouched. Next: HMAC private FastAPI contract, cumulative acceptance and new command guide. Trading/risk/ML untouched. Files: web/portal/forms.py, views.py, templates and test_workspace.py/test_browser.py. Run website with web/manage.py runserver; no npm.
 <!-- django-pages-20261101-end -->

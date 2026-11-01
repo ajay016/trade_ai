@@ -136,3 +136,11 @@ USDT package/invoice currency is supported natively. Old USD invoices require an
 explicit USDT quote. Approval is manual, not a claim that a network API confirmed
 funds. Full process and limitations: product_manual_payments.md. Requests never
 send a broker order or start/stop a trading controller.
+
+## Django pages and private worker boundary (November 2, 2026)
+
+Public homepage is `/`; identity pages are `/login/`, `/register/`, `/forgot-password/`, `/resend-verification/`, `/verify-email/`, `/reset-password/`. Identity links transfer uid/token into a purpose-specific server-side session and redirect to a clean URL before rendering HTML. Tokens are still checked for validity and expiry by the existing identity service. Reverse-proxy logs must redact identity-link query strings.
+
+Authenticated pages: `/overview/`, `/accounts/`, `/accounts/{uuid}/`, `/trades/`, `/subscription/`, `/notifications/`, `/profile/`, `/help/`, `/more/`. Owner pages: `/users/`, `/packages/`, `/incidents/`, `/controllers/`. Forms POST only to allowlisted `/actions/{name}/` routes and retain CSRF/owner/tenant checks. Logout requires POST. No React/Vite server is involved.
+
+An optional separate FastAPI worker service uses HMAC, not Django browser sessions. It defaults off and exposes simulated command reads/execution only. See product_worker_security.md for exact signing, scopes, replay protection and provisioning. It has no real broker-order endpoint.

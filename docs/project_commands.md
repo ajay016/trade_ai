@@ -1,5 +1,12 @@
 # Project command reference
 
+<!-- product-django-final-20261102-start -->
+## Django product commands — 2026-11-02
+
+Use docs/product_platform_commands.md as the current website runbook; old React/Vite commands are retired. From repository root: `.\web\.venv\Scripts\python.exe web/manage.py runserver` then http://localhost:8000/. Ctrl+C stops only this website; same command restarts it. PostgreSQL website port5432. Tests: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py` against isolated55438 test cluster (start/stop details in runbook);196passed. HMAC FastAPI is optional/disabled/simulated-only, setup in docs/product_worker_security.md. Do not use these commands to control demo trading.
+<!-- product-django-final-20261102-end -->
+
+
 <!-- django-pages-20261101-start -->
 Django customer/owner template migration passed43 tests, including11 browser journeys with no Vite server. All previous real product workflows are available: accounts, reports/CSV, trials/extensions, manual Binance/USDT receipts, MFA/recovery and incident/command history. Deleted tracked React source and obsolete Vite-only tests after parity. Application PostgreSQL5432 schema check passed; settings untouched. Next: HMAC private FastAPI contract, cumulative acceptance and new command guide. Trading/risk/ML untouched. Files: web/portal/forms.py, views.py, templates and test_workspace.py/test_browser.py. Run website with web/manage.py runserver; no npm.
 <!-- django-pages-20261101-end -->
