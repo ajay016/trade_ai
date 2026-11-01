@@ -1,0 +1,57 @@
+from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
+from billing.models import PackageVersion
+
+
+@override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+class HomeTests(TestCase):
+    def test_public_home_only_published_packages(self):
+        PackageVersion.objects.create(name="Published", price="25", mode="per_account", currency="USDT")
+        PackageVersion.objects.create(name="Private", price="99", mode="per_account", active=False)
+        result = self.client.get("/")
+        self.assertContains(result, "Published")
+        self.assertNotContains(result, "Private")
+        self.assertContains(result, '/register/')
+        self.assertNotContains(result, 'vite')
+
+    def test_auth_pages_render_without_react(self):
+        for url in ["login", "register", "forgot-password", "reset-password", "resend-verification", "verify-email"]:
+            self.assertEqual(self.client.get('/'+url+'/').status_code, 200)
+
+    def test_login_reuses_throttled_session_boundary_and_logout_requires_post(self):
+        get_user_model().objects.create_user("alice", password="fixture-strong-password")
+        self.assertRedirects(self.client.post('/login/', {'username':'alice','password':'fixture-strong-password'}), '/overview/', fetch_redirect_response=False)
+        self.assertIn('_auth_user_id', self.client.session)
+        self.assertEqual(self.client.get('/logout/').status_code,405)
+        self.client.post('/logout/')
+        self.assertNotIn('_auth_user_id',self.client.session)
+
+    def test_form_csrf_and_html_escape(self):
+        from django.test import Client
+        self.assertEqual(Client(enforce_csrf_checks=True).post('/login/',{'username':'x'}).status_code,403)
+        response=self.client.get('/verify-email/',{'token':'"><script>alert(1)</script>'})
+        self.assertNotContains(response,'<script>alert(1)</script>')
+
+
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from playwright.sync_api import sync_playwright, expect
+from pathlib import Path
+
+class HomeBrowserTests(StaticLiveServerTestCase):
+    def test_home_links_and_responsive_layout(self):
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            page=browser.new_page()
+            for width in [390,768,1440]:
+                page.set_viewport_size({"width":width,"height":900})
+                page.goto(self.live_server_url+'/')
+                expect(page.get_by_role('heading',name='Your trading activity. A clearer picture.')).to_be_visible()
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+                folder.mkdir(parents=True,exist_ok=True)
+                page.screenshot(path=str(folder/f'home-{width}.png'),full_page=True)
+            page.get_by_role('link',name='Sign in',exact=True).first.click()
+            expect(page.get_by_role('heading',name='Sign in',exact=True)).to_be_visible()
+            page.get_by_role('link',name='Create an account',exact=True).click()
+            expect(page.get_by_role('heading',name='Create an account',exact=True)).to_be_visible()
+            browser.close()

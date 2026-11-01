@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, include
 from accounts import views
 from billing import views as billing_views
 from reporting import views as reporting_views
@@ -8,6 +8,7 @@ from accounts import identity
 from billing import payment_views
 
 urlpatterns = [
+    path("", include("portal.urls")),
     path("api/v1/payments/", payment_views.workspace),
     path("api/v1/payments/claims/", payment_views.claims),
     path("api/v1/payments/quotes/<uuid:quote_id>/qr/", payment_views.qr),

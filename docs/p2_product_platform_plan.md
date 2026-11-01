@@ -572,3 +572,7 @@ receiving address or Pay ID is configured by Codex.
 This is authorized product work only; existing demo trading, risk and ML stay
 untouched. Actual payment acceptance requires configured destinations and a
 verified end-to-end receipt test, separate from synthetic browser/unit tests.
+
+## Django template migration (November 1)
+
+Owner replaces React/Vite with one Django-template website. Sequential phases: 8.2a homepage/navigation; 8.2b customer screens; 8.2c owner screens; 8.2d remove React after parity; 8.3-8.5 feature regression; 8.6 private HMAC FastAPI and simulated worker checks; 8.7 startup/security/recovery; 8.8 cumulative browser acceptance. Preserve PostgreSQL configuration (currently port5432), custom User, billing and all data. No demo/risk/ML changes. External payment/mail/worker/hosting/native gates remain pending.

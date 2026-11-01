@@ -14,7 +14,7 @@ ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split
 INSTALLED_APPS = [
     "config.apps.RootAdminConfig", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "accounts", "trading", "billing", "reporting", "operations",
+    "accounts", "trading", "billing", "reporting", "operations", "portal",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
@@ -35,7 +35,7 @@ MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
 REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"
-PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://127.0.0.1:5178")
+PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://127.0.0.1:8018")
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ.get("WEB_EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("WEB_EMAIL_PORT", "587"))
