@@ -9,6 +9,8 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     timezone = models.CharField(max_length=64, default="UTC")
     ever_paid_at = models.DateTimeField(null=True, blank=True, editable=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    signup_pending = models.BooleanField(default=False, editable=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(Lower("email"), name="user_email_case_insensitive")]

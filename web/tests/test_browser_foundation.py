@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class FoundationBrowserTests(LiveServerTestCase):
     def test_root_login_navigation_and_customer_denial(self):
         User = get_user_model()

@@ -1,5 +1,14 @@
 # Project command reference
 
+<!-- product-identity-20261101-start -->
+## Product identity checkpoint (November 1)
+
+Customer registration, email verification/resend and password recovery now work locally with CSRF, expiry, single-use tokens, throttling and fixed-origin links. Verification requires the registration password; reset invalidates old sessions. Neither flow grants a subscription or trading access. Sixteen backend tests and one complete Chromium registration/recovery journey passed (17 total). Real email delivery remains disabled pending SMTP setup and delivery acceptance. Demo trading, risk settings and ML were not changed.
+
+Files: web/accounts/identity.py, test_identity.py, migration0003; frontend/src/IdentityFlow.tsx. Commands and SMTP setup: docs/product_platform_commands.md. Next: bounded invoice maintenance and cumulative product acceptance.
+<!-- product-identity-20261101-end -->
+
+
 <!-- product-mfa-20261101-start -->
 ## November 1: owner MFA hardening verified
 

@@ -4,5 +4,5 @@ from .models import User
 
 @admin.register(User)
 class PlatformUserAdmin(UserAdmin):
-    readonly_fields = ("public_id", "ever_paid_at")
-    fieldsets = UserAdmin.fieldsets + (("Platform", {"fields": ("public_id", "timezone", "ever_paid_at")}),)
+    readonly_fields = ("public_id", "ever_paid_at", "email_verified_at", "signup_pending")
+    fieldsets = UserAdmin.fieldsets + (("Platform", {"fields": ("public_id", "timezone", "ever_paid_at", "email_verified_at", "signup_pending")}),)

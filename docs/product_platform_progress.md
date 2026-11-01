@@ -218,3 +218,7 @@ recoverable separately from DB backups. The root_mfa command prints a private
 setup key only to the operator who invokes it; never share it. Setup/recovery
 commands and limitations are in product_platform_commands.md. Customer email
 verification/password recovery and actual email delivery remain open.
+
+## Customer identity follow-up (8.1 / 8.7)
+
+Customer registration, email verification/resend and password recovery now work locally with CSRF, expiry, single-use tokens, throttling and fixed-origin links. Verification requires the registration password; reset invalidates old sessions. Neither flow grants a subscription or trading access. Sixteen backend tests and one complete Chromium registration/recovery journey passed (17 total). Real email delivery remains disabled pending SMTP setup and delivery acceptance. Demo trading, risk settings and ML were not changed.

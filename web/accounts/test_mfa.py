@@ -18,6 +18,7 @@ PASSWORD='fixture-only-root-password'
 
 
 @override_settings(REQUIRE_ROOT_MFA=True,MFA_ENCRYPTION_KEY=KEY)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class RootMfaTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -105,6 +106,7 @@ class RootMfaTests(TestCase):
 
 
 @override_settings(REQUIRE_ROOT_MFA=True,MFA_ENCRYPTION_KEY=KEY)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class RootMfaRaceTests(TransactionTestCase):
     def test_only_one_concurrent_verification_consumes_time_step(self):
         root=get_user_model().objects.create_superuser('root','root@example.test',PASSWORD)

@@ -5,16 +5,16 @@ from django.utils import timezone
 from .models import LoginAttempt
 
 
-def keys(request, username):
+def keys(request, username, namespace="admin"):
     return [hashlib.sha256(value.encode()).hexdigest() for value in (
-        'admin:user:'+str(username).lower(), 'admin:ip:'+request.META.get('REMOTE_ADDR','unknown'))]
+        namespace+':user:'+str(username).lower(), namespace+':ip:'+request.META.get('REMOTE_ADDR','unknown'))]
 
 
 @transaction.atomic
-def reserve_attempt(request, username):
+def reserve_attempt(request, username, namespace="admin"):
     now=timezone.now()
     buckets=[]
-    for key,limit in zip(keys(request,username),(5,30)):
+    for key,limit in zip(keys(request,username,namespace),(5,30)):
         LoginAttempt.objects.get_or_create(key=key,defaults={'window_started_at':now})
         bucket=LoginAttempt.objects.select_for_update().get(key=key)
         if now-bucket.window_started_at>=timedelta(minutes=15):

@@ -24,6 +24,8 @@ def authenticated(view):
             return JsonResponse({"error": "authentication_required"}, status=401)
         if not mfa_session_valid(request):
             return JsonResponse({"error": "root_mfa_required"}, status=401)
+        if settings.REQUIRE_VERIFIED_EMAIL and not request.user.is_superuser and not request.user.email_verified_at:
+            return JsonResponse({"error":"email_verification_required"}, status=401)
         return view(request, *args, **kwargs)
     return wrapped
 
@@ -46,7 +48,10 @@ def health(request):
 @require_GET
 @never_cache
 def session(request):
-    return JsonResponse({"user": user_data(request.user) if request.user.is_authenticated and mfa_session_valid(request) else None,
+    allowed=request.user.is_authenticated and mfa_session_valid(request)
+    if allowed and settings.REQUIRE_VERIFIED_EMAIL and not request.user.is_superuser and not request.user.email_verified_at:
+        allowed=False
+    return JsonResponse({"user": user_data(request.user) if allowed else None,
                          "csrf_token": get_token(request)})
 
 
@@ -92,6 +97,8 @@ def sign_in(request):
         if mfa_error:
             return JsonResponse({"error":"root_mfa_required","detail":mfa_error}, status=400)
         return JsonResponse({"error": "invalid_credentials"}, status=401)
+    if settings.REQUIRE_VERIFIED_EMAIL and not user.is_superuser and not user.email_verified_at:
+        return JsonResponse({"error":"email_verification_required","detail":"Verify your email before signing in. Use Resend verification if needed."}, status=400)
     login(request, user)
     if mfa_version:
         request.session["root_mfa_version"] = mfa_version

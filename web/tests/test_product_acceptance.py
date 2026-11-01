@@ -18,6 +18,7 @@ from operations.fake import FakeBroker, run_fake
 
 @override_settings(ACCOUNT_FINGERPRINT_KEY='synthetic-acceptance-fingerprint-key-never-a-real-secret')
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ProductAcceptanceTests(TestCase):
     def test_trial_account_report_payment_and_fake_operation_lifecycle(self):
         User=get_user_model()

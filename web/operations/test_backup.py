@@ -66,6 +66,7 @@ class BackupGuardTests(SimpleTestCase):
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ReadinessAccessTests(TestCase):
     def test_root_only_readiness_and_honest_blockers(self):
         User=get_user_model();customer=User.objects.create_user('customer','customer@example.test');root=User.objects.create_superuser('root','root@example.test')

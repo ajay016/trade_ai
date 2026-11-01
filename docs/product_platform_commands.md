@@ -198,3 +198,28 @@ reset endpoint. Keep WEB_MFA_ENCRYPTION_KEY stable and separately recoverable;
 it is generated in ignored web/.env by local setup. Changing it without migration
 makes existing authenticator seeds unreadable. Production always requires root MFA;
 WEB_REQUIRE_ROOT_MFA=0 is only a development/test option and not a release approval.
+
+## Customer signup and password recovery
+
+Open /register, /resend-verification or /forgot-password in the product web app.
+These routes are implemented, but real email delivery is disabled in this local
+installation. No external email was sent during tests. Configure only web/.env
+using its example: WEB_IDENTITY_EMAIL_ENABLED, WEB_PUBLIC_URL, WEB_EMAIL_HOST,
+WEB_EMAIL_PORT, WEB_EMAIL_HOST_USER, WEB_EMAIL_HOST_PASSWORD, WEB_EMAIL_USE_TLS,
+and WEB_DEFAULT_FROM_EMAIL. Production requires an HTTPS public URL and TLS SMTP.
+Keep credentials private. Test delivery before enabling customer onboarding.
+
+A verification link lasts 30 minutes and requires the registration password.
+Forgot-password can recover a pending signup. Resetting the password invalidates
+old login sessions; root users still need MFA. Unverified customers cannot sign in
+or read private APIs. Disabled accounts are not reactivated by password reset.
+Verification does not activate a paid subscription or trial.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py test accounts.test_identity tests.test_browser_workspace.WorkspaceBrowserTests.test_customer_registration_verification_and_password_recovery --noinput
+```
+
+Success: 17 tests, OK. Tests use an in-memory mailbox and synthetic users, including
+actual browser navigation through signup, verification and password recovery.
+Email-unavailable means SMTP has not been configured; expired/used links need a
+new link. Do not disable verification as a workaround for production onboarding.

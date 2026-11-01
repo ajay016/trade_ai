@@ -101,3 +101,14 @@ time steps are single-use under row locks, and persistent failure throttling is
 shared across browser sessions. Enrollment/reset is local operator CLI only; no
 public endpoint discloses the seed. Customer login is unchanged. Root MFA is always
 required outside DEBUG. Root email/password recovery and native auth remain separate.
+
+## Customer identity
+
+POST /api/v1/register/ accepts username, email, password. Eligible signup remains
+inactive until verification. POST /api/v1/verify-email/request/ and
+/api/v1/password-reset/request/ accept email and return the same generic result
+for known/unknown eligible addresses. Confirm endpoints replace request/ with
+confirm/ and accept uid, token, password. Verification needs the original signup
+password; reset needs a new validated password. All routes require CSRF and are
+rate-limited/no-store. Links use configured WEB_PUBLIC_URL, never request Host.
+No public endpoint sets roles, grants access or bypasses root MFA.

@@ -11,6 +11,7 @@ User = get_user_model()
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class IdentityTests(TestCase):
     @classmethod
     def setUpTestData(cls):

@@ -66,6 +66,7 @@ class CalendarTests(SimpleTestCase):
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class BillingTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -228,6 +229,7 @@ class BillingTests(TestCase):
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class PaymentConcurrencyTests(TransactionTestCase):
     def test_duplicate_parallel_payment_allocates_once(self):
         user=get_user_model().objects.create_user("concurrent","c@example.test")

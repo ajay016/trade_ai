@@ -22,6 +22,7 @@ def payload(login="12345678"):
 
 @override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class CapacityTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -85,6 +86,7 @@ class CapacityTests(TestCase):
 
 @override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class CapacityConcurrencyTests(TransactionTestCase):
     def test_five_simultaneous_requests_cannot_take_four_slots(self):
         User=get_user_model()

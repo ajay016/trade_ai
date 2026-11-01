@@ -14,6 +14,7 @@ from .fake import FakeBroker, run_fake
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class OperationTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -136,6 +137,7 @@ class OperationTests(TestCase):
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class CommandRaceTests(TransactionTestCase):
     def test_duplicate_root_batches_create_only_one_account_command(self):
         root=get_user_model().objects.create_superuser('root','root@example.test')

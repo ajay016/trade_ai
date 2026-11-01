@@ -33,6 +33,19 @@ ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
 MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
 # Production cannot turn off root MFA through an environment toggle.
 REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
+REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
+IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"
+PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://127.0.0.1:5178")
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = os.environ.get("WEB_EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("WEB_EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("WEB_EMAIL_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("WEB_EMAIL_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("WEB_EMAIL_USE_TLS", "1") == "1"
+EMAIL_TIMEOUT = 5
+DEFAULT_FROM_EMAIL = os.environ.get("WEB_FROM_EMAIL", "noreply@example.invalid")
+PASSWORD_RESET_TIMEOUT = 1800
+SECURE_REFERRER_POLICY = "no-referrer"
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
     "NAME": os.environ.get("WEB_DB_NAME", "product_platform"),

@@ -24,6 +24,7 @@ def observation(at=None, **changes):
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ReportingTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -148,6 +149,7 @@ class ReportingTests(TestCase):
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class IngestionRaceTests(TransactionTestCase):
     def test_concurrent_duplicate_account_event_is_single_row(self):
         user=get_user_model().objects.create_user('race','race@example.test')

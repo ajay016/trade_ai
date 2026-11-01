@@ -16,6 +16,8 @@ from reporting.services import record_deal, record_observation
 from operations.services import request_simulation
 import uuid
 import pyotp
+import re
+from django.core import mail
 from accounts.mfa import enroll_root
 from django.utils import timezone
 from datetime import timedelta
@@ -24,6 +26,7 @@ FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 
 @override_settings(REQUIRE_ROOT_MFA=False)
+@override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class WorkspaceBrowserTests(LiveServerTestCase):
     # The Vite proxy points only at this isolated test server, never the trading app.
     port = 8018
@@ -327,3 +330,43 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         expect(page.get_by_role("heading",name="Overview",exact=True)).to_be_visible()
         page.goto("http://127.0.0.1:8018/admin/")
         expect(page.get_by_role("heading",name="Site administration",exact=True)).to_be_visible()
+
+    @override_settings(DEBUG=True,REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",PUBLIC_WEB_URL="http://127.0.0.1:5178")
+    def test_customer_registration_verification_and_password_recovery(self):
+        page=self.page
+        password="fixture-NewCustomer-strong-password-8391"
+        replacement="fixture-ChangedCustomer-password-5192"
+        page.set_viewport_size({"width":390,"height":844})
+        page.goto("http://127.0.0.1:5178/")
+        page.get_by_role("link",name="Create an account",exact=True).click()
+        page.get_by_label("Username",exact=True).fill("new-customer")
+        page.get_by_label("Email",exact=True).fill("new-customer@example.test")
+        page.get_by_label("New password",exact=True).fill(password)
+        page.get_by_role("button",name="Create account",exact=True).click()
+        expect(page.get_by_text("If the account is eligible, an email will arrive with the next step.",exact=True)).to_be_visible()
+        verify_link=re.search(r"https?://\S+",mail.outbox[-1].body).group()
+        page.goto(verify_link)
+        page.get_by_label("Registration password",exact=True).fill(password)
+        page.get_by_role("button",name="Confirm",exact=True).click()
+        expect(page.get_by_text("Email verified. Sign in with your password.",exact=True)).to_be_visible()
+        page.get_by_role("link",name="Back to sign in",exact=True).click()
+        page.get_by_label("Username",exact=True).fill("new-customer")
+        page.get_by_label("Password",exact=True).fill(password)
+        page.get_by_role("button",name="Sign in",exact=True).click()
+        expect(page.get_by_role("heading",name="Overview",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Sign out",exact=True).click()
+        page.get_by_role("link",name="Forgot password?",exact=True).click()
+        page.get_by_label("Email",exact=True).fill("new-customer@example.test")
+        page.get_by_role("button",name="Send link",exact=True).click()
+        expect(page.get_by_text("If the account is eligible, an email will arrive with the next step.",exact=True)).to_be_visible()
+        reset_link=re.search(r"https?://\S+",mail.outbox[-1].body).group()
+        page.goto(reset_link)
+        page.get_by_label("New password",exact=True).fill(replacement)
+        page.get_by_role("button",name="Confirm",exact=True).click()
+        expect(page.get_by_text("Password updated. Sign in again; owners still need their authenticator.",exact=True)).to_be_visible()
+        page.get_by_role("link",name="Back to sign in",exact=True).click()
+        page.get_by_label("Username",exact=True).fill("new-customer")
+        page.get_by_label("Password",exact=True).fill(replacement)
+        page.get_by_role("button",name="Sign in",exact=True).click()
+        expect(page.get_by_role("heading",name="Overview",exact=True)).to_be_visible()
+        self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
