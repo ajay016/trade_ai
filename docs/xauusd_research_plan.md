@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+<!-- product-renewals-20261101-start -->
+## Product renewal maintenance (November 1)
+
+Added bounded, repeatable billing_tick renewal processing, with subscription locks and payment-period rechecks. Fixed delayed invoice creation retroactively consuming grace days that were never available. All 41 billing/backend/browser checks passed, including concurrent jobs, late payment accounting and customer invoice display. Five frontend tests, production build and Android asset sync also passed. No payment, message or order is sent; no scheduler was installed. Browser identity pages now explicitly suppress referrers.
+
+Files: web/billing/maintenance.py, management/commands/billing_tick.py, test_maintenance.py; services.py grace chronology. Commands: docs/product_platform_commands.md. Next: final cumulative local acceptance; payment/provider and production integration remain open.
+<!-- product-renewals-20261101-end -->
+
+
 <!-- product-identity-20261101-start -->
 ## Product identity checkpoint (November 1)
 

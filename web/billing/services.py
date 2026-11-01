@@ -53,7 +53,8 @@ def issue_invoice(subscription_id, at=None):
     pending = sub.invoices.filter(paid_at__isnull=True).first()
     if pending:
         return pending
-    start = sub.paid_through or at or timezone.now()
+    now = at or timezone.now()
+    start = sub.paid_through or now
     anchor = sub.anchor_day if sub.paid_through else start.astimezone(ZoneInfo(sub.billing_timezone)).day
     end = next_month(start, anchor, sub.billing_timezone,sub.anchor_time)
     policy, _ = BillingPolicy.objects.get_or_create(pk=1)
@@ -63,8 +64,10 @@ def issue_invoice(subscription_id, at=None):
     invoice = Invoice.objects.create(subscription=sub, period_start=start, period_end=end,
         access_end=start+timedelta(days=grace), maximum_access_end=start+timedelta(days=maximum),
         amount=sub.package.cost(sub.slots), currency=sub.package.currency)
-    if grace:
-        AccessInterval.objects.create(invoice=invoice,start=start,end=invoice.access_end)
+    # A delayed job cannot retroactively grant access during a suspension gap.
+    # Settlement deducts only intervals that were actually made available.
+    if grace and max(start, now) < invoice.access_end:
+        AccessInterval.objects.create(invoice=invoice,start=max(start,now),end=invoice.access_end)
     return invoice
 
 

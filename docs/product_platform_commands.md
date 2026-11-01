@@ -223,3 +223,23 @@ Success: 17 tests, OK. Tests use an in-memory mailbox and synthetic users, inclu
 actual browser navigation through signup, verification and password recovery.
 Email-unavailable means SMTP has not been configured; expired/used links need a
 new link. Do not disable verification as a workaround for production onboarding.
+
+## Renewal invoice maintenance
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py billing_tick --limit 100 --ahead-hours 24
+.\web\.venv\Scripts\python.exe web/manage.py test billing tests.test_browser_workspace.WorkspaceBrowserTests.test_renewal_invoice_and_grace_visible_in_customer_workspace --noinput
+```
+
+The first command creates at most 100 due renewal invoices, up to 24 hours before
+paid access ends. It never charges payments, sends mail or invokes trading.
+BILLING_MAINTENANCE_COMPLETE and orders_sent:0 indicate a completed bounded batch.
+Repeated/concurrent runs cannot duplicate invoices. Run again to process a larger
+backlog. Trials and inactive owners are excluded. A late job does not claim that
+access was provided during an earlier suspension gap. Local tests: 41 passed.
+
+Deployment must schedule this command regularly (for example every five minutes)
+and alert on failures; no scheduler was installed during this implementation.
+Only the product database is affected. Worker entitlement enforcement remains a
+separate integration gate. A database failure is a failed run, not a successful
+renewal, and can be retried after recovery without charging the customer twice.

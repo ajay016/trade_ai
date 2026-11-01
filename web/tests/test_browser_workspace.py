@@ -72,6 +72,13 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         request_simulation(root,uuid.uuid4(),"close_all","Synthetic browser fixture")
         if self._testMethodName=="test_root_mfa_login_and_admin_navigation":
             self.root_secret=enroll_root(root)
+        if self._testMethodName=="test_renewal_invoice_and_grace_visible_in_customer_workspace":
+            from billing.models import Subscription
+            from billing.maintenance import renewals
+            now=timezone.now()
+            Subscription.objects.filter(owner=a).update(paid_through=now-timedelta(minutes=1),trial_end=None,anchor_day=now.day)
+            self.renewal_result=renewals(at=now)
+            self.duplicate_renewal_result=renewals(at=now)
         self.p = sync_playwright().start()
         self.browser = self.p.chromium.launch()
         self.context = self.browser.new_context()
@@ -346,6 +353,7 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         expect(page.get_by_text("If the account is eligible, an email will arrive with the next step.",exact=True)).to_be_visible()
         verify_link=re.search(r"https?://\S+",mail.outbox[-1].body).group()
         page.goto(verify_link)
+        expect(page.locator('meta[name="referrer"]')).to_have_attribute("content","no-referrer")
         page.get_by_label("Registration password",exact=True).fill(password)
         page.get_by_role("button",name="Confirm",exact=True).click()
         expect(page.get_by_text("Email verified. Sign in with your password.",exact=True)).to_be_visible()
@@ -370,3 +378,14 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         page.get_by_role("button",name="Sign in",exact=True).click()
         expect(page.get_by_role("heading",name="Overview",exact=True)).to_be_visible()
         self.assertTrue(page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+    def test_renewal_invoice_and_grace_visible_in_customer_workspace(self):
+        self.assertEqual(self.renewal_result["issued"],1)
+        self.assertEqual(self.duplicate_renewal_result["issued"],0)
+        self.login("web-alice")
+        self.page.goto("http://127.0.0.1:5178/subscription")
+        expect(self.page.get_by_text("grace",exact=True)).to_be_visible()
+        expect(self.page.get_by_text("Unpaid",exact=True)).to_have_count(1)
+        expect(self.page.get_by_role("heading",name="USD 50.00 Unpaid",exact=True)).to_be_visible()
+        self.page.reload()
+        expect(self.page.get_by_text("Unpaid",exact=True)).to_have_count(1)

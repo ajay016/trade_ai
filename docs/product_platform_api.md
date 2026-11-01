@@ -112,3 +112,5 @@ confirm/ and accept uid, token, password. Verification needs the original signup
 password; reset needs a new validated password. All routes require CSRF and are
 rate-limited/no-store. Links use configured WEB_PUBLIC_URL, never request Host.
 No public endpoint sets roles, grants access or bypasses root MFA.
+
+Renewal maintenance is an operator command, not a public API. billing_tick creates due invoices with bounded batches; GET subscription exposes the resulting invoice and grace state. It cannot settle payment or authorize an order.
