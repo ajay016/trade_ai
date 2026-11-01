@@ -1,5 +1,9 @@
 # Project command reference
 
+<!-- whop-plan-20261102-start -->
+Whop is the preferred planned payment provider; merchant approval and integration are pending. No Whop commands or environment variables are implemented yet. Existing website/test commands remain in docs/product_platform_commands.md. See docs/product_whop_payment_plan.md for subphases and testing. No restart or configuration edit is needed for this plan change.
+<!-- whop-plan-20261102-end -->
+
 <!-- product-controller-reports-20261102-start -->
 New one-shot product command (repository root): `.\web\.venv\Scripts\python.exe web/manage.py product_controller_collect --owner platformowner`. Imports saved local controller evidence without MT5 or controller calls. View http://localhost:8000/controllers/ or /incidents/ as owner. Full start/stop/test commands and failures: docs/product_platform_commands.md. Actual import/replay/source-preservation evidence: docs/product_controller_reporting_20261102.md.
 Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.

@@ -1,5 +1,9 @@
 # Current project handoff
 
+<!-- whop-plan-20261102-start -->
+Whop is now the preferred monthly card-subscription provider (owner decision November 2). Payment plan only: no Whop runtime, credentials, webhook, merchant application or real payment exists. Updated product plan 8.4g into g.1 eligibility/contract, g.2 checkout, g.3 verified events/reconciliation, g.4 date-rule compatibility, g.5 testing; production acceptance remains 8.8b. Preserve calendar anchors, remaining-service late renewal, trials/grace and per-account/bundle pricing. Manual Binance/USDT remains optional existing code; Paddle is not selected. Written approval must describe automatic Telegram-to-MT5 execution and verify merchant country/ownership and payouts. Read docs/product_whop_payment_plan.md. Independent next product step remains 8.5d reporting automation. Documentation checked only; no new application tests, controller/risk/ML/configuration changes.
+<!-- whop-plan-20261102-end -->
+
 <!-- product-controller-reports-20261102-start -->
 Phase 8.5c implemented: owner-only saved controller status/halt/recovery and sanitized diagnostic ingestion, paginated API and Django Controllers/Incidents panel. No customer attribution from legacy logs. File-only importer imports no trading/MT5 modules and performs no lifecycle/order/risk/ML actions. Actual command product_controller_collect --owner platformowner imported 1,421 records (1 status, 1 halt snapshot, 1 recovery, 1,418 diagnostic entries); replay added 0. All 222 source files unchanged. Diagnostics are not a crash count. Last saved heartbeat October 31 02:07:59 Dhaka is FAILED/P2_DEMO_RECONCILIATION_REQUIRED and stale; current process state is unknown. Saved halt=false retains an older reason, and prior recovery success is separate evidence, not readiness. Product migration 0004 applied on PostgreSQL 5432 after backup; post-change restore verified 38 tables/35 migrations. Owner login/MFA uses normal product flow, no bypass.
 

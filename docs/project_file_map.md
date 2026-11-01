@@ -1,5 +1,9 @@
 # Project file map
 
+<!-- whop-plan-20261102-start -->
+docs/product_whop_payment_plan.md defines Whop selection, 8.4g.1–g.5 gates, calendar billing compatibility, verified events, tests and fee assumptions. docs/p2_product_platform_plan.md now marks manual USDT as optional and Whop as planned, not implemented. No runtime files changed.
+<!-- whop-plan-20261102-end -->
+
 <!-- product-controller-reports-20261102-start -->
 web/reporting/controller_import.py: bounded stable source reads, sanitization, collect/import_workspace and atomic content-derived deduplication. reporting/management/commands/product_controller_collect.py: owner-only local CLI. reporting/models.py ControllerEvidence and migration 0004: append-only workspace evidence. reporting/views.py controller_workspace and config/urls.py: owner-private paginated API. portal/templates/portal/controller_evidence.html and portal/views.py/workspace.html: saved status/halt/recovery/history panel. reporting/test_controller_import.py and portal/test_browser.py: source/privacy/staleness/replay and browser tests. docs/product_controller_reporting_20261102.md: evidence, limits, commands and phase status.
 Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.

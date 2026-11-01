@@ -1,5 +1,9 @@
 # Start, stop and test the Django product
 
+<!-- whop-plan-20261102-start -->
+Whop is the preferred planned payment provider; merchant approval and integration are pending. There are no Whop setup, webhook or renewal commands yet. Current manual-payment commands do not activate card subscriptions. See product_whop_payment_plan.md. Website commands below remain unchanged; no environment edits or service restart are needed for this plan update.
+<!-- whop-plan-20261102-end -->
+
 Open the repository in VS Code. Select **web/.venv/Scripts/python.exe** as the Python interpreter. These commands manage the product website only. They do not start, stop or alter demo trading.
 
 ## Start the website

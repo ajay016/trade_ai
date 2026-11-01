@@ -1,5 +1,9 @@
 # Product platform implementation progress
 
+<!-- whop-plan-20261102-start -->
+Owner selected Whop as preferred provider. Plan updated; no payment adapter or live setup implemented. 8.4g.1–g.5 and 8.8b acceptance remain pending as detailed in product_whop_payment_plan.md. Manual Binance/USDT retained as optional. Documentation consistency/whitespace checks only; earlier application test counts are historical evidence, not tests rerun for this change.
+<!-- whop-plan-20261102-end -->
+
 ## Current checkpoint
 
 Final local product checkpoint: 147 tests passed in 198.762 seconds (131 backend/integration + 16 Chromium journeys); five frontend tests, build, dependency checks and Capacitor asset sync passed. Fresh backup/restore matched 28 tables and 29 migrations. Renewal command completed with zero due records/payments/orders. Fixed admin referrer/CSRF regression found by full browser coverage, then reran all tests. Full Phase 8 release remains incomplete: real payment, mail, broker workers, hosting/alerts and native acceptance are open. Demo trading, risk settings and ML were untouched.

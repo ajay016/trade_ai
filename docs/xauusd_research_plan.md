@@ -1,5 +1,9 @@
 # XAUUSD research plan
 
+<!-- whop-plan-20261102-start -->
+Separate product payment-plan decision only: Whop preferred for monthly subscriptions; merchant approval and integration pending under 8.4g.1–g.5/8.8b. See docs/product_whop_payment_plan.md. No ML/research, dataset, demo-controller or risk changes; no new research conclusion or runtime test result.
+<!-- whop-plan-20261102-end -->
+
 <!-- product-controller-reports-20261102-start -->
 Separate product 8.5c checkpoint only: saved controller reporting imported 1,421 owner-workspace records with duplicate-safe replay and unchanged source files. No ML/model/dataset/risk/controller behavior changes or research conclusions. Diagnostics do not measure crashes or verified uptime. Next product 8.5d collection automation, independent of ML work. See docs/product_controller_reporting_20261102.md.
 Final product regression: 239 tests passed in 164.608 seconds, including 14 browser journeys.

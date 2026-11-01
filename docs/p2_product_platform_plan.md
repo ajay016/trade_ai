@@ -210,10 +210,16 @@ this follow-on anchor is a planning default, not an additional owner quotation.
 
 ### Payments
 
-Select the payment provider only after owner business country, currency, business
-eligibility and recurring-payment support are confirmed. Stripe is a documentation
-reference, not an approved provider. Keep an adapter boundary for a supported
-local/international gateway. No purchase or paid API is authorized now.
+Whop is the owner's preferred monthly card-subscription provider as of November 2,
+2026. Selection is a planning decision, not merchant approval or an implemented
+integration. Obtain written acceptance for automated Telegram-to-MT5 execution,
+merchant country/ownership, settlement and recurring payments before connecting
+real payments. Paddle is not the planned provider. Keep a provider adapter;
+emerchantpay is a candidate only if Whop declines, not an automatic fallback.
+Existing manual Binance/USDT code stays available as an optional owner-configured
+route; it is no longer the primary future payment direction. No paid service,
+merchant application, real charge or external message is authorized by this update.
+See `product_whop_payment_plan.md` for the sequence and acceptance matrix.
 
 Use hosted checkout; no card data stored in this product. Access activates on
 verified server-side payment evidence, not the browser's success page. Validate
@@ -478,7 +484,7 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.4d | Configure/verify actual receiving addresses, Pay ID, QR and payment acceptance | Pending owner setup and real acceptance |
 | 8.4e | Verify broker account ownership and securely bind each account to its worker | Pending |
 | 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Pending worker integration; product DB entitlement logic exists |
-| 8.4g | Automated payment provider/webhooks, future UK company integration | Deferred; manual USDT verification is the current approach |
+| 8.4g | Whop monthly card subscriptions and verified payment integration | Selected in plan; approval, implementation and acceptance pending; see 8.4g.1–g.5 in product_whop_payment_plan.md |
 
 ### 8.5 — Actual reports and controller visibility
 
@@ -520,7 +526,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 | Subphase | Deliverable | Status |
 |---|---|---|
 | 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done: 239 tests, including 14 browser journeys |
-| 8.8b | Real SMTP and payment/QR receipt acceptance | Pending |
+| 8.8b | Real SMTP and Whop payment/renewal acceptance; QR receipt acceptance if manual route enabled | Pending; sandbox evidence cannot replace real provider acceptance |
 | 8.8c | End-to-end multi-account broker/demo acceptance, entitlement and owner controls | Pending |
 | 8.8d | Deployment load, outage, recovery, isolation and security acceptance | Pending |
 | 8.8e | Controlled website/product pilot readiness review | Pending8.8b–d and existing trading gates |
@@ -593,8 +599,9 @@ Current setup/run/test commands are now in docs/product_platform_commands.md. Br
 - Late-payment remaining-time and root stop-all definitions are now confirmed.
   Subsequent renewal-anchor default and subscription-expiry treatment of existing
   positions must be explicit in final terms; expiry is not a root stop-all command.
-- Payment provider/business country/currency, automatic vs customer-initiated
-  renewals, proration and refund policy before payment work.
+- Whop is preferred for automatic monthly card renewals. Merchant approval,
+  business country/ownership, settlement currency, date-rule compatibility,
+  proration and refund/dispute terms remain prerequisites for real payment work.
 - Production account connection/hosting method and deployment budget before
   provisioning; existing MetaApi order of work is retained.
 
@@ -621,7 +628,11 @@ Customer registration, email verification/resend and password recovery now work 
 
 Added bounded, repeatable billing_tick renewal processing, with subscription locks and payment-period rechecks. Fixed delayed invoice creation retroactively consuming grace days that were never available. All 41 billing/backend/browser checks passed, including concurrent jobs, late payment accounting and customer invoice display. Five frontend tests, production build and Android asset sync also passed. No payment, message or order is sent; no scheduler was installed. Browser identity pages now explicitly suppress referrers.
 
-## Payment direction confirmed: manual Binance/USDT (November 1)
+## Historical payment direction: manual Binance/USDT (November 1)
+
+Superseded on November 2 by Whop as the preferred provider (section 5 and
+product_whop_payment_plan.md). The following records existing manual functionality,
+not a requirement to implement manual payments before Whop.
 
 The owner chose Binance Pay and USDT wallet transfers first; a future UK company
 and card/payment-provider integration remain a later migration. Interpreting
