@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import PackageVersion, BillingPolicy, Subscription, Invoice, BillingAudit, ExtensionRequest
+from .models import PackageVersion, BillingPolicy, Subscription, Invoice, BillingAudit, ExtensionRequest, PaymentRoute, PaymentQuote, PaymentClaim
 
 
 class RootAdmin(admin.ModelAdmin):
@@ -40,5 +40,5 @@ class AuditOnlyAdmin(RootAdmin):
         return False
 
 
-for model in (Subscription,Invoice,BillingAudit,ExtensionRequest):
+for model in (Subscription,Invoice,BillingAudit,ExtensionRequest,PaymentRoute,PaymentQuote,PaymentClaim):
     admin.site.register(model,AuditOnlyAdmin)

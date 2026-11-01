@@ -5,8 +5,17 @@ from billing import views as billing_views
 from reporting import views as reporting_views
 from operations import views as operations_views
 from accounts import identity
+from billing import payment_views
 
 urlpatterns = [
+    path("api/v1/payments/", payment_views.workspace),
+    path("api/v1/payments/claims/", payment_views.claims),
+    path("api/v1/payments/quotes/<uuid:quote_id>/qr/", payment_views.qr),
+    path("api/v1/root/payments/routes/", payment_views.routes),
+    path("api/v1/root/payments/routes/<uuid:route_id>/retire/", payment_views.retire_route),
+    path("api/v1/root/payments/invoices/", payment_views.invoices),
+    path("api/v1/root/payments/quotes/", payment_views.quotes),
+    path("api/v1/root/payments/claims/<uuid:claim_id>/review/", payment_views.reviews),
     path("api/v1/register/", identity.register),
     path("api/v1/verify-email/request/", identity.request_link, {"purpose":"verify"}),
     path("api/v1/verify-email/confirm/", identity.confirm_link, {"purpose":"verify"}),

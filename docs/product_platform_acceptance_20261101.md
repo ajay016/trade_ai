@@ -5,13 +5,13 @@ Demo trading, risk settings and ML were not changed or operated during this work
 
 ## Final evidence actually run
 
-- 147 tests passed in 198.762 seconds: 131 backend/integration checks and 16
+- 167 tests passed in 218.146 seconds: 150 backend/integration checks and 17
   Chromium browser journeys, against isolated PostgreSQL test data.
 - Five frontend unit tests passed; TypeScript and production build passed.
 - npm audit found zero vulnerabilities; pip check found no broken requirements.
 - Django migration drift check found no changes; local schema has zero pending migrations.
 - Capacitor Android asset sync passed. No Android/iOS native build/device test ran.
-- Fresh private product DB backup/restore passed: 28 table row counts and 29
+- Fresh private product DB backup/restore passed: 31 table row counts and 31
   migration records matched. The disposable restore database was removed.
 - billing_tick ran on the local product database: zero due subscriptions, zero
   invoices issued, zero payments and zero orders. It completed successfully.
@@ -20,7 +20,7 @@ Demo trading, risk settings and ML were not changed or operated during this work
   marked fictional. Integrated browser preview navigation and coded Chromium
   journeys were both used during development.
 
-Earlier checkpoints of 107 and 121 tests are superseded by this final run.
+Earlier checkpoints of 107, 121 and 147 tests are superseded by this final run.
 The first 147-test cumulative run failed one admin browser check; it was fixed
 and the entire suite rerun. Failed runs are not reported as successful acceptance.
 
@@ -31,11 +31,11 @@ and the entire suite rerun. Failed runs are not reported as successful acceptanc
 | 8.1 | Separate Django/PostgreSQL app; custom accounts.User; tenant isolation; session/CSRF; throttling; owner MFA; customer verification/recovery | Real owner enrollment and email-delivery acceptance |
 | 8.2 | React phone/tablet/desktop shell, adaptive navigation, filters, master/detail, customer/root workflows; Capacitor asset scaffold | Native authentication, SDK/device acceptance and remaining integration-backed UI |
 | 8.3 | Versioned per-account/bundle pricing, calendar billing, trials, extensions, grace, invoices and bounded renewal maintenance | Final payment terms and deployment scheduling/monitoring |
-| 8.4 | Entitlement checks, race-safe slot enforcement, idempotent account metadata registration | Selected provider, signed webhooks, refunds/proration decisions, broker ownership/credential verification and worker enforcement |
+| 8.4 | Entitlement checks, race-safe slot enforcement, idempotent account metadata registration; owner-verified Binance Pay/USDT quotes and receipts | Actual receiving details/QR/receipt acceptance, refunds/proration, broker ownership and worker enforcement; automatic provider deferred |
 | 8.5 | Per-account accounting rows/CSV, currency and cashflow separation, stale-aware controller observations and incident history | Authenticated real ingestion, broker-to-report reconciliation and production retention/correction workflows |
 | 8.6 | Durable root simulation commands, account leases, takeover/unknown-result handling and fault-isolation tests | Real execution bridge, per-send entitlement/fencing, actual close-all/start/resume/restart acceptance |
 | 8.7 | Root MFA, identity recovery code, local signed backup/restore, release diagnostics | Hosting/TLS, real mail/alerts, restricted production DB role, encrypted off-site backups, secret recovery, operational jobs |
-| 8.8 | Integrated local lifecycle, 16 browser journeys and regression checkpoint | Real payment/worker/native/staging acceptance and separate trading operational gate |
+| 8.8 | Integrated local lifecycle, 17 browser journeys and regression checkpoint | Real payment/worker/native/staging acceptance and separate trading operational gate |
 
 A fake close-all test is not permission or evidence that this web app can close
 real positions. Root controls remain disabled in the UI. The existing Telegram
@@ -89,3 +89,11 @@ All implementation changes were committed in small scoped commits; unrelated
 working-tree changes from the ML chat were preserved.
 
 Final cleanup: temporary product web/frontend servers were stopped, and the isolated product PostgreSQL cluster was stopped after testing. Use the documented product start commands to preview it. No trading process was stopped.
+
+## Manual payment acceptance extension
+
+Added 19 backend/concurrency tests and one owner/customer Chromium journey. Tests cover no access from a submitted claim, owner/MFA/CSRF authorization, tenant isolation, explicit USDT amounts, receipt time windows, retired/expired QR access, immutable quotes, rejected corrections, overpayment accounting, duplicate and concurrent receipt settlement, and native USDT package quotes. The complete payment journey also checks customer and owner 390px layouts.
+
+Development caught and fixed missing form labels, a confirmation-reset race and a long select overflowing the phone screen; test role switching was corrected to sign out explicitly. The final successful runs include these fixes. Customer and owner screenshots under frontend/test-results/payment-*-390.png were inspected; destinations and receipts are synthetic.
+
+No real Binance transfer, receiving address verification, native wallet QR scan or automatic balance check occurred. Payment creation and verification remain owner-operated. Product readiness remains false. See product_manual_payments.md for setup and remaining boundaries.

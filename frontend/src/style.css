@@ -19,3 +19,11 @@
 @media(max-width:600px){.report-filters{grid-template-columns:1fr}.trade-row{gap:12px}.trade-result{min-width:90px}}
 
 .sidebar{overflow-y:auto}.sidebar-foot{flex-shrink:0}
+
+.payment-workspace { margin-top: 2rem; }
+.payment-workspace code { display: block; overflow-wrap: anywhere; white-space: normal; font-size: .85rem; }
+.payment-workspace .payment-qr { display: block; width: 240px; max-width: 100%; height: auto; margin: 1rem 0; background: white; }
+.payment-workspace input[type="checkbox"] { width: auto; justify-self: start; }
+
+.payment-workspace label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.payment-workspace select, .payment-workspace input:not([type="checkbox"]), .payment-workspace textarea { min-width: 0; width: 100%; max-width: 100%; }

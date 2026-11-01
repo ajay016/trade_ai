@@ -246,8 +246,27 @@ renewal, and can be retried after recovery without charging the customer twice.
 
 ## Final local acceptance
 
-The full suite command above passed 147 tests (including 16 browser journeys).
+The full suite command above passed 167 tests (including 17 browser journeys).
 Five frontend unit tests and the production build passed. See
 product_platform_acceptance_20261101.md for results, limitations and remaining
 integration gates. Real SMTP remains disabled; owner login/MFA setup is still
 an operator step. Product servers are separate from demo trading.
+
+## Binance Pay / USDT wallet payments (Phase 8.4)
+
+```powershell
+.\web\.venv\Scripts\python.exe -m pip install -r web/requirements.txt
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py test billing.test_payments tests.test_browser_workspace.WorkspaceBrowserTests.test_manual_usdt_invoice_quote_reference_and_owner_receipt_review --noinput
+```
+
+Owner: Packages -> receiving instructions -> customer invoice -> USDT quote.
+Customer: Subscription -> payment instructions -> submit transaction reference.
+Owner: Packages -> Receipt reviews -> verify receipt in Binance -> approve/reject.
+A claimed payment never changes access by itself. Real addresses/Pay ID are entered
+privately in the owner UI, not in .env, Git or this chat. No Binance API key is used.
+Complete setup, timing, QR and review limitations: product_manual_payments.md.
+New package UI defaults to USDT. Root ICMarkets/Exness presets are unchanged.
+
+Payment-only regression expects 20 tests and OK (19 backend plus one browser journey).
+The browser test uses synthetic destinations and receipts, never a real transfer.

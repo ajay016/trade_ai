@@ -24,7 +24,7 @@ this release sends orders or connects to the trading application's ledger.
 | root/extension-requests/{uuid}/ | POST | Root + CSRF | Approve/decline within policy |
 
 Package POST fields: name, version, mode (`per_account`/`bundle`), price (decimal
-string), currency (three uppercase letters), bundle_size. Per-account mode uses1.
+string), currency (three uppercase letters or USDT), bundle_size. Per-account mode uses1.
 Trial POST fields: owner (User public UUID), package(UUID), slots(integer),
 days(integer or null for policy default). Extension request: days, reason.
 Decision: approve(boolean), reason. Repeating a decision cannot extend twice.
@@ -34,12 +34,9 @@ duplicate pending request409, rate-limited429. Do not retry a mutation blindly:
 inspect its record and reconcile uncertain outcomes. Package name/version and
 pending requests have database uniqueness constraints.
 
-Internal `settle_verified_invoice` is exercised with synthetic payment evidence
-only. There is deliberately no public settlement/webhook endpoint until the
-provider and signature contract are selected. A browser success page never
+Internal `settle_verified_invoice` is called by the root-only manual USDT review adapter after explicit owner receipt verification. Automated webhook settlement remains unavailable until a provider/signature contract is selected. A browser success page never
 activates access. Billing grants currently affect only this isolated product DB,
-not running trading accounts. Root MFA, registration/reset and native session
-transport remain production release blockers.
+not running trading accounts. Owner MFA and registration/reset code are implemented; actual owner/mail setup and native session transport remain production release gates.
 
 Direct extension fields: days, reason, expected_revision from root/customers.
 A stale revision returns409 rather than adding trial days twice. For paid access,
@@ -114,3 +111,28 @@ rate-limited/no-store. Links use configured WEB_PUBLIC_URL, never request Host.
 No public endpoint sets roles, grants access or bypasses root MFA.
 
 Renewal maintenance is an operator command, not a public API. billing_tick creates due invoices with bounded batches; GET subscription exposes the resulting invoice and grace state. It cannot settle payment or authorize an order.
+
+## Manual Binance/USDT adapter
+
+GET payments/ returns own quotes/claims; root additionally sees receiving routes,
+unpaid invoices and network presets. POST payments/claims/ accepts quote UUID and
+reference only. It cannot approve payment. GET payments/quotes/{uuid}/qr/ returns
+an authenticated, no-store, locally generated SVG only for payable quotes with
+configured QR payload. Cross-user requests return 404.
+
+Root + MFA + CSRF endpoints:
+- POST root/payments/routes/: label, method(wallet/binance_pay), network,
+  destination, qr_payload, receiving_verified:true.
+- POST root/payments/routes/{uuid}/retire/: reason. Historical rows remain.
+- POST root/payments/invoices/: owner(public User UUID), package(UUID), slots.
+- POST root/payments/quotes/: invoice(UUID), route(UUID), amount_usdt(decimal string),
+  expires_at(aware ISO timestamp). Active quote per invoice/route; changed terms
+  supersede that route's previous quote without rewriting it.
+- POST root/payments/claims/{uuid}/review/: approve(boolean), reason,
+  verified_reference, received_amount_usdt(decimal string or null on rejection),
+  received_at(aware ISO or null), credited_confirmed(boolean).
+
+USDT package/invoice currency is supported natively. Old USD invoices require an
+explicit USDT quote. Approval is manual, not a claim that a network API confirmed
+funds. Full process and limitations: product_manual_payments.md. Requests never
+send a broker order or start/stop a trading controller.

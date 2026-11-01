@@ -1,6 +1,6 @@
 # Telegram trading product: Django, subscriptions and account operations
 
-Planning baseline: November 1, 2026. **Local implementation checkpoint passed: 147 tests. Full Phase 8 release remains incomplete; see current phase table and product_platform_acceptance_20261101.md.**
+Planning baseline: November 1, 2026. **Local implementation checkpoint passed: 167 tests. Full Phase 8 release remains incomplete; see current phase table and product_platform_acceptance_20261101.md.**
 Owner: project root administrator. ML development remains with the other chat.
 
 ## 1. Product direction and existing work
@@ -448,12 +448,12 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Foundation/User/identity/MFA implemented locally; real owner and email-delivery acceptance open |
 | 8.2 | Shared React UI, customer/root fixtures, phone/tablet/desktop layouts, early Capacitor smoke test | Responsive navigation, state layouts and bundled Android fixture flow | Responsive web implementation tested; native device/auth acceptance and integration-backed UI remain |
 | 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows and bounded renewals implemented; deployment scheduling and final payment terms remain |
-| 8.4 | Payment adapter and entitlement service | Verified webhook replay, capacity race and expiry tests | Capacity/idempotent registration implemented; provider/webhooks, broker ownership and worker enforcement remain |
+| 8.4 | Payment adapter and entitlement service | Manual receipt replay, capacity race and expiry tests; webhook tests when a provider is added | Capacity/idempotent registration and manual Binance/USDT receipt adapter implemented; real payment acceptance, broker ownership and worker enforcement remain; automated provider deferred |
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Reporting/diagnostic read models and UI tested; actual ingestion and broker reconciliation remain |
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts tested; real worker/start/restart/close-all gates remain |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
 | 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | MFA/identity code, local restore and readiness tested; real mail/hosting/alerts/off-site recovery remain |
-| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Local checkpoint passed: 147 tests including 16 browser journeys; payment/worker/native/staging acceptance remains |
+| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Local checkpoint passed: 167 tests including 17 browser journeys; payment/worker/native/staging acceptance remains |
 | 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
 
 Suggested order: 8.1 -> 8.2 -> 8.3 -> 8.4/8.5 -> 8.6 -> 8.7 -> 8.8.
@@ -548,3 +548,27 @@ Customer registration, email verification/resend and password recovery now work 
 ## Renewal maintenance checkpoint
 
 Added bounded, repeatable billing_tick renewal processing, with subscription locks and payment-period rechecks. Fixed delayed invoice creation retroactively consuming grace days that were never available. All 41 billing/backend/browser checks passed, including concurrent jobs, late payment accounting and customer invoice display. Five frontend tests, production build and Android asset sync also passed. No payment, message or order is sent; no scheduler was installed. Browser identity pages now explicitly suppress referrers.
+
+## Payment direction confirmed: manual Binance/USDT (November 1)
+
+The owner chose Binance Pay and USDT wallet transfers first; a future UK company
+and card/payment-provider integration remain a later migration. Interpreting
+"TEC20" as TRC20 (TRON). Provide BEP20/BNB Smart Chain, TRC20/TRON, ERC20/Ethereum,
+Arbitrum One, Polygon and Solana setup presets. Presets are not a claim that the
+owner's Binance account currently supports every route. Each receiving route must
+be configured and checked by the owner before customers can use it.
+
+Implemented Phase 8.4 manual payment workflow: immutable receiving-instruction versions, explicit
+USDT invoice quotes, customer transfer-reference submission and root receipt
+verification/approval. Customer claims/screenshots never activate access. Root
+must verify actual credited receipt, asset, network, destination, amount and time;
+atomic settlement prevents duplicate subscription extensions and reuse of a
+receipt across invoices. No API credentials, automatic blockchain watcher,
+withdrawals, refunds or recurring charges are included. USD package amounts must
+not silently become USDT: the root explicitly quotes the required USDT amount.
+Wallet-address QR and original Binance Pay QR payload remain distinct. No real
+receiving address or Pay ID is configured by Codex.
+
+This is authorized product work only; existing demo trading, risk and ML stay
+untouched. Actual payment acceptance requires configured destinations and a
+verified end-to-end receipt test, separate from synthetic browser/unit tests.

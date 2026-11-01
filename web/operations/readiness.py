@@ -22,7 +22,7 @@ def readiness_report():
         {"name":"Deployment mode", "status":"blocked" if settings.DEBUG else "configured", "detail":"Development mode; no release approval" if settings.DEBUG else "Production settings still require deployment acceptance"},
         {"name":"Root MFA", "status":"configured" if root_mfa_ready else "blocked", "detail":"Encrypted TOTP and replay/throttle guards implemented; all active owners must enroll and verify"},
         {"name":"Verified customer identity", "status":"configured" if settings.IDENTITY_EMAIL_ENABLED and settings.REQUIRE_VERIFIED_EMAIL else "blocked", "detail":"Verification and password-recovery flows implemented; real email service and delivery acceptance required"},
-        {"name":"Payment provider", "status":"blocked", "detail":"Provider/country/currency and signed webhook integration pending"},
+        {"name":"Payment provider", "status":"blocked", "detail":"Manual Binance/USDT receipt flow implemented; real receiving details and payment acceptance pending; automated provider remains deferred"},
         {"name":"Execution workers", "status":"blocked", "detail":"Only in-memory simulation contracts; no authenticated broker bridge"},
         {"name":"Production recovery and alerts", "status":"blocked", "detail":"Local logical restore drill only; encrypted off-site backups, retention, secrets recovery and alerts pending"},
         {"name":"Native acceptance", "status":"blocked", "detail":"Android/iOS device and native authentication checks pending"},

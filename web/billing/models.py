@@ -14,7 +14,7 @@ class PackageVersion(models.Model):
     version = models.PositiveIntegerField(default=1)
     mode = models.CharField(max_length=12, choices=[("per_account", "Per account"), ("bundle", "Bundle")])
     price = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
-    currency = models.CharField(max_length=3, default="USD", validators=[RegexValidator(r"^[A-Z]{3}$")])
+    currency = models.CharField(max_length=4, default="USD", validators=[RegexValidator(r"^(?:[A-Z]{3}|USDT)$")])
     bundle_size = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(1000)])
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -80,7 +80,7 @@ class Invoice(models.Model):
     access_end = models.DateTimeField()
     maximum_access_end = models.DateTimeField()
     amount = models.DecimalField(max_digits=12, decimal_places=2)
-    currency = models.CharField(max_length=3)
+    currency = models.CharField(max_length=4)
     paid_at = models.DateTimeField(null=True, blank=True)
     service_end = models.DateTimeField(null=True, blank=True)
     # Exactly one payment allocation per invoice, independent of duplicate event IDs.
@@ -123,3 +123,7 @@ class ExtensionRequest(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["subscription"],condition=Q(status="pending"),name="one_pending_extension_request")]
+
+
+# Keep receipt models separate without introducing a second billing application.
+from .payment_models import PaymentRoute, PaymentQuote, PaymentClaim  # noqa: E402,F401
