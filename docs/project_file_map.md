@@ -1,5 +1,22 @@
 # Project file map
 
+<!-- product-mfa-20261101-start -->
+## November 1: owner MFA hardening verified
+
+Encrypted owner TOTP, replay prevention, persistent throttling, version-bound
+sessions and audited local reset are implemented in web/accounts/mfa.py and
+admin_throttle.py. Both web login and Django admin require owner MFA by default;
+production cannot disable it. No real owner authenticator has been enrolled.
+121 cumulative tests passed, including 14 browser journeys; build and five
+frontend tests passed. Fresh restore matched 28 tables and 28 migration records.
+See product_platform_commands.md for createsuperuser/root_mfa setup and recovery.
+Keep WEB_MFA_ENCRYPTION_KEY private/stable. New identity files, migrations and
+root_mfa command are separate from trading. Customer email verification/recovery
+and all real payment/worker/native/deployment gates remain open.
+Demo trading, risk settings and ML remain untouched.
+<!-- product-mfa-20261101-end -->
+
+
 <!-- product-acceptance-20261101-start -->
 ## November 1: local product acceptance checkpoint
 

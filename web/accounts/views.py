@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from .models import LoginAttempt
+from .mfa import mfa_session_valid, verify_root_code
+from django.conf import settings
 from trading.models import TradingAccount
 
 
@@ -20,6 +22,8 @@ def authenticated(view):
     def wrapped(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return JsonResponse({"error": "authentication_required"}, status=401)
+        if not mfa_session_valid(request):
+            return JsonResponse({"error": "root_mfa_required"}, status=401)
         return view(request, *args, **kwargs)
     return wrapped
 
@@ -42,7 +46,7 @@ def health(request):
 @require_GET
 @never_cache
 def session(request):
-    return JsonResponse({"user": user_data(request.user) if request.user.is_authenticated else None,
+    return JsonResponse({"user": user_data(request.user) if request.user.is_authenticated and mfa_session_valid(request) else None,
                          "csrf_token": get_token(request)})
 
 
@@ -59,6 +63,8 @@ def sign_in(request):
     # DB locking makes limits work across processes. Never trust forwarded IP headers.
     raw_keys = ["user:" + username.lower(), "ip:" + request.META.get("REMOTE_ADDR", "unknown")]
     now = timezone.now()
+    mfa_version = None
+    mfa_error = None
     with transaction.atomic():
         buckets = []
         for raw, limit in zip(raw_keys, (5, 30)):
@@ -71,12 +77,24 @@ def sign_in(request):
                 return JsonResponse({"error": "login_rate_limited"}, status=429)
             buckets.append(bucket)
         user = authenticate(request, username=username, password=password)
+        if user and user.is_superuser and settings.REQUIRE_ROOT_MFA:
+            try:
+                mfa_version = verify_root_code(user, body.get("otp", ""))
+            except ImproperlyConfigured:
+                return JsonResponse({"error":"root_mfa_unavailable"}, status=503)
+            if not mfa_version:
+                user = None
+                mfa_error = "Enter a valid owner authenticator code. Initial setup uses the local root_mfa command."
         for bucket in buckets:
             bucket.failures = 0 if user else bucket.failures + 1
             bucket.save()
     if user is None:
+        if mfa_error:
+            return JsonResponse({"error":"root_mfa_required","detail":mfa_error}, status=400)
         return JsonResponse({"error": "invalid_credentials"}, status=401)
     login(request, user)
+    if mfa_version:
+        request.session["root_mfa_version"] = mfa_version
     return JsonResponse({"user": user_data(user), "csrf_token": get_token(request)})
 
 

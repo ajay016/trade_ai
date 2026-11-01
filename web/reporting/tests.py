@@ -1,3 +1,4 @@
+from django.test import override_settings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as tz
 from decimal import Decimal
@@ -22,6 +23,7 @@ def observation(at=None, **changes):
             "operation":"modify", "attempt":2, "retryable":True, "broker_retcode":10009, **changes}
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class ReportingTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -145,6 +147,7 @@ class ReportingTests(TestCase):
         with self.assertRaises(ValidationError):obj.delete()
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class IngestionRaceTests(TransactionTestCase):
     def test_concurrent_duplicate_account_event_is_single_row(self):
         user=get_user_model().objects.create_user('race','race@example.test')

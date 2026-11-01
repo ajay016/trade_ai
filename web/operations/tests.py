@@ -1,3 +1,4 @@
+from django.test import override_settings
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -12,6 +13,7 @@ from .services import request_simulation, acquire_lease, begin_dispatch, acknowl
 from .fake import FakeBroker, run_fake
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class OperationTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -133,6 +135,7 @@ class OperationTests(TestCase):
         self.assertEqual(CommandBatch.objects.count(),1)
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class CommandRaceTests(TransactionTestCase):
     def test_duplicate_root_batches_create_only_one_account_command(self):
         root=get_user_model().objects.create_superuser('root','root@example.test')

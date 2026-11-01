@@ -89,3 +89,15 @@ GET root/readiness/ is root-only and reports schema connectivity plus explicit
 release blockers. It never returns credentials or claims demo acceptance. It is
 not a trading-controller health endpoint. Public health/ only measures web-process
 availability; neither endpoint sends broker commands.
+
+## Root MFA
+
+POST login/ accepts an additional otp string for owners. Root password alone never
+creates a privileged session when MFA is required (default on). Missing/rejected
+code returns 400 root_mfa_required; broken encryption configuration returns 503.
+After verification the session carries the authenticator version. Reset revokes
+that version across API and Django admin sessions. Secrets are encrypted, accepted
+time steps are single-use under row locks, and persistent failure throttling is
+shared across browser sessions. Enrollment/reset is local operator CLI only; no
+public endpoint discloses the seed. Customer login is unchanged. Root MFA is always
+required outside DEBUG. Root email/password recovery and native auth remain separate.

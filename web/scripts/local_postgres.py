@@ -5,6 +5,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import psycopg
+from cryptography.fernet import Fernet
 from psycopg import sql
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +45,7 @@ def main():
         ENV.write_text("\n".join([
             "WEB_SECRET_KEY=" + secrets.token_urlsafe(64), "WEB_DEBUG=1",
             "WEB_ACCOUNT_FINGERPRINT_KEY=" + secrets.token_urlsafe(64),
+            "WEB_MFA_ENCRYPTION_KEY=" + Fernet.generate_key().decode(), "WEB_REQUIRE_ROOT_MFA=1",
             "WEB_ALLOWED_HOSTS=127.0.0.1,localhost", "WEB_DB_NAME=product_platform",
             "WEB_DB_USER=product_app", "WEB_DB_PASSWORD=" + app_password,
             "WEB_DB_HOST=127.0.0.1", f"WEB_DB_PORT={PORT}",

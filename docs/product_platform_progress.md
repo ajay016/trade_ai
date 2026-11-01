@@ -197,3 +197,24 @@ migration drift check and Android asset sync passed. Added landscape/short-scree
 navigation and expired-session checks; sidebar now scrolls on short screens.
 No native execution, external payment or broker acceptance claimed. Full evidence
 and remaining gates: product_platform_acceptance_20261101.md.
+
+## Identity hardening follow-up (8.1 / 8.7): owner MFA
+
+Implemented encrypted TOTP enrollment, verification with persistent replay and
+failure protection, version-bound privileged sessions, root-only local enrollment
+and audited lost-device reset. Both the API login and Django admin enforce MFA;
+admin password attempts also have shared DB rate limits. Production cannot disable
+root MFA through the development flag. Secrets/codes are not stored in audit logs.
+Only synthetic owners were enrolled during tests; real owner setup is still yours.
+
+Final combined regression: 121 tests passed in 162.9 seconds, including 14 browser
+journeys and concurrent OTP replay testing. Frontend build and five unit tests
+passed. Fresh local restore passed with 28 tables and 28 migration records.
+Existing baseline tests explicitly disable MFA only inside their test contexts;
+dedicated MFA tests and real runtime default enforce it. No trading/ML changes.
+
+WEB_MFA_ENCRYPTION_KEY is generated privately in web/.env; keep it stable and
+recoverable separately from DB backups. The root_mfa command prints a private
+setup key only to the operator who invokes it; never share it. Setup/recovery
+commands and limitations are in product_platform_commands.md. Customer email
+verification/password recovery and actual email delivery remain open.

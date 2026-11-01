@@ -1,3 +1,4 @@
+from django.test import override_settings
 import os
 from pathlib import Path
 import shutil
@@ -14,12 +15,15 @@ from billing.services import grant_trial
 from reporting.services import record_deal, record_observation
 from operations.services import request_simulation
 import uuid
+import pyotp
+from accounts.mfa import enroll_root
 from django.utils import timezone
 from datetime import timedelta
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class WorkspaceBrowserTests(LiveServerTestCase):
     # The Vite proxy points only at this isolated test server, never the trading app.
     port = 8018
@@ -63,6 +67,8 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         record_deal(account,{"source_id":"browser-deal","occurred_at":timezone.now(),"kind":"trade","origin":"bot","currency":"USD","symbol":"XAUUSD","side":"SELL","entry":"out","volume":"0.02","profit":"10","commission":"-1"})
         record_observation(account,{"source_id":"browser-event","occurred_at":timezone.now()-timedelta(minutes=5),"status":"halted","code":"BROKER_UNCONFIRMED","operation":"modify","attempt":2,"retryable":True})
         request_simulation(root,uuid.uuid4(),"close_all","Synthetic browser fixture")
+        if self._testMethodName=="test_root_mfa_login_and_admin_navigation":
+            self.root_secret=enroll_root(root)
         self.p = sync_playwright().start()
         self.browser = self.p.chromium.launch()
         self.context = self.browser.new_context()
@@ -307,3 +313,17 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         self.assertEqual(response.status,200)
         page.reload()
         expect(page.get_by_role("heading",name="Sign in to your workspace")).to_be_visible()
+
+    @override_settings(REQUIRE_ROOT_MFA=True)
+    def test_root_mfa_login_and_admin_navigation(self):
+        page=self.page
+        page.goto("http://127.0.0.1:5178/")
+        page.get_by_label("Username",exact=True).fill("web-root")
+        page.get_by_label("Password",exact=True).fill("browser-fixture-password")
+        page.get_by_role("button",name="Sign in",exact=True).click()
+        expect(page.get_by_text("Enter a valid owner authenticator code. Initial setup uses the local root_mfa command.",exact=True)).to_be_visible()
+        page.get_by_label("Authenticator code (owner)",exact=True).fill(pyotp.TOTP(self.root_secret).now())
+        page.get_by_role("button",name="Sign in",exact=True).click()
+        expect(page.get_by_role("heading",name="Overview",exact=True)).to_be_visible()
+        page.goto("http://127.0.0.1:8018/admin/")
+        expect(page.get_by_role("heading",name="Site administration",exact=True)).to_be_visible()

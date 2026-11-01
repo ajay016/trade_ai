@@ -57,3 +57,12 @@ implementation. No risk setting, broker approval, execution ledger or ML file wa
 changed. The new web environment and product DB are separate from the trading app.
 
 Commands: product_platform_commands.md. Current continuation: current_project_handoff.md.
+
+## Follow-up: owner MFA hardening
+
+Later cumulative run: 121 tests passed in 162.9 seconds, including 14 browser
+journeys. Root TOTP, encryption, replay/rate controls, admin protection and audited
+reset are now implemented. Owner enrollment remains an operator step. Fresh
+restore verified 28 tables and 28 migrations. Customer email verification and
+password recovery are still open; earlier MFA-not-implemented entries above
+are superseded by this follow-up, not by a production-release claim.

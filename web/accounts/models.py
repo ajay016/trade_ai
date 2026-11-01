@@ -19,3 +19,20 @@ class LoginAttempt(models.Model):
     key = models.CharField(max_length=64, unique=True)
     failures = models.PositiveIntegerField(default=0)
     window_started_at = models.DateTimeField()
+
+
+class RootAuthenticator(models.Model):
+    user = models.OneToOneField(User, on_delete=models.PROTECT)
+    encrypted_secret = models.TextField(editable=False)
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    confirmed = models.BooleanField(default=False)
+    last_step = models.BigIntegerField(default=-1)
+    failures = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True)
+
+
+class AuthenticationAudit(models.Model):
+    user = models.ForeignKey(User, on_delete=models.PROTECT)
+    action = models.CharField(max_length=32)
+    reason = models.CharField(max_length=300, blank=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)

@@ -30,6 +30,9 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = "accounts.User"
 ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
+MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
+# Production cannot turn off root MFA through an environment toggle.
+REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
     "NAME": os.environ.get("WEB_DB_NAME", "product_platform"),

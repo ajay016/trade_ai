@@ -1,3 +1,4 @@
+from django.test import override_settings
 from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
@@ -9,6 +10,7 @@ from trading.models import TradingAccount
 User = get_user_model()
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class IdentityTests(TestCase):
     @classmethod
     def setUpTestData(cls):

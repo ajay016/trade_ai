@@ -1,3 +1,4 @@
+from django.test import override_settings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from decimal import Decimal
@@ -64,6 +65,7 @@ class CalendarTests(SimpleTestCase):
         self.assertEqual(resumed_expiry(dt(11,12),dt(12,12),dt(11,27),dt(11,20)),dt(12,12))
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class BillingTests(TestCase):
     def setUp(self):
         User=get_user_model()
@@ -225,6 +227,7 @@ class BillingTests(TestCase):
         sub.refresh_from_db();self.assertEqual(sub.trial_end,dt(1,21))
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class PaymentConcurrencyTests(TransactionTestCase):
     def test_duplicate_parallel_payment_allocates_once(self):
         user=get_user_model().objects.create_user("concurrent","c@example.test")

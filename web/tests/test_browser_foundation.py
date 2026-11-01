@@ -1,8 +1,10 @@
+from django.test import override_settings
 from django.contrib.auth import get_user_model
 from django.test import LiveServerTestCase
 from playwright.sync_api import sync_playwright, expect
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class FoundationBrowserTests(LiveServerTestCase):
     def test_root_login_navigation_and_customer_denial(self):
         User = get_user_model()

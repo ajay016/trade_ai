@@ -2,21 +2,26 @@ from django.conf import settings
 from django.db import connection, DatabaseError
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
+from accounts.models import User, RootAuthenticator
 
 
 def readiness_report():
     checks = []
+    root_mfa_ready = False
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
         executor = MigrationExecutor(connection)
         pending = len(executor.migration_plan(executor.loader.graph.leaf_nodes()))
         checks.append({"name":"PostgreSQL and schema", "status":"pass" if pending == 0 else "blocked", "detail":f"{pending} pending migrations"})
+        roots=User.objects.filter(is_superuser=True,is_active=True)
+        root_mfa_ready=settings.REQUIRE_ROOT_MFA and roots.exists() and RootAuthenticator.objects.filter(user__in=roots,confirmed=True).count()==roots.count()
     except DatabaseError:
         checks.append({"name":"PostgreSQL and schema", "status":"blocked", "detail":"Database unavailable; connection details omitted"})
     checks.extend([
         {"name":"Deployment mode", "status":"blocked" if settings.DEBUG else "configured", "detail":"Development mode; no release approval" if settings.DEBUG else "Production settings still require deployment acceptance"},
-        {"name":"Root MFA and verified customer identity", "status":"blocked", "detail":"MFA, email verification and account recovery are not implemented"},
+        {"name":"Root MFA", "status":"configured" if root_mfa_ready else "blocked", "detail":"Encrypted TOTP and replay/throttle guards implemented; all active owners must enroll and verify"},
+        {"name":"Verified customer identity", "status":"blocked", "detail":"Customer email verification and password recovery are not implemented"},
         {"name":"Payment provider", "status":"blocked", "detail":"Provider/country/currency and signed webhook integration pending"},
         {"name":"Execution workers", "status":"blocked", "detail":"Only in-memory simulation contracts; no authenticated broker bridge"},
         {"name":"Production recovery and alerts", "status":"blocked", "detail":"Local logical restore drill only; encrypted off-site backups, retention, secrets recovery and alerts pending"},

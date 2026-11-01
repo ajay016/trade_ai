@@ -1,3 +1,4 @@
+from django.test import override_settings
 import io
 import tempfile
 import uuid
@@ -64,6 +65,7 @@ class BackupGuardTests(SimpleTestCase):
             with self.assertRaises(CommandError):call_command('product_readiness',require_release=True,stdout=io.StringIO())
 
 
+@override_settings(REQUIRE_ROOT_MFA=False)
 class ReadinessAccessTests(TestCase):
     def test_root_only_readiness_and_honest_blockers(self):
         User=get_user_model();customer=User.objects.create_user('customer','customer@example.test');root=User.objects.create_superuser('root','root@example.test')
