@@ -1,5 +1,20 @@
 # Current project handoff
 
+<!-- product-operations-20261101-start -->
+## November 1: Phase 8.6 operation contracts tested in isolation
+
+web/operations implements durable root simulation batches, per-account leases,
+fencing epochs, dispatch/acknowledgement history and uncertain-result handling.
+Fake close-all covers manual/bot positions plus pending orders. No actual adapter,
+public command submission or existing-controller connection is enabled.
+14 operation tests passed; owner-history browser check passed after narrowing a
+locator to one expanded account. Frontend build and five unit tests passed.
+See product_platform_progress.md, product_platform_api.md and commands.md.
+Next: independent product DB backup/restore and readiness diagnostics (8.7).
+Demo trading, risk settings and ML remain untouched.
+<!-- product-operations-20261101-end -->
+
+
 <!-- product-reports-20261101-start -->
 ## November 1: Phase 8.5 reports and diagnostics
 

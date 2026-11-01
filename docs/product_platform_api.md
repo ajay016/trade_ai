@@ -75,3 +75,12 @@ allowlist, not arbitrary raw logs/credentials. These functions have no network o
 execution side effects. Actual worker ingestion/authentication, broker history
 reconciliation and corrections are still unconnected. Records are application
 append-only, not cryptographic or database-administrator tamper protection.
+
+## Phase 8.6 operation history
+
+GET root/commands/ returns the latest 100 command records with transitions and
+simulation flags. Root only; customers get 403. POST always returns 503 because
+actual execution is disconnected. No endpoint can close positions or restart a
+controller. Internal request_simulation accepts root intent only and writes to
+the isolated product database. FakeBroker has no network access; reconciliation
+and close-all tests are synthetic. Do not call this a production worker bridge.

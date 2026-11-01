@@ -12,6 +12,8 @@ from trading.models import TradingAccount
 from billing.models import PackageVersion
 from billing.services import grant_trial
 from reporting.services import record_deal, record_observation
+from operations.services import request_simulation
+import uuid
 from django.utils import timezone
 from datetime import timedelta
 
@@ -60,6 +62,7 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         account=TradingAccount.objects.get(owner=a)
         record_deal(account,{"source_id":"browser-deal","occurred_at":timezone.now(),"kind":"trade","origin":"bot","currency":"USD","symbol":"XAUUSD","side":"SELL","entry":"out","volume":"0.02","profit":"10","commission":"-1"})
         record_observation(account,{"source_id":"browser-event","occurred_at":timezone.now()-timedelta(minutes=5),"status":"halted","code":"BROKER_UNCONFIRMED","operation":"modify","attempt":2,"retryable":True})
+        request_simulation(root,uuid.uuid4(),"close_all","Synthetic browser fixture")
         self.p = sync_playwright().start()
         self.browser = self.p.chromium.launch()
         self.context = self.browser.new_context()
@@ -260,3 +263,14 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         page.get_by_role("navigation",name="Mobile navigation").get_by_role("link",name="More",exact=True).click()
         page.get_by_role("link",name="Trades & reports",exact=True).click()
         expect(page.get_by_text("9.00 USD",exact=True)).to_have_count(2)
+
+    def test_root_operation_history_has_no_execution_controls(self):
+        self.login("web-root")
+        page=self.page
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Controllers",exact=True).click()
+        expect(page.get_by_role("heading",name="Operation history",exact=True)).to_be_visible()
+        page.get_by_text("Alice only · close_all · queued",exact=True).click()
+        expect(page.locator("details[open]").get_by_text("SIMULATION · Awaiting result",exact=True)).to_be_visible()
+        expect(page.get_by_role("button",name="Operations unavailable")).to_be_disabled()
+        page.reload()
+        expect(page.get_by_role("heading",name="Operation history",exact=True)).to_be_visible()

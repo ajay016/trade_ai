@@ -109,7 +109,7 @@ trial/grace policy is currently under /admin/billing/billingpolicy/.
 
 ```powershell
 .\web\.venv\Scripts\python.exe web/manage.py migrate
-.\web\.venv\Scripts\python.exe web/manage.py test accounts billing trading reporting tests.test_browser_foundation tests.test_browser_workspace --noinput
+.\web\.venv\Scripts\python.exe web/manage.py test accounts billing trading reporting operations tests.test_browser_foundation tests.test_browser_workspace --noinput
 ```
 
 Keep ports8018/5178 free for browser tests. Run one suite at a time: concurrent
@@ -138,3 +138,12 @@ No live records are imported yet. Empty reports are expected in a fresh DB.
 Checks cost/cashflow separation, currencies, report/export isolation, event retry
 idempotency, concurrent ingestion, chronology and stale status. Browser tests
 navigate the report filters/download and diagnostic details with synthetic data.
+
+## Operation contract tests (Phase 8.6)
+
+` .\web\.venv\Scripts\python.exe web/manage.py test operations --noinput `
+
+Tests fake close-all (manual/bot/pending), idempotency, lease takeover, unknown
+acknowledgements, crash isolation and root permissions. No real broker is used.
+Root Controllers shows read-only operation history. There is intentionally no
+command to connect this prototype to the existing demo controller yet.

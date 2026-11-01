@@ -1,0 +1,23 @@
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+from accounts.views import authenticated
+from .models import ExecutionCommand
+
+
+@require_http_methods(["GET", "POST"])
+@authenticated
+def commands(request):
+    if not request.user.is_superuser:
+        return JsonResponse({"error":"root_required"}, status=403)
+    if request.method == "POST":
+        # There is no public submission path until the real worker/identity
+        # contract and broker migration are separately accepted.
+        return JsonResponse({"error":"execution_bridge_unavailable"}, status=503)
+    rows = []
+    for command in ExecutionCommand.objects.select_related("batch", "account").order_by("-created_at")[:100]:
+        rows.append({"id":str(command.id), "account_label":command.account.label, "action":command.batch.action,
+                     "state":command.state, "result_code":command.result_code, "simulated":command.batch.simulated,
+                     "snapshot":command.result_snapshot,
+                     "created_at":command.created_at.isoformat(), "updated_at":command.updated_at.isoformat(),
+                     "transitions":[{"state":t.state, "code":t.code, "at":t.recorded_at.isoformat()} for t in command.transitions.order_by("pk")]})
+    return JsonResponse({"commands":rows, "controls_enabled":False, "execution_connected":False})

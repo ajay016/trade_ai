@@ -133,3 +133,32 @@ Application-level immutability is not database-admin tamper protection. No claim
 that imported accounting rows equal completed signal trades or accepted profit.
 Next independent work: Phase 8.6 durable command/lease contracts with a fake adapter;
 the running demo remains isolated, and dashboard execution controls stay disabled.
+
+## Phase 8.6 -- durable operation contracts with fake broker
+
+Implemented root-only idempotent command batches, a latched global entry block,
+account leases with increasing fencing epochs, dispatch intents, acknowledgements
+and transition history. Close-all simulation cancels pending orders and closes
+manual plus bot positions. Lost acknowledgements and process death after dispatch
+become uncertain; they are not resent. Fresh flat evidence resolves an uncertain
+simulated close without another close request. Another account can keep working.
+Reconciliation records exposure counts and does not clear the stop latch.
+
+There is no real worker or public submission path. The runner accepts only the
+exact in-memory FakeBroker type; no MT5/network adapter can be plugged into it.
+Root sees read-only operation history; customer API calls are denied and root
+POST returns 503. No current controller, broker state, risk or ML data was touched.
+
+Evidence: all 14 operation unit/integration tests passed. The initial combined
+24-test run passed 23 and found an overly broad browser locator matching two
+account rows. Scoped it to the expanded row; the 15-test targeted rerun passed
+(14 operation cases and the browser journey). Other nine browser journeys passed
+in the first run. Frontend build and five unit tests passed. Full cumulative
+regression will run again for the local acceptance checkpoint.
+
+Remaining: authenticated actual workers, per-send gateway fencing and entitlement
+checks, start/resume/restart approval/reconciliation paths, queue dispatch,
+real close-all fill races and broker acceptance. Simulation contracts do not
+prove network exactly-once execution or certify the current trading engine.
+Next independent step: Phase 8.7 isolated database backup/restore drill and
+release-readiness diagnostics, without deployment or controller changes.
