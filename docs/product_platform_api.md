@@ -84,3 +84,8 @@ actual execution is disconnected. No endpoint can close positions or restart a
 controller. Internal request_simulation accepts root intent only and writes to
 the isolated product database. FakeBroker has no network access; reconciliation
 and close-all tests are synthetic. Do not call this a production worker bridge.
+
+GET root/readiness/ is root-only and reports schema connectivity plus explicit
+release blockers. It never returns credentials or claims demo acceptance. It is
+not a trading-controller health endpoint. Public health/ only measures web-process
+availability; neither endpoint sends broker commands.

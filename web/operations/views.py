@@ -2,6 +2,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 from accounts.views import authenticated
 from .models import ExecutionCommand
+from .readiness import readiness_report
 
 
 @require_http_methods(["GET", "POST"])
@@ -21,3 +22,11 @@ def commands(request):
                      "created_at":command.created_at.isoformat(), "updated_at":command.updated_at.isoformat(),
                      "transitions":[{"state":t.state, "code":t.code, "at":t.recorded_at.isoformat()} for t in command.transitions.order_by("pk")]})
     return JsonResponse({"commands":rows, "controls_enabled":False, "execution_connected":False})
+
+
+@require_http_methods(["GET"])
+@authenticated
+def readiness(request):
+    if not request.user.is_superuser:
+        return JsonResponse({"error":"root_required"}, status=403)
+    return JsonResponse(readiness_report())

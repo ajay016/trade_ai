@@ -147,3 +147,23 @@ Tests fake close-all (manual/bot/pending), idempotency, lease takeover, unknown
 acknowledgements, crash isolation and root permissions. No real broker is used.
 Root Controllers shows read-only operation history. There is intentionally no
 command to connect this prototype to the existing demo controller yet.
+
+## Local backup and restore drill (Phase 8.7)
+
+Run from the repository root with the isolated product PostgreSQL cluster on.
+The PowerShell variable below holds backup metadata/path, not credentials:
+
+```powershell
+$backup = .\web\.venv\Scripts\python.exe web/manage.py product_backup create --bin "E:\Software\PostgreSQL18\bin" | ConvertFrom-Json
+.\web\.venv\Scripts\python.exe web/manage.py product_backup verify --bin "E:\Software\PostgreSQL18\bin" --archive $backup.archive
+.\web\.venv\Scripts\python.exe web/manage.py product_readiness
+```
+
+Success: BACKUP_CREATED, then RESTORE_CHECK_PASSED. Verify uses and removes a
+new disposable database, never the source. Archives/manifests stay in ignored
+data/product_platform/backups; treat backups as private. This is not an encrypted
+production backup system. Keep web secret keys stable and separately backed up.
+A tampered/missing manifest, different database, remote host or wrong port is
+rejected. A failed PostgreSQL tool returns failure rather than claiming recovery.
+Root Help & status shows the same release blockers as product_readiness.
+`product_readiness --require-release` intentionally exits nonzero while gates remain.

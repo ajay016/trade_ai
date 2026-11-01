@@ -452,7 +452,7 @@ These are subphases of existing Phase 8; prior P2 phases are not renumbered.
 | 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Read models/UI implemented; 81 combined synthetic tests passed; actual ingestion/reconciliation open |
 | 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts tested; actual worker/start/restart/broker gates remain open |
 | 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
-| 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Planned |
+| 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | Local signed backup/restore and readiness checks passed; production hosting/security/alerts remain |
 | 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Planned |
 | 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
 

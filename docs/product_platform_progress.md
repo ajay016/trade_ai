@@ -162,3 +162,29 @@ real close-all fill races and broker acceptance. Simulation contracts do not
 prove network exactly-once execution or certify the current trading engine.
 Next independent step: Phase 8.7 isolated database backup/restore drill and
 release-readiness diagnostics, without deployment or controller changes.
+
+## Phase 8.7 -- local recovery and release diagnostics
+
+Added product_backup create/verify, restricted to DEBUG local product databases
+on 127.0.0.1:55438. Exported PostgreSQL snapshots align table-count/migration
+manifests with pg_dump. Signed manifests and SHA-256 reject altered archives.
+Verification always creates a new random restore_check_product database and
+removes only that database; it cannot select or overwrite an existing database.
+Passwords stay out of subprocess arguments and diagnostic output.
+
+Operator drill actually run: BACKUP_CREATED then RESTORE_CHECK_PASSED; 26 table
+counts and 27 migration records matched. Temporary restore DB removed. Archive
+is private and ignored under data/product_platform/backups. This is a local
+logical recovery drill, not encrypted off-site backup or production PITR.
+
+Readiness CLI and root Help & status display explicit blockers. No empty heartbeat
+or development configuration is presented as release success. Nine targeted tests
+passed (eight backend/guard checks and one browser journey); frontend build and
+five unit tests passed. A test mock initially overwrote Django's connection guard
+and failed teardown; patched the module dependency instead, then reran cleanly.
+
+Remaining: target hosting/budget, TLS/deployment, MFA/verified identity/recovery,
+encrypted off-site backup/secrets custody/retention, restore application journeys,
+alert delivery and production failure drills. No deployment or controller action.
+References: PostgreSQL 18 pg_dump and pg_restore documentation for snapshot export
+and single-transaction restore; these are local implementation mechanisms only.

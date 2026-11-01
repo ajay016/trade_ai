@@ -1,5 +1,21 @@
 # Project file map
 
+<!-- product-recovery-20261101-start -->
+## November 1: Phase 8.7 local recovery drill verified
+
+Implemented web/operations/backup.py, readiness.py and product_backup /
+product_readiness management commands; frontend ReleaseReadiness owner page.
+Actual local restore drill matched 26 table counts and 27 migration records;
+only its disposable restore database was removed. Nine targeted tests passed,
+including root browser navigation. Frontend build and five unit tests passed.
+Private signed backup remains ignored under data/product_platform/backups.
+No production deployment/off-site backup claim. Payments, native testing, identity
+security and actual execution integration remain blockers. See product_platform_
+progress.md and product_platform_commands.md for exact evidence and commands.
+Demo trading, risk settings and ML remain untouched.
+<!-- product-recovery-20261101-end -->
+
+
 <!-- product-operations-20261101-start -->
 ## November 1: Phase 8.6 operation contracts tested in isolation
 

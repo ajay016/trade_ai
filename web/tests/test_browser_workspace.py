@@ -274,3 +274,14 @@ class WorkspaceBrowserTests(LiveServerTestCase):
         expect(page.get_by_role("button",name="Operations unavailable")).to_be_disabled()
         page.reload()
         expect(page.get_by_role("heading",name="Operation history",exact=True)).to_be_visible()
+
+    def test_root_release_readiness_browser(self):
+        self.login("web-root")
+        page=self.page
+        page.get_by_role("navigation",name="Main navigation").get_by_role("link",name="Help & status",exact=True).click()
+        expect(page.get_by_role("heading",name="Release readiness",exact=True)).to_be_visible()
+        expect(page.get_by_text("Not ready for customer launch",exact=True)).to_be_visible()
+        expect(page.get_by_role("heading",name="PostgreSQL and schema",exact=True)).to_be_visible()
+        expect(page.get_by_role("heading",name="Payment provider",exact=True)).to_be_visible()
+        page.get_by_role("button",name="Check readiness",exact=True).click()
+        expect(page.get_by_text("Not ready for customer launch",exact=True)).to_be_visible()

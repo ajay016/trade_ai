@@ -6,6 +6,7 @@ from reporting import views as reporting_views
 from operations import views as operations_views
 
 urlpatterns = [
+    path("api/v1/root/readiness/", operations_views.readiness),
     path("api/v1/root/commands/", operations_views.commands),
     path("api/v1/reports/", reporting_views.reports),
     path("api/v1/reports/export/", reporting_views.export),
