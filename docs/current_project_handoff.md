@@ -1,5 +1,10 @@
 # Current project handoff
 
+<!-- native-android-roadmap-20261102-start -->
+Current product roadmap updated in docs/p2_product_platform_plan.md section10 with all lettered subphases and evidence-based statuses. Owner now requires a native Android Studio app (Kotlin/Compose), not Capacitor or converted website. Web stays Django templates; shared Django APIs/PostgreSQL; private FastAPI HMAC remains server-to-server only. Android8.2e–g is planned/not started, device acceptance8.8f pending. Website-only pilot need not wait for Android, but requires8.8b–e and existing trading gates. Next implementation8.5b–e read-only broker/controller reporting, then account-worker integration8.4e–f/8.6c–g. Latest evidence remains196tests; no new runtime tests or controller/risk/ML actions in this documentation-only update. Existing global phase numbers preserved; subphase letters make unfinished work explicit.
+<!-- native-android-roadmap-20261102-end -->
+
+
 <!-- product-django-final-20261102-start -->
 ## Product Phase8 — Django migration and HMAC checkpoint (2026-11-02)
 

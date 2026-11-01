@@ -1,5 +1,10 @@
 # P2 continuation handoff
 
+<!-- native-android-roadmap-20261102-start -->
+Product roadmap now uses native Android Studio/Kotlin/Compose, not Capacitor. Full current Phase8 lettered status table: docs/p2_product_platform_plan.md section10. Next8.5b read-only source ingestion; real worker and production gates remain pending.196local tests are the previous verified result, not a new trading acceptance claim. Documentation only; demo/risk/ML unchanged.
+<!-- native-android-roadmap-20261102-end -->
+
+
 <!-- product-django-final-20261102-start -->
 ## Product website checkpoint — 2026-11-02
 

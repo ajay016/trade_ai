@@ -1,5 +1,10 @@
 # P2: Telegram signal collection and evaluation
 
+<!-- native-android-roadmap-20261102-start -->
+Product Phase8 roadmap expanded into explicit lettered subphases in docs/p2_product_platform_plan.md section10. Android8.2e–g/native acceptance8.8f planned; Capacitor superseded. Immediate work8.5b–e real read-only reporting, then8.4e–f/8.6c–g worker integration,8.7 deployment,8.8 real acceptance and9 launch. Existing demo and MetaApi gates retained; ML separate.
+<!-- native-android-roadmap-20261102-end -->
+
+
 <!-- product-django-final-20261102-start -->
 ## Product plan revision — Django templates (2026-11-02)
 

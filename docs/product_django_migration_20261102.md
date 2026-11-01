@@ -1,5 +1,7 @@
 # Django-template migration and private worker acceptance
 
+> Roadmap update: the owner subsequently selected native Android Studio development, replacing the Capacitor direction mentioned in this migration snapshot. Current scope/status: product plan section10; Android implementation has not started.
+
 **The local Django website is ready to open at http://localhost:8000/. The whole commercial trading service is not yet production-ready.** The website and private API remain disconnected from broker execution. Demo trading, root risk configuration and the other chat's ML files were not modified.
 
 This report supersedes the React-era UI/startup instructions. Earlier test counts are historical checkpoints, not cumulative totals to add together.

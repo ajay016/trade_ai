@@ -1,5 +1,10 @@
 # Project command reference
 
+<!-- native-android-roadmap-20261102-start -->
+Native Android direction supersedes Capacitor/npm native-sync commands. No Android project or run command exists yet. Website command remains web/manage.py runserver via web/.venv (localhost8000); current runbook docs/product_platform_commands.md. Phase/status detail is docs/p2_product_platform_plan.md section10. No commands executed against trading in this planning update.
+<!-- native-android-roadmap-20261102-end -->
+
+
 <!-- product-django-final-20261102-start -->
 ## Django product commands — 2026-11-02
 

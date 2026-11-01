@@ -26,7 +26,7 @@ separate migration tests. Offline web/billing work can proceed in parallel.
 ## 2. Architecture and proposed repository layout
 
 ```text
-Customer browser / owner browser / future Capacitor app
+Customer browser / owner browser / future native Android app
                   | HTTPS
         Django templates + session APIs (Linux-ready)
         accounts.User / billing / reports / operations
@@ -43,7 +43,7 @@ Customer browser / owner browser / future Capacitor app
 - Use one modular Django project with server-rendered templates, static CSS and minimal progressive JavaScript. The owner's explicit Django-template instruction supersedes the React/Vite choice. PostgreSQL, accounts.User, permissions, billing and reports remain in Django. No npm/frontend server is needed to run the website.
 - Preserve responsive phone/tablet layouts, bottom navigation and desktop sidebar navigation. Customer and root views reuse the same validated application services. HTML forms use Django CSRF/session protections and POST-redirect-GET.
 - Keep FastAPI private and optional for worker communication, using HMAC-SHA256, TLS, scoped credentials, durable replay protection and account leases. It is not browser authentication. The current gateway handles simulated commands only; it does not connect the existing controller.
-- Native Capacitor packaging remains a separate acceptance gate. Django templates are rendered on the server; the retired React asset scaffold cannot simply be synchronized into an offline native app. A future secure hosted-webview/native-auth design must be tested on actual devices before claiming native support.
+- Native Android is a separate Kotlin/Jetpack Compose application built in Android Studio, using the shared Django APIs. No Capacitor, React requirement or converted website. Native revocable authentication and secure device storage must be designed/tested separately from browser sessions. Never ship worker HMAC keys or broker credentials in the Android app.
 - Trading workers run on the execution host independently of whether the browser
   or phone app is open. Offline screens may show labelled cached reports, never
   queue trading/admin operations for silent replay after reconnection.
@@ -373,22 +373,13 @@ dark mode is already implemented or tested.
   A destructive action uses a dedicated confirmation view with scope and progress,
   not a swipe gesture or a button beside ordinary navigation.
 
-### 9.3 Capacitor readiness and delivery
+### 9.3 Native Android delivery — supersedes Capacitor
 
-Use the responsive Django website as the current UI source. A future hosted native shell requires a separately tested authentication/transport design; no native build is claimed. Keep
-platform features behind adapters. Specify hardware-back behavior, deep links,
-app foreground/resume refresh, session expiry and keyboard/safe-area handling.
-On resume, fetch current account/incident state; cached "ready" must not imply
-the controller is still ready. Do not cache credentials in ordinary web storage
-or include broker credentials in the UI bundle.
+Build the future app with Android Studio, Kotlin and Jetpack Compose. It has its own native screens and uses the same Django account/subscription/report APIs; it does not package Django templates or use a webview conversion. No Android implementation is claimed by the earlier React asset-sync experiment.
 
-The previous React Android asset-sync experiment is superseded and is not evidence for the Django-template version. Phase 8.8 requires native device/emulator checks alongside
-browser tests; iOS verification needs a suitable macOS/Xcode environment.
-App signing, distribution and store release are separate Phase 9 work, not an
-automatic result of a responsive website. Native builds are not implemented yet.
+Implement revocable user/device authentication, secure token storage, logout/revocation, deep links, back navigation, keyboard handling and app foreground/resume refresh. Cached records must show their timestamps; no offline trading/admin action queue is allowed. Worker HMAC keys stay on trusted servers, never in the app.
 
-Capacitor packages the built web assets into native projects; see its official
-[build, sync and device-test workflow](https://capacitorjs.com/docs/basics/workflow).
+Native UI work is tracked under8.2e–8.2g; emulator/device acceptance under8.8f. Signing/distribution is Phase9. Website acceptance can be completed separately; native acceptance is required before distributing the Android app. iOS is not currently in scope. Trading continues on server-side account workers regardless of whether the app is open.
 
 ### 9.4 Screen content and permissions
 
@@ -428,32 +419,124 @@ Extensions · Controllers · Incidents · Audit trail · Settings.
 All screens need loading, empty, stale, permission-denied, error and success states.
 Tables support pagination/sorting, never unbounded downloads of private logs.
 
-## 10. Phases, deliverables and gates
+## 10. Current full product plan and subphase status — November 2, 2026
 
-These are subphases of existing Phase 8; prior P2 phases are not renumbered.
+This retains the existing Phase8 product numbering. The lettered subphases below break down the existing deliverables; they do not represent new completed work. Historical checkpoints below are evidence of earlier states, not the current roadmap.
 
-| Phase | Deliverable | Completion gate | Current status |
-|---|---|---|---|
-| 2.1–2.2 | Operational evidence and ten-day acceptance | Reconciled coverage and failures, not day count alone | Open |
-| 2.3 | Remaining interpreter/linking and execution repairs | Full-sequence regressions plus broker evidence | Partly implemented; known cases remain |
-| 8.1 | Django API skeleton, PostgreSQL, accounts.User, tenant permissions, frontend/API contract | Clean DB migrations, root/user login, cross-user denial | Foundation/User/identity/MFA implemented locally; real owner and email-delivery acceptance open |
-| 8.2 | Django templates, homepage, customer/root screens and responsive layouts | Responsive navigation, state layouts and tested customer/root forms | Homepage, customer/root templates and React removal completed locally; native acceptance remains |
-| 8.3 | Packages, periods, trials, extensions and invoices | Agreed date examples, property/boundary/concurrency tests | Billing core/root workflows and bounded renewals implemented; deployment scheduling and final payment terms remain |
-| 8.4 | Payment adapter and entitlement service | Manual receipt replay, capacity race and expiry tests; webhook tests when a provider is added | Capacity/idempotent registration and manual Binance/USDT receipt adapter implemented; real payment acceptance, broker ownership and worker enforcement remain; automated provider deferred |
-| 8.5 | Per-account events, reports and incidents | Broker-to-report totals and isolated logs verified | Reporting/diagnostic read models and UI tested; actual ingestion and broker reconciliation remain |
-| 8.6 | Root controls and worker bridge | Authorized/idempotent commands, leases, fault isolation | Durable fake-adapter contracts plus private HMAC FastAPI implemented/tested; real worker/start/restart/close-all gates remain |
-| 7.1–7.2 | MetaApi integration and separate migration acceptance | Account compatibility + controlled demo migration tests | After existing acceptance; not implemented |
-| 8.7 | Deployment, backups, alerts, support tools | Restore and failure drills; secrets and tenant isolation | MFA/identity code, local restore and readiness tested; real mail/hosting/alerts/off-site recovery remain |
-| 8.8 | Integrated browser/system and native-shell acceptance | Staging journeys, device checks and multi-account demo sign-off; unavailable platforms explicitly blocked | Django-template cumulative local acceptance passed; current counts in product_django_migration_20261102.md; real payment/worker/native/staging acceptance remains |
-| 9 | Limited customer/live-money launch | Separate owner approval and release review | Not authorized |
+**Local done** = implemented and automated tests passed. **Simulated** = tested without real broker effects. **Pending** = no acceptance claim. **Partial** = some code exists but the real integration remains. Latest product evidence:196tests passed (12browser journeys,19HMAC/security tests); no new tests run for this documentation update.
 
-Suggested order: 8.1 -> 8.2 -> 8.3 -> 8.4/8.5 -> 8.6 -> 8.7 -> 8.8.
-Phase 7 can join once operational acceptance allows it; fake adapters support
-web development before then. **At 8.8, with the execution adapter and demo gates
-passed, the multi-user product is ready for a controlled demo pilot.** It is not
-automatically authorized for real-money sale/execution. Define written release
-criteria and known limitations before Phase 9; do not promise a date based solely
-on the number of trading days. Existing-user pricing/risk migration is separate.
+### Existing trading and hosting dependencies
+
+| Phase | Scope | Current status |
+|---|---|---|
+| 2.1–2.2 | Reconciled operational evidence and ten-trading-day acceptance | Open in the saved plan; no trading-day count or health audit performed in this update |
+| 2.3 | Telegram interpretation, linking and execution reliability | Implemented in parts; operational sign-off remains separate from product tests |
+| 7.1 | MetaApi account compatibility and adapter integration | Pending; after existing operational acceptance |
+| 7.2 | Separate migration/recovery tests on the new execution connection | Pending; original demo history is not migration acceptance |
+| ML/research phases | Market prediction/model work | Managed by the other chat; no status claim or modification here |
+
+### 8.1 — Django foundation and identity
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.1a | Django project, PostgreSQL, custom model named User, migrations | Local done |
+| 8.1b | Session login/logout, CSRF and tenant/account authorization | Local done |
+| 8.1c | Owner MFA, throttling, recovery and session invalidation | Code/tests done; actual owner enrollment pending |
+| 8.1d | Customer registration, email verification, password recovery | Code/browser tests done; real SMTP setup/delivery pending |
+
+### 8.2 — Website and future native Android interface
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.2a | Public homepage, pricing display, FAQ and identity navigation | Local done |
+| 8.2b | Customer dashboard, accounts, reports, subscription and notifications | Local done; real records depend on8.5 |
+| 8.2c | Owner customer/package/payment/incident/controller screens | Local done; actual broker controls depend on8.6 |
+| 8.2d | Responsive Django templates, mobile/tablet navigation; remove React dependency | Local done |
+| 8.2e | Native Android project and Kotlin/Compose screens in Android Studio | Planned; not started |
+| 8.2f | Native user/device authentication, token storage and revocation | Planned; not started; no worker HMAC secret on device |
+| 8.2g | Android API integration, refresh, deep links and labelled offline report display | Planned; after shared APIs/integration are stable |
+
+### 8.3 — Packages, trials and subscription dates
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.3a | Owner-defined per-account/bundle package versions and pricing | Local done |
+| 8.3b | Calendar-month subscriptions, exact expiry time, month-boundary handling | Local done |
+| 8.3c | Default/individual trials; no new trial after paid subscription; trial extension | Local done |
+| 8.3d | Default grace, configurable maximum extensions and owner approvals | Local done |
+| 8.3e | Late renewal within grace and resuming remaining paid service after suspension | Local done for agreed examples |
+| 8.3f | Idempotent renewal invoice maintenance | Code/tests done; production schedule/alerts pending |
+| 8.3g | Final commercial terms: post-gap anchor, expiry handling, refunds/proration | Pending finalization; refunds/proration not implemented |
+
+### 8.4 — Payments and account access
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.4a | Multiple-account capacity, duplicate prevention and concurrent registration checks | Local done; registration is metadata, not broker connection |
+| 8.4b | Binance Pay/USDT routes, QR, invoices, quotes and customer reference submission | Local done with synthetic tests |
+| 8.4c | Owner receipt review, atomic settlement and duplicate-payment protection | Local done; independent real receipt verification is still required |
+| 8.4d | Configure/verify actual receiving addresses, Pay ID, QR and payment acceptance | Pending owner setup and real acceptance |
+| 8.4e | Verify broker account ownership and securely bind each account to its worker | Pending |
+| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Pending worker integration; product DB entitlement logic exists |
+| 8.4g | Automated payment provider/webhooks, future UK company integration | Deferred; manual USDT verification is the current approach |
+
+### 8.5 — Actual reports and controller visibility
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.5a | Tenant-scoped report/event storage, filters and CSV exports | Local done |
+| 8.5b | Read-only import of broker balances/equity, positions and completed deals | **Next implementation; pending** |
+| 8.5c | Import controller heartbeat, halt/failure reason and recovery history | Pending real connection; stored-event UI/staleness handling exists |
+| 8.5d | Checkpoints, duplicate prevention, late/out-of-order events and reconnection | Partial: ingestion contracts tested; real source adapter/recovery pending |
+| 8.5e | Reconcile broker totals to dashboard; verify manual/bot attribution | Pending actual source evidence |
+
+### 8.6 — Private worker API and owner controls
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.6a | Durable command records, account leases and duplicate-effect prevention | Simulated tests passed |
+| 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local done; disabled by default; simulated endpoints only |
+| 8.6c | Real account-specific broker worker adapter and bounded concurrent dispatch | Pending |
+| 8.6d | Owner start/resume/restart/status commands with confirmed results | Contracts simulated; real controller integration pending |
+| 8.6e | Owner stop-all closes all open positions, cancels pending entries and prevents new entries until re-enabled | Simulated contract tested; real broker execution pending |
+| 8.6f | Disconnects, unknown acknowledgements, crash recovery and isolation between accounts | Simulated checks passed; real adapter fault tests pending |
+| 8.6g | Measured fan-out/capacity limits on target infrastructure | Pending; FastAPI alone is not throughput evidence |
+
+Customers do not receive trading stop/start controls. Routine subscription expiry is not the owner's stop-all command; management of existing positions must follow the finalized policy, never silently abandon them. Existing demo controller/risk settings remain outside the authorized changes.
+
+### 8.7 — Production operations and security
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.7a | Local startup/recovery runbook and product readiness report | Local done |
+| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done:36tables/32migrations matched |
+| 8.7c | Domain, hosting, HTTPS, restricted network and separate service deployment | Pending selection/configuration |
+| 8.7d | Production secret storage, restricted DB users and access/security review | Partial: application guards exist; deployed configuration/review pending |
+| 8.7e | Production job scheduling, failure alerts and operational monitoring | Pending |
+| 8.7f | Encrypted off-site backup, retention, secret recovery and disaster drill | Pending |
+
+### 8.8 — Integrated acceptance
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done:196tests, including12browser journeys |
+| 8.8b | Real SMTP and payment/QR receipt acceptance | Pending |
+| 8.8c | End-to-end multi-account broker/demo acceptance, entitlement and owner controls | Pending |
+| 8.8d | Deployment load, outage, recovery, isolation and security acceptance | Pending |
+| 8.8e | Controlled website/product pilot readiness review | Pending8.8b–d and existing trading gates |
+| 8.8f | Native Android emulator/device, authentication and lifecycle acceptance | Pending8.2e–g; required for Android release, not a prerequisite for website-only pilot |
+
+### 9 — Commercial release
+
+| Subphase | Deliverable | Status |
+|---|---|---|
+| 9.1 | Controlled customer onboarding, final terms, support and incident response | Pending release review |
+| 9.2 | Production website subscription service / separately approved real-money execution | Not authorized or ready; requires acceptance gates and owner approval |
+| 9.3 | Signed native Android distribution and device/release acceptance | Later; requires8.8f |
+
+**Ready now:** local Django website and tested product workflows. **Controlled multi-user demo pilot:** after8.8b–e plus the existing trading acceptance gates pass. **Commercial website:** Phase9 review after pilot acceptance. **Android:** separate native implementation/testing; no converted website. No full-project or production-ready claim is made from196local tests.
+
+Implementation order from here: **8.5b–e → 8.4e–f / 8.6c–g → 8.7 deployment work → 8.8 real integration acceptance → 9 website launch**. SMTP/payment configuration can proceed in parallel. Native Android8.2e–g follows stable APIs and has its own8.8f release gate. No demo controller, risk settings or ML changes in this planning update.
 
 ## 11. Test and browser-navigation plan
 
@@ -481,9 +564,7 @@ on the number of trading days. Existing-user pricing/risk migration is separate.
    Cover 360/390px phone, 768/1024px tablet and 1440px desktop widths, intermediate
    resizing, portrait/landscape, touch targets, overflow and text zoom. Verify
    bottom navigation, rail/sidebar, list/detail transitions and all UI states.
-   Browser emulation does not count as native testing: separately test Capacitor
-   back navigation, keyboard, safe areas, suspend/resume, deep links and revoked
-   login on a device/emulator. Report unavailable iOS/Android coverage explicitly.
+   Browser emulation does not count as native testing: separately test the Kotlin/Compose Android app for back navigation, keyboard, insets, suspend/resume, deep links and revoked login on a device/emulator. Android implementation/acceptance is pending; iOS is outside the current plan.
 6. **Integrated browser walkthrough here:** use the available browser navigation
    tools on the local/staging app to click login, account-add, pricing calculator,
    checkout sandbox, invoices, extension requests/approvals, expiry screens,

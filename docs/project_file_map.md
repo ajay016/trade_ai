@@ -1,5 +1,10 @@
 # Project file map
 
+<!-- native-android-roadmap-20261102-start -->
+docs/p2_product_platform_plan.md section10 now contains full lettered Phase8 status roadmap and native Android Studio direction (8.2e–g planned,8.8f device acceptance pending). No Android implementation files exist yet. Django website and HMAC worker files unchanged; docs/product_django_migration_20261102.md remains historical implementation/test evidence.
+<!-- native-android-roadmap-20261102-end -->
+
+
 <!-- product-django-final-20261102-start -->
 ## Django product migration files — 2026-11-02
 

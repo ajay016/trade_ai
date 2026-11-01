@@ -1,5 +1,10 @@
 # XAUUSD research plan
 
+<!-- native-android-roadmap-20261102-start -->
+Separate product-roadmap update only: Django website plus future native Android Studio app replaces Capacitor direction. Full lettered statuses in docs/p2_product_platform_plan.md section10. Next product work is read-only reporting integration8.5b; no research/ML/risk/controller changes.196product tests remain prior evidence, no new test claim.
+<!-- native-android-roadmap-20261102-end -->
+
+
 <!-- product-django-final-20261102-start -->
 ## Separate product-interface checkpoint — 2026-11-02
 
