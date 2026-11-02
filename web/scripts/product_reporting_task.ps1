@@ -21,8 +21,10 @@ if ($Action -eq 'Install') {
     # identity independently; scheduled execution cannot switch MT5 accounts.
     @{account=$parsedAccount.ToString();owner=$Owner;terminal=$TerminalPath} |
         ConvertTo-Json | Set-Content -LiteralPath $configFile -Encoding UTF8
-    $runner=Join-Path $PSScriptRoot 'product_reporting_task.ps1'
-    $taskAction=New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -File "'+$runner+'" -Action Run') -WorkingDirectory $projectRoot
+    $runner=Join-Path $PSScriptRoot 'product_task_hidden.py'
+    $pythonwPath=Join-Path $projectRoot 'web\.venv\Scripts\pythonw.exe'
+    if (-not (Test-Path -LiteralPath $pythonwPath)) { throw 'Windowless product Python is missing.' }
+    $taskAction=New-ScheduledTaskAction -Execute $pythonwPath -Argument ('"'+$runner+'" reporting') -WorkingDirectory $projectRoot
     $trigger=New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
     $logon=New-ScheduledTaskTrigger -AtLogOn -User ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name)
     $principal=New-ScheduledTaskPrincipal -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited

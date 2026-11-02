@@ -1,0 +1,35 @@
+import subprocess
+import unittest
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import product_task_hidden as launcher
+
+
+class HiddenTaskTests(unittest.TestCase):
+    def test_read_only_commands(self):
+        args = launcher.command('fleet', 'local-pc')
+        self.assertEqual(args[2:], ['product_fleet', 'tick', '--host', 'local-pc'])
+        with patch.object(Path, 'read_text', return_value='{"account":"fixture","owner":"owner","terminal":"terminal.exe"}'):
+            args = launcher.command('reporting', 'local-pc')
+        self.assertEqual(args[2], 'product_reporting_tick')
+        self.assertIn('fixture', args)
+
+    def test_no_console_and_exit_status_preserved(self):
+        with TemporaryDirectory() as folder, patch.object(launcher, '__file__', str(Path(folder)/'web/scripts/product_task_hidden.py')), patch.object(launcher.subprocess, 'run') as run:
+            run.return_value.returncode = 7
+            self.assertEqual(launcher.main(['fleet', '--host', 'local-pc']), 7)
+        options = run.call_args.kwargs
+        self.assertEqual(options['creationflags'], getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.assertEqual(options['stdin'], subprocess.DEVNULL)
+        self.assertNotIn('shell', options)
+
+    def test_only_known_tasks(self):
+        with patch.object(launcher.subprocess, 'run') as run:
+            with self.assertRaises(SystemExit):
+                launcher.main(['trading'])
+            run.assert_not_called()
+
+
+if __name__ == '__main__':
+    unittest.main()
