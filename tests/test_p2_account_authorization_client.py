@@ -1,0 +1,60 @@
+from dataclasses import asdict
+from datetime import datetime,UTC,timedelta
+import hashlib
+import hmac
+import json
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import Mock,patch
+from uuid import uuid4
+from trading_app.p2.demo.account_adapter import AccountBinding,SendGrant
+from trading_app.p2.demo.account_authorization_client import GrantClient
+
+
+class GrantClientTests(TestCase):
+    def setUp(self):
+        self.client=GrantClient('https://worker.example.test',str(uuid4()),'a'*64,3)
+        self.binding=AccountBinding(str(uuid4()),'b'*64,str(Path('C:/synthetic/terminal64.exe').resolve()))
+        self.response=Mock(status=200)
+        self.response.read.return_value=json.dumps(asdict(SendGrant(self.binding.account_id,'c'*64,'d'*64,
+            'entry','e'*64,(datetime.now(UTC)+timedelta(seconds=3)).isoformat()))).encode()
+        self.connection=Mock();self.connection.getresponse.return_value=self.response
+
+    def call(self):
+        with patch('trading_app.p2.demo.account_authorization_client.http.client.HTTPSConnection',return_value=self.connection) as factory:
+            result=self.client(self.binding,'c'*64,'d'*64,'entry',{'allocation':1})
+            factory.assert_called_once_with('worker.example.test',443,timeout=2)
+            return result
+
+    def test_exact_signed_request_no_secret_or_clock_in_payload(self):
+        self.assertIsInstance(self.call(),SendGrant)
+        args=self.connection.request.call_args
+        self.assertEqual(args.args,('POST',f'/v1/accounts/{self.binding.account_id}/native-grant/'))
+        body=args.kwargs['body'];headers=args.kwargs['headers']
+        canonical='\n'.join(['signaldesk-worker-v1',self.client.key_id,'POST',args.args[1],
+            headers['X-Worker-Timestamp'],headers['X-Worker-Nonce'],hashlib.sha256(body).hexdigest()]).encode()
+        self.assertEqual(headers['X-Worker-Signature'],hmac.new(self.client.secret.encode(),canonical,hashlib.sha256).hexdigest())
+        self.assertEqual(json.loads(body)['epoch'],3)
+        self.assertNotIn(self.client.secret,repr(self.client))
+        self.assertNotIn('worker',json.loads(body));self.assertNotIn('at',json.loads(body))
+        self.connection.close.assert_called_once()
+
+    def test_refuses_http_userinfo_query_and_invalid_keys(self):
+        for origin in ('http://localhost','https://user:pass@host','https://host/?key=secret','https://host/extra','https://host/#x'):
+            with self.subTest(origin=origin),self.assertRaises(ValueError):GrantClient(origin,self.client.key_id,self.client.secret,3)
+        with self.assertRaises(ValueError):GrantClient(self.client.origin,self.client.key_id,'short',3)
+
+    def test_failure_redirect_oversize_and_bad_schema_are_not_retried(self):
+        for status,body in ((302,b'{}'),(503,b'{}'),(200,b'x'*4097),(200,b'{"extra":"field"}'),
+                            (200,b'{"account_id":"x","account_id":"y"}'),(200,b'[]')):
+            with self.subTest(status=status):
+                self.connection.reset_mock();self.response.status=status;self.response.read.return_value=body
+                with self.assertRaisesRegex(ValueError,'PRODUCT_GRANT_UNAVAILABLE'):self.call()
+                self.assertEqual(self.connection.request.call_count,1)
+                self.connection.close.assert_called_once()
+
+    def test_connection_failure_is_sanitized_and_closed(self):
+        self.connection.request.side_effect=TimeoutError('secret-endpoint-detail')
+        with self.assertRaisesRegex(ValueError,'^PRODUCT_GRANT_UNAVAILABLE$'):self.call()
+        self.assertEqual(self.connection.request.call_count,1)
+        self.connection.close.assert_called_once()

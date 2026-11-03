@@ -35,21 +35,27 @@ class Settings:
     max_processing_age_seconds: str = '10'
 
     def __post_init__(self):
-        from trading_app.p2.shadow.quote_capture import GOLD_SYMBOLS
-        if 'exness' not in self.expected_server.lower() or self.broker_symbol not in GOLD_SYMBOLS['Exness']:
-            raise ValueError('P2_DEMO_CONFIG_INVALID')
-        for key,value in asdict(self).items():
-            if key not in {'expected_server','broker_symbol'}:
-                if (key == 'lots_per_allocation' and value == EQUITY_POLICY or
-                        key == 'max_combined_risk_usd' and value in PRICE_POLICIES):
-                    continue
-                number(value,positive=key not in {'slippage_buffer','cost_buffer_usd'})
-        if (self.lots_per_allocation == EQUITY_POLICY) != (self.max_combined_risk_usd in PRICE_POLICIES):
-            raise ValueError('P2_EQUITY_POLICY_SETTINGS_MISMATCH')
+        validate_settings(self, 'Exness')
 
     @property
     def digest(self):
         return fingerprint(asdict(self))
+
+
+def validate_settings(settings, broker_name):
+    """Share numeric validation without changing legacy serialized settings."""
+    from trading_app.p2.shadow.quote_capture import GOLD_SYMBOLS
+    if (broker_name not in GOLD_SYMBOLS or broker_name.lower() not in settings.expected_server.lower()
+            or settings.broker_symbol not in GOLD_SYMBOLS[broker_name]):
+        raise ValueError('P2_DEMO_CONFIG_INVALID')
+    for key,value in asdict(settings).items():
+        if key not in {'expected_server','broker_symbol','broker_name'}:
+            if (key == 'lots_per_allocation' and value == EQUITY_POLICY or
+                    key == 'max_combined_risk_usd' and value in PRICE_POLICIES):
+                continue
+            number(value,positive=key not in {'slippage_buffer','cost_buffer_usd'})
+    if (settings.lots_per_allocation == EQUITY_POLICY) != (settings.max_combined_risk_usd in PRICE_POLICIES):
+        raise ValueError('P2_EQUITY_POLICY_SETTINGS_MISMATCH')
 
 
 def candidate(row, now, settings, *, pending_enabled=False):
@@ -88,7 +94,7 @@ def plans(signal, snapshot, settings, now):
     if signal.get('entry_kind') == 'LIMIT':
         from trading_app.p2.demo.pending import limit_plans
         return limit_plans(dict(signal, entry_kind='LIMIT_GEOMETRY'), snapshot, settings, now)
-    if (snapshot['broker']!='Exness' or snapshot['server']!=settings.expected_server or
+    if (snapshot['broker']!=getattr(settings,'broker_name','Exness') or snapshot['server']!=settings.expected_server or
             snapshot['symbol']!=settings.broker_symbol or snapshot['currency']!='USD' or
             snapshot['demo'] is not True or snapshot['hedging'] is not True or
             snapshot['connected'] is not True or snapshot['trade_allowed'] is not True):

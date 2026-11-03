@@ -63,13 +63,21 @@ class DemoTests(TestCase):
         row['observation']['published_at']=(self.now-timedelta(seconds=301)).isoformat()
         with self.assertRaisesRegex(ValueError,'STALE_SIGNAL'): candidate(row,self.now,settings)
 
-    def test_backfill_edit_stale_and_expired_are_not_orders(self):
-        for change in ({'capture_mode':'HISTORICAL_BACKFILL'},{'kind':'EDIT'},{'edited_at':at(0)}, {'published_at':at(-60)}, {'observed_at':at(2)}):
+    def test_backfill_invalid_edit_stale_and_expired_are_not_orders(self):
+        for change in ({'capture_mode':'HISTORICAL_BACKFILL'},{'kind':'EDIT'},{'edited_at':at(-1)}, {'published_at':at(-60)}, {'observed_at':at(2)}):
             row=deepcopy(self.row); row['observation'].update(change)
-            with self.assertRaises(ValueError): self.engine.execute(row,self.broker,self.settings.digest)
+            with self.subTest(change=change),self.assertRaises(ValueError): self.engine.execute(row,self.broker,self.settings.digest)
         row=deepcopy(self.row); row['signal_parse']['expires_at']=at(0)
         with self.assertRaisesRegex(ValueError,'EXPIRED'): self.engine.execute(row,self.broker,self.settings.digest)
         self.assertFalse(self.broker.requests)
+
+    def test_first_fresh_edit_snapshot_preserves_original_age(self):
+        # Fresh edits are already supported by delivery.py. Transport EDIT alone
+        # is invalid, but a chronological first snapshot is not a blanket veto.
+        row=deepcopy(self.row);row['observation'].update(kind='EDIT',edited_at=at(0))
+        self.assertEqual(candidate(row,self.now,self.settings)['valid_until'],at(10))
+        row['observation']['published_at']=at(-60)
+        with self.assertRaisesRegex(ValueError,'STALE_SIGNAL'):candidate(row,self.now,self.settings)
 
     def test_account_quote_geometry_lot_and_exposure_reject(self):
         signal=candidate(self.row,self.now,self.settings)

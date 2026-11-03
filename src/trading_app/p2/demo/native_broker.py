@@ -43,7 +43,10 @@ class DemoPermit:
 
 
 class NativeBroker(NativeChecks):
-    def __init__(self, source, settings, ledger_path, engine_path, identity_secret, *, clock=utcnow, permit=None, pending_enabled=False):
+    # The historical owner demo bootstrap required exactly $100. Product
+    # accounts have a separate explicit identity/approval binding instead.
+    requires_100_start_balance = True
+    def __init__(self, source, settings, ledger_path, engine_path, identity_secret, *, clock=utcnow, permit=None, pending_enabled=False, ledger_scope='owner_demo'):
         super().__init__(source)
         if len(identity_secret) < 32:
             raise ValueError('P2_DEMO_IDENTITY_SECRET_INVALID')
@@ -63,7 +66,7 @@ class NativeBroker(NativeChecks):
                 # A new ledger epoch changes the engine binding. Deleting a ledger
                 # cannot reset loss limits behind an existing engine's back.
                 state = {'version': 1, 'binding': token, 'epoch': uuid.uuid4().hex,
-                         'settings_digest': settings.digest, 'scope': 'owner_demo',
+                         'settings_digest': settings.digest, 'scope': ledger_scope,
                          'started_at': clock().isoformat(), 'baseline_equity': str(number(account.equity, positive=True)),
                          'starting_balance': str(number(account.balance, positive=True)), 'attempts': {}}
                 atomic_json(self.path, state)
@@ -98,7 +101,7 @@ class NativeBroker(NativeChecks):
                 self.clock() >= timestamp(p.expires_at)):
             raise ValueError('P2_DEMO_NATIVE_NOT_ARMED')
         from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY
-        if self.settings.lots_per_allocation != EQUITY_POLICY and number(self.read()['starting_balance']) != Decimal('100'):
+        if self.requires_100_start_balance and self.settings.lots_per_allocation != EQUITY_POLICY and number(self.read()['starting_balance']) != Decimal('100'):
             raise ValueError('P2_DEMO_EXPECTED_100_START_BALANCE')
         self.source.check_identity()
         if self.engine_path.with_suffix('.stop').exists():

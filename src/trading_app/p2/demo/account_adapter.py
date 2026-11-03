@@ -1,0 +1,157 @@
+"""Account-bound native broker adapter for future product worker integration.
+
+No service starts this adapter. A trusted product authorization callback must
+recheck consent, lease and (for entries) subscription before every native send.
+Existing deterministic broker risk/protection checks remain in NativeBroker.
+"""
+from contextlib import contextmanager
+from dataclasses import dataclass
+import hashlib
+import hmac
+import json
+from pathlib import Path
+import threading
+import uuid
+from trading_app.p2.demo.engine import Settings,validate_settings
+from trading_app.p2.demo.native_broker import NativeBroker,DemoPermit
+from trading_app.p2.shadow.inputs import fingerprint,timestamp
+from trading_app.p2.storage.journal import atomic_json,WriterLock,utcnow
+
+
+@dataclass(frozen=True)
+class AccountSettings(Settings):
+    broker_name: str = 'Exness'
+
+    def __post_init__(self):
+        validate_settings(self,self.broker_name)
+
+
+@dataclass(frozen=True)
+class AccountBinding:
+    account_id: str
+    identity_fingerprint: str
+    terminal_path: str
+
+    def __post_init__(self):
+        if str(uuid.UUID(self.account_id))!=self.account_id:
+            raise ValueError('PRODUCT_ACCOUNT_ID_INVALID')
+        if len(self.identity_fingerprint)!=64 or any(c not in '0123456789abcdef' for c in self.identity_fingerprint):
+            raise ValueError('PRODUCT_ACCOUNT_FINGERPRINT_INVALID')
+        if not Path(self.terminal_path).is_absolute():raise ValueError('PRODUCT_TERMINAL_PATH_INVALID')
+
+
+@dataclass(frozen=True)
+class SendGrant:
+    account_id: str
+    account_key: str
+    settings_digest: str
+    operation: str
+    request_digest: str
+    expires_at: str
+
+
+def identity_fingerprint(settings,login,secret):
+    canonical=json.dumps([settings.broker_name.strip().casefold(),settings.expected_server.strip().casefold(),str(int(login))])
+    return hmac.new(secret,canonical.encode(),hashlib.sha256).hexdigest()
+
+
+class AccountNativeBroker(NativeBroker):
+    requires_100_start_balance = False
+    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow,pending_enabled=False):
+        if not isinstance(settings,AccountSettings) or not callable(authorize) or len(identity_secret)<32:
+            raise ValueError('PRODUCT_ACCOUNT_ADAPTER_CONFIG_INVALID')
+        self.product_binding=binding;self.product_settings=settings;self.identity_secret=identity_secret
+        self.authorize_product=authorize;self.operation_context=threading.local()
+        self.operation_lock=threading.Lock()
+        self._scope='product_demo:'+binding.account_id
+        self._verify_identity(source)
+        root=Path(workspace_root)
+        if not root.is_absolute():raise ValueError('PRODUCT_WORKSPACE_INVALID')
+        folder=root/binding.account_id
+        # Refuse redirected storage rather than sharing another account ledger.
+        for path in (folder,*folder.parents):
+            if path.is_symlink() or getattr(path,'is_junction',lambda:False)():
+                raise ValueError('PRODUCT_WORKSPACE_REDIRECTED')
+        folder.mkdir(parents=True,exist_ok=True)
+        manifest={'version':1,'account_id':binding.account_id,'identity_fingerprint':binding.identity_fingerprint,
+                  'terminal_path':str(Path(binding.terminal_path).resolve()),'settings_digest':settings.digest}
+        with WriterLock(folder/'binding.lock'):
+            path=folder/'binding.json'
+            if path.exists():
+                if json.loads(path.read_text(encoding='utf-8'))!=manifest:raise ValueError('PRODUCT_WORKSPACE_BINDING_CHANGED')
+            else:
+                if (folder/'native.json').exists() or (folder/'engine.json').exists():
+                    raise ValueError('PRODUCT_UNBOUND_EXISTING_LEDGER')
+                atomic_json(path,manifest)
+        # Distinct product accounts cannot share an engine/native binding even
+        # when a caller accidentally supplies the same broker account credentials.
+        secret=hmac.new(identity_secret,binding.account_id.encode(),hashlib.sha256).digest()
+        super().__init__(source,settings,folder/'native.json',folder/'engine.json',secret,
+                         clock=clock,pending_enabled=pending_enabled,ledger_scope=self._scope)
+        self.authorization_guard=self._fresh_authorization
+
+    def _verify_identity(self,source=None):
+        source=source or self.source
+        actual=source.check_identity();settings=self.product_settings
+        if (source.settings.broker_name!=settings.broker_name or source.settings.broker_server!=settings.expected_server
+            or source.settings.broker_symbol!=settings.broker_symbol):raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
+        expected=Path(self.product_binding.terminal_path).resolve()
+        terminal=source.module.terminal_info()
+        configured=source.settings.mt5_terminal_path
+        if (not configured or Path(configured).resolve()!=expected or terminal is None
+            or Path(getattr(terminal,'path','')).resolve()!=expected.parent):
+            raise ValueError('PRODUCT_TERMINAL_BINDING_CHANGED')
+        observed=identity_fingerprint(settings,actual.login,self.identity_secret)
+        if not hmac.compare_digest(observed,self.product_binding.identity_fingerprint):
+            raise ValueError('PRODUCT_ACCOUNT_IDENTITY_CHANGED')
+
+    def read(self):
+        state=super().read()
+        if state.get('scope')!=self._scope:raise ValueError('PRODUCT_LEDGER_SCOPE_CHANGED')
+        return state
+
+    def snapshot(self, *, require_fresh_quote=True):
+        self._verify_identity()
+        result=super().snapshot(require_fresh_quote=require_fresh_quote)
+        self._verify_identity()
+        return result
+
+    def _fresh_authorization(self):
+        self.permit=None
+        self._verify_identity()
+        context=getattr(self.operation_context,'value',None)
+        if context is None:raise ValueError('PRODUCT_OPERATION_CONTEXT_REQUIRED')
+        operation,request=context
+        grant=self.authorize_product(self.product_binding,self.account_key(),self.settings.digest,operation,request)
+        now=self.clock()
+        if (not isinstance(grant,SendGrant) or grant.account_id!=self.product_binding.account_id
+            or grant.account_key!=self.account_key() or grant.settings_digest!=self.settings.digest
+            or grant.operation!=operation or grant.request_digest!=fingerprint(request)
+            or not 0<(timestamp(grant.expires_at)-now).total_seconds()<=5):
+            raise ValueError('PRODUCT_FRESH_SEND_GRANT_REQUIRED')
+        self.permit=DemoPermit(grant.account_key,grant.settings_digest,grant.expires_at,True,True)
+
+    @contextmanager
+    def _operation(self,name,request):
+        if not self.operation_lock.acquire(blocking=False):
+            raise ValueError('PRODUCT_OPERATION_BUSY')
+        self.operation_context.value=(name,request)
+        try:yield
+        finally:
+            self.operation_context.value=None
+            self.permit=None
+            self.operation_lock.release()
+
+    def submit(self,request):
+        with self._operation('entry',request):return super().submit(request)
+
+    def manage(self,request,operation,key,deadline):
+        with self._operation('management',{'request':request,'operation':operation,'key':key,'deadline':deadline}):
+            return super().manage(request,operation,key,deadline)
+
+    def cancel(self,request):
+        with self._operation('cancel',request):return super().cancel(request)
+
+    def close_for_replacement(self,request,incoming_key):
+        with self._operation('replacement_close',{'request':request,'incoming_key':incoming_key}):
+            return super().close_for_replacement(request,incoming_key)

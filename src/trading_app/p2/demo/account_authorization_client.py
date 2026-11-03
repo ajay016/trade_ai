@@ -1,0 +1,56 @@
+"""TLS/HMAC grant client; contains no MT5 import, order send or automatic retry."""
+from dataclasses import dataclass,field
+import hashlib
+import hmac
+import http.client
+import json
+import time
+from urllib.parse import urlsplit
+from uuid import UUID,uuid4
+from .account_adapter import SendGrant
+from trading_app.p2.shadow.inputs import fingerprint
+
+
+@dataclass(frozen=True)
+class GrantClient:
+    origin: str
+    key_id: str
+    secret: str = field(repr=False)
+    epoch: int
+
+    def __post_init__(self):
+        url=urlsplit(self.origin)
+        if (url.scheme!='https' or not url.hostname or url.username or url.password or url.query or url.fragment
+            or url.path not in ('','/') or type(self.epoch) is not int or self.epoch<1
+            or str(UUID(self.key_id))!=self.key_id or len(self.secret)!=64
+            or any(c not in '0123456789abcdef' for c in self.secret)):
+            raise ValueError('PRODUCT_GRANT_CLIENT_CONFIG_INVALID')
+
+    def __call__(self,binding,account_key,settings_digest,operation,request):
+        target=f'/v1/accounts/{binding.account_id}/native-grant/'
+        body=json.dumps(dict(epoch=self.epoch,operation=operation,request_digest=fingerprint(request),
+            account_key=account_key,settings_digest=settings_digest,identity=binding.identity_fingerprint,
+            terminal_path=binding.terminal_path),sort_keys=True,separators=(',',':')).encode()
+        stamp=str(int(time.time()));nonce=uuid4().hex
+        canonical='\n'.join(['signaldesk-worker-v1',self.key_id,'POST',target,stamp,nonce,hashlib.sha256(body).hexdigest()]).encode()
+        headers={'Content-Type':'application/json','X-Worker-Key':self.key_id,'X-Worker-Timestamp':stamp,
+            'X-Worker-Nonce':nonce,'X-Worker-Signature':hmac.new(self.secret.encode(),canonical,hashlib.sha256).hexdigest()}
+        url=urlsplit(self.origin)
+        # Default TLS certificate verification; no redirects or automatic retries.
+        connection=http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=2)
+        try:
+            connection.request('POST',target,body=body,headers=headers)
+            response=connection.getresponse();raw=response.read(4097)
+            if response.status!=200 or len(raw)>4096:raise ValueError
+            def unique(pairs):
+                result={}
+                for key,value in pairs:
+                    if key in result:raise ValueError
+                    result[key]=value
+                return result
+            data=json.loads(raw,object_pairs_hook=unique)
+            if not isinstance(data,dict) or not all(isinstance(value,str) for value in data.values()):raise ValueError
+            return SendGrant(**data)
+        except (OSError,ValueError,TypeError,http.client.HTTPException):
+            raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
+        finally:connection.close()
