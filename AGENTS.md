@@ -92,3 +92,6 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
   command using the same authorization, validation and audit service. Show exact
   account scope, progress/result and limitations. Separate stopping a worker
   from closing positions; do not label read-only checks as trading controls.
+
+## Continuing authorized product implementation
+- When the owner asks to continue through local phases, proceed to the next independent subphase after tests and documentation. Do not stop merely to ask for another implementation command. Respect external dependencies and existing no-trading/risk/ML boundaries.

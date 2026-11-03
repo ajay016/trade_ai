@@ -161,3 +161,26 @@ class PreparationEvent(models.Model):
     detail = models.CharField(max_length=240, blank=True)
     source = models.CharField(max_length=8)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class BrokerEnrollment(models.Model):
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
+    host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT)
+    version = models.UUIDField(default=uuid.uuid4)
+    protected_secret = models.BinaryField(editable=False)
+    enabled = models.BooleanField(default=True)
+    code = models.CharField(max_length=48, default='CREDENTIALS_ENROLLED')
+    token = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    next_attempt_at = models.DateTimeField(null=True)
+    verified_at = models.DateTimeField(null=True)
+    failures = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class EnrollmentEvent(models.Model):
+    enrollment = models.ForeignKey(BrokerEnrollment, on_delete=models.PROTECT, related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
+    code = models.CharField(max_length=48)
+    recorded_at = models.DateTimeField(auto_now_add=True)

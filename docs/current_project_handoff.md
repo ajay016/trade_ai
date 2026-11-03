@@ -1,5 +1,28 @@
 # Current project handoff
 
+<!-- enrollment-20261103-start -->
+## November3 continuation — enrollment, entry prerequisites, fleet reporting
+
+Continued8.4e.2,8.4f local prerequisite subset,8.5d multi-account collection.
+351 product tests passed226.659s;18 reporting-focused tests passed;4 hidden
+launcher tests passed. Enrollment includes DPAPI, root/customer UI isolation,
+hidden CLI prompts, portable signed/hash-pinned startup, identity checks,
+leases/backoff and onboarding loop. Fresh real prepared-terminal login has NOT
+been exercised: no credentials supplied, no existing account switched.
+8.4f checks fresh billing/capacity/host/worker/lease state but is not an execution
+adapter or risk approval. No legacy integration changed.
+Actual two-account reporting: Exness+IC caught up with0failures/0orders;
+stored accounting rows294 and1 respectively. Exness attribution verified;
+IC ledger evidence unavailable (SOURCE_RETRY_REQUIRED), origin not fabricated.
+Existing hidden TradeAI-Product-Reporting task updated to fleet mode, last result0;
+no new task, no flashing console, existing observer and ML tasks unchanged.
+48-table backup and restore passed; operations0005 applied to product5432.
+Docs product_secure_enrollment.md and product_multi_account_reporting.md.
+Next:8.6c.3 durable account-scoped message delivery, then real execution adapter;
+fresh terminal acceptance and live server/payment/email gates remain.
+No orders, legacy controller actions, risk settings or ML edits.
+<!-- enrollment-20261103-end -->
+
 <!-- terminal-preparation-20261103-start -->
 ## November 3 — Local PC 8.4e.1: isolated terminal preparation
 

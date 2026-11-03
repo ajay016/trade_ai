@@ -16,8 +16,13 @@ def command(task, host):
         args += ['product_fleet', 'tick', '--host', host]
     else:
         config = json.loads((root / 'data/product_platform/reporting-task.json').read_text(encoding='utf-8-sig'))
-        args += ['product_reporting_tick', '--account', config['account'], '--owner', config['owner'],
-                 '--terminal-path', config['terminal'], '--interval', '60']
+        if config.get('mode')=='fleet':
+            if not re.fullmatch(r'[a-z0-9-]{1,50}',config.get('host','')):
+                raise ValueError('Invalid reporting host name')
+            args += ['product_fleet_reports','tick','--host',config['host'],'--owner',config['owner']]
+        else:
+            args += ['product_reporting_tick', '--account', config['account'], '--owner', config['owner'],
+                     '--terminal-path', config['terminal'], '--interval', '60']
     return args
 
 

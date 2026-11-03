@@ -484,8 +484,8 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.4c | Owner receipt review, atomic settlement and duplicate-payment protection | Local done; independent real receipt verification is still required |
 | 8.4d | Configure/verify actual receiving addresses, Pay ID, QR and payment acceptance | Pending owner setup and real acceptance |
 | 8.4e.1 | Prepare isolated terminal files from owner-approved broker snapshots, with capacity reservation and UI/CLI | Implemented locally; disabled slots, no login or execution |
-| 8.4e.2 | Secure credential enrollment, broker ownership verification, portable startup and scheduled account onboarding | Next; overall8.4e remains incomplete until this passes |
-| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Pending worker integration; product DB entitlement logic exists |
+| 8.4e.2 | Secure credential enrollment, broker access verification, portable startup and account onboarding loop | Local implementation and351 product checks passed; fresh real-account startup/access acceptance remains, so overall8.4e is not accepted |
+| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Fresh per-allocation subscription/capacity/heartbeat/lease prerequisite service and screen/CLI implemented/tested; actual-send integration remains8.6c.3 |
 | 8.4g | Whop monthly card subscriptions and verified payment integration | Selected in plan; approval, implementation and acceptance pending; see 8.4g.1–g.5 in product_whop_payment_plan.md |
 
 ### 8.5 — Actual reports and controller visibility
@@ -685,3 +685,7 @@ Next implementation from this plan is the isolated account-worker/report ingesti
 8.5c implemented as an owner-only, read-only adapter. Final verification: 239 tests passed, including 14 browser journeys. Actual saved evidence imported: 1,421 records (1 status, 1 saved halt flag, 1 recovery result, 1,418 diagnostic entries). Replay added zero rows; all 222 source files remained byte-identical. This is not 1,418 controller crashes or a fresh runtime-health check. Historical status is stale and explicitly shown as unknown. No orders, controller lifecycle calls, risk changes or ML changes.
 
 Next 8.5d: automatic/incremental product reporting with durable checkpoints and recovery after interruptions, separate from trading and the ML collector. 8.5e: complete history reconciliation and verified account/manual/bot/signal attribution. Legacy shared error logs cannot be assigned to a customer just because that customer has a registered account. Remaining real broker worker/entitlement controls, production deployment and external acceptance retain their existing phase gates. See product_controller_reporting_20261102.md for test evidence and limitations.
+
+### November3 continued local implementation
+
+8.5d now supports all bound account workers with fair bounded reporting ticks, owner screen and matching CLI. Existing hidden reporting task was updated to fleet mode and returned0. Actual Exness and IC Markets reports caught up, with zero failures/orders. Stored accounting rows:294 Exness and1 IC Markets; these are accounting rows, not numbers of trades. Exness ledger attribution verified; IC Markets attribution remains unverified.8.4e.2 migration0005 applied after48-table backup/restore verification. Fresh prepared-terminal login acceptance is still required. Next independent8.6c.3 work: durable account-scoped message delivery before actual broker dispatch; no legacy controller/risk/ML changes.

@@ -1,0 +1,78 @@
+"""Product prerequisites checked afresh per entry/allocation, not a risk approval.
+
+The legacy controller does not call this service. The future per-account adapter
+must call it immediately before each send and also run its deterministic broker
+risk checks. No cached dashboard result may authorize an order.
+"""
+from datetime import timedelta
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+from billing.models import Subscription
+from billing.services import entitlement
+from trading.models import TradingAccount
+from .models import AccountWorker, BrokerEnrollment, AccountLease, PlatformControl
+
+
+def now_checked(at):
+    now=at or timezone.now()
+    if timezone.is_naive(now): raise ValidationError('An aware timestamp is required')
+    return now
+
+
+def subscription_access(account, *, at=None):
+    now=now_checked(at)
+    if not account.owner.is_active:
+        return {'eligible':False,'code':'CUSTOMER_DISABLED','state':'disabled','access_until':None,'slots':0}
+    sub=Subscription.objects.filter(owner_id=account.owner_id).first()
+    if sub is None:
+        return {'eligible':False,'code':'SUBSCRIPTION_REQUIRED','state':'missing','access_until':None,'slots':0}
+    access=entitlement(sub,now)
+    if access['state'] not in {'paid','trial','grace'}:
+        return {'eligible':False,'code':'SUBSCRIPTION_EXPIRED',**access}
+    count=TradingAccount.objects.filter(owner_id=account.owner_id).count()
+    if count>sub.slots:
+        # Do not silently choose which customer's accounts survive a capacity
+        # mismatch. Existing positions are managed separately, never liquidated.
+        return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
+    return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
+
+
+def entry_checks(account_id, *, worker_id=None, epoch=None, at=None):
+    now=now_checked(at)
+    account=TradingAccount.objects.select_related('owner').get(pk=account_id)
+    access=subscription_access(account,at=now)
+    issues=[]
+    if not access['eligible']: issues.append(access['code'])
+    if account.environment!='demo': issues.append('DEMO_ONLY')
+    control=PlatformControl.objects.filter(pk=1).first()
+    if control is None or control.entries_blocked: issues.append('OWNER_ENTRIES_STOPPED')
+    reader=AccountWorker.objects.select_related('slot__host').filter(pk=account_id).first()
+    enrollment=BrokerEnrollment.objects.filter(pk=account_id).first()
+    if not enrollment or not enrollment.enabled or not enrollment.verified_at or enrollment.code!='DEMO_LOGIN_VERIFIED':
+        issues.append('MANAGED_DEMO_LOGIN_UNVERIFIED')
+    if (not reader or not reader.enabled or not reader.slot_id or not reader.slot.enabled or
+        not reader.slot.host.enabled or reader.slot.fingerprint!=account.identity_fingerprint):
+        issues.append('ACCOUNT_WORKER_UNAVAILABLE')
+    else:
+        host_time=reader.slot.host.heartbeat_at
+        observed=reader.last_success_at
+        if not host_time or not timedelta(0)<=now-host_time<=timedelta(seconds=90):
+            issues.append('HOST_HEARTBEAT_STALE')
+        if reader.code!='READ_ONLY_READY' or not observed or not timedelta(0)<=now-observed<=timedelta(seconds=90):
+            issues.append('BROKER_OBSERVATION_STALE')
+        if enrollment and (enrollment.host_id!=reader.slot.host_id or reader.account.environment!='demo'):
+            issues.append('ACCOUNT_HOST_MISMATCH')
+    lease=AccountLease.objects.filter(account_id=account_id).first()
+    if (not worker_id or type(epoch) is not int or not lease or str(lease.worker)!=str(worker_id) or
+        lease.epoch!=epoch or lease.expires_at<=now):
+        issues.append('EXECUTION_LEASE_REQUIRED')
+    return {'account':str(account_id),'checked_at':now.isoformat(),'subscription':access,
+            'prerequisites_passed':not issues,'issues':issues,'orders_enabled':False,
+            'execution_adapter':'NOT_CONNECTED','risk_checks':'REQUIRED_SEPARATELY'}
+
+
+def require_entry_checks(account_id, worker_id, epoch, *, at=None):
+    result=entry_checks(account_id,worker_id=worker_id,epoch=epoch,at=at)
+    if result['issues']:
+        raise ValidationError(result['issues'])
+    return result

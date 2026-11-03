@@ -68,8 +68,8 @@ and hosting. Secondary personal email is for testing once securely configured.
 | 8.6c.1 | Host registry, slots, durable placement queue, capacity locking | Implemented; local PostgreSQL and concurrency tests passed |
 | 8.6c.2 | Separate bounded read-only processes, terminal identity checks, node heartbeat and retry recovery | November3 actual Exness/IC Markets demo observers passed together; wrong-terminal reads rejected. Simulated fault tests passed; not multi-account trading acceptance |
 | 8.4e.1 | Owner-approved executable snapshots, disabled slot reservations and isolated terminal file preparation | Implemented locally with owner screen and shared CLI; no terminal launch or credentials |
-| 8.4e.2 | Secure credential enrollment, broker login/ownership verification, portable startup and scheduled onboarding | Next; file preparation and existing preconfigured terminals do not complete automatic onboarding |
-| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Pending; connect existing execution only after identity/provisioning tests |
+| 8.4e.2 | Secure credential enrollment, broker access verification, portable startup and onboarding loop | Local code implemented;351 product tests plus4 hidden-launcher tests passed. Fresh real prepared-account login/terminal persistence acceptance remains; no onboarding task enabled |
+| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Prerequisite service implemented/tested; actual-send dispatch and isolated execution integration remain pending |
 | 8.6d–e | Owner start/recover/status and latched close-all, broker confirmations | Pending real adapter integration |
 | 8.6f | Read-only worker failure recovery, bounded retries, expired leases and stale-result fencing | First subset in c.2; order-aware recovery and host failover remain pending |
 | 8.6g | 100/200/300-account scheduling tests, concurrent worker tests, measured real MT5/node capacity | Synthetic scale first; real broker capacity must be measured independently |
@@ -81,3 +81,7 @@ The same scheduler/state machine/process isolation is used locally and on future
 Windows nodes. Local tests do not certify deployed ACLs, firewall/TLS, remote HMAC
 node endpoints or 300 simultaneous broker connections. Real-money execution
 remains behind existing approval and operational gates.
+
+### November3 continued local implementation
+
+8.5d now supports all bound account workers with fair bounded reporting ticks, owner screen and matching CLI. Existing hidden reporting task was updated to fleet mode and returned0. Actual Exness and IC Markets reports caught up, with zero failures/orders. Stored accounting rows:294 Exness and1 IC Markets; these are accounting rows, not numbers of trades. Exness ledger attribution verified; IC Markets attribution remains unverified.8.4e.2 migration0005 applied after48-table backup/restore verification. Fresh prepared-terminal login acceptance is still required. Next independent8.6c.3 work: durable account-scoped message delivery before actual broker dispatch; no legacy controller/risk/ML changes.

@@ -22,6 +22,24 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_owner_report_collection_navigation(self):
+        from operations.models import WorkerHost
+        from unittest.mock import patch
+        host_id=self.db(lambda: WorkerHost.objects.create(name='report-node',mode='mt5_readonly').pk)
+        self.login('owner')
+        self.go('/controllers/')
+        self.page.get_by_role('link',name='Account report collection',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Account report collection',exact=True)).to_be_visible()
+        self.page.get_by_label('Worker host').select_option(str(host_id))
+        with patch('reporting.fleet_collection.tick',return_value={'status':'NO_REPORTS_DUE','orders_sent':0}):
+            self.page.get_by_role('button',name='Collect next account').click()
+            expect(self.page.get_by_role('status')).to_contain_text('NO_REPORTS_DUE')
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+        self.go('/overview/');self.logout();self.login('alice')
+        self.assertEqual(self.go('/controllers/report-collection/').status,403)
+
     def setUp(self):
         U=get_user_model()
         self.a=U.objects.create_user('alice','alice@example.test','fixture-password')
@@ -62,6 +80,45 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('button',name='Sign in',exact=True).click()
         expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
     def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
+
+    def test_secure_demo_enrollment_customer_and_owner_flow(self):
+        import tempfile, hashlib, hmac, json
+        from unittest.mock import patch
+        from django.conf import settings
+        from operations.fleet import register_host, enqueue
+        from operations.provisioning import import_template, prepare
+        from operations.models import BrokerEnrollment, AccountWorker
+        key='browser-enrollment-fingerprint-key-12345678'
+        with tempfile.TemporaryDirectory() as folder, override_settings(PROVISIONING_ROOT=Path(folder)/'private',ACCOUNT_FINGERPRINT_KEY=key):
+            exe=Path(folder)/'terminal64.exe';exe.write_bytes(b'MZ'+b'fixture'*100)
+            def setup():
+                self.account.identity_fingerprint=hmac.new(key.encode(),json.dumps(['fixture','demo','123']).encode(),hashlib.sha256).hexdigest()
+                self.account.server='Demo';self.account.save()
+                enqueue(self.account)
+                node=register_host('credential-node','mt5_readonly',1,1)
+                template=import_template(self.owner,node.pk,'Fixture',exe)
+                prepare(self.owner,self.account.pk,template.pk)
+            self.db(setup)
+            self.login('alice');self.go(f'/accounts/{self.account.pk}/')
+            self.page.get_by_role('link',name='Secure demo connection').click()
+            self.page.get_by_label('Broker account number',exact=True).fill('123')
+            self.page.get_by_label('Broker password',exact=True).fill('browser-synthetic-password')
+            self.page.get_by_role('button',name='Save protected credentials',exact=True).click()
+            expect(self.page.get_by_text('CREDENTIALS_ENROLLED',exact=True).first).to_be_visible()
+            self.assertNotIn('browser-synthetic-password',self.page.content())
+            self.assertEqual(self.page.get_by_label('Broker password',exact=True).input_value(),'')
+            self.assertEqual(self.page.get_by_role('button',name='Connect and verify demo account').count(),0)
+            self.go('/overview/');self.logout();self.login('owner')
+            self.go(f'/accounts/{self.account.pk}/connection/')
+            with patch('operations.enrollment.run_connection',return_value={'status':'DEMO_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}}):
+                self.page.get_by_role('button',name='Connect and verify demo account').click()
+                expect(self.page.get_by_text('DEMO_LOGIN_VERIFIED',exact=True).first).to_be_visible()
+            self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.enabled))
+            for width in (390,768,1440):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>window.innerWidth'))
+            self.go('/overview/');self.logout();self.login('bob')
+            self.assertEqual(self.go(f'/accounts/{self.account.pk}/connection/').status,403)
 
     def test_owner_terminal_preparation_and_customer_isolation(self):
         import tempfile

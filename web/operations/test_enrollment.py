@@ -1,0 +1,257 @@
+import base64
+from datetime import timedelta
+import hashlib
+import hmac
+from io import StringIO
+import json
+import os
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import skipUnless
+from unittest.mock import Mock, patch
+import uuid
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import call_command
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
+from .test_provisioning import PreparationFixtures
+from .provisioning import prepare
+from .enrollment import enroll, status, claim, finish, connect_once, run_connection
+from .enrollment_probe import connect, CONFIG
+from .models import BrokerEnrollment, AccountWorker
+from .windows_secrets import seal, unseal, SecretUnavailable
+
+KEY='test-enrollment-fingerprint-key-never-production'
+READY={'status':'DEMO_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}}
+
+
+@skipUnless(os.name=='nt','Windows DPAPI check')
+class WindowsSecretTests(SimpleTestCase):
+    def test_real_dpapi_roundtrip_and_context_tamper(self):
+        payload={'login':'123','password':'synthetic-test-secret'}
+        a,h,v=uuid.uuid4(),uuid.uuid4(),uuid.uuid4()
+        encrypted=seal(payload,a,h,v)
+        self.assertNotIn(b'synthetic-test-secret',encrypted)
+        self.assertEqual(unseal(encrypted,a,h,v),payload)
+        with self.assertRaises(SecretUnavailable): unseal(encrypted,uuid.uuid4(),h,v)
+        with self.assertRaises(SecretUnavailable): unseal(encrypted[:-5]+b'00000',a,h,v)
+
+
+class LaunchGuardTests(SimpleTestCase):
+    def test_hash_and_valid_publisher_required_before_launch(self):
+        import tempfile
+        from .provisioning_files import verify_launch_file
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'terminal64.exe';path.write_bytes(b'MZ'+b'fixture'*100)
+            expected=hashlib.sha256(path.read_bytes()).hexdigest()
+            signature=SimpleNamespace(returncode=0,stdout=b'{"status":"Valid","subject":"CN=MetaQuotes Ltd., O=MetaQuotes Ltd."}')
+            with patch('operations.provisioning_files.subprocess.run',return_value=signature) as run:
+                verify_launch_file(path,expected)
+                self.assertEqual(run.call_args.kwargs['env']['SIGNALDESK_EXECUTABLE'],str(path))
+                signature.stdout=b'{"status":"NotSigned","subject":""}'
+                with self.assertRaisesMessage(ValueError,'UNTRUSTED_TERMINAL_SIGNATURE'): verify_launch_file(path,expected)
+            path.write_bytes(b'MZchanged')
+            with self.assertRaisesMessage(ValueError,'TERMINAL_BUILD_CHANGED'): verify_launch_file(path,expected)
+
+    @skipUnless(os.name=='nt','Windows hidden startup')
+    def test_hidden_start_has_no_credentials_and_disables_eas(self):
+        import tempfile
+        from .enrollment_probe import start_terminal
+        with tempfile.TemporaryDirectory() as folder, patch('operations.enrollment_probe.subprocess.Popen') as start:
+            path=Path(folder)/'terminal64.exe'
+            start_terminal(path,{})
+            args,kw=start.call_args
+            self.assertEqual(args[0],[str(path),'/portable','/config:'+str(path.parent/'observer-start.ini')])
+            self.assertEqual(kw['startupinfo'].wShowWindow,0)
+            self.assertIn('Enabled=0',(path.parent/'observer-start.ini').read_text())
+
+
+@override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
+class EnrollmentTests(PreparationFixtures,TestCase):
+    def setUp(self):
+        super().setUp()
+        for index,a in enumerate((self.a,self.b),start=123):
+            value=json.dumps(['fixture','demo',str(index)])
+            a.identity_fingerprint=hmac.new(KEY.encode(),value.encode(),hashlib.sha256).hexdigest();a.save()
+            prepare(self.root,a.pk,self.template.pk)
+        # Test the service contract without making non-Windows test hosts store
+        # plaintext. The separate test above exercises real OS encryption.
+        from cryptography.fernet import Fernet
+        self.cipher=Fernet(Fernet.generate_key())
+        self.protector=patch('operations.enrollment.seal',side_effect=lambda payload,*_:self.cipher.encrypt(json.dumps(payload).encode()))
+        self.protector.start();self.addCleanup(self.protector.stop)
+
+    def save(self,a=None,login='123'):
+        return enroll(self.user,(a or self.a).pk,login,'fixture-private-password')
+
+    def test_own_enrollment_encrypted_and_private_status(self):
+        self.save()
+        row=BrokerEnrollment.objects.get(pk=self.a.pk)
+        self.assertNotIn(b'fixture-private-password',bytes(row.protected_secret))
+        self.assertNotIn('protected_secret',str(status(self.user,self.a.pk)))
+        self.assertNotIn('123',str(status(self.user,self.a.pk)['events']))
+        self.assertFalse(status(self.user,self.a.pk)['trading_enabled'])
+
+    def test_wrong_identity_and_other_customer_and_live_rejected(self):
+        from django.contrib.auth import get_user_model
+        other=get_user_model().objects.create_user('other','other@example.test')
+        with self.assertRaises(PermissionDenied): enroll(other,self.a.pk,'123','secret')
+        with self.assertRaises(ValidationError): self.save(login='124')
+        self.a.environment='live';self.a.save()
+        with self.assertRaises(ValidationError): self.save()
+        self.assertFalse(BrokerEnrollment.objects.exists())
+
+    def test_success_enables_only_correct_observer_slot(self):
+        self.save()
+        result=connect_once(self.root,self.a.pk,runner=Mock(return_value=READY))
+        self.assertTrue(result['accepted'])
+        a=AccountWorker.objects.get(pk=self.a.pk);b=AccountWorker.objects.get(pk=self.b.pk)
+        self.assertTrue(a.slot.enabled);self.assertEqual(a.code,'READ_ONLY_READY')
+        self.assertIsNone(b.slot_id)
+        self.assertFalse(self.b.terminalpreparation.slot.enabled)
+        self.assertEqual(connect_once(self.root,self.a.pk,runner=Mock())['status'],'NOT_DUE_OR_BLOCKED')
+
+    def test_failed_credentials_block_only_account_and_rotation_recovers(self):
+        self.save();self.save(self.b,'124')
+        connect_once(self.root,self.a.pk,runner=Mock(return_value={'status':'BROKER_LOGIN_REJECTED','orders_sent':0}))
+        self.assertEqual(connect_once(self.root,self.a.pk)['status'],'NOT_DUE_OR_BLOCKED')
+        self.assertIsNone(AccountWorker.objects.get(pk=self.a.pk).slot_id)
+        self.assertEqual(connect_once(self.root,self.b.pk,runner=Mock(return_value=READY))['status'],'DEMO_LOGIN_VERIFIED')
+        self.save()
+        self.assertEqual(connect_once(self.root,self.a.pk,runner=Mock(return_value=READY))['status'],'DEMO_LOGIN_VERIFIED')
+
+    def test_timeout_backoff_and_expired_fencing(self):
+        self.save()
+        job=claim(self.root,self.a.pk)
+        self.assertIsNone(claim(self.root,self.a.pk))
+        with self.assertRaises(ValidationError): self.save()
+        old=timezone.now()-timedelta(seconds=1)
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(lease_until=old)
+        AccountWorker.objects.filter(pk=self.a.pk).update(lease_until=old)
+        newer=claim(self.root,self.a.pk)
+        self.assertFalse(finish(job,READY))
+        self.assertTrue(finish(newer,{'status':'ENROLLMENT_TIMEOUT','orders_sent':0}))
+        row=BrokerEnrollment.objects.get(pk=self.a.pk)
+        self.assertGreater(row.next_attempt_at,timezone.now())
+        self.assertIsNone(claim(self.root,self.a.pk))
+
+    def test_changed_identity_and_invalid_results_never_activate(self):
+        for malformed in ({'status':'DEMO_LOGIN_VERIFIED','orders_sent':True},
+                          {'status':'DEMO_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':-1,'pending':0}}):
+            self.save()
+            connect_once(self.root,self.a.pk,runner=Mock(return_value=malformed))
+            self.assertEqual(BrokerEnrollment.objects.get(pk=self.a.pk).code,'INVALID_RESULT')
+            self.assertIsNone(AccountWorker.objects.get(pk=self.a.pk).slot_id)
+        self.save();job=claim(self.root,self.a.pk)
+        self.a.server='Different';self.a.save()
+        finish(job,READY)
+        self.assertEqual(BrokerEnrollment.objects.get(pk=self.a.pk).code,'INVALID_RESULT')
+
+    def test_stop_during_check_is_preserved(self):
+        self.save();job=claim(self.root,self.a.pk)
+        AccountWorker.objects.filter(pk=self.a.pk).update(enabled=False)
+        self.assertTrue(finish(job,READY))
+        self.assertFalse(AccountWorker.objects.get(pk=self.a.pk).enabled)
+
+    def test_web_https_csrf_and_customer_cannot_run_connection(self):
+        from django.test import Client
+        self.client.force_login(self.user)
+        url=f'/accounts/{self.a.pk}/connection/'
+        body={'action':'enroll','login':'123','password':'fixture-private-password'}
+        response=self.client.post(url,body,HTTP_HOST='localhost',REMOTE_ADDR='192.168.1.2',follow=True)
+        self.assertContains(response,'Use HTTPS')
+        self.assertFalse(BrokerEnrollment.objects.exists())
+        response=self.client.post(url,body,secure=True,follow=True)
+        self.assertContains(response,'CREDENTIALS_ENROLLED')
+        self.assertNotContains(response,'fixture-private-password')
+        self.assertNotContains(response,'value="123"')
+        self.assertEqual(self.client.post(url,{'action':'connect'}).status_code,403)
+        strict=Client(enforce_csrf_checks=True);strict.force_login(self.user)
+        self.assertEqual(strict.post(url,body,secure=True).status_code,403)
+
+    def test_cli_prompts_and_never_outputs_credentials(self):
+        output=StringIO()
+        with patch('operations.management.commands.product_enrollment.getpass.getpass',side_effect=['123','fixture-private-password']):
+            call_command('product_enrollment','enroll',user=self.user.username,account=str(self.a.pk),stdout=output)
+        self.assertIn('CREDENTIALS_ENROLLED',output.getvalue())
+        self.assertNotIn('fixture-private-password',output.getvalue())
+
+    def test_worker_transport_has_no_plain_secret_or_db_environment(self):
+        self.save();job=claim(self.root,self.a.pk)
+        with patch('operations.enrollment.subprocess.run',return_value=SimpleNamespace(returncode=0,stdout=json.dumps(READY))) as run:
+            self.assertEqual(run_connection(job),READY)
+        args,kwargs=run.call_args
+        self.assertNotIn('fixture-private-password',str(args)+str(kwargs))
+        self.assertNotIn('WEB_DB_PASSWORD',kwargs['env'])
+        self.assertIn('protected_secret',json.loads(kwargs['input']))
+
+    def test_onboarding_loop_skips_busy_and_healthy_accounts(self):
+        from .onboarding import tick
+        self.save();self.save(self.b,'124')
+        job=claim(self.root,self.a.pk)
+        run=Mock(return_value=READY)
+        result=tick(self.root,self.h.pk,runner=run)
+        self.assertEqual(result['connections'][0]['account'],str(self.b.pk))
+        self.assertEqual(run.call_count,1)
+        finish(job,READY)
+        BrokerEnrollment.objects.update(next_attempt_at=None)
+        run.reset_mock()
+        self.assertFalse(tick(self.root,self.h.pk,runner=run)['connections'])
+        run.assert_not_called()
+
+    def test_onboarding_reconnects_stale_reader_without_touching_peer(self):
+        from .onboarding import tick
+        self.save();self.save(self.b,'124')
+        for a in (self.a,self.b): connect_once(self.root,a.pk,runner=Mock(return_value=READY))
+        BrokerEnrollment.objects.update(next_attempt_at=None)
+        AccountWorker.objects.filter(pk=self.a.pk).update(code='WAITING_FOR_MT5',last_success_at=timezone.now()-timedelta(minutes=5))
+        run=Mock(return_value=READY)
+        result=tick(self.root,self.h.pk,runner=run)
+        self.assertEqual(result['connections'][0]['account'],str(self.a.pk))
+        self.assertEqual(run.call_count,1)
+
+
+class ConnectionProbeTests(SimpleTestCase):
+    def setUp(self):
+        self.path=Path('C:/managed/terminal64.exe').resolve()
+        self.account=SimpleNamespace(login=123,server='Demo',trade_mode=0)
+        fingerprint=hmac.new(KEY.encode(),json.dumps(['fixture','demo','123']).encode(),hashlib.sha256).hexdigest()
+        self.job={'terminal_path':str(self.path),'broker':'Fixture','server':'Demo','key':KEY,'fingerprint':fingerprint}
+        self.mt5=SimpleNamespace(ACCOUNT_TRADE_MODE_DEMO=0,initialize=Mock(return_value=True),shutdown=Mock(),
+            RES_E_AUTH_FAILED=-6,last_error=Mock(return_value=(-6,'fixture')),
+            account_info=Mock(side_effect=[None,self.account,self.account]),login=Mock(return_value=True),
+            terminal_info=Mock(return_value=SimpleNamespace(connected=True,data_path=str(self.path.parent))),
+            positions_get=Mock(return_value=[]),orders_get=Mock(return_value=[]))
+        self.start=Mock();self.running=Mock(return_value=False)
+
+    def check(self):
+        return connect(self.mt5,self.job,{'login':'123','password':'fixture'},self.start,self.running)
+
+    def test_first_login_uses_only_named_portable_terminal(self):
+        self.assertEqual(self.check(),READY)
+        self.start.assert_called_once()
+        self.mt5.initialize.assert_called_once_with(str(self.path),timeout=10000,portable=True)
+        self.mt5.shutdown.assert_called_once()
+        self.assertNotIn('Password=',CONFIG);self.assertIn('KeepPrivate=0',CONFIG)
+
+    def test_wrong_existing_account_does_not_switch_login(self):
+        self.mt5.account_info.side_effect=[SimpleNamespace(login=999,server='Demo',trade_mode=0)]
+        self.assertEqual(self.check()['status'],'IDENTITY_MISMATCH')
+        self.mt5.login.assert_not_called()
+
+    def test_wrong_data_folder_rejected_before_credentials(self):
+        self.mt5.terminal_info.return_value.data_path=str(self.path.parent/'other')
+        self.assertEqual(self.check()['status'],'PORTABLE_PATH_MISMATCH')
+        self.mt5.login.assert_not_called()
+
+    def test_live_and_changed_account_and_rejected_login(self):
+        self.mt5.account_info.side_effect=[None,SimpleNamespace(login=123,server='Demo',trade_mode=2)]
+        self.assertEqual(self.check()['status'],'NOT_DEMO')
+        self.mt5.account_info.side_effect=[None,self.account,SimpleNamespace(login=999,server='Demo',trade_mode=0)]
+        self.assertEqual(self.check()['status'],'ACCOUNT_CHANGED')
+        self.mt5.account_info.side_effect=[None]
+        self.mt5.login.return_value=False
+        self.assertEqual(self.check()['status'],'BROKER_LOGIN_REJECTED')
+        self.mt5.account_info.side_effect=[None]
+        self.mt5.last_error.return_value=(-10005,'fixture timeout')
+        self.assertEqual(self.check()['status'],'BROKER_LOGIN_FAILED')

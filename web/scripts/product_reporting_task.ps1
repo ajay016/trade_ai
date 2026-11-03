@@ -2,6 +2,7 @@ param(
     [ValidateSet('Install','Run','Status','Disable','Remove')][string]$Action='Status',
     [string]$Account,
     [string]$Owner,
+    [ValidatePattern('^[a-z0-9-]{1,50}$')][string]$HostName,
     [string]$TerminalPath='C:\Program Files\MetaTrader 5\terminal64.exe'
 )
 $ErrorActionPreference='Stop'
@@ -12,15 +13,23 @@ $taskName='TradeAI-Product-Reporting'
 $pythonPath=Join-Path $projectRoot 'web\.venv\Scripts\python.exe'
 $managePath=Join-Path $projectRoot 'web\manage.py'
 if ($Action -eq 'Install') {
-    if (-not $Owner -or -not $Account -or -not (Test-Path -LiteralPath $pythonPath) -or -not (Test-Path -LiteralPath $TerminalPath)) {
+    if (-not $Owner -or -not (Test-Path -LiteralPath $pythonPath) -or (-not $HostName -and (-not $Account -or -not (Test-Path -LiteralPath $TerminalPath)))) {
         throw 'Provide the existing owner username, product account UUID and installed MT5 path.'
     }
-    $parsedAccount=[guid]::Parse($Account)
     New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
     # No passwords or broker login are stored. The tick validates exact account
     # identity independently; scheduled execution cannot switch MT5 accounts.
-    @{account=$parsedAccount.ToString();owner=$Owner;terminal=$TerminalPath} |
-        ConvertTo-Json | Set-Content -LiteralPath $configFile -Encoding UTF8
+    if ($HostName) {
+        $taskConfig=@{mode='fleet';owner=$Owner;host=$HostName}
+    } else {
+        $parsedAccount=[guid]::Parse($Account)
+        $taskConfig=@{account=$parsedAccount.ToString();owner=$Owner;terminal=$TerminalPath}
+    }
+    # Atomic replacement prevents a scheduled reader seeing half-written JSON.
+    $stagedConfig=$configFile+'.new'
+    $taskConfig | ConvertTo-Json | Set-Content -LiteralPath $stagedConfig -Encoding UTF8
+    if (Test-Path -LiteralPath $configFile) { [System.IO.File]::Replace($stagedConfig,$configFile,($configFile+'.previous')) }
+    else { [System.IO.File]::Move($stagedConfig,$configFile) }
     $runner=Join-Path $PSScriptRoot 'product_task_hidden.py'
     $pythonwPath=Join-Path $projectRoot 'web\.venv\Scripts\pythonw.exe'
     if (-not (Test-Path -LiteralPath $pythonwPath)) { throw 'Windowless product Python is missing.' }
@@ -38,7 +47,11 @@ if ($Action -eq 'Install') {
         Move-Item -LiteralPath $log -Destination ($log+'.previous') -Force
     }
     $env:PYTHONUTF8='1'
-    & $pythonPath $managePath product_reporting_tick --account $config.account --owner $config.owner --terminal-path $config.terminal --interval 60 >> $log 2>&1
+    if ($config.mode -eq 'fleet') {
+        & $pythonPath $managePath product_fleet_reports tick --host $config.host --owner $config.owner >> $log 2>&1
+    } else {
+        & $pythonPath $managePath product_reporting_tick --account $config.account --owner $config.owner --terminal-path $config.terminal --interval 60 >> $log 2>&1
+    }
     exit $LASTEXITCODE
 } elseif ($Action -eq 'Disable') {
     Disable-ScheduledTask -TaskName $taskName | Out-Null

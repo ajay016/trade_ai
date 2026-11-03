@@ -1,5 +1,20 @@
 # Project file map
 
+<!-- enrollment-20261103-start -->
+## November3 product continuation files
+
+web/operations/windows_secrets.py: current-user DPAPI protection.
+enrollment.py/enrollment_probe.py/provisioning_files.py/onboarding.py: scoped
+credential enrollment, isolated login, file trust and bounded recovery.
+entry_access.py: fresh subscription/worker/lease prerequisites, never risk approval.
+operations/migrations/0005_broker_enrollment.py: encrypted enrollment/event tables.
+portal/account_connection.html: customer enrollment and owner verification.
+reporting/fleet_collection.py: fair multi-account read-only report ticks.
+portal/fleet_reports.html: owner collection/status and CLI parity.
+product_fleet_reports command and updated hidden reporting task: automatic
+collection without trading. Focused tests plus351 full product tests passed.
+<!-- enrollment-20261103-end -->
+
 <!-- terminal-preparation-20261103-start -->
 November3 Phase8.4e.1 additions:
 - `web/operations/provisioning.py`: local template snapshot, safe file publication,

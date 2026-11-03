@@ -7,6 +7,14 @@ import product_task_hidden as launcher
 
 
 class HiddenTaskTests(unittest.TestCase):
+    def test_fleet_reporting_uses_bound_host_not_arbitrary_terminal(self):
+        with patch.object(Path,'read_text',return_value='{"mode":"fleet","owner":"owner","host":"local-pc"}'):
+            args=launcher.command('reporting','ignored')
+        self.assertEqual(args[2:],['product_fleet_reports','tick','--host','local-pc','--owner','owner'])
+        self.assertNotIn('--terminal-path',args)
+        with patch.object(Path,'read_text',return_value='{"mode":"fleet","owner":"owner","host":"bad host"}'):
+            with self.assertRaises(ValueError):launcher.command('reporting','ignored')
+
     def test_read_only_commands(self):
         args = launcher.command('fleet', 'local-pc')
         self.assertEqual(args[2:], ['product_fleet', 'tick', '--host', 'local-pc'])

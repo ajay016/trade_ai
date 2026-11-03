@@ -22,6 +22,25 @@ WAIT_CODES = {'WAITING_FOR_MT5', 'TERMINAL_PATH_MISSING', 'MT5_DISCONNECTED', 'M
 def collect_tick(account, owner, terminal_path, *, interval=60, now=None):
     if not owner.is_active or not owner.is_superuser or account.owner_id != owner.pk:
         raise ValidationError('Automatic collection requires the active owner and their registered account')
+    return _collect(account,owner,terminal_path,interval=interval,now=now,legacy=True)
+
+
+def collect_worker_tick(account, actor, *, interval=60, now=None):
+    """Root-operated reporting for an explicitly bound account worker only."""
+    from operations.models import AccountWorker
+    from operations.services import _root
+    _root(actor)
+    worker=AccountWorker.objects.select_related('slot__host','account__owner').get(pk=account.pk)
+    if (not worker.enabled or worker.mode!='mt5_readonly' or not worker.slot_id or
+        not worker.slot.enabled or not worker.slot.host.enabled or worker.slot.host.mode!='mt5_readonly' or not worker.account.owner.is_active or
+        account.environment!='demo' or worker.slot.fingerprint!=account.identity_fingerprint):
+        raise ValidationError('Verified active demo worker binding required for collection')
+    # Owner-demo attribution is specific to the root workspace. Never attach its
+    # controller logs or native-ledger evidence to another customer's account.
+    return _collect(account,actor,worker.slot.terminal_path,interval=interval,now=now,legacy=account.owner_id==actor.pk)
+
+
+def _collect(account, owner, terminal_path, *, interval=60, now=None, legacy=True):
     if not account.identity_fingerprint:
         raise ValidationError('Bind the reporting account before scheduling')
     if not 30 <= interval <= 3600:
@@ -43,14 +62,14 @@ def collect_tick(account, owner, terminal_path, *, interval=60, now=None):
                 if not cursor.fetchone()[0]:
                     return {'status':'COLLECTOR_BUSY', 'orders_sent':0}
                 acquired.append(key)
-        return _locked_tick(account, owner, terminal, interval, now or timezone.now())
+        return _locked_tick(account, owner, terminal, interval, now or timezone.now(), legacy=legacy)
     finally:
         with connection.cursor() as cursor:
             for key in reversed(acquired):
                 cursor.execute('SELECT pg_advisory_unlock(%s)', [key])
 
 
-def _locked_tick(account, owner, terminal, interval, now):
+def _locked_tick(account, owner, terminal, interval, now, *, legacy=True):
     progress, _ = CollectionProgress.objects.get_or_create(account=account)
     if progress.next_due_at and progress.next_due_at > now:
         return {'status':'NOT_DUE', 'orders_sent':0}
@@ -59,11 +78,13 @@ def _locked_tick(account, owner, terminal, interval, now):
     progress.save()
     # Import saved diagnostics even while MT5 is absent. Bad/changing logs do not
     # prevent broker accounting; failure is visible separately, never swallowed.
-    try:
-        import_workspace(owner, settings.BASE_DIR.parent/'data/p2')
-        progress.controller_status = 'IMPORTED'
-    except (ValidationError, OSError, ValueError):
-        progress.controller_status = 'SOURCE_RETRY_REQUIRED'
+    progress.controller_status = 'ACCOUNT_CONTROLLER_NOT_CONNECTED'
+    if legacy:
+        try:
+            import_workspace(owner, settings.BASE_DIR.parent/'data/p2')
+            progress.controller_status = 'IMPORTED'
+        except (ValidationError, OSError, ValueError):
+            progress.controller_status = 'SOURCE_RETRY_REQUIRED'
     # Start with seven days, then collect bounded catch-up pages with one day of
     # overlap. Persist only verified imported coverage; restart repeats safely.
     start = (progress.covered_until-timedelta(days=1) if progress.covered_until
@@ -99,7 +120,7 @@ def _locked_tick(account, owner, terminal, interval, now):
     progress.next_due_at = now+timedelta(seconds=interval)
     progress.save()
     attribution = 'NOT_ATTEMPTED'
-    if progress.status in ('CAUGHT_UP','CATCHING_UP') and account.environment=='demo' and result.get('report_file'):
+    if legacy and progress.status in ('CAUGHT_UP','CATCHING_UP') and account.environment=='demo' and result.get('report_file'):
         # A separately bound provenance read cannot invalidate imported broker
         # accounting. Changed/unavailable ledger evidence stays unknown for retry.
         try:

@@ -1,5 +1,17 @@
 # Project command reference
 
+<!-- enrollment-20261103-start -->
+## November3 product continuation commands
+
+See product_secure_enrollment.md and product_multi_account_reporting.md for
+screen/CLI usage. New manage.py commands: product_enrollment enroll/status/connect,
+product_onboarding tick/run, product_entry_access, product_fleet_reports tick/run/status.
+product_reporting_task.ps1 Install now supports -HostName local-pc for all bound
+accounts. Existing task is fleet mode, windowless, last result0. No trading commands
+were run. Full test: .\web\.venv\Scripts\python.exe web/scripts/test_product.py (351passed).
+Hidden launcher: .\web\.venv\Scripts\python.exe web/scripts/test_product_task_hidden.py (4passed).
+<!-- enrollment-20261103-end -->
+
 <!-- terminal-preparation-20261103-start -->
 November3 Phase8.4e.1: owner screen `/controllers/provisioning/` and matching
 `product_provision template/prepare/tick/status` commands. Exact commands, expected

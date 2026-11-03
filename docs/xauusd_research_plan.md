@@ -1,5 +1,15 @@
 # XAUUSD research plan
 
+<!-- enrollment-20261103-start -->
+## November3 product-only continuation
+
+8.4e.2 secure local enrollment and8.4f prerequisites implemented; real fresh login
+and actual-send integration remain.8.5d multi-account read-only report collection
+verified on Exness/IC;351 product+4 launcher tests passed. No research conclusion,
+ML change, risk change or trading action. Next product work8.6c.3; ML stays in the
+other chat. Details in product_secure_enrollment.md/product_multi_account_reporting.md.
+<!-- enrollment-20261103-end -->
+
 <!-- terminal-preparation-20261103-start -->
 November3 product-only update:8.4e.1 terminal file preparation is implemented,
 with disabled slots and no login/order capability. This adds no market research,

@@ -1,0 +1,104 @@
+"""Isolated managed-demo login check. Deliberately contains no order methods."""
+import base64
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+CONFIG = '[Common]\nKeepPrivate=0\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n'
+
+
+def identity_matches(info, job):
+    if info is None:
+        return False
+    identity = json.dumps([job['broker'].strip().casefold(), info.server.strip().casefold(), str(int(info.login))])
+    fingerprint = hmac.new(job['key'].encode(), identity.encode(), hashlib.sha256).hexdigest()
+    return info.server.casefold() == job['server'].casefold() and hmac.compare_digest(fingerprint, job['fingerprint'])
+
+
+def connect(mt5, job, credentials, start, process_check):
+    terminal = Path(job['terminal_path']).resolve()
+    if not process_check(terminal):
+        start(terminal, job)
+    # All IPC calls name the dedicated executable. No discovery/default login.
+    if not mt5.initialize(str(terminal), timeout=10000, portable=True):
+        return {'status':'MT5_CONNECTION_FAILED', 'orders_sent':0}
+    try:
+        info = mt5.terminal_info()
+        if info is None or os.path.normcase(os.path.abspath(info.data_path)) != os.path.normcase(str(terminal.parent)):
+            return {'status':'PORTABLE_PATH_MISMATCH', 'orders_sent':0}
+        before = mt5.account_info()
+        if before and not identity_matches(before, job):
+            return {'status':'IDENTITY_MISMATCH', 'orders_sent':0}
+        if before and before.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
+            return {'status':'NOT_DEMO', 'orders_sent':0}
+        if not mt5.login(int(credentials['login']), password=credentials['password'], server=job['server'], timeout=10000):
+            error = mt5.last_error()
+            code = 'BROKER_LOGIN_REJECTED' if error and error[0] == mt5.RES_E_AUTH_FAILED else 'BROKER_LOGIN_FAILED'
+            return {'status':code, 'orders_sent':0}
+        after = mt5.account_info()
+        if not identity_matches(after, job):
+            return {'status':'IDENTITY_MISMATCH', 'orders_sent':0}
+        if after.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
+            return {'status':'NOT_DEMO', 'orders_sent':0}
+        terminal_info = mt5.terminal_info()
+        if terminal_info is None or not terminal_info.connected:
+            return {'status':'MT5_DISCONNECTED', 'orders_sent':0}
+        # Verify again after broker requests: a concurrent external login cannot
+        # turn a successful snapshot into ownership proof for a different account.
+        positions, orders = mt5.positions_get(), mt5.orders_get()
+        if positions is None or orders is None:
+            return {'status':'MT5_READ_FAILED', 'orders_sent':0}
+        final = mt5.account_info()
+        if not identity_matches(final, job) or final.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
+            return {'status':'ACCOUNT_CHANGED', 'orders_sent':0}
+        return {'status':'DEMO_LOGIN_VERIFIED', 'orders_sent':0,
+                'snapshot':{'positions':len(positions), 'pending':len(orders)}}
+    finally:
+        mt5.shutdown()
+
+
+def start_terminal(path, job):
+    # Revalidate the pinned executable and every ancestor before execution. The
+    # private node directory must also be protected from untrusted local writers.
+    config = path.parent/'observer-start.ini'
+    if config.is_symlink() or config.exists() and getattr(config.stat(), 'st_file_attributes', 0) & 0x400:
+        raise ValueError('INVALID_CONFIG_PATH')
+    config.write_text(CONFIG, encoding='utf-8')
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = 0
+    subprocess.Popen([str(path), '/portable', '/config:'+str(config)], cwd=path.parent,
+                     startupinfo=startup, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, close_fds=True)
+
+
+def main():
+    from operations.windows_secrets import unseal, SecretUnavailable
+    try:
+        job = json.loads(sys.stdin.read(16384))
+        from operations.provisioning_files import verify_launch_file
+        from reporting.mt5_source import running_terminal
+        import MetaTrader5 as mt5
+        verify_launch_file(Path(job['terminal_path']), job['sha256'])
+        credentials = unseal(base64.b64decode(job['protected_secret'], validate=True), job['account'], job['host'], job['version'])
+        result = connect(mt5, job, credentials, start_terminal, running_terminal)
+    except SecretUnavailable:
+        result = {'status':'WINDOWS_SECRET_UNAVAILABLE','orders_sent':0}
+    except ValueError as exc:
+        code = str(exc)
+        allowed = {'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
+                   'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH'}
+        result = {'status':code if code in allowed else 'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+    except Exception:
+        # Never print raw exceptions from the broker, OS or credential decoder.
+        result = {'status':'ENROLLMENT_CHECK_FAILED', 'orders_sent':0}
+    print(json.dumps(result))
+
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    main()

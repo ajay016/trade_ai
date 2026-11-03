@@ -132,3 +132,5 @@ If the test cluster is stopped, start the existing cluster (do not initialize it
 - **Payment + email:** Whop plus crypto remain selected; production payment
   setup waits for domain/hosting. Secondary-email SMTP still needs configuration.
 - **Separate/deferred:** ML in the other chat; MetaApi and native Android deferred.
+
+Current continuation: secure enrollment/connection code is now implemented; see product_secure_enrollment.md. Fresh managed-terminal real login acceptance remains outstanding.

@@ -1,0 +1,190 @@
+"""Account-scoped demo enrollment and fenced, non-trading connection checks."""
+import base64
+from datetime import timedelta
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+import subprocess
+import uuid
+from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
+from trading.models import TradingAccount
+from .models import (AccountWorker, TerminalPreparation, BrokerEnrollment, EnrollmentEvent,
+                     TerminalSlot, WorkerEvent)
+from .provisioning import account_path, safe_path
+from .services import _root
+from .windows_secrets import seal, SecretUnavailable
+
+PERMANENT = {'IDENTITY_MISMATCH','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
+             'BROKER_LOGIN_REJECTED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
+             'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
+             'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH'}
+TRANSIENT = {'MT5_CONNECTION_FAILED','MT5_DISCONNECTED','MT5_READ_FAILED',
+             'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED'}
+
+
+def account_access(actor, account_id):
+    if not actor.is_active:
+        raise PermissionDenied('Account access denied')
+    account = TradingAccount.objects.select_related('owner').get(pk=account_id)
+    if not actor.is_superuser and account.owner_id != actor.pk:
+        raise PermissionDenied('Account access denied')
+    return account
+
+
+@sensitive_variables()
+@transaction.atomic
+def enroll(actor, account_id, login, password):
+    account = account_access(actor, account_id)
+    if account.environment != 'demo' or not account.owner.is_active:
+        raise ValidationError('An active customer demo account is required')
+    if not isinstance(login,str) or not login.isascii() or not login.isdigit() or not 1 <= len(login) <= 20:
+        raise ValidationError('Enter the registered broker account number')
+    if not isinstance(password,str) or not 1 <= len(password) <= 256 or any(ord(c)<32 for c in password):
+        raise ValidationError('Enter a valid broker password')
+    if len(settings.ACCOUNT_FINGERPRINT_KEY) < 32:
+        raise ValidationError('Account identity service is unavailable')
+    canonical = json.dumps([account.broker.strip().casefold(), account.server.strip().casefold(), str(int(login))])
+    fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), canonical.encode(), hashlib.sha256).hexdigest()
+    if not account.identity_fingerprint or not hmac.compare_digest(fingerprint, account.identity_fingerprint):
+        raise ValidationError('Account number does not match the registered account')
+    worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
+    prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)
+    if prep.code != 'PREPARED_AWAITING_VERIFIED_LOGIN' or worker.mode != 'mt5_readonly':
+        raise ValidationError('Prepare this demo account terminal first')
+    if worker.slot_id not in (None, prep.slot_id):
+        raise ValidationError('Another terminal is assigned to this account')
+    previous = BrokerEnrollment.objects.select_for_update().filter(pk=account.pk).first()
+    if previous and previous.lease_until and previous.lease_until > timezone.now():
+        raise ValidationError('A connection check is running; retry after it finishes')
+    version = uuid.uuid4()
+    try:
+        protected = seal({'login':str(int(login)), 'password':password}, account.pk, prep.slot.host_id, version)
+    except SecretUnavailable:
+        raise ValidationError('Windows credential protection is unavailable under this service identity') from None
+    row, _ = BrokerEnrollment.objects.update_or_create(account=account, defaults={
+        'host_id':prep.slot.host_id,'version':version,'protected_secret':protected,'enabled':True,
+        'code':'CREDENTIALS_ENROLLED','token':None,'lease_until':None,'next_attempt_at':None,
+        'verified_at':None,'failures':0})
+    EnrollmentEvent.objects.create(enrollment=row, actor=actor, code='CREDENTIALS_ENROLLED')
+    return {'status':row.code, 'account':str(account.pk), 'orders_sent':0}
+
+
+def status(actor, account_id):
+    account = account_access(actor, account_id)
+    row = BrokerEnrollment.objects.filter(pk=account.pk).first()
+    return {'account':str(account.pk), 'code':row.code if row else 'CREDENTIALS_REQUIRED',
+            'verified_at':row.verified_at if row else None, 'failures':row.failures if row else 0,
+            'next_attempt_at':row.next_attempt_at if row else None,
+            'checking':bool(row and row.lease_until and row.lease_until > timezone.now()),
+            'events':list(row.events.order_by('-recorded_at').values('code','recorded_at')[:30]) if row else [],
+            'trading_enabled':False}
+
+
+@transaction.atomic
+def claim(actor, account_id):
+    _root(actor)
+    worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
+    row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
+    now = timezone.now()
+    if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
+        worker.account.environment != 'demo' or worker.mode != 'mt5_readonly'):
+        return None
+    if row.lease_until and row.lease_until > now or worker.lease_until and worker.lease_until > now:
+        return None
+    if row.next_attempt_at and row.next_attempt_at > now or row.code in PERMANENT:
+        return None
+    prep = TerminalPreparation.objects.select_related('slot','template').get(pk=account_id)
+    target = safe_path(account_path(row.host_id, account_id))
+    if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
+        worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.identity_fingerprint):
+        raise ValidationError('Managed terminal identity or location changed')
+    row.token, row.lease_until, row.code = uuid.uuid4(), now+timedelta(seconds=90), 'DEMO_LOGIN_CHECKING'
+    row.save()
+    # Block observer claims during the login check, including recovery after an
+    # expired login lease. This never clears an execution/legacy-controller lease.
+    worker.lease_until = row.lease_until
+    worker.token = row.token
+    worker.save(update_fields=['lease_until','token'])
+    EnrollmentEvent.objects.create(enrollment=row,actor=actor,code=row.code)
+    return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
+                terminal_path=str(target), sha256=prep.template.sha256, broker=worker.account.broker,
+                server=worker.account.server, fingerprint=worker.account.identity_fingerprint,
+                protected_secret=base64.b64encode(bytes(row.protected_secret)).decode())
+
+
+def run_connection(job):
+    env = {k:v for k,v in os.environ.items() if k.upper() in
+           {'SYSTEMROOT','WINDIR','PATH','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA'}}
+    env['PYTHONUTF8'] = '1'
+    payload = dict(job, key=settings.ACCOUNT_FINGERPRINT_KEY)
+    try:
+        process = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'),
+                                  str(Path(__file__).with_name('enrollment_probe.py'))],
+            input=json.dumps(payload), text=True, capture_output=True, timeout=65, env=env,
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if process.returncode:
+            return {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+        return json.loads(process.stdout)
+    except subprocess.TimeoutExpired:
+        return {'status':'ENROLLMENT_TIMEOUT','orders_sent':0}
+    except (OSError, ValueError):
+        return {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+
+
+@transaction.atomic
+def finish(job, result):
+    worker = AccountWorker.objects.select_for_update().get(pk=job['account'])
+    row = BrokerEnrollment.objects.select_for_update().get(pk=job['account'])
+    now = timezone.now()
+    if (str(row.token) != job['token'] or str(row.version) != job['version'] or not row.enabled or
+        not row.lease_until or row.lease_until <= now or str(worker.token) != job['token']):
+        return False
+    code = result.get('status') if isinstance(result,dict) and type(result.get('orders_sent')) is int and result['orders_sent']==0 else 'INVALID_RESULT'
+    if code not in PERMANENT | TRANSIENT | {'DEMO_LOGIN_VERIFIED'}:
+        code = 'INVALID_RESULT'
+    snapshot = result.get('snapshot') if isinstance(result,dict) else None
+    if code == 'DEMO_LOGIN_VERIFIED' and (not isinstance(snapshot,dict) or set(snapshot)!={'positions','pending'} or
+                                       any(type(v) is not int or not 0<=v<=10000 for v in snapshot.values())):
+        code = 'INVALID_RESULT'
+    if code == 'DEMO_LOGIN_VERIFIED':
+        prep = TerminalPreparation.objects.select_related('slot').get(pk=row.pk)
+        if (worker.slot_id not in (None,prep.slot_id) or not worker.account.owner.is_active or not row.host.enabled or
+            worker.account.environment != 'demo' or worker.account.identity_fingerprint != job['fingerprint'] or
+            (worker.account.broker, worker.account.server) != (job['broker'],job['server']) or
+            prep.slot.terminal_path != job['terminal_path'].casefold() or prep.slot.host_id != row.host_id):
+            code = 'INVALID_RESULT'
+        else:
+            slot = TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)
+            slot.enabled = True; slot.save(update_fields=['enabled'])
+            worker.slot = slot
+            worker.state, worker.code, worker.failures = 'observing','READ_ONLY_READY',0
+            worker.snapshot, worker.last_success_at = snapshot, now
+            worker.next_attempt_at = now+timedelta(seconds=30)
+            row.verified_at, row.failures, row.next_attempt_at = now,0,now+timedelta(minutes=5)
+            WorkerEvent.objects.create(worker=worker,code=worker.code,generation=worker.generation)
+    if code != 'DEMO_LOGIN_VERIFIED':
+        row.failures += 1
+        row.next_attempt_at = now+timedelta(seconds=min(300,5*2**min(row.failures,6))) if code in TRANSIENT else None
+    row.code, row.token, row.lease_until = code, None, None
+    worker.token, worker.lease_until = None,None
+    row.save(); worker.save()
+    EnrollmentEvent.objects.create(enrollment=row,code=code)
+    return True
+
+
+def connect_once(actor, account_id, *, runner=None):
+    job = claim(actor, account_id)
+    if job is None:
+        return {'status':'NOT_DUE_OR_BLOCKED','orders_sent':0}
+    try:
+        result = (runner or run_connection)(job)
+    except Exception:
+        result = {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+    accepted = finish(job,result)
+    return {'status':BrokerEnrollment.objects.get(pk=account_id).code, 'accepted':accepted,'orders_sent':0}

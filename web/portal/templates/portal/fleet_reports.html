@@ -1,0 +1,14 @@
+{% extends 'portal/base.html' %}
+{% block title %}Account report collection{% endblock %}
+{% block layout %}
+<div class="workspace account-operations"><header class="topbar"><a href="/controllers/">← Controllers</a><strong>Owner reporting</strong><a href="/trades/">Reports</a></header>
+<main id="content"><div class="page-heading"><div><p class="eyebrow">READ-ONLY DATA</p><h1>Account report collection</h1><p class="subtitle">Independent collection for each connected account. This does not start terminals or trading.</p></div></div>
+{% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+<section class="panel"><h2>Collect the next due account</h2><p>Each check collects one due account. An unavailable account waits before retrying so others can continue.</p>
+<form method="post">{% csrf_token %}<label for="report-host">Worker host</label><select id="report-host" name="host" required>{% for host in hosts %}<option value="{{ host.pk }}">{{ host.name }}</option>{% endfor %}</select><button type="submit">Collect next account</button></form>
+<p>Run continuously with the command below. Ctrl+C stops only this reporting loop. Run it again to resume saved collection checkpoints.</p>
+<pre><code>.\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports tick --owner OWNER_USERNAME --host HOST_NAME
+.\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports run --owner OWNER_USERNAME --host HOST_NAME
+.\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports status --owner OWNER_USERNAME --host HOST_NAME</code></pre></section>
+<section class="panel"><h2>Collection status</h2>{% for row in rows %}<article class="package-row"><strong>{{ row.worker.account.label }}</strong><p>{{ row.worker.account.owner.username }} · {{ row.worker.slot.host.name }}</p><p>{{ row.progress.status|default:'NOT_COLLECTED' }} · Failures: {{ row.progress.failure_count|default:0 }}</p><p>Coverage through: {{ row.progress.covered_until|default:'No verified coverage' }}</p><p>Next check: {{ row.progress.next_due_at|default:'Due' }}</p><a href="/controllers/accounts/{{ row.worker.pk }}/">Account worker status</a></article>{% empty %}<p>No bound account workers yet.</p>{% endfor %}</section>
+</main></div>{% endblock %}

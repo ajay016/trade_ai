@@ -18,6 +18,7 @@ from uuid import UUID
 from django.http import Http404
 from django.core.exceptions import ValidationError, PermissionDenied
 import uuid
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 
 
 def invoke(request, view, payload=None, **kwargs):
@@ -108,8 +109,81 @@ def read(request, view, **kwargs):
     return json.loads(result.content)
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def fleet_reports(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from operations.models import WorkerHost, AccountWorker
+    from reporting.fleet_collection import tick
+    from reporting.models import CollectionProgress
+    from django.core.exceptions import ObjectDoesNotExist
+    if request.method=='POST':
+        try:
+            host=WorkerHost.objects.get(pk=request.POST.get('host'))
+            result=tick(request.user,host.pk)
+            messages.success(request,json.dumps(result))
+        except (ObjectDoesNotExist,ValidationError,ValueError):
+            messages.error(request,'Report host or account binding needs review.')
+        return redirect('fleet-report-collection')
+    rows=[]
+    progress={p.account_id:p for p in CollectionProgress.objects.all()}
+    for worker in AccountWorker.objects.select_related('account__owner','slot__host').filter(slot__isnull=False).order_by('created_at')[:300]:
+        rows.append({'worker':worker,'progress':progress.get(worker.pk)})
+    return render(request,'portal/fleet_reports.html',{'hosts':WorkerHost.objects.all(),'rows':rows})
+
+
 class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
+
+
+@sensitive_post_parameters('password','login')
+@sensitive_variables()
+@never_cache
+@require_http_methods(['GET','POST'])
+def account_connection(request, account_id):
+    if not allowed(request):
+        return redirect('/login/')
+    from django.core.exceptions import ObjectDoesNotExist
+    from operations.enrollment import account_access, enroll, status, connect_once
+    from operations.models import TerminalPreparation
+    from operations.entry_access import entry_checks
+    try:
+        account = account_access(request.user, account_id)
+        prepared = TerminalPreparation.objects.filter(pk=account_id).exists()
+        if request.method == 'POST':
+            action = request.POST.get('action')
+            if action == 'enroll':
+                # Loopback HTTP is allowed only for local development. Never
+                # accept broker credentials over cleartext LAN/public requests.
+                from django.conf import settings
+                local = settings.DEBUG and request.META.get('REMOTE_ADDR') in ('127.0.0.1','::1') and request.get_host().split(':')[0] in ('localhost','127.0.0.1')
+                if not request.is_secure() and not local:
+                    raise ValidationError('Use HTTPS to submit broker credentials')
+                result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
+            elif action == 'connect':
+                result = connect_once(request.user,account_id)
+            else:
+                raise ValidationError('Unknown connection action')
+            messages.success(request,result['status'])
+            return redirect('account-connection',account_id=account_id)
+        info = status(request.user,account_id)
+    except PermissionDenied:
+        return HttpResponse('Account access denied',status=403)
+    except ObjectDoesNotExist:
+        if request.method == 'GET': raise Http404('Account unavailable') from None
+        messages.error(request,'Prepare this account terminal before enrollment.')
+        return redirect('account-connection',account_id=account_id)
+    except ValidationError as exc:
+        messages.error(request,' '.join(exc.messages))
+        return redirect('account-connection',account_id=account_id)
+    quote=lambda value:"'"+str(value).replace("'","''")+"'"
+    base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
+    scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
+    access=entry_checks(account_id)
+    return render(request,'portal/account_connection.html',{'account':account,'prepared':prepared,'connection':info,
+        'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
+        'enroll_command':base+'enroll'+scope,'connect_command':base+'connect'+scope,'status_command':base+'status'+scope})
 
 
 @never_cache

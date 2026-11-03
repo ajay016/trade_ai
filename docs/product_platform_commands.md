@@ -1,5 +1,10 @@
 # Start, stop and test the Django product
 
+Secure demo enrollment: **Accounts → account → Secure demo connection**.
+[product_secure_enrollment.md](product_secure_enrollment.md) documents credential
+prompts, connection verification and the separate bounded onboarding/recovery loop.
+No real trading is enabled by enrollment.
+
 Terminal preparation (8.4e.1): **Controllers → Prepare account terminals**.
 See [product_terminal_preparation.md](product_terminal_preparation.md) for the
 matching `product_provision template/prepare/tick/status` commands and tests.
@@ -329,3 +334,5 @@ Test the new reporting subphases in the isolated PostgreSQL test database:
 This checks imports, attribution, coverage, concurrency/recovery, privacy and
 browser navigation. The existing full regression command remains
 `.\web\.venv\Scripts\python.exe web/scripts/test_product.py`.
+
+Multi-account reporting screen and task commands: [product_multi_account_reporting.md](product_multi_account_reporting.md). Existing task now uses fleet mode for all bound accounts.
