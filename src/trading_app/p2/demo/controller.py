@@ -90,8 +90,18 @@ class DemoController(ShadowRecorder):
         self.result = {}
         self.broker.permit = None
         # Authorization is checked again immediately before EACH native send.
-        self.broker.authorization_guard = self.guard
-        bind_consent(approval_path, self.settings, secret, self.broker)
+        self.broker.authorization_guard = self.native_guard
+        self.bind_approval()
+
+    def bind_approval(self):
+        return bind_consent(self.approval_path,self.settings,self.secret,self.broker)
+
+    def native_guard(self):
+        self.guard()
+
+    def preview_management(self,request,operation,key,deadline):
+        from trading_app.p2.demo.management_execution import prepare
+        return prepare(self.broker,request,operation,key,deadline)
 
     def stopping(self):
         return bool(self.stop_path and self.stop_path.exists())
@@ -164,7 +174,7 @@ class DemoController(ShadowRecorder):
     def guard(self):
         if self.broker_error:
             raise AccountInfoUnavailable()
-        bind_consent(self.approval_path, self.settings, self.secret, self.broker)
+        self.bind_approval()
         if self.engine.read()['halted']:
             raise ValueError('P2_DEMO_HALTED')
         if self.stopping():

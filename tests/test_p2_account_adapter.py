@@ -7,7 +7,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from types import SimpleNamespace as Bag
 from concurrent.futures import ThreadPoolExecutor
-from trading_app.p2.demo.account_adapter import AccountSettings,AccountBinding,AccountNativeBroker,SendGrant,identity_fingerprint
+from trading_app.p2.demo.account_adapter import AccountFeatures,AccountSettings,AccountBinding,AccountNativeBroker,SendGrant,identity_fingerprint
 from trading_app.p2.demo.engine import Engine,Settings
 from trading_app.p2.shadow.inputs import fingerprint
 from trading_app.p2.storage.journal import atomic_json
@@ -24,7 +24,7 @@ class AccountAdapterTests(TestCase):
         self.source.settings=replace(self.source.settings,mt5_terminal_path=self.terminal)
         terminal=self.source.module.terminal_info();terminal.path=str(self.terminal.parent)
         self.source.module.terminal_info=lambda:terminal
-        self.settings=AccountSettings(**asdict(self.f.settings))
+        self.settings=AccountSettings(**asdict(self.f.settings),features=AccountFeatures(management_enabled=True))
         self.secret=b'private-synthetic-product-key-32bytes'
         self.binding=AccountBinding(str(uuid.uuid4()),identity_fingerprint(self.settings,123456,self.secret),str(self.terminal))
         self.calls=[];self.deny_second=False
@@ -175,11 +175,11 @@ class AccountAdapterTests(TestCase):
         source.settings=replace(source.settings,mt5_terminal_path=exe)
         terminal=source.module.terminal_info();terminal.path=str(exe.parent)
         source.module.terminal_info=lambda:terminal
-        settings=AccountSettings(**asdict(f.f.settings))
+        settings=AccountSettings(**asdict(f.f.settings),features=AccountFeatures(pending_enabled=True))
         binding=AccountBinding(str(uuid.uuid4()),identity_fingerprint(settings,123456,self.secret),str(exe))
         def make():
             return AccountNativeBroker(source,settings,binding,f.f.root/'product',self.secret,self.grant,
-                                       clock=f.f.clock.now,pending_enabled=True)
+                                       clock=f.f.clock.now)
         broker=make();engine=Engine(broker.engine_path,settings,f.f.clock.now,pending_enabled=True)
         self.assertEqual(engine.execute(f.row,broker,settings.digest)['state'],'PENDING_PAIR')
         requests=[a['request'] for a in broker.read()['attempts'].values()]
@@ -195,7 +195,6 @@ class AccountAdapterTests(TestCase):
     def test_tp1_close_sl_to_entry_tp2_update_and_close_are_account_owned(self):
         self.execute()
         requests={a['request']['allocation']:a['request'] for a in self.broker.read()['attempts'].values()}
-        self.broker.management_enabled=True;self.broker.management_guard=lambda:None
         self.f.m.TRADE_ACTION_SLTP=6
         self.f.m.raw.bid=3012;self.f.m.raw.ask=3012.2
         self.f.m.spec.trade_tick_size=.001
@@ -226,3 +225,14 @@ class AccountAdapterTests(TestCase):
         self.assertEqual(self.f.positions,[])
         self.assertEqual(self.broker.manage(requests[2],{'action':'CLOSE'},'tp2',deadline),'CONFIRMED')
         self.assertEqual(len(calls),4)
+
+    def test_features_are_digest_bound_and_runtime_changes_cannot_authorize(self):
+        changed=replace(self.settings,features=replace(self.settings.features,max_active_groups=2))
+        self.assertNotEqual(changed.digest,self.settings.digest)
+        self.broker.max_active_groups=2
+        with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_CHANGED'):self.execute()
+        self.assertFalse(self.f.sends)
+        with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_INVALID'):
+            replace(self.settings,features={'management_enabled':True})
+        with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_INVALID'):
+            AccountFeatures(linked_entries_enabled=True)

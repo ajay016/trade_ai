@@ -1,5 +1,7 @@
 # Account-specific broker adapter and authorization — November 3, 2026
 
+**Later continuation:** [product_account_controller.md](product_account_controller.md) connects the controller and adds exclusive sessions; the live feed/launcher and real acceptance still remain. The statements below describe the earlier adapter checkpoint.
+
 **Local implementation checkpoint, not multi-customer trading activation.**
 This work belongs to Local PC **8.6c.3b** and the send-authorization portion of
 **8.4f**. Neither subphase's end-to-end broker acceptance is complete.

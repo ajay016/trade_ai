@@ -303,7 +303,6 @@ def detail_target(controller, row, parsed):
 
 
 def amend_details(controller, row, parsed, target):
-    from trading_app.p2.demo.management_execution import prepare
     from trading_app.p2.demo.workflow_execution import context, SUCCESS
     from trading_app.p2.demo.workflow_binding import capture
     state = read(controller)
@@ -357,7 +356,7 @@ def amend_details(controller, row, parsed, target):
         # still address the right pair; never replay an expired detail batch.
         for item in operations:
             try:
-                prepare(controller.broker, requests[item['client_key']], item['operation'], item['key'], deadline)
+                controller.preview_management(requests[item['client_key']], item['operation'], item['key'], deadline)
             except ManagementPreflightRejected as error:
                 if str(error) not in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE'):raise
                 # A stale dry-run snapshot is rebuilt by manage's bounded retry.
@@ -414,8 +413,7 @@ def handle(controller, row):
         def validate():
             # This preview creates the first inline-validation proof, so it
             # cannot require that proof already exists. Sending still uses guard().
-            from trading_app.p2.demo.controller import bind_consent
-            bind_consent(controller.approval_path, controller.settings, controller.secret, broker)
+            controller.bind_approval()
             if controller.engine.read()['halted']:
                 raise ValueError('P2_DEMO_HALTED')
             if controller.stopping():

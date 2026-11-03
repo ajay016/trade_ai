@@ -1,0 +1,70 @@
+"""Exclusive local lifecycle for an injected account controller.
+
+This is a component, not an activation command. Factories must connect the
+approved terminal without logging into or switching a different account.
+"""
+from contextlib import ExitStack
+import hashlib
+from pathlib import Path
+import threading
+
+from trading_app.p2.demo.account_adapter import AccountBinding
+from trading_app.p2.demo.account_controller import AccountController
+from trading_app.p2.storage.journal import WriterLock
+
+
+class AccountSession:
+    def __init__(self,binding,workspace_root,factory):
+        if not isinstance(binding,AccountBinding) or not callable(factory):
+            raise ValueError('PRODUCT_SESSION_CONFIG_INVALID')
+        self.binding=binding;self.root=Path(workspace_root);self.factory=factory
+        self.controller=None;self.active=False;self.stack=None
+        self.delivery_lock=threading.Lock()
+
+    def __enter__(self):
+        if self.stack is not None:raise ValueError('PRODUCT_SESSION_ALREADY_ENTERED')
+        if not self.root.is_absolute():raise ValueError('PRODUCT_WORKSPACE_INVALID')
+        folder=self.root/self.binding.account_id
+        for path in (folder,self.root/'.terminal-locks',*folder.parents):
+            if path.is_symlink() or getattr(path,'is_junction',lambda:False)():
+                raise ValueError('PRODUCT_WORKSPACE_REDIRECTED')
+        # Lock before construction/MT5 initialization. Different account UUIDs
+        # cannot run concurrently against the same terminal installation.
+        terminal=str(Path(self.binding.terminal_path).resolve()).casefold()
+        terminal_key=hashlib.sha256(terminal.encode()).hexdigest()
+        stack=ExitStack()
+        try:
+            stack.enter_context(WriterLock(self.root/'.terminal-locks'/f'{terminal_key}.lock'))
+            stack.enter_context(WriterLock(folder/'session.lock'))
+            controller=self.factory(folder)
+            if (not isinstance(controller,AccountController) or controller.broker.product_binding!=self.binding
+                or controller.broker.workspace.resolve()!=folder.resolve()):
+                raise ValueError('PRODUCT_SESSION_CONTROLLER_MISMATCH')
+            self.controller=controller;self.stack=stack;self.active=True
+            controller.session_active=lambda:self.active
+            controller.broker.authorization_guard=self.native_guard
+            return self
+        except BaseException:
+            stack.close()
+            raise
+
+    def native_guard(self):
+        if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
+        self.controller.native_guard()
+
+    def deliver(self,events,cursors=None):
+        if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
+        # persist commits receipts before execution. A repeated receipt after
+        # restart cannot recreate an order, including an unknown acknowledgement.
+        if not self.delivery_lock.acquire(blocking=False):raise ValueError('PRODUCT_DELIVERY_BUSY')
+        try:
+            if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
+            self.controller.persist(events,cursors)
+        finally:self.delivery_lock.release()
+
+    def __exit__(self,*args):
+        self.active=False
+        if self.controller is not None:self.controller.broker.permit=None
+        if self.stack is not None:
+            self.stack.close();self.stack=None
+        # Closing this lifecycle neither closes trades nor clears a saved halt.

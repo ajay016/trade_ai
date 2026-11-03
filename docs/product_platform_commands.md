@@ -1,5 +1,7 @@
 # Start, stop and test the Django product
 
+Account controller/session integration and isolated test commands: [product_account_controller.md](product_account_controller.md). Customer trading activation remains unavailable.
+
 Account-native adapter and per-send authorization checkpoint:
 [product_account_adapter.md](product_account_adapter.md). New read-only commands:
 

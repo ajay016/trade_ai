@@ -1,5 +1,32 @@
 # Telegram trading product: Django, subscriptions and account operations
 
+<!-- account-controller-20261103-start -->
+## November 3 continuation — account controller and exclusive session
+
+Local PC8.6c.3b: AccountController now reuses the Telegram OPEN/EXTRA/details/close/
+SL/TP workflow with AccountNativeBroker and fresh product grants. Added approved
+AccountFeatures digest binding and AccountSession account/terminal OS locks, private
+paths and serialized receipts. Legacy owner settings/risk formulas remain unchanged.
+Fixed legacy-consent and missing preview-context integration failures found by tests.
+No product live feed/launcher or activation was enabled; no installed MT5, demo
+controller, risk settings, broker orders, actual .env or ML work was touched.
+
+Tests:236 selected trading regressions passed136.849s; expanded14 controller tests
+passed22.331s;45 product authorization/gateway/browser tests passed25.590s.
+Final40 component tests passed23.861s. Suites overlap. Tests use injected broker effects;
+existing product5432 data was not changed. No claim of real-broker acceptance.
+
+Implementation, files, exact test/run commands, expected errors and remaining work:
+[product_account_controller.md](product_account_controller.md).
+Next Local PC8.6c.3b/8.4f: authenticated live receipts/fan-out, worker launch and
+explicit policy activation; then8.6d.2/e/f actual lifecycle/close-all/recovery,
+8.5e attribution,8.6c.3c/8.8c real acceptance and8.6g measured capacity.
+Live server8.7c–f/8.8d–e awaits hosting/domain. Payment + email8.4d/g Whop/crypto
+await setup;8.1/8.7 mail delivery remains unverified. MFA/new managed-terminal
+acceptance is still needed later, but does not block the next coding step.
+Do not stop merely to request another implementation instruction.
+<!-- account-controller-20261103-end -->
+
 Planning baseline: November 1, 2026; Django migration update: November 2, 2026. **Django-template implementation and local regression passed. Full Phase 8 production release remains incomplete. Current evidence: product_django_migration_20261102.md; the earlier 167-test React checkpoint is historical.**
 Owner: project root administrator. ML development remains with the other chat.
 

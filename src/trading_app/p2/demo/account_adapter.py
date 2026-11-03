@@ -5,7 +5,7 @@ recheck consent, lease and (for entries) subscription before every native send.
 Existing deterministic broker risk/protection checks remain in NativeBroker.
 """
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass,field,asdict
 import hashlib
 import hmac
 import json
@@ -19,11 +19,31 @@ from trading_app.p2.storage.journal import atomic_json,WriterLock,utcnow
 
 
 @dataclass(frozen=True)
+class AccountFeatures:
+    """Execution capabilities belong to the approved digest, never to a message."""
+    management_enabled: bool = False
+    pending_enabled: bool = False
+    stop_cap_enabled: bool = False
+    replacement_enabled: bool = False
+    linked_entries_enabled: bool = False
+    max_active_groups: int = 1
+
+    def __post_init__(self):
+        if (any(type(v) is not bool for k,v in asdict(self).items() if k!='max_active_groups')
+            or type(self.max_active_groups) is not int or self.max_active_groups<1
+            or self.linked_entries_enabled and (self.max_active_groups<2 or not self.management_enabled)
+            or self.replacement_enabled and not self.management_enabled):
+            raise ValueError('PRODUCT_FEATURE_POLICY_INVALID')
+
+
+@dataclass(frozen=True)
 class AccountSettings(Settings):
     broker_name: str = 'Exness'
+    features: AccountFeatures = field(default_factory=AccountFeatures)
 
     def __post_init__(self):
         validate_settings(self,self.broker_name)
+        if not isinstance(self.features,AccountFeatures):raise ValueError('PRODUCT_FEATURE_POLICY_INVALID')
 
 
 @dataclass(frozen=True)
@@ -57,7 +77,7 @@ def identity_fingerprint(settings,login,secret):
 
 class AccountNativeBroker(NativeBroker):
     requires_100_start_balance = False
-    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow,pending_enabled=False):
+    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow):
         if not isinstance(settings,AccountSettings) or not callable(authorize) or len(identity_secret)<32:
             raise ValueError('PRODUCT_ACCOUNT_ADAPTER_CONFIG_INVALID')
         self.product_binding=binding;self.product_settings=settings;self.identity_secret=identity_secret
@@ -87,8 +107,20 @@ class AccountNativeBroker(NativeBroker):
         # when a caller accidentally supplies the same broker account credentials.
         secret=hmac.new(identity_secret,binding.account_id.encode(),hashlib.sha256).digest()
         super().__init__(source,settings,folder/'native.json',folder/'engine.json',secret,
-                         clock=clock,pending_enabled=pending_enabled,ledger_scope=self._scope)
+                         clock=clock,pending_enabled=settings.features.pending_enabled,ledger_scope=self._scope)
+        self.workspace=folder
+        for name,value in asdict(settings.features).items():setattr(self,name,value)
+        self.concurrency_guard=self.management_guard=self.stop_cap_guard=self.pending_guard=self.replacement_guard=self.verify_policy
         self.authorization_guard=self._fresh_authorization
+
+    def verify_policy(self):
+        # Runtime switches cannot silently outgrow the policy approved by the
+        # owner/service. Legacy controllers do not use this product-only policy.
+        if (self.settings!=self.product_settings or
+            any(getattr(self,k,None)!=v for k,v in asdict(self.product_settings.features).items()) or
+            getattr(self,'group_count_unlimited',False) or getattr(self,'group_capacity_limit',None) is not None or
+            getattr(self,'replacement_shadow',False) or hasattr(self,'group_reservation_path')):
+            raise ValueError('PRODUCT_FEATURE_POLICY_CHANGED')
 
     def _verify_identity(self,source=None):
         source=source or self.source
@@ -118,6 +150,7 @@ class AccountNativeBroker(NativeBroker):
 
     def _fresh_authorization(self):
         self.permit=None
+        self.verify_policy()
         self._verify_identity()
         context=getattr(self.operation_context,'value',None)
         if context is None:raise ValueError('PRODUCT_OPERATION_CONTEXT_REQUIRED')

@@ -3,7 +3,7 @@
 Broker adapters are injected. No native order API is imported here.
 Caller approval is an exact-settings digest, not an enable flag in a message.
 """
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta
 from decimal import Decimal
 import json
@@ -48,7 +48,8 @@ def validate_settings(settings, broker_name):
     if (broker_name not in GOLD_SYMBOLS or broker_name.lower() not in settings.expected_server.lower()
             or settings.broker_symbol not in GOLD_SYMBOLS[broker_name]):
         raise ValueError('P2_DEMO_CONFIG_INVALID')
-    for key,value in asdict(settings).items():
+    for field in fields(Settings):
+        key,value=field.name,getattr(settings,field.name)
         if key not in {'expected_server','broker_symbol','broker_name'}:
             if (key == 'lots_per_allocation' and value == EQUITY_POLICY or
                     key == 'max_combined_risk_usd' and value in PRICE_POLICIES):
