@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
+urlpatterns += [path('controllers/provisioning/', views.provisioning, name='terminal-provisioning')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_operations, name='account-operations')]
 urlpatterns += [path(name+"/", views.auth_page, {"page":name}, name=name) for name in views.AUTH]
 urlpatterns += [path("actions/<slug:action>/",views.action),path("accounts/<uuid:account_id>/",views.workspace,{'page':'accounts'})]

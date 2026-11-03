@@ -1,5 +1,20 @@
 # Product platform implementation progress
 
+## November 3 — Local PC 8.4e.1 terminal preparation
+
+Added isolated executable preparation with immutable broker templates, disabled
+capacity reservations, retry recovery, owner screens and equivalent commands.
+This removes per-account manual file copying; it does not yet automate verified
+broker login or enable trading. 8.4e.2 is next;8.4e overall remains incomplete.
+See product_terminal_preparation.md and current_project_handoff.md for evidence,
+run/test commands and categorized remaining work. Existing Exness/IC Markets
+observers remain separate and unchanged; no risk, legacy trading or ML changes.
+
+Final regression:319 product tests passed in206.469s, including Chromium. Applied
+operations0004 after a verified45-table backup; pinned actual Exness/IC Markets
+executable snapshots. File preparation is tested with isolated fixtures; new
+portable-terminal startup/login and actual customer trading remain untested.
+
 ## November 3 — Local PC: account observer controls and server commands
 
 Completed8.6d.1 shared owner-screen/CLI service with scoped read-only controls,

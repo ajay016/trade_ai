@@ -114,6 +114,54 @@ class PageError(Exception):
 
 @never_cache
 @require_http_methods(['GET', 'POST'])
+def provisioning(request):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponse('Owner access required', status=403)
+    from django.core.exceptions import ObjectDoesNotExist
+    from django.db.models import Prefetch
+    from operations.models import WorkerHost, BrokerTerminalTemplate, TerminalPreparation, AccountWorker, PreparationEvent
+    from operations.provisioning import import_template, prepare, prepare_next
+    if request.method == 'POST':
+        try:
+            action = request.POST.get('action')
+            if action == 'template':
+                row = import_template(request.user, request.POST.get('host'), request.POST.get('broker'),
+                                      request.POST.get('terminal_path', ''))
+                messages.success(request, 'TEMPLATE_PINNED: executable snapshot saved; no terminal started.')
+            elif action == 'prepare':
+                result = prepare(request.user, request.POST.get('account'), request.POST.get('template'), source='web')
+                (messages.error if result['status'] == 'PREPARATION_FAILED_RETRYABLE' else messages.success)(
+                    request, result['status'])
+            elif action == 'tick':
+                result = prepare_next(request.user, request.POST.get('host'), source='web')
+                (messages.error if result['status'] == 'PREPARATION_FAILED_RETRYABLE' else messages.success)(request, result['status'])
+            else:
+                raise ValidationError('Unknown preparation action')
+        except (ValidationError, PermissionDenied, ObjectDoesNotExist, OSError, ValueError) as exc:
+            messages.error(request, ' '.join(exc.messages) if isinstance(exc, ValidationError) else
+                           'Check the selected account, host and accessible local executable.')
+        return redirect('terminal-provisioning')
+    quote = lambda value: "'"+str(value).replace("'", "''")+"'"
+    base = '.\\web\\.venv\\Scripts\\python.exe web/manage.py product_provision '
+    scope = ' --owner '+quote(request.user.username)
+    return render(request, 'portal/provisioning.html', {
+        'hosts':WorkerHost.objects.filter(enabled=True, mode='mt5_readonly').order_by('name'),
+        'templates':BrokerTerminalTemplate.objects.select_related('host').order_by('broker'),
+        'workers':AccountWorker.objects.filter(slot__isnull=True, mode='mt5_readonly', enabled=True,
+                    account__environment='demo', account__owner__is_active=True).select_related('account__owner')[:100],
+        'preparations':TerminalPreparation.objects.select_related('account__owner','slot__host').prefetch_related(
+            Prefetch('events', queryset=PreparationEvent.objects.select_related('actor').order_by('-recorded_at')[:20], to_attr='recent_events')
+        ).order_by('-updated_at')[:100],
+        'template_command':base+'template'+scope+" --host HOST_NAME --broker 'BROKER' --terminal-path 'C:\\BROKER_FOLDER\\terminal64.exe'",
+        'prepare_command':base+'prepare'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
+        'tick_command':base+'tick'+scope+' --host HOST_NAME',
+        'status_command':base+'status'+scope})
+
+
+@never_cache
+@require_http_methods(['GET', 'POST'])
 def account_operations(request, account_id):
     if not allowed(request):
         return redirect('/login/')

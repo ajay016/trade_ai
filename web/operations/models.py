@@ -125,3 +125,39 @@ class WorkerControlRequest(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['actor', 'request_id'], name='fleet_control_request_once')]
+
+
+class BrokerTerminalTemplate(models.Model):
+    """Owner-approved executable snapshot, never a logged-in terminal profile."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT)
+    broker = models.CharField(max_length=80)
+    sha256 = models.CharField(max_length=64)
+    size = models.PositiveBigIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['host', 'broker'], name='fleet_broker_template_once')]
+
+
+class TerminalPreparation(models.Model):
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
+    template = models.ForeignKey(BrokerTerminalTemplate, on_delete=models.PROTECT)
+    slot = models.OneToOneField(TerminalSlot, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    code = models.CharField(max_length=48, default='PREPARATION_RESERVED')
+    detail = models.CharField(max_length=240, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class PreparationEvent(models.Model):
+    preparation = models.ForeignKey(TerminalPreparation, on_delete=models.PROTECT, related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    code = models.CharField(max_length=48)
+    detail = models.CharField(max_length=240, blank=True)
+    source = models.CharField(max_length=8)
+    recorded_at = models.DateTimeField(auto_now_add=True)

@@ -1,5 +1,13 @@
 # XAUUSD research plan
 
+<!-- terminal-preparation-20261103-start -->
+November3 product-only update:8.4e.1 terminal file preparation is implemented,
+with disabled slots and no login/order capability. This adds no market research,
+strategy, trading-day acceptance or ML evidence. Next product step8.4e.2 is secure
+login/ownership/portable startup before8.4f/8.6c.3 customer Telegram dispatch.
+ML remains with the other chat; existing research artifacts and risk policy unchanged.
+<!-- terminal-preparation-20261103-end -->
+
 November3 operational evidence: actual Exness and IC Markets owner demo observers
 passed in one tick; swapped-terminal identity checks rejected both targets.
 Exness incremental reporting recovered after verified executable relocation.

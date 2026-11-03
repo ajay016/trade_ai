@@ -483,7 +483,8 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.4b | Binance Pay/USDT routes, QR, invoices, quotes and customer reference submission | Local done with synthetic tests |
 | 8.4c | Owner receipt review, atomic settlement and duplicate-payment protection | Local done; independent real receipt verification is still required |
 | 8.4d | Configure/verify actual receiving addresses, Pay ID, QR and payment acceptance | Pending owner setup and real acceptance |
-| 8.4e | Verify broker account ownership and securely bind each account to its worker | Pending |
+| 8.4e.1 | Prepare isolated terminal files from owner-approved broker snapshots, with capacity reservation and UI/CLI | Implemented locally; disabled slots, no login or execution |
+| 8.4e.2 | Secure credential enrollment, broker ownership verification, portable startup and scheduled account onboarding | Next; overall8.4e remains incomplete until this passes |
 | 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Pending worker integration; product DB entitlement logic exists |
 | 8.4g | Whop monthly card subscriptions and verified payment integration | Selected in plan; approval, implementation and acceptance pending; see 8.4g.1–g.5 in product_whop_payment_plan.md |
 

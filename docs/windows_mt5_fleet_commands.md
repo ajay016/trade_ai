@@ -1,5 +1,10 @@
 # Windows account workers: local setup and recovery
 
+For new unassigned accounts, the 8.4e.1 owner preparation screen and matching
+commands are in [product_terminal_preparation.md](product_terminal_preparation.md).
+Preparation reserves a disabled slot. No credentials, automatic login, new task
+or execution are enabled by this addition.
+
 Open this repository in VS Code and select **web/.venv/Scripts/python.exe**.
 Use PowerShell in the repository root. These commands operate the new **read-only
 demo connection workers**, not the legacy trading controller. They cannot place,

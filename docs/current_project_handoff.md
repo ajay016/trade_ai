@@ -1,5 +1,49 @@
 # Current project handoff
 
+<!-- terminal-preparation-20261103-start -->
+## November 3 — Local PC 8.4e.1: isolated terminal preparation
+
+Implemented owner-approved broker executable snapshots, account-specific file
+preparation, locked host-capacity reservations, disabled slots, bounded queue
+selection, retry backoff and actor/source/cause history. Shared service supports
+owner screen `/controllers/provisioning/` and product_provision CLI. Copies only
+terminal64.exe, never account/profile files; pinned SHA-256, no overwrite,
+junction/symlink/traversal checks. Crash after publication can retry the same
+reservation. Existing assigned accounts use the previous replacement flow.
+
+No terminal launch/login, credentials, scheduled provisioning task, orders or
+risk/ML changes. This completes the file-preparation subset8.4e.1, not8.4e overall.
+Next8.4e.2: secure credential enrollment/ownership, verified portable startup,
+broker resource initialization and scheduled onboarding. Then8.4f/8.6c.3 actual
+customer Telegram dispatch and entitlement checks;8.6d.2/e/f real controls and
+order-aware recovery;8.8c actual multi-account demo acceptance.
+
+Targeted13 tests passed, including Chromium390/768/1440px and concurrency,
+capacity, copy failure/retry, tampering, inactive/live accounts, MFA/CSRF and
+customer isolation. Initial crash fixture patched creation too early; corrected.
+Browser found implicit select labels; explicit labels fixed. First full319 run
+found bounded event prefetch rendering failure; fixed using a separate cached
+list. Final full suite:319 tests passed in206.469s, including Chromium journeys.
+No remaining failure in that run; this does not prove broker startup/execution.
+
+Inspected actual files: both installed Exness/IC Markets terminal64 executables
+had Valid Authenticode signatures from MetaQuotes. This was an operator check,
+not an automatic signature gate in the import service. Real new-terminal startup
+remains untested. Product45-table backup created and restore-verified privately
+before migration. Applied operations0004 successfully after tests. Pinned actual
+Exness and IC Markets executable-only snapshots using product_provision template;
+both returned TEMPLATE_PINNED/orders0. Both binaries have the same build hash;
+broker identity is not inferred from that hash. No new customer preparation was
+performed: both existing accounts already have terminals. Status results empty,
+trading_enabledfalse. No new scheduler installed. Read-only fleet status10:49UTC: bothREAD_ONLY_READY,0failures,
+current heartbeat,0positions/0pending. No trading controller was touched.
+
+Docs: product_terminal_preparation.md provides screens, exact commands, tests,
+success/error meanings and remaining Local PC / Live server / Payment+email work.
+Both broker environment presets retained; no .env/example changes needed.
+Unrelated research/code/doc changes from the other chat preserved.
+<!-- terminal-preparation-20261103-end -->
+
 ## November 3, 15:26 Dhaka — actual Exness/IC Markets observation passed
 
 Owner uninstalled old MT5 and has two running replacements. Discovered paths:

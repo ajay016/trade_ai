@@ -62,6 +62,43 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('button',name='Sign in',exact=True).click()
         expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
     def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
+
+    def test_owner_terminal_preparation_and_customer_isolation(self):
+        import tempfile
+        from operations.fleet import register_host, enqueue
+        from operations.models import TerminalPreparation, TerminalSlot
+        def setup():
+            self.account.identity_fingerprint = 'b'*64
+            self.account.server = 'Demo'; self.account.save()
+            enqueue(self.account)
+            return register_host('preparation-node', 'mt5_readonly', 2, 1)
+        node = self.db(setup)
+        with tempfile.TemporaryDirectory() as folder, override_settings(PROVISIONING_ROOT=Path(folder)/'private'):
+            exe = Path(folder)/'terminal64.exe'; exe.write_bytes(b'MZ'+b'fixture'*100)
+            self.login('owner'); self.go('/controllers/')
+            self.page.get_by_role('link',name='Prepare account terminals').click()
+            self.page.get_by_label('Template host', exact=True).select_option(str(node.pk))
+            self.page.get_by_label('Broker name', exact=True).fill('Fixture')
+            self.page.get_by_label('Trusted terminal executable', exact=True).fill(str(exe))
+            self.page.get_by_role('button', name='Save broker template', exact=True).click()
+            expect(self.page.get_by_text('TEMPLATE_PINNED:', exact=False)).to_be_visible()
+            self.page.get_by_role('button', name='Prepare terminal files', exact=True).click()
+            expect(self.page.get_by_text('PREPARED_AWAITING_VERIFIED_LOGIN', exact=True).first).to_be_visible()
+            self.page.get_by_role('button', name='Prepare terminal files', exact=True).click()
+            self.assertEqual(self.db(lambda:TerminalSlot.objects.filter(host=node).count()), 1)
+            row = self.db(lambda:TerminalPreparation.objects.get(pk=self.account.pk))
+            self.assertEqual(row.attempts,2)
+            for width in (390,768,1440):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth > window.innerWidth'))
+                images=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+                images.mkdir(parents=True,exist_ok=True)
+                self.page.evaluate('window.scrollTo(0,0)')
+                self.page.screenshot(path=str(images/f'terminal_preparation_{width}.png'),full_page=True)
+            self.page.get_by_role('button', name='Prepare next queued account', exact=True).click()
+            expect(self.page.get_by_text('NO_PENDING_PREPARATION', exact=True)).to_be_visible()
+            self.go('/overview/'); self.logout(); self.login('alice')
+            self.assertEqual(self.go('/controllers/provisioning/').status,403)
     def browser_datetime(self,value):
         # datetime-local normalizes zero seconds away; use its canonical value
         # so Playwright's fill verification also works exactly on the minute.

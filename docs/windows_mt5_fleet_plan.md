@@ -67,7 +67,8 @@ and hosting. Secondary personal email is for testing once securely configured.
 |---|---|---|
 | 8.6c.1 | Host registry, slots, durable placement queue, capacity locking | Implemented; local PostgreSQL and concurrency tests passed |
 | 8.6c.2 | Separate bounded read-only processes, terminal identity checks, node heartbeat and retry recovery | November3 actual Exness/IC Markets demo observers passed together; wrong-terminal reads rejected. Simulated fault tests passed; not multi-account trading acceptance |
-| 8.4e | Secure credential enrollment, broker login/ownership verification, broker templates and automatic terminal provisioning | Pending; preconfigured terminals alone do not complete automatic onboarding |
+| 8.4e.1 | Owner-approved executable snapshots, disabled slot reservations and isolated terminal file preparation | Implemented locally with owner screen and shared CLI; no terminal launch or credentials |
+| 8.4e.2 | Secure credential enrollment, broker login/ownership verification, portable startup and scheduled onboarding | Next; file preparation and existing preconfigured terminals do not complete automatic onboarding |
 | 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Pending; connect existing execution only after identity/provisioning tests |
 | 8.6d–e | Owner start/recover/status and latched close-all, broker confirmations | Pending real adapter integration |
 | 8.6f | Read-only worker failure recovery, bounded retries, expired leases and stale-result fencing | First subset in c.2; order-aware recovery and host failover remain pending |

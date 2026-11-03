@@ -1,5 +1,14 @@
 # Project command reference
 
+<!-- terminal-preparation-20261103-start -->
+November3 Phase8.4e.1: owner screen `/controllers/provisioning/` and matching
+`product_provision template/prepare/tick/status` commands. Exact commands, expected
+outputs and tests: [product_terminal_preparation.md](product_terminal_preparation.md).
+Copies only a pinned executable, reserves a disabled slot; no login, trading,
+new scheduled task or risk-setting changes. Existing website and observer
+commands remain in product_platform_commands.md and windows_mt5_fleet_commands.md.
+<!-- terminal-preparation-20261103-end -->
+
 November3 real two-demo observation verified. Replacement-terminal command:
 `.\web\.venv\Scripts\python.exe web/manage.py product_fleet_relocate --owner platformowner --account ACCOUNT_UUID --terminal-path "NEW_TERMINAL64_PATH"`.
 Same operation is on the owner account operations screen. It verifies identity

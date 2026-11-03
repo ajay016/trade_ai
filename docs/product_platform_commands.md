@@ -1,5 +1,10 @@
 # Start, stop and test the Django product
 
+Terminal preparation (8.4e.1): **Controllers → Prepare account terminals**.
+See [product_terminal_preparation.md](product_terminal_preparation.md) for the
+matching `product_provision template/prepare/tick/status` commands and tests.
+This prepares files and disabled capacity reservations; it cannot start MT5 or trade.
+
 Owner observer buttons and matching server commands are now documented in
 [product_account_operations.md](product_account_operations.md). Go to Controllers
 → Status, controls & server commands. This is read-only observation; actual

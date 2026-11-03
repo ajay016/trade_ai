@@ -1,0 +1,210 @@
+"""Local node terminal preparation. No login, terminal launch or order capability."""
+import hashlib
+import os
+from pathlib import Path
+import stat
+import uuid
+from datetime import timedelta
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from .models import (WorkerHost, TerminalSlot, AccountWorker, BrokerTerminalTemplate,
+                     TerminalPreparation, PreparationEvent)
+from .services import _root
+
+MAX_BINARY = 256 * 1024 * 1024
+
+
+def storage():
+    return Path(settings.PROVISIONING_ROOT)
+
+
+def safe_path(path):
+    path = Path(path)
+    if not path.is_absolute() or '..' in path.parts or str(path).startswith(('\\\\', '//')):
+        raise ValidationError('Use an absolute local path without traversal')
+    # Reject junctions as well as symlinks, including in ancestors. The node's
+    # private storage ACL must also exclude untrusted filesystem writers.
+    for part in [path, *path.parents]:
+        if part.exists() or part.is_symlink():
+            info = part.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
+                raise ValidationError('Linked or redirected paths are not allowed')
+    return path
+
+
+def digest(path):
+    path = safe_path(path)
+    size = path.stat().st_size
+    if not path.is_file() or not 64 <= size <= MAX_BINARY:
+        raise ValidationError('Terminal executable must be 64 bytes to 256 MiB')
+    result = hashlib.sha256()
+    count = 0
+    with path.open('rb') as stream:
+        if stream.read(2) != b'MZ':
+            raise ValidationError('Expected a Windows terminal executable')
+        stream.seek(0)
+        while chunk := stream.read(1024 * 1024):
+            count += len(chunk)
+            if count > MAX_BINARY:
+                raise ValidationError('Terminal executable exceeds the size limit')
+            result.update(chunk)
+    if count != size:
+        raise ValidationError('Executable changed during inspection; retry')
+    return result.hexdigest(), size
+
+
+def copy_verified(source, target, expected):
+    """Publish once; never replace another installation or copy profile files."""
+    source, target = safe_path(source), safe_path(target)
+    if target.exists():
+        if digest(target) != expected:
+            raise ValidationError('Existing executable differs; no files overwritten')
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    safe_path(target.parent)
+    temporary = target.parent / ('.prepare-'+str(uuid.uuid4()))
+    # An interrupted copy leaves only a private staging file. A retry creates a
+    # new staging file; abandoned files are never interpreted as installations.
+    try:
+        with source.open('rb') as src, temporary.open('xb') as dst:
+            count = 0
+            while chunk := src.read(1024 * 1024):
+                count += len(chunk)
+                if count > MAX_BINARY:
+                    raise ValidationError('Terminal executable exceeds the size limit')
+                dst.write(chunk)
+            dst.flush()
+            os.fsync(dst.fileno())
+        if digest(temporary) != expected:
+            raise ValidationError('Executable changed; preparation withheld')
+        # Hard-link creation fails if the destination already exists. This publishes
+        # verified bytes atomically without overwriting another installation.
+        os.link(temporary, target)
+    finally:
+        # Remove only this invocation's staging file, never a terminal/profile.
+        temporary.unlink(missing_ok=True)
+
+
+def template_path(template):
+    return storage() / 'templates' / str(template.pk) / 'terminal64.exe'
+
+
+def account_path(host_id, account_id):
+    return storage() / 'accounts' / str(host_id) / str(account_id) / 'terminal64.exe'
+
+
+@transaction.atomic
+def import_template(actor, host_id, broker, executable):
+    _root(actor)
+    if not isinstance(broker, str) or not 1 <= len(broker.strip()) <= 80:
+        raise ValidationError('Broker name required (up to 80 characters)')
+    source = safe_path(executable)
+    if source.name.casefold() != 'terminal64.exe':
+        raise ValidationError('Select terminal64.exe from a trusted broker installation')
+    expected = digest(source)
+    host = WorkerHost.objects.select_for_update().get(pk=host_id)
+    if host.mode != 'mt5_readonly' or not host.enabled:
+        raise ValidationError('An enabled read-only host is required')
+    template = BrokerTerminalTemplate.objects.filter(host=host, broker=broker.strip().casefold()).first()
+    if template:
+        if (template.sha256, template.size) != expected:
+            raise ValidationError('Template already pinned to different bytes; review a version upgrade separately')
+        copy_verified(source, template_path(template), expected)
+        return template
+    template = BrokerTerminalTemplate(host=host, broker=broker.strip().casefold(),
+                                      sha256=expected[0], size=expected[1], actor=actor)
+    copy_verified(source, template_path(template), expected)
+    template.save()
+    return template
+
+
+@transaction.atomic
+def reserve(actor, account_id, template_id):
+    _root(actor)
+    template = BrokerTerminalTemplate.objects.get(pk=template_id)
+    host = WorkerHost.objects.select_for_update().get(pk=template.host_id)
+    worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
+    account = worker.account
+    if (not host.enabled or host.mode != 'mt5_readonly' or not worker.enabled or
+        worker.mode != 'mt5_readonly' or not account.owner.is_active or
+        account.environment != 'demo' or not account.identity_fingerprint or
+        account.broker.casefold() != template.broker):
+        raise ValidationError('Active matching demo account, observer and host required')
+    old = TerminalPreparation.objects.filter(account=account).first()
+    if old:
+        if old.template_id != template.pk:
+            raise ValidationError('Account already reserved with another template')
+        return old
+    if worker.slot_id:
+        raise ValidationError('Account already has a terminal; use verified replacement instead')
+    if host.slots.count() >= host.capacity:
+        raise ValidationError('WAITING_CAPACITY: host has no free terminal slots')
+    target = str(account_path(host.pk, account.pk)).casefold()
+    if len(target) > 500:
+        raise ValidationError('Prepared terminal path exceeds storage limit')
+    slot = TerminalSlot.objects.create(host=host, name='account-'+str(account.pk),
+        terminal_path=target, broker=template.broker,
+        server=account.server.casefold(), fingerprint=account.identity_fingerprint, enabled=False)
+    prepared = TerminalPreparation.objects.create(account=account, template=template, slot=slot, actor=actor)
+    PreparationEvent.objects.create(preparation=prepared, actor=actor, code=prepared.code, source='system')
+    return prepared
+
+
+def prepare(actor, account_id, template_id, *, source='cli'):
+    _root(actor)
+    if source not in ('web', 'cli'):
+        raise ValidationError('Invalid request source')
+    reserved = reserve(actor, account_id, template_id)
+    # Reservation commits before copying. The row lock serializes retries, and
+    # a crash after publication can recover by verifying the same pinned bytes.
+    with transaction.atomic():
+        item = TerminalPreparation.objects.select_for_update().select_related('template', 'slot').get(pk=reserved.pk)
+        worker = AccountWorker.objects.select_for_update().get(pk=account_id)
+        if worker.slot_id or item.slot.enabled:
+            raise ValidationError('Terminal is already bound; preparation cannot modify it')
+        expected = (item.template.sha256, item.template.size)
+        target = account_path(item.slot.host_id, item.account_id)
+        detail = ''
+        try:
+            if str(target).casefold() != item.slot.terminal_path:
+                raise ValidationError('Storage location changed; review the existing reservation')
+            copy_verified(template_path(item.template), target, expected)
+            code = 'PREPARED_AWAITING_VERIFIED_LOGIN'
+        except (OSError, ValidationError) as exc:
+            # Persist a sanitized failure, keep capacity reserved and never
+            # enable this slot. Other account observers are unaffected.
+            code = 'PREPARATION_FAILED_RETRYABLE'
+            # Our validation messages are fixed text; raw OS exceptions can
+            # contain private paths. Keep actionable causes without that data.
+            detail = (' '.join(exc.messages) if isinstance(exc, ValidationError) else
+                      'Required local file is missing' if isinstance(exc, FileNotFoundError) else
+                      'File operation failed; check disk space, permissions and file locks')
+        item.attempts += 1
+        item.code = code
+        item.detail = detail
+        item.next_attempt_at = (timezone.now()+timedelta(seconds=min(300, 5*2**min(item.attempts, 6)))
+                                if code == 'PREPARATION_FAILED_RETRYABLE' else None)
+        item.save()
+        PreparationEvent.objects.create(preparation=item, actor=actor, code=code, detail=detail, source=source)
+    return {'account':str(item.pk), 'status':code, 'terminal_path':str(target),
+            'detail':detail, 'orders_sent':0, 'terminal_started':False, 'slot_enabled':False}
+
+
+def prepare_next(actor, host_id, *, source='cli'):
+    """One queued account per invocation; no unbounded installation fan-out."""
+    _root(actor)
+    templates = BrokerTerminalTemplate.objects.filter(host_id=host_id).order_by('created_at')
+    for template in templates:
+        workers = AccountWorker.objects.filter(enabled=True, slot__isnull=True, mode='mt5_readonly',
+            account__owner__is_active=True, account__environment='demo', account__broker__iexact=template.broker
+        ).filter(Q(account__terminalpreparation__isnull=True) | Q(account__terminalpreparation__template=template)
+        ).filter(Q(account__terminalpreparation__next_attempt_at__isnull=True) |
+                 Q(account__terminalpreparation__next_attempt_at__lte=timezone.now())
+        ).exclude(account__terminalpreparation__code='PREPARED_AWAITING_VERIFIED_LOGIN').order_by('created_at')
+        worker = workers.first()
+        if worker:
+            return prepare(actor, worker.pk, template.pk, source=source)
+    return {'status':'NO_PENDING_PREPARATION', 'orders_sent':0}

@@ -1,5 +1,21 @@
 # Project file map
 
+<!-- terminal-preparation-20261103-start -->
+November3 Phase8.4e.1 additions:
+- `web/operations/provisioning.py`: local template snapshot, safe file publication,
+  durable capacity reservation, idempotent preparation and bounded queue selection.
+- `web/operations/models.py` / migration0004: BrokerTerminalTemplate,
+  TerminalPreparation and actor/source/cause event history.
+- `web/operations/management/commands/product_provision.py`: owner CLI for the
+  same preparation service used by the browser; never launches MT5.
+- `web/portal/views.py::provisioning`, `urls.py`, `templates/portal/provisioning.html`
+  and fleet navigation: responsive owner setup/status/command screen.
+- `web/operations/test_provisioning.py` and new portal browser journey: file
+  isolation, concurrency, capacity, failure/retry, access and responsive navigation.
+- `web/config/settings.py::PROVISIONING_ROOT`: ignored local storage root, no
+  new environment variable. `docs/product_terminal_preparation.md`: owner guide.
+<!-- terminal-preparation-20261103-end -->
+
 November3 terminal replacement: operations/controls.py::relocate_observer performs
 fresh demo-identity verification and locked observer-path replacement;
 operations/management/commands/product_fleet_relocate.py and portal owner form use
