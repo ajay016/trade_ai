@@ -11,10 +11,19 @@ class Command(BaseCommand):
         parser.add_argument("username")
         parser.add_argument("--confirm-reset", action="store_true")
         parser.add_argument("--reason", default="")
+        parser.add_argument("--status", action="store_true", help="Show enrollment state without printing or changing a secret")
 
     def handle(self, *args, **options):
         try:
             user=User.objects.get(username=options["username"])
+            if options['status']:
+                from accounts.models import RootAuthenticator
+                import json
+                if not user.is_active or not user.is_superuser:raise ValidationError('Active owner required')
+                device=RootAuthenticator.objects.filter(user=user).first()
+                self.stdout.write(json.dumps({'status':'CONFIRMED' if device and device.confirmed else
+                    'AWAITING_FIRST_CODE' if device else 'NOT_ENROLLED','secret_disclosed':False}))
+                return
             secret=enroll_root(user,reset=options["confirm_reset"],reason=options["reason"])
         except (User.DoesNotExist, ValidationError) as exc:
             raise CommandError(str(exc)) from None

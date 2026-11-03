@@ -1,5 +1,25 @@
 # Start, stop and test the Django product
 
+Account interpretation and email checks: [product_account_interpretation.md](product_account_interpretation.md).
+From the repository root:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py root_mfa platformowner --status
+.\web\.venv\Scripts\python.exe web/manage.py product_email_check
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+```
+
+Open Controllers → Email connection check, or Message delivery rehearsal.
+Ctrl+C stops the Django website only; repeat runserver to start it again.
+Email check sends no mail. November 3 authentication still closes unexpectedly;
+real email delivery is not accepted. Use a Google App Password from
+https://myaccount.google.com/apppasswords after enabling 2-Step Verification;
+put the 16 characters without spaces in WEB_EMAIL_PASSWORD in web/.env.
+Never paste this password into chat. The existing risk settings and broker
+presets require no changes. Full replay/interpretation commands and tests are
+in the linked guide; no new background task is installed.
+
+
 Owner message delivery rehearsal and exact commands: [product_message_inbox.md](product_message_inbox.md). Replay transport only; it does not trade.
 
 Secure demo enrollment: **Accounts → account → Secure demo connection**.

@@ -4,6 +4,7 @@
   <p>Read-only connection checks. These workers do not place trades. A stale host heartbeat means its current health is unknown.</p>
   <h3>Host capacity</h3>
   <p><a href="/controllers/message-inbox/">Message delivery rehearsal</a></p>
+  <p><a href="/controllers/email-check/">Email connection check</a></p>
   {% for host in fleet.hosts %}
   <article class="package-row"><strong>{{ host.name }}</strong>
     <p>{{ host.mode }} · {{ host.capacity }} configured account slots · {{ host.concurrency }} concurrent checks</p>

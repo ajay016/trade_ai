@@ -251,3 +251,43 @@ class SignalDelivery(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['envelope','account'],name='signal_account_delivery_once')]
         indexes = [models.Index(fields=['account','state'])]
+
+
+class InterpretationBinding(models.Model):
+    stream = models.OneToOneField(SignalStream, on_delete=models.PROTECT)
+    provider = models.CharField(max_length=40)
+    chat_id = models.BigIntegerField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccountInterpretation(models.Model):
+    """Private language context, never broker positions or execution consent."""
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    binding = models.ForeignKey(InterpretationBinding, on_delete=models.PROTECT)
+    sequence = models.PositiveBigIntegerField(default=0)
+    grammar = models.CharField(max_length=80, blank=True)
+    context = models.JSONField(default=dict)
+    code = models.CharField(max_length=48, default='NOT_PROCESSED')
+    failures = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account','binding'], name='account_interpretation_once')]
+
+
+class InterpretationResult(models.Model):
+    interpretation = models.ForeignKey(AccountInterpretation, on_delete=models.PROTECT)
+    delivery = models.OneToOneField(SignalDelivery, on_delete=models.PROTECT)
+    grammar = models.CharField(max_length=80)
+    result = models.JSONField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class InterpretationAttempt(models.Model):
+    interpretation = models.ForeignKey(AccountInterpretation, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    sequence = models.PositiveBigIntegerField()
+    code = models.CharField(max_length=48)
+    recorded_at = models.DateTimeField(auto_now_add=True)

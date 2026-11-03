@@ -139,7 +139,8 @@ def signal_inbox(request):
     if not allowed(request):return redirect('/login/')
     if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
     from operations.signal_inbox import route,import_batch,replay_once
-    from operations.models import SignalRoute,SignalDelivery,SignalStream
+    from operations.models import SignalRoute,SignalDelivery,SignalStream,AccountInterpretation,InterpretationResult
+    from operations.interpretation import bind,process_once,retry,tick
     from trading.models import TradingAccount
     from django.core.exceptions import ObjectDoesNotExist
     if request.method=='POST':
@@ -154,6 +155,12 @@ def signal_inbox(request):
                 if not upload:raise ValidationError('Select a replay JSON file')
                 result=import_batch(request.user,name,upload.read(2*1024*1024+1))
             elif action=='replay':result=replay_once(request.user,request.POST.get('account'),name)
+            elif action=='bind':
+                bind(request.user,name,request.POST.get('provider'),int(request.POST.get('chat_id','')))
+                result={'status':'INTERPRETER_BOUND','orders_sent':0}
+            elif action=='interpret':result=process_once(request.user,request.POST.get('account'),name)
+            elif action=='retry':result=retry(request.user,request.POST.get('account'),name)
+            elif action=='interpret_tick':result=tick(request.user,name)
             else:raise ValidationError('Unknown replay action')
             messages.success(request,json.dumps(result))
         except (ObjectDoesNotExist,ValidationError,ValueError):
@@ -163,7 +170,19 @@ def signal_inbox(request):
         'accounts':TradingAccount.objects.filter(environment='demo')[:300],
         'streams':SignalStream.objects.all()[:100],
         'routes':SignalRoute.objects.select_related('stream','account__owner').order_by('-updated_at')[:300],
-        'deliveries':SignalDelivery.objects.select_related('account','envelope__stream').order_by('-envelope__received_at','-envelope__sequence')[:100]})
+        'deliveries':SignalDelivery.objects.select_related('account','envelope__stream').order_by('-envelope__received_at','-envelope__sequence')[:100],
+        'interpretations':AccountInterpretation.objects.select_related('account','binding__stream').order_by('-updated_at')[:100],
+        'results':InterpretationResult.objects.select_related('delivery__envelope','interpretation__account').order_by('-recorded_at')[:100]})
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def email_check(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from accounts.mail_check import check
+    result=check() if request.method=='POST' else None
+    return render(request,'portal/email_check.html',{'result':result})
 
 
 class PageError(Exception):

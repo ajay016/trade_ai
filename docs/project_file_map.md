@@ -1,5 +1,56 @@
 # Project file map
 
+<!-- interpretation-20261103-start -->
+## November 3 — account interpretation and email readiness
+
+Implemented the language-context subset of Local PC 8.6c.3b: account/stream
+checkpoints and results commit atomically, reuse the existing interpreter in a
+bounded broker-free root-venv subprocess, preserve reply/revision evidence,
+fence competing workers, back off failures, and process waiting accounts fairly.
+Owner screen/CLI support binding, step, tick, status and retry. No Telegram
+session, execution adapter, filled-ticket binding or order sending is attached.
+Import receipt time is not original Telegram receipt time; historical links are
+review proposals. 8.6c.3b overall remains incomplete, not trading-ready.
+
+Earlier prerequisites checked rather than skipped: actual platformowner MFA is
+NOT_ENROLLED; real fresh managed-terminal login acceptance has no prepared
+credential enrollment. New root_mfa --status exposes no secret. Email config has
+a 16-character password with no formatting spaces, but SMTP authentication
+connection closes (SMTPServerDisconnected). Zero emails sent. Added owner SMTP
+check page/CLI and Gmail App Password instructions in web/.env.example.
+No root .env, IC/Exness presets, risk settings, demo controller or ML touched.
+
+Validation: 382 full product tests passed in 257.940s; final focused18 passed in
+5.301s. Real Chromium navigation passed390/768/1440px after fixing email-page
+overflow. SMTP greeting/TLS/secure EHLO passed250/220/250; environment-file
+password matches loaded settings, but authentication still disconnects. Zero
+emails/orders.55-table backup and temporary restore passed; additive operations
+0007/0008 applied on product5432. No real routes/messages were seeded.
+Details: docs/product_account_interpretation.md.
+Next: the execution side of 8.6c.3b, then real per-send8.4f, trading controls and
+multi-account demo acceptance; see categorized Local PC/Live server/Payment +
+email checklist there. Do not treat an interpreted idea as a broker fill.
+
+Files added/updated for this subset:
+
+| File | Purpose |
+|---|---|
+| web/operations/interpretation.py | Account-scoped interpretation, atomic context/result commit, retry and fair tick |
+| web/operations/interpretation_probe.py | Bounded hidden subprocess reusing existing channel grammar; no broker access |
+| web/operations/models.py; migrations/0007,0008 | Binding, account context, immutable result history and attempt records |
+| web/operations/management/commands/product_interpretation.py | Owner bind/step/tick/status/retry commands |
+| web/operations/test_interpretation.py | Real interpreter sequence, isolation, wrong-link, failure and concurrency tests |
+| web/accounts/mail_check.py; management/commands/product_email_check.py | SMTP authentication check without sending email |
+| web/accounts/test_mail_check.py | No-send, error, permission, CSRF and MFA-status tests |
+| web/accounts/management/commands/root_mfa.py | Nonsecret enrollment-status option |
+| web/portal/views.py, urls.py, templates/portal/signal_inbox.html, email_check.html, fleet.html | Owner screens and shared-service actions |
+| web/portal/static/portal/site.css; test_browser.py | Responsive diagnostics and actual Chromium journeys |
+| docs/product_account_interpretation.md | Exact commands, capabilities, failure meanings, evidence and categorized remainder |
+| web/.env.example | Gmail App Password source instructions; root broker presets untouched |
+
+<!-- interpretation-20261103-end -->
+
+
 <!-- signal-inbox-20261103-start -->
 ## November3 message inbox continuation
 

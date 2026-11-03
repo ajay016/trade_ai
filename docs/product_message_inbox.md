@@ -89,3 +89,11 @@ submission/reconciliation records, fresh8.4f checks and existing risk rules.
 terminal login acceptance. Neither stage is certified by inbox replay tests.
 
 Final verification:362 full product tests passed225.833seconds.16 focused tests passed after final malformed-input and reporting-status fixes; browser journey passed again after checkbox layout review. Migration0006 applied after a50-table restore-verified backup. No real stream routes/messages were seeded.
+
+## Account interpretation continuation
+
+The same screen now includes a broker-free interpreter bridge with private account
+context, checkpoints, results, bounded retry and fair ticks. See
+[product_account_interpretation.md](product_account_interpretation.md).
+The earlier receipt-only replay action is unchanged; interpreting a message does
+not make it execution-eligible.

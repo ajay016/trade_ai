@@ -1,0 +1,9 @@
+{% extends 'portal/base.html' %}{% block title %}Email connection check{% endblock %}{% block content %}
+<section class="panel auth-card email-diagnostics"><a href="/controllers/">← Controllers</a><h1>Email connection check</h1>
+<p>Check the configured SMTP login. This does not send an email or display your password.</p>
+{% if result %}<div role="status" class="notice">{{ result.status }} · Emails sent: {{ result.emails_sent }}</div>{% endif %}
+<form method="post">{% csrf_token %}<button type="submit">Check email connection</button></form>
+<p>AUTHENTICATION_PASSED means the SMTP login worked. CONNECTION_FAILED means the server connection failed or closed; it does not prove the password is incorrect. AUTHENTICATION_REJECTED means the server rejected the login.</p>
+<p>For Gmail, enable 2-Step Verification, then create an App Password at <a href="https://myaccount.google.com/apppasswords" rel="noreferrer">Google App Passwords</a>. Save the 16-character password in <code>WEB_EMAIL_PASSWORD</code> in your private <code>web/.env</code>. Restart only the Django web server to load changed email configuration.</p>
+<p>Equivalent command from the project folder:</p><pre><code>.\web\.venv\Scripts\python.exe web/manage.py product_email_check</code></pre>
+</section>{% endblock %}

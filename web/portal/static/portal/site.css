@@ -37,3 +37,5 @@
 
 .message-inbox .inline-choice{display:flex;align-items:center;gap:12px;min-height:44px}
 .message-inbox .inline-choice input[type="checkbox"]{width:20px;height:20px;min-height:20px;margin:0;flex:0 0 20px}
+.email-diagnostics{overflow-wrap:anywhere;display:grid;gap:20px}
+.email-diagnostics pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:12px}

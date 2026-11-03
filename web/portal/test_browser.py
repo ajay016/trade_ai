@@ -37,6 +37,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('status')).to_contain_text('REPLAY_BATCH_RECORDED')
         self.page.get_by_role('button',name='Record next replay receipt',exact=True).click()
         expect(self.page.get_by_role('status')).to_contain_text('REPLAY_RECEIPT_RECORDED')
+        self.page.get_by_label('Interpretation stream').select_option('browser-replay')
+        self.page.get_by_label('Channel ID',exact=True).fill('-100123')
+        self.page.get_by_role('button',name='Bind interpreter',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('INTERPRETER_BOUND')
+        self.page.get_by_label('Stream to interpret').select_option('browser-replay')
+        self.page.get_by_label('Account to interpret').select_option(str(self.account.pk))
+        self.page.get_by_role('button',name='Interpret next message',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('INTERPRETATION_RECORDED')
+        expect(self.page.get_by_text('CONTEXT_ONLY_NO_ORDER',exact=False)).to_be_visible()
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
@@ -45,6 +54,17 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.screenshot(path=str(folder/f'message-inbox-{width}.png'),full_page=True)
         self.go('/overview/');self.logout();self.login('alice')
         self.assertEqual(self.go('/controllers/message-inbox/').status,403)
+
+    def test_email_connection_screen_uses_no_send_check(self):
+        from unittest.mock import patch
+        self.login('owner');self.go('/controllers/')
+        self.page.get_by_role('link',name='Email connection check',exact=True).click()
+        with patch('accounts.mail_check.check',return_value={'status':'SMTP_CONNECTION_FAILED','emails_sent':0}):
+            self.page.get_by_role('button',name='Check email connection').click()
+            expect(self.page.get_by_role('status')).to_contain_text('SMTP_CONNECTION_FAILED')
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
 
     def test_owner_report_collection_navigation(self):
         from operations.models import WorkerHost
