@@ -119,11 +119,15 @@ def account_operations(request, account_id):
         return redirect('/login/')
     if not request.user.is_active or not request.user.is_superuser:
         return HttpResponse('Owner access required', status=403)
-    from operations.controls import account_status, control_observer, ACTIONS
+    from operations.controls import account_status, control_observer, relocate_observer, ACTIONS
     from operations.models import AccountWorker
     try:
         if request.method == 'POST':
             try:
+                if request.POST.get('action') == 'relocate':
+                    result = relocate_observer(request.user, account_id, request.POST.get('terminal_path', ''), source='web')
+                    messages.success(request, result['status']+'. The next observer check will refresh status.')
+                    return redirect('account-operations', account_id=account_id)
                 receipt, created = control_observer(request.user, account_id, request.POST.get('action'),
                     request.POST.get('request_id'), request.POST.get('reason'), source='web')
                 messages.success(request, f'{receipt.result_code}. '+
@@ -148,6 +152,7 @@ def account_operations(request, account_id):
             command=base+action+scope+' --request-id '+key+' --reason '+quote('Owner requested '+action)))
     return render(request, 'portal/account_operations.html', {
         'title':'Account operations', 'worker':status, 'controls':controls,
+        'relocate_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_fleet_relocate'+scope+' --terminal-path '+quote('C:\\REPLACEMENT_FOLDER\\terminal64.exe'),
         'status_command':base+'status'+scope})
 
 

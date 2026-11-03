@@ -1,5 +1,40 @@
 # Current project handoff
 
+## November 3, 15:26 Dhaka — actual Exness/IC Markets observation passed
+
+Owner uninstalled old MT5 and has two running replacements. Discovered paths:
+E:\Software\MetaTrader5 Apps\exness_demo_1\terminal64.exe and
+E:\Software\MetaTrader5 Apps\icmarket__demo_1\terminal64.exe. Read-only captures
+confirmed both DEMO; Exness matched existing product identity; IC Markets created
+a second owner reporting account. One-day capture: Exness0 accounting rows,
+IC Markets1 accounting row, both0positions. This is not a trade/profit count.
+
+Added shared verified relocate_observer service, product_fleet_relocate CLI and
+owner replacement-terminal form. Correct demo fingerprint required before path
+change; locks recheck active read/assignment; wrong-account/duplicate-slot rejected;
+pause and event history preserved. Applied verified Exness relocation, registered
+IC Markets slot/worker. One actual tick checked2 isolated subprocess workers:
+both READ_ONLY_READY, both0positions/0pending, orders_sent0. Actual deliberate
+cross-terminal reads both returned IDENTITY_MISMATCH, without persisting failed
+results or changing bindings. Both accounts belong to owner; not multi-customer
+execution acceptance.8.6c.2 real two-demo observation evidence now exists.
+
+Updated ignored reporting-task.json terminal path atomically after verified
+capture; preserved owner/account/schedule and private backup. No trading process
+or task restarted. Automatic reporting recovered15:26 Dhaka: CAUGHT_UP,0failures,
+LastTaskResult0. Fleet task LastTaskResult0 too. IC Markets automatic connection
+checks run, but incremental deal-report scheduling is still Exness-only.
+
+Tests:15 initial controls/browser checks then42 final controls/fleet/2browser
+checks passed in21.906s. Actual read-only broker checks above are separate evidence.
+First negative-check shell invocation had interactive syntax error; rerun as a
+complete script succeeded. No orders/login/account switch, risk/env/ML changes.
+Updated current demo start guide's Exness executable path only; did not run the
+legacy trader or resume it. Next local work remains8.4e automatic secure onboarding,
+8.4f/8.6c.3 per-account Telegram dispatch then real controls/recovery acceptance.
+Live server8.7 and Payment+email dependencies unchanged.
+
+
 ## November 3 — owner observer screens/server CLI and missing-terminal reporting
 
 Owner requires every operation button to have equivalent server commands using

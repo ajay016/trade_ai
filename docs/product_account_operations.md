@@ -66,14 +66,24 @@ lease; it never kills the terminal. A worker identity failure stays recorded and
 a recheck must establish identity afresh. Selecting `--component trading` fails
 explicitly with TRADING_INTEGRATION_UNAVAILABLE, with no trading action.
 
-### Reporting problem diagnosed November3
+### Replacement terminal and reporting recovery — November3
+
+The account page now includes **Verify replacement terminal** with an equivalent
+`product_fleet_relocate --owner platformowner --account ACCOUNT_UUID --terminal-path "NEW_PATH"`
+command (prefix with `.\web\.venv\Scripts\python.exe web/manage.py`). It checks the
+already-running terminal's demo identity before rebinding and refuses active-read,
+duplicate-slot or wrong-account cases. No login/password is requested.
 
 The configured `C:\Program Files\MetaTrader 5\terminal64.exe` no longer existed
 at the read-only check. Owner/account binding was valid. The collector now saves
 TERMINAL_PATH_MISSING, retains its history checkpoint and retries. Controllers
 shows the cause. It does not guess another terminal path or switch accounts.
 Restore the verified installation or separately verify/configure its replacement.
-No successful real two-account connection is claimed yet.
+Later November3, the owner supplied two running replacements. Both Exness and
+IC Markets workers passed together. The Exness report task recovered to CAUGHT_UP,
+zero failures and LastTaskResult0 at15:26 Dhaka after its path was updated.
+IC Markets has a captured report and automatic connection checks; automatic
+incremental IC Markets deal-report scheduling is not configured by this change.
 
 ### Tests
 

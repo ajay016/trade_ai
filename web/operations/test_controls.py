@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
+from unittest.mock import Mock
 import json
 import uuid
 from django.contrib.auth import get_user_model
@@ -8,7 +9,7 @@ from django.core.management import call_command, CommandError
 from django.db import connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from .controls import account_status, control_observer
+from .controls import account_status, control_observer, relocate_observer
 from .fleet import enqueue, place, claim, finish, request_recheck
 from .test_fleet import account, host, READY
 from .models import AccountWorker, WorkerControlRequest
@@ -125,6 +126,40 @@ class ControlTests(TestCase):
         with override_settings(REQUIRE_ROOT_MFA=True):
             self.client.force_login(self.root)
             self.assertEqual(self.client.get(path).status_code, 302)
+
+    def native_worker(self):
+        w=AccountWorker.objects.select_related('slot').get(pk=self.a.pk)
+        w.mode='mt5_readonly';w.save()
+        w.slot.fingerprint=self.a.identity_fingerprint;w.slot.save()
+        return w
+
+    def test_relocation_verified_identity_preserves_pause_and_history(self):
+        self.native_worker(); self.control('stop')
+        runner=Mock(return_value=READY)
+        result=relocate_observer(self.root,self.a.pk,'E:/replacement/terminal64.exe',probe_runner=runner)
+        w=AccountWorker.objects.select_related('slot').get(pk=self.a.pk)
+        self.assertEqual(result['orders_sent'],0);self.assertFalse(w.enabled)
+        self.assertEqual(w.slot.terminal_path, 'e:\\replacement\\terminal64.exe')
+        relocate_observer(self.root,self.a.pk,'E:/replacement/terminal64.exe',probe_runner=runner)
+        self.assertEqual(WorkerControlRequest.objects.filter(action='relocate').count(),1)
+        self.assertEqual(runner.call_args.args[0]['fingerprint'],self.a.identity_fingerprint)
+
+    def test_relocation_wrong_account_and_busy_read_cannot_change_binding(self):
+        w=self.native_worker(); original=w.slot.terminal_path
+        with self.assertRaises(ValidationError):
+            relocate_observer(self.root,self.a.pk,'E:/replacement/terminal64.exe',probe_runner=lambda _:dict(status='IDENTITY_MISMATCH',orders_sent=0))
+        claim(self.a.pk,self.h.pk)
+        with self.assertRaises(ValidationError):
+            relocate_observer(self.root,self.a.pk,'E:/replacement/terminal64.exe',probe_runner=lambda _:READY)
+        w.slot.refresh_from_db();self.assertEqual(w.slot.terminal_path,original)
+
+    def test_relocation_invalid_path_and_customer_denied_before_probe(self):
+        self.native_worker();runner=Mock(return_value=READY)
+        with self.assertRaises(PermissionDenied):
+            relocate_observer(self.user,self.a.pk,'E:/replacement/terminal64.exe',probe_runner=runner)
+        with self.assertRaises(ValidationError):
+            relocate_observer(self.root,self.a.pk,'../terminal64.exe',probe_runner=runner)
+        runner.assert_not_called()
 
 
 class ControlRaceTests(TransactionTestCase):

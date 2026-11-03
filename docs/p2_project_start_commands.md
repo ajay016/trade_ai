@@ -22,7 +22,7 @@ PowerShell execution policy are not required.
 ## 2. Start — Terminal 1
 
 ```powershell
-.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run run --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run run --terminal-path "E:\Software\MetaTrader5 Apps\exness_demo_1\terminal64.exe"
 ```
 
 Start **one controller only**. Leave this terminal open. It waits for fresh
@@ -75,7 +75,7 @@ starting the new process. Do not start a second process over the first.
 Stop the old controller first if it is still running. With MT5 connected:
 
 ```powershell
-.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run resume --terminal-path "E:\Software\MetaTrader5 Apps\exness_demo_1\terminal64.exe"
 ```
 
 This reconciles the account; it **does not start trading or send orders**.
@@ -86,6 +86,12 @@ Never delete halts, ledgers or approvals to force a start. Verified manual trade
 can coexist under the existing policy; recovery does not close or modify them.
 
 ## Latest verified checkpoint — November 2, 2026
+
+November3 path update: the owner uninstalled the old Program Files terminal.
+The new Exness path in these commands was read-only verified as the same demo
+account. No legacy controller run/resume/startup acceptance was performed during
+that check. The IC Markets terminal is a separate read-only product worker;
+do not launch a second legacy controller against shared ledgers.
 
 At approximately 02:41 Dhaka, MT5 was running, the controller was stopped, and
 read-only recovery returned `P2_DEMO_RESTART_CHECK_PASSED`. There were no open

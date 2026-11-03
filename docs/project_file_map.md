@@ -1,5 +1,12 @@
 # Project file map
 
+November3 terminal replacement: operations/controls.py::relocate_observer performs
+fresh demo-identity verification and locked observer-path replacement;
+operations/management/commands/product_fleet_relocate.py and portal owner form use
+the same service. Tests cover wrong identity, active reads, repeat binding,
+authorization and browser submission. No broker-order or login call is added.
+
+
 November3: `web/operations/controls.py` shares active-root authorization,
 idempotent account-observer operations and status/history between owner pages and
 `management/commands/product_account_control.py`. Operations migration0003 adds

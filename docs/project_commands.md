@@ -1,5 +1,14 @@
 # Project command reference
 
+November3 real two-demo observation verified. Replacement-terminal command:
+`.\web\.venv\Scripts\python.exe web/manage.py product_fleet_relocate --owner platformowner --account ACCOUNT_UUID --terminal-path "NEW_TERMINAL64_PATH"`.
+Same operation is on the owner account operations screen. It verifies identity
+before rebinding; no orders or login changes. Current installed paths/status are
+in windows_mt5_fleet_commands.md; legacy demo guide now uses the verified new
+Exness executable path. Tests: test_product.py operations.test_controls
+operations.test_fleet plus the two owner browser journeys (42 passed).
+
+
 November3 owner screen/CLI parity: see
 [product_account_operations.md](product_account_operations.md) for all commands
 and their meanings. In the owner Controllers page choose Status, controls & server

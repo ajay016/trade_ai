@@ -504,7 +504,7 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.6a | Durable command records, account leases and duplicate-effect prevention | Simulated tests passed |
 | 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local done; disabled by default; simulated endpoints only |
 | 8.6c.1 | Windows host/slot registry, durable placement queue and capacity locking | Implemented and tested locally; simulated scale, not real MT5 capacity |
-| 8.6c.2 | Separate read-only account processes, identity checks, heartbeat and bounded retries | Implemented/tested; real two-account connection acceptance still pending |
+| 8.6c.2 | Separate read-only account processes, identity checks, heartbeat and bounded retries | November3: both actual Exness/IC Markets owner demo workers returned READ_ONLY_READY together; cross-terminal identity checks rejected both wrong targets. This verifies two-account observation, not customer trading |
 | 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Pending; read-only workers cannot trade |
 | 8.6d.1 | Owner account observation screen and equivalent server CLI, permissions, audit and idempotency | Implemented locally; observer Start/Stop/Resume/Restart/Recheck are read-only, not trading controls |
 | 8.6d.2 | Owner trading Start/Stop/Resume/Restart/status with equivalent server commands and broker/worker confirmations | Pending real8.6c.3 adapter; cannot be substituted by observer controls |

@@ -1,6 +1,7 @@
 """Shared owner UI/CLI operations. Observation is not trading execution."""
 from datetime import timedelta
 import uuid
+from pathlib import PureWindowsPath
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -9,6 +10,58 @@ from .models import AccountWorker, WorkerControlRequest, WorkerEvent
 from .services import _root
 
 ACTIONS = ('start', 'stop', 'resume', 'restart', 'recheck')
+
+
+def relocate_observer(actor, account_id, terminal_path, *, probe_runner=None, source='cli'):
+    """Verify the same demo identity before replacing a terminal installation path."""
+    _root(actor)
+    if source not in ('web', 'cli'):
+        raise ValidationError('Invalid operation source')
+    from .fleet_runtime import run_probe
+    from .models import TerminalSlot, WorkerHost
+    if not isinstance(terminal_path, str) or not 1 <= len(terminal_path) <= 500:
+        raise ValidationError('A bounded terminal executable path is required')
+    worker = AccountWorker.objects.select_related('account', 'slot').get(pk=account_id)
+    path = PureWindowsPath(terminal_path)
+    if not path.is_absolute() or path.name.casefold() != 'terminal64.exe' or '..' in path.parts or str(path).startswith('\\\\'):
+        raise ValidationError('Use a local absolute terminal64.exe path')
+    if worker.mode != 'mt5_readonly' or worker.account.environment != 'demo' or not worker.slot_id:
+        raise ValidationError('An assigned read-only demo worker is required')
+    original_slot, original_path = worker.slot_id, worker.slot.terminal_path
+    job = dict(mode='mt5_readonly', terminal_path=str(path), broker=worker.account.broker,
+               server=worker.account.server, fingerprint=worker.account.identity_fingerprint)
+    result = (probe_runner or run_probe)(job)
+    if not isinstance(result, dict) or result.get('status') != 'READ_ONLY_READY' or type(result.get('orders_sent')) is not int or result['orders_sent'] != 0:
+        raise ValidationError('Replacement terminal did not confirm the registered demo account; binding unchanged')
+    # Network/IPC verification happens outside DB locks. Recheck assignment and
+    # lease under locks before saving; a probe is not authority to swap accounts.
+    with transaction.atomic():
+        _root(get_user_model().objects.select_for_update().get(pk=actor.pk))
+        WorkerHost.objects.select_for_update().get(pk=worker.slot.host_id)
+        saved = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
+        if saved.slot_id != original_slot or saved.account.identity_fingerprint != job['fingerprint'] or not saved.account.owner.is_active or (saved.account.broker, saved.account.server) != (job['broker'],job['server']):
+            raise ValidationError('Account assignment changed; verify again')
+        slot = TerminalSlot.objects.select_for_update().get(pk=original_slot)
+        if slot.terminal_path != original_path or saved.lease_until and saved.lease_until > timezone.now():
+            raise ValidationError('A check or binding change is in progress; retry when it finishes')
+        if slot.fingerprint != job['fingerprint'] or saved.account.environment != 'demo':
+            raise ValidationError('Slot identity changed; binding unchanged')
+        normalized = str(path).casefold()
+        if TerminalSlot.objects.filter(host=slot.host, terminal_path=normalized).exclude(pk=slot.pk).exists():
+            raise ValidationError('This terminal is already assigned to another slot')
+        if normalized != slot.terminal_path:
+            slot.terminal_path = normalized
+            slot.save(update_fields=['terminal_path'])
+            saved.next_attempt_at = None
+            saved.token = None
+            saved.lease_until = None
+            saved.code = 'TERMINAL_REBOUND_CHECK_REQUIRED'
+            saved.state = 'assigned'
+            saved.save()
+            WorkerEvent.objects.create(worker=saved, code=saved.code, generation=saved.generation)
+            WorkerControlRequest.objects.create(actor=actor, worker=saved, request_id=uuid.uuid4(),
+                action='relocate', reason='Verified replacement MT5 installation', source=source, result_code='TERMINAL_REBOUND_CHECK_REQUIRED')
+    return {'status':'TERMINAL_BOUND_IDENTITY_VERIFIED', 'orders_sent':0, 'trading_changed':False}
 
 
 def account_status(actor, account_id):

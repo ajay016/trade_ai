@@ -1,5 +1,13 @@
 # XAUUSD research plan
 
+November3 operational evidence: actual Exness and IC Markets owner demo observers
+passed in one tick; swapped-terminal identity checks rejected both targets.
+Exness incremental reporting recovered after verified executable relocation.
+42 focused product tests passed. This completes two-account read-only verification
+in8.6c.2; not live execution or an ML research result. Local next8.4e then8.4f/
+8.6c.3; server/payment/email work retains its existing deferred dependencies.
+
+
 November3 product-only checkpoint:8.6d.1 owner observer controls/server CLI and
 8.5d missing-terminal diagnostics implemented.302 full product tests passed,
 including17 browser journeys; final12 focused tests passed separately (overlap).

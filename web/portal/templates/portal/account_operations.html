@@ -29,6 +29,10 @@
       <details><summary>Equivalent server command</summary><pre><code>{{ control.command }}</code></pre><p>Reuse the same request ID and reason to retry this exact request without repeating its effect.</p></details>
     </article>{% endfor %}</div>
   </section>
+  <section class="panel"><h2>Replacement MT5 installation</h2><p>For an already assigned demo account, enter the new terminal path after reinstalling MT5. The terminal must already be running and connected to the same account. A read-only identity check must pass before its binding changes.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="relocate"><label>New terminal64.exe path<input name="terminal_path" maxlength="500" required placeholder="C:\TradingTerminals\Account-1\terminal64.exe"></label><button type="submit">Verify replacement terminal</button></form>
+    <details><summary>Equivalent replacement command</summary><pre><code>{{ relocate_command }}</code></pre><p>Replace the example path. This does not log in, switch accounts, or start trading. Verification may take up to 35 seconds.</p></details>
+  </section>
   <section class="panel"><h2>Trading controls — integration pending</h2><p>Start trading, Stop controller, Resume trading, Restart controller and Close all trades require the real account execution adapter. No trading action can be submitted here yet.</p></section>
   <section class="panel"><h2>Owner operation history</h2><p>Receipts record requests; current broker connectivity is shown above.</p>
     {% for item in worker.requests %}<article class="package-row"><strong>{{ item.action }} · {{ item.result_code }}</strong><p>{{ item.created_at }} · {{ item.actor__username }} · {{ item.source }}</p><p>{{ item.reason }}</p><small>Request: {{ item.request_id }}</small></article>{% empty %}<p>No owner operations recorded.</p>{% endfor %}

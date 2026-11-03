@@ -8,7 +8,9 @@ close or modify orders. No broker passwords are command-line arguments.
 ## What is installed on this PC
 
 Host `local-pc`: three configured capacity slots, three concurrent observation
-processes maximum. One existing owner account/terminal is registered initially.
+processes maximum. Two owner demo accounts are now registered and verified:
+Exness at `E:\Software\MetaTrader5 Apps\exness_demo_1\terminal64.exe` and IC Markets
+at `E:\Software\MetaTrader5 Apps\icmarket__demo_1\terminal64.exe` (November3).
 This is observer capacity, not a change to the trading signal-group/risk limits.
 Windows task `TradeAI-ReadOnly-Fleet-local-pc` runs one bounded tick each minute
 and at sign-in. Keep Windows signed in and awake. Task success means the tick
@@ -52,6 +54,19 @@ Unassigned accounts wait for a compatible free slot. Secure automatic terminal
 provisioning and trading dispatch remain subsequent acceptance gates.
 
 ## Stop, restart and inspect these observers
+
+For a reinstalled terminal, open the owner's account operations page and use
+**Verify replacement terminal**, or run the matching trusted-server command:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_fleet_relocate --owner platformowner --account ACCOUNT_UUID --terminal-path "E:\Software\MetaTrader5 Apps\exness_demo_1\terminal64.exe"
+```
+
+This must verify the existing demo identity before rebinding; a wrong terminal or
+an active observation leaves the old binding unchanged. It preserves stopped
+observer state and history. This changes neither reporting-task configuration nor
+the legacy trading controller. The owner report task's Exness path was separately
+updated after verified capture; its account binding and schedule were preserved.
 
 ```powershell
 # Disable future scheduled checks; any current bounded read finishes.

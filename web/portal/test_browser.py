@@ -96,6 +96,30 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         f.get_by_role('button').click();expect(self.page.get_by_role('alert')).to_be_visible()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
 
+    def test_owner_replacement_terminal_verifies_before_rebinding(self):
+        from unittest.mock import patch
+        from operations.fleet import enqueue, register_host, register_slot, place
+        from operations.models import AccountWorker, WorkerHost
+        def setup():
+            self.account.identity_fingerprint='a'*64; self.account.server='demo'; self.account.save()
+            enqueue(self.account)
+            host=register_host('replacement-node','mt5_readonly',1,1)
+            WorkerHost.objects.filter(pk=host.pk).update(heartbeat_at=timezone.now())
+            register_slot(host,'one','C:/old/terminal64.exe','Fixture','demo','a'*64)
+            place(host.pk)
+        self.db(setup)
+        self.login('owner'); self.go(f'/controllers/accounts/{self.account.pk}/')
+        self.page.get_by_label('New terminal64.exe path').fill('E:/new/terminal64.exe')
+        with patch('operations.fleet_runtime.run_probe', return_value={'status':'IDENTITY_MISMATCH','orders_sent':0}):
+            self.page.get_by_role('button',name='Verify replacement terminal').click()
+            expect(self.page.get_by_role('alert')).to_contain_text('binding unchanged')
+        self.assertEqual(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.terminal_path),'c:\\old\\terminal64.exe')
+        self.page.get_by_label('New terminal64.exe path').fill('E:/new/terminal64.exe')
+        with patch('operations.fleet_runtime.run_probe', return_value={'status':'READ_ONLY_READY','snapshot':{'positions':0,'pending':0},'orders_sent':0}):
+            self.page.get_by_role('button',name='Verify replacement terminal').click()
+            expect(self.page.get_by_role('status')).to_contain_text('TERMINAL_BOUND_IDENTITY_VERIFIED')
+        self.assertEqual(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.terminal_path),'e:\\new\\terminal64.exe')
+
     def test_owner_account_operations_and_matching_server_commands(self):
         from operations.fleet import enqueue
         from operations.models import AccountWorker, WorkerControlRequest

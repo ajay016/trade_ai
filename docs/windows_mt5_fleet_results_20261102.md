@@ -1,5 +1,18 @@
 # Windows MT5 fleet: first implementation evidence
 
+## November3 follow-up: actual two-demo read-only verification
+
+Both running replacement terminals were verified as demo accounts and registered
+under the owner. Exness matches the historical product identity. One bounded
+fleet tick checked two separate processes: both READ_ONLY_READY, both0positions/
+0pending,0orders sent. Deliberately using each other's terminal path returned
+IDENTITY_MISMATCH in both directions without modifying bindings. Exness scheduled
+reporting recovered to CAUGHT_UP/0failures/LastTaskResult0 at15:26 Dhaka.
+IC Markets incremental deal-report scheduling is not yet configured; its ongoing
+connection observations are enabled.42 focused controls/fleet/browser tests passed
+for verified terminal relocation. This supersedes the earlier missing-terminal
+blocker below, not the remaining execution/provisioning/customer acceptance gates.
+
 ## Scope and conclusion
 
 Implemented Phase8.6c.1 and the read-only process/recovery subset of8.6c.2/f.
