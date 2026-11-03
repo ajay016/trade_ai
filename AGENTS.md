@@ -73,3 +73,18 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
   mathematical, filtering, selection, and persistence logic. Do not comment
   obvious syntax line by line; comments must explain why a block exists and what
   invariant it protects.
+
+## Owner's preferred plan format (November 3, 2026)
+- Present plans and remaining-work updates in these three clearly separated
+  categories: **Local PC**, **Live server**, and **Payment + email**.
+- Within each category, retain the established phase/subphase numbers, explain
+  the work in plain language, and clearly separate completed work from work left.
+- Distinguish local implementation/simulated tests from real broker or deployed
+  acceptance. If a subphase spans categories, label its local and deployment
+  portions explicitly rather than implying completion of both.
+- Identify the immediate next implementation and any external dependency.
+  List deferred/separate work briefly afterward (MetaApi, native Android, ML).
+- Current owner direction: prioritize local development. Keep Whop and crypto
+  payments; defer payment integration/real-payment testing until the owner
+  finalizes the domain and hosting. Use the owner's secondary personal email
+  for email testing; sender/SMTP setup still needs secure configuration.
