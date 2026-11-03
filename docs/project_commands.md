@@ -1,5 +1,16 @@
 # Project command reference
 
+<!-- signal-inbox-20261103-start -->
+## November3 message inbox continuation
+
+New bounded manage.py command: product_signal_inbox route/import/replay/status.
+Owner screen: /controllers/message-inbox/. Exact commands and replay JSON schema
+in product_message_inbox.md. No Telegram connection, broker send or new background
+task. Route disable affects future replay delivery only. Test via
+web/scripts/test_product.py operations.test_signal_inbox plus the matching
+portal browser journey. New migration0006 applied after50-table backup/restore.
+<!-- signal-inbox-20261103-end -->
+
 <!-- enrollment-20261103-start -->
 ## November3 product continuation commands
 

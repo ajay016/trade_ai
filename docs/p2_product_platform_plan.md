@@ -689,3 +689,21 @@ Next 8.5d: automatic/incremental product reporting with durable checkpoints and 
 ### November3 continued local implementation
 
 8.5d now supports all bound account workers with fair bounded reporting ticks, owner screen and matching CLI. Existing hidden reporting task was updated to fleet mode and returned0. Actual Exness and IC Markets reports caught up, with zero failures/orders. Stored accounting rows:294 Exness and1 IC Markets; these are accounting rows, not numbers of trades. Exness ledger attribution verified; IC Markets attribution remains unverified.8.4e.2 migration0005 applied after48-table backup/restore verification. Fresh prepared-terminal login acceptance is still required. Next independent8.6c.3 work: durable account-scoped message delivery before actual broker dispatch; no legacy controller/risk/ML changes.
+
+
+### Local PC8.6c.3a — durable message transport (November3 continuation)
+
+Split8.6c.3 into: **a** durable per-account message transport/replay; **b** isolated
+Telegram interpretation/execution adapter with private state, fresh entitlement
+and unchanged risk checks; **c** real multi-account demo acceptance. This is a
+breakdown of existing integration work, not a claim that product trading is ready.
+3a implemented: stable event keys, arrival order, reply metadata, immutable
+revision/deletion records, explicit future-only routes, account-isolated replay
+receipts and expired-claim recovery. No Telegram session or broker adapter is
+connected to it. 362 full product tests passed;16 final focused tests and the repeated browser
+journey passed after validation/status/UI corrections. Includes300-account fan-out,
+concurrent duplicate/claim cases, and mobile/tablet/desktop navigation.
+3b/3c remain; prepared-terminal broker-login acceptance still needs credentials
+entered by the owner through the secure flow. No saved passwords are extracted.
+
+Migration0006 applied after50-table backup/restore verification. No real replay routes/messages or broker credentials seeded. Existing owner-demo service inspection confirmed hardcoded owner_demo workspace, Exness selection and initial100 balance bootstrap; it must not be cloned for customer accounts.8.6c.3b needs account-specific configuration, policy/approval binding, private ledgers, broker intents and recovery before actual sending.

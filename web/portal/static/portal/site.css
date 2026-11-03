@@ -34,3 +34,6 @@
 @media(min-width:768px) and (max-width:1199px){.sidebar{width:190px}.sidebar .brand span,.side-nav span{display:inline}.side-nav a{justify-content:flex-start}.workspace{margin-left:190px;width:calc(100% - 190px)}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{gap:30px}.hero h1{font-size:42px}}
 
 .account-operations{margin-left:0;width:100%;max-width:1440px;margin-inline:auto}.account-operations pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--workspace,#f4f7f9);padding:16px;border-radius:8px;font-size:12px}.account-operations .topbar{flex-wrap:wrap;gap:12px}.account-operations .package-row{min-width:0}.account-operations small{overflow-wrap:anywhere}.account-operations dd{overflow-wrap:anywhere}
+
+.message-inbox .inline-choice{display:flex;align-items:center;gap:12px;min-height:44px}
+.message-inbox .inline-choice input[type="checkbox"]{width:20px;height:20px;min-height:20px;margin:0;flex:0 0 20px}

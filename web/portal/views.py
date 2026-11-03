@@ -133,6 +133,39 @@ def fleet_reports(request):
     return render(request,'portal/fleet_reports.html',{'hosts':WorkerHost.objects.all(),'rows':rows})
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def signal_inbox(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from operations.signal_inbox import route,import_batch,replay_once
+    from operations.models import SignalRoute,SignalDelivery,SignalStream
+    from trading.models import TradingAccount
+    from django.core.exceptions import ObjectDoesNotExist
+    if request.method=='POST':
+        try:
+            name=request.POST.get('stream','')
+            action=request.POST.get('action')
+            if action=='route':
+                row=route(request.user,name,request.POST.get('account'),request.POST.get('enabled')=='on')
+                result={'status':'REPLAY_ROUTE_SAVED','enabled':row.enabled,'orders_sent':0}
+            elif action=='import':
+                upload=request.FILES.get('file')
+                if not upload:raise ValidationError('Select a replay JSON file')
+                result=import_batch(request.user,name,upload.read(2*1024*1024+1))
+            elif action=='replay':result=replay_once(request.user,request.POST.get('account'),name)
+            else:raise ValidationError('Unknown replay action')
+            messages.success(request,json.dumps(result))
+        except (ObjectDoesNotExist,ValidationError,ValueError):
+            messages.error(request,'Replay configuration or envelope rejected; no trading actions.')
+        return redirect('signal-inbox')
+    return render(request,'portal/signal_inbox.html',{
+        'accounts':TradingAccount.objects.filter(environment='demo')[:300],
+        'streams':SignalStream.objects.all()[:100],
+        'routes':SignalRoute.objects.select_related('stream','account__owner').order_by('-updated_at')[:300],
+        'deliveries':SignalDelivery.objects.select_related('account','envelope__stream').order_by('-envelope__received_at','-envelope__sequence')[:100]})
+
+
 class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 

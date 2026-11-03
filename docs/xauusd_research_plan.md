@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+<!-- signal-inbox-20261103-start -->
+## November3 product message transport only
+
+8.6c.3a local replay inbox implemented with account isolation and message revision
+preservation. No Telegram collector, market data, models, risk policy or actual
+execution changed. Tests exercise transport, not predictive performance or trading
+acceptance. Next8.6c.3b actual account adapter; ML remains with the other chat.
+<!-- signal-inbox-20261103-end -->
+
 <!-- enrollment-20261103-start -->
 ## November3 product-only continuation
 

@@ -22,6 +22,30 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_message_replay_routing_import_receipt_and_customer_denial(self):
+        import json
+        from operations.test_signal_inbox import message
+        self.login('owner');self.go('/controllers/')
+        self.page.get_by_role('link',name='Message delivery rehearsal',exact=True).click()
+        self.page.get_by_label('Stream name',exact=True).fill('browser-replay')
+        self.page.get_by_label('Account',exact=True).select_option(str(self.account.pk))
+        self.page.get_by_role('button',name='Save replay route',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('REPLAY_ROUTE_SAVED')
+        self.page.get_by_label('Import stream').select_option('browser-replay')
+        self.page.get_by_label('Replay JSON file').set_input_files({'name':'replay.json','mimeType':'application/json','buffer':json.dumps([message()]).encode()})
+        self.page.get_by_role('button',name='Import replay sequence',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('REPLAY_BATCH_RECORDED')
+        self.page.get_by_role('button',name='Record next replay receipt',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('REPLAY_RECEIPT_RECORDED')
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.screenshot(path=str(folder/f'message-inbox-{width}.png'),full_page=True)
+        self.go('/overview/');self.logout();self.login('alice')
+        self.assertEqual(self.go('/controllers/message-inbox/').status,403)
+
     def test_owner_report_collection_navigation(self):
         from operations.models import WorkerHost
         from unittest.mock import patch

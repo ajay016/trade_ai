@@ -34,7 +34,7 @@ class Command(BaseCommand):
                 self.stdout.write('FLEET_REPORTS_STOPPED_NO_TRADING_CHANGED');return
             except (OperationalError,InterfaceError):
                 close_old_connections()
-                if options['action']=='tick':raise CommandError('REPORTING_STORAGE_UNAVAILABLE') from None
+                if options['action']!='run':raise CommandError('REPORTING_STORAGE_UNAVAILABLE') from None
                 self.stdout.write('REPORTING_STORAGE_UNAVAILABLE_RETRYING');time.sleep(10)
             except (ObjectDoesNotExist,PermissionDenied,ValidationError):
                 raise CommandError('FLEET_REPORTING_CONFIGURATION_REQUIRES_REVIEW') from None

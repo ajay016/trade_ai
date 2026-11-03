@@ -13,6 +13,13 @@ from .models import CollectionProgress
 
 
 class FleetCollectionTests(PreparationFixtures,TestCase):
+    def test_status_database_outage_returns_instead_of_looping(self):
+        from django.db import OperationalError
+        from django.core.management import CommandError
+        with patch('reporting.management.commands.product_fleet_reports.WorkerHost.objects.get',side_effect=OperationalError('unavailable')):
+            with self.assertRaisesMessage(CommandError,'REPORTING_STORAGE_UNAVAILABLE'):
+                call_command('product_fleet_reports','status',owner=self.root.username,host=self.h.name)
+
     def setUp(self):
         super().setUp()
         for index,a in enumerate((self.a,self.b)):

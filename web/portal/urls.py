@@ -3,6 +3,7 @@ from . import views
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
 urlpatterns += [path('controllers/report-collection/', views.fleet_reports, name='fleet-report-collection')]
+urlpatterns += [path('controllers/message-inbox/', views.signal_inbox, name='signal-inbox')]
 urlpatterns += [path('controllers/provisioning/', views.provisioning, name='terminal-provisioning')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_operations, name='account-operations')]

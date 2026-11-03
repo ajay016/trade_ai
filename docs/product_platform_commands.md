@@ -1,5 +1,7 @@
 # Start, stop and test the Django product
 
+Owner message delivery rehearsal and exact commands: [product_message_inbox.md](product_message_inbox.md). Replay transport only; it does not trade.
+
 Secure demo enrollment: **Accounts → account → Secure demo connection**.
 [product_secure_enrollment.md](product_secure_enrollment.md) documents credential
 prompts, connection verification and the separate bounded onboarding/recovery loop.

@@ -1,5 +1,30 @@
 # Current project handoff
 
+<!-- signal-inbox-20261103-start -->
+## November3 continuation — Local PC8.6c.3a message transport
+
+Commit4cd124c contains enrollment, entry prerequisites and fleet reporting.
+Continued independently into durable account message transport. Root screen/CLI
+routes future arrivals, imports atomic bounded replay files, preserves arrival
+order/replies/edits/deletions, and records per-account replay receipts with fencing.
+No Telegram session or broker adapter is attached.362 full product tests passed
+225.833s;16 final focused tests passed6.582s; browser journey passed again3.706s
+after screenshot-driven checkbox/layout correction.300-account fan-out tested
+synthetically, not300 real terminals. Malformed envelopes rejected atomically;
+reporting status now exits on DB outage instead of entering the run-loop retry.
+Migration0006 applied after50-table backup+temporary restore verification. No
+real routes/messages or broker credentials were seeded. Existing hidden fleet
+reporting task remains enabled; no trading/risk/ML actions.
+Next8.6c.3b: account-specific engine adapter, policy/approval binding, private
+ledger, actual-send entitlement/risk checks and order-aware recovery. Inspected
+legacy p2_demo_run service hardcodes owner_demo files, Exness and initial100
+balance bootstrap; do not copy it for customers or copy its approval to another
+account. Fresh managed-terminal login acceptance still requires owner-entered
+credentials; none extracted.8.6c.3c/8.6d.2/e real controls and multi-account demo
+acceptance remain. Live-server and payment/email external gates unchanged.
+Docs product_message_inbox.md and categorized product/fleet plans updated.
+<!-- signal-inbox-20261103-end -->
+
 <!-- enrollment-20261103-start -->
 ## November3 continuation — enrollment, entry prerequisites, fleet reporting
 

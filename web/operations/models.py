@@ -184,3 +184,70 @@ class EnrollmentEvent(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT)
     code = models.CharField(max_length=48)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class SignalStream(models.Model):
+    """Durable arrival order, independent of any account's execution state."""
+    name = models.SlugField(unique=True)
+    sequence = models.PositiveBigIntegerField(default=0)
+
+
+class SignalRoute(models.Model):
+    stream = models.ForeignKey(SignalStream, on_delete=models.PROTECT)
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    enabled = models.BooleanField(default=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['stream','account'],name='signal_route_once')]
+
+
+class SignalEnvelope(models.Model):
+    stream = models.ForeignKey(SignalStream, on_delete=models.PROTECT)
+    sequence = models.PositiveBigIntegerField()
+    event_key = models.UUIDField()
+    provider_message_id = models.PositiveBigIntegerField()
+    kind = models.CharField(max_length=8,choices=[(v,v) for v in ('new','edit','delete')])
+    reply_to = models.PositiveBigIntegerField(null=True)
+    text = models.TextField()
+    published_at = models.DateTimeField()
+    received_at = models.DateTimeField(auto_now_add=True)
+    digest = models.CharField(max_length=64)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    def save(self,*args,**kwargs):
+        from django.core.exceptions import ValidationError
+        if not self._state.adding:raise ValidationError('Message evidence is append-only; record a new revision')
+        return super().save(*args,**kwargs)
+
+    def delete(self,*args,**kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError('Retain message evidence and record a deletion event')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['stream','event_key'],name='signal_event_once'),
+                       models.UniqueConstraint(fields=['stream','sequence'],name='signal_arrival_once')]
+
+
+class SignalRouteChange(models.Model):
+    route = models.ForeignKey(SignalRoute,on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    enabled = models.BooleanField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class SignalDelivery(models.Model):
+    envelope = models.ForeignKey(SignalEnvelope, on_delete=models.PROTECT)
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    # This queue is deliberately replay-only until the real adapter has its own
+    # order intents, reconciliation and risk gates. A receipt is never an order.
+    state = models.CharField(max_length=16,default='replay_queued')
+    token = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    attempts = models.PositiveIntegerField(default=0)
+    completed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['envelope','account'],name='signal_account_delivery_once')]
+        indexes = [models.Index(fields=['account','state'])]

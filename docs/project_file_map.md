@@ -1,5 +1,17 @@
 # Project file map
 
+<!-- signal-inbox-20261103-start -->
+## November3 message inbox continuation
+
+operations/signal_inbox.py: atomic ingestion, stable event keys, per-stream arrival
+order, future-only routes, per-account replay claims/acknowledgements and fencing.
+models.py + migrations/0006_signal_inbox.py: streams, immutable envelope evidence,
+routes/audit changes, deliveries. product_signal_inbox command shares services
+with portal/signal_inbox.html owner forms. test_signal_inbox.py exercises failure,
+duplicate, wrong-target, edit/delete, sequence and300-account transport behavior.
+This does not yet implement language interpretation or broker execution.
+<!-- signal-inbox-20261103-end -->
+
 <!-- enrollment-20261103-start -->
 ## November3 product continuation files
 
