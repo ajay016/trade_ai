@@ -16,6 +16,8 @@ from operations import views as operations
 from . import forms
 from uuid import UUID
 from django.http import Http404
+from django.core.exceptions import ValidationError, PermissionDenied
+import uuid
 
 
 def invoke(request, view, payload=None, **kwargs):
@@ -111,6 +113,45 @@ class PageError(Exception):
 
 
 @never_cache
+@require_http_methods(['GET', 'POST'])
+def account_operations(request, account_id):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_active or not request.user.is_superuser:
+        return HttpResponse('Owner access required', status=403)
+    from operations.controls import account_status, control_observer, ACTIONS
+    from operations.models import AccountWorker
+    try:
+        if request.method == 'POST':
+            try:
+                receipt, created = control_observer(request.user, account_id, request.POST.get('action'),
+                    request.POST.get('request_id'), request.POST.get('reason'), source='web')
+                messages.success(request, f'{receipt.result_code}. '+
+                    ('Request recorded; status below shows subsequent observations.' if created else 'Existing request returned; no duplicate operation.'))
+            except (ValidationError, PermissionDenied) as exc:
+                messages.error(request, ' '.join(exc.messages) if isinstance(exc, ValidationError) else 'Owner access required')
+            return redirect('account-operations', account_id=account_id)
+        status = account_status(request.user, account_id)
+    except AccountWorker.DoesNotExist:
+        raise Http404('No account worker registered') from None
+    # Display copyable PowerShell arguments without interpolating shell syntax
+    # from a username. Both terminal and browser call control_observer().
+    quote = lambda value: "'"+str(value).replace("'", "''")+"'"
+    base = '.\\web\\.venv\\Scripts\\python.exe web/manage.py product_account_control '
+    scope = ' --owner '+quote(request.user.username)+' --account '+str(account_id)
+    labels = dict(start='Start observer', stop='Stop observer', resume='Resume observer',
+                  restart='Restart observer checks', recheck='Check connection again')
+    controls = []
+    for action in ACTIONS:
+        key = str(uuid.uuid4())
+        controls.append(dict(action=action, label=labels[action], request_id=key,
+            command=base+action+scope+' --request-id '+key+' --reason '+quote('Owner requested '+action)))
+    return render(request, 'portal/account_operations.html', {
+        'title':'Account operations', 'worker':status, 'controls':controls,
+        'status_command':base+'status'+scope})
+
+
+@never_cache
 @require_http_methods(["POST"])
 def action(request, action):
     if not allowed(request):return redirect('/login/')
@@ -152,7 +193,11 @@ def workspace(request,page='overview',account_id=None):
             c['next_offset']=c['report']['offset']+100;c['previous_offset']=max(0,c['report']['offset']-100)
         if page in ('notifications','controllers','incidents'):c['observations']=read(request,reporting.observations)
         if root and page in ('controllers','incidents'):c['controller_data']=read(request,reporting.controller_workspace)
-        if page=='controllers':c['commands']=read(request,operations.commands)['commands']
+        if page=='controllers':
+            c['commands']=read(request,operations.commands)['commands']
+            c['fleet']=read(request,operations.fleet_status)
+            c['fleet_next']=c['fleet']['offset']+100
+            c['fleet_previous']=max(0,c['fleet']['offset']-100)
         if page=='help' and root:c['readiness']=read(request,operations.readiness)
         if page in ('subscription','packages','users'):
             c.update(read(request,billing.packages))

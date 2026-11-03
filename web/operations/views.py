@@ -30,3 +30,21 @@ def readiness(request):
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"}, status=403)
     return JsonResponse(readiness_report())
+
+
+@require_http_methods(["GET"])
+@authenticated
+def fleet_status(request):
+    if not request.user.is_superuser:
+        return JsonResponse({"error":"root_required"}, status=403)
+    from .fleet import status_rows
+    from .models import WorkerHost
+    try:
+        offset = int(request.GET.get('fleet_offset', 0))
+        if offset < 0:
+            raise ValueError
+    except ValueError:
+        return JsonResponse({'error':'invalid_offset'}, status=400)
+    result = status_rows(offset=offset)
+    result['hosts'] = list(WorkerHost.objects.order_by('name').values('name','mode','capacity','concurrency','enabled','heartbeat_at'))
+    return JsonResponse(result)

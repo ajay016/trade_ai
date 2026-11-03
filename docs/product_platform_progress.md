@@ -1,5 +1,26 @@
 # Product platform implementation progress
 
+## November 3 — Local PC: account observer controls and server commands
+
+Completed8.6d.1 shared owner-screen/CLI service with scoped read-only controls,
+operation receipts, duplicate-request protection, busy-read handling and status
+freshness. Actual trading8.6d.2/e remains pending8.4e/f and8.6c.3. Updated8.5d
+reporting to persist and display missing-terminal waits rather than generic
+configuration failures; actual configured MT5 path is missing, not an account
+authorization fault. Automatic log now reports TERMINAL_PATH_MISSING.
+
+Full302 product tests passed in196.525s, including17 browser journeys; final12
+focused checks passed plus a final screenshot-only browser rerun. Unit/fixture
+and real browser navigation evidence, not broker multi-account execution.
+Backup44tables and additive operations0003 applied to product5432. Read-only
+owner status command verified WAITING_FOR_MT5. No demo/risk/ML/env changes.
+
+Local next: verified two-terminal setup,8.4e automatic secure onboarding, then
+8.4f/8.6c.3 dispatch and8.6d.2/e/f actual controls/recovery. Live server8.7/8.8d
+awaits hosting; Payment+email: Whop/crypto deferred to domain/hosting and secure
+secondary-email setup pending. Guide: product_account_operations.md.
+
+
 <!-- product-reporting-final-20261102-start -->
 ## November 2 — automatic reporting, attribution and demo restart checkpoint
 

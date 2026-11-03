@@ -1,5 +1,11 @@
 # Start, stop and test the Django product
 
+Owner observer buttons and matching server commands are now documented in
+[product_account_operations.md](product_account_operations.md). Go to Controllers
+→ Status, controls & server commands. This is read-only observation; actual
+trading buttons remain pending8.6d.2/e. No broker credentials are needed for the
+owner command interface.
+
 <!-- whop-plan-20261102-start -->
 Whop is the preferred planned payment provider; merchant approval and integration are pending. There are no Whop setup, webhook or renewal commands yet. Current manual-payment commands do not activate card subscriptions. See product_whop_payment_plan.md. Website commands below remain unchanged; no environment edits or service restart are needed for this plan update.
 <!-- whop-plan-20261102-end -->

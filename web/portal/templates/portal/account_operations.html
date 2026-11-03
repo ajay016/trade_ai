@@ -1,0 +1,38 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ worker.label }} · Account operations{% endblock %}
+{% block layout %}
+<div class="workspace account-operations"><header class="topbar"><a href="/controllers/">← Controllers</a><strong>Owner account operations</strong><a href="/accounts/">Accounts</a></header>
+<main id="content">
+  <div class="page-heading"><div><p class="eyebrow">ACCOUNT HEALTH &amp; RECOVERY</p><h1>{{ worker.label }}</h1><p class="subtitle">Customer: {{ worker.customer }} · {{ worker.broker }} · {{ worker.environment }}</p></div></div>
+  {% for message in messages %}<div class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}
+  <div class="metrics">
+    <section class="metric"><span>Observer</span><strong>{{ worker.enabled|yesno:'Enabled,Stopped' }}</strong><small>Controls connection checks only</small></section>
+    <section class="metric"><span>Connection</span><strong>{{ worker.connection_confirmed|yesno:'Confirmed,Unconfirmed' }}</strong><small>Historical success alone is insufficient</small></section>
+    <section class="metric"><span>Host</span><strong>{{ worker.host|default:'Unassigned' }}</strong><small>{{ worker.host_online|yesno:'Heartbeat current,Heartbeat unknown or offline' }}</small></section>
+    <section class="metric"><span>Trading integration</span><strong>Pending</strong><small>These controls cannot send orders</small></section>
+  </div>
+  <section class="panel"><h2>Current observation</h2>
+    <p><span class="badge">{{ worker.code }}</span> · {{ worker.state }}</p>
+    <dl class="details"><dt>Read in progress</dt><dd>{{ worker.read_in_progress|yesno:'Yes,No' }}</dd><dt>Failures</dt><dd>{{ worker.failures }}</dd><dt>Last successful check</dt><dd>{{ worker.last_success_at|default:'None' }}</dd><dt>Next scheduled check</dt><dd>{{ worker.next_attempt_at|default:'Awaiting assignment or host tick' }}</dd><dt>Last recorded positions</dt><dd>{{ worker.snapshot.positions|default_if_none:'Unknown' }}</dd><dt>Last recorded pending orders</dt><dd>{{ worker.snapshot.pending|default_if_none:'Unknown' }}</dd></dl>
+    <p>Position counts are a saved snapshot, not a fresh broker query.</p>
+    <a class="button" href="">Refresh status</a>
+    <details><summary>Equivalent server status command</summary><p>Run from the repository folder in PowerShell.</p><pre><code>{{ status_command }}</code></pre></details>
+  </section>
+  <section class="panel"><h2>Connection-check controls</h2>
+    <p>Start and Resume enable scheduled reads. Restart requests a fresh read; wait for any current read to finish first. Stop prevents new reads; a bounded read already running may finish. None of these actions closes MT5 or changes trading.</p>
+    <div class="dashboard-grid">{% for control in controls %}<article class="package-row">
+      <h3>{{ control.label }}</h3>
+      <form method="post">{% csrf_token %}<input type="hidden" name="request_id" value="{{ control.request_id }}"><input type="hidden" name="action" value="{{ control.action }}">
+        <label for="reason-{{ control.action }}">Reason for {{ control.action }}<input id="reason-{{ control.action }}" name="reason" maxlength="300" required value="Owner requested {{ control.action }}"></label>
+        <button type="submit">{{ control.label }}</button>
+      </form>
+      <details><summary>Equivalent server command</summary><pre><code>{{ control.command }}</code></pre><p>Reuse the same request ID and reason to retry this exact request without repeating its effect.</p></details>
+    </article>{% endfor %}</div>
+  </section>
+  <section class="panel"><h2>Trading controls — integration pending</h2><p>Start trading, Stop controller, Resume trading, Restart controller and Close all trades require the real account execution adapter. No trading action can be submitted here yet.</p></section>
+  <section class="panel"><h2>Owner operation history</h2><p>Receipts record requests; current broker connectivity is shown above.</p>
+    {% for item in worker.requests %}<article class="package-row"><strong>{{ item.action }} · {{ item.result_code }}</strong><p>{{ item.created_at }} · {{ item.actor__username }} · {{ item.source }}</p><p>{{ item.reason }}</p><small>Request: {{ item.request_id }}</small></article>{% empty %}<p>No owner operations recorded.</p>{% endfor %}
+  </section>
+  <section class="panel"><h2>Recent worker events</h2>{% for event in worker.events %}<article class="package-row"><strong>{{ event.code }}</strong><p>{{ event.recorded_at }} · Check generation {{ event.generation }}</p></article>{% empty %}<p>No observation events yet.</p>{% endfor %}</section>
+</main></div>
+{% endblock %}

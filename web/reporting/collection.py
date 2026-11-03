@@ -15,7 +15,7 @@ from .controller_import import import_workspace
 from .models import CollectionProgress
 
 
-WAIT_CODES = {'WAITING_FOR_MT5', 'MT5_DISCONNECTED', 'MT5_READ_FAILED',
+WAIT_CODES = {'WAITING_FOR_MT5', 'TERMINAL_PATH_MISSING', 'MT5_DISCONNECTED', 'MT5_READ_FAILED',
               'MT5_CONNECTION_FAILED', 'TERMINAL_CHECK_FAILED', 'CAPTURE_UNAVAILABLE'}
 
 
@@ -27,8 +27,8 @@ def collect_tick(account, owner, terminal_path, *, interval=60, now=None):
     if not 30 <= interval <= 3600:
         raise ValidationError('Interval must be 30–3600 seconds')
     terminal = Path(terminal_path).resolve()
-    if terminal.name.lower() != 'terminal64.exe' or not terminal.is_file():
-        raise ValidationError('Use an existing terminal64.exe path')
+    if terminal.name.lower() != 'terminal64.exe':
+        raise ValidationError('Use a terminal64.exe path')
     # Session locks survive intermediate commits but are released on connection
     # death. Lock both account and terminal: different scheduling arguments must
     # not race a checkpoint or concurrently attach this collector to one terminal.
@@ -73,6 +73,10 @@ def _locked_tick(account, owner, terminal, interval, now):
     end = min(now, start+timedelta(days=7))
     output = StringIO()
     try:
+        # Uninstallation/moved installations are operational waits, not a reason
+        # to lose visible collector status or guess a different account's path.
+        if not terminal.is_file():
+            raise CommandError('TERMINAL_PATH_MISSING')
         if end <= start or (progress.covered_until and now <= progress.covered_until):
             raise CommandError('CLOCK_NOT_ADVANCING')
         call_command('product_report_collect', account=str(account.pk), terminal_path=str(terminal),

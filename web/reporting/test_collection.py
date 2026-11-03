@@ -121,6 +121,23 @@ class CollectionTests(TransactionTestCase):
         self.assertFalse(CollectionProgress.objects.exists())
 
     @patch('reporting.collection.call_command')
+    def test_missing_terminal_is_visible_wait_and_recovery_keeps_coverage(self, command):
+        self.now -= timedelta(seconds=61)
+        self.terminal.unlink()
+        result=self.tick()
+        self.assertEqual(result['status'],'TERMINAL_PATH_MISSING')
+        self.assertEqual(result['orders_sent'],0)
+        progress=CollectionProgress.objects.get()
+        self.assertIsNone(progress.covered_until)
+        self.assertEqual(progress.failure_count,1)
+        command.assert_not_called()
+        self.terminal.touch()
+        self.now += timedelta(seconds=61)
+        command.side_effect=self.captured
+        self.assertEqual(self.tick()['status'],'CAUGHT_UP')
+        self.assertEqual(CollectionProgress.objects.get().failure_count,0)
+
+    @patch('reporting.collection.call_command')
     def test_clock_reversal_cannot_regress_coverage(self, command):
         future=self.now+timedelta(minutes=2)
         CollectionProgress.objects.create(account=self.account,covered_from=self.now-timedelta(days=7),covered_until=future)

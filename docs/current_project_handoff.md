@@ -1,5 +1,47 @@
 # Current project handoff
 
+## November 3 — owner observer screens/server CLI and missing-terminal reporting
+
+Owner requires every operation button to have equivalent server commands using
+the same service; saved in AGENTS.md and plan8.6d.1/d.2. Implemented8.6d.1 owner
+account detail page at /controllers/accounts/UUID/, linked from Controllers,
+and product_account_control status/start/stop/resume/restart/recheck. These are
+read-only OBSERVER controls; real trading8.6d.2/e remains unavailable. Active-root
+authorization, web MFA/CSRF, durable request receipts, idempotency across UI/CLI,
+reason/source/actor/history, current-vs-stale status and busy-read protection.
+AccountWorker.enabled prevents new claims/placements after stop, even if a
+previous read finishes. Other accounts continue; no terminal process is killed.
+
+Diagnosed reporting failure by read-only checks: owner/account/fingerprint valid,
+but configured C:\Program Files\MetaTrader 5\terminal64.exe is missing. No MT5
+process visible. Collector now persists TERMINAL_PATH_MISSING and checkpoints,
+shows actionable owner message and retries; it never guesses another terminal.
+Actual scheduled log subsequently showed this status with orders_sent0 and
+controller_changedfalse. Physical installation/second-account verification remain
+blocked pending owner installation paths; async question sent, no answer yet.
+
+Validation:37 controls/fleet tests passed;2 targeted browser journeys passed;
+13 reporting tests passed; full302 product tests passed in196.525s including17
+Chromium journeys; final12 controls/browser tests passed in5.300s. Counts overlap.
+Initial test attempt could not reach test PostgreSQL55438; started the existing
+isolated cluster and reran. A new recovery fixture initially used a future time;
+corrected fixture, retained strict chronology validation. Expected403/400 logs
+are negative tests. Reviewed390/1440px screenshots;768px also browser-tested.
+
+Actual operator actions: created44-table product backup, applied additive
+operations0003 on5432; Django check/migration consistency passed. New status CLI
+on existing owner account reported WAITING_FOR_MT5, not connected. No owner
+observer mutation run against real account; mutation tests use isolated fixtures.
+No trading start/stop/resume/restart/order, risk/ML/payment/email/env changes.
+Existing fleet foundation from prior paused work remains part of this checkpoint.
+
+Commands: docs/product_account_operations.md and product_platform_commands.md.
+Next Local PC: verify two distinct demo terminals,8.4e secure enrollment/automatic
+provisioning,8.4f/8.6c.3 account-specific Telegram dispatch, then8.6d.2/e/f actual
+controls/recovery and8.8c demo acceptance. Live server8.7/8.8d deferred to hosting;
+Whop+crypto deferred until domain/hosting; secondary email setup still pending.
+
+
 <!-- product-reporting-final-20261102-start -->
 ## November 2 — automatic reporting, attribution and demo restart checkpoint
 

@@ -88,3 +88,7 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
   payments; defer payment integration/real-payment testing until the owner
   finalizes the domain and hosting. Use the owner's secondary personal email
   for email testing; sender/SMTP setup still needs secure configuration.
+- Every owner operational button must have a documented equivalent server CLI
+  command using the same authorization, validation and audit service. Show exact
+  account scope, progress/result and limitations. Separate stopping a worker
+  from closing positions; do not label read-only checks as trading controls.

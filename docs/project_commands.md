@@ -1,5 +1,15 @@
 # Project command reference
 
+November3 owner screen/CLI parity: see
+[product_account_operations.md](product_account_operations.md) for all commands
+and their meanings. In the owner Controllers page choose Status, controls & server
+commands. `product_account_control status --owner platformowner --account UUID`
+reads account observation; start/stop/resume/restart/recheck act only on its
+observer. Prefix with `.\web\.venv\Scripts\python.exe web/manage.py` from repo root.
+Trading controls are not connected yet. Tests:
+`.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_controls operations.test_fleet reporting.test_collection`.
+
+
 <!-- product-reporting-final-20261102-start -->
 Product reporting now runs in its own Windows task; see docs/product_platform_commands.md for status/disable/re-enable, bounded ticks, attribution, audit and isolated tests. Demo start/status/stop/resume instructions rewritten clearly in docs/p2_project_start_commands.md with exact venv Python (no activation). Controller remains stopped, last verified READY_TO_START after no-order resume. No risk settings or ML changes.
 <!-- product-reporting-final-20261102-end -->

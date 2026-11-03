@@ -1,0 +1,82 @@
+# Windows MT5 account hosting — November 2, 2026
+
+Owner decision: Windows MT5 hosting is the active deployment direction. MetaApi
+is deferred, not a prerequisite for product launch. ML remains in the other chat.
+No existing demo controller, risk policy or trading ledger is migrated implicitly.
+
+## What happens when a customer registers
+
+Registration creates a customer, not a server. After subscription entitlement and
+broker-account ownership/credentials are verified, a durable connection request
+enters the placement queue. The scheduler assigns a compatible slot on a healthy
+Windows host. A node agent provisions an isolated terminal/profile and starts a
+dedicated account worker. Another customer five minutes later uses another slot
+in the same pool. If capacity is exhausted, show WAITING_CAPACITY and alert the
+owner; do not overload a host or claim the account is connected.
+
+Capacity is counted by connected brokerage accounts, not users. 300 customers
+with four accounts each means 1,200 connections. Host limits must come from CPU,
+RAM, quote latency and simultaneous signal tests, not a promise that one PC can
+run 300 MT5 terminals. Add Windows hosts to the pool as measured capacity fills.
+Buying hosts is an operator/cloud-budget action, never an unrestricted automatic
+purchase. Pre-warm compatible terminal installations to shorten onboarding.
+
+## Deployment boundaries
+
+- Django templates, PostgreSQL, billing, customer identity, reports and durable
+  commands form the control service. Initially local Windows; Linux may host this
+  service later without changing account-worker semantics.
+- Each Windows node has a bounded pool of isolated terminal directories and one
+  account context per worker process. Never switch a shared MT5 login. Use private
+  authenticated node communication, unique account ownership and fencing tokens.
+- Separate directories/ledgers/locks and broker account checks on every execution
+  prevent cross-customer actions. The legacy single-account controller cannot be
+  cloned with its shared data directory.
+- Known connection failures retry with bounded backoff. Unknown order outcomes
+  require broker reconciliation; never resend because a process restarted. A
+  failed account stays isolated. Losing a host does not authorize a second host
+  to trade until the old sender is fenced/stopped and broker state reconciled.
+- AI incident investigation is later optional. It cannot change risk settings,
+  clear uncertain orders or directly send orders. Routine recovery uses code.
+
+## Phases and acceptance
+
+### Local PC — owner operations and server command parity (November 3)
+
+8.6d.1: one shared service for owner screen and trusted-server CLI operations,
+account-scoped status/history and idempotent auditable requests. Initially wire
+available read-only observers (pause/resume/recheck), clearly separate from
+unavailable trading controls. Stopping observation lets a bounded in-flight read
+finish but cannot re-enable future reads. No trading lifecycle is implied.
+8.6d.2: after8.4e/f and8.6c.3, wire actual Start/Stop/Resume/Restart through that
+same service pattern and publish matching commands.8.6e Close all stays distinct
+and must confirm broker results. Each screen shows command examples and meaning.
+
+### Live server
+
+8.7 uses the same commands/services under a restricted operator identity. Verify
+service startup/logoff/reboot, remote authentication and account fencing on the
+target host. Interactive local tasks alone do not complete server acceptance.
+
+### Payment + email
+
+Whop plus crypto remain selected; payment integration waits for finalized domain
+and hosting. Secondary personal email is for testing once securely configured.
+
+| Part | Implementation | Acceptance / status |
+|---|---|---|
+| 8.6c.1 | Host registry, slots, durable placement queue, capacity locking | Current implementation step; local PostgreSQL and concurrency tests |
+| 8.6c.2 | Separate bounded read-only processes, terminal identity checks, node heartbeat and retry recovery | Current implementation step; fake fault tests plus real terminals when available |
+| 8.4e | Secure credential enrollment, broker login/ownership verification, broker templates and automatic terminal provisioning | Pending; preconfigured terminals alone do not complete automatic onboarding |
+| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Pending; connect existing execution only after identity/provisioning tests |
+| 8.6d–e | Owner start/recover/status and latched close-all, broker confirmations | Pending real adapter integration |
+| 8.6f | Read-only worker failure recovery, bounded retries, expired leases and stale-result fencing | First subset in c.2; order-aware recovery and host failover remain pending |
+| 8.6g | 100/200/300-account scheduling tests, concurrent worker tests, measured real MT5/node capacity | Synthetic scale first; real broker capacity must be measured independently |
+| 8.7c–f | Windows node bootstrap/service identity, private network, secrets, signed releases, alerts, backups and host recovery | Pending deployment acceptance; no VPS purchased |
+| 8.8c–e | Several customers/brokers, crashes during sends, isolation, expiry and owner controls on demo accounts | Required before customer demo pilot; not satisfied by read-only probes |
+| 7 MetaApi | Alternative execution adapter | Deferred by owner; separate future migration tests if selected |
+
+The same scheduler/state machine/process isolation is used locally and on future
+Windows nodes. Local tests do not certify deployed ACLs, firewall/TLS, remote HMAC
+node endpoints or 300 simultaneous broker connections. Real-money execution
+remains behind existing approval and operational gates.

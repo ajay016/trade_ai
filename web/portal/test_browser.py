@@ -88,11 +88,73 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         for name,value in [('Account label','Added account'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123456')]:f.get_by_label(name,exact=True).fill(value)
         f.get_by_role('button').click();self.saved()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+        from operations.models import AccountWorker
+        self.assertEqual(self.db(lambda:AccountWorker.objects.filter(account__owner=self.a).count()),1)
         self.page.reload();self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
         self.page.locator('summary').filter(has_text='Register account details').click();f=self.form('Register account details')
         for name,value in [('Account label','Over capacity'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123457')]:f.get_by_label(name,exact=True).fill(value)
         f.get_by_role('button').click();expect(self.page.get_by_role('alert')).to_be_visible()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+
+    def test_owner_account_operations_and_matching_server_commands(self):
+        from operations.fleet import enqueue
+        from operations.models import AccountWorker, WorkerControlRequest
+        def setup():
+            self.account.identity_fingerprint='a'*64; self.account.save()
+            enqueue(self.account, 'simulation')
+        self.db(setup)
+        self.login('owner'); self.go('/controllers/')
+        self.page.get_by_role('link', name='Status, controls & server commands →').click()
+        expect(self.page.get_by_role('heading', name='Alice account', exact=True)).to_be_visible()
+        for width, height in [(390,844),(768,1024),(1440,900)]:
+            self.page.set_viewport_size(dict(width=width,height=height))
+            self.page.locator('summary').filter(has_text='Equivalent server status command').click()
+            expect(self.page.locator('code').first).to_contain_text('product_account_control status')
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.evaluate('window.scrollTo(0,0)')
+            self.page.screenshot(path=str(folder/f'account_operations_{width}.png'),full_page=True)
+            self.page.locator('summary').filter(has_text='Equivalent server status command').click()
+        self.page.get_by_role('button',name='Stop observer',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('OBSERVER_STOPPED')
+        self.assertFalse(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).enabled))
+        self.page.reload()
+        self.assertEqual(self.db(lambda:WorkerControlRequest.objects.count()),1)
+        self.page.get_by_role('button',name='Resume observer',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('OBSERVER_WAITING_CAPACITY')
+        self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).enabled))
+        expect(self.page.get_by_role('heading', name='Trading controls — integration pending')).to_be_visible()
+        self.go('/controllers/'); self.logout(); self.login('alice')
+        response=self.go(f'/controllers/accounts/{self.account.pk}/')
+        self.assertEqual(response.status,403)
+
+    def test_owner_fleet_retry_and_recovery_visible_on_phone_and_desktop(self):
+        from operations.fleet import enqueue, register_host, register_slot
+        from operations.fleet_runtime import tick
+        from operations.models import AccountWorker
+        def setup():
+            self.account.identity_fingerprint='a'*64;self.account.server='demo';self.account.save()
+            enqueue(self.account, 'simulation')
+            h=register_host('browser-node','simulation',1,1)
+            register_slot(h,'one','C:/fixture/browser/terminal64.exe','Fixture','demo')
+            tick(h.pk,runner=lambda job:{'status':'WORKER_CRASH','orders_sent':0})
+            return h.pk
+        host_id=self.db(setup)
+        self.login('owner');self.go('/controllers/')
+        expect(self.page.get_by_role('heading',name='Windows account workers')).to_be_visible()
+        expect(self.page.get_by_text('WORKER_CRASH',exact=True)).to_be_visible()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        def recover():
+            AccountWorker.objects.update(next_attempt_at=timezone.now())
+            tick(host_id,runner=lambda job:{'status':'READ_ONLY_READY','orders_sent':0,'snapshot':{'positions':0,'pending':0}})
+        self.db(recover);self.page.reload()
+        expect(self.page.get_by_text('READ_ONLY_READY',exact=True)).to_be_visible()
+        self.assertNotIn('terminal64.exe',self.page.content())
+        self.logout();self.login('alice');self.go('/controllers/')
+        expect(self.page.get_by_text('Owner access required')).to_be_visible()
 
     def test_reports_filters_csv_and_private_targets(self):
         self.login();self.go('/trades/')

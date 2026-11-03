@@ -53,4 +53,9 @@ def create_draft_account(owner, data, at=None):
                 identity_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest)
     except IntegrityError:
         raise ValidationError("Account identity is already registered; ownership must be reviewed")
+    if account.environment == 'demo':
+        # Queue connection work in the same transaction as registration. This
+        # reserves no server and grants no execution authority or ownership proof.
+        from operations.fleet import enqueue
+        enqueue(account)
     return account,True

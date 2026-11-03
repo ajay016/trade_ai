@@ -1,5 +1,14 @@
 # XAUUSD research plan
 
+November3 product-only checkpoint:8.6d.1 owner observer controls/server CLI and
+8.5d missing-terminal diagnostics implemented.302 full product tests passed,
+including17 browser journeys; final12 focused tests passed separately (overlap).
+Local PC work next: real two-terminal verification and8.4e provisioning then
+8.4f/8.6c.3 trading integration. Live server acceptance remains8.7/8.8d.
+Payment+email: Whop/crypto deferred to domain/hosting; secondary-email setup pending.
+No ML/research conclusion, risk change, trading order or controller restart.
+
+
 <!-- product-reporting-final-20261102-start -->
 Separate product8.5d/e reporting implementation only: read-only scheduled broker/history/diagnostics collection and owner-demo attribution.294captured accounting rows,282verified bot links,12unknown; no ML/model/dataset or trading-risk modifications.262product tests and107+275simulated controller tests passed. Read-only restart check passed; controller remains stopped. Research and ML work remain owned by the other chat. See docs/product_reporting_automation_20261102.md.
 <!-- product-reporting-final-20261102-end -->

@@ -2,6 +2,7 @@
 <h2>Saved controller evidence</h2>
 {% if controller_data.collections %}<h3>Automatic report collection</h3>
 <p>Reporting status is separate from trading readiness. Covered dates describe imported broker history, not verified signal coverage.</p>
+{% for job in controller_data.collections %}{% if job.status == 'TERMINAL_PATH_MISSING' %}<p class="error" role="alert">{{ job.account_label }}: the configured MT5 executable is missing. Restore the configured installation or verify the replacement terminal and update the reporting setup. Collection will retry; no different terminal will be selected automatically.</p>{% endif %}{% endfor %}
 {% for job in controller_data.collections %}<article class="package-row"><h4>{{ job.account_label }}</h4><span class="badge">{{ job.status }}</span><dl class="details"><dt>Last attempt UTC</dt><dd>{{ job.attempted_at|default_if_none:'Not yet' }}</dd><dt>Last success UTC</dt><dd>{{ job.succeeded_at|default_if_none:'Not yet' }}</dd><dt>History coverage UTC</dt><dd>{{ job.covered_from|default_if_none:'Not yet' }} → {{ job.covered_until|default_if_none:'Not yet' }}</dd><dt>Saved diagnostics</dt><dd>{{ job.controller_status }}</dd><dt>Consecutive collection failures</dt><dd>{{ job.failure_count }}</dd></dl></article>{% endfor %}{% endif %}
 <p>{{ controller_data.scope }}. Read-only imports; no trading controls. A recovery check does not start trading.</p>
 <span class="badge">{{ controller_data.summary }}</span>

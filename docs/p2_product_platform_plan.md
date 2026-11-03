@@ -20,8 +20,9 @@ This extends the existing **Phase 8 multi-user/accounting** plan. It does not
 declare Phase 2 acceptance complete, authorize live-money execution, or change
 the authoritative blueprint's risk/approval gates. Django is the web application;
 the blueprint's optional internal schema/service boundaries remain intact.
-MetaApi migration remains Phase 7 after the existing ten-day acceptance, with
-separate migration tests. Offline web/billing work can proceed in parallel.
+Windows MT5 hosting is selected (November 2). MetaApi Phase 7 is deferred.
+See windows_mt5_fleet_plan.md for pooled hosting, automatic placement, isolated
+workers, recovery and 100/200/300-account acceptance. Operational gates remain.
 
 ## 2. Architecture and proposed repository layout
 
@@ -37,7 +38,7 @@ Customer browser / owner browser / future native Android app
                   |
         account-specific execution workers
                   |
-        existing MT5 adapter -> later MetaApi adapter
+        Windows host pool -> isolated MT5 terminal per brokerage account
 ```
 
 - Use one modular Django project with server-rendered templates, static CSS and minimal progressive JavaScript. The owner's explicit Django-template instruction supersedes the React/Vite choice. PostgreSQL, accounts.User, permissions, billing and reports remain in Django. No npm/frontend server is needed to run the website.
@@ -425,11 +426,11 @@ Extensions · Controllers · Incidents · Audit trail · Settings.
 All screens need loading, empty, stale, permission-denied, error and success states.
 Tables support pagination/sorting, never unbounded downloads of private logs.
 
-## 10. Current full product plan and subphase status — November 2, 2026
+## 10. Current full product plan and subphase status — November 3, 2026
 
 This retains the existing Phase8 product numbering. The lettered subphases below break down the existing deliverables; they do not represent new completed work. Historical checkpoints below are evidence of earlier states, not the current roadmap.
 
-**Local done** = implemented and automated tests passed. **Simulated** = tested without real broker effects. **Pending** = no acceptance claim. **Partial** = some code exists but the real integration remains. Latest product evidence: 239 tests passed (14 browser journeys; existing HMAC/security coverage retained). Evidence: product_controller_reporting_20261102.md.
+**Local done** = implemented and automated tests passed. **Simulated** = tested without real broker effects. **Pending** = no acceptance claim. **Partial** = some code exists but the real integration remains. Latest recorded full product run:288 tests including16 browser journeys; later26 focused fleet tests and3 launcher tests passed separately. These counts overlap. Evidence: windows_mt5_fleet_results_20261102.md and current_project_handoff.md. No new test run in this status update.
 
 ### Existing trading and hosting dependencies
 
@@ -437,8 +438,8 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 |---|---|---|
 | 2.1–2.2 | Reconciled operational evidence and ten-trading-day acceptance | Open in the saved plan; no trading-day count or health audit performed in this update |
 | 2.3 | Telegram interpretation, linking and execution reliability | Implemented in parts; operational sign-off remains separate from product tests |
-| 7.1 | MetaApi account compatibility and adapter integration | Pending; after existing operational acceptance |
-| 7.2 | Separate migration/recovery tests on the new execution connection | Pending; original demo history is not migration acceptance |
+| 7.1 | MetaApi alternative adapter | Deferred; Windows MT5 host pool selected |
+| 7.2 | Separate MetaApi migration/recovery tests | Deferred with7.1; Windows MT5 hosting is the current direction |
 | ML/research phases | Market prediction/model work | Managed by the other chat; no status claim or modification here |
 
 ### 8.1 — Django foundation and identity
@@ -502,11 +503,14 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 |---|---|---|
 | 8.6a | Durable command records, account leases and duplicate-effect prevention | Simulated tests passed |
 | 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local done; disabled by default; simulated endpoints only |
-| 8.6c | Real account-specific broker worker adapter and bounded concurrent dispatch | Pending |
-| 8.6d | Owner start/resume/restart/status commands with confirmed results | Contracts simulated; real controller integration pending |
+| 8.6c.1 | Windows host/slot registry, durable placement queue and capacity locking | Implemented and tested locally; simulated scale, not real MT5 capacity |
+| 8.6c.2 | Separate read-only account processes, identity checks, heartbeat and bounded retries | Implemented/tested; real two-account connection acceptance still pending |
+| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Pending; read-only workers cannot trade |
+| 8.6d.1 | Owner account observation screen and equivalent server CLI, permissions, audit and idempotency | Implemented locally; observer Start/Stop/Resume/Restart/Recheck are read-only, not trading controls |
+| 8.6d.2 | Owner trading Start/Stop/Resume/Restart/status with equivalent server commands and broker/worker confirmations | Pending real8.6c.3 adapter; cannot be substituted by observer controls |
 | 8.6e | Owner stop-all closes all open positions, cancels pending entries and prevents new entries until re-enabled | Simulated contract tested; real broker execution pending |
 | 8.6f | Disconnects, unknown acknowledgements, crash recovery and isolation between accounts | Simulated checks passed; real adapter fault tests pending |
-| 8.6g | Measured fan-out/capacity limits on target infrastructure | Pending; FastAPI alone is not throughput evidence |
+| 8.6g | Measured fan-out/capacity limits on target infrastructure | Synthetic placement tested with300 customers/600accounts; real MT5/node capacity remains pending |
 
 Customers do not receive trading stop/start controls. Routine subscription expiry is not the owner's stop-all command; management of existing positions must follow the finalized policy, never silently abandon them. Existing demo controller/risk settings remain outside the authorized changes.
 
@@ -525,7 +529,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 
 | Subphase | Deliverable | Status |
 |---|---|---|
-| 8.8a | PostgreSQL/unit/security and real browser workflow regression | Local done: 262 tests, including 15 browser journeys |
+| 8.8a | PostgreSQL/unit/security and real browser workflow regression | November3 full product run:302 tests including17 browser journeys; final12 focused control/browser tests separately passed; counts overlap; no real multi-account trading acceptance |
 | 8.8b | Real SMTP and Whop payment/renewal acceptance; QR receipt acceptance if manual route enabled | Pending; sandbox evidence cannot replace real provider acceptance |
 | 8.8c | End-to-end multi-account broker/demo acceptance, entitlement and owner controls | Pending |
 | 8.8d | Deployment load, outage, recovery, isolation and security acceptance | Pending |
@@ -603,7 +607,7 @@ Current setup/run/test commands are now in docs/product_platform_commands.md. Br
   business country/ownership, settlement currency, date-rule compatibility,
   proration and refund/dispute terms remain prerequisites for real payment work.
 - Production account connection/hosting method and deployment budget before
-  provisioning; existing MetaApi order of work is retained.
+  provisioning; Windows MT5 is selected and MetaApi is deferred.
 
 Sources checked for engineering planning:
 - [Django custom User and first migration](https://docs.djangoproject.com/en/5.2/topics/auth/customizing/).

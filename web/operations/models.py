@@ -52,3 +52,76 @@ class CommandTransition(models.Model):
     state = models.CharField(max_length=16)
     code = models.CharField(max_length=40)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class WorkerHost(models.Model):
+    """Registered capacity; this release hosts observation workers only."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.SlugField(unique=True)
+    mode = models.CharField(max_length=16, choices=[('simulation', 'Simulation'), ('mt5_readonly', 'MT5 read only')])
+    capacity = models.PositiveSmallIntegerField(default=1)
+    concurrency = models.PositiveSmallIntegerField(default=1)
+    enabled = models.BooleanField(default=True)
+    heartbeat_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(capacity__gte=1, capacity__lte=300), name='fleet_host_capacity_bounds'),
+                       models.CheckConstraint(condition=models.Q(concurrency__gte=1, concurrency__lte=16), name='fleet_host_concurrency_bounds')]
+
+
+class TerminalSlot(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT, related_name='slots')
+    name = models.SlugField()
+    terminal_path = models.CharField(max_length=500)
+    broker = models.CharField(max_length=80)
+    server = models.CharField(max_length=120)
+    # Preconfigured real terminals are bound to one fingerprint. Automatic login
+    # provisioning is a separate gate, never inferred from a matching broker name.
+    fingerprint = models.CharField(max_length=64, blank=True)
+    enabled = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['host', 'name'], name='fleet_slot_name_once'),
+                       models.UniqueConstraint(fields=['host', 'terminal_path'], name='fleet_terminal_path_once')]
+
+
+class AccountWorker(models.Model):
+    account = models.OneToOneField('trading.TradingAccount', on_delete=models.PROTECT, primary_key=True)
+    mode = models.CharField(max_length=16, default='mt5_readonly')
+    enabled = models.BooleanField(default=True)
+    slot = models.OneToOneField(TerminalSlot, on_delete=models.PROTECT, null=True, related_name='assignment')
+    state = models.CharField(max_length=24, default='waiting_capacity')
+    code = models.CharField(max_length=48, default='WAITING_CAPACITY')
+    generation = models.PositiveBigIntegerField(default=0)
+    token = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    next_attempt_at = models.DateTimeField(null=True)
+    last_success_at = models.DateTimeField(null=True)
+    failures = models.PositiveIntegerField(default=0)
+    snapshot = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class WorkerEvent(models.Model):
+    worker = models.ForeignKey(AccountWorker, on_delete=models.PROTECT, related_name='events')
+    code = models.CharField(max_length=48)
+    generation = models.PositiveBigIntegerField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class WorkerControlRequest(models.Model):
+    """Immutable operator receipt, distinct from later worker observations."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    worker = models.ForeignKey(AccountWorker, on_delete=models.PROTECT, related_name='control_requests')
+    request_id = models.UUIDField()
+    action = models.CharField(max_length=16)
+    reason = models.CharField(max_length=300)
+    source = models.CharField(max_length=8)
+    result_code = models.CharField(max_length=48)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['actor', 'request_id'], name='fleet_control_request_once')]

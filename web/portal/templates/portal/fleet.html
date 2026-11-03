@@ -1,0 +1,24 @@
+<section class="panel">
+  <h2>Windows account workers</h2>
+  <p>Read-only connection checks. These workers do not place trades. A stale host heartbeat means its current health is unknown.</p>
+  <h3>Host capacity</h3>
+  {% for host in fleet.hosts %}
+  <article class="package-row"><strong>{{ host.name }}</strong>
+    <p>{{ host.mode }} · {{ host.capacity }} configured account slots · {{ host.concurrency }} concurrent checks</p>
+    <p>Last heartbeat: {{ host.heartbeat_at|default:'Not started' }}</p>
+  </article>
+  {% empty %}<p>No Windows hosts registered. New accounts wait for capacity.</p>{% endfor %}
+  <h3>Account connections · {{ fleet.total }} total</h3>
+  {% for worker in fleet.workers %}
+  <article class="package-row"><strong>{{ worker.label }}</strong>
+    <p><a href="{% url 'account-operations' worker.account %}">Status, controls &amp; server commands →</a></p>
+    {% if not worker.enabled %}<p class="notice">Observer stopped by owner. No new checks will start.</p>{% endif %}
+    <p>{{ worker.state }} · <span class="badge">{{ worker.code }}</span></p>
+    <p>Host: {{ worker.host|default:'Not assigned' }} · Host heartbeat: {{ worker.host_online|yesno:'Current,Unknown or offline' }}</p>
+    <p>Failures: {{ worker.failures }} · Last successful check: {{ worker.last_success_at|default:'None' }}</p>
+    {% if worker.next_attempt_at %}<p>Next check: {{ worker.next_attempt_at }}</p>{% endif %}
+  </article>
+  {% empty %}<p>No queued account connections.</p>{% endfor %}
+  {% if fleet.offset %}<a href="?fleet_offset={{ fleet_previous }}">Previous workers</a>{% endif %}
+  {% if fleet_next < fleet.total %}<a href="?fleet_offset={{ fleet_next }}">Next workers</a>{% endif %}
+</section>

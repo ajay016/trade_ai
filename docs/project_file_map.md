@@ -1,5 +1,17 @@
 # Project file map
 
+November3: `web/operations/controls.py` shares active-root authorization,
+idempotent account-observer operations and status/history between owner pages and
+`management/commands/product_account_control.py`. Operations migration0003 adds
+the enabled scheduling switch and immutable control receipts. `portal/views.py`,
+`portal/urls.py`, `portal/templates/portal/account_operations.html`, `fleet.html`
+and scoped CSS provide the responsive owner screen with server commands.
+`operations/test_controls.py` and `portal/test_browser.py` cover commands,
+concurrency/permissions and actual browser actions. `reporting/collection.py`
+persists missing-executable waits; test_collection.py verifies recovery.
+Run guide: docs/product_account_operations.md. No trading execution is added.
+
+
 <!-- product-reporting-final-20261102-start -->
 8.5d/e additions: web/reporting/collection.py (bounded locked reporting/cursors), attribution.py (account-bound execution provenance), reconciliation.py (coverage/accounting audit), models and migrations0005/0006 (CollectionProgress/DealAttribution), product_reporting_tick/product_report_attribute/product_report_audit commands, web/scripts/product_reporting_task.ps1 (independent Windows task), owner collector-status and trade/CSV allocation UI plus tests. Evidence: docs/product_reporting_automation_20261102.md.262product tests including15browser journeys;107+275simulated controller tests passed. Customer broker workers remain unimplemented.
 <!-- product-reporting-final-20261102-end -->
