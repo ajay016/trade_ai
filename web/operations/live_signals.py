@@ -1,0 +1,130 @@
+"""Separate live collector transport; replay imports cannot enter this queue."""
+from datetime import datetime,timedelta,timezone as utc
+import hashlib
+import json
+import re
+import uuid
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Count
+from django.utils import timezone
+from trading.models import TradingAccount
+from .models import SignalStream,InterpretationBinding,LiveSignalRoute,LiveSignalReceipt,LiveSignalDelivery,LiveSignalRouteChange
+from .services import checked_lease,_root
+
+
+def checked(payload):
+    fields={'event_key','message_id','kind','reply_to','reply_to_chat_id','text',
+            'published_at','observed_at','edited_at','capture_mode'}
+    if not isinstance(payload,dict) or set(payload)!=fields:raise ValidationError('LIVE_ENVELOPE_INVALID')
+    try:
+        clean=dict(payload,event_key=str(uuid.UUID(payload['event_key'])))
+        dates={}
+        for name in ('observed_at','published_at','edited_at'):
+            value=payload[name]
+            if value is None and name!='observed_at':dates[name]=None;continue
+            dates[name]=datetime.fromisoformat(value)
+            if timezone.is_naive(dates[name]):raise ValueError
+        for name,value in dates.items():clean[name]=value.astimezone(utc.utc).isoformat() if value else None
+        if dates['observed_at']>timezone.now():raise ValueError
+        if dates['published_at'] and dates['published_at']>dates['observed_at']:raise ValueError
+        if dates['edited_at'] and (not dates['published_at'] or not dates['published_at']<=dates['edited_at']<=dates['observed_at']):raise ValueError
+        if payload['kind'] not in ('new','edit','delete') or payload['capture_mode'] not in ('LIVE_CAPTURE','HISTORICAL_BACKFILL'):raise ValueError
+        if payload['kind']!='delete' and not dates['published_at']:raise ValueError
+        if payload['kind']=='edit' and not dates['edited_at']:raise ValueError
+        if not isinstance(payload['text'],str) or len(payload['text'])>16000:raise ValueError
+        if payload['kind']=='delete' and payload['text']:raise ValueError
+        for name in ('message_id','reply_to','reply_to_chat_id'):
+            value=payload[name]
+            if value is None and name!='message_id':continue
+            if type(value) is not int or not 0<abs(value)<2**63 or name!='reply_to_chat_id' and value<0:raise ValueError
+        digest=hashlib.sha256(json.dumps(clean,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+    except (ValueError,TypeError,AttributeError,UnicodeError):raise ValidationError('LIVE_ENVELOPE_INVALID') from None
+    return clean,digest
+
+
+@transaction.atomic
+def configure_route(actor,stream_id,account_id,enabled=False):
+    _root(actor)
+    if type(enabled) is not bool:raise ValidationError('LIVE_ROUTE_INVALID')
+    stream=SignalStream.objects.select_for_update().get(pk=stream_id)
+    account=TradingAccount.objects.get(pk=account_id)
+    if account.environment!='demo':raise ValidationError('DEMO_ACCOUNT_REQUIRED')
+    route=LiveSignalRoute.objects.update_or_create(stream=stream,account=account,
+        defaults={'actor':actor,'enabled':enabled})[0]
+    LiveSignalRouteChange.objects.create(route=route,actor=actor,enabled=enabled)
+    return route
+
+
+@transaction.atomic
+def ingest(stream_id,publisher,payload):
+    clean,digest=checked(payload)
+    stream=SignalStream.objects.select_for_update().get(pk=stream_id)
+    # Binding is owner configured, not supplied by a message or collector.
+    binding=InterpretationBinding.objects.filter(stream=stream).first()
+    if not binding:raise ValidationError('LIVE_STREAM_BINDING_REQUIRED')
+    old=LiveSignalReceipt.objects.filter(stream=stream,event_key=clean['event_key']).first()
+    if old:
+        if old.digest!=digest or str(old.publisher)!=str(publisher):raise ValidationError('LIVE_EVENT_CHANGED')
+        return {'status':'ALREADY_RECORDED','sequence':old.sequence,'orders_sent':0}
+    stream.live_sequence+=1;stream.save(update_fields=['live_sequence'])
+    receipt=LiveSignalReceipt.objects.create(stream=stream,sequence=stream.live_sequence,
+        event_key=clean['event_key'],publisher=publisher,payload=clean,digest=digest,
+        provider=binding.provider,chat_id=binding.chat_id)
+    targets=LiveSignalRoute.objects.filter(stream=stream,enabled=True,account__environment='demo')
+    batch=[];count=0
+    for account_id in targets.values_list('account_id',flat=True).iterator(chunk_size=300):
+        batch.append(LiveSignalDelivery(receipt=receipt,account_id=account_id));count+=1
+        if len(batch)==300:LiveSignalDelivery.objects.bulk_create(batch);batch=[]
+    if batch:LiveSignalDelivery.objects.bulk_create(batch)
+    return {'status':'LIVE_RECEIPT_RECORDED','sequence':receipt.sequence,'deliveries':count,'orders_sent':0}
+
+
+@transaction.atomic
+def claim(account_id,worker,epoch,*,at=None):
+    now=at or timezone.now()
+    if type(epoch) is not int or epoch<1 or timezone.is_naive(now):raise ValidationError('LIVE_LEASE_INVALID')
+    TradingAccount.objects.select_for_update().get(pk=account_id)
+    lease=checked_lease(account_id,worker,epoch,now)
+    # Preserve committed arrival order within each stream. A busy predecessor
+    # cannot be bypassed by a later CLOSE or new entry from that stream.
+    row=LiveSignalDelivery.objects.select_related('receipt__stream').filter(account_id=account_id).exclude(state='done').order_by('receipt_id').first()
+    if row is None:return {'status':'EMPTY','orders_sent':0}
+    if row.state not in ('queued','claimed'):raise ValidationError('LIVE_DELIVERY_STATE_INVALID')
+    if row.lease_until and row.lease_until>now:return {'status':'BUSY','orders_sent':0}
+    row.state='claimed';row.worker=worker;row.epoch=epoch;row.token=uuid.uuid4()
+    row.lease_until=min(lease.expires_at,now+timedelta(seconds=30));row.attempts+=1;row.save()
+    if not row.receipt.provider or not row.receipt.chat_id:raise ValidationError('LIVE_RECEIPT_BINDING_MISSING')
+    return {'status':'CLAIMED','delivery':row.pk,'token':str(row.token),'account_id':str(account_id),
+        'stream_id':row.receipt.stream_id,'sequence':row.receipt.sequence,'digest':row.receipt.digest,
+        'provider':row.receipt.provider,'chat_id':row.receipt.chat_id,'payload':row.receipt.payload,
+        'server_received_at':row.receipt.received_at.isoformat(),'lease_until':row.lease_until.isoformat(),
+        'orders_sent':0}
+
+
+@transaction.atomic
+def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,at=None):
+    now=at or timezone.now()
+    if type(epoch) is not int or epoch<1 or type(delivery) is not int or delivery<1 or timezone.is_naive(now):raise ValidationError('LIVE_ACK_INVALID')
+    if not isinstance(outcome,str) or not re.fullmatch('[A-Z][A-Z0-9_]{0,63}',outcome):raise ValidationError('LIVE_ACK_INVALID')
+    TradingAccount.objects.select_for_update().get(pk=account_id)
+    checked_lease(account_id,worker,epoch,now)
+    row=LiveSignalDelivery.objects.select_for_update().filter(pk=delivery,account_id=account_id).first()
+    if row is None or str(row.worker)!=str(worker) or row.epoch!=epoch or str(row.token)!=str(token):raise ValidationError('LIVE_ACK_SCOPE_INVALID')
+    if row.state=='done':
+        if row.outcome!=outcome:raise ValidationError('LIVE_ACK_CHANGED')
+        return {'status':'ALREADY_ACKNOWLEDGED','orders_sent':0}
+    if row.state!='claimed' or not row.lease_until or row.lease_until<=now:raise ValidationError('LIVE_ACK_EXPIRED')
+    row.state='done';row.outcome=outcome;row.completed_at=now;row.lease_until=None;row.save()
+    # This acknowledges processing, never claims that the broker filled a trade.
+    return {'status':'PROCESSING_ACKNOWLEDGED','orders_sent':0}
+
+
+def status(account_id):
+    from django.conf import settings
+    counts={row['state']:row['count'] for row in LiveSignalDelivery.objects.filter(account_id=account_id).values('state').annotate(count=Count('pk'))}
+    return dict(account_id=str(account_id),transport_enabled=settings.LIVE_SIGNALS_ENABLED,
+        active_routes=LiveSignalRoute.objects.filter(account_id=account_id,enabled=True).count(),
+        queued=counts.get('queued',0),claimed=counts.get('claimed',0),processed=counts.get('done',0),
+        orders_enabled=False,execution_launcher='NOT_CONNECTED',
+        interpretation='PROCESSING_ACKNOWLEDGEMENT_IS_NOT_A_BROKER_FILL')

@@ -28,9 +28,17 @@ class GrantClient:
 
     def __call__(self,binding,account_key,settings_digest,operation,request):
         target=f'/v1/accounts/{binding.account_id}/native-grant/'
-        body=json.dumps(dict(epoch=self.epoch,operation=operation,request_digest=fingerprint(request),
+        payload=dict(epoch=self.epoch,operation=operation,request_digest=fingerprint(request),
             account_key=account_key,settings_digest=settings_digest,identity=binding.identity_fingerprint,
-            terminal_path=binding.terminal_path),sort_keys=True,separators=(',',':')).encode()
+            terminal_path=binding.terminal_path)
+        data=self.post(target,payload)
+        try:
+            if not all(isinstance(value,str) for value in data.values()):raise ValueError
+            return SendGrant(**data)
+        except (ValueError,TypeError):raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
+
+    def post(self,target,payload,*,limit=4096):
+        body=json.dumps(payload,sort_keys=True,separators=(',',':')).encode()
         stamp=str(int(time.time()));nonce=uuid4().hex
         canonical='\n'.join(['signaldesk-worker-v1',self.key_id,'POST',target,stamp,nonce,hashlib.sha256(body).hexdigest()]).encode()
         headers={'Content-Type':'application/json','X-Worker-Key':self.key_id,'X-Worker-Timestamp':stamp,
@@ -40,8 +48,8 @@ class GrantClient:
         connection=http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=2)
         try:
             connection.request('POST',target,body=body,headers=headers)
-            response=connection.getresponse();raw=response.read(4097)
-            if response.status!=200 or len(raw)>4096:raise ValueError
+            response=connection.getresponse();raw=response.read(limit+1)
+            if response.status!=200 or len(raw)>limit:raise ValueError
             def unique(pairs):
                 result={}
                 for key,value in pairs:
@@ -49,8 +57,8 @@ class GrantClient:
                     result[key]=value
                 return result
             data=json.loads(raw,object_pairs_hook=unique)
-            if not isinstance(data,dict) or not all(isinstance(value,str) for value in data.values()):raise ValueError
-            return SendGrant(**data)
+            if not isinstance(data,dict):raise ValueError
+            return data
         except (OSError,ValueError,TypeError,http.client.HTTPException):
             raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
         finally:connection.close()

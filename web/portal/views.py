@@ -196,8 +196,9 @@ def order_intents(request,account_id):
     account=get_object_or_404(TradingAccount,pk=account_id)
     rows=AccountOrderIntent.objects.filter(account=account).prefetch_related('events').order_by('-created_at')[:100]
     from operations.native_authorization import approval_status
+    from operations.live_signals import status as live_status
     return render(request,'portal/order_intents.html',{'account':account,'rows':rows,
-        'authorization':approval_status(account_id)})
+        'authorization':approval_status(account_id),'live_queue':live_status(account_id)})
 
 
 class PageError(Exception):

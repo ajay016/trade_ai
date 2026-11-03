@@ -1,5 +1,7 @@
 # Account message controller and exclusive sessions — November 3, 2026
 
+Later continuation: [product_live_message_transport.md](product_live_message_transport.md) adds the authenticated live queue and processing bridge; the collector/worker launcher and activation still remain.
+
 **Local component implementation in 8.6c.3b; customer trading is not activated.**
 
 ## What changed and why

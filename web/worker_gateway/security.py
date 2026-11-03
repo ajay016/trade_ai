@@ -12,7 +12,7 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from .models import Worker, Credential, Nonce, SecurityEvent
 
-SCOPES={'commands.read','simulation.execute','native.authorize'}
+SCOPES={'commands.read','simulation.execute','native.authorize','signals.publish','signals.consume'}
 WINDOW=60
 
 
@@ -70,7 +70,8 @@ def verify(headers,method,target,body,account_id,scope,now=None):
             try:secret=cipher().decrypt(key.encrypted_secret.encode()).decode()
             except (InvalidToken,ImproperlyConfigured,UnicodeError):failure=Rejected('AUTH_UNAVAILABLE',503)
         if not failure and not hmac.compare_digest(signature(secret,key.id,method,target,stamp,nonce,body),supplied):failure=Rejected('INVALID_SIGNATURE')
-        if not failure and (scope not in key.scopes or not worker.accounts.filter(pk=account_id).exists()):failure=Rejected('SCOPE_DENIED',403)
+        resources=worker.streams if scope=='signals.publish' else worker.accounts
+        if not failure and (scope not in key.scopes or not resources.filter(pk=account_id).exists()):failure=Rejected('SCOPE_DENIED',403)
         if not failure:
             if key.window_started is None or now-key.window_started>=timedelta(minutes=1):key.window_started=now;key.requests=0
             if key.requests>=120:failure=Rejected('RATE_LIMITED',429)

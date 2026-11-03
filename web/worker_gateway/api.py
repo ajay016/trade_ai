@@ -53,9 +53,7 @@ def simulate(account_id,worker_id,body):
     return {'id':str(result.id),'state':result.state,'code':result.result_code,'simulated':True,'orders_sent':0}
 
 
-def native_grant(account_id,worker_id,body):
-    from operations.native_authorization import authorize
-    if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('NATIVE_AUTHORIZATION_DISABLED',503)
+def json_object(body):
     def unique(pairs):
         result={}
         for key,value in pairs:
@@ -64,12 +62,42 @@ def native_grant(account_id,worker_id,body):
         return result
     try:
         data=json.loads(body,object_pairs_hook=unique)
-        if not isinstance(data,dict) or set(data)!={'epoch','operation','request_digest','account_key','settings_digest','identity','terminal_path'}:
-            raise ValueError
-    except (ValueError,TypeError):raise Rejected('INVALID_GRANT_REQUEST',400) from None
+        if not isinstance(data,dict):raise ValueError
+        return data
+    except (ValueError,TypeError):raise Rejected('INVALID_JSON_REQUEST',400) from None
+
+
+def native_grant(account_id,worker_id,body):
+    from operations.native_authorization import authorize
+    if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('NATIVE_AUTHORIZATION_DISABLED',503)
+    data=json_object(body)
+    if set(data)!={'epoch','operation','request_digest','account_key','settings_digest','identity','terminal_path'}:
+        raise Rejected('INVALID_GRANT_REQUEST',400)
     # Worker and account scope come from authenticated credentials and URL, never
     # from caller-selected JSON fields. No caller-controlled clock is accepted.
     return authorize(account_id,worker_id,**data)
+
+
+def publish_signal(stream_id,worker_id,body):
+    from operations.live_signals import ingest
+    if not settings.LIVE_SIGNALS_ENABLED:raise Rejected('LIVE_SIGNALS_DISABLED',503)
+    return ingest(stream_id,worker_id,json_object(body))
+
+
+def claim_signal(account_id,worker_id,body):
+    from operations.live_signals import claim
+    if not settings.LIVE_SIGNALS_ENABLED:raise Rejected('LIVE_SIGNALS_DISABLED',503)
+    data=json_object(body)
+    if set(data)!={'epoch'}:raise Rejected('INVALID_CLAIM_REQUEST',400)
+    return claim(account_id,worker_id,**data)
+
+
+def acknowledge_signal(account_id,worker_id,body):
+    from operations.live_signals import acknowledge
+    if not settings.LIVE_SIGNALS_ENABLED:raise Rejected('LIVE_SIGNALS_DISABLED',503)
+    data=json_object(body)
+    if set(data)!={'epoch','delivery','token','outcome'}:raise Rejected('INVALID_ACK_REQUEST',400)
+    return acknowledge(account_id,worker_id,**data)
 
 
 async def handle(request,account_id,scope,operation):
@@ -111,3 +139,21 @@ async def request_native_grant(account_id:UUID,request:Request):
     # Authorization for native sends always requires TLS, including loopback.
     if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
     return await handle(request,account_id,'native.authorize',native_grant)
+
+
+@app.post('/v1/streams/{stream_id}/receipts/')
+async def receive_signal(stream_id:int,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,stream_id,'signals.publish',publish_signal)
+
+
+@app.post('/v1/accounts/{account_id}/message-claim/')
+async def request_signal(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'signals.consume',claim_signal)
+
+
+@app.post('/v1/accounts/{account_id}/message-ack/')
+async def confirm_signal(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'signals.consume',acknowledge_signal)

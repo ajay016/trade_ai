@@ -7,6 +7,7 @@ class Worker(models.Model):
     label=models.CharField(max_length=80)
     active=models.BooleanField(default=True)
     accounts=models.ManyToManyField('trading.TradingAccount')
+    streams=models.ManyToManyField('operations.SignalStream',blank=True)
 
 
 class Credential(models.Model):

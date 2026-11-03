@@ -1,0 +1,135 @@
+from datetime import timedelta
+from io import StringIO
+import json
+import uuid
+from django.test import TestCase,TransactionTestCase,override_settings
+from django.core.exceptions import ValidationError,PermissionDenied
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.utils import timezone
+from .test_signal_inbox import Fixtures,message as replay_message
+from .signal_inbox import ingest as replay_ingest
+from .interpretation import bind
+from .live_signals import ingest,configure_route,claim,acknowledge
+from .services import acquire_lease
+from .models import LiveSignalReceipt,LiveSignalDelivery,SignalStream
+
+
+def payload(mid=1,**changes):
+    value=dict(event_key=str(uuid.uuid4()),message_id=mid,kind='new',reply_to=None,
+        reply_to_chat_id=None,text='OPEN GOLD BUYS',published_at=timezone.now().isoformat(),
+        observed_at=timezone.now().isoformat(),edited_at=None,capture_mode='LIVE_CAPTURE')
+    value.update(changes);return value
+
+
+class LiveFixtures(Fixtures):
+    def setUp(self):
+        super().setUp()
+        self.stream=SignalStream.objects.get(name='replay')
+        bind(self.root,'replay','fxtradingvision_vip',-100123)
+        self.worker=uuid.uuid4();self.publisher=uuid.uuid4()
+        self.lease=acquire_lease(self.a,self.worker,seconds=120)
+        configure_route(self.root,self.stream.pk,self.a.pk,True)
+
+
+@override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
+class LiveSignalTests(LiveFixtures,TestCase):
+    def get(self,**kw):return claim(self.a.pk,self.worker,self.lease.epoch,**kw)
+    def ack(self,job,**kw):return acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED',**kw)
+
+    def test_replay_and_live_routes_are_separate_and_keep_original_receipt(self):
+        replay_ingest(self.root,'replay',replay_message())
+        self.assertEqual(self.get()['status'],'EMPTY')
+        event=payload();result=ingest(self.stream.pk,self.publisher,event)
+        self.assertEqual(result['deliveries'],1)
+        job=self.get();self.assertEqual(job['payload'],event)
+        self.assertEqual(job['chat_id'],-100123)
+        self.assertEqual(LiveSignalDelivery.objects.filter(account=self.b).count(),0)
+        configure_route(self.root,self.stream.pk,self.b.pk,True)
+        self.assertEqual(LiveSignalDelivery.objects.filter(account=self.b).count(),0)
+
+    def test_sequence_cannot_overtake_busy_predecessor_or_ack_other_account(self):
+        for i,text in enumerate(['OPEN GOLD BUYS','OPEN EXTRA GOLD BUYS','Move SL to entry','Close TP1','Close TP2'],1):
+            ingest(self.stream.pk,self.publisher,payload(i,text=text,reply_to=1 if i>1 else None))
+        for i in range(1,6):
+            job=self.get();self.assertEqual(job['sequence'],i)
+            self.assertEqual(self.get()['status'],'BUSY')
+            self.assertEqual(self.ack(job)['status'],'PROCESSING_ACKNOWLEDGED')
+            self.assertEqual(self.ack(job)['status'],'ALREADY_ACKNOWLEDGED')
+        self.assertEqual(self.get()['status'],'EMPTY')
+
+    def test_duplicate_changed_event_and_chronology_checks(self):
+        event=payload();ingest(self.stream.pk,self.publisher,event)
+        self.assertEqual(ingest(self.stream.pk,self.publisher,event)['status'],'ALREADY_RECORDED')
+        for change in ({'text':'different'},{'observed_at':timezone.now().isoformat()}):
+            with self.assertRaisesMessage(ValidationError,'LIVE_EVENT_CHANGED'):ingest(self.stream.pk,self.publisher,{**event,**change})
+        for change in ({'observed_at':timezone.now().replace(tzinfo=None).isoformat()},
+                       {'observed_at':(timezone.now()+timedelta(days=1)).isoformat()},
+                       {'message_id':True},{'kind':'edit'},{'extra':'untrusted'},{'text':[]},{'capture_mode':'IMPORT_AS_LIVE'}):
+            with self.assertRaises(ValidationError):ingest(self.stream.pk,self.publisher,{**payload(2),**change})
+        self.assertEqual(LiveSignalReceipt.objects.count(),1)
+
+    def test_reclaim_after_timeout_rejects_old_token_and_preserves_arrival(self):
+        event=payload();ingest(self.stream.pk,self.publisher,event)
+        now=timezone.now();old=self.get(at=now);new=self.get(at=now+timedelta(seconds=31))
+        self.assertEqual(old['payload'],new['payload']);self.assertNotEqual(old['token'],new['token'])
+        with self.assertRaises(ValidationError):self.ack(old,at=now+timedelta(seconds=32))
+        self.ack(new,at=now+timedelta(seconds=32))
+
+    def test_wrong_worker_epoch_expired_lease_and_changed_ack_rejected(self):
+        ingest(self.stream.pk,self.publisher,payload());job=self.get()
+        for worker,epoch in [(uuid.uuid4(),self.lease.epoch),(self.worker,99)]:
+            with self.assertRaises(ValidationError):claim(self.a.pk,worker,epoch)
+        with self.assertRaises(ValidationError):self.get(at=self.lease.expires_at)
+        self.ack(job)
+        with self.assertRaises(ValidationError):
+            acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'FILLED')
+
+    def test_backfill_edit_and_delete_evidence_is_not_relabelled(self):
+        for row in [payload(capture_mode='HISTORICAL_BACKFILL'),payload(2,kind='edit',published_at=(timezone.now()-timedelta(seconds=1)).isoformat(),edited_at=timezone.now().isoformat(),observed_at=timezone.now().isoformat()),
+                    payload(2,kind='delete',text='',published_at=None)]:
+            ingest(self.stream.pk,self.publisher,row)
+            job=self.get();self.assertEqual(job['payload'],row);self.ack(job)
+
+    def test_owner_route_control_and_no_retroactive_delivery(self):
+        with self.assertRaises(PermissionDenied):configure_route(self.auser,self.stream.pk,self.a.pk,True)
+        configure_route(self.root,self.stream.pk,self.a.pk,False)
+        ingest(self.stream.pk,self.publisher,payload())
+        configure_route(self.root,self.stream.pk,self.a.pk,True)
+        self.assertEqual(self.get()['status'],'EMPTY')
+
+    def test_receipt_cannot_be_rewritten_or_deleted(self):
+        ingest(self.stream.pk,self.publisher,payload());row=LiveSignalReceipt.objects.get()
+        with self.assertRaises(ValidationError):row.save()
+        with self.assertRaises(ValidationError):row.delete()
+
+    def test_status_command_is_owner_only_and_does_not_claim_messages(self):
+        ingest(self.stream.pk,self.publisher,payload())
+        output=StringIO();call_command('product_live_signals','status',owner='owner',account=str(self.a.pk),stdout=output)
+        result=json.loads(output.getvalue());self.assertEqual(result['queued'],1);self.assertFalse(result['orders_enabled'])
+        with self.assertRaises(CommandError):call_command('product_live_signals','status',owner='alice',account=str(self.a.pk))
+        self.assertEqual(LiveSignalDelivery.objects.get().state,'queued')
+
+    def test_three_hundred_account_fanout_is_exactly_once(self):
+        from .test_fleet import account
+        from .models import LiveSignalRoute
+        accounts=[account(self.auser,1000+i) for i in range(299)]
+        LiveSignalRoute.objects.bulk_create([LiveSignalRoute(stream=self.stream,account=a,actor=self.root,enabled=True) for a in accounts])
+        event=payload();result=ingest(self.stream.pk,self.publisher,event)
+        self.assertEqual(result['deliveries'],300)
+        ingest(self.stream.pk,self.publisher,event)
+        self.assertEqual(LiveSignalDelivery.objects.count(),300)
+
+
+@override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
+class LiveSignalConcurrencyTests(LiveFixtures,TransactionTestCase):
+    def test_simultaneous_claims_cannot_duplicate_or_skip_first_receipt(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import connections
+        for mid in (1,2):ingest(self.stream.pk,self.publisher,payload(mid))
+        def run():
+            try:return claim(self.a.pk,self.worker,self.lease.epoch)
+            finally:connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:results=list(pool.map(lambda _:run(),range(2)))
+        self.assertEqual(sorted(r['status'] for r in results),['BUSY','CLAIMED'])
+        self.assertEqual(next(r for r in results if r['status']=='CLAIMED')['sequence'],1)

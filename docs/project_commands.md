@@ -1,5 +1,35 @@
 # Project command reference
 
+<!-- live-message-transport-20261103-start -->
+## November 3 continuation — authenticated live receipt transport
+
+Continued Local PC8.6c.3b after db68688: separate PostgreSQL live receipt/routes/
+claims/acknowledgements, immutable channel binding, route audit, scoped HMAC/TLS
+publisher/consumer endpoints, account MessageClient and processing bridge to
+AccountSession. Imports/replay queues cannot become live orders. Receipt times
+are preserved; a lost processing acknowledgement cannot duplicate a native send.
+Owner submission-recovery screen exposes queue counts with matching read-only
+product_live_signals status command. Collector registration creates no key/process.
+
+Tests:421 full product tests passed291.290s;45 root account component tests passed
+41.294s. Final41 focused security/concurrency/fan-out/browser tests passed33.320s.
+63-table website backup restored and verified. Additive operations0011/0012 and
+worker_gateway0002 migrations applied to product5432. Actual checks: both live
+transport/native grant flags False;0 live routes,0 receipts,0 execution approvals.
+No installed MT5/Telegram connection, demo restart, risk setting change, real orders,
+actual .env edit, SMTP send or ML work. Only web/.env.example adds a disabled flag.
+
+Details, file purposes, test/run instructions and expected failure meanings:
+[product_live_message_transport.md](product_live_message_transport.md).
+Next Local PC8.6c.3b/8.4f: real collector/worker launcher wiring and explicit policy
+activation;8.6d.2/e/f actual lifecycle/close-all/recovery controls;8.5e attribution;
+8.6c.3c/8.8c real multi-account acceptance;8.6g measured terminal capacity.
+The300-account synthetic fan-out check is not measured MT5 host capacity.
+Live server8.7c–f/8.8d–e awaits hosting/domain. Payment + email8.4d/g Whop/crypto
+await setup;8.1/8.7 email delivery remains unverified. MetaApi/Android deferred;
+ML separate. Later MFA/managed-terminal acceptance does not block next coding.
+<!-- live-message-transport-20261103-end -->
+
 <!-- account-controller-20261103-start -->
 ## November 3 continuation — account controller and exclusive session
 

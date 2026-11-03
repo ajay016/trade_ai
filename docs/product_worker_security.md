@@ -1,5 +1,20 @@
 # Private FastAPI worker interface — Phase 8.6
 
+Live-message continuation: [product_live_message_transport.md](product_live_message_transport.md).
+New TLS-only routes, all separately disabled by WEB_LIVE_SIGNALS_ENABLED=0:
+
+| Route | Scope | Binding |
+|---|---|---|
+| POST /v1/streams/{id}/receipts/ | signals.publish | Publisher's assigned channel stream |
+| POST /v1/accounts/{uuid}/message-claim/ | signals.consume | Account assignment and current worker lease |
+| POST /v1/accounts/{uuid}/message-ack/ | signals.consume | Same account, worker, lease epoch and claim token |
+
+No publisher or consumer key can authorize an order without native.authorize and
+its separate approval/risk gates. Internal trusted provisioning now includes
+`worker_key create-publisher --label LABEL --stream STREAM_ID`; this creates an
+uncredentialed channel-only identity, no process or route. No real publisher,
+key, route or consumer process was created in this implementation.
+
 This interface supports simulated command records and, as of November3, a separately disabled account-specific native authorization endpoint. It does not dispatch native orders. It is disabled by default. It cannot place orders, connect MT5, change broker accounts, or start/stop/resume the existing demo controller. No real worker credentials were provisioned during implementation.
 
 The customer website is one Django-template application. FastAPI is an optional, separate internal service in the same repository, with the same PostgreSQL models. FastAPI alone does not make trading concurrent: account leases, durable command state, worker isolation and broker adapters provide that behavior. Browser users use Django sessions, CSRF and owner MFA. **Never embed an HMAC shared secret in JavaScript, HTML or a mobile app.**

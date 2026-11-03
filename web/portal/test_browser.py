@@ -73,6 +73,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_text('No rehearsal submission records for this account.',exact=True)).to_be_visible()
         expect(self.page.get_by_role('heading',name='Native account authorization',exact=True)).to_be_visible()
         expect(self.page.get_by_text('No native authorization events.',exact=True)).to_be_visible()
+        expect(self.page.get_by_role('heading',name='Live message delivery',exact=True)).to_be_visible()
+        self.page.get_by_text('Equivalent live-message status command',exact=True).click()
+        expect(self.page.get_by_text('product_live_signals status',exact=False)).to_be_visible()
         self.page.get_by_text('Equivalent authorization status command',exact=True).click()
         expect(self.page.get_by_text('product_native_authorization status',exact=False)).to_be_visible()
         for width in (390,768,1440):

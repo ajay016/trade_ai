@@ -190,6 +190,61 @@ class SignalStream(models.Model):
     """Durable arrival order, independent of any account's execution state."""
     name = models.SlugField(unique=True)
     sequence = models.PositiveBigIntegerField(default=0)
+    live_sequence = models.PositiveBigIntegerField(default=0)
+
+
+class LiveSignalRoute(models.Model):
+    stream = models.ForeignKey(SignalStream,on_delete=models.PROTECT)
+    account = models.ForeignKey('trading.TradingAccount',on_delete=models.PROTECT)
+    enabled = models.BooleanField(default=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['stream','account'],name='live_signal_route_once')]
+
+
+class LiveSignalReceipt(models.Model):
+    stream = models.ForeignKey(SignalStream,on_delete=models.PROTECT)
+    sequence = models.PositiveBigIntegerField()
+    event_key = models.UUIDField()
+    publisher = models.UUIDField()
+    provider = models.CharField(max_length=40,default='')
+    chat_id = models.BigIntegerField(null=True)
+    payload = models.JSONField()
+    digest = models.CharField(max_length=64)
+    received_at = models.DateTimeField(auto_now_add=True)
+    def save(self,*args,**kwargs):
+        from django.core.exceptions import ValidationError
+        if not self._state.adding:raise ValidationError('Live receipts are append-only')
+        return super().save(*args,**kwargs)
+    def delete(self,*args,**kwargs):
+        from django.core.exceptions import ValidationError
+        raise ValidationError('Retain receipt evidence')
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['stream','event_key'],name='live_event_once'),
+                     models.UniqueConstraint(fields=['stream','sequence'],name='live_arrival_once')]
+
+
+class LiveSignalDelivery(models.Model):
+    receipt = models.ForeignKey(LiveSignalReceipt,on_delete=models.PROTECT)
+    account = models.ForeignKey('trading.TradingAccount',on_delete=models.PROTECT)
+    state = models.CharField(max_length=16,default='queued')
+    token = models.UUIDField(null=True)
+    worker = models.UUIDField(null=True)
+    epoch = models.PositiveBigIntegerField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    attempts = models.PositiveIntegerField(default=0)
+    outcome = models.CharField(max_length=64,blank=True)
+    completed_at = models.DateTimeField(null=True)
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['receipt','account'],name='live_delivery_once')]
+        indexes=[models.Index(fields=['account','state'])]
+
+
+class LiveSignalRouteChange(models.Model):
+    route = models.ForeignKey(LiveSignalRoute,on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    enabled = models.BooleanField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
 
 
 class SignalRoute(models.Model):

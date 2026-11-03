@@ -1,5 +1,7 @@
 # Start, stop and test the Django product
 
+Live queue status/tests: [product_live_message_transport.md](product_live_message_transport.md). Read-only: `.\web\.venv\Scripts\python.exe web/manage.py product_live_signals status --owner platformowner --account ACCOUNT_UUID`.
+
 Account controller/session integration and isolated test commands: [product_account_controller.md](product_account_controller.md). Customer trading activation remains unavailable.
 
 Account-native adapter and per-send authorization checkpoint:
