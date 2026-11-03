@@ -1,5 +1,19 @@
 # Start, stop and test the Django product
 
+Account-native adapter and per-send authorization checkpoint:
+[product_account_adapter.md](product_account_adapter.md). New read-only commands:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_dispatch_access --user platformowner --account ACCOUNT_UUID --operation management
+.\web\.venv\Scripts\python.exe web/manage.py product_native_authorization status --owner platformowner --account ACCOUNT_UUID
+```
+
+Replace ACCOUNT_UUID with the UUID in the product account page URL. These commands
+cannot activate trading. The HMAC native-grant transport is separately disabled;
+no actual .env flag, account approval or risk policy was changed. Do not enable it
+as a substitute for the unfinished message-to-order worker integration.
+
+
 Submission recovery record screen/CLI and tests: [product_submission_recovery.md](product_submission_recovery.md). Rehearsal only; actual sending is not connected.
 
 Account interpretation and email checks: [product_account_interpretation.md](product_account_interpretation.md).

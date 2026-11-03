@@ -9,9 +9,14 @@ from .test_provisioning import PreparationFixtures
 from .provisioning import prepare
 from .models import BrokerEnrollment, AccountWorker, AccountLease, PlatformControl, WorkerHost
 from .entry_access import entry_checks, require_entry_checks, subscription_access
+from .entry_access import dispatch_checks, require_dispatch_checks
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from io import StringIO
+import json
 
 
-class EntryAccessTests(PreparationFixtures,TestCase):
+class EntryAccessFixtures(PreparationFixtures):
     def setUp(self):
         super().setUp()
         self.now=timezone.now()
@@ -29,6 +34,8 @@ class EntryAccessTests(PreparationFixtures,TestCase):
         AccountLease.objects.create(account=self.a,worker=self.worker,epoch=3,expires_at=self.now+timedelta(seconds=30))
         PlatformControl.objects.create(pk=1,entries_blocked=False)
 
+
+class EntryAccessTests(EntryAccessFixtures,TestCase):
     def check(self,**kwargs):
         return entry_checks(self.a.pk,worker_id=self.worker,epoch=3,at=kwargs.get('at',self.now))
 
@@ -89,3 +96,48 @@ class EntryAccessTests(PreparationFixtures,TestCase):
         self.assertIn('DEMO_ONLY',self.check()['issues'])
         self.sub.delete()
         self.assertIn('SUBSCRIPTION_REQUIRED',self.check()['issues'])
+
+    def test_expired_subscription_stopped_entries_still_allow_management_prerequisites(self):
+        self.sub.trial_end=self.now;self.sub.save()
+        PlatformControl.objects.update(entries_blocked=True)
+        self.user.is_active=False;self.user.save()
+        self.assertFalse(self.check()['prerequisites_passed'])
+        for operation in ('management','cancel','replacement_close'):
+            result=require_dispatch_checks(self.a.pk,self.worker,3,operation,at=self.now)
+            self.assertTrue(result['prerequisites_passed'])
+            self.assertFalse(result['orders_enabled'])
+            self.assertEqual(result['ticket_ownership'],'REQUIRED_AT_NATIVE_SEND')
+            self.assertEqual(result['approval'],'REQUIRED_SEPARATELY')
+
+    def test_management_cannot_bypass_stale_worker_or_changed_broker(self):
+        slot=self.a.terminalpreparation.slot
+        slot.server='another-server';slot.save()
+        for operation in ('entry','management'):
+            with self.assertRaisesMessage(ValidationError,'ACCOUNT_BROKER_BINDING_CHANGED'):
+                require_dispatch_checks(self.a.pk,self.worker,3,operation,at=self.now)
+        slot.server=self.a.server;slot.save()
+        with self.assertRaisesMessage(ValidationError,'EXECUTION_LEASE_REQUIRED'):
+            require_dispatch_checks(self.a.pk,uuid.uuid4(),3,'management',at=self.now)
+        AccountWorker.objects.filter(pk=self.a.pk).update(enabled=False)
+        with self.assertRaisesMessage(ValidationError,'ACCOUNT_WORKER_UNAVAILABLE'):
+            require_dispatch_checks(self.a.pk,self.worker,3,'management',at=self.now)
+
+    def test_dispatch_cli_and_screen_remain_private_read_only(self):
+        output=StringIO()
+        call_command('product_dispatch_access',user=self.root.username,account=str(self.a.pk),operation='management',stdout=output)
+        value=json.loads(output.getvalue())
+        self.assertFalse(value['orders_enabled']);self.assertIn('EXECUTION_LEASE_REQUIRED',value['issues'])
+        from django.contrib.auth import get_user_model
+        stranger=get_user_model().objects.create_user('stranger',email='stranger@example.test')
+        with self.assertRaises(CommandError):
+            call_command('product_dispatch_access',user=stranger.username,account=str(self.a.pk),stdout=StringIO())
+        self.client.force_login(self.user)
+        response=self.client.get(f'/accounts/{self.a.pk}/connection/')
+        self.assertContains(response,'Existing-trade management prerequisites')
+        self.assertContains(response,'product_dispatch_access')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(f'/accounts/{self.a.pk}/connection/').status_code,403)
+
+    def test_invalid_operation_and_naive_time_rejected(self):
+        with self.assertRaises(ValidationError):dispatch_checks(self.a.pk,operation='anything')
+        with self.assertRaises(ValidationError):dispatch_checks(self.a.pk,at=self.now.replace(tzinfo=None))

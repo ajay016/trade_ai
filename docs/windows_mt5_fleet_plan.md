@@ -69,7 +69,7 @@ and hosting. Secondary personal email is for testing once securely configured.
 | 8.6c.2 | Separate bounded read-only processes, terminal identity checks, node heartbeat and retry recovery | November3 actual Exness/IC Markets demo observers passed together; wrong-terminal reads rejected. Simulated fault tests passed; not multi-account trading acceptance |
 | 8.4e.1 | Owner-approved executable snapshots, disabled slot reservations and isolated terminal file preparation | Implemented locally with owner screen and shared CLI; no terminal launch or credentials |
 | 8.4e.2 | Secure credential enrollment, broker access verification, portable startup and onboarding loop | Local code implemented;351 product tests plus4 hidden-launcher tests passed. Fresh real prepared-account login/terminal persistence acceptance remains; no onboarding task enabled |
-| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Prerequisite service implemented/tested; actual-send dispatch and isolated execution integration remain pending |
+| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Account-native adapter and durable HMAC/TLS grant service implemented/tested with injected MT5; real message-to-order worker integration/activation remains pending |
 | 8.6d–e | Owner start/recover/status and latched close-all, broker confirmations | Pending real adapter integration |
 | 8.6f | Read-only worker failure recovery, bounded retries, expired leases and stale-result fencing | First subset in c.2; order-aware recovery and host failover remain pending |
 | 8.6g | 100/200/300-account scheduling tests, concurrent worker tests, measured real MT5/node capacity | Synthetic scale first; real broker capacity must be measured independently |
@@ -162,3 +162,47 @@ adapter/policy/approval/ticket binding,8.4f send-time checks,8.6d.2/e controls a
 real8.6c.3c/8.8c acceptance. These code/integration items remain distinct from
 external MFA-phone, fresh-login, SMTP, hosting and payment acceptance blockers.
 <!-- submission-recovery-20261103-end -->
+
+
+<!-- account-adapter-20261103-start -->
+## November 3 continuation — account adapter, send authorization and HMAC transport
+
+Local PC8.6c.3b/8.4f: implemented the Exness/ICMarkets AccountNativeBroker with
+private account ledgers, terminal/fingerprint/policy binding, fresh request-bound
+grants and operation serialization. Product bootstrap accepts verified balances;
+legacy owner-demo $100 bootstrap, saved settings/digests and risk formulas remain.
+Native injected tests cover entry pairs, pending cancel/restart, TP1 close → entry
+SL → TP2 update/close, lost acknowledgements, partial/rejected/unprotected fills,
+account isolation and revocation between allocations. No MT5 initialized or orders.
+
+Continued into shared entry/management prerequisites, explicit durable approval
+bindings and grant/denial audit, owner status screen/CLI, and a separately disabled
+HMAC/TLS native-grant endpoint plus root-venv GrantClient. Credentials bind worker
+and account; no caller-selected identity/clock, reused nonce, wrong scope or stale
+lease can authorize. Native TLS required even locally; no automatic grant retry.
+Subscription expiry blocks entries without itself preventing owned-trade protection.
+No real approval/keys were created. Actual DB counts:0 approvals,0 grant events.
+
+Tests:180 trading regression tests passed102.082s; final15 adapter tests passed
+4.603s including wrong-target management;4 grant-client tests passed0.010s.
+Final409 product tests passed248.287s, followed by46 focused grant, prerequisite
+and browser tests passed25.691s after preserving sanitized denial reasons.
+Counts overlap and must not be summed. Browser390/768/1440px included.
+A pre-existing test blanket-rejecting valid fresh edits was corrected to match
+existing delivery chronology; runtime edit behavior was not changed.
+61-table product backup and disposable restore passed; migration0010 applied to
+product5432. Schema/system checks passed. Test DB55438 restarted after PC shutdown;
+no trading process/task, root .env, risk configuration, Telegram session or ML
+changed. web/.env.example adds only disabled WEB_NATIVE_GRANTS_ENABLED=0.
+
+Guide:docs/product_account_adapter.md. Next remains account worker/coordinator
+wiring: live arrival → interpretation → exact policy approval → native intent →
+fill/management mapping, followed by8.6d.2/e lifecycle/close-all controls and
+8.6c.3c/8.8c real multi-account acceptance. The private authorization transport is
+implemented/tested but not connected to a running customer execution worker.
+Do not label8.6c.3b or full8.4f complete. MFA phone enrollment, fresh managed
+terminal login and Gmail delivery remain external local acceptance; hosting/
+payments remain deferred. These dependencies do not block further local coding.
+<!-- account-adapter-20261103-end -->
+
+Categorized completed/left checklist and exact next integration: [product_account_adapter.md](product_account_adapter.md).

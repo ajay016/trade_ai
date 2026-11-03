@@ -329,3 +329,30 @@ class OrderIntentEvent(models.Model):
     attempt_token = models.UUIDField(null=True)
     evidence = models.JSONField(default=dict)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccountExecutionApproval(models.Model):
+    """Exact account/policy binding; no approvals are inferred from enrollment."""
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    slot = models.ForeignKey(TerminalSlot, on_delete=models.PROTECT)
+    terminal_path = models.CharField(max_length=500)
+    enrollment_version = models.UUIDField()
+    identity_fingerprint = models.CharField(max_length=64)
+    account_key = models.CharField(max_length=64)
+    settings_digest = models.CharField(max_length=64)
+    enabled = models.BooleanField(default=False)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class NativeGrantEvent(models.Model):
+    """Authorization evidence only; a grant is never evidence of a broker fill."""
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    worker = models.UUIDField()
+    epoch = models.PositiveBigIntegerField()
+    operation = models.CharField(max_length=20)
+    request_digest = models.CharField(max_length=64)
+    code = models.CharField(max_length=48)
+    expires_at = models.DateTimeField(null=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)

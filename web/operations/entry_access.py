@@ -37,38 +37,66 @@ def subscription_access(account, *, at=None):
     return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
 
 
-def entry_checks(account_id, *, worker_id=None, epoch=None, at=None):
-    now=now_checked(at)
-    account=TradingAccount.objects.select_related('owner').get(pk=account_id)
-    access=subscription_access(account,at=now)
+def operational_issues(account, now, worker_id, epoch):
+    """Shared connection/fencing checks; billing must not prevent protection."""
     issues=[]
-    if not access['eligible']: issues.append(access['code'])
     if account.environment!='demo': issues.append('DEMO_ONLY')
-    control=PlatformControl.objects.filter(pk=1).first()
-    if control is None or control.entries_blocked: issues.append('OWNER_ENTRIES_STOPPED')
-    reader=AccountWorker.objects.select_related('slot__host').filter(pk=account_id).first()
-    enrollment=BrokerEnrollment.objects.filter(pk=account_id).first()
+    reader=AccountWorker.objects.select_related('slot__host').filter(pk=account.pk).first()
+    enrollment=BrokerEnrollment.objects.filter(pk=account.pk).first()
     if not enrollment or not enrollment.enabled or not enrollment.verified_at or enrollment.code!='DEMO_LOGIN_VERIFIED':
         issues.append('MANAGED_DEMO_LOGIN_UNVERIFIED')
     if (not reader or not reader.enabled or not reader.slot_id or not reader.slot.enabled or
         not reader.slot.host.enabled or reader.slot.fingerprint!=account.identity_fingerprint):
         issues.append('ACCOUNT_WORKER_UNAVAILABLE')
     else:
+        if (reader.slot.broker.casefold()!=account.broker.casefold() or reader.slot.server.casefold()!=account.server.casefold()):
+            issues.append('ACCOUNT_BROKER_BINDING_CHANGED')
         host_time=reader.slot.host.heartbeat_at
         observed=reader.last_success_at
         if not host_time or not timedelta(0)<=now-host_time<=timedelta(seconds=90):
             issues.append('HOST_HEARTBEAT_STALE')
         if reader.code!='READ_ONLY_READY' or not observed or not timedelta(0)<=now-observed<=timedelta(seconds=90):
             issues.append('BROKER_OBSERVATION_STALE')
-        if enrollment and (enrollment.host_id!=reader.slot.host_id or reader.account.environment!='demo'):
+        if enrollment and enrollment.host_id!=reader.slot.host_id:
             issues.append('ACCOUNT_HOST_MISMATCH')
-    lease=AccountLease.objects.filter(account_id=account_id).first()
+    lease=AccountLease.objects.filter(account_id=account.pk).first()
     if (not worker_id or type(epoch) is not int or not lease or str(lease.worker)!=str(worker_id) or
         lease.epoch!=epoch or lease.expires_at<=now):
         issues.append('EXECUTION_LEASE_REQUIRED')
-    return {'account':str(account_id),'checked_at':now.isoformat(),'subscription':access,
+    return issues
+
+
+def dispatch_checks(account_id, *, operation='entry', worker_id=None, epoch=None, at=None):
+    """Fresh prerequisites only, never an execution grant or ticket approval.
+
+    Management/cancel still require an owned broker ticket in the native adapter.
+    Owner close-all blocks entries but must allow its own protective closes.
+    """
+    if operation not in {'entry','management','cancel','replacement_close'}:
+        raise ValidationError('Unsupported account operation')
+    now=now_checked(at)
+    account=TradingAccount.objects.select_related('owner').get(pk=account_id)
+    access=subscription_access(account,at=now)
+    issues=operational_issues(account,now,worker_id,epoch)
+    if operation=='entry':
+        if not access['eligible']:issues.insert(0,access['code'])
+        control=PlatformControl.objects.filter(pk=1).first()
+        if control is None or control.entries_blocked:issues.append('OWNER_ENTRIES_STOPPED')
+    return {'account':str(account_id),'operation':operation,'checked_at':now.isoformat(),'subscription':access,
             'prerequisites_passed':not issues,'issues':issues,'orders_enabled':False,
-            'execution_adapter':'NOT_CONNECTED','risk_checks':'REQUIRED_SEPARATELY'}
+            'execution_adapter':'NOT_CONNECTED','risk_checks':'REQUIRED_SEPARATELY',
+            'ticket_ownership':'REQUIRED_AT_NATIVE_SEND' if operation!='entry' else 'NOT_APPLICABLE',
+            'approval':'REQUIRED_SEPARATELY'}
+
+
+def entry_checks(account_id, *, worker_id=None, epoch=None, at=None):
+    return dispatch_checks(account_id,operation='entry',worker_id=worker_id,epoch=epoch,at=at)
+
+
+def require_dispatch_checks(account_id, worker_id, epoch, operation, *, at=None):
+    result=dispatch_checks(account_id,operation=operation,worker_id=worker_id,epoch=epoch,at=at)
+    if result['issues']:raise ValidationError(result['issues'])
+    return result
 
 
 def require_entry_checks(account_id, worker_id, epoch, *, at=None):

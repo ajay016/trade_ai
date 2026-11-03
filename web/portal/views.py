@@ -195,7 +195,9 @@ def order_intents(request,account_id):
     from operations.models import AccountOrderIntent
     account=get_object_or_404(TradingAccount,pk=account_id)
     rows=AccountOrderIntent.objects.filter(account=account).prefetch_related('events').order_by('-created_at')[:100]
-    return render(request,'portal/order_intents.html',{'account':account,'rows':rows})
+    from operations.native_authorization import approval_status
+    return render(request,'portal/order_intents.html',{'account':account,'rows':rows,
+        'authorization':approval_status(account_id)})
 
 
 class PageError(Exception):
@@ -212,7 +214,7 @@ def account_connection(request, account_id):
     from django.core.exceptions import ObjectDoesNotExist
     from operations.enrollment import account_access, enroll, status, connect_once
     from operations.models import TerminalPreparation
-    from operations.entry_access import entry_checks
+    from operations.entry_access import entry_checks,dispatch_checks
     try:
         account = account_access(request.user, account_id)
         prepared = TerminalPreparation.objects.filter(pk=account_id).exists()
@@ -248,6 +250,8 @@ def account_connection(request, account_id):
     access=entry_checks(account_id)
     return render(request,'portal/account_connection.html',{'account':account,'prepared':prepared,'connection':info,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
+        'management_access':dispatch_checks(account_id,operation='management'),
+        'management_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_dispatch_access'+scope+' --operation management',
         'enroll_command':base+'enroll'+scope,'connect_command':base+'connect'+scope,'status_command':base+'status'+scope})
 
 

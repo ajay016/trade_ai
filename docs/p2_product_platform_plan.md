@@ -485,7 +485,7 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.4d | Configure/verify actual receiving addresses, Pay ID, QR and payment acceptance | Pending owner setup and real acceptance |
 | 8.4e.1 | Prepare isolated terminal files from owner-approved broker snapshots, with capacity reservation and UI/CLI | Implemented locally; disabled slots, no login or execution |
 | 8.4e.2 | Secure credential enrollment, broker access verification, portable startup and account onboarding loop | Local implementation and351 product checks passed; fresh real-account startup/access acceptance remains, so overall8.4e is not accepted |
-| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Fresh per-allocation subscription/capacity/heartbeat/lease prerequisite service and screen/CLI implemented/tested; actual-send integration remains8.6c.3 |
+| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Fresh entry/management checks, durable exact-policy approvals and HMAC/TLS per-request grants implemented/tested; no actual approvals enabled. Account worker send integration remains8.6c.3b |
 | 8.4g | Whop monthly card subscriptions and verified payment integration | Selected in plan; approval, implementation and acceptance pending; see 8.4g.1–g.5 in product_whop_payment_plan.md |
 
 ### 8.5 — Actual reports and controller visibility
@@ -503,14 +503,14 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | Subphase | Deliverable | Status |
 |---|---|---|
 | 8.6a | Durable command records, account leases and duplicate-effect prevention | Simulated tests passed |
-| 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local done; disabled by default; simulated endpoints only |
+| 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local HMAC/replay/scoping tests passed; simulation plus separately disabled native authorization endpoint. It cannot place orders or start a worker |
 | 8.6c.1 | Windows host/slot registry, durable placement queue and capacity locking | Implemented and tested locally; simulated scale, not real MT5 capacity |
 | 8.6c.2 | Separate read-only account processes, identity checks, heartbeat and bounded retries | November3: both actual Exness/IC Markets owner demo workers returned READ_ONLY_READY together; cross-terminal identity checks rejected both wrong targets. This verifies two-account observation, not customer trading |
-| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Partial: 3a transport done; 3b private language context and rehearsal submission recovery foundations tested. Actual broker adapter, policy/approval binding and send-time checks remain; 3c real demo acceptance pending |
+| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Partial:3a inbox done;3b interpretation/recovery foundations, account-native adapter, approval binding and private grant transport tested. Live message-to-order worker coordination/activation remains;3c real demo acceptance pending |
 | 8.6d.1 | Owner account observation screen and equivalent server CLI, permissions, audit and idempotency | Implemented locally; observer Start/Stop/Resume/Restart/Recheck are read-only, not trading controls |
 | 8.6d.2 | Owner trading Start/Stop/Resume/Restart/status with equivalent server commands and broker/worker confirmations | Pending real8.6c.3 adapter; cannot be substituted by observer controls |
 | 8.6e | Owner stop-all closes all open positions, cancels pending entries and prevents new entries until re-enabled | Simulated contract tested; real broker execution pending |
-| 8.6f | Disconnects, unknown acknowledgements, crash recovery and isolation between accounts | Simulated checks passed; real adapter fault tests pending |
+| 8.6f | Disconnects, unknown acknowledgements, crash recovery and isolation between accounts | Native-adapter code fault-tested with injected MT5; real broker/worker and host-failover acceptance pending |
 | 8.6g | Measured fan-out/capacity limits on target infrastructure | Synthetic placement tested with300 customers/600accounts; real MT5/node capacity remains pending |
 
 Customers do not receive trading stop/start controls. Routine subscription expiry is not the owner's stop-all command; management of existing positions must follow the finalized policy, never silently abandon them. Existing demo controller/risk settings remain outside the authorized changes.
@@ -520,7 +520,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 | Subphase | Deliverable | Status |
 |---|---|---|
 | 8.7a | Local startup/recovery runbook and product readiness report | Local done |
-| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done: November3 latest pre-migration backup/restore verified59tables/44migrations; additive0009 applied afterward |
+| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done: November3 latest pre-migration backup/restore verified61tables/45migrations; additive0010 applied afterward |
 | 8.7c | Domain, hosting, HTTPS, restricted network and separate service deployment | Pending selection/configuration |
 | 8.7d | Production secret storage, restricted DB users and access/security review | Partial: application guards exist; deployed configuration/review pending |
 | 8.7e | Production job scheduling, failure alerts and operational monitoring | Pending |
@@ -766,3 +766,47 @@ adapter/policy/approval/ticket binding,8.4f send-time checks,8.6d.2/e controls a
 real8.6c.3c/8.8c acceptance. These code/integration items remain distinct from
 external MFA-phone, fresh-login, SMTP, hosting and payment acceptance blockers.
 <!-- submission-recovery-20261103-end -->
+
+
+<!-- account-adapter-20261103-start -->
+## November 3 continuation — account adapter, send authorization and HMAC transport
+
+Local PC8.6c.3b/8.4f: implemented the Exness/ICMarkets AccountNativeBroker with
+private account ledgers, terminal/fingerprint/policy binding, fresh request-bound
+grants and operation serialization. Product bootstrap accepts verified balances;
+legacy owner-demo $100 bootstrap, saved settings/digests and risk formulas remain.
+Native injected tests cover entry pairs, pending cancel/restart, TP1 close → entry
+SL → TP2 update/close, lost acknowledgements, partial/rejected/unprotected fills,
+account isolation and revocation between allocations. No MT5 initialized or orders.
+
+Continued into shared entry/management prerequisites, explicit durable approval
+bindings and grant/denial audit, owner status screen/CLI, and a separately disabled
+HMAC/TLS native-grant endpoint plus root-venv GrantClient. Credentials bind worker
+and account; no caller-selected identity/clock, reused nonce, wrong scope or stale
+lease can authorize. Native TLS required even locally; no automatic grant retry.
+Subscription expiry blocks entries without itself preventing owned-trade protection.
+No real approval/keys were created. Actual DB counts:0 approvals,0 grant events.
+
+Tests:180 trading regression tests passed102.082s; final15 adapter tests passed
+4.603s including wrong-target management;4 grant-client tests passed0.010s.
+Final409 product tests passed248.287s, followed by46 focused grant, prerequisite
+and browser tests passed25.691s after preserving sanitized denial reasons.
+Counts overlap and must not be summed. Browser390/768/1440px included.
+A pre-existing test blanket-rejecting valid fresh edits was corrected to match
+existing delivery chronology; runtime edit behavior was not changed.
+61-table product backup and disposable restore passed; migration0010 applied to
+product5432. Schema/system checks passed. Test DB55438 restarted after PC shutdown;
+no trading process/task, root .env, risk configuration, Telegram session or ML
+changed. web/.env.example adds only disabled WEB_NATIVE_GRANTS_ENABLED=0.
+
+Guide:docs/product_account_adapter.md. Next remains account worker/coordinator
+wiring: live arrival → interpretation → exact policy approval → native intent →
+fill/management mapping, followed by8.6d.2/e lifecycle/close-all controls and
+8.6c.3c/8.8c real multi-account acceptance. The private authorization transport is
+implemented/tested but not connected to a running customer execution worker.
+Do not label8.6c.3b or full8.4f complete. MFA phone enrollment, fresh managed
+terminal login and Gmail delivery remain external local acceptance; hosting/
+payments remain deferred. These dependencies do not block further local coding.
+<!-- account-adapter-20261103-end -->
+
+Categorized completed/left checklist and exact next integration: [product_account_adapter.md](product_account_adapter.md).

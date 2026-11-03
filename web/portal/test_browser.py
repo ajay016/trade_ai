@@ -71,6 +71,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Alice account · Submission recovery records →',exact=True).click()
         expect(self.page.get_by_role('heading',name='Submission recovery records',exact=True)).to_be_visible()
         expect(self.page.get_by_text('No rehearsal submission records for this account.',exact=True)).to_be_visible()
+        expect(self.page.get_by_role('heading',name='Native account authorization',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('No native authorization events.',exact=True)).to_be_visible()
+        self.page.get_by_text('Equivalent authorization status command',exact=True).click()
+        expect(self.page.get_by_text('product_native_authorization status',exact=False)).to_be_visible()
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
@@ -169,6 +173,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.page.get_by_role('button',name='Connect and verify demo account').click()
                 expect(self.page.get_by_text('DEMO_LOGIN_VERIFIED',exact=True).first).to_be_visible()
             self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.enabled))
+            expect(self.page.get_by_role('heading',name='Existing-trade management prerequisites',exact=True)).to_be_visible()
+            self.page.get_by_text('Equivalent management check',exact=True).click()
+            expect(self.page.get_by_text('product_dispatch_access',exact=False)).to_be_visible()
             for width in (390,768,1440):
                 self.page.set_viewport_size({'width':width,'height':900})
                 self.assertFalse(self.page.evaluate('document.documentElement.scrollWidth>window.innerWidth'))

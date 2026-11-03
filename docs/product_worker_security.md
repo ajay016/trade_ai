@@ -1,6 +1,6 @@
 # Private FastAPI worker interface — Phase 8.6
 
-This interface is implemented and tested **only against simulated command records**. It is disabled by default. It cannot place orders, connect MT5, change broker accounts, or start/stop/resume the existing demo controller. No real worker credentials were provisioned during implementation.
+This interface supports simulated command records and, as of November3, a separately disabled account-specific native authorization endpoint. It does not dispatch native orders. It is disabled by default. It cannot place orders, connect MT5, change broker accounts, or start/stop/resume the existing demo controller. No real worker credentials were provisioned during implementation.
 
 The customer website is one Django-template application. FastAPI is an optional, separate internal service in the same repository, with the same PostgreSQL models. FastAPI alone does not make trading concurrent: account leases, durable command state, worker isolation and broker adapters provide that behavior. Browser users use Django sessions, CSRF and owner MFA. **Never embed an HMAC shared secret in JavaScript, HTML or a mobile app.**
 
@@ -47,6 +47,7 @@ Sign with the **UTF-8 bytes of the issued hex secret string**, not its decoded b
 |---|---|---|
 | GET /v1/accounts/{uuid}/commands/ | commands.read | Up to 100 simulated command records for an assigned account |
 | POST /v1/accounts/{uuid}/simulate/ | simulation.execute | Executes an existing simulated command using FakeBroker only |
+| POST /v1/accounts/{uuid}/native-grant/ | native.authorize | Fresh account/policy/lease grant only; requires TLS and WEB_NATIVE_GRANTS_ENABLED=1, disabled by default |
 
 Simulation JSON contains exactly `command_id` (UUID) and `mode` (`ok`, `reject`, `lost_ack`, `late_fill`, `crash`). An unknown acknowledgement remains uncertain; a fresh HTTP signature does not authorize resending it. A wrong account, non-simulated command or malformed payload cannot dispatch. Responses explicitly report simulated=true and orders_sent=0.
 
@@ -83,3 +84,32 @@ Issuance prints the secret once for private storage in the worker's secret store
 19 tests cover altered body/path/query/method, nonce replay including concurrent requests, timestamp boundaries, scopes, cross-account targeting, disabled/expired/revoked keys, rotation, HTTPS/host handling, duplicate headers, body limits, rate limits, database failure, encryption-key failure, command idempotency, crashes, lost acknowledgements and two accounts concurrently. Synthetic credentials are disposable test data. This evidence does not certify a real broker adapter, network deployment or throughput target.
 
 Common responses: 401 authentication/stale/key failure; 403 scope; 409 replay or command not ready; 429 rate limit; 503 disabled gateway or unavailable security/storage. Correct the underlying condition. Do not bypass authentication or blindly retry an uncertain broker action.
+
+## Native authorization transport checkpoint — November 3
+
+`native-grant` takes exactly epoch, operation, request_digest, account_key,
+settings_digest, identity and terminal_path. Worker identity comes from the
+credential; the account comes from the signed URL. No caller timestamp for business
+authorization, worker override, extra JSON field or duplicate field is accepted.
+A verified enabled AccountExecutionApproval must match the exact account, slot,
+credential enrollment version and settings digest. Grant validity is at most
+three seconds, capped by approval/lease expiry. Entry entitlement is rechecked;
+existing-trade management has separate billing behavior and still needs approval
+and native ticket/risk checks. No approval record is created by this endpoint.
+
+The root-venv GrantClient implements the same canonical signature, verified TLS,
+two-second socket timeout, bounded response and no redirect/automatic retry.
+There is no live worker lifecycle or message coordinator connected to it yet.
+It cannot prove a fill, resolve unknown submissions or certify host failover.
+No real keys/approvals were created, no gateway was started, and no actual .env
+flag was changed. WEB_NATIVE_GRANTS_ENABLED=0 is documented in web/.env.example.
+Unlike simulation, native grants reject plain HTTP even on loopback.
+
+Test without running the gateway:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py worker_gateway operations.test_native_authorization
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_account_authorization_client.py
+```
+
+See product_account_adapter.md for current limitations and the next integration.

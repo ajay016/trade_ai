@@ -53,6 +53,25 @@ def simulate(account_id,worker_id,body):
     return {'id':str(result.id),'state':result.state,'code':result.result_code,'simulated':True,'orders_sent':0}
 
 
+def native_grant(account_id,worker_id,body):
+    from operations.native_authorization import authorize
+    if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('NATIVE_AUTHORIZATION_DISABLED',503)
+    def unique(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:raise ValueError('Duplicate JSON field')
+            result[key]=value
+        return result
+    try:
+        data=json.loads(body,object_pairs_hook=unique)
+        if not isinstance(data,dict) or set(data)!={'epoch','operation','request_digest','account_key','settings_digest','identity','terminal_path'}:
+            raise ValueError
+    except (ValueError,TypeError):raise Rejected('INVALID_GRANT_REQUEST',400) from None
+    # Worker and account scope come from authenticated credentials and URL, never
+    # from caller-selected JSON fields. No caller-controlled clock is accepted.
+    return authorize(account_id,worker_id,**data)
+
+
 async def handle(request,account_id,scope,operation):
     try:
         if not settings.WORKER_GATEWAY_ENABLED:raise Rejected('GATEWAY_DISABLED',503)
@@ -85,3 +104,10 @@ async def get_commands(account_id:UUID,request:Request):return await handle(requ
 
 @app.post('/v1/accounts/{account_id}/simulate/')
 async def run_simulation(account_id:UUID,request:Request):return await handle(request,account_id,'simulation.execute',simulate)
+
+
+@app.post('/v1/accounts/{account_id}/native-grant/')
+async def request_native_grant(account_id:UUID,request:Request):
+    # Authorization for native sends always requires TLS, including loopback.
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'native.authorize',native_grant)
