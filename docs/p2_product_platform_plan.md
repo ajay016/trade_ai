@@ -449,7 +449,7 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.1a | Django project, PostgreSQL, custom model named User, migrations | Local done |
 | 8.1b | Session login/logout, CSRF and tenant/account authorization | Local done |
 | 8.1c | Owner MFA, throttling, recovery and session invalidation | Code/tests done; actual owner enrollment pending |
-| 8.1d | Customer registration, email verification, password recovery | Code/browser tests done; real SMTP setup/delivery pending |
+| 8.1d | Customer registration, email verification, password recovery | Code/browser tests done; Gmail connection/TLS pass but authentication disconnects; real delivery pending |
 
 ### 8.2 — Website and future native Android interface
 
@@ -506,7 +506,7 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local done; disabled by default; simulated endpoints only |
 | 8.6c.1 | Windows host/slot registry, durable placement queue and capacity locking | Implemented and tested locally; simulated scale, not real MT5 capacity |
 | 8.6c.2 | Separate read-only account processes, identity checks, heartbeat and bounded retries | November3: both actual Exness/IC Markets owner demo workers returned READ_ONLY_READY together; cross-terminal identity checks rejected both wrong targets. This verifies two-account observation, not customer trading |
-| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Pending; read-only workers cannot trade |
+| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Partial: 3a transport done; 3b private language context and rehearsal submission recovery foundations tested. Actual broker adapter, policy/approval binding and send-time checks remain; 3c real demo acceptance pending |
 | 8.6d.1 | Owner account observation screen and equivalent server CLI, permissions, audit and idempotency | Implemented locally; observer Start/Stop/Resume/Restart/Recheck are read-only, not trading controls |
 | 8.6d.2 | Owner trading Start/Stop/Resume/Restart/status with equivalent server commands and broker/worker confirmations | Pending real8.6c.3 adapter; cannot be substituted by observer controls |
 | 8.6e | Owner stop-all closes all open positions, cancels pending entries and prevents new entries until re-enabled | Simulated contract tested; real broker execution pending |
@@ -520,7 +520,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 | Subphase | Deliverable | Status |
 |---|---|---|
 | 8.7a | Local startup/recovery runbook and product readiness report | Local done |
-| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done:40tables/37migrations matched (November2) |
+| 8.7b | Private local PostgreSQL backup and disposable restore verification | Local done: November3 latest pre-migration backup/restore verified59tables/44migrations; additive0009 applied afterward |
 | 8.7c | Domain, hosting, HTTPS, restricted network and separate service deployment | Pending selection/configuration |
 | 8.7d | Production secret storage, restricted DB users and access/security review | Partial: application guards exist; deployed configuration/review pending |
 | 8.7e | Production job scheduling, failure alerts and operational monitoring | Pending |
@@ -530,7 +530,7 @@ Customers do not receive trading stop/start controls. Routine subscription expir
 
 | Subphase | Deliverable | Status |
 |---|---|---|
-| 8.8a | PostgreSQL/unit/security and real browser workflow regression | November3 full product run:302 tests including17 browser journeys; final12 focused control/browser tests separately passed; counts overlap; no real multi-account trading acceptance |
+| 8.8a | PostgreSQL/unit/security and real browser workflow regression | November3 latest full390 product tests passed; final21 interpreter/intent/browser tests passed after final hardening. Counts overlap; no real multi-account trading acceptance |
 | 8.8b | Real SMTP and Whop payment/renewal acceptance; QR receipt acceptance if manual route enabled | Pending; sandbox evidence cannot replace real provider acceptance |
 | 8.8c | End-to-end multi-account broker/demo acceptance, entitlement and owner controls | Pending |
 | 8.8d | Deployment load, outage, recovery, isolation and security acceptance | Pending |
@@ -739,3 +739,30 @@ Next: the execution side of 8.6c.3b, then real per-send8.4f, trading controls an
 multi-account demo acceptance; see categorized Local PC/Live server/Payment +
 email checklist there. Do not treat an interpreted idea as a broker fill.
 <!-- interpretation-20261103-end -->
+
+<!-- submission-recovery-20261103-start -->
+## November 3 continuation — per-allocation submission recovery foundation
+
+Continued Local PC8.6c.3b after committing the interpreter as377dbfe. Added
+account/source/allocation-scoped rehearsal intents, request and semantic-effect
+deduplication, exact-ticket management references, atomic attempts, worker/epoch
+fencing, bounded definitive-no-send retries, expiry without account blockage,
+unknown-outcome preservation and exact-evidence simulated reconciliation.
+One account's uncertainty does not block another account. Root read-only screen
+and product_order_intents status CLI expose transition history. Actual broker
+execution remains deliberately disconnected and fails closed in this contract;
+rehearsal records do not certify fills or change customer P/L.
+Validation: full390 product tests passed in276.101s; final21 focused tests
+passed in12.848s after semantic-effect and partial-pair recovery hardening.
+Includes PostgreSQL concurrency and Chromium390/768/1440px.59-table backup and
+disposable restore passed; additive migration0009 applied to product5432.
+No real intent records, signals, routes, orders or credentials were created.
+No risk, legacy demo controller, Telegram session, native MT5 or ML changed.
+Code: web/operations/order_intents.py, models.py, migration0009,
+management/commands/product_order_intents.py, test_order_intents.py, portal
+order_intents view/template/route and browser test.
+Guide: docs/product_submission_recovery.md. Still left: actual account execution
+adapter/policy/approval/ticket binding,8.4f send-time checks,8.6d.2/e controls and
+real8.6c.3c/8.8c acceptance. These code/integration items remain distinct from
+external MFA-phone, fresh-login, SMTP, hosting and payment acceptance blockers.
+<!-- submission-recovery-20261103-end -->

@@ -128,3 +128,10 @@ acceptance. MetaApi is deferred; ML remains assigned to the other chat.
 - Product backup and disposable restore verified 55 tables. Migrations 0007/0008
   applied successfully. No customer routes, signals, credentials or trading
   policies were created. No broker orders, demo restart or ML changes.
+
+Continued independently into per-allocation submission recovery records; see
+[product_submission_recovery.md](product_submission_recovery.md). This is a
+rehearsal persistence foundation, not the completed MT5 execution adapter.
+
+Latest combined continuation validation:390 full product tests and final21
+focused tests passed; see product_submission_recovery.md. Counts overlap.

@@ -1,5 +1,33 @@
 # Project command reference
 
+<!-- submission-recovery-20261103-start -->
+## November 3 continuation — per-allocation submission recovery foundation
+
+Continued Local PC8.6c.3b after committing the interpreter as377dbfe. Added
+account/source/allocation-scoped rehearsal intents, request and semantic-effect
+deduplication, exact-ticket management references, atomic attempts, worker/epoch
+fencing, bounded definitive-no-send retries, expiry without account blockage,
+unknown-outcome preservation and exact-evidence simulated reconciliation.
+One account's uncertainty does not block another account. Root read-only screen
+and product_order_intents status CLI expose transition history. Actual broker
+execution remains deliberately disconnected and fails closed in this contract;
+rehearsal records do not certify fills or change customer P/L.
+Validation: full390 product tests passed in276.101s; final21 focused tests
+passed in12.848s after semantic-effect and partial-pair recovery hardening.
+Includes PostgreSQL concurrency and Chromium390/768/1440px.59-table backup and
+disposable restore passed; additive migration0009 applied to product5432.
+No real intent records, signals, routes, orders or credentials were created.
+No risk, legacy demo controller, Telegram session, native MT5 or ML changed.
+Code: web/operations/order_intents.py, models.py, migration0009,
+management/commands/product_order_intents.py, test_order_intents.py, portal
+order_intents view/template/route and browser test.
+Guide: docs/product_submission_recovery.md. Still left: actual account execution
+adapter/policy/approval/ticket binding,8.4f send-time checks,8.6d.2/e controls and
+real8.6c.3c/8.8c acceptance. These code/integration items remain distinct from
+external MFA-phone, fresh-login, SMTP, hosting and payment acceptance blockers.
+<!-- submission-recovery-20261103-end -->
+
+
 <!-- interpretation-20261103-start -->
 ## November 3 — account interpretation and email readiness
 

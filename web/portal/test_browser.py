@@ -66,6 +66,17 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
 
+    def test_submission_recovery_record_navigation(self):
+        self.login('owner');self.go('/controllers/message-inbox/')
+        self.page.get_by_role('link',name='Alice account · Submission recovery records →',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Submission recovery records',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('No rehearsal submission records for this account.',exact=True)).to_be_visible()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+        self.go('/overview/');self.logout();self.login('alice')
+        self.assertEqual(self.go(f'/controllers/accounts/{self.account.pk}/order-intents/').status,403)
+
     def test_owner_report_collection_navigation(self):
         from operations.models import WorkerHost
         from unittest.mock import patch

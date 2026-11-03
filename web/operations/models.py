@@ -291,3 +291,41 @@ class InterpretationAttempt(models.Model):
     sequence = models.PositiveBigIntegerField()
     code = models.CharField(max_length=48)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccountOrderIntent(models.Model):
+    """Per-allocation submission contract. Rehearsal only until broker wiring."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    source = models.ForeignKey(InterpretationResult, on_delete=models.PROTECT)
+    request_key = models.UUIDField()
+    semantic_key = models.CharField(max_length=64)
+    allocation = models.PositiveSmallIntegerField()
+    operation = models.CharField(max_length=12)
+    request = models.JSONField()
+    digest = models.CharField(max_length=64)
+    # Never let a rehearsal acknowledgement certify an actual broker action.
+    rehearsal = models.BooleanField(default=True, editable=False)
+    state = models.CharField(max_length=16, default='queued')
+    attempt_token = models.UUIDField(null=True)
+    worker = models.UUIDField(null=True)
+    epoch = models.PositiveBigIntegerField(null=True)
+    attempts = models.PositiveIntegerField(default=0)
+    valid_until = models.DateTimeField()
+    code = models.CharField(max_length=48, default='REHEARSAL_INTENT_RECORDED')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account','request_key'],name='account_order_intent_once'),
+                       models.UniqueConstraint(fields=['account','semantic_key'],name='account_order_effect_once'),
+                       models.CheckConstraint(condition=models.Q(allocation__in=[1,2]),name='account_order_allocation')]
+
+
+class OrderIntentEvent(models.Model):
+    intent = models.ForeignKey(AccountOrderIntent, on_delete=models.PROTECT, related_name='events')
+    state = models.CharField(max_length=16)
+    code = models.CharField(max_length=48)
+    attempt_token = models.UUIDField(null=True)
+    evidence = models.JSONField(default=dict)
+    recorded_at = models.DateTimeField(auto_now_add=True)

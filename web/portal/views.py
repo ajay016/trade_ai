@@ -185,6 +185,19 @@ def email_check(request):
     return render(request,'portal/email_check.html',{'result':result})
 
 
+@never_cache
+@require_http_methods(['GET'])
+def order_intents(request,account_id):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from django.shortcuts import get_object_or_404
+    from trading.models import TradingAccount
+    from operations.models import AccountOrderIntent
+    account=get_object_or_404(TradingAccount,pk=account_id)
+    rows=AccountOrderIntent.objects.filter(account=account).prefetch_related('events').order_by('-created_at')[:100]
+    return render(request,'portal/order_intents.html',{'account':account,'rows':rows})
+
+
 class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 

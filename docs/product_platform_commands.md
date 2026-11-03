@@ -1,5 +1,7 @@
 # Start, stop and test the Django product
 
+Submission recovery record screen/CLI and tests: [product_submission_recovery.md](product_submission_recovery.md). Rehearsal only; actual sending is not connected.
+
 Account interpretation and email checks: [product_account_interpretation.md](product_account_interpretation.md).
 From the repository root:
 
