@@ -21,11 +21,16 @@ def digest(value):
 
 
 @transaction.atomic
-def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now):
+def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command=None):
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
     control=AccountRuntimeControl.objects.filter(pk=account_id).first()
-    if not control or control.desired!='running':raise ValidationError('RUNTIME_STOP_REQUESTED')
-    try:lease=checked_lease(account.pk,worker,epoch,now)
+    emergency=bool(close_command and control and control.desired=='close_only')
+    if not control or control.desired not in (('close_only',) if emergency else ('running',)):
+        raise ValidationError('RUNTIME_STOP_REQUESTED')
+    if emergency and (operation!='management' or str(control.close_command_id)!=str(close_command)):
+        raise ValidationError('CLOSE_ONLY_REQUEST_REQUIRED')
+    try:lease=checked_lease(account.pk,worker,epoch,now,purpose='close_all' if emergency else 'runtime',
+                          close_command=control.close_command_id if emergency else None)
     except ValidationError:raise ValidationError('EXECUTION_LEASE_REQUIRED') from None
     approval=AccountExecutionApproval.objects.select_related('actor','slot').filter(pk=account.pk).first()
     if (not approval or not approval.enabled or approval.expires_at<=now
@@ -49,7 +54,7 @@ def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings
         operation=operation,request_digest=request_digest,expires_at=expires.isoformat())
 
 
-def authorize(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,*,at=None):
+def authorize(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,*,at=None,close_command=None):
     """Trusted worker service only; authenticated transport must bind the caller.
 
     Denials persist separately from rolled-back authorization transactions.
@@ -64,7 +69,7 @@ def authorize(account_id,worker,epoch,operation,request_digest,account_key,setti
         raise ValidationError('INVALID_NATIVE_GRANT_REQUEST')
     worker=UUID(str(worker));account_id=UUID(str(account_id))
     try:
-        return _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now)
+        return _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command)
     except ValidationError as error:
         if TradingAccount.objects.filter(pk=account_id).exists():
             # Preserve the actionable reason without persisting exception text,

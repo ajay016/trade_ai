@@ -51,6 +51,30 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.assertFalse(result['lease_active'])
         self.assertEqual(self.launched[0][1],self.secret)
 
+    def test_close_only_uses_distinct_process_and_never_restarts_normal_trading(self):
+        from .close_all import request
+        self.request('stop');batch,_=request(self.root,uuid4(),'Emergency fixture',confirmed=True)
+        command=batch.commands.get(account=self.a)
+        closed=[]
+        self.supervisor.close_launcher=lambda path,secret,cid:(closed.append(cid) or self.child)
+        with override_settings(LIVE_SIGNALS_ENABLED=False):
+            self.request('close_only');self.supervisor.step();self.supervisor.step()
+        self.assertEqual(closed,[command.pk]);self.assertEqual(self.launched,[])
+        self.assertEqual(AccountProcess.objects.get().mode,'close_all')
+        self.child.result=0;self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(closed),1);self.assertEqual(self.launched,[])
+        self.assertEqual(AccountRuntimeControl.objects.get(pk=self.a.pk).desired,'close_only')
+
+    def test_close_only_stop_waits_for_owned_child_and_preserves_unknown_process(self):
+        from .close_all import request
+        self.request('stop');request(self.root,uuid4(),'Emergency fixture',confirmed=True)
+        self.supervisor.close_launcher=lambda *args:self.child
+        self.request('close_only');self.supervisor.step()
+        self.request('stop');self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'STOPPING')
+        self.supervisor.children.clear();self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'ORPHANED')
+
     def test_gateway_exit_backoff_readonly_proof_then_bounded_respawn(self):
         from unittest.mock import Mock
         self.supervisor.recovery=Mock()
@@ -83,6 +107,35 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         AccountProcess.objects.update(state='RECOVERING')
         self.supervisor.step();self.assertEqual(AccountProcess.objects.get().state,'ORPHANED')
         self.assertEqual(len(self.launched),1)
+
+    def test_host_loss_waits_for_lease_and_proof_without_adopting_saved_pid(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        self.supervisor.recovery=Mock()
+        self.supervisor.step();self.assertEqual(AccountProcess.objects.get().state,'ORPHANED')
+        self.assertIsNotNone(AccountProcess.objects.get().next_recovery_at)
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=timezone.now()+timedelta(seconds=30))
+        self.supervisor.step();self.supervisor.recovery.assert_not_called();self.assertEqual(len(self.launched),1)
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=timezone.now())
+        self.supervisor.step();self.supervisor.recovery.assert_called_once()
+        self.assertEqual(len(self.launched),2);self.assertEqual(AccountProcess.objects.get().recovery_attempts,1)
+
+    def test_host_loss_unknown_send_or_still_owned_os_lock_prevents_launch(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear();self.supervisor.step()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_OWNER_CLOSE_UNRESOLVED'))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
+        self.assertEqual(self.supervisor.recovery.call_count,1)
+
+    def test_operator_stop_during_host_loss_wait_cancels_automatic_launch(self):
+        self.supervisor.step();self.supervisor.children.clear();self.supervisor.step()
+        self.request('stop')
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step();self.assertEqual(len(self.launched),1)
+        self.assertEqual(AccountProcess.objects.get().state,'ORPHANED')
 
     def test_start_on_running_worker_does_not_become_restart(self):
         self.supervisor.step();self.supervisor.step()

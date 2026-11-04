@@ -12,7 +12,7 @@ from .native_authorization import digest
 
 
 @transaction.atomic
-def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_path,*,at=None):
+def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_path,*,at=None,close_command=None):
     now=at or timezone.now()
     if (type(epoch) is not int or epoch<0 or timezone.is_naive(now)
         or not all(digest(v) for v in (settings_digest,account_key,identity))
@@ -21,8 +21,13 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
         raise ValidationError('INVALID_RUNTIME_LEASE')
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
     control=AccountRuntimeControl.objects.filter(pk=account_id).first()
-    if not control or control.desired!='running':
+    purpose='close_all' if close_command else 'runtime'
+    desired='close_only' if close_command else 'running'
+    if not control or control.desired!=desired or (close_command and str(control.close_command_id)!=str(close_command)):
         return dict(status='RUNTIME_STOP_REQUESTED',account_id=str(account_id),orders_sent=0)
+    if close_command:
+        from .close_all import validate_command
+        validate_command(account_id,close_command,now)
     approval=AccountExecutionApproval.objects.select_related('actor','slot').filter(pk=account_id).first()
     if (not approval or not approval.enabled or approval.expires_at<=now
         or not approval.actor.is_active or not approval.actor.is_superuser):
@@ -38,11 +43,11 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
         raise ValidationError('ACCOUNT_EXECUTION_BINDING_CHANGED')
     if epoch:
         # Renewal cannot resurrect an expired epoch or silently fence a newer worker.
-        lease=checked_lease(account_id,worker,epoch,now)
+        lease=checked_lease(account_id,worker,epoch,now,purpose=purpose,close_command=control.close_command_id if close_command else None)
         lease.expires_at=min(now+timedelta(seconds=30),approval.expires_at)
         lease.save(update_fields=['expires_at'])
     else:
-        lease=acquire_lease(account,worker,at=now)
+        lease=acquire_lease(account,worker,at=now,purpose=purpose,close_command=control.close_command_id if close_command else None)
         lease.expires_at=min(lease.expires_at,approval.expires_at)
         lease.save(update_fields=['expires_at'])
     # Expired subscriptions must not stop management of already-owned positions.

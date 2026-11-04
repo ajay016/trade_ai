@@ -78,8 +78,8 @@ def native_source(config):
 
 
 def run(config,identity_secret,transport_secret,*,source_factory=native_source,client_factory=RuntimeClient,
-        clock=utcnow,max_steps=None,prepare_only=False,reconcile_only=False):
-    if prepare_only and reconcile_only:raise ValueError('PRODUCT_ACTION_INVALID')
+        clock=utcnow,max_steps=None,prepare_only=False,reconcile_only=False,close_command=None):
+    if sum((bool(prepare_only),bool(reconcile_only),bool(close_command)))>1:raise ValueError('PRODUCT_ACTION_INVALID')
     if len(identity_secret)<32:raise ValueError('PRODUCT_IDENTITY_SECRET_REQUIRED')
     if datetime.fromisoformat(config.expires_at)<=clock():raise ValueError('PRODUCT_LAUNCH_EXPIRED')
     client=client_factory(config.origin,config.key_id,transport_secret,1)
@@ -114,6 +114,10 @@ def run(config,identity_secret,transport_secret,*,source_factory=native_source,c
                 # Session locks exclude all product writers for this account and
                 # terminal. The wrapped module refuses order_send/order_check.
                 session.controller.bind_approval()
+                from .account_close_all import CloseAllExecutor
+                close_check=CloseAllExecutor(broker,None).reconcile_saved()
+                if close_check['close_unresolved']:
+                    raise ValueError('ACCOUNT_OWNER_CLOSE_UNRESOLVED')
                 from .run_control import recover_verified_broker
                 checked=recover_verified_broker(broker,config.settings,broker.workspace/'recovery.json',clock)
                 # A worker stop marker is preserved. Resume is read-only recovery,
@@ -121,11 +125,21 @@ def run(config,identity_secret,transport_secret,*,source_factory=native_source,c
                 return dict(status='ACCOUNT_RECONCILED_START_SEPARATELY',account_id=config.binding.account_id,
                     settings_digest=config.settings.digest,account_key=broker.account_key(),orders_sent=0,
                     open_position_count=checked['open_position_count'],pending_order_count=checked['pending_order_count'],
-                    checked_at=checked['checked_at'])
+                    checked_at=checked['checked_at'],**close_check)
             if prepare_only:
                 broker.snapshot(require_fresh_quote=False)
                 return dict(status='ACCOUNT_PREPARED_NO_ORDERS',account_id=config.binding.account_id,
                             account_key=broker.account_key(),settings_digest=config.settings.digest,orders_sent=0)
+            if close_command:
+                from uuid import UUID
+                from .account_emergency import CloseOnlyRuntime
+                close_command=str(UUID(close_command))
+                lease=client.close_lease(config.binding,config.settings.digest,broker.account_key(),0,close_command)
+                epoch=validate_lease(lease,config.binding.account_id,0,clock())
+                client=client_factory(config.origin,config.key_id,transport_secret,epoch)
+                state=CloseOnlyRuntime(session,client,close_command).run(max_steps=max_steps)
+                return dict(status='ACCOUNT_CLOSE_ONLY_ENDED',account_id=config.binding.account_id,
+                            close_status=state,ordinary_trading_started=False)
             if session.controller.stopping():raise ValueError('PRODUCT_WORKER_STOP_REQUESTED')
             if session.controller.engine.read()['halted']:raise ValueError('PRODUCT_WORKER_RECONCILIATION_REQUIRED')
             lease=client.lease(config.binding,config.settings.digest,broker.account_key(),0)

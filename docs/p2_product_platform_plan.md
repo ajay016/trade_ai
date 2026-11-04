@@ -1,4 +1,18 @@
-## Current November 4 continuation:8.6e and8.6f
+## Current November 4 continuation:8.6f recovery and8.6g measurement
+
+Read-only unknown-close resolution, command-specific closure-only workers for
+stopped accounts and same-host proof-before-replacement are implemented locally.
+No ordinary-trading restart, risk settings change or ML work. Real account and
+Windows recovery acceptance remain.8.6g bounded OS resource measurement now has
+an owner screen and equivalent CLI; actual sample found no running MT5 terminals.
+Next is configured multi-account acceptance and sustained load/latency evidence,
+requiring account setup and a separately authorized trading test window.
+Current categorized checklist and commands:
+[product_remaining_work.md](product_remaining_work.md),
+[product_emergency_recovery.md](product_emergency_recovery.md).
+[product_terminal_resources.md](product_terminal_resources.md).
+
+## Previous November 4 continuation:8.6e and8.6f
 
 Local8.6e owner Close all now has a real native-worker execution path with durable
 intent, close-only TLS/HMAC grants, manual+bot demo scope and history/flat checks.

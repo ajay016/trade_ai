@@ -45,3 +45,20 @@ class CloseGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
         self.assertEqual(self.send('close-claim',{'epoch':2}).status_code,409)
         with override_settings(NATIVE_GRANTS_ENABLED=False):
             self.assertEqual(self.send('close-claim',{'epoch':3}).status_code,503)
+
+    def test_signed_close_only_lease_works_without_live_signals_and_rejects_scope_escape(self):
+        from operations.models import AccountLease,AccountRuntimeControl,ExecutionCommand
+        from operations.runtime_controls import control
+        from django.utils import timezone
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=timezone.now())
+        AccountRuntimeControl.objects.filter(pk=self.a.pk).update(desired='stopped')
+        control(self.root,self.a.pk,'close_only',uuid4(),'Fixture',source='cli')
+        command=ExecutionCommand.objects.get(account=self.a,batch__simulated=False)
+        body=dict(epoch=0,settings_digest='b'*64,account_key='a'*64,identity=self.a.identity_fingerprint,
+                  terminal_path=self.approval.terminal_path,close_command=str(command.pk))
+        with override_settings(LIVE_SIGNALS_ENABLED=False):
+            result=self.send('close-lease',body);self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.send('close-lease',body,base='http://testserver').status_code,400)
+        self.assertEqual(self.send('close-lease',body,account=self.b.pk).status_code,403)
+        self.assertEqual(self.send('close-lease',dict(body,operation='entry')).status_code,400)
+        self.assertEqual(self.send('close-lease',dict(body,close_command=None)).status_code,400)

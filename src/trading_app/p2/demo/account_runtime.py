@@ -8,6 +8,11 @@ from trading_app.p2.storage.journal import status_json
 
 
 class RuntimeClient(MessageClient):
+    def close_lease(self,binding,settings_digest,account_key,epoch,command):
+        return self.post(f'/v1/accounts/{binding.account_id}/close-lease/',dict(epoch=epoch,
+            settings_digest=settings_digest,account_key=account_key,identity=binding.identity_fingerprint,
+            terminal_path=binding.terminal_path,close_command=command))
+
     def close_claim(self,binding):
         return self.post(f'/v1/accounts/{binding.account_id}/close-claim/',{'epoch':self.epoch})
 

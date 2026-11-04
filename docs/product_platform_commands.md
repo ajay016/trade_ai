@@ -1,3 +1,5 @@
+Current stopped-account closure / recovery commands: [product_emergency_recovery.md](product_emergency_recovery.md).
+Read-only local CPU/memory screen and CLI: [product_terminal_resources.md](product_terminal_resources.md).
 Current owner Close all commands: [product_close_all.md](product_close_all.md).
 Bounded gateway-loss recovery/status: [product_automatic_recovery.md](product_automatic_recovery.md).
 The Close all request can close real demo exposure; its status command is read-only.

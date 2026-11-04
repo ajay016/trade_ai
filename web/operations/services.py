@@ -46,7 +46,7 @@ def request_simulation(actor, request_id, action, reason, account=None):
 
 
 @transaction.atomic
-def acquire_lease(account, worker, *, at=None, seconds=30):
+def acquire_lease(account, worker, *, at=None, seconds=30, purpose='runtime', close_command=None):
     now = at or timezone.now()
     if timezone.is_naive(now) or not 1 <= seconds <= 120:
         raise ValidationError("Lease needs an aware clock and bounded lifetime")
@@ -54,13 +54,13 @@ def acquire_lease(account, worker, *, at=None, seconds=30):
     TradingAccount.objects.select_for_update().get(pk=account.pk)
     lease = AccountLease.objects.filter(account=account).first()
     if lease and lease.expires_at > now:
-        if lease.worker != worker:
+        if lease.worker != worker or lease.purpose!=purpose or lease.close_command_id!=close_command:
             raise ValidationError("Account is already leased by another worker")
         lease.expires_at = now + timedelta(seconds=seconds)
         lease.save(update_fields=["expires_at"])
         return lease
     epoch = lease.epoch + 1 if lease else 1
-    lease, _ = AccountLease.objects.update_or_create(account=account, defaults={"worker": worker, "epoch": epoch, "expires_at": now + timedelta(seconds=seconds)})
+    lease, _ = AccountLease.objects.update_or_create(account=account, defaults={"worker": worker, "epoch": epoch, "expires_at": now + timedelta(seconds=seconds), 'purpose':purpose, 'close_command_id':close_command})
     # A process can die after a submission but before persisting its result. Its
     # successor must reconcile, never automatically replay the unknown submission.
     for command in ExecutionCommand.objects.select_for_update().filter(account=account, state="dispatching"):
@@ -74,9 +74,10 @@ def transition(command, state, code):
     CommandTransition.objects.create(command=command, state=state, code=code)
 
 
-def checked_lease(account_id, worker, epoch, now):
+def checked_lease(account_id, worker, epoch, now, *, purpose='runtime', close_command=None):
     lease = AccountLease.objects.select_for_update().filter(account_id=account_id).first()
-    if not lease or str(lease.worker) != str(worker) or lease.epoch != epoch or lease.expires_at <= now:
+    if (not lease or str(lease.worker) != str(worker) or lease.epoch != epoch or lease.expires_at <= now
+        or lease.purpose!=purpose or lease.close_command_id!=close_command):
         raise ValidationError("Worker lease is stale or belongs to another account")
     return lease
 

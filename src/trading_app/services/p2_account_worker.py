@@ -11,11 +11,13 @@ from trading_app.p2.recorder import read_status
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',choices=['validate','prepare','reconcile','run','status'])
+    parser.add_argument('action',choices=['validate','prepare','reconcile','run','status','close-all'])
+    parser.add_argument('--close-command',help='Exact owner Close all command UUID; required for close-all only')
     parser.add_argument('--config',required=True,type=Path)
     parser.add_argument('--secrets-stdin',action='store_true',help='Host-injected credentials; never put secrets in arguments')
     args=parser.parse_args(argv)
     try:
+        if (args.action=='close-all')!=bool(args.close_command):raise ValueError('PRODUCT_CLOSE_COMMAND_REQUIRED')
         config=load_config(args.config)
         if args.action=='validate':
             result=dict(status='CONFIG_VALID',account_id=config.binding.account_id,
@@ -33,7 +35,7 @@ def main(argv=None):
             else:
                 identity=os.environ.get('PRODUCT_ACCOUNT_IDENTITY_SECRET','').encode()
                 secret=os.environ.get('PRODUCT_WORKER_HMAC_SECRET','')
-            result=run(config,identity,secret,prepare_only=args.action=='prepare',reconcile_only=args.action=='reconcile')
+            result=run(config,identity,secret,prepare_only=args.action=='prepare',reconcile_only=args.action=='reconcile',close_command=args.close_command)
         print(json.dumps(result));return 0
     except KeyboardInterrupt:
         print('PRODUCT_WORKER_STOPPED_POSITIONS_UNCHANGED');return 130

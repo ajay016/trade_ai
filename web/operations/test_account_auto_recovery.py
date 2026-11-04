@@ -27,7 +27,7 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
         self.approval.manifest_digest=digest(self.manifest);self.approval.save()
         self.proof=dict(status='ACCOUNT_RECONCILED_START_SEPARATELY',account_id=str(self.a.pk),
             account_key=self.approval.account_key,settings_digest=self.approval.settings_digest,orders_sent=0,
-            open_position_count=2,pending_order_count=0)
+            open_position_count=2,pending_order_count=0,close_evidence=[],close_unresolved=0)
     def report(self,**changes):
         (self.workspace/'runtime.json').write_text(json.dumps(dict(self.value,**changes)))
     def test_recovery_requires_exact_fresh_runtime_failure_and_current_epoch(self):
@@ -42,6 +42,17 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
         (self.workspace/'runtime.json').write_text('[]')
         self.assertFalse(recoverable_exit(self.row,self.now))
         self.report(last_error='private connection details');self.assertFalse(recoverable_exit(self.row,self.now))
+
+    def test_exit_reason_is_exact_account_epoch_safe_code_and_close_report_specific(self):
+        from .account_auto_recovery import exit_reason
+        self.report(last_error='OWNER_CLOSE_HISTORY_INVALID')
+        self.assertEqual(exit_reason(self.row,self.now),'OWNER_CLOSE_HISTORY_INVALID')
+        for change in (dict(last_error='private password here'),dict(epoch=2),dict(account_id=str(self.b.pk))):
+            self.report(**change);self.assertEqual(exit_reason(self.row,self.now),'PROCESS_EXIT_REVIEW_REQUIRED')
+        self.row.mode='close_all';self.report(last_error='OWNER_CLOSE_HISTORY_INVALID')
+        self.assertEqual(exit_reason(self.row,self.now),'PROCESS_EXIT_REVIEW_REQUIRED')
+        (self.workspace/'close_runtime.json').write_text(json.dumps(dict(self.value,last_error='OWNER_CLOSE_HISTORY_INVALID')))
+        self.assertEqual(exit_reason(self.row,self.now),'OWNER_CLOSE_HISTORY_INVALID')
     def test_readonly_reconciliation_proof_exact_account_and_no_orders(self):
         runner=Mock(return_value=self.proof)
         result=reconcile(self.a.pk,self.path,'fixture-transport',runner=runner)
@@ -51,14 +62,9 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
             runner.return_value=dict(self.proof,**changes)
             with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)
     def test_uncertain_owner_close_and_changed_manifest_prevent_reconciliation(self):
-        runner=Mock(return_value=self.proof)
-        journal=dict(binding=dict(account_id=str(self.a.pk),account_key=self.approval.account_key,
-            settings_digest=self.approval.settings_digest),commands={'c':{'effects':[{'state':'SENT'}]}})
-        (self.workspace/'owner_close_all.json').write_text(json.dumps(journal))
+        runner=Mock(return_value=dict(self.proof,close_unresolved=1))
         with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)
-        runner.assert_not_called()
-        journal['commands']['c']['effects'][0]['state']='PROVEN'
-        (self.workspace/'owner_close_all.json').write_text(json.dumps(journal))
+        runner.return_value=self.proof
         reconcile(self.a.pk,self.path,'fixture',runner=runner)
         self.path.write_text('{}')
         with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)

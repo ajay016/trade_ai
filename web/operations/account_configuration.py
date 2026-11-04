@@ -141,7 +141,7 @@ def read_only_command(action,value,secret):
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             if result.returncode:
                 raise ValidationError(failure_code(ValidationError(result.stdout.strip()),'ACCOUNT_PREPARE_FAILED_CHECK_TERMINAL'))
-            if len(result.stdout)>8192:raise ValueError
+            if len(result.stdout)>4_000_000:raise ValueError
             return json.loads(result.stdout)
         except subprocess.TimeoutExpired:
             raise ValidationError('ACCOUNT_READ_ONLY_CHECK_TIMEOUT') from None
@@ -248,6 +248,8 @@ def reconcile(actor,account_id,configuration_id,*,runner=None):
     result={};code='ACCOUNT_RECONCILIATION_BLOCKED'
     try:
         result=(runner or (lambda value,secret:read_only_command('reconcile',value,secret)))(value,secret)
+        from .recovery_evidence import validate_closes
+        validate_closes(account_id,result)
         if (result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
             or result.get('account_id')!=str(account_id) or result.get('settings_digest')!=value['settings_digest']
             or result.get('account_key')!=account_key or type(result.get('orders_sent')) is not int or result['orders_sent']!=0

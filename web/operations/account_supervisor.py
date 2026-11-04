@@ -46,8 +46,10 @@ def inspect_config(path):
         raise ValidationError('ACCOUNT_CONFIG_UNAVAILABLE') from None
 
 
-def launch(path,secret):
-    process=subprocess.Popen(worker_command('run',path)+['--secrets-stdin'],
+def launch(path,secret,*,close_command=None):
+    args=worker_command('close-all' if close_command else 'run',path)+['--secrets-stdin']
+    if close_command:args+=['--close-command',str(close_command)]
+    process=subprocess.Popen(args,
         cwd=settings.BASE_DIR.parent,env=private_env(),stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True,
         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -74,17 +76,18 @@ def host_lock(host_id):
 
 
 class Supervisor:
-    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch,recovery=account_auto_recovery.reconcile):
+    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch,recovery=account_auto_recovery.reconcile,close_launcher=None):
         self.host_id=host_id;self.directory=Path(config_dir)
         if not self.directory.is_absolute() or self.directory.resolve()!=self.directory.absolute():
             raise ValidationError('PRIVATE_CONFIG_DIRECTORY_REQUIRED')
         self.identity=uuid4();self.children={};self.inspector=inspector;self.launcher=launcher
         self.recovery=recovery
+        self.close_launcher=close_launcher or (lambda path,secret,command:launch(path,secret,close_command=command))
 
-    def prepared(self,account_id,host,now):
+    def prepared(self,account_id,host,now,*,close_only=False):
         if AccountConfiguration.objects.filter(account_id=account_id,check_until__gt=now).exists():
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')
-        if not (settings.WORKER_GATEWAY_ENABLED and settings.NATIVE_GRANTS_ENABLED and settings.LIVE_SIGNALS_ENABLED):
+        if not (settings.WORKER_GATEWAY_ENABLED and settings.NATIVE_GRANTS_ENABLED and (close_only or settings.LIVE_SIGNALS_ENABLED)):
             raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
         approval=AccountExecutionApproval.objects.select_related('account','actor','slot').filter(pk=account_id).first()
         if (not approval or not approval.enabled or approval.expires_at<=now or approval.slot.host_id!=host.pk
@@ -131,7 +134,9 @@ class Supervisor:
             if result is None:
                 row.state='RUNNING';row.code='PROCESS_ALIVE_READINESS_SEPARATE'
             else:
-                row.state='EXITED';row.code='PROCESS_EXIT_REVIEW_REQUIRED';row.exit_code=result
+                row.state='EXITED';row.exit_code=result
+                row.code=account_auto_recovery.exit_reason(row,now) if result else 'PROCESS_ENDED_CHECK_ACCOUNT_STATUS'
+                if result:account_auto_recovery.event(row,row.code)
                 del self.children[account_id]
                 if account_auto_recovery.recoverable_exit(row,now):
                     row.state='RECOVER_WAIT';row.code='WAITING_FOR_READ_ONLY_RECOVERY'
@@ -146,24 +151,34 @@ class Supervisor:
             account_id=desired.account_id
             row=AccountProcess.objects.filter(pk=account_id).first()
             if account_id in self.children:
-                if desired.desired!='running' or desired.revision!=row.revision:
+                if desired.desired!=('close_only' if row.mode=='close_all' else 'running') or desired.revision!=row.revision:
                     AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
                     row.state='STOPPING';row.code='WAITING_FOR_WORKER_EXIT';row.save()
                 continue
             if row and row.state in ('STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED','RECOVERING'):
-                # No PID adoption or killing; a supervisor restart cannot prove
-                # a previous worker's send outcome. Preserve the journal/lease.
-                row.state='ORPHANED';row.code='PREVIOUS_PROCESS_RECONCILIATION_REQUIRED';row.save()
-                continue
+                # Never adopt or kill a saved PID. After host/supervisor loss,
+                # only a separate read-only process taking both OS locks can
+                # prove the old writer is gone and its broker effects resolved.
+                row.state='ORPHANED';row.code='PREVIOUS_PROCESS_RECONCILIATION_REQUIRED'
+                eligible=(row.revision==desired.revision and row.recovery_attempts<3 and
+                    desired.desired==('close_only' if row.mode=='close_all' else 'running'))
+                if eligible and not row.next_recovery_at:
+                    row.next_recovery_at=now+timedelta(seconds=15*(2**row.recovery_attempts))
+                    account_auto_recovery.event(row,'HOST_LOSS_READ_ONLY_CHECK_SCHEDULED')
+                if eligible and row.next_recovery_at<=now:
+                    row.state='RECOVER_WAIT';row.code='HOST_LOSS_READ_ONLY_CHECK_DUE'
+                row.save()
+                if row.state!='RECOVER_WAIT':continue
             recovering=bool(row and row.state=='RECOVER_WAIT' and desired.revision==row.revision)
-            if desired.desired!='running':
+            close_only=desired.desired=='close_only'
+            if desired.desired not in ('running','close_only'):
                 if recovering:
                     row.state='EXITED';row.code='RECOVERY_CANCELLED_BY_STOP';row.save()
                 continue
             if recovering:
                 if not row.next_recovery_at or row.next_recovery_at>now:continue
                 try:
-                    path,secret=self.prepared(account_id,host,now)
+                    path,secret=self.prepared(account_id,host,now,close_only=close_only)
                 except ValidationError as error:
                     row.code=error.messages[0][:64]
                     if row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
@@ -176,9 +191,9 @@ class Supervisor:
                     # Operator stop/restart/revocation can arrive during broker
                     # IPC. Re-read intent and every launch gate before respawn.
                     desired.refresh_from_db()
-                    if desired.desired!='running' or desired.revision!=row.revision:
+                    if desired.desired!=('close_only' if row.mode=='close_all' else 'running') or desired.revision!=row.revision:
                         raise ValidationError('RECOVERY_INTENT_CHANGED')
-                    self.prepared(account_id,host,timezone.now())
+                    self.prepared(account_id,host,timezone.now(),close_only=close_only)
                     row.state='WAITING';row.code='RECOVERY_PROVED_START_PENDING'
                     account_auto_recovery.event(row,row.code);row.save()
                 except Exception as error:
@@ -192,10 +207,15 @@ class Supervisor:
             row,_=AccountProcess.objects.update_or_create(account_id=account_id,defaults=dict(
                 host=host,supervisor=self.identity,revision=desired.revision,pid=None,exit_code=None,
                 state='STARTING',code='VALIDATING_LAUNCH',next_recovery_at=None,
+                mode='close_all' if close_only else 'runtime',
                 recovery_attempts=row.recovery_attempts if row and row.revision==desired.revision else 0))
             try:
-                path,secret=self.prepared(account_id,host,now)
-                process=self.launcher(path,secret)
+                path,secret=self.prepared(account_id,host,now,close_only=close_only)
+                if close_only:
+                    from .close_all import validate_command
+                    validate_command(account_id,desired.close_command_id,timezone.now())
+                    process=self.close_launcher(path,secret,desired.close_command_id)
+                else:process=self.launcher(path,secret)
                 self.children[account_id]=process
                 row.pid=process.pid;row.code='PROCESS_STARTED_READINESS_SEPARATE'
             except ValidationError as error:

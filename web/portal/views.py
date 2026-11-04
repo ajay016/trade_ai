@@ -40,6 +40,24 @@ def close_all(request):
         commands=service.status(request.user),request_id=uuid.uuid4(),error=error))
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def terminal_resources(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from operations import terminal_resources as service
+    error=None
+    if request.method=='POST':
+        try:
+            service.collect(request.user,request.POST.get('request_id'))
+            messages.success(request,'Resource sample saved. No account connection or capacity change.')
+            return redirect(request.path)
+        except (ValidationError,ValueError,TypeError) as exc:
+            error=exc.messages[0] if isinstance(exc,ValidationError) else 'RESOURCE_REQUEST_INVALID'
+    return render(request,'portal/terminal_resources.html',dict(samples=service.history(request.user),
+        request_id=uuid.uuid4(),error=error))
+
+
 def invoke(request, view, payload=None, **kwargs):
     # Reuse the existing guarded application boundary without making HTTP calls
     # or trusting a user-supplied endpoint. The outer form retains CSRF checks.

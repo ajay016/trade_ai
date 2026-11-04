@@ -1,6 +1,7 @@
-"""Narrow recovery of an observed gateway-loss exit, never unknown process loss."""
+"""Read-only recovery proofs; no PID adoption and no broker resend."""
 from datetime import datetime
 import json
+import re
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from .models import AccountLease,AccountExecutionApproval,AccountRecoveryEvent
@@ -21,7 +22,8 @@ def recoverable_exit(row,now):
     from .account_configuration import runtime_root
     if row.exit_code in (None,0) or row.recovery_attempts>=3:return False
     try:
-        value=read_private(runtime_root()/'workspaces'/str(row.account_id)/'runtime.json')
+        filename='close_runtime.json' if row.mode=='close_all' else 'runtime.json'
+        value=read_private(runtime_root()/'workspaces'/str(row.account_id)/filename)
         lease=AccountLease.objects.filter(account_id=row.account_id).first()
         observed=datetime.fromisoformat(value['heartbeat_at'])
         return (value['state']=='FAILED' and value['last_error']=='PRODUCT_GRANT_UNAVAILABLE'
@@ -31,23 +33,29 @@ def recoverable_exit(row,now):
     except (ValidationError,ValueError,KeyError,TypeError):return False
 
 
+def exit_reason(row,now):
+    """Expose a bounded account/epoch-matched code, never raw private stderr."""
+    from .account_configuration import runtime_root
+    try:
+        filename='close_runtime.json' if row.mode=='close_all' else 'runtime.json'
+        value=read_private(runtime_root()/'workspaces'/str(row.account_id)/filename)
+        lease=AccountLease.objects.filter(account_id=row.account_id).first()
+        observed=datetime.fromisoformat(value['heartbeat_at']);code=value['last_error']
+        if (value['state']=='FAILED' and value['account_id']==str(row.account_id) and lease
+            and type(value['epoch']) is int and value['epoch']==lease.epoch
+            and timezone.is_aware(observed) and 0<=(now-observed).total_seconds()<=60
+            and isinstance(code,str) and re.fullmatch(r'[A-Z][A-Z0-9_]{1,63}',code)):
+            return code
+    except (ValidationError,ValueError,KeyError,TypeError):pass
+    return 'PROCESS_EXIT_REVIEW_REQUIRED'
+
+
 def reconcile(account_id,path,secret,*,runner=None):
     """Read-only IPC, exact reviewed manifest and no unresolved owner closes."""
     from .account_configuration import runtime_root,digest,read_only_command
     approval=AccountExecutionApproval.objects.get(pk=account_id)
     manifest=read_private(path)
     if digest(manifest)!=approval.manifest_digest:raise ValidationError('RECOVERY_MANIFEST_CHANGED')
-    workspace=runtime_root()/'workspaces'/str(account_id)
-    journal=workspace/'owner_close_all.json'
-    if journal.exists():
-        value=read_private(journal)
-        expected=dict(account_id=str(account_id),account_key=approval.account_key,settings_digest=approval.settings_digest)
-        if value.get('binding')!=expected:raise ValidationError('RECOVERY_CLOSE_BINDING_CHANGED')
-        try:
-            if any(e['state'] not in ('PROVEN','UNSENT','REJECTED')
-                for c in value['commands'].values() for e in c['effects']):
-                raise ValidationError('RECOVERY_OWNER_CLOSE_UNRESOLVED')
-        except (KeyError,TypeError):raise ValidationError('RECOVERY_EVIDENCE_UNAVAILABLE') from None
     result=(runner or read_only_command)('reconcile',manifest,secret)
     if (result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
         or result.get('account_id')!=str(account_id) or result.get('account_key')!=approval.account_key
@@ -55,6 +63,8 @@ def reconcile(account_id,path,secret,*,runner=None):
         or type(result.get('orders_sent')) is not int or result['orders_sent']!=0
         or any(type(result.get(k)) is not int or result[k]<0 for k in ('open_position_count','pending_order_count'))):
         raise ValidationError('RECOVERY_BROKER_PROOF_INVALID')
+    from .recovery_evidence import validate_closes
+    validate_closes(account_id,result)
     return result
 
 

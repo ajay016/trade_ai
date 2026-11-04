@@ -28,6 +28,7 @@ class CloseAllTests(TestCase):
                     settings=Bag(digest='b'*64,max_quote_age_seconds='5',slippage_buffer='2'),
                     product_binding=Bag(account_id=self.account))
         self.b.account_key.return_value='a'*64;self.b.clock.side_effect=lambda:self.now
+        self.b.reconcile.return_value={'attempts':{}}
         self.client=Mock();self.client.close_grant.side_effect=self.grant
         self.job=dict(account_id=self.account,command_id=str(uuid4()),expires_at=(self.now+timedelta(minutes=30)).isoformat(),ever_authorized=False)
         self.executor=CloseAllExecutor(self.b,self.client)
@@ -78,6 +79,36 @@ class CloseAllTests(TestCase):
         self.position(1);self.mode='lost';self.step()
         self.executor=CloseAllExecutor(self.b,self.client)
         self.assertEqual(self.step()['status'],'FLAT');self.assertEqual(len(self.sends),1)
+
+    def test_empty_snapshot_does_not_hide_an_uncertain_earlier_entry(self):
+        self.b.reconcile.return_value={'attempts':{'old':{'status':'UNKNOWN'}}}
+        self.assertEqual(self.step()['status'],'UNCERTAIN');self.assertEqual(self.sends,[])
+        self.b.reconcile.return_value={'attempts':{'old':{'status':'CLOSED'}}}
+        self.assertEqual(self.step()['status'],'FLAT')
+
+    def test_readonly_resolves_lost_ack_even_when_trading_disabled(self):
+        from trading_app.p2.demo.recovery_inspection import ReadOnlyModule
+        self.position(1);self.mode='lost';self.step()
+        self.m.account_info.return_value.trade_allowed=False
+        self.b.source.module=ReadOnlyModule(self.m)
+        report=CloseAllExecutor(self.b,None).reconcile_saved()
+        self.assertEqual(report['close_unresolved'],0)
+        self.assertEqual(report['close_evidence'][0]['effects'][0]['state'],'PROVEN')
+        self.assertEqual(len(self.sends),1)
+
+    def test_readonly_does_not_infer_send_from_flatness_and_rejects_corrupt_state(self):
+        self.position(1);self.mode='unknown';self.step();self.positions=[]
+        self.assertEqual(self.executor.reconcile_saved()['close_unresolved'],1)
+        value=json.loads(self.executor.path.read_text())
+        value['commands'][self.job['command_id']]['effects'][0]['state']='INVENTED_DONE'
+        self.executor.path.write_text(json.dumps(value))
+        with self.assertRaisesRegex(ValueError,'JOURNAL_INVALID'):self.executor.reconcile_saved()
+        self.assertEqual(len(self.sends),1)
+
+    def test_duplicate_or_foreign_history_cannot_prove_partial_close(self):
+        self.position(1);self.mode='partial';self.step();self.deals.append(self.deals[0])
+        with self.assertRaisesRegex(ValueError,'HISTORY_INVALID'):self.executor.reconcile_saved()
+        self.assertEqual(len(self.sends),1)
 
     def test_unknown_send_blocks_only_that_ticket_and_never_claims_flat(self):
         self.position(1);self.mode='unknown';self.step()

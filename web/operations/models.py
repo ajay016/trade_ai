@@ -28,6 +28,8 @@ class AccountLease(models.Model):
     worker = models.UUIDField()
     epoch = models.PositiveBigIntegerField(default=1)
     expires_at = models.DateTimeField()
+    purpose = models.CharField(max_length=12, default='runtime')
+    close_command = models.ForeignKey('ExecutionCommand', null=True, on_delete=models.PROTECT, related_name='+')
 
 
 class ExecutionCommand(models.Model):
@@ -435,6 +437,7 @@ class NativeGrantEvent(models.Model):
 class AccountRuntimeControl(models.Model):
     account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
     desired = models.CharField(max_length=12, default='stopped')
+    close_command = models.ForeignKey(ExecutionCommand, null=True, on_delete=models.PROTECT, related_name='+')
     revision = models.PositiveBigIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -461,6 +464,7 @@ class AccountProcess(models.Model):
     revision = models.PositiveBigIntegerField()
     pid = models.PositiveIntegerField(null=True)
     state = models.CharField(max_length=16)
+    mode = models.CharField(max_length=12, default='runtime')
     code = models.CharField(max_length=64)
     exit_code = models.IntegerField(null=True)
     observed_at = models.DateTimeField(auto_now=True)
@@ -474,6 +478,16 @@ class AccountRecoveryEvent(models.Model):
     attempt = models.PositiveSmallIntegerField()
     code = models.CharField(max_length=64)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class TerminalResourceSample(models.Model):
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    report = models.JSONField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['actor','request_id'],name='terminal_resource_request_once')]
 
 
 class AccountConfiguration(models.Model):

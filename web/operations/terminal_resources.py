@@ -1,0 +1,96 @@
+"""Bounded local OS measurements, never MT5 IPC or configured capacity changes."""
+import json,math,os,socket,subprocess,time
+from pathlib import Path,PureWindowsPath
+from uuid import UUID
+from django.core.exceptions import ValidationError
+from django.db import connection
+from .models import TerminalSlot,TerminalResourceSample
+from .services import _root
+
+
+# Fixed program text: no owner input, credentials, process command lines or
+# broker login information is passed to or returned from PowerShell.
+SCRIPT=r'''
+$ErrorActionPreference='Stop'
+$osInfo=Get-CimInstance Win32_OperatingSystem
+$terminals=@(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | ForEach-Object {
+  try { [pscustomobject]@{pid=$_.Id;started=$_.StartTime.ToUniversalTime().ToString('o');path=$_.Path;cpu=$_.CPU;rss=$_.WorkingSet64;private=$_.PrivateMemorySize64;handles=$_.HandleCount} }
+  catch { throw 'TERMINAL_PROCESS_READ_FAILED' }
+})
+[pscustomobject]@{cores=[Environment]::ProcessorCount;total=[long]$osInfo.TotalVisibleMemorySize*1024;available=[long]$osInfo.FreePhysicalMemory*1024;processes=$terminals} | ConvertTo-Json -Depth 4 -Compress
+'''
+
+
+def windows_snapshot():
+    if os.name!='nt':raise ValidationError('WINDOWS_RESOURCE_PROBE_REQUIRED')
+    exe=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+    try:
+        result=subprocess.run([str(exe),'-NoProfile','-NonInteractive','-Command',SCRIPT],
+            capture_output=True,text=True,timeout=15,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if result.returncode or len(result.stdout)>1_000_000:raise ValueError
+        return json.loads(result.stdout)
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        raise ValidationError('TERMINAL_RESOURCE_PROBE_FAILED') from None
+
+
+def checked(value):
+    try:
+        for field in ('cores','total','available'):
+            if type(value[field]) is not int or value[field]<0:raise ValueError
+        if not 1<=value['cores']<=4096 or not 0<=value['available']<=value['total'] or value['total']==0:raise ValueError
+        if not isinstance(value['processes'],list) or len(value['processes'])>1000:raise ValueError
+        seen=set()
+        for process in value['processes']:
+            if type(process['pid']) is not int or process['pid']<1 or process['pid'] in seen:raise ValueError
+            seen.add(process['pid'])
+            if not isinstance(process['started'],str) or not process['started']:raise ValueError
+            if not isinstance(process['path'],str) or not PureWindowsPath(process['path']).is_absolute():raise ValueError
+            for field in ('cpu','rss','private','handles'):
+                if type(process[field]) not in (int,float) or not math.isfinite(process[field]) or process[field]<0:raise ValueError
+        return value
+    except (TypeError,ValueError,KeyError):raise ValidationError('TERMINAL_RESOURCE_DATA_INVALID') from None
+
+
+def measure(*,probe=None,sleep=time.sleep,clock=time.monotonic):
+    probe=probe or windows_snapshot
+    before=checked(probe());start=clock();sleep(2);after=checked(probe());elapsed=clock()-start
+    if not 1<=elapsed<=40 or before['cores']!=after['cores']:raise ValidationError('TERMINAL_RESOURCE_INTERVAL_INVALID')
+    previous={(p['pid'],p['started']):p for p in before['processes']}
+    slots={}
+    for slot in TerminalSlot.objects.select_related('host').all():
+        slots.setdefault(str(PureWindowsPath(slot.terminal_path)).casefold(),[]).append(
+            {'slot_id':str(slot.pk),'slot':slot.name,'host':slot.host.name})
+    rows=[]
+    for p in after['processes']:
+        old=previous.get((p['pid'],p['started']));cpu=None
+        if old and p['cpu']>=old['cpu']:
+            cpu=round(100*(p['cpu']-old['cpu'])/elapsed/after['cores'],3)
+            if cpu>100:cpu=None
+        rows.append(dict(pid=p['pid'],machine_cpu_percent=cpu,rss_bytes=p['rss'],private_bytes=p['private'],
+            handles=p['handles'],stable_process=old is not None,
+            matching_slots=slots.get(str(PureWindowsPath(p['path'])).casefold(),[])))
+    return dict(status='RESOURCE_SAMPLE_RECORDED',machine=socket.gethostname(),elapsed_seconds=round(elapsed,3),
+        logical_processors=after['cores'],physical_bytes=after['total'],available_bytes=after['available'],
+        terminal_count=len(rows),terminals=rows,orders_sent=0,broker_connected=False,capacity_changed=False,
+        capacity_accepted=False,execution_latency_measured=False,
+        interpretation='LOCAL_RESOURCE_SAMPLE_ONLY_NOT_ACCOUNT_CAPACITY_ACCEPTANCE')
+
+
+def collect(actor,request_id,*,sampler=None):
+    _root(actor);request_id=UUID(str(request_id))
+    # One bounded sample at a time on this Django database; no long row locks.
+    key=81764032
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_try_advisory_lock(%s)',[key]);acquired=cursor.fetchone()[0]
+    if not acquired:raise ValidationError('TERMINAL_RESOURCE_SAMPLE_BUSY')
+    try:
+        previous=TerminalResourceSample.objects.filter(actor=actor,request_id=request_id).first()
+        if previous:return previous
+        return TerminalResourceSample.objects.create(actor=actor,request_id=request_id,report=(sampler or measure)())
+    finally:
+        with connection.cursor() as cursor:cursor.execute('SELECT pg_advisory_unlock(%s)',[key])
+
+
+def history(actor):
+    _root(actor)
+    return TerminalResourceSample.objects.order_by('-pk')[:20]

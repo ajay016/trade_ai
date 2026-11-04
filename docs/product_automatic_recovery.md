@@ -1,15 +1,17 @@
 # Account recovery — Phase 8.6f local subset
 
-Implemented: **observed gateway-loss exits only**, with read-only reconciliation
-before automatic respawn. This is not general host-loss or unknown-order recovery.
+Current implementation also covers **same-host supervisor loss**, read-only
+unknown-close proof and independent closure-only workers. See
+[current recovery guide](product_emergency_recovery.md). The dated validation
+below is the previous checkpoint, not the latest result.
 
 Validation November4:493 full product tests passed, including recovery regressions
 and Chromium navigation.112 account tests and29 final focused checks also passed
 (overlap). Actual product recovery-event/process counts remain zero; no real
 worker or demo controller was restarted. Migration0018 applied after backup/restore.
 
-The product supervisor must already be explicitly running. It must own the exited
-child handle and observe nonzero exit. The private runtime report must say FAILED /
+The product supervisor must already be explicitly running. For a gateway-loss
+exit it must own the exited child handle and observe nonzero exit. The private runtime report must say FAILED /
 PRODUCT_GRANT_UNAVAILABLE, match the current account/lease epoch and be at most
 60 seconds old. Missing or invalid evidence cannot authorize recovery.
 
@@ -22,8 +24,10 @@ Unresolved owner Close all effects block recovery.
 
 Every launch gate and owner requested state is checked again after reconciliation.
 Stop, restart, revoked approval and changed configuration prevent outdated launches.
-Failed proof blocks automatic retries. A new supervisor never adopts a saved PID
-or guesses whether an unknown process sent an order.
+Failed proof blocks automatic retries. Same-host orphan recovery additionally
+requires unchanged requested state/revision and exclusive account/terminal locks
+in the read-only process. A new supervisor never adopts a saved PID or guesses
+whether an unknown process sent an order.
 
 ## Screen and commands
 
@@ -57,8 +61,8 @@ operator stop during recovery and supervisor loss. No real orders or restarts.
 
 ## Remaining categories
 
-- **Local PC — 8.6f:** unknown-order recovery, independent emergency execution for
-  stopped accounts and host-loss recovery. **8.6e / 8.6c.3c / 8.8c:** real multiple
+- **Local PC — 8.6f:** real broker/recovery acceptance; missing broker proof stays
+  unresolved rather than being guessed. **8.6e / 8.6c.3c / 8.8c:** real multiple
   account acceptance. **8.6g:** actual terminal capacity/latency measurement.
 - **Live server — 8.7c–f / 8.8d–e:** Windows services, reboot/logoff, infrastructure
   monitoring, backups and deployed recovery/load acceptance.

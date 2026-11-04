@@ -191,6 +191,23 @@ async def claim_close(account_id:UUID,request:Request):
     return await handle(request,account_id,'runtime.lease',lambda *args:close_operation('claim',*args))
 
 
+def close_lease(account_id,worker_id,body):
+    from operations.runtime_lease import renew
+    if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('RUNTIME_DISABLED',503)
+    data=json_object(body)
+    if set(data)!={'epoch','settings_digest','account_key','identity','terminal_path','close_command'}:
+        raise Rejected('INVALID_RUNTIME_LEASE',400)
+    if not isinstance(data['close_command'],str) or not data['close_command']:
+        raise Rejected('INVALID_RUNTIME_LEASE',400)
+    return renew(account_id,worker_id,**data)
+
+
+@app.post('/v1/accounts/{account_id}/close-lease/')
+async def renew_close(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'runtime.lease',close_lease)
+
+
 @app.post('/v1/accounts/{account_id}/close-grant/')
 async def grant_close(account_id:UUID,request:Request):
     if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)

@@ -13,7 +13,7 @@ from .services import _root
 @transaction.atomic
 def control(actor,account_id,action,request_id,reason,*,source):
     _root(actor)
-    if (action not in ('start','stop','restart') or source not in ('web','cli')
+    if (action not in ('start','stop','restart','close_only') or source not in ('web','cli')
         or not isinstance(reason,str) or not 1<=len(reason.strip())<=300):
         raise ValidationError('RUNTIME_CONTROL_INVALID')
     request_id=UUID(str(request_id));now=timezone.now()
@@ -30,16 +30,28 @@ def control(actor,account_id,action,request_id,reason,*,source):
     if action!='stop':
         if AccountConfiguration.objects.filter(account=account,check_until__gt=now).exists():
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')
-        if not settings.NATIVE_GRANTS_ENABLED or not settings.LIVE_SIGNALS_ENABLED:
+        if not settings.NATIVE_GRANTS_ENABLED or (action!='close_only' and not settings.LIVE_SIGNALS_ENABLED):
             raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
         approval=AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
         if (account.environment!='demo' or not approval or not approval.enabled or approval.expires_at<=now
             or not approval.actor.is_active or not approval.actor.is_superuser):
             raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
     row,_=AccountRuntimeControl.objects.get_or_create(account=account)
+    command=None
+    if action=='close_only':
+        from .models import ExecutionCommand
+        from .close_all import validate_command
+        command=ExecutionCommand.objects.filter(account=account,batch__simulated=False,batch__action='close_all',
+            state__in=['queued','dispatching','uncertain']).first()
+        if not command:raise ValidationError('CLOSE_ALL_COMMAND_REQUIRED')
+        validate_command(account.pk,command.pk,now)
+        # Never replace an ordinary worker while it may still hold broker IPC.
+        if row.desired=='running' or AccountLease.objects.filter(account=account,expires_at__gt=now).exists():
+            raise ValidationError('STOP_WORKER_BEFORE_CLOSE_ONLY')
     already_running=(action=='start' and row.desired=='running' and
         AccountProcess.objects.filter(account=account,state__in=['STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED']).exists())
-    row.desired='stopped' if action=='stop' else 'running'
+    row.desired='close_only' if action=='close_only' else 'stopped' if action=='stop' else 'running'
+    row.close_command=command
     if not already_running:row.revision+=1
     row.save()
     if action in ('stop','restart'):
@@ -58,10 +70,11 @@ def status(actor,account_id):
     now=timezone.now()
     process=AccountProcess.objects.filter(pk=account.pk).first()
     return dict(account_id=str(account.pk),desired=row.desired if row else 'stopped',
+        close_command=str(row.close_command_id) if row and row.close_command_id else None,
         revision=row.revision if row else 0,lease_active=bool(lease and lease.expires_at>now),
         lease_expires_at=lease.expires_at.isoformat() if lease else None,
         process_launch='EXPLICIT_HOST_SUPERVISOR_REQUIRED',
-        process=dict(state=process.state,code=process.code,pid=process.pid,revision=process.revision,
+        process=dict(state=process.state,mode=process.mode,code=process.code,pid=process.pid,revision=process.revision,
                      recovery_attempts=process.recovery_attempts,next_recovery_at=process.next_recovery_at.isoformat() if process.next_recovery_at else None,
                      observed_at=process.observed_at.isoformat(),
                      observation_fresh=(now-process.observed_at).total_seconds()<=10) if process else None,

@@ -1,4 +1,12 @@
-## November 4 continuation — owner closure and bounded recovery
+## Current November 4 — stopped-account closure and same-host recovery
+
+The new `product_account_runtime close_only` request dispatches a separate
+close-only worker for an already-authorized owner Close all command. It cannot
+start ordinary trading, consume signals or modify SL/TP. Same-host process loss
+can recover only after read-only broker proof and OS exclusion. See
+[complete commands and limitations](product_emergency_recovery.md).
+
+## Previous November 4 continuation — owner closure and bounded recovery
 
 Local8.6e now connects owner Close all UI/CLI to signed per-effect grants and the
 account-native close/cancel executor. It includes manual and bot demo exposure;

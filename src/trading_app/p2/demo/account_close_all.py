@@ -22,18 +22,79 @@ class CloseAllExecutor:
         self.b=broker;self.client=client;self.m=broker.source.module
         self.path=broker.workspace/'owner_close_all.json'
 
-    def snapshot(self):
+    def snapshot(self,*,for_send=True):
         self.b.verify_policy();self.b._verify_identity()
         account=self.m.account_info();terminal=self.m.terminal_info()
         if (not account or account.trade_mode!=0 or account.margin_mode!=2 or not terminal
-            or not terminal.connected or not terminal.trade_allowed or not account.trade_allowed):
+            or not terminal.connected or for_send and (not terminal.trade_allowed or not account.trade_allowed)):
             raise ValueError('OWNER_CLOSE_DEMO_CONNECTION_REQUIRED')
         positions=rows(self.m.positions_get());pending=rows(self.m.orders_get())
         self.b._verify_identity()
         return positions,pending
 
     def history(self,identifier):
-        return rows(self.m.history_deals_get(position=identifier))
+        result=rows(self.m.history_deals_get(position=identifier))
+        if (len({d.ticket for d in result})!=len(result) or any(d.position_id!=identifier
+            or not math.isfinite(float(d.volume)) or float(d.volume)<0 for d in result)):
+            raise ValueError('OWNER_CLOSE_HISTORY_INVALID')
+        return result
+
+    def load(self):
+        expected=dict(account_id=self.b.product_binding.account_id,account_key=self.b.account_key(),
+                      settings_digest=self.b.settings.digest)
+        if not self.path.exists():return {'binding':expected,'commands':{}}
+        if self.path.resolve()!=self.path.absolute() or self.path.stat().st_size>4_000_000:
+            raise ValueError('OWNER_CLOSE_JOURNAL_INVALID')
+        try:
+            def unique(pairs):
+                value={}
+                for key,item in pairs:
+                    if key in value:raise ValueError
+                    value[key]=item
+                return value
+            ledger=json.loads(self.path.read_text(encoding='utf-8'),object_pairs_hook=unique)
+            if ledger['binding']!=expected:raise ValueError
+            identifiers=set()
+            for command,state in ledger['commands'].items():
+                if str(UUID(command))!=command:raise ValueError
+                for effect in state['effects']:
+                    effect_id=str(UUID(effect['id']))
+                    if effect_id in identifiers:raise ValueError
+                    identifiers.add(effect_id)
+                    if effect['state'] not in {'SENT','INTENT','PROVEN','UNSENT','REJECTED'}:raise ValueError
+                    kind=effect['kind'];request=effect['request'];ticket=effect['ticket']
+                    if type(ticket) is not int or ticket<=0:raise ValueError
+                    if kind=='cancel':
+                        if request!={'action':8,'order':ticket}:raise ValueError
+                    elif kind=='close':
+                        if (request['action']!=1 or request['position']!=ticket or request['type'] not in (0,1)
+                            or type(effect['identifier']) is not int or effect['identifier']<=0
+                            or not math.isfinite(float(request['volume'])) or float(request['volume'])<=0
+                            or not isinstance(request['symbol'],str)
+                            or not isinstance(effect['baseline'],list)
+                            or any(type(v) is not int for v in effect['baseline'])):raise ValueError
+                    else:raise ValueError
+            return ledger
+        except (KeyError,TypeError,ValueError,AttributeError):
+            raise ValueError('OWNER_CLOSE_JOURNAL_INVALID') from None
+
+    def reconcile_saved(self):
+        """History-only inspection, also callable through the send-denying module.
+
+        INTENT is uncertain after process loss; neither a missing position nor a
+        flat account alone proves that an earlier close attempt was executed.
+        """
+        ledger=self.load();positions,pending=self.snapshot(for_send=False)
+        result=[];unresolved=0
+        for command,state in ledger['commands'].items():
+            effects=[]
+            for effect in state['effects']:
+                if effect['state'] in ('SENT','INTENT') and self.proven(effect,positions,pending):
+                    effect['state']='PROVEN';atomic_json(self.path,ledger)
+                unresolved+=effect['state'] in ('SENT','INTENT')
+                effects.append(dict(id=effect['id'],request_digest=fingerprint(effect['request']),state=effect['state']))
+            result.append(dict(command_id=command,effects=effects))
+        return dict(close_evidence=result,close_unresolved=unresolved)
 
     def proven(self,effect,positions,pending):
         req=effect['request'];kind=effect['kind'];ticket=effect['ticket']
@@ -88,11 +149,7 @@ class CloseAllExecutor:
         binding=self.b.product_binding
         if job.get('account_id')!=binding.account_id:raise ValueError('OWNER_CLOSE_WRONG_ACCOUNT')
         command=str(UUID(job['command_id']));deadline=timestamp(job['expires_at'])
-        expected=dict(account_id=binding.account_id,account_key=self.b.account_key(),settings_digest=self.b.settings.digest)
-        if self.path.exists():
-            ledger=json.loads(self.path.read_text(encoding='utf-8'))
-            if ledger['binding']!=expected:raise ValueError('OWNER_CLOSE_BINDING_CHANGED')
-        else:ledger={'binding':expected,'commands':{}}
+        ledger=self.load();expected=ledger['binding']
         state=ledger['commands'].get(command)
         if state is None:
             if job['ever_authorized']:raise ValueError('OWNER_CLOSE_JOURNAL_MISSING')
@@ -169,6 +226,14 @@ class CloseAllExecutor:
                 break
         positions,pending=self.snapshot()
         unresolved=sum(e['state'] in ('INTENT','SENT') for e in state['effects'])
+        if not positions and not pending and not unresolved:
+            # Empty snapshots cannot prove an earlier entry wasn't accepted.
+            # Reconcile the account's ordinary send ledger before claiming flat.
+            try:
+                native=self.b.reconcile()
+                unresolved+=sum(a['status'] not in {'CLOSED','CANCELED','EXPIRED','REJECTED'}
+                                for a in native['attempts'].values())
+            except ValueError:unresolved+=1
         status='FLAT' if not positions and not pending and not unresolved else (
             'EXPIRED' if deadline<=self.b.clock() else 'UNCERTAIN' if unresolved else 'PENDING')
         if status=='PENDING' and all(sum((e['kind'],e['ticket'])==(kind,p.ticket) for e in state['effects'])>=3

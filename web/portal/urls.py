@@ -4,6 +4,7 @@ from . import views
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
 urlpatterns += [path('controllers/report-collection/', views.fleet_reports, name='fleet-report-collection')]
 urlpatterns += [path('controllers/close-all/', views.close_all, name='owner-close-all')]
+urlpatterns += [path('controllers/resources/', views.terminal_resources, name='terminal-resources')]
 urlpatterns += [path('controllers/message-inbox/', views.signal_inbox, name='signal-inbox')]
 urlpatterns += [path('controllers/email-check/', views.email_check, name='email-check')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/order-intents/', views.order_intents, name='order-intents')]

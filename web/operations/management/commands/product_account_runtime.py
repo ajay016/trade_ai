@@ -9,7 +9,7 @@ from operations.runtime_controls import control,status
 class Command(BaseCommand):
     help='Owner runtime intent/status. No process launch, broker close or halt clearing.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['status','start','stop','restart'])
+        p.add_argument('action',choices=['status','start','stop','restart','close_only'])
         p.add_argument('--owner',required=True);p.add_argument('--account',required=True)
         p.add_argument('--request-id');p.add_argument('--reason')
     def handle(self,*args,**o):

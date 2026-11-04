@@ -133,7 +133,8 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
 
     def recovery_result(self):
         return dict(status='ACCOUNT_RECONCILED_START_SEPARATELY',account_id=str(self.a.pk),
-            settings_digest='d'*64,account_key='a'*64,orders_sent=0,open_position_count=2,pending_order_count=0)
+            settings_digest='d'*64,account_key='a'*64,orders_sent=0,open_position_count=2,pending_order_count=0,
+            close_evidence=[],close_unresolved=0)
 
     def test_recovery_retires_orphan_only_after_read_only_proof_and_leaves_stopped(self):
         from uuid import uuid4

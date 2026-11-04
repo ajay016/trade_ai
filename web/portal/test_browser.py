@@ -22,6 +22,28 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_resource_sample_owner_navigation_and_mobile_tablet_layout(self):
+        from unittest.mock import patch
+        report=dict(machine='Local test computer',terminal_count=1,logical_processors=8,elapsed_seconds=2,
+            physical_bytes=16000000000,available_bytes=8000000000,terminals=[dict(pid=321,
+            rss_bytes=200000000,private_bytes=180000000,handles=140,machine_cpu_percent=2.5,
+            matching_slots=[dict(host='Windows node',slot='Account terminal')])])
+        self.login('owner');self.go('/controllers/')
+        self.page.get_by_role('link',name='Measure local MT5 resources',exact=True).click()
+        with patch('operations.terminal_resources.measure',return_value=report):
+            self.page.get_by_role('button',name='Measure local terminals',exact=True).click()
+            expect(self.page.get_by_role('status')).to_contain_text('Resource sample saved')
+        expect(self.page.get_by_text('Terminal process 321',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('Capacity acceptance: pending.',exact=False)).to_be_visible()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.screenshot(path=str(folder/f'terminal_resources_{width}.png'),full_page=True)
+        self.go('/overview/');self.logout();self.login('alice')
+        self.assertEqual(self.go('/controllers/resources/').status,403)
+
     @override_settings(NATIVE_GRANTS_ENABLED=True)
     def test_owner_close_all_screen_scope_confirmation_and_responsive_results(self):
         self.login('owner');self.go('/controllers/')
@@ -105,6 +127,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_label('Reason',exact=True).fill('Cannot activate unapproved account')
         self.page.get_by_role('button',name='Request start',exact=True).click()
         expect(self.page.get_by_role('alert')).to_contain_text('PRODUCT_RUNTIME_NOT_ACTIVATED')
+        expect(self.page.get_by_role('heading',name='Close positions while trading is stopped')).to_be_visible()
+        self.page.get_by_label('Closure reason',exact=True).fill('Blocked unapproved emergency fixture')
+        self.page.get_by_role('button',name='Request closure-only worker',exact=True).click()
+        expect(self.page.get_by_role('alert')).to_contain_text('PRODUCT_RUNTIME_NOT_ACTIVATED')
+        expect(self.page.get_by_text('product_account_runtime close_only',exact=False)).to_be_visible()
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))

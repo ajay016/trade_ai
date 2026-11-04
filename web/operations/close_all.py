@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
 from .models import (PlatformControl, CommandBatch, ExecutionCommand, CloseAllPlan,
-                     CloseAllGrant, CommandTransition)
+                     CloseAllGrant, CommandTransition, AccountLease)
 from .services import _root, checked_lease, transition
 from .native_authorization import authorize
 
@@ -47,7 +47,24 @@ def _locked(account_id,worker,epoch,now):
     if type(epoch) is not int or epoch<1:raise ValidationError('CLOSE_ALL_EPOCH_INVALID')
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
     if account.environment!='demo':raise ValidationError('DEMO_REQUIRED')
-    checked_lease(account_id,worker,epoch,now)
+    lease=AccountLease.objects.filter(pk=account_id).first()
+    if lease and lease.purpose=='close_all':
+        checked_lease(account_id,worker,epoch,now,purpose='close_all',close_command=lease.close_command_id)
+    else:checked_lease(account_id,worker,epoch,now)
+    return lease
+
+
+def validate_command(account_id,command_id,now):
+    command=ExecutionCommand.objects.select_related('batch__actor').filter(pk=command_id,account_id=account_id,
+        state__in=['queued','dispatching','uncertain']).first()
+    if not command:raise ValidationError('CLOSE_ALL_COMMAND_REQUIRED')
+    if _valid(command,now).expires_at<=now:raise ValidationError('CLOSE_ALL_EXPIRED')
+    return command
+
+
+def _command_scope(lease,command_id):
+    if lease.purpose=='close_all' and str(lease.close_command_id)!=str(command_id):
+        raise ValidationError('CLOSE_ALL_COMMAND_SCOPE_CHANGED')
 
 
 def _valid(command,now):
@@ -63,11 +80,12 @@ def _valid(command,now):
 
 @transaction.atomic
 def claim(account_id,worker,epoch,*,at=None):
-    now=at or timezone.now();_locked(account_id,worker,epoch,now)
+    now=at or timezone.now();lease=_locked(account_id,worker,epoch,now)
     command=ExecutionCommand.objects.select_for_update().select_related('batch__actor').filter(
         account_id=account_id,batch__simulated=False,batch__action='close_all',
         state__in=['queued','dispatching','uncertain']).first()
     if not command:return {'status':'EMPTY'}
+    _command_scope(lease,command.pk)
     plan=_valid(command,now)
     # Expiry forbids further sends, but reconciliation must remain possible.
     if command.state=='queued':transition(command,'dispatching','CLOSE_ALL_DISPATCHING')
@@ -79,7 +97,7 @@ def claim(account_id,worker,epoch,*,at=None):
 @transaction.atomic
 def grant(account_id,worker,epoch,command_id,effect_id,request_digest,request,account_key,settings_digest,
           identity,terminal_path,*,at=None):
-    now=at or timezone.now();_locked(account_id,worker,epoch,now)
+    now=at or timezone.now();lease=_locked(account_id,worker,epoch,now);_command_scope(lease,command_id)
     # This privileged path can only authorize cancellation or a close tied to
     # an existing position ticket, never an entry or SL/TP change.
     valid=False
@@ -104,7 +122,7 @@ def grant(account_id,worker,epoch,command_id,effect_id,request_digest,request,ac
     plan=_valid(command,now)
     if plan.expires_at<=now:raise ValidationError('CLOSE_ALL_EXPIRED')
     result=authorize(account_id,worker,epoch,'management',request_digest,account_key,settings_digest,
-                     identity,terminal_path,at=now)
+                     identity,terminal_path,at=now,close_command=command.pk)
     try:effect_id=UUID(str(effect_id))
     except (ValueError,TypeError):raise ValidationError('CLOSE_EFFECT_ID_INVALID') from None
     previous=CloseAllGrant.objects.filter(command=command,effect_id=effect_id).first()
@@ -121,7 +139,7 @@ def grant(account_id,worker,epoch,command_id,effect_id,request_digest,request,ac
 
 @transaction.atomic
 def acknowledge(account_id,worker,epoch,command_id,snapshot,*,at=None):
-    now=at or timezone.now();_locked(account_id,worker,epoch,now)
+    now=at or timezone.now();lease=_locked(account_id,worker,epoch,now);_command_scope(lease,command_id)
     fields={'positions','pending','unresolved','observed_at','status'}
     if (not isinstance(snapshot,dict) or set(snapshot)!=fields
         or any(type(snapshot[k]) is not int or snapshot[k]<0 for k in ('positions','pending','unresolved'))

@@ -29,7 +29,7 @@ close request, worker launch, policy/environment change or broker order occurred
   and new grants, at most three attempts per target. Exhaustion displays BLOCKED.
   Existing slippage, quote-age and account policy settings are unchanged.
 - Success requires fresh zero positions/pending orders/unresolved sends. A stopped
-  account stays awaiting a worker; it cannot disappear from the result. New
+  account can now receive an explicit closure-only worker request; it cannot disappear from the result. New
   entries remain blocked after completion.
 
 ## Local commands
@@ -88,9 +88,9 @@ demo test. No actual closure request was issued during development.
 
 Requests permit sends for 30 minutes. Expired, uncertain, rejected and disconnected
 cases remain visible, never overridden automatically. Stopped/halted-on-start
-workers are not launched secretly. Independent emergency-worker dispatch and
-unknown-order/host-loss recovery remain **8.6f**. The observed gateway-loss subset
-is now implemented; see [product_automatic_recovery.md](product_automatic_recovery.md).
+workers are not launched secretly. **8.6f** now includes explicit stopped-account
+closure-only dispatch, read-only unknown-close proof and same-host loss recovery.
+Real acceptance remains; see [product_emergency_recovery.md](product_emergency_recovery.md).
 FOK support and fresh quotes are required; unavailable history/market closure
 cannot be called successful liquidation.
 
