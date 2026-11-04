@@ -1,3 +1,14 @@
+## November 4 owner control/recovery continuation
+
+Implemented local8.6e Close all owner UI/CLI → signed grants → native account worker,
+including manual positions and pending orders, broker-history/flat confirmation and
+no uncertain resend.8.6f observed gateway-loss recovery now has durable backoff and
+three-attempt budget, read-only reconciliation and post-check intent/approval checks.
+Stopped/orphan/unknown-send cases and real broker acceptance remain. No actual
+supervisor, demo trading, terminal login or risk settings changed. See
+[current categorized checklist](product_remaining_work.md), [Close all](product_close_all.md)
+and [automatic recovery](product_automatic_recovery.md).
+
 ## November 4 current product checkpoint — configuration, recovery, attribution
 
 Current completed/left categories: [product_remaining_work.md](product_remaining_work.md).

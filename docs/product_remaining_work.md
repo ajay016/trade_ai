@@ -11,6 +11,8 @@ by a product command during this continuation.
 
 | Phase/subphase | Completed component | What this means |
 |---|---|---|
+| 8.6e, local execution path | Owner Close all UI/CLI, signed per-effect grants, durable native close/cancel and broker-history confirmation | Covers manual + bot demo exposure; real acceptance remains, stopped accounts stay pending |
+| 8.6f, observed gateway-loss portion | Bounded read-only reconciliation before automatic respawn, with backoff and durable recovery events | Requires exact failure/epoch evidence; no orphan adoption or unknown-send retry |
 | 8.6c.3b / 8.4f | Exact account policy review, read-only prepare, approval/export/revoke screen and CLI | No defaults, no automatic policy migration; full manifest changes block launch |
 | 8.6d.2 | Read-only reconciliation / resume check and durable result | Verifies saved execution evidence, preserves open trades, retires an orphan record only after OS-lock and broker checks; leaves stopped |
 | 8.5e, bot attribution portion | Customer-specific ledger-to-broker deal links and report filters | Matching identity/tickets/position/side/volume prove a bot link; unmatched rows stay unknown |
@@ -27,8 +29,8 @@ Local tests are not real broker acceptance or production acceptance.
 |---|---|---|
 | 8.1c / 8.4e.2 | Owner MFA and fresh prepared-terminal enrollment/persistence acceptance | platformowner status is NOT_ENROLLED; real managed installations still need acceptance |
 | 8.6c.3b / 8.4f actual activation | Configure exact per-account policy, dedicated scoped credentials, trusted HTTPS and a separate Telegram collector session | Zero product configurations/active approvals; native/live flags intentionally remain false |
-| **8.6e — next implementation** | Real owner Close all: block new entries, close/cancel the requested account exposures and verify every broker result | Code/integration work still left; current simulated close controls do not do this |
-| 8.6f | Bounded order-aware automatic restart/failover, uncertain-send resolution and host-loss recovery | Code/acceptance still left; a read-only resume check is not automatic failover |
+| 8.6e | Real broker acceptance of owner Close all | UI/CLI, signed commands and native executor implemented; automated tests use injected brokers. Unconfigured/stopped accounts remain pending. See product_close_all.md |
+| **8.6f — next remaining subset** | Unknown-send resolution, independent emergency-worker dispatch and host-loss recovery | Gateway-loss recovery is implemented/tested; other failures/orphans still require review. Real acceptance remains |
 | 8.5e remaining | Real customer attribution acceptance and additional evidence for unknown/manual rows | No manual origin is inferred from an unmatched bot ledger |
 | 8.6c.3c / 8.8c | Real multi-account demo sequences, management, partial fills, failures and lifecycle acceptance | Requires completed controls, configured accounts and an authorized test window |
 | 8.6g | Measure real MT5 CPU/RAM, concurrency and signal-to-submit latency per Windows node | Synthetic hundreds-of-account scheduling is not proof of real broker capacity |
@@ -76,4 +78,10 @@ Commands: [product_account_configuration.md](product_account_configuration.md),
 [product_account_runtime.md](product_account_runtime.md),
 [product_platform_commands.md](product_platform_commands.md).
 
-Final local evidence:475 product tests passed,94 account/runtime/recovery tests passed,192 existing recovery regression tests passed (overlapping suites). No real customer trading acceptance is claimed. Additive migrations0015/0016 applied after backup verification.
+Latest local evidence:493 product tests passed (267.493s),112 account tests passed
+(32.335s),29 final focused checks passed (4.174s; overlap, do not sum). Includes
+real Chromium phone/tablet/desktop navigation. Additive migrations0017/0018 applied
+after a73-table/53-migration backup restore check. Native/live product flags remain
+false; zero configurations, active approvals, process records, running requests,
+real Close all batches and recovery events. No real customer trading acceptance
+is claimed. No demo controller, risk, environment or ML changes were made.

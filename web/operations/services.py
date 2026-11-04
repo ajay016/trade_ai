@@ -30,7 +30,7 @@ def request_simulation(actor, request_id, action, reason, account=None):
     control = PlatformControl.objects.select_for_update().get(pk=1)
     old = CommandBatch.objects.filter(actor=actor, request_id=request_id).first()
     if old:
-        if (old.action, old.scope, old.reason) != (action, scope, reason.strip()):
+        if not old.simulated or (old.action, old.scope, old.reason) != (action, scope, reason.strip()):
             raise ValidationError("Request identifier reused with a changed command")
         return old, False
     batch = CommandBatch.objects.create(actor=actor, request_id=request_id, action=action, scope=scope, reason=reason.strip())

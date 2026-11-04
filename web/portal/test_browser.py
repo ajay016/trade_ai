@@ -22,6 +22,25 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(NATIVE_GRANTS_ENABLED=True)
+    def test_owner_close_all_screen_scope_confirmation_and_responsive_results(self):
+        self.login('owner');self.go('/controllers/')
+        self.page.get_by_role('link',name='Close all demo exposure',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Close all demo exposure',exact=True)).to_be_visible()
+        self.page.get_by_label('Reason',exact=True).fill('Browser fixture closure')
+        self.page.get_by_role('checkbox').check()
+        self.page.get_by_role('button',name='Request Close all demo exposure',exact=True).click()
+        expect(self.page.get_by_text('Close request recorded.',exact=False)).to_be_visible()
+        expect(self.page.get_by_text('CLOSE_ALL_WAITING_WORKER',exact=False).first).to_be_visible()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.screenshot(path=str(folder/f'owner_close_all_{width}.png'),full_page=True)
+        self.logout();self.login('alice')
+        self.assertEqual(self.go('/controllers/close-all/').status,403)
+
     @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
     def test_customer_verified_product_trade_report_filters_and_isolation(self):
         def load_evidence():

@@ -1,0 +1,64 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+from datetime import timedelta
+from unittest.mock import Mock
+from django.test import TestCase,override_settings
+from django.core.exceptions import ValidationError
+from .test_native_authorization import NativeAuthorizationFixtures
+from .models import AccountProcess
+from .account_configuration import digest
+from .account_auto_recovery import recoverable_exit,reconcile
+
+
+class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
+    def setUp(self):
+        super().setUp();self.tmp=TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.folder=Path(self.tmp.name)
+        self.config=override_settings(ACCOUNT_RUNTIME_ROOT=self.folder);self.config.enable();self.addCleanup(self.config.disable)
+        self.workspace=self.folder/'workspaces'/str(self.a.pk);self.workspace.mkdir(parents=True)
+        self.row=AccountProcess.objects.create(account=self.a,host=self.h,supervisor=uuid4(),revision=1,
+            state='EXITED',code='PROCESS_EXIT_REVIEW_REQUIRED',exit_code=1)
+        self.value=dict(state='FAILED',last_error='PRODUCT_GRANT_UNAVAILABLE',account_id=str(self.a.pk),epoch=3,
+                        heartbeat_at=self.now.isoformat())
+        self.manifest={'fixture':'not broker credentials'};self.path=self.folder/'manifest.json'
+        self.path.write_text(json.dumps(self.manifest))
+        self.approval.manifest_digest=digest(self.manifest);self.approval.save()
+        self.proof=dict(status='ACCOUNT_RECONCILED_START_SEPARATELY',account_id=str(self.a.pk),
+            account_key=self.approval.account_key,settings_digest=self.approval.settings_digest,orders_sent=0,
+            open_position_count=2,pending_order_count=0)
+    def report(self,**changes):
+        (self.workspace/'runtime.json').write_text(json.dumps(dict(self.value,**changes)))
+    def test_recovery_requires_exact_fresh_runtime_failure_and_current_epoch(self):
+        self.report();self.assertTrue(recoverable_exit(self.row,self.now))
+        for change in (dict(state='RUNNING'),dict(last_error='P2_DEMO_RECONCILIATION_REQUIRED'),dict(epoch=2),
+            dict(account_id=str(self.b.pk)),dict(heartbeat_at=(self.now-timedelta(minutes=2)).isoformat())):
+            self.report(**change);self.assertFalse(recoverable_exit(self.row,self.now))
+        self.report();self.row.recovery_attempts=3;self.assertFalse(recoverable_exit(self.row,self.now))
+        self.row.recovery_attempts=0;self.row.exit_code=0;self.assertFalse(recoverable_exit(self.row,self.now))
+    def test_missing_invalid_or_secret_exception_text_cannot_authorize(self):
+        self.assertFalse(recoverable_exit(self.row,self.now))
+        (self.workspace/'runtime.json').write_text('[]')
+        self.assertFalse(recoverable_exit(self.row,self.now))
+        self.report(last_error='private connection details');self.assertFalse(recoverable_exit(self.row,self.now))
+    def test_readonly_reconciliation_proof_exact_account_and_no_orders(self):
+        runner=Mock(return_value=self.proof)
+        result=reconcile(self.a.pk,self.path,'fixture-transport',runner=runner)
+        self.assertEqual(result['open_position_count'],2)
+        self.assertEqual(runner.call_args.args[0],'reconcile')
+        for changes in (dict(account_id=str(self.b.pk)),dict(orders_sent=1),dict(account_key='d'*64),dict(open_position_count=True)):
+            runner.return_value=dict(self.proof,**changes)
+            with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)
+    def test_uncertain_owner_close_and_changed_manifest_prevent_reconciliation(self):
+        runner=Mock(return_value=self.proof)
+        journal=dict(binding=dict(account_id=str(self.a.pk),account_key=self.approval.account_key,
+            settings_digest=self.approval.settings_digest),commands={'c':{'effects':[{'state':'SENT'}]}})
+        (self.workspace/'owner_close_all.json').write_text(json.dumps(journal))
+        with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)
+        runner.assert_not_called()
+        journal['commands']['c']['effects'][0]['state']='PROVEN'
+        (self.workspace/'owner_close_all.json').write_text(json.dumps(journal))
+        reconcile(self.a.pk,self.path,'fixture',runner=runner)
+        self.path.write_text('{}')
+        with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)

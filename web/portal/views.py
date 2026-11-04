@@ -21,6 +21,25 @@ import uuid
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def close_all(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from operations import close_all as service
+    error=None
+    if request.method=='POST':
+        try:
+            service.request(request.user,request.POST.get('request_id'),request.POST.get('reason'),
+                            confirmed=request.POST.get('confirmed')=='yes')
+            messages.success(request,'Close request recorded. Check every account result below; queued does not mean closed.')
+            return redirect(request.path)
+        except (ValidationError,ValueError,TypeError) as exc:
+            error=exc.messages[0] if isinstance(exc,ValidationError) else 'OWNER_CLOSE_REQUEST_INVALID'
+    return render(request,'portal/close_all.html',dict(title='Close all demo exposure',
+        commands=service.status(request.user),request_id=uuid.uuid4(),error=error))
+
+
 def invoke(request, view, payload=None, **kwargs):
     # Reuse the existing guarded application boundary without making HTTP calls
     # or trusting a user-supplied endpoint. The outer form retains CSRF checks.

@@ -5,7 +5,7 @@ saved PID. Unknown children after supervisor loss require reconciliation rather
 than a second account launch. Bounded transport retries live inside each worker.
 """
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime,timedelta
 from pathlib import Path, PureWindowsPath
 from uuid import uuid4
 import hashlib
@@ -20,6 +20,7 @@ from worker_gateway.models import Credential
 from worker_gateway.security import cipher
 from .models import AccountProcess, AccountRuntimeControl, AccountExecutionApproval, AccountLease, WorkerHost, AccountConfiguration
 from .entry_access import operational_issues
+from . import account_auto_recovery
 
 
 def private_env():
@@ -73,11 +74,12 @@ def host_lock(host_id):
 
 
 class Supervisor:
-    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch):
+    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch,recovery=account_auto_recovery.reconcile):
         self.host_id=host_id;self.directory=Path(config_dir)
         if not self.directory.is_absolute() or self.directory.resolve()!=self.directory.absolute():
             raise ValidationError('PRIVATE_CONFIG_DIRECTORY_REQUIRED')
         self.identity=uuid4();self.children={};self.inspector=inspector;self.launcher=launcher
+        self.recovery=recovery
 
     def prepared(self,account_id,host,now):
         if AccountConfiguration.objects.filter(account_id=account_id,check_until__gt=now).exists():
@@ -131,6 +133,10 @@ class Supervisor:
             else:
                 row.state='EXITED';row.code='PROCESS_EXIT_REVIEW_REQUIRED';row.exit_code=result
                 del self.children[account_id]
+                if account_auto_recovery.recoverable_exit(row,now):
+                    row.state='RECOVER_WAIT';row.code='WAITING_FOR_READ_ONLY_RECOVERY'
+                    row.next_recovery_at=now+timedelta(seconds=15*(2**row.recovery_attempts))
+                    account_auto_recovery.event(row,row.code)
             row.save()
         if not host.enabled:
             AccountLease.objects.filter(account_id__in=self.children).update(expires_at=now)
@@ -144,18 +150,49 @@ class Supervisor:
                     AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
                     row.state='STOPPING';row.code='WAITING_FOR_WORKER_EXIT';row.save()
                 continue
-            if row and row.state in ('STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED'):
+            if row and row.state in ('STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED','RECOVERING'):
                 # No PID adoption or killing; a supervisor restart cannot prove
                 # a previous worker's send outcome. Preserve the journal/lease.
                 row.state='ORPHANED';row.code='PREVIOUS_PROCESS_RECONCILIATION_REQUIRED';row.save()
                 continue
-            if desired.desired!='running' or (row and desired.revision<=row.revision and row.state!='WAITING'):continue
+            recovering=bool(row and row.state=='RECOVER_WAIT' and desired.revision==row.revision)
+            if desired.desired!='running':
+                if recovering:
+                    row.state='EXITED';row.code='RECOVERY_CANCELLED_BY_STOP';row.save()
+                continue
+            if recovering:
+                if not row.next_recovery_at or row.next_recovery_at>now:continue
+                try:
+                    path,secret=self.prepared(account_id,host,now)
+                except ValidationError as error:
+                    row.code=error.messages[0][:64]
+                    if row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
+                        row.state='BLOCKED';account_auto_recovery.event(row,row.code)
+                    row.save();continue
+                row.state='RECOVERING';row.recovery_attempts+=1;row.code='READ_ONLY_RECOVERY_STARTED';row.save()
+                account_auto_recovery.event(row,row.code)
+                try:
+                    self.recovery(account_id,path,secret)
+                    # Operator stop/restart/revocation can arrive during broker
+                    # IPC. Re-read intent and every launch gate before respawn.
+                    desired.refresh_from_db()
+                    if desired.desired!='running' or desired.revision!=row.revision:
+                        raise ValidationError('RECOVERY_INTENT_CHANGED')
+                    self.prepared(account_id,host,timezone.now())
+                    row.state='WAITING';row.code='RECOVERY_PROVED_START_PENDING'
+                    account_auto_recovery.event(row,row.code);row.save()
+                except Exception as error:
+                    from .account_configuration import failure_code
+                    row.state='BLOCKED';row.code=failure_code(error,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED')
+                    row.save();account_auto_recovery.event(row,row.code);continue
+            if row and desired.revision<=row.revision and row.state!='WAITING':continue
             if len(self.children)>=min(host.capacity,host.concurrency):continue
             # Record a launch intent BEFORE Popen. Any supervisor loss between
             # this write and observing exit becomes an orphan, not a duplicate.
             row,_=AccountProcess.objects.update_or_create(account_id=account_id,defaults=dict(
                 host=host,supervisor=self.identity,revision=desired.revision,pid=None,exit_code=None,
-                state='STARTING',code='VALIDATING_LAUNCH'))
+                state='STARTING',code='VALIDATING_LAUNCH',next_recovery_at=None,
+                recovery_attempts=row.recovery_attempts if row and row.revision==desired.revision else 0))
             try:
                 path,secret=self.prepared(account_id,host,now)
                 process=self.launcher(path,secret)

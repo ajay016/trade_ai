@@ -173,3 +173,31 @@ async def confirm_signal(account_id:UUID,request:Request):
 async def renew_runtime(account_id:UUID,request:Request):
     if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
     return await handle(request,account_id,'runtime.lease',runtime_lease)
+
+
+def close_operation(action,account_id,worker_id,body):
+    from operations import close_all
+    if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('NATIVE_AUTHORIZATION_DISABLED',503)
+    fields={'claim':{'epoch'},'acknowledge':{'epoch','command_id','snapshot'},'grant':{
+        'epoch','command_id','effect_id','request_digest','request','account_key','settings_digest','identity','terminal_path'}}
+    data=json_object(body)
+    if set(data)!=fields[action]:raise Rejected('INVALID_CLOSE_REQUEST',400)
+    return getattr(close_all,action)(account_id,worker_id,**data)
+
+
+@app.post('/v1/accounts/{account_id}/close-claim/')
+async def claim_close(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'runtime.lease',lambda *args:close_operation('claim',*args))
+
+
+@app.post('/v1/accounts/{account_id}/close-grant/')
+async def grant_close(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'native.authorize',lambda *args:close_operation('grant',*args))
+
+
+@app.post('/v1/accounts/{account_id}/close-ack/')
+async def ack_close(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'runtime.lease',lambda *args:close_operation('acknowledge',*args))

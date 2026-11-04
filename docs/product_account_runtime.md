@@ -1,3 +1,14 @@
+## November 4 continuation — owner closure and bounded recovery
+
+Local8.6e now connects owner Close all UI/CLI to signed per-effect grants and the
+account-native close/cancel executor. It includes manual and bot demo exposure;
+history and fresh flat counts are required.8.6f now supports observed gateway-loss
+recovery after read-only reconciliation, bounded to three attempts per revision.
+Unknown sends, orphan processes, stopped-account emergency dispatch and real
+broker acceptance remain. See [closure guide](product_close_all.md),
+[recovery guide](product_automatic_recovery.md) and [current checklist](product_remaining_work.md).
+No actual trading or supervisor was started/restarted; all risk settings unchanged.
+
 ## November 4 final local continuation — tested configuration, recovery and attribution
 
 **Multi-customer trading is not yet fully ready.** Current categorized plan:

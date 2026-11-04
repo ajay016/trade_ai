@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
-from .models import AccountRuntimeControl,RuntimeControlEvent,AccountExecutionApproval,AccountLease,AccountProcess,AccountConfiguration
+from .models import AccountRuntimeControl,RuntimeControlEvent,AccountExecutionApproval,AccountLease,AccountProcess,AccountConfiguration,AccountRecoveryEvent
 from .services import _root
 
 
@@ -62,8 +62,11 @@ def status(actor,account_id):
         lease_expires_at=lease.expires_at.isoformat() if lease else None,
         process_launch='EXPLICIT_HOST_SUPERVISOR_REQUIRED',
         process=dict(state=process.state,code=process.code,pid=process.pid,revision=process.revision,
+                     recovery_attempts=process.recovery_attempts,next_recovery_at=process.next_recovery_at.isoformat() if process.next_recovery_at else None,
                      observed_at=process.observed_at.isoformat(),
                      observation_fresh=(now-process.observed_at).total_seconds()<=10) if process else None,
         interpretation='DESIRED_STATE_AND_LEASE_ARE_NOT_BROKER_READINESS',
+        recovery_events=list(AccountRecoveryEvent.objects.filter(account=account).order_by('-pk').values(
+            'revision','attempt','code','recorded_at')[:20]),
         events=list(RuntimeControlEvent.objects.filter(account=account).order_by('-pk').values(
             'action','reason','source','revision','recorded_at')[:20]))

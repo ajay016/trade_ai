@@ -1,3 +1,7 @@
+Current owner Close all commands: [product_close_all.md](product_close_all.md).
+Bounded gateway-loss recovery/status: [product_automatic_recovery.md](product_automatic_recovery.md).
+The Close all request can close real demo exposure; its status command is read-only.
+
 Customer provenance after capture import: `.\web\.venv\Scripts\python.exe web/manage.py product_report_attribute --product-account --owner platformowner --account ACCOUNT_UUID --file "PRIVATE_BROKER_CAPTURE.json"`. Current phase checklist: [product_remaining_work.md](product_remaining_work.md).
 
 Current owner configuration / recovery commands: [product_account_configuration.md](product_account_configuration.md). No trading start or settings migration is implied.

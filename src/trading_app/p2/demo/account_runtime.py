@@ -8,6 +8,18 @@ from trading_app.p2.storage.journal import status_json
 
 
 class RuntimeClient(MessageClient):
+    def close_claim(self,binding):
+        return self.post(f'/v1/accounts/{binding.account_id}/close-claim/',{'epoch':self.epoch})
+
+    def close_grant(self,binding,account_key,settings_digest,command_id,effect_id,request_digest,request):
+        return self.post(f'/v1/accounts/{binding.account_id}/close-grant/',dict(epoch=self.epoch,
+            account_key=account_key,settings_digest=settings_digest,identity=binding.identity_fingerprint,
+            terminal_path=binding.terminal_path,command_id=command_id,effect_id=effect_id,request_digest=request_digest,request=request))
+
+    def close_ack(self,binding,command_id,snapshot):
+        return self.post(f'/v1/accounts/{binding.account_id}/close-ack/',dict(epoch=self.epoch,
+            command_id=command_id,snapshot=snapshot))
+
     def lease(self, binding, settings_digest, account_key, epoch):
         return self.post(f'/v1/accounts/{binding.account_id}/runtime-lease/', dict(
             epoch=epoch, settings_digest=settings_digest, account_key=account_key,
@@ -47,6 +59,19 @@ class AccountRuntime:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         validate_lease(lease,self.session.binding.account_id,self.client.epoch,controller.clock())
+        job=self.client.close_claim(self.session.binding)
+        if job.get('status')!='EMPTY':
+            if job.get('status')!='OWNER_CLOSE_ALL':raise ValueError('OWNER_CLOSE_CLAIM_INVALID')
+            from .account_close_all import CloseAllExecutor
+            if not self.session.delivery_lock.acquire(blocking=False):raise ValueError('PRODUCT_OPERATION_BUSY')
+            try:
+                snapshot=CloseAllExecutor(controller.broker,self.client).step(job)
+                self.client.close_ack(self.session.binding,job['command_id'],snapshot)
+                self.report('OWNER_CLOSE_ALL_'+snapshot['status'],close_snapshot=snapshot,orders_enabled=False)
+            except (ValueError,OSError) as error:
+                self.report('OWNER_CLOSE_ALL_BLOCKED',last_error=safe_error(error),orders_enabled=False)
+            finally:self.session.delivery_lock.release()
+            return 'OWNER_CLOSE_ALL'
         # The status monitor handles TP1 runner protection and conditional exits
         # even on quiet channels. Its existing per-send grants remain mandatory.
         controller.last_roundtrip=controller.clock().isoformat()

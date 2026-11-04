@@ -51,6 +51,39 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.assertFalse(result['lease_active'])
         self.assertEqual(self.launched[0][1],self.secret)
 
+    def test_gateway_exit_backoff_readonly_proof_then_bounded_respawn(self):
+        from unittest.mock import Mock
+        self.supervisor.recovery=Mock()
+        with patch('operations.account_auto_recovery.recoverable_exit',side_effect=lambda row,now:row.recovery_attempts<3):
+            self.supervisor.step()
+            for attempt in range(3):
+                self.child.result=1;self.supervisor.step()
+                self.assertEqual(AccountProcess.objects.get().state,'RECOVER_WAIT')
+                self.supervisor.step();self.assertEqual(len(self.launched),attempt+1)
+                AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+                self.child.result=None;self.supervisor.step()
+                self.assertEqual(len(self.launched),attempt+2)
+                self.assertEqual(AccountProcess.objects.get().recovery_attempts,attempt+1)
+            self.child.result=1;self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),4)
+        self.assertEqual(self.supervisor.recovery.call_count,3)
+        self.assertEqual(AccountProcess.objects.get().state,'EXITED')
+
+    def test_recovery_failure_or_operator_stop_during_check_never_launches(self):
+        self.supervisor.step();self.child.result=1
+        with patch('operations.account_auto_recovery.recoverable_exit',return_value=True):self.supervisor.step()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        def stop_during_check(*args):self.request('stop')
+        self.supervisor.recovery=stop_during_check
+        self.supervisor.step();self.assertEqual(len(self.launched),1)
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED')
+
+    def test_unknown_recovery_process_after_supervisor_loss_never_restarts(self):
+        self.supervisor.step();self.supervisor.children.clear()
+        AccountProcess.objects.update(state='RECOVERING')
+        self.supervisor.step();self.assertEqual(AccountProcess.objects.get().state,'ORPHANED')
+        self.assertEqual(len(self.launched),1)
+
     def test_start_on_running_worker_does_not_become_restart(self):
         self.supervisor.step();self.supervisor.step()
         revision=AccountProcess.objects.get().revision

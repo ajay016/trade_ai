@@ -54,6 +54,24 @@ class CommandTransition(models.Model):
     recorded_at = models.DateTimeField(auto_now_add=True)
 
 
+class CloseAllPlan(models.Model):
+    batch = models.OneToOneField(CommandBatch, on_delete=models.PROTECT, primary_key=True)
+    stop_epoch = models.PositiveBigIntegerField()
+    expires_at = models.DateTimeField()
+
+
+class CloseAllGrant(models.Model):
+    command = models.ForeignKey(ExecutionCommand, on_delete=models.PROTECT, related_name='close_grants')
+    effect_id = models.UUIDField()
+    request_digest = models.CharField(max_length=64)
+    worker = models.UUIDField()
+    epoch = models.PositiveBigIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['command','effect_id'], name='close_effect_once')]
+
+
 class WorkerHost(models.Model):
     """Registered capacity; this release hosts observation workers only."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -446,6 +464,16 @@ class AccountProcess(models.Model):
     code = models.CharField(max_length=64)
     exit_code = models.IntegerField(null=True)
     observed_at = models.DateTimeField(auto_now=True)
+    recovery_attempts = models.PositiveSmallIntegerField(default=0)
+    next_recovery_at = models.DateTimeField(null=True)
+
+
+class AccountRecoveryEvent(models.Model):
+    account = models.ForeignKey('trading.TradingAccount',on_delete=models.PROTECT)
+    revision = models.PositiveBigIntegerField()
+    attempt = models.PositiveSmallIntegerField()
+    code = models.CharField(max_length=64)
+    recorded_at = models.DateTimeField(auto_now_add=True)
 
 
 class AccountConfiguration(models.Model):

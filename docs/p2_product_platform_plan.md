@@ -1,3 +1,14 @@
+## Current November 4 continuation:8.6e and8.6f
+
+Local8.6e owner Close all now has a real native-worker execution path with durable
+intent, close-only TLS/HMAC grants, manual+bot demo scope and history/flat checks.
+Local8.6f observed gateway-loss recovery now performs read-only broker reconciliation
+before bounded respawn. Neither has real multi-account acceptance yet. Remaining
+8.6f: unknown sends, stopped-account emergency dispatch and host-loss recovery.
+No new phase numbering, risk change, demo restart or ML work. Current categorized
+status: [product_remaining_work.md](product_remaining_work.md); commands:
+[product_close_all.md](product_close_all.md), [product_automatic_recovery.md](product_automatic_recovery.md).
+
 ## November 4 current product checkpoint — configuration, recovery, attribution
 
 Current completed/left categories: [product_remaining_work.md](product_remaining_work.md).

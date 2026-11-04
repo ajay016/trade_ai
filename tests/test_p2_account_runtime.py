@@ -14,6 +14,7 @@ class RuntimeTests(TestCase):
         self.f=fixtures.AccountMessageTests();self.f.setUp();self.addCleanup(self.f.doCleanups)
         self.s=self.f.session;self.c=self.s.controller;self.client=self.f.client;self.client.epoch=3
         self.client.claim.return_value={'status':'EMPTY'}
+        self.client.close_claim.return_value={'status':'EMPTY'}
         self.client.lease.side_effect=lambda *a:dict(status='RUNTIME_LEASE_GRANTED',
             account_id=self.s.binding.account_id,epoch=3,
             expires_at=(self.c.clock()+timedelta(seconds=30)).isoformat())
@@ -25,6 +26,25 @@ class RuntimeTests(TestCase):
         self.assertEqual(self.client.lease.call_count,2)
         self.assertEqual(status.call_count,2)
         self.assertFalse(self.f.f.n.sends)
+
+    def test_owner_close_runs_before_channel_messages_and_bypasses_engine_pause(self):
+        self.c.execution_error='P2_MANAGEMENT_UNCONFIRMED'
+        self.client.close_claim.return_value={'status':'OWNER_CLOSE_ALL','command_id':'fixture'}
+        value={'status':'UNCERTAIN','positions':2,'pending':0,'unresolved':1,'observed_at':self.c.clock().isoformat()}
+        with patch('trading_app.p2.demo.account_close_all.CloseAllExecutor') as executor,patch.object(self.c,'status') as status:
+            executor.return_value.step.return_value=value
+            self.runtime.run(max_steps=2)
+        self.assertEqual(executor.return_value.step.call_count,2)
+        self.client.claim.assert_not_called();status.assert_not_called()
+        self.assertEqual(self.client.close_ack.call_count,2)
+
+    def test_owner_close_failure_stays_visible_without_stopping_pump_or_consuming_signals(self):
+        self.client.close_claim.return_value={'status':'OWNER_CLOSE_ALL','command_id':'fixture'}
+        with patch('trading_app.p2.demo.account_close_all.CloseAllExecutor') as executor:
+            executor.return_value.step.side_effect=ValueError('OWNER_CLOSE_BROKER_READ_FAILED')
+            self.runtime.run(max_steps=2)
+            self.assertEqual(executor.return_value.step.call_count,2)
+        self.client.claim.assert_not_called();self.client.close_ack.assert_not_called()
 
     def test_transport_failure_recovers_without_controller_halt(self):
         original=self.client.lease.side_effect
