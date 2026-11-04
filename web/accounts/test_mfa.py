@@ -27,7 +27,7 @@ class RootMfaTests(TestCase):
         self.secret=enroll_root(self.root)
 
     def sign_in(self,code):
-        return self.client.post('/api/v1/login/',{'username':'root','password':PASSWORD,'otp':code},content_type='application/json')
+        return self.client.post('/api/v1/login/',{'email':'root@example.test','password':PASSWORD,'otp':code},content_type='application/json')
 
     def test_root_password_alone_cannot_create_session(self):
         self.assertEqual(self.sign_in('').status_code,400)
@@ -54,7 +54,7 @@ class RootMfaTests(TestCase):
         self.assertIsNone(self.client.get('/api/v1/session/').json()['user'])
 
     def test_customer_login_does_not_require_owner_code(self):
-        response=self.client.post('/api/v1/login/',{'username':'customer','password':PASSWORD},content_type='application/json')
+        response=self.client.post('/api/v1/login/',{'email':'customer@example.test','password':PASSWORD},content_type='application/json')
         self.assertEqual(response.status_code,200)
         self.assertEqual(self.client.get('/api/v1/accounts/').status_code,200)
 
@@ -82,10 +82,10 @@ class RootMfaTests(TestCase):
         self.assertEqual(AuthenticationAudit.objects.filter(action='mfa_enrolled').count(),1)
 
     def test_admin_login_cannot_bypass_mfa(self):
-        response=self.client.post('/admin/login/',{'username':'root','password':PASSWORD,'next':'/admin/'})
+        response=self.client.post('/admin/login/',{'username':'root@example.test','password':PASSWORD,'next':'/admin/'})
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'valid owner authenticator code')
-        response=self.client.post('/admin/login/',{'username':'root','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now(),'next':'/admin/'})
+        response=self.client.post('/admin/login/',{'username':'root@example.test','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now(),'next':'/admin/'})
         self.assertEqual(response.status_code,302)
         self.assertEqual(self.client.get('/admin/').status_code,200)
 
@@ -97,11 +97,11 @@ class RootMfaTests(TestCase):
 
     def test_csrf_protects_mfa_login(self):
         client=Client(enforce_csrf_checks=True)
-        self.assertEqual(client.post('/api/v1/login/',{'username':'root','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now()},content_type='application/json').status_code,403)
+        self.assertEqual(client.post('/api/v1/login/',{'email':'root@example.test','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now()},content_type='application/json').status_code,403)
 
     def test_admin_password_failures_are_rate_limited(self):
-        for _ in range(5):self.client.post('/admin/login/',{'username':'root','password':'wrong','next':'/admin/'})
-        response=self.client.post('/admin/login/',{'username':'root','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now(),'next':'/admin/'})
+        for _ in range(5):self.client.post('/admin/login/',{'username':'root@example.test','password':'wrong','next':'/admin/'})
+        response=self.client.post('/admin/login/',{'username':'root@example.test','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now(),'next':'/admin/'})
         self.assertContains(response,'Wait 15 minutes')
 
 

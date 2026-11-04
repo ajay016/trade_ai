@@ -1,3 +1,7 @@
+Sign-in now uses **email + password** at `/login/` and `/admin/`. Existing passwords and accounts are preserved. Owners also enter their authenticator code. Signup asks for email and password; internal usernames remain for management commands such as `changepassword platformowner` and owner MFA enrollment.
+
+Authentication regression test (isolated PostgreSQL): ` .\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts portal.test_home tests.test_browser_foundation`
+
 Current stopped-account closure / recovery commands: [product_emergency_recovery.md](product_emergency_recovery.md).
 Read-only local CPU/memory screen and CLI: [product_terminal_resources.md](product_terminal_resources.md).
 Current owner Close all commands: [product_close_all.md](product_close_all.md).
@@ -129,7 +133,7 @@ Run these once if you have not created your owner account. Enter credentials pri
 .\web\.venv\Scripts\python.exe web/manage.py root_mfa platformowner
 ```
 
-The second command prints a private authenticator setup key. Add it to your authenticator app; do not send it to chat or put it in screenshots/Git. Sign in with username, password and the current six-digit authenticator code. A code cannot be reused. Customers leave the owner-code field blank.
+The second command prints a private authenticator setup key. Add it to your authenticator app; do not send it to chat or put it in screenshots/Git. Sign in with email, password and the current six-digit authenticator code. A code cannot be reused. Customers leave the owner-code field blank.
 
 Lost-device recovery is a trusted server operator action, audited and invalidating prior owner MFA sessions:
 

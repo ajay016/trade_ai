@@ -252,7 +252,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def go(self,path):return self.page.goto(self.live_server_url+path)
     def login(self,user='alice',password='fixture-password',otp=None):
-        self.go('/login/');self.page.get_by_label('Username',exact=True).fill(user)
+        email=user if '@' in user else self.db(lambda:get_user_model().objects.get(username=user).email)
+        self.go('/login/');self.page.get_by_label('Email',exact=True).fill(email)
         self.page.get_by_label('Password',exact=True).fill(password)
         if otp:self.page.get_by_label('Authenticator code (owner)',exact=True).fill(otp)
         self.page.get_by_role('button',name='Sign in',exact=True).click()
@@ -526,11 +527,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
     def test_identity_signup_verify_and_password_recovery(self):
         password='Strong-fixture-password-492!'
         with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL=self.live_server_url):
-            self.go('/register/');self.page.get_by_label('Username',exact=True).fill('newcustomer');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Create an account',exact=True).click()
+            self.go('/register/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Create an account',exact=True).click()
             self.assertEqual(len(mail.outbox),1)
             link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Verify your email',exact=True).click()
-            self.login('newcustomer',password);self.logout();self.go('/forgot-password/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_role('button',name='Reset your password',exact=True).click()
-            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password+'new');self.page.get_by_role('button',name='Choose a new password',exact=True).click();self.login('newcustomer',password+'new')
+            self.login('new@example.test',password);self.logout();self.go('/forgot-password/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_role('button',name='Reset your password',exact=True).click()
+            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password+'new');self.page.get_by_role('button',name='Choose a new password',exact=True).click();self.login('new@example.test',password+'new')
 
     def test_renewal_grace_invoice_visible(self):
         now=timezone.now();self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(paid_through=now-timedelta(minutes=1),trial_end=None,anchor_day=now.day))

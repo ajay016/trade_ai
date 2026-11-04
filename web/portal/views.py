@@ -76,8 +76,8 @@ def home(request):
 
 
 AUTH = {
-    "login": (accounts.sign_in, ["username", "password", "otp"], "Sign in"),
-    "register": (identity.register, ["username", "email", "password"], "Create an account"),
+    "login": (accounts.sign_in, ["email", "password", "otp"], "Sign in"),
+    "register": (identity.register, ["email", "password"], "Create an account"),
     "forgot-password": (lambda r: identity.request_link(r, purpose="reset"), ["email"], "Reset your password"),
     "resend-verification": (lambda r: identity.request_link(r, purpose="verify"), ["email"], "Resend verification"),
     "verify-email": (lambda r: identity.confirm_link(r, purpose="verify"), ["uid", "token", "password"], "Verify your email"),

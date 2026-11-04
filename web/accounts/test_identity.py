@@ -34,11 +34,11 @@ class IdentityFlowTests(TestCase):
         user=get_user_model().objects.get(username='new-user')
         self.assertFalse(user.is_active);self.assertTrue(user.signup_pending)
         self.assertFalse(user.is_superuser);self.assertIsNone(user.email_verified_at)
-        self.assertEqual(self.post('login/',{'username':'new-user','password':PASSWORD}).status_code,401)
+        self.assertEqual(self.post('login/',{'email':'new@example.test','password':PASSWORD}).status_code,401)
         self.assertEqual(self.post('verify-email/confirm/',dict(self.link(),password=PASSWORD)).status_code,200)
         user.refresh_from_db();self.assertTrue(user.is_active);self.assertIsNotNone(user.email_verified_at)
         self.assertFalse(user.signup_pending);self.assertEqual(Subscription.objects.count(),0)
-        self.assertEqual(self.post('login/',{'username':'new-user','password':PASSWORD}).status_code,200)
+        self.assertEqual(self.post('login/',{'email':'new@example.test','password':PASSWORD}).status_code,200)
 
     def test_confirmation_does_not_grant_session_or_replay(self):
         self.register();data=dict(self.link(),password=PASSWORD)
@@ -97,14 +97,14 @@ class IdentityFlowTests(TestCase):
 
     def test_password_reset_revokes_old_password_and_session(self):
         self.register();self.post('verify-email/confirm/',dict(self.link(),password=PASSWORD))
-        self.post('login/',{'username':'new-user','password':PASSWORD})
+        self.post('login/',{'email':'new@example.test','password':PASSWORD})
         self.post('password-reset/request/',{'email':'new@example.test'})
         data=dict(self.link(),password=NEW_PASSWORD)
         self.assertEqual(self.post('password-reset/confirm/',data).status_code,200)
         self.assertIsNone(self.client.get('/api/v1/session/').json()['user'])
         self.assertEqual(self.post('password-reset/confirm/',data).status_code,400)
-        self.assertEqual(self.post('login/',{'username':'new-user','password':PASSWORD}).status_code,401)
-        self.assertEqual(self.post('login/',{'username':'new-user','password':NEW_PASSWORD}).status_code,200)
+        self.assertEqual(self.post('login/',{'email':'new@example.test','password':PASSWORD}).status_code,401)
+        self.assertEqual(self.post('login/',{'email':'new@example.test','password':NEW_PASSWORD}).status_code,200)
 
     def test_disabled_nonpending_account_cannot_be_reactivated(self):
         user=get_user_model().objects.create_user('disabled','disabled@example.test',PASSWORD,is_active=False)
@@ -115,7 +115,7 @@ class IdentityFlowTests(TestCase):
     def test_pending_user_can_recover_forgotten_registration_password(self):
         self.register();self.post('password-reset/request/',{'email':'new@example.test'})
         self.assertEqual(self.post('password-reset/confirm/',dict(self.link(),password=NEW_PASSWORD)).status_code,200)
-        self.assertEqual(self.post('login/',{'username':'new-user','password':NEW_PASSWORD}).status_code,200)
+        self.assertEqual(self.post('login/',{'email':'new@example.test','password':NEW_PASSWORD}).status_code,200)
 
     def test_request_throttling_and_csrf(self):
         for _ in range(5):self.assertEqual(self.post('password-reset/request/',{'email':'missing@example.test'}).status_code,202)

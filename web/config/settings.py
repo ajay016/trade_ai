@@ -29,6 +29,7 @@ TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIR
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ['accounts.backends.EmailBackend','django.contrib.auth.backends.ModelBackend']
 ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
 # Private local-node executable snapshots; no customer credentials are accepted.
 PROVISIONING_ROOT = BASE_DIR.parent / 'data/product_platform/terminal_provisioning'

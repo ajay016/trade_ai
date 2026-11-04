@@ -60,13 +60,15 @@ def session(request):
 def sign_in(request):
     try:
         body = json.loads(request.body)
-        username, password = body["username"], body["password"]
-        if not isinstance(username, str) or not isinstance(password, str) or len(username) > 150 or len(password) > 4096:
+        email, password = body["email"], body["password"]
+        if not isinstance(email, str) or not isinstance(password, str) or len(email) > 254 or len(password) > 4096:
             raise ValueError
-    except (ValueError, KeyError, TypeError):
+        from django.core.validators import validate_email
+        email=email.strip().lower();validate_email(email)
+    except (ValueError, KeyError, TypeError, ValidationError):
         return JsonResponse({"error": "invalid_request"}, status=400)
     # DB locking makes limits work across processes. Never trust forwarded IP headers.
-    raw_keys = ["user:" + username.lower(), "ip:" + request.META.get("REMOTE_ADDR", "unknown")]
+    raw_keys = ["email:" + email, "ip:" + request.META.get("REMOTE_ADDR", "unknown")]
     now = timezone.now()
     mfa_version = None
     mfa_error = None
@@ -81,7 +83,7 @@ def sign_in(request):
             if bucket.failures >= limit:
                 return JsonResponse({"error": "login_rate_limited"}, status=429)
             buckets.append(bucket)
-        user = authenticate(request, username=username, password=password)
+        user = authenticate(request, email=email, password=password)
         if user and user.is_superuser and settings.REQUIRE_ROOT_MFA:
             try:
                 mfa_version = verify_root_code(user, body.get("otp", ""))

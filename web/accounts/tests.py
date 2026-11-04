@@ -63,7 +63,7 @@ class IdentityTests(TestCase):
 
     def test_csrf_required_and_session_rotates(self):
         client = Client(enforce_csrf_checks=True)
-        body = {"username": "alice", "password": "test-only-strong-password"}
+        body = {"email": "alice@example.test", "password": "test-only-strong-password"}
         self.assertEqual(client.post("/api/v1/login/", body, content_type="application/json").status_code, 403)
         token = client.get("/api/v1/session/").json()["csrf_token"]
         response = client.post("/api/v1/login/", body, content_type="application/json", HTTP_X_CSRFTOKEN=token)
@@ -75,7 +75,7 @@ class IdentityTests(TestCase):
         self.assertEqual(client.get("/api/v1/accounts/").status_code, 401)
 
     def test_login_rate_limit_and_expiry(self):
-        body = {"username": "alice", "password": "wrong"}
+        body = {"email": "alice@example.test", "password": "wrong"}
         for _ in range(5):
             self.assertEqual(self.client.post("/api/v1/login/", body, content_type="application/json").status_code, 401)
         self.assertEqual(self.client.post("/api/v1/login/", body, content_type="application/json").status_code, 429)
@@ -90,5 +90,5 @@ class IdentityTests(TestCase):
     def test_inactive_user_denied(self):
         self.a.is_active = False
         self.a.save()
-        response = self.client.post("/api/v1/login/", {"username": "alice", "password": "test-only-strong-password"}, content_type="application/json")
+        response = self.client.post("/api/v1/login/", {"email": "alice@example.test", "password": "test-only-strong-password"}, content_type="application/json")
         self.assertEqual(response.status_code, 401)

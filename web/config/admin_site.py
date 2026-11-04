@@ -5,18 +5,23 @@ from django import forms
 from django.conf import settings
 from accounts.mfa import mfa_session_valid, verify_root_code
 from accounts.admin_throttle import reserve_attempt, clear_attempts
+from django.contrib.auth import authenticate
 
 
 class RootAuthenticationForm(AdminAuthenticationForm):
+    error_messages={**AdminAuthenticationForm.error_messages,'invalid_login':'Please enter a correct email and password.'}
+    username = forms.EmailField(label='Email',max_length=254,widget=forms.EmailInput(attrs={'autocomplete':'email'}))
     otp = forms.CharField(label="Authenticator code", required=False, max_length=6,
                           widget=forms.TextInput(attrs={"autocomplete":"one-time-code", "inputmode":"numeric"}))
     def clean(self):
-        username=self.cleaned_data.get("username", "")
-        if not reserve_attempt(self.request,username):
+        email=self.cleaned_data.get("username", "").strip().lower()
+        if not reserve_attempt(self.request,email):
             raise ValidationError("Too many login attempts. Wait 15 minutes.",code="rate_limited")
-        result=super().clean()
-        clear_attempts(self.request,username)
-        return result
+        self.user_cache=authenticate(self.request,email=email,password=self.cleaned_data.get('password'))
+        if self.user_cache is None:raise self.get_invalid_login_error()
+        self.confirm_login_allowed(self.user_cache)
+        clear_attempts(self.request,email)
+        return self.cleaned_data
 
     def confirm_login_allowed(self,user):
         super().confirm_login_allowed(user)

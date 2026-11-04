@@ -1,5 +1,6 @@
 """Customer identity flows; email delivery is explicitly disabled until configured."""
 import json
+import uuid
 import smtplib
 from urllib.parse import urlsplit, urlencode
 from django.conf import settings
@@ -86,7 +87,7 @@ def register(request):
         mail_ready()
         body=payload(request,{"username","email","password"})
         email=email_address(body)
-        username=body["username"].strip()
+        username=body.get("username",'user_'+uuid.uuid4().hex).strip()
         User._meta.get_field("username").clean(username,None)
         candidate=User(username=username,email=email)
         validate_password(body["password"],candidate)
