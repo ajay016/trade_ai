@@ -13,8 +13,9 @@ From the repository directory, start only the website:
 ```
 
 Open http://127.0.0.1:8000/login/ or http://127.0.0.1:8000/admin/.
-Use the email saved on your product account, your existing password and (for
-owners) the enrolled authenticator code. This email is independent of the SMTP
+Use the email saved on your product account and your existing password. Both
+customers and owners then complete authenticator verification on a separate
+screen; first-time users are guided through setup. This email is independent of the SMTP
 sender address. Refresh an already-open login page to see the new form.
 If you forgot the owner password, reset it privately:
 

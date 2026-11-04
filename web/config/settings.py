@@ -34,7 +34,8 @@ ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
 # Private local-node executable snapshots; no customer credentials are accepted.
 PROVISIONING_ROOT = BASE_DIR.parent / 'data/product_platform/terminal_provisioning'
 MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
-# Production cannot turn off root MFA through an environment toggle.
+# Legacy setting name retained for deployment compatibility. MFA now protects
+# both owner and customer sessions; production cannot disable it.
 REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"

@@ -84,14 +84,14 @@ def sign_in(request):
                 return JsonResponse({"error": "login_rate_limited"}, status=429)
             buckets.append(bucket)
         user = authenticate(request, email=email, password=password)
-        if user and user.is_superuser and settings.REQUIRE_ROOT_MFA:
+        if user and settings.REQUIRE_ROOT_MFA:
             try:
                 mfa_version = verify_root_code(user, body.get("otp", ""))
             except ImproperlyConfigured:
                 return JsonResponse({"error":"root_mfa_unavailable"}, status=503)
             if not mfa_version:
                 user = None
-                mfa_error = "Enter a valid owner authenticator code. Initial setup uses the local root_mfa command."
+                mfa_error = "Enter a valid authenticator code. Sign in through the website to set up verification."
         for bucket in buckets:
             bucket.failures = 0 if user else bucket.failures + 1
             bucket.save()

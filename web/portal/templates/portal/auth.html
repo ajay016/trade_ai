@@ -1,1 +1,17 @@
-{% extends 'portal/base.html' %}{% block title %}{{ title }} · SignalDesk{% endblock %}{% block content %}<section class="auth-card panel"><p class="eyebrow">YOUR PRIVATE WORKSPACE</p><h1>{{ title }}</h1>{% if error %}<div role="alert" class="error">{{ error }}</div>{% endif %}<form method="post">{% csrf_token %}{% for f in fields %}{% if f.type == 'hidden' %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">{% else %}<label>{{ f.label }}<input type="{{ f.type }}" name="{{ f.name }}" {% if f.required %}required{% endif %} {% if f.name == 'password' %}autocomplete="current-password"{% endif %}></label>{% endif %}{% endfor %}<button class="primary" type="submit">{{ title }}</button></form><div class="preview-links"><a href="/register/">Create an account</a><a href="/login/">Sign in</a><a href="/forgot-password/">Forgot password?</a><a href="/resend-verification/">Resend verification</a><a href="/">← Back to home</a></div></section>{% endblock %}
+{% extends 'portal/auth_shell.html' %}
+{% block title %}{{ title }} · SignalDesk{% endblock %}
+{% block access_label %}{% if owner_only %}OWNER ACCESS{% else %}ACCOUNT ACCESS{% endif %}{% endblock %}
+{% block auth_content %}
+<div class="auth-kicker">{% if owner_only %}OWNER CONSOLE{% else %}YOUR WORKSPACE{% endif %}</div>
+<h1>{% if auth_page == 'login' %}Welcome back.{% else %}{{ title }}{% endif %}</h1>
+<p class="auth-intro">{% if auth_page == 'login' %}Sign in to your accounts, reports and activity.{% elif auth_page == 'register' %}A clearer view of your trading starts here.{% elif auth_page == 'forgot-password' %}Enter your account email. We’ll send you a reset link.{% elif auth_page == 'resend-verification' %}Enter your email to request a new verification link.{% elif auth_page == 'reset-password' %}Choose a strong, unique password for your account.{% else %}Confirm your password to verify your email address.{% endif %}</p>
+{% if error %}<div role="alert" class="error errornote">{{ error }}</div>{% endif %}
+<form method="post" class="auth-fields">{% csrf_token %}
+{% for f in fields %}<div class="auth-field">
+<div class="auth-label-row"><label for="auth-{{ f.name }}">{{ f.label }}</label>{% if f.name == 'password' and auth_page == 'login' %}<a href="/forgot-password/">Forgot password?</a>{% endif %}</div>
+<div class="auth-input-wrap"><input id="auth-{{ f.name }}" type="{{ f.type }}" name="{{ f.name }}" {% if f.required %}required{% endif %} {% if f.name == 'password' %}autocomplete="{% if auth_page == 'register' or auth_page == 'reset-password' %}new-password{% else %}current-password{% endif %}"{% elif f.name == 'email' %}autocomplete="email" placeholder="you@example.com" autocapitalize="none" spellcheck="false"{% elif f.name == 'otp' %}autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code" aria-describedby="auth-otp-help"{% endif %}>
+{% if f.name == 'password' %}<button type="button" class="password-toggle" data-password-target="auth-password" aria-label="Show password" aria-pressed="false">Show</button>{% endif %}</div>
+{% if f.name == 'otp' %}<p class="auth-help" id="auth-otp-help">Required for owners. Customers can leave this blank.</p>{% endif %}</div>{% endfor %}
+<button class="auth-submit" type="submit">{{ title }} <span aria-hidden="true">↗</span></button></form>
+{% if auth_page == 'login' %}<p class="auth-switch">New to SignalDesk? <a href="/register/">Create an account</a></p><a class="auth-secondary-link" href="/resend-verification/">Need a new verification email?</a>{% else %}<p class="auth-switch">Already have an account? <a href="/login/">Sign in</a></p>{% endif %}
+{% endblock %}

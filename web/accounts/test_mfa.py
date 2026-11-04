@@ -53,8 +53,12 @@ class RootMfaTests(TestCase):
         self.assertEqual(self.client.get('/api/v1/root/status/').status_code,401)
         self.assertIsNone(self.client.get('/api/v1/session/').json()['user'])
 
-    def test_customer_login_does_not_require_owner_code(self):
+    def test_customer_login_requires_own_authenticator(self):
         response=self.client.post('/api/v1/login/',{'email':'customer@example.test','password':PASSWORD},content_type='application/json')
+        self.assertEqual(response.status_code,400)
+        from .mfa import enroll_user
+        secret=enroll_user(self.user)
+        response=self.client.post('/api/v1/login/',{'email':'customer@example.test','password':PASSWORD,'otp':pyotp.TOTP(secret).now()},content_type='application/json')
         self.assertEqual(response.status_code,200)
         self.assertEqual(self.client.get('/api/v1/accounts/').status_code,200)
 
@@ -83,9 +87,9 @@ class RootMfaTests(TestCase):
 
     def test_admin_login_cannot_bypass_mfa(self):
         response=self.client.post('/admin/login/',{'username':'root@example.test','password':PASSWORD,'next':'/admin/'})
-        self.assertEqual(response.status_code,200)
-        self.assertContains(response,'valid owner authenticator code')
-        response=self.client.post('/admin/login/',{'username':'root@example.test','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now(),'next':'/admin/'})
+        self.assertRedirects(response,'/login/verify/')
+        self.assertNotIn('_auth_user_id',self.client.session)
+        response=self.client.post('/login/verify/',{'otp':pyotp.TOTP(self.secret).now()})
         self.assertEqual(response.status_code,302)
         self.assertEqual(self.client.get('/admin/').status_code,200)
 
@@ -102,7 +106,7 @@ class RootMfaTests(TestCase):
     def test_admin_password_failures_are_rate_limited(self):
         for _ in range(5):self.client.post('/admin/login/',{'username':'root@example.test','password':'wrong','next':'/admin/'})
         response=self.client.post('/admin/login/',{'username':'root@example.test','password':PASSWORD,'otp':pyotp.TOTP(self.secret).now(),'next':'/admin/'})
-        self.assertContains(response,'Wait 15 minutes')
+        self.assertContains(response,'wait 15 minutes')
 
 
 @override_settings(REQUIRE_ROOT_MFA=True,MFA_ENCRYPTION_KEY=KEY)

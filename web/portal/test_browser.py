@@ -255,8 +255,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         email=user if '@' in user else self.db(lambda:get_user_model().objects.get(username=user).email)
         self.go('/login/');self.page.get_by_label('Email',exact=True).fill(email)
         self.page.get_by_label('Password',exact=True).fill(password)
-        if otp:self.page.get_by_label('Authenticator code (owner)',exact=True).fill(otp)
         self.page.get_by_role('button',name='Sign in',exact=True).click()
+        if otp:
+            self.page.get_by_label('Authenticator code',exact=True).fill(otp)
+            self.page.get_by_role('button',name='Verify and sign in',exact=True).click()
         expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
     def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
 
@@ -522,7 +524,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         with override_settings(REQUIRE_ROOT_MFA=True):
             self.login('owner',otp=pyotp.TOTP(secret).now())
             self.go('/packages/');expect(self.page.get_by_role('heading',name='Packages',exact=True)).to_be_visible()
-            self.context.clear_cookies();self.go('/packages/');expect(self.page.get_by_role('heading',name='Sign in',exact=True)).to_be_visible()
+            self.context.clear_cookies();self.go('/packages/');expect(self.page.get_by_role('heading',name='Welcome back.',exact=True)).to_be_visible()
 
     def test_identity_signup_verify_and_password_recovery(self):
         password='Strong-fixture-password-492!'

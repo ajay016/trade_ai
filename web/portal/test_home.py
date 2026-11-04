@@ -72,7 +72,7 @@ class HomeBrowserTests(StaticLiveServerTestCase):
                 folder.mkdir(parents=True,exist_ok=True)
                 page.screenshot(path=str(folder/f'home-{width}.png'),full_page=True)
             page.get_by_role('link',name='Sign in',exact=True).first.click()
-            expect(page.get_by_role('heading',name='Sign in',exact=True)).to_be_visible()
+            expect(page.get_by_role('heading',name='Welcome back.',exact=True)).to_be_visible()
             page.get_by_role('link',name='Create an account',exact=True).click()
             expect(page.get_by_role('heading',name='Create an account',exact=True)).to_be_visible()
             browser.close()

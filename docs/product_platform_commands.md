@@ -1,4 +1,4 @@
-Sign-in now uses **email + password** at `/login/` and `/admin/`. Existing passwords and accounts are preserved. Owners also enter their authenticator code. Signup asks for email and password; internal usernames remain for management commands such as `changepassword platformowner` and owner MFA enrollment.
+Sign-in uses **email + password → separate authenticator verification** for both customers and owners. No code field appears on the initial screen. First-time users set up their authenticator after entering valid credentials; enrolled users enter their code on the second screen. Existing passwords and accounts are preserved. Use `/login/` for the product and `/admin/` for owner administration. Internal usernames remain for management commands such as `changepassword platformowner`.
 
 Authentication regression test (isolated PostgreSQL): ` .\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts portal.test_home tests.test_browser_foundation`
 
@@ -133,7 +133,7 @@ Run these once if you have not created your owner account. Enter credentials pri
 .\web\.venv\Scripts\python.exe web/manage.py root_mfa platformowner
 ```
 
-The second command prints a private authenticator setup key. Add it to your authenticator app; do not send it to chat or put it in screenshots/Git. Sign in with email, password and the current six-digit authenticator code. A code cannot be reused. Customers leave the owner-code field blank.
+The second command is an optional server-side owner enrollment method and prints a private authenticator setup key. Add it to your authenticator app; do not share it. Alternatively, sign in with email and password and follow the setup screen. Both customers and owners complete authenticator verification on a separate screen. A code cannot be reused.
 
 Lost-device recovery is a trusted server operator action, audited and invalidating prior owner MFA sessions:
 
@@ -256,7 +256,7 @@ This first registers a reporting-only owner account from the captured broker ide
 
 Use the exact broker label used at registration. The source server/login/environment must match the account fingerprint; masked login digits alone are never sufficient. The command uses the existing root venv only for the MT5 read client and web/.venv for PostgreSQL import. It does not load the root trading .env or import the trading controller.
 
-4. Open http://localhost:8000/login/ and sign in as platformowner with your password/current authenticator code. **Overview → Broker account reports** shows balance/equity, positions and capture time; **Trades & reports** shows the imported deal rows. Refresh the browser after collection. Captures older than two minutes are labelled stale; that label does not mean the trading controller failed.
+4. Open http://localhost:8000/login/ and enter the email saved on your owner account and its password, then complete authenticator verification. **Overview → Broker account reports** shows balance/equity, positions and capture time; **Trades & reports** shows the imported deal rows. Refresh the browser after collection. Captures older than two minutes are labelled stale; that label does not mean the trading controller failed.
 
 Success: `REPORT_IMPORTED`, counts, `orders_sent:0`, `controller_changed:false`. A new capture can legitimately show `new_deals:0`. Re-importing the identical file returns `REPORT_ALREADY_IMPORTED`. Neither case duplicates trades or accounting rows.
 

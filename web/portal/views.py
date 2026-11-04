@@ -76,7 +76,7 @@ def home(request):
 
 
 AUTH = {
-    "login": (accounts.sign_in, ["email", "password", "otp"], "Sign in"),
+    "login": (accounts.sign_in, ["email", "password"], "Sign in"),
     "register": (identity.register, ["email", "password"], "Create an account"),
     "forgot-password": (lambda r: identity.request_link(r, purpose="reset"), ["email"], "Reset your password"),
     "resend-verification": (lambda r: identity.request_link(r, purpose="verify"), ["email"], "Resend verification"),
@@ -87,7 +87,8 @@ AUTH = {
 
 @never_cache
 @require_http_methods(["GET", "POST"])
-def auth_page(request, page="login"):
+@sensitive_post_parameters('password')
+def auth_page(request, page="login", owner_only=False):
     view, fields, title = AUTH[page]
     link_page = page in ("verify-email", "reset-password")
     flow_key = "identity_link_" + page
@@ -101,18 +102,36 @@ def auth_page(request, page="login"):
     error = None
     if request.method == "POST":
         payload = {k: request.POST.get(k, "") for k in fields}
-        if link_page:
-            payload.update(request.session.get(flow_key, {"uid": "", "token": ""}))
-        result = invoke(request, view, payload)
-        data = json.loads(result.content)
-        if result.status_code < 400:
-            if link_page:
-                request.session.pop(flow_key, None)
-            if page == "login":
-                return redirect("/overview/")
-            messages.success(request, data.get("detail") or "Request accepted. Check your email when delivery is configured, or sign in after verification.")
-            return redirect("/login/")
-        error = data.get("detail") or data.get("error", "Request failed").replace("_", " ")
+        if page == 'login':
+            from accounts.web_login import begin
+            try:
+                # MFA is a separate, unauthenticated second step for both roles.
+                email=request.POST.get('email',request.POST.get('username',''))
+                ready=begin(request,email,request.POST.get('password',''),owner_only=owner_only)
+                return redirect(('/admin/' if owner_only else '/overview/') if ready else '/login/verify/')
+            except ValidationError as exc:
+                error=exc.messages[0]
+        else:
+            return _identity_form_post(request,page,view,fields,payload,link_page,flow_key,title)
+    controls = _auth_controls(fields,request,link_page)
+    return render(request, "portal/auth.html", {"title": title, "fields": controls, "error": error, "auth_page": page,"owner_only":owner_only})
+
+
+def _identity_form_post(request,page,view,fields,payload,link_page,flow_key,title):
+    if link_page:
+        payload.update(request.session.get(flow_key, {"uid": "", "token": ""}))
+    result = invoke(request, view, payload)
+    data = json.loads(result.content)
+    if result.status_code < 400:
+        if link_page:request.session.pop(flow_key, None)
+        messages.success(request, data.get("detail") or "Request accepted. Check your email when delivery is configured, or sign in after verification.")
+        return redirect("/login/")
+    error = data.get("detail") or data.get("error", "Request failed").replace("_", " ")
+    controls=_auth_controls(fields,request,link_page)
+    return render(request,'portal/auth.html',dict(title=title,fields=controls,error=error,auth_page=page))
+
+
+def _auth_controls(fields,request,link_page):
     controls = []
     for field in fields:
         if link_page and field in ("uid", "token"):
@@ -120,7 +139,43 @@ def auth_page(request, page="login"):
         controls.append({"name": field, "label": "Authenticator code (owner)" if field == "otp" else field.replace('_',' ').capitalize(),
                          "type": "hidden" if field in ("uid","token") else "password" if field == "password" else "email" if field == "email" else "text",
                          "value": request.GET.get(field, "") if field in ("uid","token") else "", "required": field != "otp"})
-    return render(request, "portal/auth.html", {"title": title, "fields": controls, "error": error})
+    return controls
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+@sensitive_post_parameters('otp')
+@sensitive_variables('secret')
+def verify_login(request):
+    from accounts.web_login import pending_user,complete,setup_secret
+    from django.core.exceptions import ImproperlyConfigured
+    if not pending_user(request):return redirect('/login/')
+    error=None
+    if request.method=='POST':
+        try:return redirect(complete(request,request.POST.get('otp','')))
+        except ValidationError as exc:error=exc.messages[0]
+    try:secret=setup_secret(request)
+    except ImproperlyConfigured:
+        secret=None;error='Verification is temporarily unavailable. Please contact the administrator.'
+    return render(request,'portal/verify_login.html',dict(error=error,setup_secret=secret))
+
+
+@never_cache
+@require_http_methods(['GET'])
+@sensitive_variables('secret')
+def login_qr(request):
+    from accounts.web_login import pending_user,setup_secret
+    from django.core.exceptions import ImproperlyConfigured
+    import io,qrcode,pyotp
+    from qrcode.image.svg import SvgPathFillImage
+    user=pending_user(request)
+    if not user:return HttpResponse(status=404)
+    try:secret=setup_secret(request)
+    except ImproperlyConfigured:return HttpResponse(status=503)
+    if not secret:return HttpResponse(status=404)
+    output=io.BytesIO()
+    qrcode.make(pyotp.TOTP(secret).provisioning_uri(name=user.email,issuer_name='SignalDesk'),image_factory=SvgPathFillImage).save(output)
+    return HttpResponse(output.getvalue(),content_type='image/svg+xml')
 
 
 @require_http_methods(["POST"])

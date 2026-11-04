@@ -1,0 +1,67 @@
+"""Browser acceptance for both real sign-in forms; no production credentials."""
+from pathlib import Path
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from playwright.sync_api import sync_playwright, expect
+from django.test import override_settings
+from django.contrib.auth import get_user_model
+from cryptography.fernet import Fernet
+import pyotp
+
+
+class AuthDesignTests(StaticLiveServerTestCase):
+    @override_settings(REQUIRE_ROOT_MFA=True,REQUIRE_VERIFIED_EMAIL=False,
+        MFA_ENCRYPTION_KEY=Fernet.generate_key().decode(),
+        PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+    def test_customer_enrollment_then_verification_in_browser(self):
+        get_user_model().objects.create_user('enrolling','enrolling@example.test','fixture-password')
+        with sync_playwright() as p:
+            browser=p.chromium.launch();page=browser.new_page(viewport={'width':390,'height':844})
+            page.goto(self.live_server_url+'/login/')
+            expect(page.locator('input[name="otp"]')).to_have_count(0)
+            page.get_by_label('Email',exact=True).fill('enrolling@example.test')
+            page.get_by_label('Password',exact=True).fill('fixture-password')
+            page.get_by_role('button',name='Sign in',exact=True).click()
+            expect(page.get_by_role('heading',name='Secure your account.')).to_be_visible()
+            expect(page.locator('.auth-setup img')).to_be_visible()
+            page.wait_for_function("document.querySelector('.auth-setup img').complete && document.querySelector('.auth-setup img').naturalWidth > 0")
+            page.get_by_text('Can’t scan? Enter a setup key').click()
+            secret=page.locator('.auth-setup code').inner_text()
+            self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            page.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(secret).now())
+            page.get_by_role('button',name='Verify and sign in',exact=True).click()
+            expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+            browser.close()
+
+    def test_responsive_forms_navigation_and_password_visibility(self):
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+        folder.mkdir(parents=True,exist_ok=True)
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            page=browser.new_page()
+            errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+            for path,slug in [('/login/','signin'),('/admin/login/','owner-signin')]:
+                for width in (360,390,768,1440):
+                    page.set_viewport_size({'width':width,'height':900})
+                    self.assertEqual(page.goto(self.live_server_url+path).status,200)
+                    expect(page.get_by_role('heading',name='Welcome back.')).to_be_visible()
+                    expect(page.locator('input[name="otp"]')).to_have_count(0)
+                    # Verifies the stylesheet was loaded, not just the template.
+                    self.assertEqual(page.locator('.auth-story').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(16, 46, 43)')
+                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    page.screenshot(path=str(folder/f'{slug}-{width}.png'),full_page=True)
+                password=page.locator('input[name="password"]')
+                password.fill('browser-fixture-only')
+                page.get_by_role('button',name='Show password',exact=True).click()
+                expect(password).to_have_attribute('type','text')
+                page.get_by_role('button',name='Hide password',exact=True).click()
+                expect(password).to_have_attribute('type','password')
+                expect(password).to_have_value('browser-fixture-only')
+            page.goto(self.live_server_url+'/login/')
+            page.get_by_role('link',name='Forgot password?',exact=True).click()
+            expect(page.get_by_role('heading',name='Reset your password')).to_be_visible()
+            page.get_by_role('link',name='Sign in',exact=True).click()
+            page.get_by_role('link',name='Create an account',exact=True).click()
+            expect(page.get_by_role('heading',name='Create an account')).to_be_visible()
+            expect(page.locator('input[name="password"]')).to_have_attribute('autocomplete','new-password')
+            self.assertEqual(errors,[])
+            browser.close()

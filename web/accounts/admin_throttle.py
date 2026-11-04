@@ -30,5 +30,5 @@ def reserve_attempt(request, username, namespace="admin"):
     return True
 
 
-def clear_attempts(request,username):
-    LoginAttempt.objects.filter(key__in=keys(request,username)).update(failures=0)
+def clear_attempts(request,username,namespace='admin'):
+    LoginAttempt.objects.filter(key__in=keys(request,username,namespace)).update(failures=0)

@@ -1,0 +1,99 @@
+"""Two-step HTML sign-in; a password challenge never grants a login session."""
+from django.conf import settings
+from django.contrib.auth import authenticate, login
+from django.core.exceptions import ValidationError, ImproperlyConfigured
+from django.core.validators import validate_email
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare
+from django.views.decorators.debug import sensitive_variables
+from cryptography.fernet import InvalidToken
+from .admin_throttle import reserve_attempt,clear_attempts
+from .models import User,RootAuthenticator
+from .mfa import verify_root_code,cipher,enroll_user
+from django.db import transaction
+import pyotp
+
+PENDING='owner_login_challenge'
+BACKEND='accounts.backends.EmailBackend'
+
+
+def begin(request, email, password, *, owner_only=False):
+    request.session.pop(PENDING,None)
+    email=email.strip().lower()
+    try:validate_email(email)
+    except ValidationError:raise ValidationError('Enter a valid email address.') from None
+    if len(email)>254 or len(password)>4096:
+        raise ValidationError('Check your email and password.')
+    if not reserve_attempt(request,email,namespace='web_login'):
+        raise ValidationError('Too many sign-in attempts. Please wait 15 minutes.')
+    user=authenticate(request,email=email,password=password)
+    if not user or (owner_only and not user.is_superuser):
+        raise ValidationError('Check your email and password, then try again.')
+    if settings.REQUIRE_VERIFIED_EMAIL and not user.is_superuser and not user.email_verified_at:
+        raise ValidationError('Verify your email before signing in.')
+    if settings.REQUIRE_ROOT_MFA:
+        # Rotate before creating an unauthenticated challenge. No password or
+        # authenticator secret is stored; password changes invalidate the hash.
+        request.session.cycle_key()
+        request.session[PENDING]=dict(user=user.pk,hash=user.get_session_auth_hash(),
+            expires=timezone.now().timestamp()+300,owner_only=owner_only)
+        return False
+    login(request,user,backend=BACKEND)
+    clear_attempts(request,email,namespace='web_login')
+    return True
+
+
+def pending_user(request):
+    challenge=request.session.get(PENDING,{})
+    if not isinstance(challenge,dict) or challenge.get('expires',0)<=timezone.now().timestamp():
+        request.session.pop(PENDING,None)
+        return None
+    user=User.objects.filter(pk=challenge.get('user'),is_active=True).first()
+    if not user or (challenge.get('owner_only') and not user.is_superuser) or not constant_time_compare(user.get_session_auth_hash(),challenge.get('hash','')):
+        request.session.pop(PENDING,None)
+        return None
+    return user
+
+
+@sensitive_variables('secret')
+def setup_secret(request):
+    user=pending_user(request)
+    if not user or RootAuthenticator.objects.filter(user=user).exists():return None
+    challenge=request.session[PENDING]
+    if not challenge.get('setup_secret'):
+        challenge['setup_secret']=cipher().encrypt(pyotp.random_base32().encode()).decode()
+        request.session[PENDING]=challenge
+    try:return cipher().decrypt(challenge['setup_secret'].encode()).decode()
+    except InvalidToken:
+        request.session.pop(PENDING,None)
+        raise ImproperlyConfigured('Sign-in setup expired after a configuration change.') from None
+
+
+@sensitive_variables('secret','code')
+def complete(request, code):
+    user=pending_user(request)
+    if not user:raise ValidationError('Your sign-in session expired. Please sign in again.')
+    if not reserve_attempt(request,user.email,namespace='web_mfa'):
+        raise ValidationError('Too many verification attempts. Please wait 15 minutes.')
+    try:
+        if not RootAuthenticator.objects.filter(user=user).exists():
+            secret=setup_secret(request)
+            if not isinstance(code,str) or len(code)!=6 or not code.isascii() or not code.isdigit() or not pyotp.TOTP(secret).verify(code,valid_window=1):
+                raise ValidationError('Enter the current six-digit code from your authenticator app.')
+            # Enrollment and consumption are atomic. A second session cannot
+            # replace an enrolled authenticator or reuse its accepted code.
+            with transaction.atomic():
+                enroll_user(user,secret=secret)
+                version=verify_root_code(user,code)
+                if not version:raise ValidationError('The code changed. Please try again.')
+        else:version=verify_root_code(user,code)
+    except ImproperlyConfigured:
+        raise ValidationError('Verification is temporarily unavailable. Please contact the administrator.') from None
+    if not version:raise ValidationError('Enter a valid authenticator code.')
+    owner_only=request.session[PENDING]['owner_only']
+    request.session.pop(PENDING,None)
+    login(request,user,backend=BACKEND)
+    request.session['root_mfa_version']=version
+    clear_attempts(request,user.email,namespace='web_login')
+    clear_attempts(request,user.email,namespace='web_mfa')
+    return '/admin/' if owner_only else '/overview/'

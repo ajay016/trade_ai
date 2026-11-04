@@ -19,15 +19,22 @@ def cipher():
 
 @transaction.atomic
 def enroll_root(user, *, reset=False, reason=""):
-    user = User.objects.select_for_update().get(pk=user.pk)
-    if not user.is_active or not user.is_superuser:
+    if not user.is_superuser:
         raise ValidationError("Only an active root user can enroll")
+    return enroll_user(user,reset=reset,reason=reason)
+
+
+@transaction.atomic
+def enroll_user(user, *, reset=False, reason="", secret=None):
+    user = User.objects.select_for_update().get(pk=user.pk)
+    if not user.is_active:
+        raise ValidationError("Only an active user can enroll")
     device = RootAuthenticator.objects.select_for_update().filter(user=user).first()
     if device and not reset:
         raise ValidationError("Authenticator already provisioned; explicit audited reset required")
     if reset and not reason.strip():
         raise ValidationError("Reset requires an operator reason")
-    secret = pyotp.random_base32()
+    secret = secret or pyotp.random_base32()
     RootAuthenticator.objects.update_or_create(user=user, defaults={"encrypted_secret":cipher().encrypt(secret.encode()).decode(),
         "version":uuid.uuid4(), "confirmed":False, "last_step":-1, "failures":0, "locked_until":None})
     AuthenticationAudit.objects.create(user=user, action="mfa_reset" if reset else "mfa_enrolled", reason=reason[:300])
@@ -38,7 +45,7 @@ def enroll_root(user, *, reset=False, reason=""):
 def verify_root_code(user, code, *, at=None):
     now = at or timezone.now()
     device = RootAuthenticator.objects.select_for_update().filter(user=user).first()
-    if not device or not user.is_active or not user.is_superuser:
+    if not device or not user.is_active:
         return None
     if device.locked_until and device.locked_until > now:
         return None
@@ -71,7 +78,7 @@ def verify_root_code(user, code, *, at=None):
 
 
 def mfa_session_valid(request):
-    if not request.user.is_superuser or not settings.REQUIRE_ROOT_MFA:
+    if not settings.REQUIRE_ROOT_MFA:
         return True
     try:
         version = uuid.UUID(str(request.session.get("root_mfa_version", "")))
