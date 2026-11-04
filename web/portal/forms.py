@@ -7,7 +7,8 @@ from billing import payment_views as payments
 
 
 def field(name, label, type="text", value="", options=None, required=True):
-    return dict(name=name,label=label,type=type,value=value,options=options,required=required)
+    options_url='/workspace/options/'+{'owner':'customers','package':'packages','invoice':'invoices'}.get(name,'')+'/' if type=='select' and name in ('owner','package','invoice') else ''
+    return dict(name=name,label=label,type=type,value=value,options=options,required=required,options_url=options_url)
 
 
 def form(action, title, fields, target="", note=""):
@@ -35,6 +36,12 @@ ACTIONS = {
 def decode(action, post):
     view, destination, target_name, names, types = ACTIONS[action]
     payload={name:post.get(name,"") for name in names.split()}
+    if action=='account' and post.get('broker_profile'):
+        from trading.models import BrokerServer
+        from django.core.exceptions import ValidationError
+        try:profile=BrokerServer.objects.get(pk=post['broker_profile'],active=True)
+        except (BrokerServer.DoesNotExist,ValueError):raise ValidationError('Choose an available broker server') from None
+        payload.update(broker=profile.broker,server=profile.server,environment=profile.environment)
     for name, kind in types.items():
         value=payload[name]
         if kind=='int': payload[name]=int(value)
@@ -51,6 +58,13 @@ def decode(action, post):
 
 
 def account_form():
+    from trading.models import BrokerServer
+    if BrokerServer.objects.filter(active=True).exists():
+        profile=field('broker_profile','Broker and server','select',options=[])
+        profile['options_url']='/workspace/options/broker-servers/'
+        return form('account','Register account details',[field('label','Account label'),profile,
+            field('login','Account number'),field('request_id','','hidden',str(uuid4()))],
+            note='Choose a Demo or Real server. Registration does not enable trading; connection and readiness are shown separately.')
     return form('account','Register account details',[
         field('label','Account label'),field('broker','Broker name'),field('server','Broker server'),
         field('login','Account number'),field('environment','Environment','select',options=[('demo','Demo'),('live','Live metadata only')]),

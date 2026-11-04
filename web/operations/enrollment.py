@@ -28,6 +28,12 @@ TRANSIENT = {'MT5_CONNECTION_FAILED','MT5_DISCONNECTED','MT5_READ_FAILED',
              'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED'}
 
 
+def execution_busy(account_id):
+    from .models import AccountLease, AccountRuntimeControl
+    return (AccountLease.objects.filter(account_id=account_id,expires_at__gt=timezone.now()).exists() or
+            AccountRuntimeControl.objects.filter(account_id=account_id).exclude(desired='stopped').exists())
+
+
 def account_access(actor, account_id):
     if not actor.is_active:
         raise PermissionDenied('Account access denied')
@@ -54,8 +60,9 @@ def enroll(actor, account_id, login, password):
     if not account.identity_fingerprint or not hmac.compare_digest(fingerprint, account.identity_fingerprint):
         raise ValidationError('Account number does not match the registered account')
     worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
+    if execution_busy(account.pk):raise ValidationError('Stop this account trading worker before changing its connection')
     prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)
-    if prep.code != 'PREPARED_AWAITING_VERIFIED_LOGIN' or worker.mode != 'mt5_readonly':
+    if prep.code not in ('PREPARED_AWAITING_VERIFIED_LOGIN','EXISTING_OBSERVER_PREPARED') or worker.mode != 'mt5_readonly':
         raise ValidationError('Prepare this demo account terminal first')
     if worker.slot_id not in (None, prep.slot_id):
         raise ValidationError('Another terminal is assigned to this account')
@@ -92,6 +99,7 @@ def claim(actor, account_id):
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
     row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
     now = timezone.now()
+    if execution_busy(account_id):return None
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
         worker.account.environment != 'demo' or worker.mode != 'mt5_readonly'):
         return None
@@ -100,7 +108,8 @@ def claim(actor, account_id):
     if row.next_attempt_at and row.next_attempt_at > now or row.code in PERMANENT:
         return None
     prep = TerminalPreparation.objects.select_related('slot','template').get(pk=account_id)
-    target = safe_path(account_path(row.host_id, account_id))
+    existing=prep.code=='EXISTING_OBSERVER_PREPARED'
+    target = safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.identity_fingerprint):
         raise ValidationError('Managed terminal identity or location changed')
@@ -113,7 +122,7 @@ def claim(actor, account_id):
     worker.save(update_fields=['lease_until','token'])
     EnrollmentEvent.objects.create(enrollment=row,actor=actor,code=row.code)
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
-                terminal_path=str(target), sha256=prep.template.sha256, broker=worker.account.broker,
+                terminal_path=str(target), existing_observer=existing, sha256=prep.template.sha256, broker=worker.account.broker,
                 server=worker.account.server, fingerprint=worker.account.identity_fingerprint,
                 protected_secret=base64.b64encode(bytes(row.protected_secret)).decode())
 

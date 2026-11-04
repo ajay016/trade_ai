@@ -399,3 +399,32 @@ browser navigation. The existing full regression command remains
 `.\web\.venv\Scripts\python.exe web/scripts/test_product.py`.
 
 Multi-account reporting screen and task commands: [product_multi_account_reporting.md](product_multi_account_reporting.md). Existing task now uses fleet mode for all bound accounts.
+
+
+## Existing installed terminal setup (8.4e.2)
+Use Controllers → Terminal preparation → **Use an already installed account terminal**, then Accounts → **Connect account**. Existing files/account/report identity are preserved. The existing terminal must be running on its matching demo account. No orders are sent.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_provision adopt --owner platformowner --account ACCOUNT_UUID --template TEMPLATE_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_enrollment enroll --user platformowner --account ACCOUNT_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_enrollment connect --user platformowner --account ACCOUNT_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_enrollment status --user platformowner --account ACCOUNT_UUID
+```
+Enrollment prompts secretly; never put a password on the command line. Success: `DEMO_LOGIN_VERIFIED`. Both current Exness/IC Markets demo connections passed on November 5. A connection check does not activate a trading worker.
+
+
+## Broker catalogue and hosting screens (November 5)
+Owner: Accounts → Manage brokers, or Operations → Manage Windows hosting.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_brokers list --owner platformowner
+.\web\.venv\Scripts\python.exe web/manage.py product_brokers save --owner platformowner --broker "BROKER" --server "EXACT-SERVER" --environment demo
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup list --owner platformowner
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup save --owner platformowner --name windows-node-2 --label "Windows server 2" --capacity 1 --concurrency 1
+```
+Catalogue entries are registration choices, not trading permissions. Hosting registration does not buy/install/connect a server. Existing host limits cannot silently change through name editing.
+
+UI and setup regression tests (isolated PostgreSQL, no orders):
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_tables portal.test_browser trading.test_catalogue operations.test_existing_enrollment operations.test_host_setup
+```

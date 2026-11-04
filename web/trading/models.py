@@ -1,6 +1,30 @@
 import uuid
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Lower
+
+
+class BrokerServer(models.Model):
+    """Owner-managed registration choices, never proof of broker connectivity."""
+    id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+    broker=models.CharField(max_length=80)
+    server=models.CharField(max_length=120)
+    environment=models.CharField(max_length=8,choices=[('demo','Demo'),('live','Real')])
+    active=models.BooleanField(default=True)
+    updated_at=models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering=['broker','server','environment','id']
+        constraints=[models.UniqueConstraint(Lower('broker'),Lower('server'),'environment',name='broker_server_environment_once')]
+
+    def __str__(self):return f'{self.broker} · {self.server} · {self.get_environment_display()}'
+
+
+class BrokerCatalogueEvent(models.Model):
+    entry=models.ForeignKey(BrokerServer,on_delete=models.PROTECT)
+    actor=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    active=models.BooleanField()
+    recorded_at=models.DateTimeField(auto_now_add=True)
 
 
 class TradingAccount(models.Model):

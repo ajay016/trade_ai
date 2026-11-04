@@ -22,6 +22,112 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_adopt_existing_observer_from_setup_screen(self):
+        import tempfile
+        from unittest.mock import patch
+        from operations.fleet import register_host,enqueue
+        from operations.provisioning import import_template
+        from operations.models import TerminalSlot,AccountWorker,TerminalPreparation
+        with tempfile.TemporaryDirectory() as folder, override_settings(PROVISIONING_ROOT=Path(folder)/'private'):
+            exe=Path(folder)/'terminal64.exe';exe.write_bytes(b'MZ'+b'fixture'*100)
+            def setup():
+                self.account.identity_fingerprint='a'*64;self.account.server='demo';self.account.save()
+                host=register_host('adopt-browser','mt5_readonly',1,1);enqueue(self.account)
+                template=import_template(self.owner,host.pk,'Fixture',exe)
+                slot=TerminalSlot.objects.create(host=host,name='existing',terminal_path=str(exe).casefold(),broker='fixture',server='demo',fingerprint='a'*64)
+                AccountWorker.objects.filter(pk=self.account.pk).update(slot=slot)
+                return template.pk
+            self.db(setup);self.login('owner');self.go('/controllers/provisioning/')
+            self.page.get_by_role('button',name='Use existing terminal',exact=True).click()
+            expect(self.page.get_by_role('status')).to_contain_text('EXISTING_OBSERVER_PREPARED')
+            self.go('/accounts/'+str(self.account.pk)+'/connection/')
+            expect(self.page.get_by_role('button',name='Save protected credentials',exact=True)).to_be_visible()
+            self.assertEqual(self.db(lambda:TerminalPreparation.objects.count()),1)
+
+    def test_broker_catalogue_owner_edit_and_customer_search(self):
+        self.login('owner');self.go('/accounts/')
+        self.page.get_by_role('link',name='Manage brokers',exact=True).click()
+        self.page.get_by_label('Broker name',exact=True).fill('Browser Broker')
+        self.page.get_by_label('Exact server name',exact=True).fill('Browser-Demo')
+        self.page.get_by_role('button',name='Save broker server',exact=True).click()
+        expect(self.page.locator('tbody')).to_contain_text('Browser-Demo')
+        self.logout();self.login();self.go('/accounts/')
+        control=self.page.locator('select[name="broker_profile"]')
+        control.locator('xpath=following-sibling::span').click()
+        self.page.locator('.select2-search__field').last.fill('Browser')
+        self.page.get_by_role('option',name='Browser Broker · Browser-Demo · Demo',exact=True).click()
+        self.page.get_by_label('Account label',exact=True).fill('Catalogue account')
+        self.page.get_by_label('Account number',exact=True).fill('123456')
+        self.page.get_by_role('button',name='Register account details',exact=True).click();self.saved()
+        expect(self.page.locator('tbody')).to_contain_text('Catalogue account')
+        self.assertEqual(self.go('/controllers/brokers/').status,403)
+
+    def test_windows_host_setup_browser_and_unchanged_limits(self):
+        from operations.models import WorkerHost
+        self.login('owner');self.go('/controllers/')
+        self.page.get_by_role('link',name='Manage Windows hosting',exact=True).click()
+        self.page.get_by_label('Machine identifier',exact=True).fill('test-node')
+        self.page.get_by_label('Display name',exact=True).fill('Test Windows computer')
+        self.page.get_by_role('button',name='Register machine',exact=True).click()
+        expect(self.page.locator('tbody')).to_contain_text('Test Windows computer')
+        self.page.get_by_text('Edit display name',exact=True).click()
+        self.page.get_by_label('Machine display name',exact=True).fill('Renamed computer')
+        self.page.get_by_role('button',name='Save machine name',exact=True).click()
+        expect(self.page.locator('tbody')).to_contain_text('Renamed computer')
+        self.assertEqual(self.db(lambda:WorkerHost.objects.get(name='test-node').capacity),1)
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        self.logout();self.login();self.assertEqual(self.go('/controllers/hosts/').status,403)
+
+    def test_shared_navigation_on_operational_panels(self):
+        self.login('owner')
+        for path in ['/controllers/provisioning/','/controllers/email-check/','/controllers/resources/',
+                     '/controllers/close-all/','/accounts/'+str(self.account.pk)+'/connection/']:
+            self.assertEqual(self.go(path).status,200)
+            expect(self.page.get_by_role('navigation',name='Workspace',exact=True)).to_be_visible()
+            expect(self.page.get_by_role('button',name='Sign out',exact=True)).to_have_count(1)
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.go('/controllers/provisioning/')
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            if width==390:
+                self.page.get_by_role('button',name='Open navigation').click()
+                expect(self.page.get_by_role('navigation',name='Workspace',exact=True)).to_be_in_viewport()
+                self.page.keyboard.press('Escape')
+            self.page.screenshot(path=str(folder/f'panel-shell-{width}.png'),full_page=True)
+
+    def test_numbered_tables_select_search_and_custom_calendar(self):
+        def seed():
+            TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Browser account {i:03}',broker='Fixture',masked_login='***') for i in range(70)])
+        self.db(seed)
+        self.login();self.go('/accounts/')
+        expect(self.page.get_by_role('navigation',name='Table pagination')).to_be_visible()
+        self.page.get_by_role('link',name='Next page',exact=True).click()
+        expect(self.page.locator('.pagination [aria-current="page"]')).to_contain_text('2')
+        self.page.get_by_label('Search accounts',exact=True).fill('069')
+        self.page.get_by_role('button',name='Apply filters',exact=True).click()
+        expect(self.page.locator('tbody')).to_contain_text('Browser account 069')
+        expect(self.page.locator('tbody tr')).to_have_count(1)
+        self.go('/trades/')
+        select=self.page.locator('select[name="account"]')
+        select.locator('xpath=following-sibling::span').click()
+        self.page.locator('.select2-search__field').last.fill('069')
+        self.page.get_by_role('option',name='Browser account 069 · Fixture',exact=True).click()
+        self.assertEqual(len(select.input_value()),36)
+        self.page.get_by_label('Start date (UTC)',exact=True).click()
+        calendar=self.page.get_by_role('dialog',name='Choose date')
+        expect(calendar).to_be_visible()
+        calendar.get_by_role('button',name='Next month',exact=True).click()
+        calendar.locator('.calendar-grid button').first.click()
+        calendar.get_by_role('button',name='Apply date',exact=True).click()
+        expect(calendar).to_have_count(0)
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+
     def test_resource_sample_owner_navigation_and_mobile_tablet_layout(self):
         from unittest.mock import patch
         report=dict(machine='Local test computer',terminal_count=1,logical_processors=8,elapsed_seconds=2,
@@ -281,7 +387,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 prepare(self.owner,self.account.pk,template.pk)
             self.db(setup)
             self.login('alice');self.go(f'/accounts/{self.account.pk}/')
-            self.page.get_by_role('link',name='Secure demo connection').click()
+            self.page.get_by_role('link',name='Connect account',exact=True).click()
             self.page.get_by_label('Broker account number',exact=True).fill('123')
             self.page.get_by_label('Broker password',exact=True).fill('browser-synthetic-password')
             self.page.get_by_role('button',name='Save protected credentials',exact=True).click()
@@ -361,7 +467,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_customer_register_account_and_capacity_failure(self):
         self.login();self.go('/accounts/')
-        self.page.locator('summary').filter(has_text='Register account details').click()
+        self.page.locator('a[href="#add-account"]').click()
         f=self.form('Register account details')
         for name,value in [('Account label','Added account'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123456')]:f.get_by_label(name,exact=True).fill(value)
         f.get_by_role('button').click();self.saved()
@@ -369,7 +475,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from operations.models import AccountWorker
         self.assertEqual(self.db(lambda:AccountWorker.objects.filter(account__owner=self.a).count()),1)
         self.page.reload();self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
-        self.page.locator('summary').filter(has_text='Register account details').click();f=self.form('Register account details')
+        self.page.locator('a[href="#add-account"]').click();f=self.form('Register account details')
         for name,value in [('Account label','Over capacity'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123457')]:f.get_by_label(name,exact=True).fill(value)
         f.get_by_role('button').click();expect(self.page.get_by_role('alert')).to_be_visible()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)

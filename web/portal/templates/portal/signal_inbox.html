@@ -1,7 +1,7 @@
-{% extends 'portal/base.html' %}
+{% extends 'portal/panel_base.html' %}
 {% block title %}Message delivery rehearsal{% endblock %}
-{% block layout %}
-<div class="workspace account-operations message-inbox"><header class="topbar"><a href="/controllers/">← Controllers</a><strong>Owner message routing</strong><a href="/accounts/">Accounts</a></header><main id="content">
+{% block panel_body %}
+<div class="workspace account-operations message-inbox"><header class="contextbar"><a href="/controllers/">← Controllers</a><strong>Owner message routing</strong><a href="/accounts/">Accounts</a></header><main id="content">
 <div class="page-heading"><div><p class="eyebrow">LOCAL REPLAY</p><h1>Message delivery rehearsal</h1><p class="subtitle">Verify account inboxes and interpret messages with the existing channel grammar. No Telegram session or broker execution is connected here.</p></div></div>
 {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
 <div class="dashboard-grid">

@@ -78,11 +78,16 @@ class WorkerHost(models.Model):
     """Registered capacity; this release hosts observation workers only."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.SlugField(unique=True)
+    display_name = models.CharField(max_length=80,blank=True)
     mode = models.CharField(max_length=16, choices=[('simulation', 'Simulation'), ('mt5_readonly', 'MT5 read only')])
     capacity = models.PositiveSmallIntegerField(default=1)
     concurrency = models.PositiveSmallIntegerField(default=1)
     enabled = models.BooleanField(default=True)
     heartbeat_at = models.DateTimeField(null=True)
+
+    @property
+    def label(self):
+        return self.display_name or ('This Windows computer' if self.name=='local-pc' else self.name.replace('-',' ').title())
 
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(capacity__gte=1, capacity__lte=300), name='fleet_host_capacity_bounds'),

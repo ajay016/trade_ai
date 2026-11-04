@@ -1,7 +1,7 @@
-{% extends 'portal/base.html' %}
+{% extends 'portal/panel_base.html' %}
 {% block title %}{{ worker.label }} · Account operations{% endblock %}
-{% block layout %}
-<div class="workspace account-operations"><header class="topbar"><a href="/controllers/">← Controllers</a><strong>Owner account operations</strong><a href="/accounts/">Accounts</a></header>
+{% block panel_body %}
+<div class="workspace account-operations"><header class="contextbar"><a href="/controllers/">← Controllers</a><strong>Owner account operations</strong><a href="/accounts/">Accounts</a></header>
 <main id="content">
   <div class="page-heading"><div><p class="eyebrow">ACCOUNT HEALTH &amp; RECOVERY</p><h1>{{ worker.label }}</h1><p class="subtitle">Customer: {{ worker.customer }} · {{ worker.broker }} · {{ worker.environment }}</p></div></div>
   {% for message in messages %}<div class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}

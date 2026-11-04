@@ -1,7 +1,9 @@
 from django.urls import path
 from . import views
+from .options import options
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
+urlpatterns += [path('workspace/options/<slug:kind>/',options,name='workspace-options')]
 urlpatterns += [path('login/verify/',views.verify_login,name='verify-login')]
 urlpatterns += [path('login/verify/qr/',views.login_qr,name='login-qr')]
 urlpatterns += [path('controllers/report-collection/', views.fleet_reports, name='fleet-report-collection')]
@@ -13,6 +15,8 @@ urlpatterns += [path('controllers/accounts/<uuid:account_id>/order-intents/', vi
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/runtime/', views.account_runtime, name='account-runtime')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/configuration/', views.account_configuration, name='account-configuration')]
 urlpatterns += [path('controllers/provisioning/', views.provisioning, name='terminal-provisioning')]
+urlpatterns += [path('controllers/brokers/', views.broker_catalogue, name='broker-catalogue')]
+urlpatterns += [path('controllers/hosts/', views.host_setup, name='host-setup')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_operations, name='account-operations')]
 urlpatterns += [path(name+"/", views.auth_page, {"page":name}, name=name) for name in views.AUTH]

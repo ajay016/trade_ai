@@ -14,6 +14,13 @@ from .models import Deal, Observation, BrokerSnapshot
 
 def scope(request):
     accounts = TradingAccount.visible_to(request.user)
+    values=request.GET.getlist('account')
+    if len(values)>1:
+        try:
+            identifiers={UUID(value) for value in values}
+            selected=accounts.filter(pk__in=identifiers)
+            return selected if len(identifiers)<=100 and selected.count()==len(identifiers) else None
+        except ValueError:return None
     value = request.GET.get("account", "all")
     if value != "all":
         try:
@@ -33,6 +40,13 @@ def deal_query(request, accounts):
         raise ValueError
     query = Deal.objects.filter(account__in=accounts, occurred_at__gte=datetime.combine(start, time(), tz.utc),
                                 occurred_at__lt=datetime.combine(end, time(), tz.utc))
+    from django.db.models import Q
+    search=request.GET.get('search','').strip()
+    if len(search)>100:raise ValueError
+    if search:query=query.filter(Q(symbol__icontains=search)|Q(source_id__icontains=search)|Q(account__label__icontains=search))
+    side=request.GET.get('side','')
+    if side not in ('','BUY','SELL'):raise ValueError
+    if side:query=query.filter(side=side)
     origin = request.GET.get("origin", "all")
     if origin not in ("all", "bot", "manual", "unknown"):
         raise ValueError
@@ -74,7 +88,16 @@ def reports(request):
     # Aggregate every matching row, not just the displayed page. Never mix currencies.
     for row in query.order_by().values("currency").annotate(**{k: Sum(k) for k in ("profit", "commission", "swap", "fee", "cashflow")}):
         sums.append({"currency": row["currency"], "trading_net": str(sum((row[k] or Decimal(0) for k in ("profit", "commission", "swap", "fee")), Decimal(0))), "cashflow": str(row["cashflow"] or Decimal(0))})
-    return JsonResponse({"rows": [deal_data(o) for o in query.select_related("account","attribution")[offset:offset+100]],
+    paging=None;headers={}
+    if request.GET.get('page') or request.GET.get('page_size') or request.GET.get('sort'):
+        from portal.tables import paginate
+        try:
+            page,paging,headers=paginate(request,query.select_related('account','attribution'),
+                {'time':'occurred_at','account':'account__label','symbol':'symbol','volume':'volume','profit':'profit'},'-time')
+        except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
+        rows=page.object_list;offset=(page.number-1)*paging['size']
+    else:rows=query.select_related('account','attribution')[offset:offset+100]
+    return JsonResponse({"rows": [deal_data(o) for o in rows],"paging":paging,"headers":headers,
                          "totals": sorted(sums, key=lambda x: x["currency"]), "count": query.count(), "offset": offset,
                          "start": str(start), "end_exclusive": str(end), "execution_connected": False,
                          "reconciled": False})
@@ -123,13 +146,27 @@ def observations(request):
                        "status": latest.status if latest and age <= 120 else "unknown",
                        "last_reported_status": latest.status if latest else None, "age_seconds": age,
                        "stale": latest is None or age > 120})
+    query=Observation.objects.filter(account__in=accounts).select_related('account')
+    paging=None;headers={}
+    if request.GET.get('page') or request.GET.get('page_size'):
+        from portal.tables import paginate
+        from django.db.models import Q
+        try:
+            search=request.GET.get('search','').strip();status=request.GET.get('status','')
+            if len(search)>100 or status not in ('','running','halted','failed','stopped','unknown'):raise ValueError
+            if search:query=query.filter(Q(code__icontains=search)|Q(account__label__icontains=search))
+            if status:query=query.filter(status=status)
+            page,paging,headers=paginate(request,query,{'time':'occurred_at','account':'account__label','status':'status','attempt':'attempt'},'-time')
+            query=page.object_list
+        except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
+    else:query=query[:100]
     rows = []
-    for obj in Observation.objects.filter(account__in=accounts).select_related("account")[:100]:
+    for obj in query:
         rows.append({"id": str(obj.id), "account_label": obj.account.label, "occurred_at": obj.occurred_at.isoformat(),
                      "received_at": obj.received_at.isoformat(), "status": obj.status, "code": obj.code,
                      "operation": obj.operation, "retryable": obj.retryable, "attempt": obj.attempt,
                      "broker_retcode": obj.broker_retcode, "correlation_id": str(obj.correlation_id) if obj.correlation_id else None})
-    return JsonResponse({"states": states, "observations": rows, "execution_connected": False, "controls_enabled": False})
+    return JsonResponse({"states": states, "observations": rows,"paging":paging,"headers":headers,"execution_connected": False, "controls_enabled": False})
 
 
 @require_GET

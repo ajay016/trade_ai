@@ -1,5 +1,5 @@
-{% extends 'portal/base.html' %}{% block title %}Account configuration{% endblock %}{% block layout %}
-<div class="workspace account-operations"><header class="topbar"><a href="/controllers/accounts/{{ account.pk }}/runtime/">← Account worker</a><strong>{{ account.label }}</strong><a href="/controllers/">Controllers</a></header><main id="content">
+{% extends 'portal/panel_base.html' %}{% block title %}Account configuration{% endblock %}{% block panel_body %}
+<div class="workspace account-operations"><header class="contextbar"><a href="/controllers/accounts/{{ account.pk }}/runtime/">← Account worker</a><strong>{{ account.label }}</strong><a href="/controllers/">Controllers</a></header><main id="content">
 <section class="panel"><p class="eyebrow">OWNER CONFIGURATION</p><h1>Account configuration</h1><p>Account {{ account.pk }} · {{ account.broker }} · {{ account.server }}</p><p>Review exact settings, check the terminal without orders, then approve and export. These actions do not start a worker. Existing account risk settings are never filled in or changed automatically.</p></section>
 {% for message in messages %}<section class="panel" role="status">{{ message }}</section>{% endfor %}
 {% if error %}<section class="panel" role="alert">{{ error }}</section>{% endif %}

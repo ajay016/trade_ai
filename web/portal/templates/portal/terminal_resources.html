@@ -1,5 +1,5 @@
-{% extends 'portal/base.html' %}{% block title %}MT5 resource measurements{% endblock %}{% block layout %}
-<div class="workspace account-operations"><header class="topbar"><a href="/controllers/">← Controllers</a><strong>Local resource measurements</strong></header><main id="content">
+{% extends 'portal/panel_base.html' %}{% block title %}MT5 resource measurements{% endblock %}{% block panel_body %}
+<div class="workspace account-operations"><header class="contextbar"><a href="/controllers/">← Controllers</a><strong>Local resource measurements</strong></header><main id="content">
 <section class="panel"><p class="eyebrow">OWNER · READ ONLY</p><h1>MT5 resource measurements</h1><p>Measure terminal CPU and memory on the computer running Django. This does not log into accounts, send orders or change host capacity. A short resource sample does not prove trading latency or how many customers a server can support.</p><form method="post">{% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}"><button>Measure local terminals</button></form><p>The bounded check takes a few seconds. It does not install a background task.</p></section>
 {% for message in messages %}<section class="panel" role="status">{{ message }}</section>{% endfor %}
 {% if error %}<section class="panel" role="alert">{{ error }}</section>{% endif %}

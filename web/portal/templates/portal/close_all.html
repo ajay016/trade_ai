@@ -1,5 +1,5 @@
-{% extends 'portal/base.html' %}{% block layout %}
-<div class="account-operations"><header class="topbar"><a href="/controllers/">← Controllers</a><strong>Owner operations</strong><form action="/logout/" method="post">{% csrf_token %}<button type="submit">Sign out</button></form></header><main id="content">
+{% extends 'portal/panel_base.html' %}{% block panel_body %}
+<div class="account-operations"><header class="contextbar"><a href="/controllers/">← Controllers</a><strong>Owner operations</strong></header><main id="content">
 {% for message in messages %}<section class="panel" role="status">{{ message }}</section>{% endfor %}
 <section class="panel"><p class="eyebrow">ALL REGISTERED DEMO ACCOUNTS</p><h1>Close all demo exposure</h1>
 <p>This blocks new entries, closes every open position (including manual positions), and cancels pending orders on registered demo accounts. Live accounts are excluded. Only connected, approved account workers can execute it. Stopped or disconnected accounts remain pending; this button does not start them.</p>

@@ -46,5 +46,5 @@ def fleet_status(request):
     except ValueError:
         return JsonResponse({'error':'invalid_offset'}, status=400)
     result = status_rows(offset=offset)
-    result['hosts'] = list(WorkerHost.objects.order_by('name').values('name','mode','capacity','concurrency','enabled','heartbeat_at'))
+    result['hosts'] = [dict(name=h.name,label=h.label,mode=h.mode,capacity=h.capacity,concurrency=h.concurrency,enabled=h.enabled,heartbeat_at=h.heartbeat_at) for h in WorkerHost.objects.order_by('name')]
     return JsonResponse(result)

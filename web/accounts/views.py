@@ -127,7 +127,21 @@ def accounts(request):
         except ImproperlyConfigured:
             return JsonResponse({"error":"account_setup_unavailable"},status=503)
         return JsonResponse({"account":account_data(obj),"execution_connected":False},status=201 if created else 200)
-    return JsonResponse({"accounts": [account_data(obj) for obj in TradingAccount.visible_to(request.user)[:100]],
+    query=TradingAccount.visible_to(request.user)
+    paging=None;headers={}
+    if request.GET.get('page') or request.GET.get('page_size') or request.GET.get('sort'):
+        from portal.tables import paginate
+        from django.db.models import Q
+        try:
+            search=request.GET.get('search','').strip();environment=request.GET.get('environment','')
+            if len(search)>100 or environment not in ('','demo','live'):raise ValueError
+            if search:query=query.filter(Q(label__icontains=search)|Q(broker__icontains=search)|Q(masked_login__icontains=search))
+            if environment:query=query.filter(environment=environment)
+            page,paging,headers=paginate(request,query,{'name':'label','broker':'broker','type':'environment','status':'status','created':'created_at'},'name')
+            rows=page.object_list
+        except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
+    else:rows=query[:100]
+    return JsonResponse({"accounts": [account_data(obj) for obj in rows],"paging":paging,"headers":headers,
                          "execution_connected": False})
 
 

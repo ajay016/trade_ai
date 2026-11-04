@@ -1,0 +1,39 @@
+from django.contrib.auth import get_user_model
+from django.db.models import Q
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+from accounts.views import authenticated
+from trading.models import TradingAccount
+from billing.models import PackageVersion,Invoice
+
+
+@require_GET
+@authenticated
+def options(request,kind):
+    try:
+        term=request.GET.get('q','').strip()
+        page=int(request.GET.get('page','1'))
+        if len(term)>100 or not 1<=page<=4000:raise ValueError
+    except ValueError:return JsonResponse({'error':'invalid_search'},status=400)
+    if kind=='broker-servers':
+        from trading.models import BrokerServer
+        query=BrokerServer.objects.filter(active=True).filter(Q(broker__icontains=term)|Q(server__icontains=term)).order_by('broker','server','pk')
+        convert=lambda row:dict(id=str(row.pk),text=str(row))
+    elif kind=='accounts':
+        query=TradingAccount.visible_to(request.user).filter(Q(label__icontains=term)|Q(broker__icontains=term)).order_by('label','pk')
+        convert=lambda row:dict(id=str(row.pk),text=row.label+' · '+row.broker)
+    elif kind=='customers':
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        query=get_user_model().objects.filter(is_superuser=False).filter(Q(email__icontains=term)|Q(username__icontains=term)).order_by('email','pk')
+        convert=lambda row:dict(id=str(row.public_id),text=row.email or row.username)
+    elif kind=='packages':
+        query=PackageVersion.objects.filter(active=True,name__icontains=term).order_by('name','pk')
+        convert=lambda row:dict(id=str(row.pk),text=str(row))
+    elif kind=='invoices':
+        query=Invoice.objects.select_related('subscription__owner').filter(subscription__owner__email__icontains=term)
+        if not request.user.is_superuser:query=query.filter(subscription__owner=request.user)
+        query=query.order_by('-period_start','pk')
+        convert=lambda row:dict(id=str(row.pk),text=row.subscription.owner.email+' · '+str(row.amount)+' '+row.currency)
+    else:return JsonResponse({'error':'not_found'},status=404)
+    rows=list(query[(page-1)*25:page*25+1])
+    return JsonResponse({'results':[convert(row) for row in rows[:25]],'more':len(rows)>25})

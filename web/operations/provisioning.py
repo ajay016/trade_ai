@@ -97,6 +97,42 @@ def account_path(host_id, account_id):
 
 
 @transaction.atomic
+def adopt_existing(actor, account_id, template_id, *, source='cli'):
+    """Enroll an existing observer installation in place, without copying files."""
+    _root(actor)
+    if source not in ('cli','web'):raise ValidationError('Invalid request source')
+    from .models import AccountLease, AccountRuntimeControl
+    worker=AccountWorker.objects.select_for_update(of=('self',)).select_related('account__owner','slot__host').get(pk=account_id)
+    account=worker.account
+    template=BrokerTerminalTemplate.objects.get(pk=template_id)
+    now=timezone.now()
+    if not worker.slot_id:raise ValidationError('An assigned observer terminal is required')
+    slot=TerminalSlot.objects.select_for_update().get(pk=worker.slot_id)
+    if (worker.mode!='mt5_readonly' or not worker.enabled or not account.owner.is_active or account.environment!='demo'
+        or not account.identity_fingerprint or not slot.enabled or not worker.slot.host.enabled
+        or slot.host_id!=template.host_id or account.broker.casefold()!=template.broker
+        or slot.fingerprint!=account.identity_fingerprint or slot.server!=account.server.casefold()):
+        raise ValidationError('Active matching demo observer, identity and broker template required')
+    # Never adopt while a process could be submitting an order or using this IPC binding.
+    if (worker.lease_until and worker.lease_until>now or AccountLease.objects.filter(account=account,expires_at__gt=now).exists()
+        or AccountRuntimeControl.objects.filter(account=account).exclude(desired='stopped').exists()):
+        raise ValidationError('Account worker is busy; wait for the current check or stop its trading worker first')
+    if digest(slot.terminal_path)!=(template.sha256,template.size):
+        raise ValidationError('Assigned executable does not match the approved broker template')
+    old=TerminalPreparation.objects.filter(account=account).first()
+    if old and (old.template_id!=template.pk or old.slot_id!=slot.pk):
+        raise ValidationError('Account already has a different terminal reservation')
+    if old and old.code!='EXISTING_OBSERVER_PREPARED':
+        raise ValidationError('Existing preparation cannot be converted in place')
+    if not old:
+        old=TerminalPreparation.objects.create(account=account,template=template,slot=slot,actor=actor,
+            code='EXISTING_OBSERVER_PREPARED',detail='Existing observer retained; secure credentials and verification required')
+        PreparationEvent.objects.create(preparation=old,actor=actor,code=old.code,source=source)
+    return {'status':old.code,'account':str(account.pk),'terminal_path':slot.terminal_path,
+            'terminal_started':False,'orders_sent':0}
+
+
+@transaction.atomic
 def import_template(actor, host_id, broker, executable):
     _root(actor)
     if not isinstance(broker, str) or not 1 <= len(broker.strip()) <= 80:

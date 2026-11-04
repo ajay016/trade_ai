@@ -411,7 +411,7 @@ def provisioning(request):
     from django.core.exceptions import ObjectDoesNotExist
     from django.db.models import Prefetch
     from operations.models import WorkerHost, BrokerTerminalTemplate, TerminalPreparation, AccountWorker, PreparationEvent
-    from operations.provisioning import import_template, prepare, prepare_next
+    from operations.provisioning import import_template, prepare, prepare_next, adopt_existing
     if request.method == 'POST':
         try:
             action = request.POST.get('action')
@@ -419,6 +419,9 @@ def provisioning(request):
                 row = import_template(request.user, request.POST.get('host'), request.POST.get('broker'),
                                       request.POST.get('terminal_path', ''))
                 messages.success(request, 'TEMPLATE_PINNED: executable snapshot saved; no terminal started.')
+            elif action == 'adopt':
+                result=adopt_existing(request.user,request.POST.get('account'),request.POST.get('template'),source='web')
+                messages.success(request,result['status']+': existing terminal retained. Continue to Connect account.')
             elif action == 'prepare':
                 result = prepare(request.user, request.POST.get('account'), request.POST.get('template'), source='web')
                 (messages.error if result['status'] == 'PREPARATION_FAILED_RETRYABLE' else messages.success)(
@@ -440,13 +443,59 @@ def provisioning(request):
         'templates':BrokerTerminalTemplate.objects.select_related('host').order_by('broker'),
         'workers':AccountWorker.objects.filter(slot__isnull=True, mode='mt5_readonly', enabled=True,
                     account__environment='demo', account__owner__is_active=True).select_related('account__owner')[:100],
+        'existing_workers':AccountWorker.objects.filter(slot__isnull=False,mode='mt5_readonly',enabled=True,
+                    account__environment='demo',account__terminalpreparation__isnull=True).select_related('account','slot__host')[:100],
         'preparations':TerminalPreparation.objects.select_related('account__owner','slot__host').prefetch_related(
             Prefetch('events', queryset=PreparationEvent.objects.select_related('actor').order_by('-recorded_at')[:20], to_attr='recent_events')
         ).order_by('-updated_at')[:100],
         'template_command':base+'template'+scope+" --host HOST_NAME --broker 'BROKER' --terminal-path 'C:\\BROKER_FOLDER\\terminal64.exe'",
         'prepare_command':base+'prepare'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
+        'adopt_command':base+'adopt'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
         'tick_command':base+'tick'+scope+' --host HOST_NAME',
         'status_command':base+'status'+scope})
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def broker_catalogue(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from trading.catalogue import save_entry
+    from trading.models import BrokerServer
+    from .tables import paginate
+    from django.db.models import Q
+    if request.method=='POST':
+        try:
+            save_entry(request.user,request.POST.get('broker'),request.POST.get('server'),
+                request.POST.get('environment'),request.POST.get('active')=='on')
+            messages.success(request,'Broker server saved. Existing accounts and execution settings are unchanged.')
+        except ValidationError as exc:messages.error(request,'; '.join(exc.messages))
+        return redirect('broker-catalogue')
+    query=BrokerServer.objects.all();search=request.GET.get('search','').strip()
+    if len(search)>100:return HttpResponse('Search too long',status=400)
+    if search:query=query.filter(Q(broker__icontains=search)|Q(server__icontains=search))
+    try:rows,paging,headers=paginate(request,query,{'broker':'broker','server':'server','type':'environment'},'broker')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
+    return render(request,'portal/broker_catalogue.html',dict(title='Broker catalogue',rows=rows,paging=paging,headers=headers))
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def host_setup(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from operations.host_setup import save_host
+    from operations.models import WorkerHost
+    from django.db.models import Count
+    if request.method=='POST':
+        try:
+            save_host(request.user,request.POST.get('name'),request.POST.get('label'),
+                int(request.POST.get('capacity','')),int(request.POST.get('concurrency','')))
+            messages.success(request,'Hosting entry saved. No service or trading worker was started.')
+        except (ValidationError,ValueError,TypeError) as exc:
+            messages.error(request,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check the capacity and concurrency fields')
+        return redirect('host-setup')
+    return render(request,'portal/host_setup.html',dict(title='Windows hosting',hosts=WorkerHost.objects.annotate(used=Count('slots')).order_by('name')))
 
 
 @never_cache
@@ -506,7 +555,7 @@ def action(request, action):
             messages.error(request,data.get('detail') or data.get('error','Request failed').replace('_',' '))
         else:
             messages.success(request,'Saved successfully. Refreshing this page will not repeat the action.')
-    except (ValueError,TypeError,KeyError):
+    except (ValueError,TypeError,KeyError,ValidationError):
         destination=forms.ACTIONS[action][1]
         messages.error(request,'Check the form fields and UTC dates. No request was submitted.')
     return redirect('/'+destination+'/')
@@ -518,20 +567,30 @@ def workspace(request,page='overview',account_id=None):
     if not allowed(request):return redirect('/login/')
     if page not in PAGES:raise Http404
     root=request.user.is_superuser
+    if page in ('accounts','trades','users','incidents','notifications') and not account_id:
+        request.GET=request.GET.copy()
+        request.GET.setdefault('page','1')
+        request.GET.setdefault('page_size','25')
     if page in OWNER_PAGES and not root:return HttpResponse('Owner access required',status=403)
     menu=['overview','accounts','trades','users','packages','incidents','controllers','help'] if root else ['overview','accounts','trades','subscription','notifications','profile','help']
     c={'title':PAGES[page],'page':page,'root':root,'nav':[(p,PAGES[p]) for p in menu],
        'mobile_nav':[(p,PAGES[p]) for p in menu[:3]]+[('more','More')]}
     try:
-        c.update(read(request,accounts.accounts))
+        metadata_request=copy.copy(request)
+        if page!='accounts' or account_id:
+            from django.http import QueryDict
+            metadata_request.GET=QueryDict('')
+        c.update(read(metadata_request,accounts.accounts))
         if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
         if page in ('overview','accounts'):
             c['broker_data']=read(request,reporting.broker_snapshots)
             if account_id:
                 c['broker_data']['snapshots']=[s for s in c['broker_data']['snapshots'] if s['account']==str(account_id)]
-        if page=='accounts' and not root:c['account_form']=forms.account_form()
+        if page=='accounts':c['account_form']=forms.account_form()
         if page=='trades':
             c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()
+            selected_scope=reporting.scope(request)
+            c['selected_accounts']=list(selected_scope.values('id','label')[:100]) if request.GET.getlist('account') and selected_scope is not None else []
             c['next_offset']=c['report']['offset']+100;c['previous_offset']=max(0,c['report']['offset']-100)
         if page in ('notifications','controllers','incidents'):c['observations']=read(request,reporting.observations)
         if root and page in ('controllers','incidents'):c['controller_data']=read(request,reporting.controller_workspace)
@@ -558,8 +617,6 @@ def workspace(request,page='overview',account_id=None):
                 route['form']=forms.form('retire','Retire '+route['label'],[forms.field('reason','Retirement reason')],target=route['id'])
         if page=='users':
             c.update(read(request,billing.root_customers))
-            search=request.GET.get('search','').casefold()
-            c['customers']=[u for u in c['customers'] if search in u['username'].casefold()]
             c['trial_form']=forms.form('trial','Grant trial',[
                 forms.field('owner','Customer','select',options=[(u['id'],u['username']) for u in c['customers'] if not u['ever_paid'] and not u['subscription']]),
                 forms.field('package','Package','select',options=[(p['id'],p['name']) for p in c['packages']]),

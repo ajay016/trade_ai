@@ -85,14 +85,25 @@ def request_extension(request):
 def root_customers(request):
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
-    users=get_user_model().objects.filter(is_superuser=False).order_by("pk")[:100]
+    query=get_user_model().objects.filter(is_superuser=False).select_related('subscription')
+    paging=None;headers={}
+    if request.GET.get('page') or request.GET.get('page_size') or request.GET.get('sort'):
+        from portal.tables import paginate
+        from django.db.models import Q
+        try:
+            search=request.GET.get('search','').strip()
+            if len(search)>100:raise ValueError
+            if search:query=query.filter(Q(username__icontains=search)|Q(email__icontains=search))
+            users,paging,headers=paginate(request,query,{'email':'email','name':'username','joined':'date_joined'},'email')
+        except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
+    else:users=query.order_by('pk')[:100]
     data=[]
     for user in users:
-        sub=Subscription.objects.filter(owner=user).first()
-        data.append({"id":str(user.public_id),"username":user.username,"ever_paid":bool(user.ever_paid_at),
+        sub=getattr(user,'subscription',None)
+        data.append({"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),
                      "subscription":({"id":str(sub.id),"revision":subscription_revision(sub),**entitlement(sub)} if sub else None)})
     requests=ExtensionRequest.objects.select_related("subscription__owner").filter(status="pending").order_by("created_at")[:100]
-    return JsonResponse({"customers":data,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
+    return JsonResponse({"customers":data,"paging":paging,"headers":headers,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
                          "days":r.days,"reason":r.reason} for r in requests]})
 
 

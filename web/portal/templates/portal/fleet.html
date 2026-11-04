@@ -3,12 +3,12 @@
   <p><a class="button" href="/controllers/close-all/">Close all demo exposure</a></p>
   <p><a class="button" href="/controllers/provisioning/">Prepare account terminals</a> <a class="button" href="/controllers/report-collection/">Account report collection</a></p>
   <p>Read-only connection checks. These workers do not place trades. A stale host heartbeat means its current health is unknown.</p>
-  <h3>Host capacity</h3>
+  <h3>Hosting machines and capacity</h3><p><a class="button" href="/controllers/hosts/">Manage Windows hosting</a> <a class="button" href="/controllers/brokers/">Manage broker catalogue</a></p>
   <p><a href="/controllers/resources/">Measure local MT5 resources</a></p>
   <p><a href="/controllers/message-inbox/">Message delivery rehearsal</a></p>
   <p><a href="/controllers/email-check/">Email connection check</a></p>
   {% for host in fleet.hosts %}
-  <article class="package-row"><strong>{{ host.name }}</strong>
+  <article class="package-row"><strong>{{ host.label }}</strong>
     <p>{{ host.mode }} · {{ host.capacity }} configured account slots · {{ host.concurrency }} concurrent checks</p>
     <p>Last heartbeat: {{ host.heartbeat_at|default:'Not started' }}</p>
   </article>

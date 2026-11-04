@@ -1,4 +1,8 @@
-# Current product checklist — November 4, 2026
+# Current product checklist — November 5, 2026
+
+Current continuation and full UI requirements: [product_local_completion.md](product_local_completion.md).
+Owner has reported MFA completed and authorized controlled demo tests. Earlier
+NOT_ENROLLED / zero-terminal observations below are historical, not fresh status.
 
 This is the current concise checklist. Older dated checkpoints remain historical.
 **The multi-customer product is not yet ready for unattended customer trading.**
@@ -26,14 +30,16 @@ Local tests are not real broker acceptance or production acceptance.
 
 ### Left
 
+Full UI redesign rollout remains tracked in [product_local_completion.md](product_local_completion.md); shared navigation/components, primary SQL tables, broker catalogue and hosting setup are implemented, but remaining operational/payment lists and final visual acceptance are not complete.
+
 | Phase/subphase | Remaining work | Dependency / status |
 |---|---|---|
-| 8.1c / 8.4e.2 | Owner MFA and fresh prepared-terminal enrollment/persistence acceptance | platformowner status is NOT_ENROLLED; real managed installations still need acceptance |
+| 8.1c / 8.4e.2 | Completed November 5: MFA confirmed, both existing terminals adopted and protected credentials verified | Both DEMO_LOGIN_VERIFIED, zero orders; no duplicate accounts/files |
 | 8.6c.3b / 8.4f actual activation | Configure exact per-account policy, dedicated scoped credentials, trusted HTTPS and a separate Telegram collector session | Zero product configurations/active approvals; native/live flags intentionally remain false |
 | 8.6e / 8.6f acceptance | Real broker acceptance of closure-only workers, unknown-send reconciliation and same-host recovery | Local components implemented; product activation, controlled broker tests and actual Windows reboot/service tests remain. Unknown outcomes without broker proof stay blocked. See product_emergency_recovery.md |
 | 8.5e remaining | Real customer attribution acceptance and additional evidence for unknown/manual rows | No manual origin is inferred from an unmatched bot ledger |
 | 8.6c.3c / 8.8c | Real multi-account demo sequences, management, partial fills, failures and lifecycle acceptance | Requires completed controls, configured accounts and an authorized test window |
-| 8.6g remaining | Sustained loaded-terminal measurements and signal-to-submit latency per Windows node | Resource sampler implemented; zero terminals were running in the actual sample. Requires real configured account workers and test signals; synthetic scheduling is not capacity proof |
+| 8.6g remaining | Sustained loaded-terminal measurements and signal-to-submit latency per Windows node | November5 sample found 2 running MT5 terminals (~134/139 MiB RSS). Sustained measurements still require configured account workers and test signals; this sample is not capacity proof |
 | 2.1–2.2 | Telegram operational trading-day/message audit | Separate acceptance evidence; product tests do not add trading days |
 
 ## Live server

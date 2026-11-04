@@ -21,16 +21,20 @@ def identity_matches(info, job):
 
 def connect(mt5, job, credentials, start, process_check):
     terminal = Path(job['terminal_path']).resolve()
+    existing=job.get('existing_observer',False)
     if not process_check(terminal):
+        if existing:return {'status':'MT5_CONNECTION_FAILED','orders_sent':0}
         start(terminal, job)
     # All IPC calls name the dedicated executable. No discovery/default login.
-    if not mt5.initialize(str(terminal), timeout=10000, portable=True):
+    if not mt5.initialize(str(terminal), timeout=10000, portable=not existing):
         return {'status':'MT5_CONNECTION_FAILED', 'orders_sent':0}
     try:
         info = mt5.terminal_info()
-        if info is None or os.path.normcase(os.path.abspath(info.data_path)) != os.path.normcase(str(terminal.parent)):
+        location=getattr(info,'path' if existing else 'data_path','') if info else ''
+        if not location or os.path.normcase(os.path.abspath(location)) != os.path.normcase(str(terminal.parent)):
             return {'status':'PORTABLE_PATH_MISMATCH', 'orders_sent':0}
         before = mt5.account_info()
+        if existing and before is None:return {'status':'MT5_READ_FAILED','orders_sent':0}
         if before and not identity_matches(before, job):
             return {'status':'IDENTITY_MISMATCH', 'orders_sent':0}
         if before and before.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
