@@ -1,0 +1,69 @@
+"""Shared owner UI/CLI desired state. Never clears broker evidence or a halt."""
+from uuid import UUID
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from trading.models import TradingAccount
+from .models import AccountRuntimeControl,RuntimeControlEvent,AccountExecutionApproval,AccountLease,AccountProcess,AccountConfiguration
+from .services import _root
+
+
+@transaction.atomic
+def control(actor,account_id,action,request_id,reason,*,source):
+    _root(actor)
+    if (action not in ('start','stop','restart') or source not in ('web','cli')
+        or not isinstance(reason,str) or not 1<=len(reason.strip())<=300):
+        raise ValidationError('RUNTIME_CONTROL_INVALID')
+    request_id=UUID(str(request_id));now=timezone.now()
+    # Serialize both request-id reuse and account state changes. Lock order is
+    # owner then account; all worker send/lease paths lock only the account.
+    locked_actor=get_user_model().objects.select_for_update().get(pk=actor.pk)
+    _root(locked_actor)
+    account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    old=RuntimeControlEvent.objects.filter(actor=actor,request_id=request_id).first()
+    if old:
+        if (old.account_id,old.action,old.reason)!=(account.pk,action,reason.strip()):
+            raise ValidationError('RUNTIME_REQUEST_CHANGED')
+        return old
+    if action!='stop':
+        if AccountConfiguration.objects.filter(account=account,check_until__gt=now).exists():
+            raise ValidationError('ACCOUNT_PREPARATION_BUSY')
+        if not settings.NATIVE_GRANTS_ENABLED or not settings.LIVE_SIGNALS_ENABLED:
+            raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
+        approval=AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
+        if (account.environment!='demo' or not approval or not approval.enabled or approval.expires_at<=now
+            or not approval.actor.is_active or not approval.actor.is_superuser):
+            raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
+    row,_=AccountRuntimeControl.objects.get_or_create(account=account)
+    already_running=(action=='start' and row.desired=='running' and
+        AccountProcess.objects.filter(account=account,state__in=['STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED']).exists())
+    row.desired='stopped' if action=='stop' else 'running'
+    if not already_running:row.revision+=1
+    row.save()
+    if action in ('stop','restart'):
+        # Fence old processes immediately. Restart is not permission to resend
+        # uncertain requests; the new process must respect its saved ledger/halt.
+        AccountLease.objects.filter(account=account).update(expires_at=now)
+    return RuntimeControlEvent.objects.create(account=account,actor=actor,request_id=request_id,
+        action=action,reason=reason.strip(),source=source,revision=row.revision)
+
+
+def status(actor,account_id):
+    _root(actor)
+    account=TradingAccount.objects.get(pk=account_id)
+    row=AccountRuntimeControl.objects.filter(pk=account.pk).first()
+    lease=AccountLease.objects.filter(pk=account.pk).first()
+    now=timezone.now()
+    process=AccountProcess.objects.filter(pk=account.pk).first()
+    return dict(account_id=str(account.pk),desired=row.desired if row else 'stopped',
+        revision=row.revision if row else 0,lease_active=bool(lease and lease.expires_at>now),
+        lease_expires_at=lease.expires_at.isoformat() if lease else None,
+        process_launch='EXPLICIT_HOST_SUPERVISOR_REQUIRED',
+        process=dict(state=process.state,code=process.code,pid=process.pid,revision=process.revision,
+                     observed_at=process.observed_at.isoformat(),
+                     observation_fresh=(now-process.observed_at).total_seconds()<=10) if process else None,
+        interpretation='DESIRED_STATE_AND_LEASE_ARE_NOT_BROKER_READINESS',
+        events=list(RuntimeControlEvent.objects.filter(account=account).order_by('-pk').values(
+            'action','reason','source','revision','recorded_at')[:20]))

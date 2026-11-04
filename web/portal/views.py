@@ -201,6 +201,59 @@ def order_intents(request,account_id):
         'authorization':approval_status(account_id),'live_queue':live_status(account_id)})
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def account_runtime(request,account_id):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from django.shortcuts import get_object_or_404
+    from trading.models import TradingAccount
+    from operations.runtime_controls import control,status
+    account=get_object_or_404(TradingAccount,pk=account_id)
+    error=None
+    if request.method=='POST':
+        try:
+            event=control(request.user,account_id,request.POST.get('action'),request.POST.get('request_id'),
+                          request.POST.get('reason'),source='web')
+            messages.success(request,'Runtime request recorded; revision '+str(event.revision)+'. This is not process-start confirmation.')
+            return redirect(request.path)
+        except (ValidationError,ValueError,TypeError) as exc:
+            error=exc.messages[0] if isinstance(exc,ValidationError) else 'RUNTIME_CONTROL_INVALID'
+    return render(request,'portal/account_runtime.html',dict(account=account,
+        runtime=status(request.user,account_id),request_id=uuid.uuid4(),error=error))
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def account_configuration(request,account_id):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from django.shortcuts import get_object_or_404
+    from django.core.exceptions import ObjectDoesNotExist
+    from trading.models import TradingAccount
+    from operations import account_configuration as service
+    from operations.models import AccountConfiguration
+    account=get_object_or_404(TradingAccount,pk=account_id);error=None
+    if request.method=='POST':
+        try:
+            action=request.POST.get('action');identifier=request.POST.get('configuration')
+            if action=='stage':
+                uploaded=request.FILES.get('manifest')
+                if not uploaded:raise ValidationError('CONFIGURATION_FILE_REQUIRED')
+                row=service.stage(request.user,account_id,uploaded.read(32769));message=row.code
+            elif action in ('prepare','approve','revoke','export','reconcile'):
+                args=[request.user,account_id,identifier]
+                if action=='approve':args.append(request.POST.get('reviewed_digest'))
+                result=getattr(service,action)(*args)
+                message='CONFIGURATION_EXPORTED' if action=='export' else result.code
+            else:raise ValidationError('CONFIGURATION_ACTION_INVALID')
+            messages.success(request,message);return redirect(request.path)
+        except (ValidationError,ObjectDoesNotExist,ValueError,TypeError,OSError) as exc:
+            error=exc.messages[0] if isinstance(exc,ValidationError) else 'ACCOUNT_CONFIGURATION_REQUEST_INVALID'
+    rows=AccountConfiguration.objects.filter(account=account).prefetch_related('events').order_by('-created_at')[:20]
+    return render(request,'portal/account_configuration.html',dict(account=account,rows=rows,error=error))
+
+
 class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 

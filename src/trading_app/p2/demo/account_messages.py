@@ -34,8 +34,8 @@ def observation(session,job):
         def stamp(value):return datetime.fromisoformat(value) if value else None
         now=controller.clock()
         if not stamp(row['observed_at'])<=stamp(job['server_received_at'])<=now<stamp(job['lease_until']):raise ValueError
-        if row['kind']=='delete' and row['text']:raise ValueError
-        if row['kind']!='delete' and row['published_at'] is None:raise ValueError
+        if row['kind'] in ('delete','redact') and row['text']:raise ValueError
+        if row['kind'] not in ('delete','redact') and row['published_at'] is None:raise ValueError
         if row['published_at'] and stamp(row['published_at'])>stamp(row['observed_at']):raise ValueError
         if row['edited_at'] and not stamp(row['published_at'])<=stamp(row['edited_at'])<=stamp(row['observed_at']):raise ValueError
         return MessageObservation(transport='telegram-mtproto',chat_id=job['chat_id'],message_id=row['message_id'],

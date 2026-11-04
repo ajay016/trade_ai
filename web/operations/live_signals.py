@@ -29,11 +29,11 @@ def checked(payload):
         if dates['observed_at']>timezone.now():raise ValueError
         if dates['published_at'] and dates['published_at']>dates['observed_at']:raise ValueError
         if dates['edited_at'] and (not dates['published_at'] or not dates['published_at']<=dates['edited_at']<=dates['observed_at']):raise ValueError
-        if payload['kind'] not in ('new','edit','delete') or payload['capture_mode'] not in ('LIVE_CAPTURE','HISTORICAL_BACKFILL'):raise ValueError
-        if payload['kind']!='delete' and not dates['published_at']:raise ValueError
+        if payload['kind'] not in ('new','edit','delete','redact') or payload['capture_mode'] not in ('LIVE_CAPTURE','HISTORICAL_BACKFILL'):raise ValueError
+        if payload['kind'] not in ('delete','redact') and not dates['published_at']:raise ValueError
         if payload['kind']=='edit' and not dates['edited_at']:raise ValueError
         if not isinstance(payload['text'],str) or len(payload['text'])>16000:raise ValueError
-        if payload['kind']=='delete' and payload['text']:raise ValueError
+        if payload['kind'] in ('delete','redact') and payload['text']:raise ValueError
         for name in ('message_id','reply_to','reply_to_chat_id'):
             value=payload[name]
             if value is None and name!='message_id':continue

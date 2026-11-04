@@ -1,4 +1,15 @@
+Customer provenance after capture import: `.\web\.venv\Scripts\python.exe web/manage.py product_report_attribute --product-account --owner platformowner --account ACCOUNT_UUID --file "PRIVATE_BROKER_CAPTURE.json"`. Current phase checklist: [product_remaining_work.md](product_remaining_work.md).
+
+Current owner configuration / recovery commands: [product_account_configuration.md](product_account_configuration.md). No trading start or settings migration is implied.
+
 # Start, stop and test the Django product
+
+**November 4 current checkpoint:** [Account runtime and owner commands](product_account_runtime.md).
+Account start/stop/restart requests, host supervisor and observed process status
+are now implemented. Actual customer trading activation/acceptance is still
+pending; older checkpoint notes below describe their state when written.
+The website remains one Django project: `.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000`.
+New read-only status: `.\web\.venv\Scripts\python.exe web/manage.py product_account_runtime status --owner platformowner --account ACCOUNT_UUID`.
 
 Live queue status/tests: [product_live_message_transport.md](product_live_message_transport.md). Read-only: `.\web\.venv\Scripts\python.exe web/manage.py product_live_signals status --owner platformowner --account ACCOUNT_UUID`.
 

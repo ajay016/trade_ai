@@ -1,4 +1,43 @@
+## November 4 current product checkpoint — configuration, recovery, attribution
+
+Current completed/left categories: [product_remaining_work.md](product_remaining_work.md).
+Local PC8.6c.3b/8.4f configuration review/prepare/approve/export/revoke and8.6d.2
+read-only reconciliation/resume-check UI+CLI are implemented.8.5e now links customer
+broker deals to that customer's private ledger; unknown rows are not guessed manual.
+Actual multi-account acceptance remains. Next implementation:8.6e broker-confirmed
+Close all, then8.6f order-aware automated recovery. This supersedes older next-step
+notes below, without marking actual activation or whole Phase8 complete.
+
 # Telegram trading product: Django, subscriptions and account operations
+
+November4 architecture clarification: continue the current implementation order.
+Existing8.6f/g,8.7c/e and8.8d now explicitly require a documented queue comparison,
+measured terminal/latency capacity, Windows service/user-session recovery and
+account-scoped observability. See [fleet architecture clarification](windows_mt5_fleet_plan.md#architecture-review-clarification--november-4).
+No Celery/Redis adoption, phase renumbering, trading activation or risk change.
+
+## November 4 account execution checkpoint
+
+Implemented the next Local PC subsets of8.6c.3b/8.4f: strict account launcher,
+serial live queue/position monitoring, renewable HMAC/TLS leases and independent
+durable Telegram publisher.8.6d.2 now has owner web/CLI start/stop/restart requests,
+observed process state and a bounded host supervisor. Existing approval/risk
+digests are required; no actual activation or policy changes were performed.
+No claim that8.6c.3b,8.6d.2 or Phase8 is completely accepted.
+
+**Local PC left:**8.6c.3b/8.4f account policy configuration/activation workflow;
+8.6d.2 reconciliation/resume;8.6e broker-confirmed Close all;8.6f order-aware
+crash/failover recovery;8.5e account attribution;8.6c.3c/8.8c real customer-account
+acceptance;8.6g measured terminal capacity. Owner MFA/managed login/collector
+login/TLS credentials are additional setup/acceptance prerequisites.
+
+**Live server left:**8.7c–f and8.8d–e deployment, Windows service identity,
+private network, secrets, alerts, backup/recovery and real capacity/security tests.
+**Payment + email left:**8.4d/g Whop/crypto setup/acceptance,8.3g final terms,
+8.1d/8.8b actual email delivery. MetaApi/native Android deferred; ML separate.
+
+Latest file purposes, commands and test evidence:
+[product_account_runtime.md](product_account_runtime.md).
 
 <!-- live-message-transport-20261103-start -->
 ## November 3 continuation — authenticated live receipt transport
@@ -542,7 +581,7 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.4d | Configure/verify actual receiving addresses, Pay ID, QR and payment acceptance | Pending owner setup and real acceptance |
 | 8.4e.1 | Prepare isolated terminal files from owner-approved broker snapshots, with capacity reservation and UI/CLI | Implemented locally; disabled slots, no login or execution |
 | 8.4e.2 | Secure credential enrollment, broker access verification, portable startup and account onboarding loop | Local implementation and351 product checks passed; fresh real-account startup/access acceptance remains, so overall8.4e is not accepted |
-| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Fresh entry/management checks, durable exact-policy approvals and HMAC/TLS per-request grants implemented/tested; no actual approvals enabled. Account worker send integration remains8.6c.3b |
+| 8.4f | Enforce subscription/trial/grace eligibility at actual trade dispatch | Fresh per-send checks/grants integrated with account runtime and supervisor; exact-policy configuration/activation workflow and real acceptance remain; no actual approvals enabled |
 | 8.4g | Whop monthly card subscriptions and verified payment integration | Selected in plan; approval, implementation and acceptance pending; see 8.4g.1–g.5 in product_whop_payment_plan.md |
 
 ### 8.5 — Actual reports and controller visibility
@@ -563,9 +602,9 @@ This retains the existing Phase8 product numbering. The lettered subphases below
 | 8.6b | Private FastAPI/HMAC, account scopes, key rotation/revocation, nonce replay checks | Local HMAC/replay/scoping tests passed; simulation plus separately disabled native authorization endpoint. It cannot place orders or start a worker |
 | 8.6c.1 | Windows host/slot registry, durable placement queue and capacity locking | Implemented and tested locally; simulated scale, not real MT5 capacity |
 | 8.6c.2 | Separate read-only account processes, identity checks, heartbeat and bounded retries | November3: both actual Exness/IC Markets owner demo workers returned READ_ONLY_READY together; cross-terminal identity checks rejected both wrong targets. This verifies two-account observation, not customer trading |
-| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch | Partial:3a inbox done;3b interpretation/recovery foundations, account-native adapter, approval binding and private grant transport tested. Live message-to-order worker coordination/activation remains;3c real demo acceptance pending |
+| 8.6c.3 | Account-specific Telegram trading engine and bounded concurrent order dispatch |3a inbox done;3b interpreter/native adapter, live transport, serial runtime, publisher and bounded supervisor tested locally. Configuration/activation workflow remains;3c real demo acceptance pending |
 | 8.6d.1 | Owner account observation screen and equivalent server CLI, permissions, audit and idempotency | Implemented locally; observer Start/Stop/Resume/Restart/Recheck are read-only, not trading controls |
-| 8.6d.2 | Owner trading Start/Stop/Resume/Restart/status with equivalent server commands and broker/worker confirmations | Pending real8.6c.3 adapter; cannot be substituted by observer controls |
+| 8.6d.2 | Owner trading Start/Stop/Resume/Restart/status with equivalent server commands and broker/worker confirmations | Start/Stop/Restart requests, matching CLI, host supervisor and process observations implemented/tested. Reconciliation/Resume and real broker acceptance remain; observed process is not broker readiness |
 | 8.6e | Owner stop-all closes all open positions, cancels pending entries and prevents new entries until re-enabled | Simulated contract tested; real broker execution pending |
 | 8.6f | Disconnects, unknown acknowledgements, crash recovery and isolation between accounts | Native-adapter code fault-tested with injected MT5; real broker/worker and host-failover acceptance pending |
 | 8.6g | Measured fan-out/capacity limits on target infrastructure | Synthetic placement tested with300 customers/600accounts; real MT5/node capacity remains pending |

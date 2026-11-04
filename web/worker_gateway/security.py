@@ -12,7 +12,7 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from .models import Worker, Credential, Nonce, SecurityEvent
 
-SCOPES={'commands.read','simulation.execute','native.authorize','signals.publish','signals.consume'}
+SCOPES={'commands.read','simulation.execute','native.authorize','signals.publish','signals.consume','runtime.lease'}
 WINDOW=60
 
 

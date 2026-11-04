@@ -1,0 +1,52 @@
+"""Authenticated process fencing; does not approve policies or start processes."""
+from datetime import timedelta
+from pathlib import PureWindowsPath
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from trading.models import TradingAccount
+from .models import AccountExecutionApproval,AccountWorker,BrokerEnrollment,AccountRuntimeControl
+from .services import acquire_lease,checked_lease
+from .entry_access import require_dispatch_checks
+from .native_authorization import digest
+
+
+@transaction.atomic
+def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_path,*,at=None):
+    now=at or timezone.now()
+    if (type(epoch) is not int or epoch<0 or timezone.is_naive(now)
+        or not all(digest(v) for v in (settings_digest,account_key,identity))
+        or not isinstance(terminal_path,str) or len(terminal_path)>500
+        or not PureWindowsPath(terminal_path).is_absolute()):
+        raise ValidationError('INVALID_RUNTIME_LEASE')
+    account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    control=AccountRuntimeControl.objects.filter(pk=account_id).first()
+    if not control or control.desired!='running':
+        return dict(status='RUNTIME_STOP_REQUESTED',account_id=str(account_id),orders_sent=0)
+    approval=AccountExecutionApproval.objects.select_related('actor','slot').filter(pk=account_id).first()
+    if (not approval or not approval.enabled or approval.expires_at<=now
+        or not approval.actor.is_active or not approval.actor.is_superuser):
+        raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
+    reader=AccountWorker.objects.filter(pk=account_id).first()
+    enrollment=BrokerEnrollment.objects.filter(pk=account_id).first()
+    if (not reader or reader.slot_id!=approval.slot_id or not enrollment
+        or enrollment.version!=approval.enrollment_version
+        or identity!=account.identity_fingerprint or identity!=approval.identity_fingerprint
+        or settings_digest!=approval.settings_digest or account_key!=approval.account_key
+        or PureWindowsPath(terminal_path)!=PureWindowsPath(approval.terminal_path)
+        or PureWindowsPath(terminal_path)!=PureWindowsPath(approval.slot.terminal_path)):
+        raise ValidationError('ACCOUNT_EXECUTION_BINDING_CHANGED')
+    if epoch:
+        # Renewal cannot resurrect an expired epoch or silently fence a newer worker.
+        lease=checked_lease(account_id,worker,epoch,now)
+        lease.expires_at=min(now+timedelta(seconds=30),approval.expires_at)
+        lease.save(update_fields=['expires_at'])
+    else:
+        lease=acquire_lease(account,worker,at=now)
+        lease.expires_at=min(lease.expires_at,approval.expires_at)
+        lease.save(update_fields=['expires_at'])
+    # Expired subscriptions must not stop management of already-owned positions.
+    # Entries still undergo their own subscription check immediately before send.
+    require_dispatch_checks(account_id,worker,lease.epoch,'management',at=now)
+    return dict(status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
+                expires_at=lease.expires_at.isoformat(),orders_sent=0)

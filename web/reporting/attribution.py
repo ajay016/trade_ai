@@ -39,6 +39,40 @@ def attribute_capture(account, owner, capture, ledger, secret):
     binding=hmac.new(secret,str([identity['login'],identity['server']]).encode(),hashlib.sha256).hexdigest()
     if ledger.get('version')!=1 or ledger.get('scope')!='owner_demo' or not hmac.compare_digest(str(ledger.get('binding','')),binding):
         raise ValidationError('Ledger belongs to another account')
+    return attribute_verified_ledger(account,capture,ledger,payloads)
+
+
+@transaction.atomic
+def attribute_product_capture(account,actor,capture,ledger,workspace_binding,identity_secret):
+    """Product-account provenance, independent of subscription or live trading."""
+    if not actor.is_active or not actor.is_superuser or account.environment!='demo':
+        raise ValidationError('Active owner and demo account required')
+    _,_,_,_,_,_,payloads=validate(capture)
+    identity=capture['account']
+    if (identity['environment']!='demo' or not account.identity_fingerprint
+        or account.server!=identity['server'] or not hmac.compare_digest(
+            fingerprint(account.broker,identity['server'],identity['login']),account.identity_fingerprint)):
+        raise ValidationError('Capture belongs to another account')
+    if len(identity_secret)<32:raise ValidationError('Invalid product identity key')
+    if (workspace_binding.get('version')!=1 or workspace_binding.get('account_id')!=str(account.pk)
+        or workspace_binding.get('identity_fingerprint')!=account.identity_fingerprint
+        or not isinstance(workspace_binding.get('settings_digest'),str)
+        or len(workspace_binding['settings_digest'])!=64):
+        raise ValidationError('Workspace belongs to another account')
+    # Mirror the account adapter's UUID-derived key without constructing a broker
+    # or adopting legacy owner-demo attempts. Identical tickets at another broker
+    # are not evidence for this account.
+    secret=hmac.new(identity_secret,str(account.pk).encode(),hashlib.sha256).digest()
+    binding=hmac.new(secret,str([identity['login'],identity['server']]).encode(),hashlib.sha256).hexdigest()
+    if (ledger.get('version')!=1 or ledger.get('scope')!='product_demo:'+str(account.pk)
+        or ledger.get('settings_digest')!=workspace_binding['settings_digest']
+        or not hmac.compare_digest(str(ledger.get('binding','')),binding)):
+        raise ValidationError('Product ledger binding mismatch')
+    return attribute_verified_ledger(account,capture,ledger,payloads)
+
+
+def attribute_verified_ledger(account,capture,ledger,payloads):
+    """Caller holds a transaction and has validated account/ledger provenance."""
     attempts=ledger.get('attempts')
     if not isinstance(attempts,dict) or len(attempts)>100000:
         raise ValidationError('Invalid execution ledger')

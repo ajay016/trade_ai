@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from trading.models import TradingAccount
-from reporting.attribution import attribute_capture, read_stable
+from reporting.attribution import attribute_capture, attribute_product_capture, read_stable
 from reporting.management.commands.product_report_import import unique_object
 from pathlib import Path
 
@@ -15,6 +15,7 @@ class Command(BaseCommand):
         parser.add_argument('--account',required=True)
         parser.add_argument('--owner',required=True)
         parser.add_argument('--file',required=True)
+        parser.add_argument('--product-account',action='store_true',help='Use only this product account UUID workspace, never the legacy owner ledger')
     def handle(self,*args,**options):
         root=settings.BASE_DIR.parent
         try:
@@ -22,9 +23,17 @@ class Command(BaseCommand):
             account=TradingAccount.objects.get(pk=options['account'])
             source=Path(options['file']);source=source if source.is_absolute() else root/source
             capture=json.loads(read_stable(source),object_pairs_hook=unique_object)
-            ledger=json.loads(read_stable(root/'data/p2/demo/owner_demo/native.json'),object_pairs_hook=unique_object)
-            secret=(root/'.secrets/p2/owner_demo.key').read_bytes()
-            result=attribute_capture(account,owner,capture,ledger,secret)
+            if options['product_account']:
+                from operations.account_configuration import runtime_root
+                folder=runtime_root()/'workspaces'/str(account.pk)
+                paths=[folder/'binding.json',folder/'native.json']
+                if any(path.resolve()!=path.absolute() for path in paths):raise ValidationError('Redirected evidence')
+                binding,ledger=[json.loads(read_stable(path),object_pairs_hook=unique_object) for path in paths]
+                result=attribute_product_capture(account,owner,capture,ledger,binding,settings.ACCOUNT_FINGERPRINT_KEY.encode())
+            else:
+                ledger=json.loads(read_stable(root/'data/p2/demo/owner_demo/native.json'),object_pairs_hook=unique_object)
+                secret=(root/'.secrets/p2/owner_demo.key').read_bytes()
+                result=attribute_capture(account,owner,capture,ledger,secret)
         except (OSError,ValueError,TypeError,KeyError,AttributeError,ValidationError,
                 get_user_model().DoesNotExist,TradingAccount.DoesNotExist):
             raise CommandError('ATTRIBUTION_NOT_APPLIED: verify owner/account, stable capture and bound ledger; no trading changes') from None

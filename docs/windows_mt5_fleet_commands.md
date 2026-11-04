@@ -1,4 +1,15 @@
+Customer provenance after capture import: `.\web\.venv\Scripts\python.exe web/manage.py product_report_attribute --product-account --owner platformowner --account ACCOUNT_UUID --file "PRIVATE_BROKER_CAPTURE.json"`. Current phase checklist: [product_remaining_work.md](product_remaining_work.md).
+
+Current account configuration / read-only recovery: [product_account_configuration.md](product_account_configuration.md). Start/stop/restart remain separate owner runtime requests.
+
 # Windows account workers: local setup and recovery
+
+November 4 execution-worker/supervisor commands and limitations are documented
+in [product_account_runtime.md](product_account_runtime.md). This includes owner
+start/stop/restart/status buttons and equivalent CLI. The host execution supervisor
+may launch approved demo workers; it is **not** the read-only observer command.
+No new scheduled task or execution process was started. Existing commands below
+retain their read-only scope unless explicitly labelled otherwise.
 
 For new unassigned accounts, the 8.4e.1 owner preparation screen and matching
 commands are in [product_terminal_preparation.md](product_terminal_preparation.md).

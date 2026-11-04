@@ -1,0 +1,177 @@
+"""Host-scoped account processes. No MT5 login, policy creation or halt clearing.
+
+One foreground supervisor owns children by Popen handle, never by an arbitrary
+saved PID. Unknown children after supervisor loss require reconciliation rather
+than a second account launch. Bounded transport retries live inside each worker.
+"""
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path, PureWindowsPath
+from uuid import uuid4
+import hashlib
+import json
+import os
+import subprocess
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import connection
+from django.utils import timezone
+from worker_gateway.models import Credential
+from worker_gateway.security import cipher
+from .models import AccountProcess, AccountRuntimeControl, AccountExecutionApproval, AccountLease, WorkerHost, AccountConfiguration
+from .entry_access import operational_issues
+
+
+def private_env():
+    allowed={'SYSTEMROOT','WINDIR','PATH','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA'}
+    return {**{k:v for k,v in os.environ.items() if k.upper() in allowed},'PYTHONUTF8':'1'}
+
+
+def worker_command(action,path):
+    return [str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'),'-m',
+            'trading_app.services.p2_account_worker',action,'--config',str(path)]
+
+
+def inspect_config(path):
+    try:
+        result=subprocess.run(worker_command('validate',path),cwd=settings.BASE_DIR.parent,
+            env=private_env(),capture_output=True,text=True,timeout=15,
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if result.returncode or len(result.stdout)>8192:raise ValueError
+        value=json.loads(result.stdout)
+        if value.get('status')!='CONFIG_VALID':raise ValueError
+        return value
+    except (OSError,ValueError,subprocess.TimeoutExpired):
+        raise ValidationError('ACCOUNT_CONFIG_UNAVAILABLE') from None
+
+
+def launch(path,secret):
+    process=subprocess.Popen(worker_command('run',path)+['--secrets-stdin'],
+        cwd=settings.BASE_DIR.parent,env=private_env(),stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True,
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    try:
+        process.stdin.write(json.dumps({'identity':settings.ACCOUNT_FINGERPRINT_KEY,'transport':secret}))
+        process.stdin.close()
+    except (OSError,ValueError):
+        # EOF makes the child fail credential parsing. Do not lose its handle,
+        # kill a broker terminal, or retry an uncertain launch.
+        try:process.stdin.close()
+        except OSError:pass
+    return process
+
+
+@contextmanager
+def host_lock(host_id):
+    key=int.from_bytes(hashlib.sha256(('execution-supervisor:'+str(host_id)).encode()).digest()[:8],'big',signed=True)
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_try_advisory_lock(%s)',[key]);acquired=cursor.fetchone()[0]
+    try:yield acquired
+    finally:
+        if acquired:
+            with connection.cursor() as cursor:cursor.execute('SELECT pg_advisory_unlock(%s)',[key])
+
+
+class Supervisor:
+    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch):
+        self.host_id=host_id;self.directory=Path(config_dir)
+        if not self.directory.is_absolute() or self.directory.resolve()!=self.directory.absolute():
+            raise ValidationError('PRIVATE_CONFIG_DIRECTORY_REQUIRED')
+        self.identity=uuid4();self.children={};self.inspector=inspector;self.launcher=launcher
+
+    def prepared(self,account_id,host,now):
+        if AccountConfiguration.objects.filter(account_id=account_id,check_until__gt=now).exists():
+            raise ValidationError('ACCOUNT_PREPARATION_BUSY')
+        if not (settings.WORKER_GATEWAY_ENABLED and settings.NATIVE_GRANTS_ENABLED and settings.LIVE_SIGNALS_ENABLED):
+            raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
+        approval=AccountExecutionApproval.objects.select_related('account','actor','slot').filter(pk=account_id).first()
+        if (not approval or not approval.enabled or approval.expires_at<=now or approval.slot.host_id!=host.pk
+            or not approval.actor.is_active or not approval.actor.is_superuser or approval.account.environment!='demo'):
+            raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
+        path=self.directory/(str(account_id)+'.json')
+        if path.resolve()!=path.absolute():raise ValidationError('ACCOUNT_CONFIG_REDIRECTED')
+        data=self.inspector(path)
+        if not approval.manifest_digest or data.get('manifest_digest')!=approval.manifest_digest:
+            raise ValidationError('ACCOUNT_MANIFEST_REVIEW_REQUIRED')
+        if (data['account_id']!=str(account_id) or data['settings_digest']!=approval.settings_digest
+            or data['identity']!=approval.identity_fingerprint
+            or PureWindowsPath(data['terminal_path'])!=PureWindowsPath(approval.terminal_path)):
+            raise ValidationError('ACCOUNT_CONFIG_BINDING_CHANGED')
+        expiry=datetime.fromisoformat(data['expires_at'])
+        if timezone.is_naive(expiry) or not now<expiry<=approval.expires_at:
+            raise ValidationError('ACCOUNT_CONFIG_EXPIRY_INVALID')
+        key=Credential.objects.select_related('worker').filter(pk=data['key_id']).first()
+        if (not key or not key.active or not key.worker.active or key.expires_at<=now
+            or set(key.scopes)!={'native.authorize','signals.consume','runtime.lease'}
+            or list(key.worker.accounts.values_list('pk',flat=True))!=[account_id]
+            or key.worker.streams.exists()):
+            raise ValidationError('DEDICATED_ACCOUNT_CREDENTIAL_REQUIRED')
+        # Reuse operational checks without manufacturing an execution lease.
+        issues=[item for item in operational_issues(approval.account,now,None,None)
+                if item!='EXECUTION_LEASE_REQUIRED']
+        if issues:raise ValidationError(issues[0])
+        if AccountLease.objects.filter(account_id=account_id,expires_at__gt=now).exists():
+            raise ValidationError('ACCOUNT_LEASE_BUSY')
+        try:secret=cipher().decrypt(key.encrypted_secret.encode()).decode()
+        except Exception:raise ValidationError('ACCOUNT_CREDENTIAL_UNAVAILABLE') from None
+        return path,secret
+
+    def step(self):
+        host=WorkerHost.objects.get(pk=self.host_id);now=timezone.now()
+        # Existing child handles are observed even when the host is disabled.
+        for account_id,process in list(self.children.items()):
+            row=AccountProcess.objects.get(pk=account_id)
+            try:result=process.poll()
+            except OSError:
+                row.state='UNKNOWN';row.code='PROCESS_OBSERVATION_UNAVAILABLE';row.save()
+                AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
+                continue
+            if result is None:
+                row.state='RUNNING';row.code='PROCESS_ALIVE_READINESS_SEPARATE'
+            else:
+                row.state='EXITED';row.code='PROCESS_EXIT_REVIEW_REQUIRED';row.exit_code=result
+                del self.children[account_id]
+            row.save()
+        if not host.enabled:
+            AccountLease.objects.filter(account_id__in=self.children).update(expires_at=now)
+            return dict(status='HOST_DISABLED',active=len(self.children))
+        query=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).order_by('updated_at')
+        for desired in query:
+            account_id=desired.account_id
+            row=AccountProcess.objects.filter(pk=account_id).first()
+            if account_id in self.children:
+                if desired.desired!='running' or desired.revision!=row.revision:
+                    AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
+                    row.state='STOPPING';row.code='WAITING_FOR_WORKER_EXIT';row.save()
+                continue
+            if row and row.state in ('STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED'):
+                # No PID adoption or killing; a supervisor restart cannot prove
+                # a previous worker's send outcome. Preserve the journal/lease.
+                row.state='ORPHANED';row.code='PREVIOUS_PROCESS_RECONCILIATION_REQUIRED';row.save()
+                continue
+            if desired.desired!='running' or (row and desired.revision<=row.revision and row.state!='WAITING'):continue
+            if len(self.children)>=min(host.capacity,host.concurrency):continue
+            # Record a launch intent BEFORE Popen. Any supervisor loss between
+            # this write and observing exit becomes an orphan, not a duplicate.
+            row,_=AccountProcess.objects.update_or_create(account_id=account_id,defaults=dict(
+                host=host,supervisor=self.identity,revision=desired.revision,pid=None,exit_code=None,
+                state='STARTING',code='VALIDATING_LAUNCH'))
+            try:
+                path,secret=self.prepared(account_id,host,now)
+                process=self.launcher(path,secret)
+                self.children[account_id]=process
+                row.pid=process.pid;row.code='PROCESS_STARTED_READINESS_SEPARATE'
+            except ValidationError as error:
+                row.code=error.messages[0][:64]
+                # These checks happen before Popen: retrying cannot duplicate an
+                # order. Unknown process exits and binding changes never use it.
+                row.state='WAITING' if row.code in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE',
+                    'BROKER_OBSERVATION_STALE'} else 'BLOCKED'
+            except Exception:
+                row.state='BLOCKED';row.code='ACCOUNT_PROCESS_LAUNCH_FAILED'
+            row.save()
+        return dict(status='SUPERVISOR_OBSERVED',active=len(self.children),broker_readiness_claimed=False)
+
+    def fence_owned(self):
+        """Graceful supervisor exit: revoke new grants, never kill or liquidate."""
+        AccountLease.objects.filter(account_id__in=self.children).update(expires_at=timezone.now())

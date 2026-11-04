@@ -1,0 +1,43 @@
+"""Product Telegram collector. Uses its own session, never the demo session."""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+from trading_app.p2.config import load_recorder_settings,local_path
+from trading_app.p2.demo.account_publisher import PublisherClient,PublisherOutbox,collect
+from trading_app.p2.demo.account_runtime import safe_error
+from trading_app.p2.storage.journal import WriterLock
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=['validate','run'])
+    parser.add_argument('--routes',required=True,type=Path,help='Private JSON mapping Telegram chat IDs to product stream IDs')
+    parser.add_argument('--origin',required=True)
+    parser.add_argument('--key-id',required=True)
+    args=parser.parse_args(argv)
+    root=Path(__file__).resolve().parents[3]
+    try:
+        settings=load_recorder_settings(root)
+        routes={int(k):v for k,v in json.loads(args.routes.read_text()).items()}
+        if set(routes)!=set(settings.providers):raise ValueError('PRODUCT_COLLECTOR_ROUTES_MISMATCH')
+        client=PublisherClient(args.origin,args.key_id,os.environ.get('PRODUCT_PUBLISHER_HMAC_SECRET','0'*64) if args.action=='validate' else os.environ.get('PRODUCT_PUBLISHER_HMAC_SECRET',''),1)
+        folder=local_path(root,'data/product_platform/telegram_collector')
+        if args.action=='validate':
+            if any(type(v) is not int or v<1 for v in routes.values()):raise ValueError('PRODUCT_STREAM_INVALID')
+            print('PRODUCT_COLLECTOR_CONFIG_VALID_NO_CONNECTION');return 0
+        with WriterLock(folder/'collector.lock'):
+            from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
+            if not (folder/'telegram.session').exists():raise ValueError('PRODUCT_COLLECTOR_SEPARATE_LOGIN_REQUIRED')
+            if (folder/'collector.stop').exists():raise ValueError('PRODUCT_COLLECTOR_STOP_REQUESTED')
+            source=TelethonSource(settings,folder/'telegram')
+            asyncio.run(collect(source,PublisherOutbox(folder/'outbox.json',routes),client,folder/'collector.stop'))
+        return 0
+    except KeyboardInterrupt:
+        print('PRODUCT_COLLECTOR_STOPPED');return 130
+    except Exception as error:
+        print(safe_error(error));return 1
+
+
+if __name__=='__main__':raise SystemExit(main())

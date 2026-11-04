@@ -396,6 +396,7 @@ class AccountExecutionApproval(models.Model):
     identity_fingerprint = models.CharField(max_length=64)
     account_key = models.CharField(max_length=64)
     settings_digest = models.CharField(max_length=64)
+    manifest_digest = models.CharField(max_length=64, blank=True, default='')
     enabled = models.BooleanField(default=False)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -410,4 +411,67 @@ class NativeGrantEvent(models.Model):
     request_digest = models.CharField(max_length=64)
     code = models.CharField(max_length=48)
     expires_at = models.DateTimeField(null=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class AccountRuntimeControl(models.Model):
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
+    desired = models.CharField(max_length=12, default='stopped')
+    revision = models.PositiveBigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class RuntimeControlEvent(models.Model):
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    action = models.CharField(max_length=12)
+    reason = models.CharField(max_length=300)
+    source = models.CharField(max_length=8)
+    revision = models.PositiveBigIntegerField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['actor','request_id'],name='runtime_control_once')]
+
+
+class AccountProcess(models.Model):
+    """Process evidence, never a claim that broker state is reconciled."""
+    account = models.OneToOneField('trading.TradingAccount',primary_key=True,on_delete=models.PROTECT)
+    host = models.ForeignKey(WorkerHost,on_delete=models.PROTECT)
+    supervisor = models.UUIDField()
+    revision = models.PositiveBigIntegerField()
+    pid = models.PositiveIntegerField(null=True)
+    state = models.CharField(max_length=16)
+    code = models.CharField(max_length=64)
+    exit_code = models.IntegerField(null=True)
+    observed_at = models.DateTimeField(auto_now=True)
+
+
+class AccountConfiguration(models.Model):
+    """Immutable settings proposal; preparation evidence is never order evidence."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    manifest = models.JSONField()
+    digest = models.CharField(max_length=64)
+    enrollment_version = models.UUIDField()
+    state = models.CharField(max_length=16, default='DRAFT')
+    check_token = models.UUIDField(null=True)
+    check_until = models.DateTimeField(null=True)
+    prepared_at = models.DateTimeField(null=True)
+    account_key = models.CharField(max_length=64, blank=True)
+    recovery_result = models.JSONField(default=dict)
+    code = models.CharField(max_length=64, default='CONFIGURATION_REVIEW_REQUIRED')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account','digest'], name='account_configuration_once')]
+
+
+class ConfigurationEvent(models.Model):
+    configuration = models.ForeignKey(AccountConfiguration, on_delete=models.PROTECT, related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    action = models.CharField(max_length=16)
+    code = models.CharField(max_length=64)
     recorded_at = models.DateTimeField(auto_now_add=True)

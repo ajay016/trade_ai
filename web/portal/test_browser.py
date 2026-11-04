@@ -22,6 +22,76 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
+    def test_customer_verified_product_trade_report_filters_and_isolation(self):
+        def load_evidence():
+            import hashlib,hmac
+            from reporting.test_broker_import import fixture_report
+            from reporting.broker_import import import_capture,fingerprint
+            from reporting.attribution import attribute_product_capture
+            capture=fixture_report();identity=capture['account']
+            self.account.server=identity['server']
+            self.account.identity_fingerprint=fingerprint('Fixture',identity['server'],identity['login']);self.account.save()
+            import_capture(self.account,capture)
+            secret=hmac.new(b'f'*40,str(self.account.pk).encode(),hashlib.sha256).digest()
+            binding=dict(version=1,account_id=str(self.account.pk),identity_fingerprint=self.account.identity_fingerprint,settings_digest='a'*64)
+            ledger=dict(version=1,scope='product_demo:'+str(self.account.pk),settings_digest='a'*64,
+                binding=hmac.new(secret,str([identity['login'],identity['server']]).encode(),hashlib.sha256).hexdigest(),
+                attempts={'a':dict(status='CLOSED',request=dict(signal_key='browser-channel-signal',allocation=1,symbol='XAUUSD',side='BUY',volume='.02'),
+                    evidence=dict(history_verified=True,position_id=99,deal_tickets=[100]))})
+            attribute_product_capture(self.account,self.owner,capture,ledger,binding,b'f'*40)
+        self.db(load_evidence)
+        self.login('alice');self.go('/trades/')
+        self.page.get_by_label('Origin',exact=True).select_option('bot')
+        self.page.get_by_role('button',name='Apply filters',exact=True).click()
+        expect(self.page.get_by_text('· browser-channel-signal',exact=False)).to_be_visible()
+        self.page.get_by_label('Origin',exact=True).select_option('unknown')
+        self.page.get_by_role('button',name='Apply filters',exact=True).click()
+        expect(self.page.get_by_text('· browser-channel-signal',exact=False)).to_have_count(0)
+        self.go('/overview/');self.logout();self.login('bob');self.go('/trades/?origin=bot')
+        expect(self.page.get_by_text('· browser-channel-signal',exact=False)).to_have_count(0)
+
+    def test_account_configuration_navigation_upload_errors_and_scope(self):
+        self.login('owner');self.go(f'/controllers/accounts/{self.account.pk}/runtime/')
+        self.page.get_by_role('link',name='Review account configuration',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Account configuration',exact=True)).to_be_visible()
+        self.page.get_by_label('Account manifest JSON',exact=True).set_input_files(
+            {'name':'invalid.json','mimeType':'application/json','buffer':b'{"version":1,"version":2}'})
+        self.page.get_by_role('button',name='Stage configuration',exact=True).click()
+        expect(self.page.get_by_role('alert')).to_contain_text('ACCOUNT_CONFIG_INVALID')
+        from operations.models import AccountConfiguration
+        row=self.db(lambda:AccountConfiguration.objects.create(account=self.account,actor=self.owner,manifest={'settings':{'lot':'0.02'}},
+            digest='a'*64,enrollment_version=uuid.uuid4()))
+        self.page.reload()
+        self.page.get_by_role('button',name='Reconcile / resume check - no orders',exact=True).click()
+        expect(self.page.get_by_role('alert')).to_contain_text('CONFIGURATION_CHANGED')
+        self.page.get_by_role('button',name='Revoke configuration',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('CONFIGURATION_REVOKED')
+        self.db(row.refresh_from_db);self.assertEqual(row.state,'REVOKED')
+        expect(self.page.get_by_role('heading',name='Equivalent server commands',exact=True)).to_be_visible()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+        self.go('/overview/');self.logout();self.login('alice')
+        self.assertEqual(self.go(f'/controllers/accounts/{self.account.pk}/configuration/').status,403)
+
+    def test_account_runtime_requests_and_commands(self):
+        self.login('owner');self.go(f'/controllers/accounts/{self.account.pk}/order-intents/')
+        self.page.get_by_role('link',name='Account trading worker →',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Account trading worker',exact=True)).to_be_visible()
+        self.page.get_by_label('Reason',exact=True).fill('Browser stop test')
+        self.page.get_by_role('button',name='Request stop',exact=True).click()
+        expect(self.page.get_by_role('status')).to_contain_text('Runtime request recorded')
+        expect(self.page.get_by_text('Browser stop test',exact=False)).to_be_visible()
+        self.page.get_by_label('Reason',exact=True).fill('Cannot activate unapproved account')
+        self.page.get_by_role('button',name='Request start',exact=True).click()
+        expect(self.page.get_by_role('alert')).to_contain_text('PRODUCT_RUNTIME_NOT_ACTIVATED')
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+        self.go('/overview/');self.logout();self.login('alice')
+        self.assertEqual(self.go(f'/controllers/accounts/{self.account.pk}/runtime/').status,403)
+
     def test_message_replay_routing_import_receipt_and_customer_denial(self):
         import json
         from operations.test_signal_inbox import message

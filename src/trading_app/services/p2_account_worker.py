@@ -1,0 +1,44 @@
+"""Explicit product worker process; does not control the legacy demo controller."""
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from trading_app.p2.demo.account_launcher import load_config,run
+from trading_app.p2.demo.account_runtime import safe_error
+from trading_app.p2.recorder import read_status
+
+
+def main(argv=None):
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action',choices=['validate','prepare','reconcile','run','status'])
+    parser.add_argument('--config',required=True,type=Path)
+    parser.add_argument('--secrets-stdin',action='store_true',help='Host-injected credentials; never put secrets in arguments')
+    args=parser.parse_args(argv)
+    try:
+        config=load_config(args.config)
+        if args.action=='validate':
+            result=dict(status='CONFIG_VALID',account_id=config.binding.account_id,
+                        settings_digest=config.settings.digest,orders_sent=0,approval_checked=False,
+                        identity=config.binding.identity_fingerprint,terminal_path=config.binding.terminal_path,
+                        key_id=config.key_id,workspace=str(config.workspace),expires_at=config.expires_at,
+                        manifest_digest=config.manifest_digest)
+        elif args.action=='status':
+            result=read_status(config.workspace/config.binding.account_id/'runtime.json')
+        else:
+            if args.secrets_stdin:
+                values=json.loads(sys.stdin.read(8193))
+                if set(values)!={'identity','transport'}:raise ValueError('PRODUCT_SECRETS_INVALID')
+                identity=values['identity'].encode();secret=values['transport']
+            else:
+                identity=os.environ.get('PRODUCT_ACCOUNT_IDENTITY_SECRET','').encode()
+                secret=os.environ.get('PRODUCT_WORKER_HMAC_SECRET','')
+            result=run(config,identity,secret,prepare_only=args.action=='prepare',reconcile_only=args.action=='reconcile')
+        print(json.dumps(result));return 0
+    except KeyboardInterrupt:
+        print('PRODUCT_WORKER_STOPPED_POSITIONS_UNCHANGED');return 130
+    except Exception as error:
+        print(safe_error(error));return 1
+
+
+if __name__=='__main__':raise SystemExit(main())

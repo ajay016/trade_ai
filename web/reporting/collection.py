@@ -37,7 +37,7 @@ def collect_worker_tick(account, actor, *, interval=60, now=None):
         raise ValidationError('Verified active demo worker binding required for collection')
     # Owner-demo attribution is specific to the root workspace. Never attach its
     # controller logs or native-ledger evidence to another customer's account.
-    return _collect(account,actor,worker.slot.terminal_path,interval=interval,now=now,legacy=account.owner_id==actor.pk)
+    return _collect(account,actor,worker.slot.terminal_path,interval=interval,now=now,legacy=False)
 
 
 def _collect(account, owner, terminal_path, *, interval=60, now=None, legacy=True):
@@ -120,12 +120,12 @@ def _locked_tick(account, owner, terminal, interval, now, *, legacy=True):
     progress.next_due_at = now+timedelta(seconds=interval)
     progress.save()
     attribution = 'NOT_ATTEMPTED'
-    if legacy and progress.status in ('CAUGHT_UP','CATCHING_UP') and account.environment=='demo' and result.get('report_file'):
+    if progress.status in ('CAUGHT_UP','CATCHING_UP') and account.environment=='demo' and result.get('report_file'):
         # A separately bound provenance read cannot invalidate imported broker
         # accounting. Changed/unavailable ledger evidence stays unknown for retry.
         try:
             call_command('product_report_attribute', account=str(account.pk),owner=owner.username,
-                         file=result['report_file'],stdout=StringIO())
+                         file=result['report_file'],product_account=not legacy,stdout=StringIO())
             attribution='VERIFIED'
         except CommandError:
             attribution='SOURCE_RETRY_REQUIRED'

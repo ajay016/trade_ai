@@ -34,6 +34,16 @@ def recover_halt(broker, settings, approval_path, secret, audit_path, clock):
     """Never resend, close, erase loss history, or infer away an uncertain order."""
     broker.permit = None
     bind_consent(approval_path, settings, secret, broker)
+    return recover_verified_broker(broker,settings,audit_path,clock)
+
+
+def recover_verified_broker(broker, settings, audit_path, clock):
+    """Shared evidence reconciliation after caller-specific binding validation.
+
+    Legacy callers must bind consent; product callers must hold their account
+    session locks and verify the immutable account binding. This never grants send.
+    """
+    broker.permit = None
     native = broker.reconcile()
     broker.review_account_movements = True
     try:

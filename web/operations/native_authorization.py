@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
-from .models import AccountExecutionApproval, BrokerEnrollment, AccountWorker, NativeGrantEvent
+from .models import AccountExecutionApproval, BrokerEnrollment, AccountWorker, NativeGrantEvent,AccountRuntimeControl
 from .entry_access import require_dispatch_checks
 from .services import checked_lease
 
@@ -23,6 +23,8 @@ def digest(value):
 @transaction.atomic
 def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now):
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    control=AccountRuntimeControl.objects.filter(pk=account_id).first()
+    if not control or control.desired!='running':raise ValidationError('RUNTIME_STOP_REQUESTED')
     try:lease=checked_lease(account.pk,worker,epoch,now)
     except ValidationError:raise ValidationError('EXECUTION_LEASE_REQUIRED') from None
     approval=AccountExecutionApproval.objects.select_related('actor','slot').filter(pk=account.pk).first()

@@ -6,6 +6,8 @@ urlpatterns += [path('controllers/report-collection/', views.fleet_reports, name
 urlpatterns += [path('controllers/message-inbox/', views.signal_inbox, name='signal-inbox')]
 urlpatterns += [path('controllers/email-check/', views.email_check, name='email-check')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/order-intents/', views.order_intents, name='order-intents')]
+urlpatterns += [path('controllers/accounts/<uuid:account_id>/runtime/', views.account_runtime, name='account-runtime')]
+urlpatterns += [path('controllers/accounts/<uuid:account_id>/configuration/', views.account_configuration, name='account-configuration')]
 urlpatterns += [path('controllers/provisioning/', views.provisioning, name='terminal-provisioning')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_operations, name='account-operations')]

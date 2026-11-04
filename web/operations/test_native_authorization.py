@@ -3,7 +3,7 @@ from uuid import uuid4
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from .test_entry_access import EntryAccessFixtures
-from .models import AccountExecutionApproval, NativeGrantEvent, BrokerEnrollment, AccountLease, PlatformControl
+from .models import AccountExecutionApproval, NativeGrantEvent, BrokerEnrollment, AccountLease, PlatformControl,AccountRuntimeControl
 from .native_authorization import authorize,approval_status
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -14,6 +14,7 @@ import json
 class NativeAuthorizationFixtures(EntryAccessFixtures):
     def setUp(self):
         super().setUp()
+        AccountRuntimeControl.objects.create(account=self.a,desired='running')
         enrollment=BrokerEnrollment.objects.get(pk=self.a.pk)
         slot=self.a.terminalpreparation.slot
         self.approval=AccountExecutionApproval.objects.create(account=self.a,actor=self.root,slot=slot,

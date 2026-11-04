@@ -100,6 +100,16 @@ def acknowledge_signal(account_id,worker_id,body):
     return acknowledge(account_id,worker_id,**data)
 
 
+def runtime_lease(account_id,worker_id,body):
+    from operations.runtime_lease import renew
+    if not settings.NATIVE_GRANTS_ENABLED or not settings.LIVE_SIGNALS_ENABLED:
+        raise Rejected('RUNTIME_DISABLED',503)
+    data=json_object(body)
+    if set(data)!={'epoch','settings_digest','account_key','identity','terminal_path'}:
+        raise Rejected('INVALID_RUNTIME_LEASE',400)
+    return renew(account_id,worker_id,**data)
+
+
 async def handle(request,account_id,scope,operation):
     try:
         if not settings.WORKER_GATEWAY_ENABLED:raise Rejected('GATEWAY_DISABLED',503)
@@ -157,3 +167,9 @@ async def request_signal(account_id:UUID,request:Request):
 async def confirm_signal(account_id:UUID,request:Request):
     if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
     return await handle(request,account_id,'signals.consume',acknowledge_signal)
+
+
+@app.post('/v1/accounts/{account_id}/runtime-lease/')
+async def renew_runtime(account_id:UUID,request:Request):
+    if request.url.scheme!='https':return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,account_id,'runtime.lease',runtime_lease)

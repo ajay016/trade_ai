@@ -1,4 +1,70 @@
+## November 4 current product checkpoint — configuration, recovery, attribution
+
+Current completed/left categories: [product_remaining_work.md](product_remaining_work.md).
+Local PC8.6c.3b/8.4f configuration review/prepare/approve/export/revoke and8.6d.2
+read-only reconciliation/resume-check UI+CLI are implemented.8.5e now links customer
+broker deals to that customer's private ledger; unknown rows are not guessed manual.
+Actual multi-account acceptance remains. Next implementation:8.6e broker-confirmed
+Close all, then8.6f order-aware automated recovery. This supersedes older next-step
+notes below, without marking actual activation or whole Phase8 complete.
+
 # Windows MT5 account hosting — November 2, 2026
+
+## Architecture review clarification — November 4
+
+Owner direction: continue the existing plan and incorporate useful evidence;
+do not adopt tools simply because another assistant recommended them. No phase
+renumbering, risk changes, trading activation or ML changes follow from this note.
+
+- **Local PC8.6f/8.6g:** document the queue/supervisor decision. Compare current
+  PostgreSQL coordination with established task systems for ordering, duplicate
+  delivery, restart recovery, monitoring, maintenance and operating cost. Celery
+  and Redis are candidates, not dependencies or approved architecture changes.
+  Separate background billing/email/report jobs from terminal-bound execution.
+  The current Telegram collector already uses asyncio.
+- **Local PC8.6g / Live server8.8d:** measure per-terminal memory/CPU, queue age,
+  signal-to-submit latency (including p95/p99), failures and recovery during
+  simultaneous account bursts. Define acceptance thresholds before measurement.
+  Synthetic account counts cannot certify real MT5 host capacity; size the host
+  pool from measured results, not an assumed40–50 accounts per terminal.
+- **Live server8.7c/e /8.8d:** test the Windows supervisor and actual terminal
+  user-session lifecycle across service restart, logoff and reboot. Do not assume
+  wrapping a process as a Windows Service proves MT5 works in that session.
+  Verify exclusive account ownership and no duplicate submissions after recovery.
+- **Local PC8.6d/f / Live server8.7e:** distinguish process alive, terminal
+  connected, message backlog and execution readiness in status/alerts. Record
+  account-scoped action identifiers, broker results and recovery history without
+  exposing credentials. Recoverable failures must be isolated to the affected
+  account; uncertain order outcomes require broker reconciliation before retry.
+
+Keep one isolated standard MT5 terminal/worker per continuously connected broker
+account. Shared-terminal account switching is not simultaneous account routing.
+These are clearer acceptance criteria for existing phases, not extra phases.
+The next implementation remains8.6c.3b/8.4f configuration/activation workflow.
+
+References checked in the accompanying discussion:
+[MetaQuotes account switching](https://www.metatrader5.com/en/terminal/help/start_advanced/account_manage),
+[Exness separate instances](https://get.exness.help/hc/en-us/articles/360020561100-Can-I-open-many-platforms-and-trade-on-a-single-device),
+[Celery platform and broker support](https://docs.celeryq.dev/en/stable/getting-started/introduction.html).
+
+## November 4 current status — later checkpoint supersedes older notes
+
+Local PC8.6c.3b/8.4f now includes account launch/serial monitoring, authenticated
+renewable leases and a separate durable live publisher.8.6d.2 now includes owner
+web/CLI lifecycle requests and host supervisor process start/stop/restart/status
+coordination. Unknown process outcomes do not become blind restarts. No actual
+trading activation was performed. Details/tests/commands:
+[product_account_runtime.md](product_account_runtime.md).
+
+| Category | Remaining phases/subphases |
+|---|---|
+| Local PC |8.6c.3b/8.4f policy configuration and activation workflow;8.6d.2 reconciliation/resume;8.6e actual Close all;8.6f order-aware crash/failover recovery;8.5e attribution;8.6c.3c/8.8c real multi-account acceptance;8.6g measured MT5 capacity |
+| Live server |8.7c–f hosting/domain, Windows service/network/secrets/alerts/backup recovery;8.8d–e deployed load, security, outage and pilot acceptance |
+| Payment + email |8.4d/g Whop/crypto setup and real acceptance;8.3g final payment terms;8.1d/8.8b real email delivery |
+
+Fresh managed-terminal login, owner MFA and separate collector login/TLS keys are
+real-acceptance prerequisites. They do not make unfinished coding complete.
+No risk settings, demo controller or ML work was changed.
 
 <!-- live-message-transport-20261103-start -->
 ## November 3 continuation — authenticated live receipt transport
@@ -126,8 +192,8 @@ and hosting. Secondary personal email is for testing once securely configured.
 | 8.6c.2 | Separate bounded read-only processes, terminal identity checks, node heartbeat and retry recovery | November3 actual Exness/IC Markets demo observers passed together; wrong-terminal reads rejected. Simulated fault tests passed; not multi-account trading acceptance |
 | 8.4e.1 | Owner-approved executable snapshots, disabled slot reservations and isolated terminal file preparation | Implemented locally with owner screen and shared CLI; no terminal launch or credentials |
 | 8.4e.2 | Secure credential enrollment, broker access verification, portable startup and onboarding loop | Local code implemented;351 product tests plus4 hidden-launcher tests passed. Fresh real prepared-account login/terminal persistence acceptance remains; no onboarding task enabled |
-| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Account-native adapter and durable HMAC/TLS grant service implemented/tested with injected MT5; real message-to-order worker integration/activation remains pending |
-| 8.6d–e | Owner start/recover/status and latched close-all, broker confirmations | Pending real adapter integration |
+| 8.4f / 8.6c.3 | Account-specific Telegram dispatch, entitlement at send, private ledgers and unchanged deterministic risk controls | Adapter, serial runtime/launcher, publisher, grant renewal and host supervisor implemented/tested with injected MT5; account policy configuration/approval workflow is now implemented; actual activation and real multi-account acceptance remain |
+| 8.6d–e | Owner start/recover/status and latched close-all, broker confirmations | Owner Start/Stop/Restart requests, CLI and host process observations implemented. Read-only reconciliation/resume-check now implemented; real Close all remains |
 | 8.6f | Read-only worker failure recovery, bounded retries, expired leases and stale-result fencing | First subset in c.2; order-aware recovery and host failover remain pending |
 | 8.6g | 100/200/300-account scheduling tests, concurrent worker tests, measured real MT5/node capacity | Synthetic scale first; real broker capacity must be measured independently |
 | 8.7c–f | Windows node bootstrap/service identity, private network, secrets, signed releases, alerts, backups and host recovery | Pending deployment acceptance; no VPS purchased |
