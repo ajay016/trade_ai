@@ -236,6 +236,13 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
             self.assertIn('--secrets-stdin',argv)
             self.assertEqual(popen.call_args.kwargs['env'],private_env())
 
+    @override_settings(WORKER_CA_FILE='C:/private/node-ca.pem')
+    def test_only_explicit_product_ca_is_forwarded(self):
+        with patch.dict('os.environ',{'SSL_CERT_FILE':'wrong.pem','PRODUCT_WORKER_CA_FILE':'untrusted.pem'}):
+            env=private_env()
+        self.assertEqual(env['PRODUCT_WORKER_CA_FILE'],'C:/private/node-ca.pem')
+        self.assertNotIn('SSL_CERT_FILE',env)
+
 
 class SupervisorConcurrencyTests(TransactionTestCase):
     def test_only_one_connection_owns_host_until_lock_release(self):

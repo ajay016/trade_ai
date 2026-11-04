@@ -21,11 +21,14 @@ def subscription(request):
     sub = Subscription.objects.select_related("package").filter(owner=request.user).first()
     if not sub:
         return JsonResponse({"subscription":None,"payments_connected":False})
+    from portal.tables import paginate
+    try:invoice_rows,paging,_=paginate(request,sub.invoices.all(),{'time':'period_start','amount':'amount'},'-time',prefix='invoices_')
+    except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
     invoices = [{"id":str(i.id),"period_start":i.period_start.isoformat(),"period_end":i.period_end.isoformat(),
                  "amount":str(i.amount),"currency":i.currency,"paid_at":i.paid_at.isoformat() if i.paid_at else None,
-                 "access_end":i.access_end.isoformat()} for i in sub.invoices.order_by("-period_start")[:24]]
+                 "access_end":i.access_end.isoformat()} for i in invoice_rows]
     return JsonResponse({"subscription":{"id":str(sub.id),"package":package_data(sub.package),
-                        **entitlement(sub),"invoices":invoices},"payments_connected":False})
+                        **entitlement(sub),"invoices":invoices,"invoice_pages":paging},"payments_connected":False})
 
 
 @require_http_methods(["GET","POST"])
@@ -36,7 +39,10 @@ def packages(request):
         rows = PackageVersion.objects.order_by("name","version")
         if not request.user.is_superuser:
             rows = rows.filter(active=True)
-        return JsonResponse({"packages":[package_data(p) for p in rows[:100]]})
+        from portal.tables import paginate
+        try:rows,paging,_=paginate(request,rows,{'name':'name','version':'version','price':'price'},'name',prefix='packages_')
+        except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
+        return JsonResponse({"packages":[package_data(p) for p in rows],"package_pages":paging})
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
     try:

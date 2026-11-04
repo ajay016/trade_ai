@@ -156,8 +156,9 @@ def finish(job, result, *, at=None):
     return True
 
 
-def status_rows(*, owner=None, offset=0, limit=100):
-    query = AccountWorker.objects.select_related('account', 'slot__host').order_by('created_at', 'account_id')
+def status_rows(*, owner=None, offset=0, limit=100, query=None):
+    if query is None:
+        query = AccountWorker.objects.select_related('account', 'slot__host').order_by('created_at', 'account_id')
     if owner is not None:
         query = query.filter(account__owner=owner)
     now = timezone.now()

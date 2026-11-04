@@ -6,6 +6,7 @@ urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out
 urlpatterns += [path('workspace/options/<slug:kind>/',options,name='workspace-options')]
 urlpatterns += [path('login/verify/',views.verify_login,name='verify-login')]
 urlpatterns += [path('login/verify/qr/',views.login_qr,name='login-qr')]
+urlpatterns += [path('controllers/setup/', views.setup_status, name='setup-status')]
 urlpatterns += [path('controllers/report-collection/', views.fleet_reports, name='fleet-report-collection')]
 urlpatterns += [path('controllers/close-all/', views.close_all, name='owner-close-all')]
 urlpatterns += [path('controllers/resources/', views.terminal_resources, name='terminal-resources')]

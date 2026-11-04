@@ -25,7 +25,9 @@ from . import account_auto_recovery
 
 def private_env():
     allowed={'SYSTEMROOT','WINDIR','PATH','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA'}
-    return {**{k:v for k,v in os.environ.items() if k.upper() in allowed},'PYTHONUTF8':'1'}
+    env={**{k:v for k,v in os.environ.items() if k.upper() in allowed},'PYTHONUTF8':'1'}
+    if settings.WORKER_CA_FILE:env['PRODUCT_WORKER_CA_FILE']=str(settings.WORKER_CA_FILE)
+    return env
 
 
 def worker_command(action,path):

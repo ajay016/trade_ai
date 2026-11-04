@@ -6,7 +6,7 @@ from datetime import datetime
 import json
 import hashlib
 
-from .account_adapter import AccountBinding,AccountSettings,AccountFeatures,AccountNativeBroker
+from .account_adapter import AccountBinding,AccountSettings,AccountFeatures,AccountNativeBroker,execution_profile
 from .account_controller import AccountController
 from .account_session import AccountSession
 from .account_runtime import RuntimeClient,AccountRuntime,validate_lease
@@ -70,7 +70,7 @@ def load_config(path):
 def native_source(config):
     from trading_app.config import Settings,AppMode,HistoryOffsetMode
     from trading_app.p2.shadow.quote_capture import LocalMT5Source
-    values=Settings(mode=AppMode.DEMO,broker_name=config.settings.broker_name,
+    values=Settings(mode=AppMode.DEMO,broker_name=execution_profile(config.settings.broker_name),
         broker_server=config.settings.expected_server,broker_symbol=config.settings.broker_symbol,
         allow_real_mt5=True,mt5_terminal_path=Path(config.binding.terminal_path),
         mt5_history_offset_mode=HistoryOffsetMode.ICMARKETS_US_DST if config.source_clock=='icmarkets-server' else HistoryOffsetMode.FIXED)

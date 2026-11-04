@@ -55,12 +55,27 @@ def workspace(request):
     if not request.user.is_superuser:
         quotes=quotes.filter(invoice__subscription__owner=request.user)
         claims=claims.filter(quote__invoice__subscription__owner=request.user)
-    result={'quotes':[quote_data(q) for q in quotes.order_by('-created_at')[:100]],
-            'claims':[claim_data(c) for c in claims.order_by('-submitted_at')[:100]],
+    from portal.tables import paginate
+    from django.db.models import Q
+    search=request.GET.get('payment_search','').strip()
+    if len(search)>100:return JsonResponse({'error':'invalid_payment_search'},status=400)
+    if search:
+        quotes=quotes.filter(Q(route__label__icontains=search)|Q(invoice__subscription__owner__email__icontains=search))
+        claims=claims.filter(Q(reference__icontains=search)|Q(quote__invoice__subscription__owner__email__icontains=search))
+    try:
+        quotes,quote_pages,_=paginate(request,quotes,{'time':'created_at','amount':'amount_usdt'},'-time',prefix='quotes_')
+        claims,claim_pages,_=paginate(request,claims,{'time':'submitted_at','status':'status'},'-time',prefix='claims_')
+    except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
+    result={'quotes':[quote_data(q) for q in quotes],
+            'claims':[claim_data(c) for c in claims], 'quote_pages':quote_pages,'claim_pages':claim_pages,
             'automatic_verification':False,'asset':'USDT','can_review':request.user.is_superuser}
     if request.user.is_superuser:
-        invoices=Invoice.objects.filter(paid_at__isnull=True).select_related('subscription__owner').order_by('period_start')[:100]
-        result.update(routes=[route_data(r) for r in PaymentRoute.objects.order_by('-created_at')[:100]],networks=NETWORKS,
+        invoices=Invoice.objects.filter(paid_at__isnull=True).select_related('subscription__owner').order_by('period_start','pk')[:25]
+        route_query=PaymentRoute.objects.all()
+        if search:route_query=route_query.filter(label__icontains=search)
+        try:route_rows,route_pages,_=paginate(request,route_query,{'time':'created_at','name':'label'},'-time',prefix='routes_')
+        except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
+        result.update(routes=[route_data(r) for r in route_rows],route_pages=route_pages,networks=NETWORKS,
             invoices=[{'id':str(i.pk),'username':i.subscription.owner.username,'amount':str(i.amount),'currency':i.currency} for i in invoices])
     return JsonResponse(result)
 

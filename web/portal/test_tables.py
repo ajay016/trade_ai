@@ -69,3 +69,38 @@ class TableTests(TestCase):
         self.assertContains(self.client.get('/users/'),'Customer directory')
         result=self.client.get('/api/v1/reports/',{'page':999999}).json()
         self.assertEqual(result['paging']['number'],103)
+
+    def test_large_worker_pages_filter_scope_and_stable_order(self):
+        from operations.models import AccountWorker
+        accounts=TradingAccount.objects.bulk_create([TradingAccount(owner=self.owner,label=f'Worker {i:03}',broker='Fixture',server='Demo',masked_login='***') for i in range(130)])
+        AccountWorker.objects.bulk_create([AccountWorker(account=a) for a in accounts])
+        self.assertEqual(self.client.get('/api/v1/root/fleet/').status_code,403)
+        self.client.force_login(self.root)
+        first=self.client.get('/api/v1/root/fleet/',{'fleet_page':5}).json()
+        self.assertEqual(first['total'],130);self.assertEqual(len(first['workers']),25)
+        self.assertEqual(first['workers'][0]['label'],'Worker 100')
+        result=self.client.get('/api/v1/root/fleet/',{'fleet_search':'Worker 12'}).json()
+        self.assertEqual(result['total'],10)
+        self.assertEqual(self.client.get('/api/v1/root/fleet/',{'fleet_sort':'password'}).status_code,400)
+        self.assertContains(self.client.get('/controllers/',{'fleet_page':6}),'Worker 129')
+        self.assertContains(self.client.get('/overview/'),'132')
+
+    def test_broker_snapshot_query_count_is_bounded_and_customer_scoped(self):
+        from django.test.utils import CaptureQueriesContext
+        from django.db import connection
+        TradingAccount.objects.bulk_create([TradingAccount(owner=self.owner,label=f'Capture {i:03}',broker='Fixture',server='Demo',masked_login='***') for i in range(70)])
+        with CaptureQueriesContext(connection) as queries:
+            response=self.client.get('/api/v1/broker-snapshots/',{'snapshots_page':3}).json()
+        self.assertLessEqual(len(queries),8)
+        self.assertEqual(response['paging']['count'],71)
+        self.assertEqual(len(response['snapshots']),21)
+        self.assertNotIn('Private',[r['label'] for r in response['snapshots']])
+        self.assertEqual(self.client.get('/api/v1/broker-snapshots/',{'snapshots_sort':'password'}).status_code,400)
+        self.assertEqual(self.client.get('/api/v1/broker-snapshots/',{'account':self.hidden.pk}).status_code,404)
+
+    def test_account_detail_capture_scope_survives_large_account_list(self):
+        TradingAccount.objects.bulk_create([TradingAccount(owner=self.owner,label=f'A {i:03}',broker='Fixture',server='Demo',masked_login='***') for i in range(40)])
+        response=self.client.get('/accounts/'+str(self.account.pk)+'/')
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'No broker capture imported for this account.')
+        self.assertNotContains(response,'Register a reporting account before importing broker data.')

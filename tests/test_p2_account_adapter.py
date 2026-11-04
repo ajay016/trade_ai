@@ -236,3 +236,67 @@ class AccountAdapterTests(TestCase):
             replace(self.settings,features={'management_enabled':True})
         with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_INVALID'):
             AccountFeatures(linked_entries_enabled=True)
+
+
+    def test_explicit_three_group_multi_child_policy_preserves_limits_and_restart(self):
+        from trading_app.p2.demo.native_groups import NativeGroups
+        features=AccountFeatures(management_enabled=True,linked_entries_enabled=True,
+            max_active_groups=3,multiple_linked_children=True)
+        original=asdict(self.settings)
+        self.settings=replace(self.settings,features=features)
+        self.binding=replace(self.binding,account_id=str(uuid.uuid4()))
+        self.broker=self.make();self.broker.snapshot()
+        self.assertEqual({k:v for k,v in asdict(self.settings).items() if k!='features'},
+                         {k:v for k,v in original.items() if k!='features'})
+        store=NativeGroups(self.broker).store()
+        self.assertEqual(store.binding['max_groups'],3)
+        self.assertTrue(store.binding['multiple_linked_children'])
+        snap=dict(account_key=self.broker.account_key(),demo=True,complete=True,unowned_exposure=False,
+            sequence=1,at=self.clock.now().isoformat(),equity='100',free_margin='100',floating_by_group={'parent':'0'})
+        evidence={}
+        def reserve(key,role,parent,side):
+            legs=[dict(client_key=key+str(n),allocation=n,request_digest=key+str(n),risk='1',margin='1') for n in (1,2)]
+            result=store.reserve(key,role=role,parent=parent,side=side,legs=legs,snapshot=snap,now=self.clock.now())
+            evidence.update({key+str(n):dict(request_digest=key+str(n),state='OPEN',verified=True,risk='1',margin='1') for n in (1,2)})
+            snap['sequence']+=1;store.reconcile(evidence,snapshot=snap,now=self.clock.now())
+            return result
+        reserve('parent','ORIGINAL',None,'SELL')
+        reserve('extra1','ADDON','parent','SELL')
+        reserve('hedge','HEDGE','parent','BUY')
+        store=NativeGroups(self.make()).store()
+        self.assertEqual(len(store.read()['groups']),3)
+        with self.assertRaisesRegex(ValueError,'COUNT_LIMIT'):reserve('fourth','ORIGINAL',None,'SELL')
+        self.broker.group_capacity_limit=4
+        with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_CHANGED'):self.broker.verify_policy()
+        self.assertFalse(self.f.sends)
+
+    def test_implicit_or_unlimited_capacity_override_cannot_change_product_policy(self):
+        from trading_app.p2.demo.native_groups import NativeGroups
+        self.broker.snapshot()
+        self.assertEqual(NativeGroups(self.broker).store().binding['max_groups'],1)
+        for value in (None,3):
+            self.broker.group_capacity_limit=value
+            with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_CHANGED'):self.broker.verify_policy()
+        with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_INVALID'):
+            AccountFeatures(multiple_linked_children=True)
+        with self.assertRaisesRegex(ValueError,'FEATURE_POLICY_INVALID'):
+            AccountFeatures(multiple_linked_children=1)
+        self.assertFalse(self.f.sends)
+
+
+    def test_registered_ic_markets_spelling_keeps_identity_and_known_native_profile(self):
+        from trading_app.p2.demo.account_launcher import native_source
+        self.source.settings=replace(self.source.settings,broker_name='ICMarkets',broker_server='ICMarketsSC-Demo',broker_symbol='XAUUSD')
+        self.source.module.account_info().server='ICMarketsSC-Demo'
+        self.settings=replace(self.settings,broker_name='IC Markets',expected_server='ICMarketsSC-Demo',broker_symbol='XAUUSD')
+        self.binding=AccountBinding(str(uuid.uuid4()),identity_fingerprint(self.settings,123456,self.secret),str(self.terminal))
+        self.broker=self.make()
+        self.assertEqual(self.broker.snapshot()['broker'],'IC Markets')
+        self.assertEqual(self.execute()['state'],'OPEN_PAIR')
+        with patch('trading_app.p2.shadow.quote_capture.LocalMT5Source') as factory:
+            native_source(Bag(settings=self.settings,binding=self.binding,source_clock='icmarkets-server'))
+            self.assertEqual(factory.call_args.args[0].broker_name,'ICMarkets')
+        self.source.settings=replace(self.source.settings,broker_name='Exness')
+        from trading_app.p2.shadow.quote_capture import CaptureError
+        with self.assertRaisesRegex(CaptureError,'IDENTITY_MISMATCH'):self.broker.snapshot()
+        self.assertEqual(len(self.f.sends),2)

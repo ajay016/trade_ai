@@ -23,25 +23,27 @@ def page_window(current,total):
     return result
 
 
-def paginate(request,query,sorts,default,*,default_size=25):
-    size=int(request.GET.get('page_size',default_size))
+def paginate(request,query,sorts,default,*,default_size=25,prefix=''):
+    def url(**changes):return link(request,**{prefix+k:v for k,v in changes.items()})
+    size=int(request.GET.get(prefix+'page_size',default_size))
     if size not in (25,50,100):raise ValueError('Choose 25, 50 or 100 rows per page.')
-    number=int(request.GET.get('page','1'))
+    number=int(request.GET.get(prefix+'page','1'))
     if number<1 or number>10000000:raise ValueError('Invalid page number.')
-    sort=request.GET.get('sort',default)
+    sort=request.GET.get(prefix+'sort',default)
     if sort.lstrip('-') not in sorts:raise ValueError('Invalid sort column.')
     field=sorts[sort.lstrip('-')]
     # A unique tie-break prevents equal timestamps/labels drifting across pages.
     query=query.order_by(('-' if sort.startswith('-') else '')+field,'pk')
     page=Paginator(query,size).get_page(number)
     meta=dict(number=page.number,total=page.paginator.num_pages,count=page.paginator.count,
-        size=size,start=page.start_index(),end=page.end_index(),sort=sort,
-        first=link(request,page=1) if page.has_previous() else None,
-        previous=link(request,page=page.number-1) if page.has_previous() else None,
-        next=link(request,page=page.number+1) if page.has_next() else None,
-        last=link(request,page=page.paginator.num_pages) if page.has_next() else None,
-        links=[dict(number=n,current=n==page.number,url=link(request,page=n) if n else None)
+        size=size,start=page.start_index(),end=page.end_index(),sort=sort,prefix=prefix,
+        label=(prefix.replace('_',' ').strip().capitalize()+' pagination') if prefix else 'Table pagination',
+        first=url(page=1) if page.has_previous() else None,
+        previous=url(page=page.number-1) if page.has_previous() else None,
+        next=url(page=page.number+1) if page.has_next() else None,
+        last=url(page=page.paginator.num_pages) if page.has_next() else None,
+        links=[dict(number=n,current=n==page.number,url=url(page=n) if n else None)
                for n in page_window(page.number,page.paginator.num_pages)])
-    headers={key:dict(url=link(request,sort=('-'+key if sort==key else key),page=1),
+    headers={key:dict(url=url(sort=('-'+key if sort==key else key),page=1),
         direction='ascending' if sort==key else 'descending' if sort=='-'+key else 'none') for key in sorts}
     return page,meta,headers

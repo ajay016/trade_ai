@@ -1,3 +1,10 @@
+Account credentials, without displaying secrets: `.\web\.venv\Scripts\python.exe web/manage.py product_account_credential create --owner platformowner --account ACCOUNT_UUID` (repeat safely reuses a dedicated active key); replace create with list for read-only status. Same button: account configuration → Create or reuse account credential.
+
+Current short start/status guide: [product_project_start_commands.md](product_project_start_commands.md).
+November5: Accounts → **Account setup centre**, or `/controllers/setup/`.
+Read-only equivalent: `.\web\.venv\Scripts\python.exe web/manage.py product_setup_status --owner platformowner --page 1`.
+Append `--search Exness` to filter. It does not start terminals or trading.
+
 Sign-in uses **email + password → separate authenticator verification** for both customers and owners. No code field appears on the initial screen. First-time users set up their authenticator after entering valid credentials; enrolled users enter their code on the second screen. Existing passwords and accounts are preserved. Use `/login/` for the product and `/admin/` for owner administration. Internal usernames remain for management commands such as `changepassword platformowner`.
 
 Authentication regression test (isolated PostgreSQL): ` .\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts portal.test_home tests.test_browser_foundation`
@@ -428,3 +435,28 @@ UI and setup regression tests (isolated PostgreSQL, no orders):
 ```powershell
 .\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_tables portal.test_browser trading.test_catalogue operations.test_existing_enrollment operations.test_host_setup
 ```
+
+
+## Private localhost gateway (does not start trading)
+
+The local certificate is already initialized. Inspect it with:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls status
+```
+
+`web/.env` contains WEB_WORKER_CA_FILE pointing to the private ca.pem. Do not set
+certificate verification off. To serve this local HTTPS gateway in a separate
+terminal:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve
+```
+
+Ctrl+C in that terminal stops only the gateway. Native order authorization and
+live signal dispatch remain disabled. This command is not an account-worker start.
+For a fresh installation only, run `product_gateway_tls init` once (or use Hosting
+→ Create local HTTPS certificate). It refuses to overwrite existing certificates.
+Keep web/.env and the encrypted key directory private. The certificate lasts 30
+days; rotation is a stopped-service operator task until automated renewal exists.
+Do not reuse this localhost certificate for a public/live Windows node.

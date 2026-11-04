@@ -18,6 +18,11 @@ from trading_app.p2.shadow.inputs import fingerprint,timestamp
 from trading_app.p2.storage.journal import atomic_json,WriterLock,utcnow
 
 
+def execution_profile(broker_name):
+    """Keep the registered identity spelling; select only a known API profile."""
+    return {'IC Markets':'ICMarkets'}.get(broker_name,broker_name)
+
+
 @dataclass(frozen=True)
 class AccountFeatures:
     """Execution capabilities belong to the approved digest, never to a message."""
@@ -27,11 +32,13 @@ class AccountFeatures:
     replacement_enabled: bool = False
     linked_entries_enabled: bool = False
     max_active_groups: int = 1
+    multiple_linked_children: bool = False
 
     def __post_init__(self):
         if (any(type(v) is not bool for k,v in asdict(self).items() if k!='max_active_groups')
             or type(self.max_active_groups) is not int or self.max_active_groups<1
             or self.linked_entries_enabled and (self.max_active_groups<2 or not self.management_enabled)
+            or self.multiple_linked_children and not self.linked_entries_enabled
             or self.replacement_enabled and not self.management_enabled):
             raise ValueError('PRODUCT_FEATURE_POLICY_INVALID')
 
@@ -42,7 +49,7 @@ class AccountSettings(Settings):
     features: AccountFeatures = field(default_factory=AccountFeatures)
 
     def __post_init__(self):
-        validate_settings(self,self.broker_name)
+        validate_settings(self,execution_profile(self.broker_name))
         if not isinstance(self.features,AccountFeatures):raise ValueError('PRODUCT_FEATURE_POLICY_INVALID')
 
 
@@ -110,6 +117,11 @@ class AccountNativeBroker(NativeBroker):
                          clock=clock,pending_enabled=settings.features.pending_enabled,ledger_scope=self._scope)
         self.workspace=folder
         for name,value in asdict(settings.features).items():setattr(self,name,value)
+        # Preserve the owner's bounded multi-child policy explicitly. An absent
+        # capacity override retains the original one-child reservation behavior;
+        # setting it to None would accidentally mean unlimited capacity.
+        if settings.features.multiple_linked_children:
+            self.group_capacity_limit=settings.features.max_active_groups
         self.concurrency_guard=self.management_guard=self.stop_cap_guard=self.pending_guard=self.replacement_guard=self.verify_policy
         self.authorization_guard=self._fresh_authorization
 
@@ -118,14 +130,16 @@ class AccountNativeBroker(NativeBroker):
         # owner/service. Legacy controllers do not use this product-only policy.
         if (self.settings!=self.product_settings or
             any(getattr(self,k,None)!=v for k,v in asdict(self.product_settings.features).items()) or
-            getattr(self,'group_count_unlimited',False) or getattr(self,'group_capacity_limit',None) is not None or
+            getattr(self,'group_count_unlimited',False) or
+            (hasattr(self,'group_capacity_limit') and not self.settings.features.multiple_linked_children) or
+            getattr(self,'group_capacity_limit',None)!=(self.settings.features.max_active_groups if self.settings.features.multiple_linked_children else None) or
             getattr(self,'replacement_shadow',False) or hasattr(self,'group_reservation_path')):
             raise ValueError('PRODUCT_FEATURE_POLICY_CHANGED')
 
     def _verify_identity(self,source=None):
         source=source or self.source
         actual=source.check_identity();settings=self.product_settings
-        if (source.settings.broker_name!=settings.broker_name or source.settings.broker_server!=settings.expected_server
+        if (source.settings.broker_name!=execution_profile(settings.broker_name) or source.settings.broker_server!=settings.expected_server
             or source.settings.broker_symbol!=settings.broker_symbol):raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
         expected=Path(self.product_binding.terminal_path).resolve()
         terminal=source.module.terminal_info()
@@ -146,7 +160,9 @@ class AccountNativeBroker(NativeBroker):
         self._verify_identity()
         result=super().snapshot(require_fresh_quote=require_fresh_quote)
         self._verify_identity()
-        return result
+        if result['broker']!=execution_profile(self.settings.broker_name):
+            raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
+        return dict(result,broker=self.settings.broker_name)
 
     def _fresh_authorization(self):
         self.permit=None

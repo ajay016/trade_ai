@@ -3,6 +3,7 @@ from datetime import datetime,UTC,timedelta
 import hashlib
 import hmac
 import json
+import ssl
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock,patch
@@ -23,7 +24,11 @@ class GrantClientTests(TestCase):
     def call(self):
         with patch('trading_app.p2.demo.account_authorization_client.http.client.HTTPSConnection',return_value=self.connection) as factory:
             result=self.client(self.binding,'c'*64,'d'*64,'entry',{'allocation':1})
-            factory.assert_called_once_with('worker.example.test',443,timeout=2)
+            self.assertEqual(factory.call_args.args,('worker.example.test',443))
+            self.assertEqual(factory.call_args.kwargs['timeout'],2)
+            context=factory.call_args.kwargs['context']
+            self.assertTrue(context.check_hostname)
+            self.assertEqual(context.verify_mode,ssl.CERT_REQUIRED)
             return result
 
     def test_exact_signed_request_no_secret_or_clock_in_payload(self):
@@ -58,3 +63,9 @@ class GrantClientTests(TestCase):
         with self.assertRaisesRegex(ValueError,'^PRODUCT_GRANT_UNAVAILABLE$'):self.call()
         self.assertEqual(self.connection.request.call_count,1)
         self.connection.close.assert_called_once()
+
+    def test_invalid_private_ca_fails_before_network_without_default_fallback(self):
+        with patch.dict('os.environ',{'PRODUCT_WORKER_CA_FILE':'missing-private-ca.pem'}),patch(
+                'trading_app.p2.demo.account_authorization_client.http.client.HTTPSConnection') as factory:
+            with self.assertRaisesRegex(ValueError,'^PRODUCT_TLS_CA_UNAVAILABLE$'):self.call()
+            factory.assert_not_called()

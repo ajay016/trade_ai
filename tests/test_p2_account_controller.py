@@ -214,3 +214,32 @@ class AccountControllerTests(TestCase):
         self.c=self.make(expires_at=self.clock.now().isoformat())
         self.emit('OPEN GOLD BUY',81)
         self.assertEqual(self.n.sends,[])
+
+
+    def test_three_group_repeated_extra_then_details_close_and_next_signal(self):
+        # Synthetic account uses the approved policy family rather than the
+        # older $50 fixture; production settings/files are never read or changed.
+        self.m.account.balance=self.m.account.equity=self.m.account.margin_free=624
+        self.f.settings=replace(self.f.settings,lots_per_allocation='EQUITY_TIERS_V1',
+            max_combined_risk_usd='EQUITY90_SL32_V1',features=replace(
+                self.f.settings.features,stop_cap_enabled=True,multiple_linked_children=True))
+        self.f.binding=replace(self.f.binding,account_id=str(uuid.uuid4()))
+        self.b=self.f.make();self.root=self.b.workspace
+        self.journal=Journal(self.root/'messages.jsonl',{CHAT:PROVIDER});self.c=self.make()
+        self.emit('OPEN GOLD BUYS',101)
+        self.emit('OPEN EXTRA GOLD BUYS',102,reply_to_message_id=101)
+        self.emit('OPEN EXTRA GOLD BUYS',103,reply_to_message_id=101)
+        self.assertEqual(len(self.n.positions),6,self.decision(103))
+        self.emit('OPEN NEW GOLD BUYS',104)
+        self.assertEqual(len(self.n.positions),6,self.decision(104))
+        self.assertIsNone(self.c.execution_error)
+        self.detail(105,103)
+        self.m.raw.bid=3007;self.m.raw.ask=3007.2
+        self.emit('Close TP1 here and move SL to entry',106,reply_to_message_id=105)
+        self.assertEqual(len(self.n.positions),5,self.decision(106))
+        self.assertEqual(self.n.positions[-1].sl,self.n.positions[-1].price_open)
+        self.emit('Close TP2 here',107,reply_to_message_id=105)
+        self.assertEqual(len(self.n.positions),4,self.decision(107))
+        self.emit('OPEN NEW GOLD SELLS',108)
+        self.assertEqual(len(self.n.positions),6,self.decision(108))
+        self.assertIsNone(self.c.execution_error)

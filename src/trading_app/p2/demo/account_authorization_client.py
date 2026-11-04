@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import http.client
 import json
+import os
+import ssl
 import time
 from urllib.parse import urlsplit
 from uuid import UUID,uuid4
@@ -44,8 +46,13 @@ class GrantClient:
         headers={'Content-Type':'application/json','X-Worker-Key':self.key_id,'X-Worker-Timestamp':stamp,
             'X-Worker-Nonce':nonce,'X-Worker-Signature':hmac.new(self.secret.encode(),canonical,hashlib.sha256).hexdigest()}
         url=urlsplit(self.origin)
-        # Default TLS certificate verification; no redirects or automatic retries.
-        connection=http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=2)
+        # A private node may trust its own CA without changing machine-wide trust.
+        # Certificate/hostname checks remain mandatory, including on localhost.
+        try:
+            context=ssl.create_default_context(cafile=os.environ.get('PRODUCT_WORKER_CA_FILE') or None)
+        except (OSError,ValueError):
+            raise ValueError('PRODUCT_TLS_CA_UNAVAILABLE') from None
+        connection=http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=2,context=context)
         try:
             connection.request('POST',target,body=body,headers=headers)
             response=connection.getresponse();raw=response.read(limit+1)

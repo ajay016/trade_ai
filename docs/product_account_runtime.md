@@ -316,3 +316,21 @@ MetaApi/native Android deferred. ML remains exclusively in the other chat.
 | `web/operations/native_authorization.py` | Fresh desired-state check before each native grant |
 | `web/operations/live_signals.py`, `account_messages.py` | Redaction tombstone transport/translation |
 | Root runtime/publisher and product runtime/lease/supervisor/browser test files | Simulated failures, isolation, process fencing and real Chromium navigation |
+
+
+### Separate product Telegram login
+
+An explicit login-only command now exists; it uses only the private product session,
+hidden local prompts and the collector lock. It disconnects on success/failure and
+does not start collection or trading:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_product_collector login
+```
+
+Enter your phone number, the Telegram login code and your Telegram two-step
+password if requested, in that terminal only. Success is
+PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED. The Message inbox screen shows these
+steps. This interactive login has NOT been performed by the agent; no Telegram
+code was requested. Eight mocked collector/login/outbox tests passed. Actual
+login is the remaining operator input; do not copy the old controller session.

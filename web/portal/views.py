@@ -218,11 +218,18 @@ def fleet_reports(request):
         except (ObjectDoesNotExist,ValidationError,ValueError):
             messages.error(request,'Report host or account binding needs review.')
         return redirect('fleet-report-collection')
-    rows=[]
-    progress={p.account_id:p for p in CollectionProgress.objects.all()}
-    for worker in AccountWorker.objects.select_related('account__owner','slot__host').filter(slot__isnull=False).order_by('created_at')[:300]:
-        rows.append({'worker':worker,'progress':progress.get(worker.pk)})
-    return render(request,'portal/fleet_reports.html',{'hosts':WorkerHost.objects.all(),'rows':rows})
+    from .tables import paginate
+    from django.db.models import Q
+    query=AccountWorker.objects.select_related('account__owner','slot__host').filter(slot__isnull=False)
+    search=request.GET.get('search','').strip()
+    if len(search)>100:return HttpResponse('Search too long',status=400)
+    if search:query=query.filter(Q(account__label__icontains=search)|Q(account__owner__email__icontains=search))
+    try:page,paging,_=paginate(request,query,{'account':'account__label','time':'created_at'},'account')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
+    selected=list(page.object_list)
+    progress={p.account_id:p for p in CollectionProgress.objects.filter(account_id__in=[w.pk for w in selected])}
+    rows=[{'worker':worker,'progress':progress.get(worker.pk)} for worker in selected]
+    return render(request,'portal/fleet_reports.html',{'hosts':WorkerHost.objects.all(),'rows':rows,'paging':paging})
 
 
 @never_cache
@@ -258,13 +265,20 @@ def signal_inbox(request):
         except (ObjectDoesNotExist,ValidationError,ValueError):
             messages.error(request,'Replay configuration or envelope rejected; no trading actions.')
         return redirect('signal-inbox')
+    from .tables import paginate
+    sections={}
+    for key,query,field in (
+        ('routes',SignalRoute.objects.select_related('stream','account__owner'),'updated_at'),
+        ('deliveries',SignalDelivery.objects.select_related('account','envelope__stream'),'envelope__received_at'),
+        ('interpretations',AccountInterpretation.objects.select_related('account','binding__stream'),'updated_at'),
+        ('results',InterpretationResult.objects.select_related('delivery__envelope','interpretation__account'),'recorded_at')):
+        try:rows,paging,_=paginate(request,query,{'time':field},'-time',prefix=key+'_')
+        except ValueError:return HttpResponse('Invalid table query',status=400)
+        sections[key]=rows;sections[key+'_paging']=paging
     return render(request,'portal/signal_inbox.html',{
-        'accounts':TradingAccount.objects.filter(environment='demo')[:300],
-        'streams':SignalStream.objects.all()[:100],
-        'routes':SignalRoute.objects.select_related('stream','account__owner').order_by('-updated_at')[:300],
-        'deliveries':SignalDelivery.objects.select_related('account','envelope__stream').order_by('-envelope__received_at','-envelope__sequence')[:100],
-        'interpretations':AccountInterpretation.objects.select_related('account','binding__stream').order_by('-updated_at')[:100],
-        'results':InterpretationResult.objects.select_related('delivery__envelope','interpretation__account').order_by('-recorded_at')[:100]})
+        'accounts':TradingAccount.objects.filter(environment='demo')[:25],
+        'streams':SignalStream.objects.all()[:25],
+        **sections})
 
 
 @never_cache
@@ -286,10 +300,16 @@ def order_intents(request,account_id):
     from trading.models import TradingAccount
     from operations.models import AccountOrderIntent
     account=get_object_or_404(TradingAccount,pk=account_id)
-    rows=AccountOrderIntent.objects.filter(account=account).prefetch_related('events').order_by('-created_at')[:100]
+    from .tables import paginate
+    query=AccountOrderIntent.objects.filter(account=account).prefetch_related('events')
+    search=request.GET.get('search','').strip()
+    if len(search)>100:return HttpResponse('Invalid search',status=400)
+    if search:query=query.filter(code__icontains=search)
+    try:rows,paging,headers=paginate(request,query,{'time':'created_at','state':'state','operation':'operation'},'-time')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
     from operations.native_authorization import approval_status
     from operations.live_signals import status as live_status
-    return render(request,'portal/order_intents.html',{'account':account,'rows':rows,
+    return render(request,'portal/order_intents.html',{'account':account,'rows':rows,'paging':paging,'headers':headers,
         'authorization':approval_status(account_id),'live_queue':live_status(account_id)})
 
 
@@ -324,12 +344,16 @@ def account_configuration(request,account_id):
     from django.core.exceptions import ObjectDoesNotExist
     from trading.models import TradingAccount
     from operations import account_configuration as service
+    from operations import account_credentials
+    from django.core.exceptions import ImproperlyConfigured
     from operations.models import AccountConfiguration
     account=get_object_or_404(TradingAccount,pk=account_id);error=None
     if request.method=='POST':
         try:
             action=request.POST.get('action');identifier=request.POST.get('configuration')
-            if action=='stage':
+            if action=='credential':
+                message=account_credentials.create(request.user,account_id)['status']
+            elif action=='stage':
                 uploaded=request.FILES.get('manifest')
                 if not uploaded:raise ValidationError('CONFIGURATION_FILE_REQUIRED')
                 row=service.stage(request.user,account_id,uploaded.read(32769));message=row.code
@@ -340,10 +364,12 @@ def account_configuration(request,account_id):
                 message='CONFIGURATION_EXPORTED' if action=='export' else result.code
             else:raise ValidationError('CONFIGURATION_ACTION_INVALID')
             messages.success(request,message);return redirect(request.path)
-        except (ValidationError,ObjectDoesNotExist,ValueError,TypeError,OSError) as exc:
+        except (ValidationError,ObjectDoesNotExist,ValueError,TypeError,OSError,ImproperlyConfigured) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'ACCOUNT_CONFIGURATION_REQUEST_INVALID'
-    rows=AccountConfiguration.objects.filter(account=account).prefetch_related('events').order_by('-created_at')[:20]
-    return render(request,'portal/account_configuration.html',dict(account=account,rows=rows,error=error))
+    from .tables import paginate
+    try:rows,paging,_=paginate(request,AccountConfiguration.objects.filter(account=account).prefetch_related('events'),{'time':'created_at','state':'state'},'-time')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
+    return render(request,'portal/account_configuration.html',dict(account=account,rows=rows,error=error,paging=paging,credentials=account_credentials.rows(request.user,account_id)))
 
 
 class PageError(Exception):
@@ -438,16 +464,23 @@ def provisioning(request):
     quote = lambda value: "'"+str(value).replace("'", "''")+"'"
     base = '.\\web\\.venv\\Scripts\\python.exe web/manage.py product_provision '
     scope = ' --owner '+quote(request.user.username)
+    from .tables import paginate
+    from django.db.models import Q
+    query=TerminalPreparation.objects.select_related('account__owner','slot__host').prefetch_related(
+        Prefetch('events',queryset=PreparationEvent.objects.select_related('actor').order_by('-recorded_at')[:20],to_attr='recent_events'))
+    search=request.GET.get('search','').strip()
+    if len(search)>100:return HttpResponse('Search too long',status=400)
+    if search:query=query.filter(Q(account__label__icontains=search)|Q(code__icontains=search)|Q(account__owner__email__icontains=search))
+    try:preparations,paging,headers=paginate(request,query,{'time':'updated_at','account':'account__label','status':'code'},'-time')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
     return render(request, 'portal/provisioning.html', {
         'hosts':WorkerHost.objects.filter(enabled=True, mode='mt5_readonly').order_by('name'),
         'templates':BrokerTerminalTemplate.objects.select_related('host').order_by('broker'),
         'workers':AccountWorker.objects.filter(slot__isnull=True, mode='mt5_readonly', enabled=True,
-                    account__environment='demo', account__owner__is_active=True).select_related('account__owner')[:100],
+                    account__environment='demo', account__owner__is_active=True).select_related('account__owner')[:25],
         'existing_workers':AccountWorker.objects.filter(slot__isnull=False,mode='mt5_readonly',enabled=True,
-                    account__environment='demo',account__terminalpreparation__isnull=True).select_related('account','slot__host')[:100],
-        'preparations':TerminalPreparation.objects.select_related('account__owner','slot__host').prefetch_related(
-            Prefetch('events', queryset=PreparationEvent.objects.select_related('actor').order_by('-recorded_at')[:20], to_attr='recent_events')
-        ).order_by('-updated_at')[:100],
+                    account__environment='demo',account__terminalpreparation__isnull=True).select_related('account','slot__host')[:25],
+        'preparations':preparations,'paging':paging,'headers':headers,
         'template_command':base+'template'+scope+" --host HOST_NAME --broker 'BROKER' --terminal-path 'C:\\BROKER_FOLDER\\terminal64.exe'",
         'prepare_command':base+'prepare'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
         'adopt_command':base+'adopt'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
@@ -487,15 +520,23 @@ def host_setup(request):
     from operations.host_setup import save_host
     from operations.models import WorkerHost
     from django.db.models import Count
+    from operations import gateway_tls
+    from django.core.exceptions import ImproperlyConfigured
     if request.method=='POST':
         try:
+            if request.POST.get('action')=='gateway_tls_init':
+                gateway_tls.initialize()
+                messages.success(request,'Local TLS created. Configure its CA path before starting the gateway. No trading was started.')
+                return redirect('host-setup')
             save_host(request.user,request.POST.get('name'),request.POST.get('label'),
                 int(request.POST.get('capacity','')),int(request.POST.get('concurrency','')))
             messages.success(request,'Hosting entry saved. No service or trading worker was started.')
-        except (ValidationError,ValueError,TypeError) as exc:
+        except (ValidationError,ValueError,TypeError,ImproperlyConfigured) as exc:
             messages.error(request,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check the capacity and concurrency fields')
         return redirect('host-setup')
-    return render(request,'portal/host_setup.html',dict(title='Windows hosting',hosts=WorkerHost.objects.annotate(used=Count('slots')).order_by('name')))
+    try:tls=gateway_tls.status()
+    except ValidationError:tls=None
+    return render(request,'portal/host_setup.html',dict(title='Windows hosting',tls=tls,hosts=WorkerHost.objects.annotate(used=Count('slots')).order_by('name')))
 
 
 @never_cache
@@ -583,9 +624,18 @@ def workspace(request,page='overview',account_id=None):
         c.update(read(metadata_request,accounts.accounts))
         if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
         if page in ('overview','accounts'):
-            c['broker_data']=read(request,reporting.broker_snapshots)
+            snapshot_request=copy.copy(request)
+            if account_id:
+                snapshot_request.GET=request.GET.copy();snapshot_request.GET['account']=str(account_id)
+            c['broker_data']=read(snapshot_request,reporting.broker_snapshots)
             if account_id:
                 c['broker_data']['snapshots']=[s for s in c['broker_data']['snapshots'] if s['account']==str(account_id)]
+        if page=='overview':
+            from trading.models import TradingAccount
+            from reporting.models import BrokerSnapshot
+            visible=TradingAccount.visible_to(request.user)
+            c['account_count']=visible.count()
+            c['captured_accounts']=BrokerSnapshot.objects.filter(account__in=visible).values('account_id').distinct().count()
         if page=='accounts':c['account_form']=forms.account_form()
         if page=='trades':
             c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()
@@ -595,7 +645,8 @@ def workspace(request,page='overview',account_id=None):
         if page in ('notifications','controllers','incidents'):c['observations']=read(request,reporting.observations)
         if root and page in ('controllers','incidents'):c['controller_data']=read(request,reporting.controller_workspace)
         if page=='controllers':
-            c['commands']=read(request,operations.commands)['commands']
+            c['command_data']=read(request,operations.commands)
+            c['commands']=c['command_data']['commands']
             c['fleet']=read(request,operations.fleet_status)
             c['fleet_next']=c['fleet']['offset']+100
             c['fleet_previous']=max(0,c['fleet']['offset']-100)
@@ -629,3 +680,14 @@ def workspace(request,page='overview',account_id=None):
     except PageError as exc:
         return render(request,'portal/problem.html',{'error':exc.data.get('detail') or exc.data.get('error'),'title':'Request unavailable'},status=exc.status)
     return render(request,'portal/workspace.html',c)
+
+
+@never_cache
+@require_http_methods(['GET'])
+def setup_status(request):
+    if not allowed(request):return redirect('/login/')
+    if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from operations.setup_status import inventory
+    try:context=inventory(request.user,request)
+    except ValueError:return HttpResponse('Invalid table query',status=400)
+    return render(request,'portal/setup_status.html',context)

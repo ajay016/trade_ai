@@ -1,0 +1,110 @@
+# Open and operate the Django product
+
+Run these in the VS Code terminal or PowerShell. No npm command is required.
+
+```powershell
+Set-Location "E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai"
+.\web\.venv\Scripts\python.exe web/manage.py check
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+```
+
+Open **http://localhost:8000/**. Sign in with your existing owner email and password,
+then complete the separate authenticator step. Internal username `platformowner`
+is for management commands. Your password was not changed by this implementation.
+
+- **Overview:** `/overview/` — saved account/report coverage.
+- **Accounts:** `/accounts/` — add Demo or Real metadata; Connect account.
+- **Account setup centre:** `/controllers/setup/` — every recorded setup step and
+  links to configuration, connection and worker controls.
+- **Operations:** `/controllers/` — account workers, status and incident history.
+- **Reports:** `/trades/`; **Customers:** `/users/`; **Plans/payments:** `/packages/`.
+- **Hosting:** `/controllers/hosts/`; **Brokers:** `/controllers/brokers/`.
+
+Stop the website with **Ctrl+C in its terminal**. Start it again with the same
+runserver command. This does not stop MT5 or a separately running trading worker.
+
+## Check setup without starting anything
+
+Use another terminal in the same folder:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_setup_status --owner platformowner
+.\web\.venv\Scripts\python.exe web/manage.py product_setup_status --owner platformowner --search Exness
+.\web\.venv\Scripts\python.exe web/manage.py root_mfa platformowner --status
+```
+
+For a specific account, copy its UUID from its product page URL:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_enrollment status --user platformowner --account ACCOUNT_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_entry_access --user platformowner --account ACCOUNT_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_account_runtime status --owner platformowner --account ACCOUNT_UUID
+```
+
+The verified connection result is **DEMO_LOGIN_VERIFIED**. This proves connection
+verification only. Both actual manifests passed read-only broker preparation. Missing subscriptions/approvals/routes and disabled
+execution switches must be resolved before product trading acceptance.
+
+**The product account workers are not ready for unattended customer trading yet.**
+Start/stop/restart/reconcile commands and their prerequisites are in
+[product_account_runtime.md](product_account_runtime.md) and
+[product_account_configuration.md](product_account_configuration.md).
+A worker stop leaves positions open. Owner Close all is a separate broker action.
+The old single-owner Telegram controller is separate; its instructions remain in
+[p2_project_start_commands.md](p2_project_start_commands.md).
+
+## Run isolated tests
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+```
+
+Success ends with **OK**. Tests use the existing disposable PostgreSQL55438,
+separate from your product database5432. They include Chromium navigation and
+simulated broker failures; they do not spend demo balance or change risk settings.
+If the disposable database is unavailable, use its setup instructions in
+[product_platform_commands.md](product_platform_commands.md); do not point tests
+at the product database.
+
+
+## Private localhost gateway (does not start trading)
+
+The local certificate is already initialized. Inspect it with:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls status
+```
+
+`web/.env` contains WEB_WORKER_CA_FILE pointing to the private ca.pem. Do not set
+certificate verification off. To serve this local HTTPS gateway in a separate
+terminal:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve
+```
+
+Ctrl+C in that terminal stops only the gateway. Native order authorization and
+live signal dispatch remain disabled. This command is not an account-worker start.
+For a fresh installation only, run `product_gateway_tls init` once (or use Hosting
+→ Create local HTTPS certificate). It refuses to overwrite existing certificates.
+Keep web/.env and the encrypted key directory private. The certificate lasts 30
+days; rotation is a stopped-service operator task until automated renewal exists.
+Do not reuse this localhost certificate for a public/live Windows node.
+
+
+### Separate product Telegram login
+
+An explicit login-only command now exists; it uses only the private product session,
+hidden local prompts and the collector lock. It disconnects on success/failure and
+does not start collection or trading:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_product_collector login
+```
+
+Enter your phone number, the Telegram login code and your Telegram two-step
+password if requested, in that terminal only. Success is
+PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED. The Message inbox screen shows these
+steps. This interactive login has NOT been performed by the agent; no Telegram
+code was requested. Eight mocked collector/login/outbox tests passed. Actual
+login is the remaining operator input; do not copy the old controller session.

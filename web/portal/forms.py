@@ -7,7 +7,7 @@ from billing import payment_views as payments
 
 
 def field(name, label, type="text", value="", options=None, required=True):
-    options_url='/workspace/options/'+{'owner':'customers','package':'packages','invoice':'invoices'}.get(name,'')+'/' if type=='select' and name in ('owner','package','invoice') else ''
+    options_url='/workspace/options/'+{'owner':'customers','package':'packages','invoice':'invoices','route':'payment-routes'}.get(name,'')+'/' if type=='select' and name in ('owner','package','invoice','route') else ''
     return dict(name=name,label=label,type=type,value=value,options=options,required=required,options_url=options_url)
 
 

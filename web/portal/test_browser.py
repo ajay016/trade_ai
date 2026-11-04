@@ -22,6 +22,44 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
+    def test_local_gateway_certificate_screen_and_no_execution(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from operations.models import AccountRuntimeControl
+        with TemporaryDirectory() as tmp,patch('operations.gateway_tls.directory',return_value=Path(tmp)/'tls'):
+            self.login('owner');self.go('/controllers/hosts/')
+            self.page.get_by_role('button',name='Create local HTTPS certificate',exact=True).click()
+            expect(self.page.get_by_text('Certificate configured until',exact=False)).to_be_visible()
+            self.page.get_by_text('Gateway commands',exact=True).click()
+            expect(self.page.get_by_text('product_gateway_tls serve',exact=False)).to_be_visible()
+            self.assertEqual(self.db(lambda:AccountRuntimeControl.objects.filter(desired='running').count()),0)
+            self.logout();self.login();self.assertEqual(self.go('/controllers/hosts/').status,403)
+
+    def test_setup_centre_navigation_and_responsive_account_steps(self):
+        self.login('owner');self.go('/controllers/')
+        self.page.get_by_role('link',name='Account setup centre',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Account setup centre',exact=True)).to_be_visible()
+        row=self.page.locator('tbody tr').filter(has_text='Alice account')
+        row.get_by_role('link',name='Demo connection verified').click()
+        expect(self.page.get_by_role('navigation',name='Workspace',exact=True)).to_be_visible()
+        self.go('/controllers/setup/')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            if width==390:
+                self.page.wait_for_function("document.querySelector('.sidebar').getBoundingClientRect().right <= 0")
+                self.assertTrue(self.page.locator('.sidebar').evaluate('(node)=>node.inert'))
+                self.page.get_by_role('button',name='Open navigation').click()
+                expect(self.page.get_by_role('navigation',name='Workspace',exact=True)).to_be_in_viewport()
+                self.page.keyboard.press('Escape')
+                self.page.wait_for_function("document.querySelector('.sidebar').getBoundingClientRect().right <= 0")
+            self.page.screenshot(path=str(folder/f'setup-centre-{width}.png'),full_page=True,animations='disabled')
+        self.logout();self.login()
+        self.assertEqual(self.go('/controllers/setup/').status,403)
+
     def test_adopt_existing_observer_from_setup_screen(self):
         import tempfile
         from unittest.mock import patch
@@ -104,9 +142,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Browser account {i:03}',broker='Fixture',masked_login='***') for i in range(70)])
         self.db(seed)
         self.login();self.go('/accounts/')
-        expect(self.page.get_by_role('navigation',name='Table pagination')).to_be_visible()
-        self.page.get_by_role('link',name='Next page',exact=True).click()
-        expect(self.page.locator('.pagination [aria-current="page"]')).to_contain_text('2')
+        pager=self.page.get_by_role('navigation',name='Table pagination',exact=True)
+        expect(pager).to_be_visible()
+        pager.get_by_role('link',name='Next page',exact=True).click()
+        expect(pager.locator('[aria-current="page"]')).to_contain_text('2')
         self.page.get_by_label('Search accounts',exact=True).fill('069')
         self.page.get_by_role('button',name='Apply filters',exact=True).click()
         expect(self.page.locator('tbody')).to_contain_text('Browser account 069')
@@ -198,6 +237,21 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go('/overview/');self.logout();self.login('bob');self.go('/trades/?origin=bot')
         expect(self.page.get_by_text('· browser-channel-signal',exact=False)).to_have_count(0)
 
+    @override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
+    def test_account_credential_browser_never_displays_secret_or_starts_worker(self):
+        from operations.models import WorkerHost,BrokerEnrollment,AccountRuntimeControl
+        from worker_gateway.models import Credential
+        def setup():
+            host=WorkerHost.objects.create(name='browser-key-host',mode='mt5_readonly',capacity=2,concurrency=1)
+            BrokerEnrollment.objects.create(account=self.account,host=host,code='DEMO_LOGIN_VERIFIED',verified_at=timezone.now(),protected_secret=b'fixture')
+        self.db(setup);self.login('owner');self.go(f'/controllers/accounts/{self.account.pk}/configuration/')
+        button=self.page.get_by_role('button',name='Create or reuse account credential',exact=True)
+        button.click();expect(self.page.get_by_role('status')).to_contain_text('ACCOUNT_CREDENTIAL_CREATED')
+        button.click();expect(self.page.get_by_role('status')).to_contain_text('ACCOUNT_CREDENTIAL_REUSED')
+        self.assertEqual(self.db(lambda:Credential.objects.count()),1)
+        self.assertFalse(self.db(lambda:AccountRuntimeControl.objects.exists()))
+        self.assertNotIn('SHARED_SECRET',self.page.content())
+
     def test_account_configuration_navigation_upload_errors_and_scope(self):
         self.login('owner');self.go(f'/controllers/accounts/{self.account.pk}/runtime/')
         self.page.get_by_role('link',name='Review account configuration',exact=True).click()
@@ -249,6 +303,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from operations.test_signal_inbox import message
         self.login('owner');self.go('/controllers/')
         self.page.get_by_role('link',name='Message delivery rehearsal',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Connect the product Telegram collector',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED',exact=True)).to_be_visible()
         self.page.get_by_label('Stream name',exact=True).fill('browser-replay')
         self.page.get_by_label('Account',exact=True).select_option(str(self.account.pk))
         self.page.get_by_role('button',name='Save replay route',exact=True).click()
@@ -622,7 +678,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.login('owner');self.go('/incidents/');expect(self.page.locator('section').filter(has=self.page.get_by_role('heading',name='Account status',exact=True)).get_by_text('unknown',exact=True)).to_have_count(2)
         self.page.get_by_text('Alice account · BROKER_UNCONFIRMED',exact=True).click()
         expect(self.page.get_by_text('modify',exact=True)).to_be_visible()
-        self.go('/controllers/');expect(self.page.get_by_role('button',name='Operations unavailable')).to_be_disabled()
+        self.go('/controllers/');expect(self.page.get_by_role('heading',name='Operation history',exact=True)).to_be_visible()
         expect(self.page.get_by_text(re.compile('Alice account · close_all'))).to_be_visible()
 
     def test_expired_session_and_owner_mfa(self):

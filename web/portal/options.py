@@ -19,9 +19,27 @@ def options(request,kind):
         from trading.models import BrokerServer
         query=BrokerServer.objects.filter(active=True).filter(Q(broker__icontains=term)|Q(server__icontains=term)).order_by('broker','server','pk')
         convert=lambda row:dict(id=str(row.pk),text=str(row))
-    elif kind=='accounts':
+    elif kind=='streams':
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        from operations.models import SignalStream
+        query=SignalStream.objects.filter(name__icontains=term).order_by('name','pk')
+        convert=lambda row:dict(id=row.name,text=row.name)
+    elif kind in ('accounts','demo-accounts'):
         query=TradingAccount.visible_to(request.user).filter(Q(label__icontains=term)|Q(broker__icontains=term)).order_by('label','pk')
+        if kind=='demo-accounts':query=query.filter(environment='demo')
         convert=lambda row:dict(id=str(row.pk),text=row.label+' · '+row.broker)
+    elif kind in ('payment-routes','unprepared-accounts','existing-terminals'):
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        if kind=='payment-routes':
+            from billing.models import PaymentRoute
+            query=PaymentRoute.objects.filter(active=True,label__icontains=term).order_by('label','pk')
+            convert=lambda row:dict(id=str(row.pk),text=row.label+' · '+row.network)
+        else:
+            from operations.models import AccountWorker
+            query=AccountWorker.objects.filter(mode='mt5_readonly',enabled=True,account__environment='demo',account__owner__is_active=True).select_related('account')
+            query=query.filter(slot__isnull=True) if kind=='unprepared-accounts' else query.filter(slot__isnull=False,account__terminalpreparation__isnull=True)
+            query=query.filter(Q(account__label__icontains=term)|Q(account__broker__icontains=term)).order_by('account__label','pk')
+            convert=lambda row:dict(id=str(row.pk),text=row.account.label+' · '+row.account.broker)
     elif kind=='customers':
         if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
         query=get_user_model().objects.filter(is_superuser=False).filter(Q(email__icontains=term)|Q(username__icontains=term)).order_by('email','pk')

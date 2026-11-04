@@ -15,9 +15,11 @@ by a product command during this continuation.
 
 | Phase/subphase | Completed component | What this means |
 |---|---|---|
+| 8.2 UI-1–6 | Shared panel sidebar, custom controls, scoped SQL tables, responsive navigation and setup centre | 573 full product tests passed, including Chromium phone/tablet/desktop journeys |
+| 8.1c / 8.4e.2 | Owner MFA confirmed; Exness and IC Markets terminals adopted and protected credentials verified | Both DEMO_LOGIN_VERIFIED; zero orders or duplicate accounts |
 | 8.6e, local execution path | Owner Close all UI/CLI, signed per-effect grants, durable native close/cancel and broker-history confirmation | Covers manual + bot demo exposure; real acceptance remains |
 | 8.6f, local recovery/closure components | Read-only unknown-close proof, independent closure-only worker for stopped accounts, bounded same-host recovery after supervisor loss | Command-specific leases prevent normal trading; unresolved evidence blocks replacement; no PID adoption or unknown-send retry |
-| 8.6g, resource-measurement component | Owner CPU/RAM/handle measurement screen, bounded OS-only sampler and equivalent CLI | Actual sample found zero MT5 processes; no capacity approval or trading-latency claim |
+| 8.6g, resource-measurement component | Owner CPU/RAM/handle measurement screen, bounded OS-only sampler and equivalent CLI | November5 sample: two MT5 processes; no sustained capacity or trading-latency claim |
 | 8.6c.3b / 8.4f | Exact account policy review, read-only prepare, approval/export/revoke screen and CLI | No defaults, no automatic policy migration; full manifest changes block launch |
 | 8.6d.2 | Read-only reconciliation / resume check and durable result | Verifies saved execution evidence, preserves open trades, retires an orphan record only after OS-lock and broker checks; leaves stopped |
 | 8.5e, bot attribution portion | Customer-specific ledger-to-broker deal links and report filters | Matching identity/tickets/position/side/volume prove a bot link; unmatched rows stay unknown |
@@ -30,15 +32,14 @@ Local tests are not real broker acceptance or production acceptance.
 
 ### Left
 
-Full UI redesign rollout remains tracked in [product_local_completion.md](product_local_completion.md); shared navigation/components, primary SQL tables, broker catalogue and hosting setup are implemented, but remaining operational/payment lists and final visual acceptance are not complete.
+UI redesign and local acceptance details are tracked in [product_local_completion.md](product_local_completion.md). Product setup records can now be inspected at `/controllers/setup/`; they do not imply execution readiness.
 
 | Phase/subphase | Remaining work | Dependency / status |
 |---|---|---|
-| 8.1c / 8.4e.2 | Completed November 5: MFA confirmed, both existing terminals adopted and protected credentials verified | Both DEMO_LOGIN_VERIFIED, zero orders; no duplicate accounts/files |
-| 8.6c.3b / 8.4f actual activation | Configure exact per-account policy, dedicated scoped credentials, trusted HTTPS and a separate Telegram collector session | Zero product configurations/active approvals; native/live flags intentionally remain false |
+| 8.6c.3b / 8.4f actual activation | Separate Telegram collector login, approval and entitlement setup | Both credentials and manifests now exist; both actual broker preparations and local HTTPS handshake passed. No approvals/routes/subscriptions yet; execution remains inactive |
 | 8.6e / 8.6f acceptance | Real broker acceptance of closure-only workers, unknown-send reconciliation and same-host recovery | Local components implemented; product activation, controlled broker tests and actual Windows reboot/service tests remain. Unknown outcomes without broker proof stay blocked. See product_emergency_recovery.md |
 | 8.5e remaining | Real customer attribution acceptance and additional evidence for unknown/manual rows | No manual origin is inferred from an unmatched bot ledger |
-| 8.6c.3c / 8.8c | Real multi-account demo sequences, management, partial fills, failures and lifecycle acceptance | Requires completed controls, configured accounts and an authorized test window |
+| 8.6c.3c / 8.8c | Real multi-account demo sequences, management, partial fills, failures and lifecycle acceptance | Controlled demo tests are authorized; collector login and account activation remain prerequisites |
 | 8.6g remaining | Sustained loaded-terminal measurements and signal-to-submit latency per Windows node | November5 sample found 2 running MT5 terminals (~134/139 MiB RSS). Sustained measurements still require configured account workers and test signals; this sample is not capacity proof |
 | 2.1–2.2 | Telegram operational trading-day/message audit | Separate acceptance evidence; product tests do not add trading days |
 
@@ -72,7 +73,7 @@ email configuration/diagnostics and owner/customer screens.
   receiving/payment verification acceptance after domain/hosting are finalized.
 - **8.3g:** production billing scheduling and final commercial payment terms.
 - **8.1d / 8.8b:** actual email delivery/recovery acceptance; SMTP configuration
-  alone is not proof that messages are delivered. November4 recheck returned
+  alone is not proof that messages are delivered. November5 recheck returned
   SMTP_CONNECTION_FAILED, with zero emails sent.
 
 ## Separate / deferred
@@ -84,15 +85,19 @@ Commands: [product_account_configuration.md](product_account_configuration.md),
 [product_account_runtime.md](product_account_runtime.md),
 [product_platform_commands.md](product_platform_commands.md).
 
-Latest local evidence: **513 integrated product tests passed (282.797s)**,
-**120 account tests passed (31.610s)** and **32 final focused recovery/UI checks
-passed (7.153s)** after the final failure-code reporting change. Suites overlap;
-do not sum. Includes real Chromium phone/tablet/desktop navigation and inspected
-resource-screen screenshots. Additive migrations0019/0020 applied after a verified
-76-table/55-migration backup restore. Native/live product flags remain false;
-zero configurations, active approvals, running requests and closure-only requests.
-Owner MFA was rechecked: NOT_ENROLLED. The real OS sample found zero terminals.
-No customer trading acceptance is claimed. No demo controller, risk, environment
-or ML changes were made. Next: complete account setup, then authorized real
-multi-account/recovery tests and sustained load/latency measurements. Those cannot
-be completed by simulated tests or silently activating the disabled product.
+Current November5 actual setup: both demo terminals assigned and verified; owner
+MFA confirmed. Both have dedicated encrypted credentials and exact-policy manifests that passed
+read-only broker preparation. Neither has a product subscription, execution
+approval or enabled message route. Product native/live flags remain
+false and entries are stopped. The setup centre exposes these facts explicitly.
+These are local activation tasks still left; tests cannot replace actual broker
+acceptance. No risk policy or ML change was made.
+
+Earlier November4 integrated results (513 product / 120 account / 32 focused,
+overlapping suites) remain historical. November5 current tests and actual
+connection evidence are recorded in product_local_completion.md. The earlier
+NOT_ENROLLED/zero-terminal observations no longer describe current setup.
+
+Local HTTPS was initialized and tested without enabling orders; its test process was stopped. Certificate renewal/service supervision and interactive collector login remain.
+
+Latest integrated verification: 573 product tests, 65 account-runtime tests and 8 collector tests passed (overlapping suites). Django checks passed, no missing migrations. No actual orders were sent.

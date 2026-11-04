@@ -1,14 +1,25 @@
 (() => {
   const app = document.querySelector('.app');
+  const sidebar=document.querySelector('.sidebar');
+  const mobile=window.matchMedia('(max-width:767px)');
+  const syncNavigation=()=>{
+    if(!mobile.matches) app?.classList.remove('nav-open');
+    const open=!!app?.classList.contains('nav-open');
+    if(sidebar)sidebar.inert=mobile.matches&&!open;
+    document.querySelectorAll('.nav-toggle').forEach(toggle=>toggle.setAttribute('aria-expanded',String(open)));
+  };
+  mobile.addEventListener('change',syncNavigation);syncNavigation();
   document.querySelectorAll('.nav-toggle').forEach(button => button.addEventListener('click', () => {
     const open = app.classList.toggle('nav-open');
     document.querySelectorAll('.nav-toggle').forEach(toggle => toggle.setAttribute('aria-expanded', String(open)));
+    syncNavigation();
     if (open) document.querySelector('.side-nav a')?.focus();
   }));
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && app?.classList.contains('nav-open')) {
       app.classList.remove('nav-open');
       document.querySelectorAll('.nav-toggle').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
+      syncNavigation();
       document.querySelector('.nav-toggle')?.focus();
     }
   });

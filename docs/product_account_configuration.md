@@ -1,3 +1,22 @@
+November5 update: owner MFA and both broker enrollments are verified. Both actual
+account manifests passed ACCOUNT_PREPARED_NO_ORDERS; activation remains unfinished.
+The configuration screen now has **Create or reuse account credential**. Equivalent:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_account_credential create --owner platformowner --account ACCOUNT_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_account_credential list --owner platformowner --account ACCOUNT_UUID
+```
+
+The secret stays encrypted on the server and is never printed. A missing
+WEB_WORKER_ENCRYPTION_KEY must be initialized before creating the first credential;
+never replace a key protecting existing credentials. Each account credential has
+only native.authorize, signals.consume and runtime.lease. Creation does not grant
+an execution approval or start a worker. Manifests now include the explicit boolean
+`features.multiple_linked_children`; it never removes max_active_groups. Existing
+registered IC Markets identity spelling is preserved with its native profile.
+Older checkpoints below describe their state when written; consult
+product_remaining_work.md for current status.
+
 # Account configuration and read-only recovery — November 4, 2026
 
 ## What changed
@@ -181,3 +200,28 @@ and select Bot / Unknown. Real customer attribution acceptance is still pending.
 
 The complete completed/remaining categories are in
 [product_remaining_work.md](product_remaining_work.md).
+
+
+## Local HTTPS transport checkpoint
+
+8.6c.3b transport setup now supports an explicitly configured private CA. Account
+workers still require certificate and hostname validation; there is no insecure
+fallback and no machine-wide trust installation. The local gateway binds only
+127.0.0.1:8443, ignores proxy headers and leaves all execution switches unchanged.
+The leaf private key is encrypted with the existing product encryption key. The
+CA signing key is not retained. Certificates expire after 30 days; renewal is
+currently a stopped-service operator task, not automatic rotation.
+
+Owner Hosting now shows certificate configuration and a create button, with
+matching product_gateway_tls init/status/serve commands. A configured certificate
+is not a running gateway. Actual local handshake tests rejected an untrusted
+certificate and accepted the explicit CA, then returned GATEWAY_DISABLED as
+expected. The temporary gateway test process was stopped afterward; no account
+worker or legacy demo controller was started, stopped or restarted.
+
+Fresh setup inventory: both existing demo accounts have 4/7 recorded steps:
+terminal assignment, verified connection, dedicated credential and staged config.
+Subscription, execution approval and message route are not yet configured.
+The separate product Telegram session still requires its own interactive login;
+the existing demo session is not copied or taken over. These remain actual local
+activation/acceptance work. Risk fields and ML are unchanged.
