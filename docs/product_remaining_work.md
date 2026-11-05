@@ -15,7 +15,7 @@ by a product command during this continuation.
 
 | Phase/subphase | Completed component | What this means |
 |---|---|---|
-| 8.2 R5–R9 | Owner-reference layout, inset sidebar/header, card-row tables, theme presets, repaired mixed-content section cards, readable report values, custom controls and responsive maintenance/customer/owner screens | Current implementation and verification are recorded in product_ui_reference_redesign.md; replaces the previous visual iteration |
+| 8.2 R5–R10 | Owner-reference layout, inset sidebar/header, card-row tables, theme presets, repaired mixed-content section cards, readable report values, custom controls and responsive maintenance/customer/owner screens | Current implementation and verification are recorded in product_ui_reference_redesign.md and product_ui_audit_20261106.md; replaces the previous visual iteration |
 | 8.1c / 8.4e.2 | Owner MFA confirmed; Exness and IC Markets terminals adopted and protected credentials verified | Both DEMO_LOGIN_VERIFIED; zero orders or duplicate accounts |
 | 8.6e, local execution path | Owner Close all UI/CLI, signed per-effect grants, durable native close/cancel and broker-history confirmation | Covers manual + bot demo exposure; real acceptance remains |
 | 8.6f, local recovery/closure components | Read-only unknown-close proof, independent closure-only worker for stopped accounts, bounded same-host recovery after supervisor loss | Command-specific leases prevent normal trading; unresolved evidence blocks replacement; no PID adoption or unknown-send retry |

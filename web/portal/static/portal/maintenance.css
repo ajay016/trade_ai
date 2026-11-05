@@ -11,3 +11,41 @@ body.app.maintenance { display:block;background:var(--desk-canvas);color:var(--d
 
 .maintenance #changelist #toolbar form label { display:inline-flex;align-items:center;vertical-align:middle }
 .maintenance #changelist #toolbar form input[type=submit],.maintenance #changelist .actions button { background:var(--desk-accent);background-image:none;color:var(--desk-action-ink);box-shadow:none;border:1px solid var(--desk-accent);border-radius:10px;min-height:38px;padding:8px 14px;font-size:13px }
+
+/* Native maintenance widgets must fit their actual field container, not the viewport. */
+.maintenance .form-row .flex-container { min-width:0;max-width:100%;flex-wrap:wrap;gap:8px 16px }
+.maintenance .form-row .flex-container>div,.maintenance .related-widget-wrapper { min-width:0;max-width:100% }
+.maintenance .form-row input:not([type=checkbox]),.maintenance .form-row textarea { max-width:100%;box-sizing:border-box }
+.maintenance .selector { width:100%;max-width:720px;display:flex;flex-wrap:wrap;gap:10px;float:none }
+.maintenance .selector-available,.maintenance .selector-chosen { width:calc(50% - 30px);min-width:0;flex:1 1 220px;float:none }
+.maintenance .selector select { width:100%;max-width:100%;min-width:0;box-sizing:border-box }
+.maintenance .selector .selector-filter { display:flex;gap:6px;align-items:center }
+.maintenance .selector .selector-filter label { width:auto;margin:0;flex-shrink:0 }
+.maintenance .selector .selector-filter input { width:100%;min-width:0;flex:1 }
+.maintenance .selector ul.selector-chooser { align-self:center;margin:0;padding:5px;width:32px;background:var(--desk-accent-soft);border-radius:10px }
+.maintenance .selector .selector-chooser button { padding:0;width:22px;height:22px;min-height:22px;border:0;border-radius:4px }
+.maintenance .aligned .help,.maintenance .aligned .readonly { overflow-wrap:anywhere;max-width:100% }
+.maintenance .submit-row { display:flex;flex-wrap:wrap;align-items:center;gap:10px }
+.maintenance .submit-row a.deletelink { height:auto;min-height:38px;padding:10px 14px;display:inline-flex;align-items:center;border-radius:10px;background:var(--desk-danger-bg);color:var(--desk-danger) }
+@media(max-width:767px) {
+ .maintenance .form-row .flex-container { display:block }.maintenance .form-row .flex-container>div { width:100% }
+ .maintenance .related-widget-wrapper,.maintenance .selector { width:100%;float:none }
+ .maintenance .selector-available,.maintenance .selector-chosen { width:100%;flex-basis:100% }
+ .maintenance .selector ul.selector-chooser { display:flex;width:auto;margin:auto;gap:8px }
+ .maintenance .aligned .help { margin-left:0;padding-left:0 }.maintenance .submit-row>* { margin:0!important;max-width:100% }
+}
+.maintenance .selector button.selector-add,.maintenance .selector button.selector-remove { background:var(--desk-surface);text-indent:0;font-size:0;color:var(--desk-accent-ink);overflow:hidden }
+.maintenance .selector button.selector-add::before { content:'→';font:18px/1 sans-serif }.maintenance .selector button.selector-remove::before { content:'←';font:18px/1 sans-serif }
+@media(max-width:767px) { .maintenance .selector button.selector-add::before { content:'↓' }.maintenance .selector button.selector-remove::before { content:'↑' } }
+/* Django's inner row wrapper also needs a width constraint; clipping the outer
+   fieldset alone hides the edge of mobile inputs without fixing their size. */
+.maintenance .form-row>div { width:100%;min-width:0;max-width:100%;box-sizing:border-box }
+.maintenance .form-row.checkbox-row .flex-container { display:flex;align-items:center;gap:8px }
+.maintenance .form-row.checkbox-row label { min-width:0;width:auto;margin:0;padding:0 }
+.maintenance .form-row input:not([type=checkbox]):not([type=radio]):not([type=submit]) { width:min(100%,360px) }
+.maintenance .form-row textarea { width:min(100%,600px) }
+.maintenance .selector-chosen-title label { color:var(--desk-on-sidebar) }
+@media(max-width:1100px) {
+ .maintenance.dashboard #content-main,.maintenance.dashboard #content-related { width:100%;float:none }
+ .maintenance.dashboard #content-related { margin-top:18px }
+}

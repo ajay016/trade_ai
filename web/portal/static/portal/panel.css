@@ -163,3 +163,34 @@
 .app .select2-container .select2-search--inline { float:none;margin:0;max-width:100%;min-width:0 }
 .app .select2-container .select2-search--inline .select2-search__field { border:0;border-radius:0;background:transparent;box-shadow:none;outline:0;min-height:24px!important;height:24px;margin:0!important;padding:0!important;max-width:100%;font:inherit;line-height:24px;cursor:text }
 .app .select2-container--focus .select2-selection--multiple { outline:2px solid var(--desk-accent-line);outline-offset:1px;border-color:var(--desk-accent-ink) }
+
+/* Populated-page audit: keep controls and long evidence inside their sections. */
+.app .form-field { display:grid;gap:6px;min-width:0;align-self:start }
+.app .contextbar { display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:15px 4px 0;font-size:12px;color:var(--desk-muted) }
+.app .contextbar strong { color:var(--desk-ink);font-weight:500 }.app .contextbar a:last-child:not(:first-child) { margin-left:auto }
+.app .panel,.app .dashboard-grid>* { min-width:0 }
+.app .panel h1,.app .panel h2,.app .panel h3,.app .panel p,.app .panel .badge { overflow-wrap:anywhere }
+.app .panel button,.app .panel .button { max-width:100%;white-space:normal;overflow-wrap:anywhere }
+.app form>.actions { display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1 }
+.app label:has(>input[type=checkbox]),.app .inline-choice { display:flex;align-items:flex-start;gap:8px;line-height:1.6 }
+.app label>input[type=checkbox] { flex-shrink:0;margin-top:3px }
+.app .billing-grid { grid-template-columns:repeat(2,minmax(0,1fr));align-items:start }
+.app .billing-grid form { grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)) }
+.app .review-table { table-layout:fixed;min-width:850px }
+.app .review-table th:nth-child(2) { width:16% }.app .review-table th:nth-child(3) { width:24% }
+.app .review-table td { vertical-align:top }.app .review-table code { overflow-wrap:anywhere;word-break:break-word }
+.app .review-table form { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:100%;gap:12px }
+.app .review-table form input,.app .review-table form select,.app .review-table form textarea { max-width:100% }
+.app .review-table form>p,.app .review-table form>button,.app .review-table form>label:has(input[type=checkbox]) { grid-column:1/-1 }
+.app .review-table form .select2-container { max-width:100%!important }
+@media(max-width:1100px) { .app .billing-grid { grid-template-columns:1fr } }
+@media(max-width:767px) {
+ .app .review-table,.app .review-table tbody,.app .review-table tr,.app .review-table td { display:block;width:100%;min-width:0 }
+ .app .review-table thead { display:none }.app .review-table tr { border:1px solid var(--desk-line);border-radius:14px;padding:12px;margin-bottom:8px }
+ .app .review-table td { border:0;border-radius:0!important;padding:8px 0 }.app .review-table td[data-label]::before { content:attr(data-label);display:block;font-size:11px;color:var(--desk-muted);margin-bottom:5px }
+ .app .review-table form { grid-template-columns:1fr }.app .review-table .serial-cell { min-height:0;padding:0 }
+}
+/* Receipt rows become one card on phones; remove desktop edge-cell borders. */
+@media(max-width:767px) {
+ .data-table.review-table tbody tr td:first-child,.data-table.review-table tbody tr td:last-child { border:0;border-radius:0 }
+}

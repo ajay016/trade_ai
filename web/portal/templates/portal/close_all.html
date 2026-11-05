@@ -6,7 +6,7 @@
 <p>New entries remain blocked after completion. A broker acknowledgement alone is not success: the worker must confirm broker history and zero remaining exposure. Uncertain submissions are investigated without blindly resending. The request allows sends for 30 minutes; unresolved accounts remain visible afterward.</p></section>
 {% if error %}<section class="panel" role="alert">{{ error }}</section>{% endif %}
 <section class="panel"><h2>Request closure</h2><form method="post">{% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}">
-<label for="close-reason">Reason</label><input id="close-reason" name="reason" required maxlength="300">
+<label for="close-reason">Reason<input id="close-reason" name="reason" required maxlength="300"></label>
 <label><input type="checkbox" name="confirmed" value="yes" required> Close all manual and bot positions and cancel pending orders on all registered demo accounts</label>
 <button type="submit">Request Close all demo exposure</button></form></section>
 <section class="panel"><h2>Account results</h2>{% for command in commands %}<article class="package-row"><h3>{{ command.account.label }}</h3><p>Account {{ command.account_id }} · Command {{ command.pk }}</p><p><strong>{{ command.state }}</strong> · {{ command.result_code|default:'Awaiting worker' }}</p>{% if command.result_snapshot %}<p>Positions: {{ command.result_snapshot.positions }} · Pending: {{ command.result_snapshot.pending }} · Unresolved sends: {{ command.result_snapshot.unresolved }}</p>{% else %}<p>Broker exposure not observed yet.</p>{% endif %}<p>Broker observation: {{ command.result_snapshot.observed_at|default:'Not observed' }}</p></article>{% empty %}<p>No real Close all requests recorded.</p>{% endfor %}</section>

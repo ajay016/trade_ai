@@ -22,6 +22,89 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_maintenance_user_fields_and_group_transfer_responsive(self):
+        from django.contrib.auth.models import Group
+        self.db(lambda:Group.objects.create(name='Browser reviewers'))
+        self.login('owner')
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':960})
+            self.go(f'/admin/accounts/user/{self.a.pk}/change/')
+            self.page.locator('#id_groups_from').select_option(label='Browser reviewers')
+            self.page.locator('#id_groups_add').click()
+            expect(self.page.locator('#id_groups_to option')).to_have_text(['Browser reviewers'])
+            self.page.locator('#id_groups_to').select_option(label='Browser reviewers')
+            self.page.locator('#id_groups_remove').click()
+            expect(self.page.locator('#id_groups_to option')).to_have_count(0)
+            self.assertEqual(self.page.locator('#id_groups_to_title label').evaluate('e=>getComputedStyle(e).color'),
+                             self.page.locator('.brand').evaluate('e=>getComputedStyle(e).color'))
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            field=self.page.locator('#id_email')
+            self.assertTrue(field.evaluate('e=>e.getBoundingClientRect().right<=e.closest(".form-row").getBoundingClientRect().right'))
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/full-ui-audit'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.evaluate('window.scrollTo(0,0)')
+            self.page.screenshot(path=str(folder/f'maintenance-controls-final-{width}.png'),full_page=True,animations='disabled')
+
+    @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
+    def test_populated_page_inventory_visual_audit(self):
+        """All product screen families, with synthetic data and no worker/MT5 calls."""
+        import json
+        from .tests_ui_fixtures import seed_audit
+        from .views import PAGES, OWNER_PAGES, AUTH
+        admin_paths=self.db(lambda:seed_audit(self))
+        account=str(self.account.pk)
+        owner_paths=[f'/{name}/' for name in PAGES]+[
+            '/controllers/setup/','/controllers/report-collection/','/controllers/close-all/',
+            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/',
+            '/controllers/provisioning/','/controllers/brokers/','/controllers/hosts/',
+            f'/accounts/{account}/',f'/accounts/{account}/connection/',
+            f'/controllers/accounts/{account}/',f'/controllers/accounts/{account}/runtime/',
+            f'/controllers/accounts/{account}/configuration/',f'/controllers/accounts/{account}/order-intents/',
+        ]+admin_paths
+        customer_paths=[f'/{name}/' for name in PAGES if name not in OWNER_PAGES]+[f'/accounts/{account}/',f'/accounts/{account}/connection/']
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/full-ui-audit'
+        folder.mkdir(parents=True,exist_ok=True)
+        manifest=[];issues=[]
+        for role,paths in [('owner',owner_paths),('alice',customer_paths),('public',['/']+[f'/{name}/' for name in AUTH])]:
+            if role!='public':self.login(role)
+            for width in (1440,768,390):
+                self.page.set_viewport_size({'width':width,'height':960})
+                for index,path in enumerate(paths):
+                    response=self.go(path)
+                    if response.status!=200:issues.append((role,width,path,'HTTP',response.status))
+                    self.page.locator('details:not(.appearance-menu)').evaluate_all('(nodes)=>nodes.forEach(n=>n.open=true)')
+                    self.page.wait_for_timeout(80)
+                    if not self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'):
+                        issues.append((role,width,path,'viewport overflow'))
+                    if role!='public':
+                        expect(self.page.locator('.sidebar')).to_have_count(1)
+                        detached=self.page.locator('.panel form>label[for]').evaluate_all('(nodes)=>nodes.filter(n=>{const c=document.getElementById(n.htmlFor);return c&&!n.contains(c)}).map(n=>n.htmlFor)')
+                        if detached:issues.append((role,width,path,'detached grid labels',detached))
+                    clipped=self.page.locator('input,select,textarea').evaluate_all('''nodes=>nodes.filter(e=>{
+                        const r=e.getBoundingClientRect();if(r.width<5||r.height<5)return false;
+                        for(let p=e.parentElement;p;p=p.parentElement){const s=getComputedStyle(p),b=p.getBoundingClientRect();
+                            if(['hidden','clip'].includes(s.overflowX)&&(r.right>b.right+2||r.left<b.left-2))return true;
+                        }return false;
+                    }).map(e=>e.id||e.name)''')
+                    if clipped:issues.append((role,width,path,'clipped controls',clipped))
+                    if path=='/admin/' and width==768:
+                        main=self.page.locator('#content-main').bounding_box()
+                        recent=self.page.locator('#content-related').bounding_box()
+                        if recent['y']<main['y']+main['height']:
+                            issues.append((role,width,path,'tablet dashboard columns compressed'))
+                    if path=='/packages/' and width==390:
+                        review=self.page.locator('.review-table tbody tr').first
+                        expect(review.locator('form')).to_be_visible()
+                        self.assertEqual(review.locator('td').last.evaluate('e=>getComputedStyle(e).borderRightWidth'),'0px')
+                    # Browser diagnostics and screenshots survive an assertion failure.
+                    slug=f'{role}-{index:02}-{width}'
+                    self.page.screenshot(path=str(folder/(slug+'.png')),full_page=True,animations='disabled')
+                    manifest.append({'role':role,'path':path,'width':width,'image':slug+'.png','title':self.page.title()})
+            if role!='public':self.logout()
+        (folder/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+        (folder/'issues.json').write_text(json.dumps(issues,indent=2),encoding='utf-8')
+        self.assertEqual(issues,[])
+
     def test_report_filters_full_width_and_multiselect_without_nested_input(self):
         self.login('owner')
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/report-filters'

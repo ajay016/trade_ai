@@ -120,3 +120,13 @@ code was requested. Eight mocked collector/login/outbox tests passed. Actual
 login is the remaining operator input; do not copy the old controller session.
 
 Reports filter fix (November 6): open http://localhost:8000/trades/ and press Ctrl+F5. Filter bars now fill their section; the account selector supports search and multiple chips without a nested input border. Server commands and colours are unchanged.
+
+
+Populated UI audit (November 6): no new service, migration or environment setting.
+Keep the existing Django start command and refresh the panel with Ctrl+F5.
+To rerun the complete local UI regression against an isolated test database:
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal tests.test_browser_foundation billing.test_payment_paging operations.test_setup_status
+```
+Expected result: `OK`; populated viewport evidence is generated under
+`data/product_platform/browser/full-ui-audit/`. See `product_ui_audit_20261106.md`.

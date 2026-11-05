@@ -193,3 +193,11 @@ are recorded in product_ui_reference_redesign.md. Earlier UI colours are histori
 
 ## 8.2 R8 - shared section repair and palette
 Removed the global table-containing-panel reset. Report cards now have distinct summary, positions and history sections. Replaced Glacier with Ivory jade and retained Reference lime. Six targeted tests and all 72 broader regression tests passed; current regression evidence and screenshots are in product_ui_reference_redesign.md. No trading, risk, ML or broker-state changes.
+
+
+## 8.2 R9–R10 — filters and populated-page review (November 6)
+The current Ivory jade palette is unchanged. Full-width report filters and
+Select2 were repaired, followed by a populated inventory covering workspace,
+operational, maintenance and authentication screens at 1440/768/390px. UI fixes
+and validation are recorded in [product_ui_audit_20261106.md](product_ui_audit_20261106.md).
+This updates local UI acceptance only; broker/deployment acceptance remains separate.

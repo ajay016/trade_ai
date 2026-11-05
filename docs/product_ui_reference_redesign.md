@@ -105,3 +105,12 @@ No broker connections, orders, risk settings or ML changes. No new run command;
 refresh /trades/ with Ctrl+F5 to load the versioned CSS. Result recorded below.
 
 Result: all 14 tests passed in 68.541 seconds; Django system check clean. Includes the 21-route x 3-width shared panel journey and SQL paging/filter/privacy checks. Desktop and phone screenshots inspected.
+
+
+## 8.2 R10 — populated whole-panel audit (November 6)
+Current colours retained. Added a synthetic-data browser inventory across 70
+owner/customer/public page-role combinations at desktop, tablet and phone widths.
+Fixed detached operational labels, mobile receipt reviews, clipped maintenance
+fields/selectors, compact desktop fields, tablet maintenance dashboard columns
+and wrapping secondary navigation. See [product_ui_audit_20261106.md](product_ui_audit_20261106.md)
+for exact coverage, results and limitations.

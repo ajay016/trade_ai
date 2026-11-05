@@ -5,7 +5,7 @@
 <main id="content"><div class="page-heading"><div><p class="eyebrow">READ-ONLY DATA</p><h1>Account report collection</h1><p class="subtitle">Independent collection for each connected account. This does not start terminals or trading.</p></div></div>
 {% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
 <section class="panel"><h2>Collect the next due account</h2><p>Each check collects one due account. An unavailable account waits before retrying so others can continue.</p>
-<form method="post">{% csrf_token %}<label for="report-host">Worker host</label><select id="report-host" name="host" required>{% for host in hosts %}<option value="{{ host.pk }}">{{ host.label }}</option>{% endfor %}</select><button type="submit">Collect next account</button></form>
+<form method="post">{% csrf_token %}<div class="form-field"><label for="report-host">Worker host</label><select id="report-host" name="host" required>{% for host in hosts %}<option value="{{ host.pk }}">{{ host.label }}</option>{% endfor %}</select></div><button type="submit">Collect next account</button></form>
 <p>Run continuously with the command below. Ctrl+C stops only this reporting loop. Run it again to resume saved collection checkpoints.</p>
 <pre><code>.\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports tick --owner OWNER_USERNAME --host HOST_NAME
 .\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports run --owner OWNER_USERNAME --host HOST_NAME
