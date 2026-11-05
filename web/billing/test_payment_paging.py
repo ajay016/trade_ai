@@ -13,7 +13,7 @@ class PaymentPagingTests(PaymentFixtures,TestCase):
 
     def test_sections_keep_separate_pages_and_scope(self):
         self.client.force_login(self.owner)
-        response=self.client.get('/api/v1/payments/',{'quotes_page':2,'claims_page':3})
+        response=self.client.get('/api/v1/payments/',{'quotes_page':2,'claims_page':3,'quotes_page_size':25,'claims_page_size':25})
         self.assertEqual(response.status_code,200)
         data=response.json()
         self.assertEqual(len(data['quotes']),25);self.assertEqual(len(data['claims']),15)

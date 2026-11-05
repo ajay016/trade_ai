@@ -536,7 +536,11 @@ def host_setup(request):
         return redirect('host-setup')
     try:tls=gateway_tls.status()
     except ValidationError:tls=None
-    return render(request,'portal/host_setup.html',dict(title='Windows hosting',tls=tls,hosts=WorkerHost.objects.annotate(used=Count('slots')).order_by('name')))
+    from portal.tables import paginate
+    try:
+        hosts,paging,headers=paginate(request,WorkerHost.objects.annotate(used=Count('slots')),{'name':'name'},'name')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
+    return render(request,'portal/host_setup.html',dict(title='Windows hosting',tls=tls,hosts=hosts,paging=paging,headers=headers))
 
 
 @never_cache
@@ -611,7 +615,7 @@ def workspace(request,page='overview',account_id=None):
     if page in ('accounts','trades','users','incidents','notifications') and not account_id:
         request.GET=request.GET.copy()
         request.GET.setdefault('page','1')
-        request.GET.setdefault('page_size','25')
+        request.GET.setdefault('page_size','10')
     if page in OWNER_PAGES and not root:return HttpResponse('Owner access required',status=403)
     menu=['overview','accounts','trades','users','packages','incidents','controllers','help'] if root else ['overview','accounts','trades','subscription','notifications','profile','help']
     c={'title':PAGES[page],'page':page,'root':root,'nav':[(p,PAGES[p]) for p in menu],
@@ -636,6 +640,8 @@ def workspace(request,page='overview',account_id=None):
             visible=TradingAccount.visible_to(request.user)
             c['account_count']=visible.count()
             c['captured_accounts']=BrokerSnapshot.objects.filter(account__in=visible).values('account_id').distinct().count()
+            # Overview is a short summary, not a second unbounded account directory.
+            c['accounts']=c['accounts'][:6]
         if page=='accounts':c['account_form']=forms.account_form()
         if page=='trades':
             c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()

@@ -171,3 +171,10 @@ browser locator, Python3.13 certificate Authority Key Identifier requirement,
 and a misspelled test selector. This final suite is the current code evidence.
 Suites overlap; do not add their counts as unique coverage. Passing tests do not
 prove all possible broker outcomes or replace the real multi-account acceptance.
+
+
+## Whole-panel replacement - November 5 (8.2 R1-R4)
+
+Completed locally: new graphite/violet identity, shared compact navigation, six-account overview preview, bounded desktop forms, matching Select2/date controls, table serials and 10-row defaults. Maintenance admin also has the product shell. See [product_ui_redesign_v2.md](product_ui_redesign_v2.md) for scope, screenshots and validation.
+
+The 576-test full run passed 573 tests; the three failures were stale interface expectations. Updated those expectations and reran all 18 affected/related tests successfully. Desktop/tablet/phone screenshots inspected. No schema changes detected. Trading, risk and ML unchanged. Actual multi-account acceptance, hosting and external payment/email dependencies remain as listed in product_remaining_work.md.

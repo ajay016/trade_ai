@@ -15,7 +15,7 @@ by a product command during this continuation.
 
 | Phase/subphase | Completed component | What this means |
 |---|---|---|
-| 8.2 UI-1–6 | Shared panel sidebar, custom controls, scoped SQL tables, responsive navigation and setup centre | 573 full product tests passed, including Chromium phone/tablet/desktop journeys |
+| 8.2 R1–R4 | Replacement graphite/violet panel, compact forms, continuous table serials, 10-row defaults, responsive navigation and themed maintenance admin | 576-test regression run; three obsolete UI expectations corrected and all 18 affected/related tests passed. See product_ui_redesign_v2.md |
 | 8.1c / 8.4e.2 | Owner MFA confirmed; Exness and IC Markets terminals adopted and protected credentials verified | Both DEMO_LOGIN_VERIFIED; zero orders or duplicate accounts |
 | 8.6e, local execution path | Owner Close all UI/CLI, signed per-effect grants, durable native close/cancel and broker-history confirmation | Covers manual + bot demo exposure; real acceptance remains |
 | 8.6f, local recovery/closure components | Read-only unknown-close proof, independent closure-only worker for stopped accounts, bounded same-host recovery after supervisor loss | Command-specific leases prevent normal trading; unresolved evidence blocks replacement; no PID adoption or unknown-send retry |

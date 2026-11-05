@@ -22,7 +22,7 @@ class FoundationBrowserTests(LiveServerTestCase):
             expect(page.get_by_role("heading", name="Site administration")).to_be_visible()
             page.get_by_role("link", name="Users", exact=True).click()
             expect(page.get_by_role("link", name="browser-customer", exact=True)).to_be_visible()
-            page.get_by_role("button", name="Log out").click()
+            page.get_by_role("button", name="Sign out", exact=True).click()
             page.goto(self.live_server_url + "/admin/")
             page.get_by_label("Email",exact=True).fill("customer@example.test")
             page.get_by_label("Password", exact=True).fill("fixture-browser-only-password")

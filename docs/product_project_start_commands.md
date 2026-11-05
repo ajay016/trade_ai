@@ -12,6 +12,13 @@ Open **http://localhost:8000/**. Sign in with your existing owner email and pass
 then complete the separate authenticator step. Internal username `platformowner`
 is for management commands. Your password was not changed by this implementation.
 
+The November 5 Studio redesign is at **http://localhost:8000/overview/**.
+It uses the same Django server and login; no npm or second frontend is needed.
+The owner maintenance screens at `/admin/` also use the product sidebar and
+palette. Refresh with Ctrl+F5 if an already-open page shows the previous design.
+Tables start at 10 rows, with 25/50/100 choices and continuous serial numbering.
+Changing the rows selector requires **Apply filters**.
+
 - **Overview:** `/overview/` — saved account/report coverage.
 - **Accounts:** `/accounts/` — add Demo or Real metadata; Connect account.
 - **Account setup centre:** `/controllers/setup/` — every recorded setup step and

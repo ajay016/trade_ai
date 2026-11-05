@@ -30,16 +30,16 @@ class TableTests(TestCase):
         self.assertEqual(page_window(5,7),[1,2,3,4,5,6,7])
 
     def test_2550_rows_stable_sort_and_paging(self):
-        first=self.client.get('/api/v1/reports/',{'page':11,'sort':'symbol'}).json()
+        first=self.client.get('/api/v1/reports/',{'page':11,'page_size':25,'sort':'symbol'}).json()
         self.assertEqual(first['paging']['total'],102)
         self.assertEqual(len(first['rows']),25)
         self.assertEqual(first['rows'][0]['symbol'],'S0250')
         self.assertEqual(first['totals'][0]['trading_net'],'2550.00000000')
-        second=self.client.get('/api/v1/reports/',{'page':12,'sort':'symbol'}).json()
+        second=self.client.get('/api/v1/reports/',{'page':12,'page_size':25,'sort':'symbol'}).json()
         self.assertFalse({r['id'] for r in first['rows']} & {r['id'] for r in second['rows']})
 
     def test_filter_before_count_and_preserved_links(self):
-        result=self.client.get('/api/v1/reports/',{'page':2,'search':'S01','sort':'symbol'}).json()
+        result=self.client.get('/api/v1/reports/',{'page':2,'page_size':25,'search':'S01','sort':'symbol'}).json()
         self.assertEqual(result['count'],100)
         self.assertIn('search=S01',result['paging']['next'])
         self.assertEqual(result['rows'][0]['symbol'],'S0125')
@@ -67,7 +67,7 @@ class TableTests(TestCase):
             self.assertContains(response,'Table pagination')
         self.client.force_login(self.root)
         self.assertContains(self.client.get('/users/'),'Customer directory')
-        result=self.client.get('/api/v1/reports/',{'page':999999}).json()
+        result=self.client.get('/api/v1/reports/',{'page':999999,'page_size':25}).json()
         self.assertEqual(result['paging']['number'],103)
 
     def test_large_worker_pages_filter_scope_and_stable_order(self):
@@ -76,13 +76,13 @@ class TableTests(TestCase):
         AccountWorker.objects.bulk_create([AccountWorker(account=a) for a in accounts])
         self.assertEqual(self.client.get('/api/v1/root/fleet/').status_code,403)
         self.client.force_login(self.root)
-        first=self.client.get('/api/v1/root/fleet/',{'fleet_page':5}).json()
+        first=self.client.get('/api/v1/root/fleet/',{'fleet_page':5,'fleet_page_size':25}).json()
         self.assertEqual(first['total'],130);self.assertEqual(len(first['workers']),25)
         self.assertEqual(first['workers'][0]['label'],'Worker 100')
         result=self.client.get('/api/v1/root/fleet/',{'fleet_search':'Worker 12'}).json()
         self.assertEqual(result['total'],10)
         self.assertEqual(self.client.get('/api/v1/root/fleet/',{'fleet_sort':'password'}).status_code,400)
-        self.assertContains(self.client.get('/controllers/',{'fleet_page':6}),'Worker 129')
+        self.assertContains(self.client.get('/controllers/',{'fleet_page':6,'fleet_page_size':25}),'Worker 129')
         self.assertContains(self.client.get('/overview/'),'132')
 
     def test_broker_snapshot_query_count_is_bounded_and_customer_scoped(self):
@@ -90,7 +90,7 @@ class TableTests(TestCase):
         from django.db import connection
         TradingAccount.objects.bulk_create([TradingAccount(owner=self.owner,label=f'Capture {i:03}',broker='Fixture',server='Demo',masked_login='***') for i in range(70)])
         with CaptureQueriesContext(connection) as queries:
-            response=self.client.get('/api/v1/broker-snapshots/',{'snapshots_page':3}).json()
+            response=self.client.get('/api/v1/broker-snapshots/',{'snapshots_page':3,'snapshots_page_size':25}).json()
         self.assertLessEqual(len(queries),8)
         self.assertEqual(response['paging']['count'],71)
         self.assertEqual(len(response['snapshots']),21)
@@ -104,3 +104,28 @@ class TableTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'No broker capture imported for this account.')
         self.assertNotContains(response,'Register a reporting account before importing broker data.')
+
+    def test_ten_default_and_serials_continue_across_sorted_filtered_pages(self):
+        import re
+        response=self.client.get('/trades/',{'page':2,'sort':'symbol','search':'S01'})
+        numbers=re.findall(r'class="serial-cell">(\d+)</td>',response.content.decode())
+        self.assertEqual(numbers,[str(n) for n in range(11,21)])
+        self.assertContains(response,'S0110')
+        data=self.client.get('/api/v1/reports/',{'page':1}).json()
+        self.assertEqual(data['paging']['size'],10)
+        self.assertEqual(len(data['rows']),10)
+        for size in (10,25,50,100):
+            data=self.client.get('/api/v1/reports/',{'page':1,'page_size':size}).json()
+            self.assertEqual(len(data['rows']),size)
+        self.assertEqual(self.client.get('/api/v1/reports/',{'page':1,'page_size':5}).status_code,400)
+
+    def test_maintenance_uses_new_shell_and_continuous_serials(self):
+        import re
+        self.client.force_login(self.root)
+        get_user_model().objects.bulk_create([get_user_model()(username=f'maint-{i}',email=f'maint{i}@example.test') for i in range(18)])
+        response=self.client.get('/admin/accounts/user/',{'p':2})
+        self.assertEqual(response.status_code,200)
+        self.assertContains(response,'maintenance.css')
+        self.assertContains(response,'panel-navigation')
+        numbers=re.findall(r'class="serial-cell">(\d+)</td>',response.content.decode())
+        self.assertEqual(numbers,[str(n) for n in range(11,21)])

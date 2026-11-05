@@ -3,6 +3,7 @@ from .models import PackageVersion, BillingPolicy, Subscription, Invoice, Billin
 
 
 class RootAdmin(admin.ModelAdmin):
+    list_per_page = 10
     def has_module_permission(self, request):
         return request.user.is_active and request.user.is_superuser
 

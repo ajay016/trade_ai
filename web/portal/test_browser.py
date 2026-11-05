@@ -22,6 +22,30 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_studio_redesign_compact_forms_serials_and_responsive_screens(self):
+        def seed():
+            TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Studio {i:02}',broker='Fixture',masked_login='***') for i in range(23)])
+        self.db(seed);self.login('owner')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/studio-v2'
+        folder.mkdir(parents=True,exist_ok=True)
+        paths=['/overview/','/accounts/','/trades/','/users/','/packages/','/controllers/',
+            '/controllers/hosts/','/controllers/brokers/','/controllers/setup/','/admin/','/admin/accounts/user/']
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':960})
+            for path in paths:
+                self.assertEqual(self.go(path).status,200)
+                self.page.wait_for_timeout(300)
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
+                if width==1440:
+                    expect(self.page.get_by_role('navigation',name='Workspace',exact=True)).to_be_visible()
+                    widths=self.page.locator('main input:not([type=hidden]):not([type=checkbox]):not([type=radio])').evaluate_all('(nodes)=>nodes.map(n=>n.getBoundingClientRect().width)')
+                    self.assertTrue(all(value<=361 for value in widths),(path,widths))
+                name=path.strip('/').replace('/','-') or 'home'
+                self.page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True)
+        self.page.set_viewport_size({'width':1440,'height':960});self.go('/accounts/?page=2')
+        expect(self.page.locator('.data-table').first.locator('tbody .serial-cell')).to_have_text([str(i) for i in range(11,21)])
+        expect(self.page.get_by_label('Rows per page',exact=True)).to_have_value('10')
+
     @override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
     def test_local_gateway_certificate_screen_and_no_execution(self):
         from tempfile import TemporaryDirectory

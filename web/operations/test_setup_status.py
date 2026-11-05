@@ -47,7 +47,7 @@ class SetupStatusTests(TestCase):
         TradingAccount.objects.bulk_create([TradingAccount(owner=self.customer,label=f'Account {i:03}',broker='Fixture',server='Demo',masked_login='***') for i in range(150)])
         self.client.force_login(self.root)
         with CaptureQueriesContext(connection) as queries:
-            response=self.client.get('/controllers/setup/',{'page':6})
+            response=self.client.get('/controllers/setup/',{'page':15})
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'151</strong> records')
         self.assertLess(len(queries),10)

@@ -23,10 +23,10 @@ def page_window(current,total):
     return result
 
 
-def paginate(request,query,sorts,default,*,default_size=25,prefix=''):
+def paginate(request,query,sorts,default,*,default_size=10,prefix=''):
     def url(**changes):return link(request,**{prefix+k:v for k,v in changes.items()})
     size=int(request.GET.get(prefix+'page_size',default_size))
-    if size not in (25,50,100):raise ValueError('Choose 25, 50 or 100 rows per page.')
+    if size not in (10,25,50,100):raise ValueError('Choose 10, 25, 50 or 100 rows per page.')
     number=int(request.GET.get(prefix+'page','1'))
     if number<1 or number>10000000:raise ValueError('Invalid page number.')
     sort=request.GET.get(prefix+'sort',default)
