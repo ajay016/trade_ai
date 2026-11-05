@@ -189,3 +189,7 @@ spacing and custom controls. Glacier blue is the default; the original graphite/
 lime combination is preserved under Appearance > Reference lime. Theme selection
 is browser-only and never changes trading settings. Current tests and screenshots
 are recorded in product_ui_reference_redesign.md. Earlier UI colours are historical.
+
+
+## 8.2 R8 - shared section repair and palette
+Removed the global table-containing-panel reset. Report cards now have distinct summary, positions and history sections. Replaced Glacier with Ivory jade and retained Reference lime. Six targeted tests and all 72 broader regression tests passed; current regression evidence and screenshots are in product_ui_reference_redesign.md. No trading, risk, ML or broker-state changes.

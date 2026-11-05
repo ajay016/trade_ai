@@ -7,6 +7,18 @@ register=template.Library()
 
 
 @register.filter
+def precise_number(value):
+    """Readable broker prices/volumes without rounding their meaningful precision."""
+    try:
+        number=Decimal(str(value))
+        if not number.is_finite():return '—'
+        if not number:return '0'
+        result=format(number,'f')
+        return result.rstrip('0').rstrip('.') if '.' in result else result
+    except (InvalidOperation,ValueError,TypeError):return value
+
+
+@register.filter
 def money(value):
     try:return f'{Decimal(str(value)):,.2f}'
     except (InvalidOperation,ValueError,TypeError):return value

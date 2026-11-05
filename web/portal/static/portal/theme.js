@@ -1,7 +1,7 @@
 (() => {
-  const allowed = new Set(['glacier', 'reference']);
+  const allowed = new Set(['jade', 'reference']);
   const apply = value => {
-    const theme = allowed.has(value) ? value : 'glacier';
+    const theme = allowed.has(value) ? value : 'jade';
     document.documentElement.dataset.panelTheme = theme;
     document.querySelectorAll('button[data-panel-theme]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.panelTheme === theme)));
     return theme;

@@ -18,8 +18,9 @@ The owner maintenance screens at `/admin/` also use the product sidebar and
 palette. Refresh with Ctrl+F5 if an already-open page shows the previous design.
 Tables start at 10 rows, with 25/50/100 choices and continuous serial numbering.
 Click **10 / 25 / 50 / 100** to change page size. Search and filters use **Apply filters**.
-Use the header **Appearance** menu to select **Glacier blue** or **Reference lime**
-(the original eSIM colour combination). The choice is saved in this browser only.
+Use the header **Appearance** menu to select **Ivory jade** or **Reference lime**
+(the original eSIM colour combination). The choice is saved in this browser only. The old Glacier selection now falls back
+to Ivory jade. Use Ctrl+F5 to load the new section and palette assets.
 
 - **Overview:** `/overview/` — saved account/report coverage.
 - **Accounts:** `/accounts/` — add Demo or Real metadata; Connect account.

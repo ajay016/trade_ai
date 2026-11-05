@@ -32,7 +32,7 @@ Existing screens restyled only; provider/email behavior unchanged.
 
 ## Running
 Use the existing Django server at http://localhost:8000/overview/ or /accounts/.
-Select Appearance -> Glacier blue or Reference lime. No npm and no migration.
+Select Appearance -> Ivory jade or Reference lime. No npm and no migration.
 Commands remain in product_project_start_commands.md.
 
 ## Verification
@@ -54,3 +54,30 @@ Desktop screenshots also show both presets at 1920 x 1080.
 No eSIM project files, trading processes, risk settings, ML, credentials or
 product database records were changed. This verifies the UI, not trading or
 deployment acceptance. No schema migration or new environment variable is needed.
+
+
+## 8.2 R8 - section repair and Ivory jade
+The owner found populated broker reports missing their card surfaces. The shared
+`.panel:has(>.table-scroll)` rule wrongly removed the container whenever a table
+was present. Removed that rule globally: mixed forms/text/tables retain their
+section border, padding and background on every panel page.
+
+The shared broker report now has an account header and capture timestamps, an
+account summary, captured positions, and captured history. Money uses two decimals;
+prices and lots lose padding/scientific notation without rounding meaningful digits.
+Dates show readable UTC with no internal microseconds. All changes are display-only.
+
+The new default is Ivory jade: warm ivory #f4f3ee, white cards, charcoal #252e2b,
+deep jade #176b57 with white action text, pale jade #e8f3ed, and muted stone table
+headers #eeeee6. Mint #a5dfc4 is used for accent text on dark authentication panels.
+Reference lime stays available. Retired Glacier browser selections fall back to
+Jade; an explicitly saved Reference selection remains unchanged.
+
+Six targeted formatting/authentication/browser tests passed (51.410 seconds).
+The 21-route responsive journey now asserts section surfaces/borders/padding,
+not just page visibility. Populated broker reports are checked at 390, 768 and
+1440 pixels on Overview and Accounts, with a direct account report check too.
+Screenshots: data/product_platform/browser/section-repair/.
+Broader regression: all 72 tests passed in 239.826 seconds using the command above. Django system check: no issues. The screenshots were inspected at desktop and phone widths.
+
+Calculated palette contrast: white/jade 6.41:1; muted/ivory 4.82:1; sidebar text/charcoal 8.98:1; mint/charcoal 9.27:1. These cover the principal text pairs, not a claim of a complete accessibility audit.
