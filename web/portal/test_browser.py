@@ -22,6 +22,36 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_report_filters_full_width_and_multiselect_without_nested_input(self):
+        self.login('owner')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/report-filters'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1920,1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':1080})
+            self.go('/trades/')
+            filters=self.page.locator('form.table-filters')
+            geometry=filters.evaluate('e=>{const p=e.parentElement,s=getComputedStyle(p);return {width:e.getBoundingClientRect().width,available:p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)}}')
+            self.assertAlmostEqual(geometry['width'],geometry['available'],delta=2)
+            search=filters.locator('.select2-search__field')
+            style=search.evaluate('e=>{const s=getComputedStyle(e);return {border:s.borderTopWidth,background:s.backgroundColor,shadow:s.boxShadow}}')
+            self.assertEqual(style,{'border':'0px','background':'rgba(0, 0, 0, 0)','shadow':'none'})
+            expect(self.page.locator('.data-table tbody')).to_contain_text('XAUUSD')
+            self.page.screenshot(path=str(folder/f'empty-selection-{width}.png'),full_page=True,animations='disabled')
+            for name in ('Alice account','Bob private'):
+                search.fill(name)
+                self.page.get_by_role('option',name=name+' · Fixture',exact=True).click()
+            expect(filters.locator('.select2-selection__choice')).to_have_count(2)
+            # Chips wrap inside the control, including when there are several accounts.
+            self.assertTrue(filters.locator('.select2-selection--multiple').evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            self.page.screenshot(path=str(folder/f'selected-accounts-{width}.png'),full_page=True,animations='disabled')
+            filters.get_by_role('button',name='Apply filters',exact=True).click()
+            expect(self.page.locator('.select2-selection__choice')).to_have_count(2)
+            expect(self.page.locator('.data-table tbody')).to_contain_text('XAUUSD')
+            self.page.locator('.select2-selection__choice__remove').first.click()
+            self.page.keyboard.press('Escape')
+            expect(self.page.locator('.select2-selection__choice')).to_have_count(1)
+
     def test_studio_redesign_compact_forms_serials_and_responsive_screens(self):
         def seed():
             TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Studio {i:02}',broker='Fixture',masked_login='***') for i in range(23)])

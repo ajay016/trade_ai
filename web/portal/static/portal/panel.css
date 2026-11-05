@@ -74,7 +74,7 @@
 .app .details { display:grid;grid-template-columns:160px minmax(0,1fr);gap:10px 18px;font-size:13px;margin:16px 0 }.app dt { color:var(--desk-muted) }.app dd { margin:0;overflow-wrap:anywhere }
 .app .section-heading,.app .table-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap }.table-toolbar p,.section-heading p { margin-top:5px;font-size:13px;color:var(--desk-muted) }.app .table-toolbar>div:first-child { margin-right:auto }
 /* Bounded fields, with full width reserved for explanatory text. */
-.app form:not(.inline) { max-width:1080px }
+.app form:not(.inline):not(.table-filters) { max-width:1080px }
 .app .panel form,.app .billing-form,.app .form-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),min(100%,340px)));gap:14px 18px;align-items:end;justify-content:start;margin-top:14px }
 .app form>input[type=hidden] { display:none }
 .app form>p,.app form>.notice,.app form>.error,.app form>.range-presets { grid-column:1/-1;max-width:940px }
@@ -90,7 +90,7 @@
 .app .primary:hover { background:var(--desk-accent-hover) }.app .danger { color:var(--desk-danger);background:var(--desk-danger-bg);border-color:#edd4da }
 .app .signout-button { min-height:36px;padding:7px 12px;font-size:12px }
 .app details { margin-top:12px }.app summary { cursor:pointer;color:var(--desk-accent-ink);font-size:13px;padding:5px 0 }
-.app .table-filters { display:flex!important;flex-wrap:wrap;align-items:end;gap:12px!important;max-width:none;padding:17px;margin:16px 0;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:18px }
+.app form.table-filters { display:flex!important;flex-wrap:wrap;align-items:end;gap:12px!important;width:100%;max-width:none;padding:17px;margin:16px 0;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:18px }
 .app .table-filters>label { flex:1 1 170px;max-width:360px;font-size:11px;letter-spacing:.5px;text-transform:uppercase }
 .app .table-filters input,.app .table-filters select { text-transform:none;letter-spacing:0 }.app .table-filters input { background:var(--desk-sunken) }
 .app .filter-actions { display:flex;align-items:center;gap:12px;margin-left:auto;font-size:13px }.app .range-presets { display:flex;gap:7px;flex-wrap:wrap;width:100% }.app .range-presets button { min-height:30px;padding:5px 10px;background:var(--desk-sunken);font-size:12px }
@@ -155,3 +155,11 @@
 .app .report-history .section-heading p { overflow-wrap:anywhere }
 @media(max-width:1100px) { .app .report-summary { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 @media(max-width:767px) { .app .report-summary { gap:8px }.app .report-summary>div { padding:12px }.app .report-summary dd { font-size:16px }.app .capture-meta { display:grid;gap:7px }.app .capture-meta strong { display:block;margin:2px 0 }.app .report-section { padding:16px 0 } }
+
+/* Select2's inline search is part of the outer control, not a nested form field.
+   Keep JS-calculated search width while clearing generic input decoration. */
+.app .select2-container .select2-selection--multiple .select2-selection__rendered { display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 9px;min-height:38px }
+.app .select2-container .select2-selection--multiple .select2-selection__choice { float:none;max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere }
+.app .select2-container .select2-search--inline { float:none;margin:0;max-width:100%;min-width:0 }
+.app .select2-container .select2-search--inline .select2-search__field { border:0;border-radius:0;background:transparent;box-shadow:none;outline:0;min-height:24px!important;height:24px;margin:0!important;padding:0!important;max-width:100%;font:inherit;line-height:24px;cursor:text }
+.app .select2-container--focus .select2-selection--multiple { outline:2px solid var(--desk-accent-line);outline-offset:1px;border-color:var(--desk-accent-ink) }

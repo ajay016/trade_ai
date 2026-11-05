@@ -118,3 +118,5 @@ PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED. The Message inbox screen shows these
 steps. This interactive login has NOT been performed by the agent; no Telegram
 code was requested. Eight mocked collector/login/outbox tests passed. Actual
 login is the remaining operator input; do not copy the old controller session.
+
+Reports filter fix (November 6): open http://localhost:8000/trades/ and press Ctrl+F5. Filter bars now fill their section; the account selector supports search and multiple chips without a nested input border. Server commands and colours are unchanged.

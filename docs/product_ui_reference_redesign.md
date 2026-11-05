@@ -81,3 +81,27 @@ Screenshots: data/product_platform/browser/section-repair/.
 Broader regression: all 72 tests passed in 239.826 seconds using the command above. Django system check: no issues. The screenshots were inspected at desktop and phone widths.
 
 Calculated palette contrast: white/jade 6.41:1; muted/ivory 4.82:1; sidebar text/charcoal 8.98:1; mint/charcoal 9.27:1. These cover the principal text pairs, not a claim of a complete accessibility audit.
+
+
+## 8.2 R9 - full-width filters and account multiselect (November 6)
+The owner's first Reports visit exposed two visual defects missed by the earlier
+visibility/overflow checks: the general 1080px form cap had higher specificity
+than the filter rule, and generic input borders decorated Select2's internal
+search field as a second input. The form cap now excludes table-filters; filter
+surfaces fill their containing section while ordinary entry forms remain bounded.
+The Select2 internal search is undecorated, with one outer control border, a focus
+ring, and wrapping selected-account chips. Applies to shared controls on all pages.
+Ivory jade and Reference lime are unchanged.
+
+New browser acceptance checks empty and two-account selection at 1920/1440/768/390,
+full filter width against its container, the absence of the nested border, chip
+wrapping, selection persistence after submission, removal, and populated results.
+Actual screenshots inspected: data/product_platform/browser/report-filters/.
+Validation command:
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_report_filters_full_width_and_multiselect_without_nested_input portal.test_browser.TemplateBrowserTests.test_numbered_tables_select_search_and_custom_calendar portal.test_browser.TemplateBrowserTests.test_studio_redesign_compact_forms_serials_and_responsive_screens portal.test_tables
+```
+No broker connections, orders, risk settings or ML changes. No new run command;
+refresh /trades/ with Ctrl+F5 to load the versioned CSS. Result recorded below.
+
+Result: all 14 tests passed in 68.541 seconds; Django system check clean. Includes the 21-route x 3-width shared panel journey and SQL paging/filter/privacy checks. Desktop and phone screenshots inspected.
