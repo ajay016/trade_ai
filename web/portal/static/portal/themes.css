@@ -1,0 +1,24 @@
+/* Reference palette preserved from the owner's eSIM screenshots/source (read-only).
+   Default: Glacier. Switch from Appearance; preference stays in this browser. */
+:root {
+  --desk-canvas:#f0f3f6; --desk-surface:#fff; --desk-sunken:#f4f7fa;
+  --desk-band:#e5ebf1; --desk-line:#d9e1e9; --desk-line-soft:#e7edf2;
+  --desk-ink:#182631; --desk-muted:#637582; --desk-subtle:#758590;
+  --desk-sidebar:#2c343d; --desk-sidebar-hover:#3a4550; --desk-sidebar-line:#434e58;
+  --desk-on-sidebar:#f5f8fb; --desk-sidebar-muted:#c0ccd5;
+  --desk-accent:#b9ddf7; --desk-accent-hover:#a6d1f0; --desk-accent-soft:#e9f4fc;
+  --desk-accent-line:#c5dfef; --desk-accent-ink:#234f6b; --desk-action-ink:#182f40;
+  --desk-success:#256047; --desk-success-bg:#eaf5ee;
+  --desk-warning:#855c16; --desk-warning-bg:#fff3d9;
+  --desk-danger:#a43344; --desk-danger-bg:#fff0f2;
+  --desk-rail:264px; --desk-gap:14px; --desk-radius:18px;
+}
+:root[data-panel-theme="reference"] {
+  --desk-canvas:#f0f2ea; --desk-sunken:#f0f3e8; --desk-band:#e7e9e1;
+  --desk-line:#dde1d2; --desk-line-soft:#e2e6d8;
+  --desk-ink:#15180f; --desk-muted:#6b7263; --desk-subtle:#767d68;
+  --desk-sidebar:#2f3337; --desk-sidebar-hover:#3c4044; --desk-sidebar-line:#43474b;
+  --desk-on-sidebar:#f6f7f4; --desk-sidebar-muted:#c3c8bd;
+  --desk-accent:#c9f73a; --desk-accent-hover:#bcea2b; --desk-accent-soft:#f1fbd6;
+  --desk-accent-line:#dcecab; --desk-accent-ink:#46610b; --desk-action-ink:#15180f;
+}

@@ -46,7 +46,7 @@ class AuthDesignTests(StaticLiveServerTestCase):
                     expect(page.get_by_role('heading',name='Welcome back.')).to_be_visible()
                     expect(page.locator('input[name="otp"]')).to_have_count(0)
                     # Verifies the stylesheet was loaded, not just the template.
-                    self.assertEqual(page.locator('.auth-story').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(23, 25, 35)')
+                    self.assertEqual(page.locator('.auth-story').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(44, 52, 61)')
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                     page.screenshot(path=str(folder/f'{slug}-{width}.png'),full_page=True)
                 password=page.locator('input[name="password"]')

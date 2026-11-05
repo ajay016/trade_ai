@@ -23,6 +23,18 @@
       document.querySelector('.nav-toggle')?.focus();
     }
   });
+  document.querySelectorAll('select[data-page-size]').forEach(select => {
+    const choices=document.createElement('span');choices.className='page-size-choices';
+    choices.setAttribute('role','group');choices.setAttribute('aria-label','Rows per page choices');
+    for(const option of select.options){
+      const button=document.createElement('button');button.type='button';button.textContent=option.text;
+      button.setAttribute('aria-label',option.value+' rows per page');
+      button.setAttribute('aria-pressed',String(select.value===option.value));
+      button.addEventListener('click',()=>{select.value=option.value;const page=select.form.querySelector('[name="page"]');if(page)page.value='1';select.form.requestSubmit();});
+      choices.append(button);
+    }
+    select.hidden=true;select.after(choices);
+  });
   const $ = window.jQuery;
   if ($?.fn.select2) $('.app select:not([data-native])').each(function () {
     const node = this;

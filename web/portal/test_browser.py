@@ -26,10 +26,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         def seed():
             TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Studio {i:02}',broker='Fixture',masked_login='***') for i in range(23)])
         self.db(seed);self.login('owner')
-        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/studio-v2'
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/reference-panel'
         folder.mkdir(parents=True,exist_ok=True)
         paths=['/overview/','/accounts/','/trades/','/users/','/packages/','/controllers/',
-            '/controllers/hosts/','/controllers/brokers/','/controllers/setup/','/admin/','/admin/accounts/user/']
+            '/controllers/hosts/','/controllers/brokers/','/controllers/setup/','/admin/','/admin/accounts/user/',
+            '/controllers/provisioning/','/controllers/resources/','/controllers/message-inbox/',
+            '/controllers/report-collection/','/controllers/email-check/','/incidents/','/help/',
+            f'/accounts/{self.account.pk}/connection/',
+            f'/controllers/accounts/{self.account.pk}/configuration/',
+            f'/controllers/accounts/{self.account.pk}/runtime/']
         for width in (1440,768,390):
             self.page.set_viewport_size({'width':width,'height':960})
             for path in paths:
@@ -41,10 +46,37 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     widths=self.page.locator('main input:not([type=hidden]):not([type=checkbox]):not([type=radio])').evaluate_all('(nodes)=>nodes.map(n=>n.getBoundingClientRect().width)')
                     self.assertTrue(all(value<=361 for value in widths),(path,widths))
                 name=path.strip('/').replace('/','-') or 'home'
-                self.page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True)
+                self.page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True,animations='disabled')
         self.page.set_viewport_size({'width':1440,'height':960});self.go('/accounts/?page=2')
         expect(self.page.locator('.data-table').first.locator('tbody .serial-cell')).to_have_text([str(i) for i in range(11,21)])
         expect(self.page.get_by_label('Rows per page',exact=True)).to_have_value('10')
+        table=self.page.locator('.data-table').first
+        self.assertEqual(table.evaluate('(e)=>getComputedStyle(e).borderCollapse'),'separate')
+        self.assertEqual(table.evaluate('(e)=>getComputedStyle(e).borderSpacing'),'0px 3px')
+        first=table.locator('tbody tr').first.locator('td').first
+        self.assertEqual(first.evaluate('(e)=>getComputedStyle(e).borderTopLeftRadius'),'14px')
+        self.page.get_by_role('button',name='25 rows per page',exact=True).click()
+        expect(table.locator('tbody .serial-cell')).to_have_count(25)
+        self.page.get_by_label('Appearance',exact=True).click()
+        self.page.get_by_role('button',name='Reference lime',exact=True).click()
+        self.assertEqual(self.page.locator('html').get_attribute('data-panel-theme'),'reference')
+        self.assertEqual(self.page.locator('.sidebar').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(47, 51, 55)')
+        self.go('/overview/')
+        self.assertEqual(self.page.locator('html').get_attribute('data-panel-theme'),'reference')
+        self.page.screenshot(path=str(folder/'reference-overview-1440.png'),full_page=True,animations='disabled')
+        self.go('/accounts/')
+        self.page.screenshot(path=str(folder/'reference-accounts-1440.png'),full_page=True,animations='disabled')
+        self.page.get_by_label('Appearance',exact=True).click()
+        self.page.get_by_role('button',name='Glacier blue',exact=True).click()
+        self.assertEqual(self.page.locator('.sidebar').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(44, 52, 61)')
+        self.page.set_viewport_size({'width':1920,'height':1080})
+        self.page.evaluate('window.scrollTo(0, 0)')
+        self.page.screenshot(path=str(folder/'glacier-accounts-desktop.png'),animations='disabled')
+        self.page.get_by_label('Appearance',exact=True).click()
+        self.page.get_by_role('button',name='Reference lime',exact=True).click()
+        self.page.screenshot(path=str(folder/'reference-accounts-desktop.png'),animations='disabled')
+
+
 
     @override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
     def test_local_gateway_certificate_screen_and_no_execution(self):

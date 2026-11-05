@@ -1,5 +1,7 @@
 # Product UI replacement — November 5, 2026
 
+Historical iteration. Superseded by [product_ui_reference_redesign.md](product_ui_reference_redesign.md), based on the owner-provided eSIM panel.
+
 Scope: replace the entire authenticated product visual system, not just spacing.
 Keep trading behavior, risk policies, ML and permissions unchanged.
 

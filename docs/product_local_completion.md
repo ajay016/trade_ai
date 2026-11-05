@@ -178,3 +178,14 @@ prove all possible broker outcomes or replace the real multi-account acceptance.
 Completed locally: new graphite/violet identity, shared compact navigation, six-account overview preview, bounded desktop forms, matching Select2/date controls, table serials and 10-row defaults. Maintenance admin also has the product shell. See [product_ui_redesign_v2.md](product_ui_redesign_v2.md) for scope, screenshots and validation.
 
 The 576-test full run passed 573 tests; the three failures were stale interface expectations. Updated those expectations and reran all 18 affected/related tests successfully. Desktop/tablet/phone screenshots inspected. No schema changes detected. Trading, risk and ML unchanged. Actual multi-account acceptance, hosting and external payment/email dependencies remain as listed in product_remaining_work.md.
+
+
+## Owner reference redesign - November 5 (8.2 R5-R7)
+
+The owner supplied their eSIM panel as the design reference. The eSIM repository
+was inspected read-only. SignalDesk now uses its inset shell, rounded row-card
+tables, muted header bands, filter surfaces, separate pagination cards, restrained
+spacing and custom controls. Glacier blue is the default; the original graphite/
+lime combination is preserved under Appearance > Reference lime. Theme selection
+is browser-only and never changes trading settings. Current tests and screenshots
+are recorded in product_ui_reference_redesign.md. Earlier UI colours are historical.
