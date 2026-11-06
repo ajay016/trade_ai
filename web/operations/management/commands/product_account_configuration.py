@@ -11,7 +11,7 @@ from operations.services import _root
 class Command(BaseCommand):
     help='Review, prepare read-only, approve, export or revoke an exact account manifest. Never starts trading.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['list','stage','prepare','approve','export','revoke','reconcile','routes'])
+        p.add_argument('action',choices=['list','stage','prepare','approve','export','revoke','reconcile','routes','activate-terminal'])
         p.add_argument('--owner',required=True);p.add_argument('--account',required=True)
         p.add_argument('--configuration');p.add_argument('--file',type=Path);p.add_argument('--reviewed-digest')
     def handle(self,*args,**o):
@@ -24,6 +24,9 @@ class Command(BaseCommand):
                 if not o['file']:raise ValidationError('CONFIGURATION_FILE_REQUIRED')
                 with o['file'].open('rb') as stream:raw=stream.read(32769)
                 row=service.stage(actor,account,raw);result=dict(configuration=str(row.pk),state=row.state,digest=row.digest,code=row.code)
+            elif action=='activate-terminal':
+                row=service.reconcile(actor,account,o['configuration'],activate_terminal=True)
+                result=row.recovery_result
             elif action=='routes':result=service.routes(actor,account,o['configuration'],o['reviewed_digest'])
             elif action=='export':result=dict(path=str(service.export(actor,account,o['configuration'])))
             else:

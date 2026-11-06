@@ -131,7 +131,7 @@ def root_trial(request):
         days=body.get("days")
         if days is not None and (type(days) is not int or not 1<=days<=366):
             raise ValueError
-        sub=grant_trial(request.user,owner,package,body["slots"],days=days)
+        sub=grant_trial(request.user,owner,package,body.get("slots",1),days=days)
     except (ValueError,TypeError,KeyError,ValidationError,get_user_model().DoesNotExist,PackageVersion.DoesNotExist):
         return JsonResponse({"error":"invalid_trial","detail":"Check eligibility, package, slots and trial duration."},status=400)
     return JsonResponse({"id":str(sub.id),**entitlement(sub)},status=201)

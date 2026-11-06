@@ -71,7 +71,8 @@ def ingest(stream_id,publisher,payload):
     receipt=LiveSignalReceipt.objects.create(stream=stream,sequence=stream.live_sequence,
         event_key=clean['event_key'],publisher=publisher,payload=clean,digest=digest,
         provider=binding.provider,chat_id=binding.chat_id)
-    targets=LiveSignalRoute.objects.filter(stream=stream,enabled=True,account__environment='demo')
+    targets=LiveSignalRoute.objects.filter(stream=stream,enabled=True,account__environment='demo',
+        account__owner__is_active=True,account__accountruntimecontrol__desired='running')
     batch=[];count=0
     for account_id in targets.values_list('account_id',flat=True).iterator(chunk_size=300):
         batch.append(LiveSignalDelivery(receipt=receipt,account_id=account_id));count+=1
@@ -121,10 +122,11 @@ def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,at=None):
 
 
 def status(account_id):
+    from .models import AccountRuntimeControl
     from django.conf import settings
     counts={row['state']:row['count'] for row in LiveSignalDelivery.objects.filter(account_id=account_id).values('state').annotate(count=Count('pk'))}
     return dict(account_id=str(account_id),transport_enabled=settings.LIVE_SIGNALS_ENABLED,
         active_routes=LiveSignalRoute.objects.filter(account_id=account_id,enabled=True).count(),
         queued=counts.get('queued',0),claimed=counts.get('claimed',0),processed=counts.get('done',0),
-        orders_enabled=False,execution_launcher='NOT_CONNECTED',
+        orders_enabled=False,execution_launcher='ACCOUNT_WORKER_REQUESTED' if AccountRuntimeControl.objects.filter(pk=account_id,desired='running').exists() else 'DISABLED',
         interpretation='PROCESSING_ACKNOWLEDGEMENT_IS_NOT_A_BROKER_FILL')

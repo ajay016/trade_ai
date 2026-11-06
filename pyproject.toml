@@ -40,6 +40,9 @@ package-dir = { "" = "src" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"trading_app.p2.demo" = ["equity_tiers.json"]
+
 [tool.pytest.ini_options]
 addopts = "-ra"
 pythonpath = ["src"]

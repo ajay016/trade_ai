@@ -14,6 +14,21 @@ class GroupQuoteRefreshTests(TestCase):
         self.addCleanup(f.doCleanups)
         return f.f
 
+    def test_unsent_grant_denial_on_second_allocation_does_not_duplicate_first(self):
+        f=self.fixture()
+        original=f.b.authorized
+        denied=[]
+        def grant():
+            if len(f.n.sends)==1 and not denied:
+                denied.append(True)
+                raise ValueError('PRODUCT_GRANT_UNAVAILABLE')
+            return original()
+        with patch.object(f.b,'authorized',side_effect=grant):
+            f.emit('OPEN GOLD SELL',1)
+        self.assertEqual(denied,[True])
+        self.assertEqual(len(f.n.sends),2)
+        self.assertFalse(f.c.engine.read()['halted'])
+
     def test_moving_quote_between_legs_buy_sell_and_both_directions(self):
         for side in ('BUY', 'SELL'):
             for move in (-.175, -.05, .05, .306):

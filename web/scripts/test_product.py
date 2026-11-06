@@ -14,6 +14,7 @@ env = os.environ.copy()
 env.update(WEB_DB_HOST="127.0.0.1", WEB_DB_PORT="55438", WEB_DB_USER="platform_bootstrap",
            WEB_DB_PASSWORD=password_file.read_text(encoding="utf-8").strip(),
            WEB_DB_NAME="product_platform", WEB_TEST_DB_NAME="test_product_templates",
-           WEB_DEBUG="1", PYTHONUTF8="1")
+           WEB_DEBUG="1", PYTHONUTF8="1", WEB_WORKER_GATEWAY_ENABLED="0",
+           WEB_NATIVE_GRANTS_ENABLED="0", WEB_LIVE_SIGNALS_ENABLED="0")
 args = sys.argv[1:] or ["accounts", "billing", "trading", "reporting", "operations", "portal", "worker_gateway", "tests"]
 raise SystemExit(subprocess.call([sys.executable, str(root/"web/manage.py"), "test", *args, "--noinput"], cwd=root, env=env))

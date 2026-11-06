@@ -22,6 +22,43 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_customer_account_cards_lot_rules_and_delete(self):
+        from unittest.mock import patch
+        self.login('alice')
+        self.go('/accounts/')
+        card=self.page.locator('.broker-card').filter(has_text='Alice account')
+        expect(card.get_by_role('button',name='Activate trading')).to_be_visible()
+        with patch('operations.automation.set_automation') as action:
+            card.get_by_role('button',name='Activate trading').click()
+            expect(card.get_by_text('Activation requested.',exact=False)).to_be_visible()
+            card.get_by_role('button',name='Disable automation').click()
+            expect(card.get_by_text('Automation disabled.',exact=False)).to_be_visible()
+            self.assertEqual(action.call_count,2)
+        card.get_by_role('link',name='Lot rules').click()
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            overflow=self.page.evaluate("Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>[e.tagName,e.className,Math.round(e.getBoundingClientRect().right)]).slice(0,6)")
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,overflow))
+        self.page.get_by_role('button',name='Add row').click()
+        self.page.get_by_label('Equity floor').last.fill('15000')
+        self.page.get_by_label('Lots per target').last.fill('0.30')
+        self.page.get_by_role('checkbox').check()
+        self.page.get_by_role('button',name='Save rules').click()
+        expect(self.page.get_by_label('Lots per target').last).to_have_value('0.30')
+        self.page.get_by_role('checkbox').check()
+        self.page.once('dialog',lambda dialog:dialog.accept())
+        self.page.get_by_role('button',name='Reset defaults').click()
+        expect(self.page.get_by_label('Lots per target').last).to_have_value('0.25')
+        self.go(f'/accounts/{self.account.pk}/connection/')
+        self.assertNotIn('manage.py',self.page.content())
+        self.go(f'/accounts/{self.account.pk}/')
+        self.page.get_by_role('link',name='Delete account').click()
+        self.page.get_by_label('Type Alice account to confirm').fill('Alice account')
+        self.page.get_by_role('button',name='Permanently delete account').click()
+        expect(self.page.get_by_text('Account deleted.',exact=True)).to_be_visible()
+        self.assertFalse(self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).exists()))
+        self.assertTrue(self.db(lambda:TradingAccount.objects.filter(pk=self.other.pk).exists()))
+
     def test_original_controller_console_owner_browser(self):
         from unittest.mock import patch
         from datetime import UTC, datetime
@@ -765,7 +802,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.get_by_label('Confirm MT5 login',exact=True)).to_be_visible()
             expect(self.page.get_by_label('New MT5 password',exact=True)).to_have_value('')
             self.page.get_by_text('Replace saved credentials',exact=True).click()
-            self.assertEqual(self.page.get_by_role('button',name='Connect and verify demo account').count(),0)
+            expect(self.page.get_by_role('button',name='Connect and verify demo account')).to_be_visible()
+            self.page.get_by_role('button',name='Connect and verify demo account').click()
+            expect(self.page.get_by_role('alert')).to_contain_text('reviewed policy')
             self.go('/overview/');self.logout();self.login('owner')
             self.go(f'/accounts/{self.account.pk}/connection/')
             navigations=[]

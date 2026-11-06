@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 CONFIG = '[Common]\nKeepPrivate=0\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n'
 
@@ -24,9 +25,48 @@ def connect(mt5, job, credentials, start, process_check):
     existing=job.get('existing_observer',False)
     if not process_check(terminal):
         if existing:return {'status':'MT5_CONNECTION_FAILED','orders_sent':0}
-        start(terminal, job)
+        fresh=not (terminal.parent/'Config'/'accounts.dat').exists()
+        if start is start_terminal:
+            from operations.terminal_start_file import login_config
+            # Only a virgin, account-specific installation may receive blind startup credentials.
+            if fresh:
+                with login_config(terminal,credentials,job['server'],'[Experts]'+CONFIG.split('[Experts]',1)[1]) as cfg:
+                    process=start(terminal,dict(job,config=cfg.name))
+                    wait_config(terminal,process,cfg)
+                    return attach(mt5,terminal,job,credentials,existing,fresh)
+        start(terminal,job)
+        return attach(mt5,terminal,job,credentials,existing,fresh)
+    return attach(mt5,terminal,job,credentials,existing,False)
+
+
+def wait_config(terminal,process,cfg,log_root=None):
+    """Do not allow initialize() to spawn a competing unconfigured terminal."""
+    end=time.monotonic()+22
+    marker=cfg.name.casefold()
+    while time.monotonic()<end:
+        if process.poll() is not None:raise ValueError('PORTABLE_START_EXITED')
+        files=sorted(((Path(log_root) if log_root else terminal.parent)/'logs').glob('*.log'),key=lambda f:f.name,reverse=True)
+        if files:
+            try:
+                with files[0].open('rb') as log:
+                    log.seek(max(0,files[0].stat().st_size-65536)//2*2)
+                    tail=log.read().decode('utf-16-le',errors='replace').casefold()
+                if any(marker in row and ('initialized from start config' in row or 'launched with' in row) for row in tail.splitlines()):
+                    # The config parser starts before the Python IPC server.
+                    time.sleep(1)
+                    return
+            except OSError:pass
+        time.sleep(.2)
+    raise ValueError('PORTABLE_START_NOT_CONFIRMED')
+
+
+def attach(mt5,terminal,job,credentials,existing,first_install):
     # All IPC calls name the dedicated executable. No discovery/default login.
-    if not mt5.initialize(str(terminal), timeout=10000, portable=not existing):
+    init_options={'timeout':20000 if first_install else 10000,'portable':not existing}
+    if first_install:
+        # Only a newly provisioned account-specific terminal has no identity to resume.
+        init_options.update(login=int(credentials['login']),password=credentials['password'],server=job['server'])
+    if not mt5.initialize(str(terminal), **init_options):
         return {'status':'MT5_CONNECTION_FAILED', 'orders_sent':0}
     try:
         info = mt5.terminal_info()
@@ -71,11 +111,14 @@ def start_terminal(path, job):
     config = path.parent/'observer-start.ini'
     if config.is_symlink() or config.exists() and getattr(config.stat(), 'st_file_attributes', 0) & 0x400:
         raise ValueError('INVALID_CONFIG_PATH')
-    config.write_text(CONFIG, encoding='utf-8')
+    if 'config' in job:
+        config=path.parent/job['config']
+    else:
+        config.write_text(CONFIG,encoding='utf-16')
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = 0
-    subprocess.Popen([str(path), '/portable', '/config:'+str(config)], cwd=path.parent,
+    return subprocess.Popen([str(path), '/portable', '/config:'+config.name], cwd=path.parent,
                      startupinfo=startup, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, close_fds=True)
 
@@ -95,7 +138,8 @@ def main():
     except ValueError as exc:
         code = str(exc)
         allowed = {'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
-                   'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH'}
+                   'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
+                   'PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
         result = {'status':code if code in allowed else 'ENROLLMENT_CHECK_FAILED','orders_sent':0}
     except Exception:
         # Never print raw exceptions from the broker, OS or credential decoder.

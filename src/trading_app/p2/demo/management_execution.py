@@ -18,7 +18,7 @@ class ManagementPreflightRejected(ValueError):
 UNSENT_RUNNER_REJECTIONS = frozenset((
     'P2_MANAGEMENT_STOP_DISTANCE', 'P2_MANAGEMENT_FROZEN',
     'P2_MANAGEMENT_CHECK_REJECTED', 'P2_MANAGEMENT_PRICE_STEP',
-    'P2_MANAGEMENT_EXPIRED', 'P2_MANAGEMENT_QUOTE_STALE',
+    'P2_MANAGEMENT_EXPIRED', 'P2_MANAGEMENT_QUOTE_STALE', 'PRODUCT_GRANT_UNAVAILABLE',
 ))
 
 
@@ -111,7 +111,7 @@ def prepare(broker,request,operation,key,deadline):
         previous=state['actions'][key]
         if previous['client_key']!=request['client_key'] or previous['operation']!=operation:
             raise ValueError('P2_MANAGEMENT_INTENT_MISMATCH')
-        if previous['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE'):return state,None,None
+        if previous['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE','P2_MANAGEMENT_WAITING_GRANT'):return state,None,None
         check_send_time(broker,deadline)
         from trading_app.p2.demo.management_retry import retry_state
         if not retry_state(broker,request,previous,state):return state,None,previous
@@ -158,10 +158,11 @@ def prepare(broker,request,operation,key,deadline):
         for field in ('sequence','created_at','send_count','rejections','unsent_checks'):
             if field in previous:action[field]=previous[field]
     if operation['action']=='CLOSE':
-        if not getattr(raw,'filling_mode',0)&1:raise ValueError('P2_MANAGEMENT_FOK_UNAVAILABLE')
+        from .fill_mode import market_fill
+        filling=market_fill(raw,product=hasattr(broker,'product_binding'),reason='P2_MANAGEMENT_FOK_UNAVAILABLE')
         native=dict(action=m.TRADE_ACTION_DEAL,symbol=p.symbol,position=int(p.ticket),volume=float(p.volume),
                     type=m.ORDER_TYPE_SELL if request['side']=='BUY' else m.ORDER_TYPE_BUY,price=float(quote),
-                    deviation=int(number(broker.settings.slippage_buffer)/point),type_filling=m.ORDER_FILLING_FOK,
+                    deviation=int(number(broker.settings.slippage_buffer)/point),type_filling=filling,
                     type_time=m.ORDER_TIME_GTC,magic=26091801,comment='p2manage:'+key[:20])
         action['kind']='CLOSE'
     else:
@@ -335,7 +336,7 @@ def protect_runner(controller):
         early=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and a['status']=='CONFIRMED' for a in state['actions'].values())
         if not early and not first.get('closed_by_tp'):continue
         key=fingerprint(['TP1_TO_ENTRY',legs[2]['client_key']])
-        if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE'):continue
+        if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE','P2_MANAGEMENT_WAITING_GRANT'):continue
         try:
             controller.arm()
             outcome=broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,

@@ -21,7 +21,7 @@ def digest(value):
 
 
 @transaction.atomic
-def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command=None):
+def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command=None,*,at=None):
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
     control=AccountRuntimeControl.objects.filter(pk=account_id).first()
     emergency=bool(close_command and control and control.desired=='close_only')
@@ -45,7 +45,7 @@ def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings
         or PureWindowsPath(terminal_path)!=PureWindowsPath(approval.terminal_path)
         or PureWindowsPath(terminal_path)!=PureWindowsPath(approval.slot.terminal_path)):
         raise ValidationError('ACCOUNT_EXECUTION_BINDING_CHANGED')
-    require_dispatch_checks(account.pk,worker,epoch,operation,at=now)
+    require_dispatch_checks(account.pk,worker,epoch,operation,at=at)
     # A grant cannot outlive the owner approval or the worker's fencing lease.
     expires=min(now+timedelta(seconds=3),lease.expires_at,approval.expires_at)
     NativeGrantEvent.objects.create(account=account,worker=worker,epoch=epoch,operation=operation,
@@ -69,7 +69,7 @@ def authorize(account_id,worker,epoch,operation,request_digest,account_key,setti
         raise ValidationError('INVALID_NATIVE_GRANT_REQUEST')
     worker=UUID(str(worker));account_id=UUID(str(account_id))
     try:
-        return _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command)
+        return _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command,at=at)
     except ValidationError as error:
         if TradingAccount.objects.filter(pk=account_id).exists():
             # Preserve the actionable reason without persisting exception text,
@@ -82,9 +82,12 @@ def authorize(account_id,worker,epoch,operation,request_digest,account_key,setti
 
 
 def approval_status(account_id):
+    from django.conf import settings
+    from .models import AccountLease
+    connected=settings.NATIVE_GRANTS_ENABLED and AccountLease.objects.filter(account_id=account_id,expires_at__gt=timezone.now()).exists()
     row=AccountExecutionApproval.objects.filter(pk=account_id).first()
     return {'account':str(account_id),'approval_recorded':row is not None,
             'approval_enabled':bool(row and row.enabled),'expires_at':row.expires_at.isoformat() if row else None,
-            'orders_enabled':False,'worker_transport':'NOT_CONNECTED',
+            'orders_enabled':False,'worker_transport':'Worker lease active' if connected else 'No active native worker lease',
             'events':list(NativeGrantEvent.objects.filter(account_id=account_id).order_by('-pk').values(
                 'operation','code','recorded_at')[:20])}

@@ -14,7 +14,8 @@
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p><small>MT5 server · {{ account.server }}</small>
   <p class="card-state {% if account.connection_code == 'DEMO_LOGIN_VERIFIED' %}is-verified{% endif %}">{% if account.environment == 'live' %}Reporting account{% elif account.connection_code == 'DEMO_LOGIN_VERIFIED' %}Demo login verified{% elif account.connection_code == 'CREDENTIALS_ENROLLED' %}Credentials saved{% elif account.connection_code %}Review connection{% else %}Setup required{% endif %}</p>
-  <footer><a class="button primary" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a href="/trades/?account={{ account.id }}">Reports →</a></footer>
+  {% include 'portal/account_controls.html' %}
+  <footer><a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a href="/trades/?account={{ account.id }}">Reports →</a></footer>
 </article>
 {% empty %}<div class="account-empty"><h3>No matching accounts</h3><p>Adjust the filters or <a href="{% url 'account-register' %}">add a broker account</a>.</p></div>{% endfor %}
 <a class="new-account-tile" href="{% url 'account-register' %}"><span aria-hidden="true">＋</span><strong>Register another account</strong><small>Choose a broker and server</small></a>

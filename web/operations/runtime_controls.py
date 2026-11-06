@@ -11,8 +11,10 @@ from .services import _root
 
 
 @transaction.atomic
-def control(actor,account_id,action,request_id,reason,*,source):
-    _root(actor)
+def control(actor,account_id,action,request_id,reason,*,source,own_account=False):
+    self_service = own_account and action in ('start','stop') and actor.is_active
+    if not self_service:
+        _root(actor)
     if (action not in ('start','stop','restart','close_only') or source not in ('web','cli')
         or not isinstance(reason,str) or not 1<=len(reason.strip())<=300):
         raise ValidationError('RUNTIME_CONTROL_INVALID')
@@ -20,8 +22,16 @@ def control(actor,account_id,action,request_id,reason,*,source):
     # Serialize both request-id reuse and account state changes. Lock order is
     # owner then account; all worker send/lease paths lock only the account.
     locked_actor=get_user_model().objects.select_for_update().get(pk=actor.pk)
-    _root(locked_actor)
+    if not self_service:
+        _root(locked_actor)
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    if self_service:
+        from .entry_access import subscription_access
+        from django.core.exceptions import PermissionDenied
+        if not locked_actor.is_active or account.owner_id!=locked_actor.pk:
+            raise PermissionDenied('Account access denied')
+        if action=='start' and not subscription_access(account)['eligible']:
+            raise ValidationError('SUBSCRIPTION_REQUIRED')
     old=RuntimeControlEvent.objects.filter(actor=actor,request_id=request_id).first()
     if old:
         if (old.account_id,old.action,old.reason)!=(account.pk,action,reason.strip()):

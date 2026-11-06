@@ -152,3 +152,19 @@ from replay routing and from permission to execute orders. The equivalent is
 through the existing web/manage.py command runner. No new database migration.
 
 The owner’s accounts no longer need a subscription or account slots. Customer rules still apply to customer-owned accounts. The Telegram page’s **Prepare publisher transport** checks the approved channel set and creates/reuses an encrypted publish-only credential without exposing its secret. Equivalent command: `.\web\.venv\Scripts\python.exe web/manage.py product_publisher_setup --owner platformowner`. This validates the publisher configuration without starting the collector or enabling the gateway.
+
+## Account automation (November 7)
+
+Normal use is through [Accounts](http://127.0.0.1:8000/accounts/). Follow [the panel steps](product_account_self_service.md). Leave the original single-account Telegram controller stopped when using the product worker for the same broker login. The product launches its own host on activation. A Django restart does not stop account workers.
+
+Operator equivalents (replace the angle-bracket values; activation can send demo orders):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_account_automation activate --user platformowner --account <account-uuid>
+.\web\.venv\Scripts\python.exe web/manage.py product_account_automation disable --user platformowner --account <account-uuid>
+.\web\.venv\Scripts\python.exe web/manage.py product_managed_host --host <host-uuid> --owner platformowner --recovery-task Status
+.\web\.venv\Scripts\python.exe web/manage.py product_account_configuration reconcile --owner platformowner --account <account-uuid> --configuration <configuration-uuid>
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+```
+
+**Install** and **Disable** can replace **Status** to manage the local recovery task. Reconciliation reads broker state. The test command uses the disposable PostgreSQL cluster. The explicit `web/scripts/demo_pair_acceptance.py --run-demo` test can send actual orders on the two demo accounts. It is not a routine startup command. Use `--setup-only` to verify both workers without publishing an order instruction. Combining it with `--test-recovery` interrupts one isolated test worker and verifies a replacement lease and continuity of its peer.

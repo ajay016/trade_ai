@@ -39,6 +39,8 @@ class TradingAccount(models.Model):
     status = models.CharField(max_length=16, default="not_connected", editable=False)
     identity_fingerprint = models.CharField(max_length=64,unique=True,null=True,editable=False)
     creation_request_id = models.UUIDField(null=True,editable=False)
+    lot_overrides = models.JSONField(default=list, blank=True)
+    lot_revision = models.PositiveIntegerField(default=0)
     creation_digest = models.CharField(max_length=64,blank=True,editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

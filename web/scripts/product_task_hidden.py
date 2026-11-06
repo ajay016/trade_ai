@@ -1,4 +1,4 @@
-"""Windowless entry point for the two read-only product scheduled tasks."""
+"""Windowless entry point for reporting, fleet observation and opt-in local host recovery."""
 import argparse
 import json
 import os
@@ -7,10 +7,15 @@ import re
 import subprocess
 
 
-def command(task, host):
+def command(task, host, owner_id=None):
     root = Path(__file__).resolve().parents[2]
     args = [str(root / 'web/.venv/Scripts/python.exe'), str(root / 'web/manage.py')]
-    if task == 'fleet':
+    if task == 'recovery':
+        from uuid import UUID
+        if str(UUID(host))!=host or type(owner_id) is not int or owner_id<=0:
+            raise ValueError('Invalid recovery identity')
+        args += ['product_managed_host', '--host', host, '--owner-id', str(owner_id), '--check']
+    elif task == 'fleet':
         if not re.fullmatch(r'[a-z0-9-]{1,50}', host):
             raise ValueError('Invalid host name')
         args += ['product_fleet', 'tick', '--host', host]
@@ -28,18 +33,20 @@ def command(task, host):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('task', choices=('fleet', 'reporting'))
+    parser.add_argument('task', choices=('fleet', 'reporting', 'recovery'))
     parser.add_argument('--host', default='local-pc')
+    parser.add_argument('--owner-id', type=int)
     args = parser.parse_args(argv)
     # pythonw has no console. CREATE_NO_WINDOW also prevents the Python
     # child from allocating one; hiding an already-created console is too late.
-    child_command = command(args.task, args.host)
+    child_command = command(args.task, args.host,args.owner_id)
     root = Path(__file__).resolve().parents[2]
     folder = root / 'data/product_platform'
     folder.mkdir(parents=True, exist_ok=True)
     # Existing PowerShell logs may be UTF-16. Keep new UTF-8 output separate
     # instead of corrupting the old evidence by appending a different encoding.
     log = folder / (f'fleet-{args.host}-hidden.log' if args.task == 'fleet' else 'reporting-task-hidden.log')
+    if args.task=='recovery':log=folder/('host-recovery-'+args.host+'.log')
     if log.exists() and log.stat().st_size > 1048576:
         log.replace(str(log)+'.previous')
     with log.open('ab') as stream:

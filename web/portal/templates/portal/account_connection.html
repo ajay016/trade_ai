@@ -8,7 +8,8 @@
     <a class="connection-add" href="{% url 'account-register' %}">+ Add account</a>
   </header>
   {% for message in messages %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
+  {% include 'portal/account_controls.html' %}
   <div data-account-setup>{% include 'portal/account_steps.html' %}</div>
 </main>
-<script defer src="{% static 'portal/account_setup.js' %}?v=3"></script>
+<script defer src="{% static 'portal/account_setup.js' %}?v=5"></script>
 {% endblock %}

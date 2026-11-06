@@ -1,0 +1,11 @@
+{% extends 'portal/panel_base.html' %}{% load static %}{% block title %}Lot rules · {{ account.label }}{% endblock %}
+{% block panel_body %}<main id="content"><a href="/accounts/{{ account.pk }}/">← {{ account.label }}</a>
+<section class="panel" style="max-width:54rem"><header><h1>Equity &amp; lot rules</h1><p>Each target uses the lot size for the account’s equity when the signal opens. TP1 and TP2 each receive one allocation.</p></header>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<form method="post" data-lot-rules>{% csrf_token %}<input type="hidden" name="revision" value="{{ account.lot_revision }}">
+<div class="lot-table"><table class="data-table"><thead><tr><th>#</th><th>Equity from (USD)</th><th>Lots per target</th><th>Recommended</th><th></th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ forloop.counter }}</td><td><input aria-label="Equity floor" name="floor" type="number" min="0" step="0.01" value="{{ row.floor }}" required></td><td><input aria-label="Lots per target" name="lot" type="number" min=".01" step=".01" value="{{ row.lot }}" required></td><td>{{ row.recommended|default:'Custom' }}</td><td><button type="button" data-remove>Remove</button></td></tr>{% endfor %}</tbody></table></div>
+<button type="button" data-add>Add row</button>
+<p>Changing the recommended lot size changes the amount traded. Removing a recommended row restores its default.</p>
+<label><input name="confirm" type="checkbox"> I confirm the sizing change for {{ account.label }}.</label>
+<div class="actions"><button class="primary">Save rules</button><button name="action" value="reset" formnovalidate>Reset defaults</button></div></form></section></main>
+<script defer src="{% static 'portal/account_lots.js' %}"></script>{% endblock %}

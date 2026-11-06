@@ -145,7 +145,9 @@ class EntryAccessTests(EntryAccessFixtures,TestCase):
         self.client.force_login(self.user)
         response=self.client.get(f'/accounts/{self.a.pk}/connection/')
         self.assertContains(response,'Existing-trade management prerequisites')
-        self.assertContains(response,'product_dispatch_access')
+        self.assertNotContains(response,'product_dispatch_access')
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(f'/accounts/{self.a.pk}/connection/'),'product_dispatch_access')
         self.client.force_login(stranger)
         self.assertEqual(self.client.get(f'/accounts/{self.a.pk}/connection/').status_code,403)
 

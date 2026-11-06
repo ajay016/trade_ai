@@ -127,7 +127,7 @@ class CloseAllExecutor:
     def native_request(self,kind,target):
         if kind=='cancel':return {'action':8,'order':int(target.ticket)}
         raw=self.m.symbol_info(target.symbol);quote=self.m.symbol_info_tick(target.symbol)
-        if raw is None or quote is None or not raw.filling_mode&1:
+        if raw is None or quote is None:
             raise ValueError('OWNER_CLOSE_QUOTE_OR_FILLING_UNAVAILABLE')
         at=datetime.fromtimestamp(quote.time_msc/1000,tz=timezone.utc)
         if getattr(self.b.source,'source_clock','utc')=='icmarkets-server':
@@ -141,9 +141,11 @@ class CloseAllExecutor:
         volume=float(target.volume);point=float(raw.point)
         if not all(math.isfinite(v) and v>0 for v in (price,volume,point)):
             raise ValueError('OWNER_CLOSE_PRICE_VOLUME_INVALID')
+        from .fill_mode import market_fill
+        filling=market_fill(raw,product=True,reason='OWNER_CLOSE_QUOTE_OR_FILLING_UNAVAILABLE')
         return dict(action=1,position=int(target.ticket),symbol=target.symbol,volume=volume,
                     type=1-side,price=price,deviation=int(float(self.b.settings.slippage_buffer)/point),
-                    type_filling=0,comment='Owner close all')
+                    type_filling=filling,comment='Owner close all')
 
     def step(self,job):
         binding=self.b.product_binding

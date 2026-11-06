@@ -184,3 +184,60 @@
     request(refresh.closest('[data-account-setup]'), null, true);
   });
 })();
+
+document.addEventListener('submit', async event => {
+  const form=event.target.closest('form[data-account-automation]');
+  if (!form) return;
+  event.preventDefault();
+  const button=form.querySelector('button');
+  if (button.disabled) return;
+  const feedback=form.closest('.account-automation').querySelector('.automation-feedback');
+  const action=button.value;
+  const data=new FormData(form);
+  data.set('action',action);
+  button.disabled=true;
+  feedback.textContent=action==='activate'?'Verifying the terminal and starting this account…':'Disabling automation…';
+  try {
+    const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
+      headers:{'X-Requested-With':'XMLHttpRequest'}});
+    if (response.redirected) throw new Error('Sign in again to manage this account.');
+    const result=await response.json();
+    if (!response.ok) throw new Error(result.error || 'Account action failed.');
+    button.classList.toggle('primary',!result.activated);
+    button.value=result.activated?'disable':'activate';
+    button.textContent=result.activated?'Disable automation':'Activate trading';
+    feedback.textContent=result.message;
+  } catch(error) {
+    feedback.textContent=error.message || 'Check account status before retrying.';
+  } finally { button.disabled=false; }
+});
+
+
+let checkingCards=false;
+async function refreshAutomationCards() {
+  if (document.hidden || checkingCards) return;
+  const cards=Array.from(document.querySelectorAll('[data-account-heartbeat]'));
+  if (!cards.length) return;
+  checkingCards=true;
+  try {
+    const params=new URLSearchParams();
+    cards.forEach(card=>params.append('account',card.dataset.accountHeartbeat));
+    const response=await fetch('/accounts/activity/?'+params,{cache:'no-store',credentials:'same-origin'});
+    if (!response.ok || response.redirected) throw new Error();
+    const states=await response.json();
+    for (const card of cards) {
+      const data=states[card.dataset.accountHeartbeat];
+      if (!data) {card.textContent='Unavailable';continue;}
+      card.textContent=[data.state,data.last_error || (data.state==='Needs attention'?data.worker_reason:null)].filter(Boolean).join(' · ');
+      const button=card.closest('.account-automation').querySelector('form button');
+      if (button && !button.disabled) {
+        button.classList.toggle('primary',!data.activated);
+        button.value=data.activated?'disable':'activate';
+        button.textContent=data.activated?'Disable automation':'Activate trading';
+      }
+    }
+  } catch {cards.forEach(card=>{card.textContent='Status unavailable';});}
+  finally {checkingCards=false;}
+}
+refreshAutomationCards();
+setInterval(refreshAutomationCards,15000);

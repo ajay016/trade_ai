@@ -26,7 +26,11 @@ def recoverable_exit(row,now):
         value=read_private(runtime_root()/'workspaces'/str(row.account_id)/filename)
         lease=AccountLease.objects.filter(account_id=row.account_id).first()
         observed=datetime.fromisoformat(value['heartbeat_at'])
-        return (value['state']=='FAILED' and value['last_error']=='PRODUCT_GRANT_UNAVAILABLE'
+        transport_failure=value['state']=='FAILED' and value.get('last_error')=='PRODUCT_GRANT_UNAVAILABLE'
+        # A specific child has exited without writing a final report. This permits
+        # only a read-only check after its lease expires, never an immediate send.
+        interrupted=row.mode=='runtime' and value['state']=='RUNNING' and not value.get('last_error')
+        return ((transport_failure or interrupted)
             and value['account_id']==str(row.account_id) and lease is not None
             and type(value['epoch']) is int and value['epoch']==lease.epoch
             and timezone.is_aware(observed) and 0<=(now-observed).total_seconds()<=60)

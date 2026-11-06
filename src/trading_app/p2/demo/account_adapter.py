@@ -162,7 +162,7 @@ class AccountNativeBroker(NativeBroker):
         self._verify_identity()
         if result['broker']!=execution_profile(self.settings.broker_name):
             raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
-        return dict(result,broker=self.settings.broker_name)
+        return dict(result,broker=self.settings.broker_name,lot_overrides=getattr(self, 'lot_overrides', ()))
 
     def _fresh_authorization(self):
         self.permit=None
@@ -184,6 +184,7 @@ class AccountNativeBroker(NativeBroker):
     def _operation(self,name,request):
         if not self.operation_lock.acquire(blocking=False):
             raise ValueError('PRODUCT_OPERATION_BUSY')
+        self.permit=None
         self.operation_context.value=(name,request)
         try:yield
         finally:

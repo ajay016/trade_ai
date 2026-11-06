@@ -25,6 +25,8 @@ def payload(mid=1,**changes):
 class LiveFixtures(Fixtures):
     def setUp(self):
         super().setUp()
+        from .models import AccountRuntimeControl
+        AccountRuntimeControl.objects.create(account=self.a,desired='running')
         self.stream=SignalStream.objects.get(name='replay')
         bind(self.root,'replay','fxtradingvision_vip',-100123)
         self.worker=uuid.uuid4();self.publisher=uuid.uuid4()
@@ -114,6 +116,8 @@ class LiveSignalTests(LiveFixtures,TestCase):
         from .test_fleet import account
         from .models import LiveSignalRoute
         accounts=[account(self.auser,1000+i) for i in range(299)]
+        from .models import AccountRuntimeControl
+        AccountRuntimeControl.objects.bulk_create([AccountRuntimeControl(account=a,desired='running') for a in accounts])
         LiveSignalRoute.objects.bulk_create([LiveSignalRoute(stream=self.stream,account=a,actor=self.root,enabled=True) for a in accounts])
         event=payload();result=ingest(self.stream.pk,self.publisher,event)
         self.assertEqual(result['deliveries'],300)

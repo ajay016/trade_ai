@@ -1,5 +1,6 @@
 """Read-only native demo boundary. Deliberately has no submission method."""
 from decimal import Decimal
+from .fill_mode import market_fill
 import time
 
 from trading_app.p2.shadow.inputs import number, timestamp
@@ -70,8 +71,7 @@ class NativeChecks:
             return check_limit_pair(self,requests,snapshot,settings)
         module = self.source.module
         raw = module.symbol_info(settings.broker_symbol)
-        if not getattr(raw, 'filling_mode', 0) & 1:
-            raise ValueError('P2_DEMO_FOK_NOT_SUPPORTED')
+        filling=market_fill(raw,product=hasattr(self,'product_binding'))
         margins, losses, checks = [], [], []
         for request in requests:
             self.source.check_identity()
@@ -94,7 +94,7 @@ class NativeChecks:
                       'volume': volume, 'type': side, 'price': float(price),
                       'sl': float(request['sl']), 'tp': float(request['tp']),
                       'deviation': int(number(settings.slippage_buffer) / number(snapshot['point'], positive=True)),
-                      'type_filling': module.ORDER_FILLING_FOK, 'type_time': module.ORDER_TIME_GTC}
+                      'type_filling': filling, 'type_time': module.ORDER_TIME_GTC}
             result = module.order_check(native)
             checks.append({'allocation': request['allocation'],
                            'retcode': getattr(result, 'retcode', None),

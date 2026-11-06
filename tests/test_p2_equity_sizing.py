@@ -170,3 +170,14 @@ class EquityMigrationTests(TestCase):
         rollback(f.root,f.secret)
         self.assertEqual(json.loads(f.p['ledger'].read_bytes()),json.loads(original))
         self.assertEqual(len(f.native.sends),f.sends)
+
+
+class AccountCustomSizingTests(TestCase):
+    def test_new_floor_and_override_use_the_accounts_own_frozen_size(self):
+        from trading_app.p2.demo.equity_sizing import allocation_lots, freeze, validate
+        from decimal import Decimal
+        rules=[['100','0.03'],['15000','0.30']]
+        self.assertEqual(allocation_lots('200',rules),Decimal('.03'))
+        self.assertEqual(allocation_lots('200'),Decimal('.02'))
+        self.assertEqual(freeze('15000',rules)['total_lots'],'0.60')
+        with self.assertRaises(ValueError):validate(freeze('200',rules))

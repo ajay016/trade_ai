@@ -93,7 +93,7 @@ def envelope(row, snapshot, settings, max_groups):
     provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
                       budget=None if budget is None else str(budget), parsed=parsed)
     if settings.max_combined_risk_usd in PRICE_POLICIES:
-        provenance['equity_sizing'] = freeze(snapshot['equity_usd'])
+        provenance['equity_sizing'] = freeze(snapshot['equity_usd'], snapshot.get('lot_overrides', ()))
     return dict(row, signal_parse=parsed, provisional_entry=provenance)
 
 

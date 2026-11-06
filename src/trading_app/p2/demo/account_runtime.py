@@ -64,6 +64,7 @@ class AccountRuntime:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         validate_lease(lease,self.session.binding.account_id,self.client.epoch,controller.clock())
+        controller.broker.lot_overrides = lease.get('lot_overrides', [])
         job=self.client.close_claim(self.session.binding)
         if job.get('status')!='EMPTY':
             if job.get('status')!='OWNER_CLOSE_ALL':raise ValueError('OWNER_CLOSE_CLAIM_INVALID')
@@ -80,8 +81,8 @@ class AccountRuntime:
         # The status monitor handles TP1 runner protection and conditional exits
         # even on quiet channels. Its existing per-send grants remain mandatory.
         controller.last_roundtrip=controller.clock().isoformat()
-        controller.status('CONNECTED_IDLE')
         result=process_once(self.session,self.client)
+        controller.status('CONNECTED_IDLE')
         self.report('EXECUTION_PAUSED' if controller.execution_error else 'RUNNING',
                     last_delivery=result['status'],last_error=controller.execution_error,
                     orders_enabled=False,interpretation='READ_CONTROLLER_REPORT_FOR_EXECUTION_READINESS')

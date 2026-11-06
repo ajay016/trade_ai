@@ -63,3 +63,6 @@
   .app .directory-link { flex-wrap:wrap; padding:12px; }
   .app .heartbeat-list { max-height:20rem; }
 }
+
+.lot-table{position:relative;max-width:100%;overflow-x:auto}.lot-table input{width:8rem;max-width:100%}
+@media(max-width:600px){.lot-table table,.lot-table tbody{display:block;width:100%;min-width:0}.lot-table thead{display:none}.lot-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:.75rem;margin:.5rem 0;border:1px solid var(--line,#ddd);border-radius:.8rem}.lot-table tbody td{display:block;padding:.2rem;border:0}.lot-table tbody td:first-child{display:none}.lot-table tbody td:nth-child(2)::before{content:'Equity from (USD)';display:block}.lot-table tbody td:nth-child(3)::before{content:'Lots per target';display:block}.lot-table tbody td:nth-child(4)::before{content:'Default · '}.lot-table tbody td:nth-child(5){text-align:right}.lot-table tbody input{width:100%;min-width:0}}

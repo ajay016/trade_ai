@@ -1,0 +1,40 @@
+from datetime import timedelta
+from django.utils import timezone
+from .account_auto_recovery import read_private
+from .account_configuration import runtime_root
+from .models import AccountLease, AccountProcess, AccountRuntimeControl, LiveSignalDelivery
+from django.core.exceptions import ValidationError
+from django.utils.dateparse import parse_datetime
+
+
+def activities(accounts):
+    accounts=list(accounts)
+    keys=[a.pk for a in accounts]
+    now=timezone.now()
+    desired=set(AccountRuntimeControl.objects.filter(account_id__in=keys,desired='running').values_list('pk',flat=True))
+    leases=set(AccountLease.objects.filter(account_id__in=keys,expires_at__gt=now).values_list('pk',flat=True))
+    processes={p.account_id:p for p in AccountProcess.objects.filter(account_id__in=keys)}
+    from django.db.models import Count
+    deliveries=dict(LiveSignalDelivery.objects.filter(account_id__in=keys,state='done').values_list('account_id').annotate(n=Count('pk')))
+    return {str(a.pk):activity(a,now,a.pk in desired,a.pk in leases,processes.get(a.pk),deliveries.get(a.pk,0)) for a in accounts}
+
+
+def activity(account,now,desired,lease,proc,deliveries):
+    folder=runtime_root()/'workspaces'/str(account.pk)
+    def saved(name):
+        try:return read_private(folder/name)
+        except ValidationError:return {}
+    runtime=saved('runtime.json')
+    report=saved('controller.json')
+    heartbeat=parse_datetime(runtime.get('heartbeat_at','')) if runtime.get('heartbeat_at') else None
+    fresh=heartbeat and timezone.is_aware(heartbeat) and timedelta(0)<=now-heartbeat<timedelta(seconds=45)
+    if not desired:state='Disabled'
+    elif report.get('execution_paused') and fresh:state='Execution paused'
+    elif fresh and lease and runtime.get('state')=='RUNNING':state='Listening for signals'
+    elif proc and proc.state in ('BLOCKED','ORPHANED','EXITED'):state='Needs attention'
+    else:state='Waiting for worker'
+    reasons=report.get('reasons',{})
+    return {'state':state,'activated':desired,'heartbeat':heartbeat,'last_error':runtime.get('last_error') or report.get('last_error'),
+            'worker_reason':proc.code if proc else None,'last_decision':report.get('last_message_decision') or {},
+            'reasons':reasons,'deliveries':deliveries,
+            'attempts':report.get('submission_attempts_total',0),'fills':report.get('confirmed_filled_or_closed_total',0)}

@@ -302,9 +302,9 @@ def reconcile_events(state):
                 action=state['actions'].get(key)
                 # Expiry/source invalidation must not be undone by read-only
                 # reconciliation of a still-persisted rejected amendment.
-                if (action and action['status']=='RETRY_PENDING'
+                if (action and action['status'] in ('RETRY_PENDING','P2_MANAGEMENT_WAITING_GRANT')
                         and event['target_outcomes'].get(key) not in
-                        (None,'ATTEMPTED','RETRY_PENDING')):continue
+                        (None,'ATTEMPTED','RETRY_PENDING','P2_MANAGEMENT_WAITING_GRANT')):continue
                 if action and event['target_outcomes'].get(key)!=action['status']:
                     event['target_outcomes'][key]=action['status'];changed=True
         outcomes=event['target_outcomes']

@@ -5517,3 +5517,5 @@ portal/account_register_fields.html supplies the shared modal form. portal/accou
 portal/packages.html, billing_editor.html, packages.css and packages.js implement the owner's billing tabs, paged catalogue and task-specific editors. payment_quotes.html, payment_receipts.html and payment_routes.html share the existing payment displays with the subscription page.
 
 Owner demo components (November 6): p2_owner_console.py controls the original Exness process, p2_owner_evidence.py reads private journal evidence, portal/legacy_console.py exposes the owner screen, operations/publisher_setup.py validates publish-only credentials, and product_demo_console_acceptance.md records their acceptance boundaries.
+
+Product account code map (Nov 7) — Account activation, host supervision and terminal preparation live in web/operations/automation.py, managed_host.py and terminal_activation.py; web/trading/lot_rules.py and account_removal.py handle per-account edits and deletion. web/scripts/demo_pair_acceptance.py runs isolated signed demo sequences. See [acceptance](product_account_self_service.md).

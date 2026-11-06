@@ -1,0 +1,36 @@
+# Local account activation and acceptance
+
+## Use the panel
+
+1. Open **http://127.0.0.1:8000/accounts/** and sign in with your product email, password and authenticator. Choose **Add account**, **Demo**, the matching broker/server and the MT5 login.
+2. Choose **Connect account**. Enter that account’s MT5 login and password. **Save protected credentials** provisions its terminal from the reviewed broker template. Verify the connection on this page, or let activation perform the check.
+3. Choose **Activate trading** on its card, detail or connection screen. Wait for **Listening for signals**. An activation request alone does not prove the worker has connected. This button can enable demo orders. Each activated account independently receives the channel message, applies its own policy and gets its own broker result.
+4. **Lot rules** shows USD equity floors and the volume of each target. Two targets at 0.02 lots mean 0.04 lots in total. Add, change or remove rows while the worker is disabled. Missing recommended rows fall back to the existing default. Changes require confirmation. **Reset defaults** restores the original schedule for that account only.
+5. **Disable automation** stops that account’s worker. Its broker positions, pending orders and existing protective orders stay at the broker. **Delete account** requires its label, a stopped worker and fresh flat recovery for an approved trading account. It removes that registration’s database records, including stored credentials, reports and routes. Other accounts and their subscriptions survive. Separate private test evidence and terminal files have their own retention.
+6. The owner uses **Operations** for controller status, message decisions, rejection reasons, recovery and emergency **Close all**. Customers have their own account controls and reports. Operator commands are confined to owner screens or the operator documentation.
+
+Active superusers, including additional administrator partners, do not need subscriptions for their own MT5 accounts. Customer accounts require trial or paid capacity. Trials default to one account; the owner can set another allowance. Live-account registration is available for reporting. Broker order execution here is demo-only.
+
+## Local PC
+
+**8.4f / 8.6c.3b** — Reviewed broker templates, enrollment, account-specific policy, routes, activation and independently fenced workers are available for Exness and IC Markets. Installations are confined to `E:\Software\MetaTrader5 Apps`. Each managed account gets its own terminal. Host capacity bounds resident workers; check concurrency limits how many new workers start in one pass. Verification uses the broker-specific server catalogue and checks terminal identity. First-time credentials use an encrypted temporary startup file when required. A stopped, verified-flat terminal may be prepared automatically. Broker prohibitions and unknown exposure block preparation.
+
+**8.6c.3c / 8.8c** — On November 6 UTC, controlled messages entered the product’s normal delivery and broker execution paths for an unsubscribed owner and a trial customer. Both the existing terminals and newly provisioned installations returned two confirmed fills and two confirmed closures per broker. In the final fresh-install run, Exness used 0.04 lots per target, IC Markets 0.02. Both returned zero open positions and zero pending orders. These were synthetic channel messages and actual broker demo orders. The service retained the approved volume despite an instruction suggesting larger lots. An entry-stop change still requires the broker to accept that price.
+
+The first fresh-install run caught a denied unsent TP2 close during a background observation. A scoped test-only cleanup flattened that allocation. The fix retries only when it has positive proof of no send, within the original instruction’s deadline, and rechecks permission before sending. The repeat sequence closed all four positions normally. Both disposable account registrations were then deleted, re-added, verified and brought online again without publishing a trade instruction. The original product registrations were preserved. Their read-only recovery matched the test deal evidence and verified both flat.
+
+**8.6d–f** — Scoped controls, lease/heartbeat display, broker history and the windowless Windows recovery task are implemented. Under **Operations → Windows hosting**, use **Enable recovery**, **Check status** or **Disable recovery** on the local machine. The task checks once per minute while its Windows user is signed in. An inactive account stays inactive. Ambiguous broker sends require reconciliation; recovery must not blindly resubmit them. Normal activation may require refreshing an expired approval.
+
+**Recovery exercise** — The test terminated the known Exness worker process while both accounts were active in an isolated test database. The supervisor verified the broker state, started one replacement Exness worker with a new lease epoch, and IC Markets kept the same running worker. No trade instructions were published during this exercise. The actual Windows recovery task ran with both original accounts disabled and recorded `ALL_ACCOUNTS_DISABLED`.
+
+**Test results** — The Django suite passed 596 tests, including Chromium browser journeys. A focused controller suite passed 495 tests. Additional targeted runs covered the updated customer verification screen, mobile lot editor, deletion, worker recovery, authorization and windowless task startup. In the final two-account order run, publication-to-attempt times for TP1/TP2 were 3.52/4.41 seconds at Exness and 1.30/2.67 seconds at IC Markets. Both rejected an immediate move to entry on minimum stop distance; both later closed TP2. These timings describe this one message, not a throughput or latency guarantee.
+
+**Still open** — 2.1–2.2 clean operational Telegram-day/message acceptance, 8.5e unattributed history without matching evidence, and 8.6g sustained capacity measurements beyond two terminals. A bounded controlled sequence cannot establish a 10-day pass or a 100–300-terminal capacity figure.
+
+## Live server
+
+**8.7 / 8.8** — Provision Windows hosts, deploy the gateway and database, configure service identities, TLS, monitoring and recovery after real reboot/logoff. Run the same two-account acceptance against the deployment and measure capacity before adding users. MetaApi remains deferred.
+
+## Payment + email
+
+Commercial Whop and crypto payment verification, production email delivery, domain setup and end-to-end paid renewal acceptance depend on the deployment. They are separate from local demo account activation.

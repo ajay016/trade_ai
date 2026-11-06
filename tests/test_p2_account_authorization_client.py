@@ -44,6 +44,16 @@ class GrantClientTests(TestCase):
         self.assertNotIn('worker',json.loads(body));self.assertNotIn('at',json.loads(body))
         self.connection.close.assert_called_once()
 
+    def test_local_gateway_dials_ipv4_but_verifies_configured_hostname(self):
+        client=GrantClient('https://localhost:8443',self.client.key_id,self.client.secret,3)
+        dial=self.connection._create_connection
+        with patch('trading_app.p2.demo.account_authorization_client.http.client.HTTPSConnection',return_value=self.connection) as factory:
+            client.post('/example',{})
+            self.connection._create_connection(('localhost',8443),2)
+        dial.assert_called_once_with(('127.0.0.1',8443),2)
+        self.assertEqual(factory.call_args.args,('localhost',8443))
+        self.assertTrue(factory.call_args.kwargs['context'].check_hostname)
+
     def test_refuses_http_userinfo_query_and_invalid_keys(self):
         for origin in ('http://localhost','https://user:pass@host','https://host/?key=secret','https://host/extra','https://host/#x'):
             with self.subTest(origin=origin),self.assertRaises(ValueError):GrantClient(origin,self.client.key_id,self.client.secret,3)

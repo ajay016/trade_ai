@@ -205,9 +205,12 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.supervisor.children[self.b.pk]=Child()
         AccountProcess.objects.create(account=self.b,host=self.host,supervisor=self.supervisor.identity,
             revision=1,state='RUNNING',code='TEST',pid=55)
-        self.host.concurrency=1;self.host.save()
+        self.host.concurrency=1;self.host.capacity=1;self.host.save()
         self.supervisor.step();self.assertEqual(self.launched,[])
         self.assertIn(self.b.pk,self.supervisor.children)
+        self.host.capacity=2;self.host.save()
+        self.supervisor.step()
+        self.assertEqual(set(self.supervisor.children),{self.a.pk,self.b.pk})
 
     def test_host_disabled_observes_children_and_fences_without_launch(self):
         self.supervisor.step();self.host.enabled=False;self.host.save()

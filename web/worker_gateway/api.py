@@ -127,8 +127,13 @@ async def handle(request,account_id,scope,operation):
         if request.method=='GET' and body:raise Rejected('UNEXPECTED_BODY',400)
         raw=request.scope.get('raw_path',b'')
         target=(raw+(b'?'+request.scope['query_string'] if request.scope['query_string'] else b'')).decode('ascii')
-        worker_id=await run_in_threadpool(database_call,verify,dict(request.headers),request.method,target,bytes(body),account_id,scope)
-        result=await run_in_threadpool(database_call,operation,account_id,worker_id,bytes(body))
+        headers=dict(request.headers)
+        payload=bytes(body)
+        def authenticated_operation():
+            # Nonce verification commits before business work. Both use one thread-local connection.
+            worker_id=verify(headers,request.method,target,payload,account_id,scope)
+            return operation(account_id,worker_id,payload)
+        result=await run_in_threadpool(database_call,authenticated_operation)
         return JSONResponse(result,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
     except Rejected as exc:return JSONResponse({'error':exc.code},status_code=exc.status,headers={'Cache-Control':'no-store'})
     except ValidationError:return JSONResponse({'error':'COMMAND_NOT_READY'},status_code=409)

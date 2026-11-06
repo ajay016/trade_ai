@@ -61,9 +61,9 @@ class LaunchGuardTests(SimpleTestCase):
             path=Path(folder)/'terminal64.exe'
             start_terminal(path,{})
             args,kw=start.call_args
-            self.assertEqual(args[0],[str(path),'/portable','/config:'+str(path.parent/'observer-start.ini')])
+            self.assertEqual(args[0],[str(path),'/portable','/config:observer-start.ini'])
             self.assertEqual(kw['startupinfo'].wShowWindow,0)
-            self.assertIn('Enabled=0',(path.parent/'observer-start.ini').read_text())
+            self.assertIn('Enabled=0',(path.parent/'observer-start.ini').read_text(encoding='utf-16'))
 
 
 @override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
@@ -239,7 +239,7 @@ class ConnectionProbeTests(SimpleTestCase):
     def test_first_login_uses_only_named_portable_terminal(self):
         self.assertEqual(self.check(),READY)
         self.start.assert_called_once()
-        self.mt5.initialize.assert_called_once_with(str(self.path),timeout=10000,portable=True)
+        self.mt5.initialize.assert_called_once_with(str(self.path),timeout=20000,portable=True,login=123,password='fixture',server='Demo')
         self.mt5.shutdown.assert_called_once()
         self.assertNotIn('Password=',CONFIG);self.assertIn('KeepPrivate=0',CONFIG)
 

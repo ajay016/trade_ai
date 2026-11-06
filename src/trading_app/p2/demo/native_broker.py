@@ -5,6 +5,8 @@ Uncertain sends are never retried; reconciliation reads broker evidence only.
 """
 from dataclasses import dataclass
 from datetime import timedelta
+from .fill_mode import market_fill
+from .account_history import history_window
 from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
@@ -307,8 +309,7 @@ class NativeBroker(NativeChecks):
                 not number(snapshot['volume_min']) <= lot <= number(snapshot['volume_max']) or lot % number(snapshot['volume_step'])):
             raise ValueError('P2_DEMO_VOLUME_INVALID')
         raw = m.symbol_info(s.broker_symbol)
-        if not getattr(raw, 'filling_mode', 0) & 1:
-            raise ValueError('P2_DEMO_FOK_NOT_SUPPORTED')
+        market_fill(raw,product=hasattr(self,'product_binding'))
         tick = number(snapshot['tick_size'], positive=True)
         sl, tp = number(request['sl'], positive=True), number(request['tp'], positive=True)
         if (sl % tick or tp % tick or direction * (exit_price-sl) <= 0 or
@@ -358,12 +359,22 @@ class NativeBroker(NativeChecks):
                 'type': m.ORDER_TYPE_BUY if request['side'] == 'BUY' else m.ORDER_TYPE_SELL,
                 'sl': float(request['sl']), 'tp': float(request['tp']),
                 'deviation': int(number(self.settings.slippage_buffer) / number(snapshot['point'], positive=True)),
-                'type_filling': m.ORDER_FILLING_FOK, 'type_time': m.ORDER_TIME_GTC,
+                'type_filling': market_fill(m.symbol_info(request['symbol']),product=hasattr(self,'product_binding')), 'type_time': m.ORDER_TIME_GTC,
                 'magic': 26091801, 'comment': 'p2:' + request['client_key'][:24]}
+
+    def authorize_unsent_entry(self):
+        """Used only before the native send intent; a denied grant cannot have placed this leg."""
+        try:
+            self.authorized()
+        except ValueError as error:
+            if str(error)!='PRODUCT_GRANT_UNAVAILABLE':
+                raise
+            from .quote_guard import NoSendQuoteMove
+            raise NoSendQuoteMove({'reason':'PRODUCT_GRANT_UNAVAILABLE'}) from error
 
     def submit(self, request):
         with WriterLock(self.path.with_suffix('.lock')):
-            self.authorized()
+            self.authorize_unsent_entry()
             state = self.read()
             if request['client_key'] in state['attempts']:
                 raise ValueError('P2_DEMO_ALREADY_ATTEMPTED')
@@ -373,9 +384,10 @@ class NativeBroker(NativeChecks):
                     engine['halted'] or record.get('state') != 'SUBMITTING' or
                     not any(leg['status'] == 'SUBMITTING' and leg['request'] == request for leg in record.get('legs', []))):
                 raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
-            self.authorized()
+            self.authorize_unsent_entry()
             if self.clock() > timestamp(request['valid_until']):
-                raise ValueError('P2_DEMO_STALE_SIGNAL')
+                from .quote_guard import NoSendQuoteMove
+                raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
             from trading_app.p2.demo.native_groups import NativeGroups
             try:
                 NativeGroups(self).admit(self.pairs[request['signal_key']],request)
@@ -386,6 +398,7 @@ class NativeBroker(NativeChecks):
                 if str(error) in {
                         'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED', 'P2_DEMO_ENTRY_DISTANCE',
                         'P2_DEMO_STALE_QUOTE', 'P2_DEMO_STALE_SIGNAL', 'P2_DEMO_SPREAD_LIMIT',
+                        'PRODUCT_GRANT_UNAVAILABLE',
                         'P2_DEMO_PROTECTION_INVALID', 'P2_DEMO_COMBINED_RISK_LIMIT',
                         'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_STOP_DISTANCE_30_OR_MORE',
                         'P2_MANUAL_RISK_UNKNOWN', 'P2_GROUP_MARGIN_LIMIT', 'P2_GROUP_GROSS_RISK_LIMIT'}:
@@ -429,7 +442,7 @@ class NativeBroker(NativeChecks):
             native = self.native_request(request, snapshot)
             # Evidence/calculations can take time: refresh authorization/deadline
             # after reservation, still before recording any native send intent.
-            self.authorized()
+            self.authorize_unsent_entry()
             if self.clock() > timestamp(request['valid_until']):
                 from trading_app.p2.demo.quote_guard import NoSendQuoteMove
                 raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
@@ -494,7 +507,7 @@ class NativeBroker(NativeChecks):
             cached_deals = None
             sent = timestamp(attempt['attempted_at'])
             end=timestamp(request['expires_at']) if request.get('entry_kind')=='LIMIT' else sent
-            window = m.history_deals_get(sent-timedelta(minutes=5), end+timedelta(minutes=5))
+            window = history_window(self.source,'history_deals_get',sent-timedelta(minutes=5), end+timedelta(minutes=5))
             lookup = 'ORDER_TIME_WINDOW'
             if window is None or len(window) > 10000:
                 return unknown | {'reason': 'P2_DEMO_HISTORY_UNAVAILABLE',
@@ -532,7 +545,11 @@ class NativeBroker(NativeChecks):
                 'deal_tickets': sorted(d.ticket for d in deals),
                 'history_lookup': lookup, 'history_error_code': lookup_error}
         from trading_app.p2.demo.exit_comparison import deal_chronology
-        base.update(deal_chronology(entry, closing))
+        chronology=deal_chronology(entry, closing)
+        from .account_history import utc_fill_time
+        for effect in chronology.values():
+            if effect:effect['at']=utc_fill_time(self.source,timestamp(effect['at'])).isoformat()
+        base.update(chronology)
         base['closed_by_tp']=bool(len(closing)==1 and getattr(closing[0],'reason',None)==getattr(m,'DEAL_REASON_TP',5))
         if not present and exit_volume == number(request['volume']):
             return base | {'status': 'CLOSED', 'history_verified': True}
@@ -575,7 +592,7 @@ class NativeBroker(NativeChecks):
                     'net_realized_usd':'0','broker_amounts_signed':dict.fromkeys(('profit','commission','swap','fee'),'0')}
         history=m.history_orders_get(ticket=int(attempt['order_ticket']))
         if not history:
-            history=m.history_orders_get(timestamp(attempt['attempted_at'])-timedelta(minutes=5),
+            history=history_window(self.source,'history_orders_get',timestamp(attempt['attempted_at'])-timedelta(minutes=5),
                                          timestamp(request['expires_at'])+timedelta(minutes=5))
             if history is not None:
                 history=[o for o in history if o.ticket==attempt['order_ticket']] if len(history)<=10000 else None
@@ -594,7 +611,7 @@ class NativeBroker(NativeChecks):
         statuses={m.ORDER_STATE_CANCELED:'CANCELED',m.ORDER_STATE_EXPIRED:'EXPIRED',m.ORDER_STATE_REJECTED:'REJECTED'}
         if o.state not in statuses or getattr(o,'position_id',0)!=0 or number(o.volume_current)!=number(request['volume']):
             return unknown
-        deals=m.history_deals_get(timestamp(attempt['attempted_at'])-timedelta(minutes=5),
+        deals=history_window(self.source,'history_deals_get',timestamp(attempt['attempted_at'])-timedelta(minutes=5),
                                   timestamp(request['expires_at'])+timedelta(minutes=5))
         if deals is None or len(deals)>10000 or any(d.order==attempt['order_ticket'] for d in deals):
             return unknown
@@ -685,6 +702,9 @@ class NativeBroker(NativeChecks):
             except ManagementPreflightRejected as error:
                 # Rebuild against a new snapshot only with proof this invocation
                 # never sent. Keep the original deadline and bounded dispatch.
+                if str(error)=='PRODUCT_GRANT_UNAVAILABLE':
+                    # This invocation has positive evidence that order_send was never called.
+                    return 'P2_MANAGEMENT_WAITING_GRANT'
                 if (str(error)!='P2_MANAGEMENT_QUOTE_STALE' or attempt==2
                         or self.engine_path.with_suffix('.stop').exists()):raise
                 continue
@@ -734,7 +754,8 @@ class NativeBroker(NativeChecks):
             if defer_rejection(self,request,key):return 'RETRY_PENDING'
             raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
         except BaseException as error:
-            if (not send_started and isinstance(error,ManagementPreflightRejected)
+            grant_missing = isinstance(error,ValueError) and str(error)=='PRODUCT_GRANT_UNAVAILABLE'
+            if not send_started and (grant_missing or isinstance(error,ManagementPreflightRejected)
                     and str(error) in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE')):
                 # ATTEMPTED is written before sending to survive process death.
                 # Only this same stack can prove the send never happened. Save
@@ -743,7 +764,8 @@ class NativeBroker(NativeChecks):
                 try:
                     with WriterLock(path(self).with_suffix('.lock')):
                         state=read(self);saved=state['actions'][key]
-                        saved['status']=('NOT_SENT_EXPIRED' if str(error)=='P2_MANAGEMENT_EXPIRED'
+                        saved['status']=('P2_MANAGEMENT_WAITING_GRANT' if grant_missing else
+                                         'NOT_SENT_EXPIRED' if str(error)=='P2_MANAGEMENT_EXPIRED'
                                          else 'NOT_SENT_QUOTE_STALE')
                         saved['send_count']-=1
                         saved.setdefault('unsent_checks',[]).append(dict(
@@ -752,6 +774,8 @@ class NativeBroker(NativeChecks):
                 except BaseException:
                     atomic_json(self.engine_path.with_suffix('.stop'),{'stopped':True})
                     raise
+                if grant_missing:
+                    raise ManagementPreflightRejected(str(error)) from error
                 raise
             atomic_json(self.engine_path.with_suffix('.stop'),{'stopped':True})
             raise
@@ -804,11 +828,11 @@ class NativeBroker(NativeChecks):
             quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
             if freeze and any(abs(quote-number(v))<=freeze for v in (p.sl,p.tp)):
                 raise ValueError('P2_DEMO_REPLACEMENT_POSITION_FROZEN')
-            if not getattr(raw,'filling_mode',0)&1:raise ValueError('P2_DEMO_FOK_NOT_SUPPORTED')
+            filling=market_fill(raw,product=hasattr(self,'product_binding'))
             native={'action':m.TRADE_ACTION_DEAL,'symbol':request['symbol'],'position':int(p.ticket),
                 'volume':float(p.volume),'type':m.ORDER_TYPE_SELL if request['side']=='BUY' else m.ORDER_TYPE_BUY,
                 'price':float(quote),'deviation':int(number(self.settings.slippage_buffer)/number(snapshot['point'],positive=True)),
-                'type_filling':m.ORDER_FILLING_FOK,'type_time':m.ORDER_TIME_GTC,
+                'type_filling':filling,'type_time':m.ORDER_TIME_GTC,
                 'magic':26091801,'comment':'p2close:'+incoming_key[:20]}
             if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_DEMO_REPLACEMENT_CLOSE_REJECTED')
             self.authorized()

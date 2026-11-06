@@ -5964,3 +5964,5 @@ The MT5 account summary shows the registered server, masked login and a password
 The owner billing workspace now separates the plan catalogue, customer invoices and quotes, receiving methods, and receipt reviews. The product guides cover navigation and the customer subscription page keeps its original workflow.
 
 Owner demo update (November 6): [verified local results and remaining acceptance](product_demo_console_acceptance.md). Active root-owned accounts now have built-in billing access. Exness and IC Markets passed read-only preparation, recovery was exercised on flat Exness, and the two-account order-enabled run is pending.
+
+Product local handoff (Nov 7) — Both managed demo terminals filled and closed both target allocations. Original registrations are disabled and reconciled flat. See [account acceptance](product_account_self_service.md).

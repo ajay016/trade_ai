@@ -88,12 +88,58 @@ def copy_verified(source, target, expected):
         temporary.unlink(missing_ok=True)
 
 
+def broker_directory(source_exe):
+    # The stock installer carries MetaQuotes' generic discovery list. A verified
+    # installation also has its broker-resolved directory under its own profile.
+    configured=Path(source_exe).parent
+    appdata=os.environ.get('APPDATA')
+    if appdata:
+        root=Path(appdata)/'MetaQuotes'/'Terminal'
+        for origin in root.glob('*/origin.txt'):
+            try:
+                if origin.stat().st_size>4096:continue
+                source=origin.read_text(encoding='utf-16').strip().rstrip('\0')
+                directory=safe_path(origin.parent/'config'/'servers.dat')
+                if Path(source)==configured and directory.is_file():
+                    return directory
+            except (OSError,UnicodeError):
+                continue
+    return safe_path(configured/'config'/'servers.dat')
+
+
+def seed_server_directory(source_exe, target_exe, *, imported=False):
+    """Carry the broker server directory only; never transfer account databases or profiles."""
+    source=broker_directory(source_exe) if imported else safe_path(Path(source_exe).parent/'Config'/'servers.dat')
+    target=safe_path(Path(target_exe).parent/'Config'/'servers.dat')
+    if not source.is_file() or target.exists() and not imported:
+        return
+    if source.stat().st_size>16*1024*1024:
+        raise ValidationError('Broker server directory exceeds the allowed size')
+    target.parent.mkdir(parents=True,exist_ok=True)
+    tmp=target.parent/(str(uuid.uuid4())+'.tmp')
+    try:
+        with source.open('rb') as inp,tmp.open('xb') as out:
+            data=inp.read(16*1024*1024+1)
+            if len(data)>16*1024*1024:raise ValidationError('Broker server directory exceeds the allowed size')
+            out.write(data)
+        if imported:
+            os.replace(tmp,target)
+        else:
+            try:os.link(tmp,target)
+            except FileExistsError:pass
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def template_path(template):
     return storage() / 'templates' / str(template.pk) / 'terminal64.exe'
 
 
 def account_path(host_id, account_id):
-    return storage() / 'accounts' / str(host_id) / str(account_id) / 'terminal64.exe'
+    prior=storage()/'accounts'/str(host_id)/str(account_id)/'terminal64.exe'
+    if prior.exists():
+        return prior
+    return storage()/'a'/uuid.UUID(str(account_id)).hex/'terminal64.exe'
 
 
 @transaction.atomic
@@ -149,10 +195,12 @@ def import_template(actor, host_id, broker, executable):
         if (template.sha256, template.size) != expected:
             raise ValidationError('Template already pinned to different bytes; review a version upgrade separately')
         copy_verified(source, template_path(template), expected)
+        seed_server_directory(source,template_path(template),imported=True)
         return template
     template = BrokerTerminalTemplate(host=host, broker=broker.strip().casefold(),
                                       sha256=expected[0], size=expected[1], actor=actor)
     copy_verified(source, template_path(template), expected)
+    seed_server_directory(source,template_path(template),imported=True)
     template.save()
     return template
 
@@ -208,6 +256,7 @@ def prepare(actor, account_id, template_id, *, source='cli'):
             if str(target).casefold() != item.slot.terminal_path:
                 raise ValidationError('Storage location changed; review the existing reservation')
             copy_verified(template_path(item.template), target, expected)
+            seed_server_directory(template_path(item.template),target)
             code = 'PREPARED_AWAITING_VERIFIED_LOGIN'
         except (OSError, ValidationError) as exc:
             # Persist a sanitized failure, keep capacity reserved and never

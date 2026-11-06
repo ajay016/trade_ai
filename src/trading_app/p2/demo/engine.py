@@ -106,7 +106,7 @@ def plans(signal, snapshot, settings, now):
         raise ValueError('P2_DEMO_SPREAD_LIMIT')
     sizing = signal.get('equity_sizing')
     if settings.lots_per_allocation == EQUITY_POLICY and sizing is None:
-        sizing = freeze(snapshot['equity_usd'])
+        sizing = freeze(snapshot['equity_usd'], snapshot.get('lot_overrides', ()))
     lot=lots(settings,snapshot,sizing)
     if not number(snapshot['volume_min'],positive=True)<=lot<=number(snapshot['volume_max'],positive=True) or lot%number(snapshot['volume_step'],positive=True):
         raise ValueError('P2_DEMO_VOLUME_INVALID')

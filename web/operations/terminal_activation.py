@@ -1,0 +1,53 @@
+"""Host-side permission setup for an exact, approved demo account."""
+import base64
+import json
+from pathlib import Path
+import subprocess
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from .account_supervisor import private_env
+from .models import AccountConfiguration, AccountExecutionApproval, TerminalPreparation
+from .provisioning import safe_path
+
+
+def prepare_terminal(account_id, manifest):
+    from .account_configuration import binding, digest, runtime_root
+    approval = AccountExecutionApproval.objects.select_related('account__owner', 'actor').get(pk=account_id)
+    now = timezone.now()
+    account = approval.account
+    if (not approval.enabled or approval.expires_at <= now or not account.owner.is_active
+            or not approval.actor.is_active or not approval.actor.is_superuser
+            or approval.manifest_digest != digest(manifest)
+            or approval.settings_digest != manifest['settings_digest']):
+        raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
+    enrollment, slot, _, _ = binding(account, manifest, now)
+    if not AccountConfiguration.objects.filter(account=account, state='APPROVED',
+            digest=approval.manifest_digest, enrollment_version=enrollment.version).exists():
+        raise ValidationError('ACCOUNT_CONFIG_BINDING_INVALID')
+    prep = TerminalPreparation.objects.select_related('template').get(pk=account_id,slot=slot)
+    terminal = safe_path(slot.terminal_path)
+    if not terminal.is_relative_to(safe_path(settings.MT5_INSTALL_ROOT)):
+        raise ValidationError('ACCOUNT_TERMINAL_OUTSIDE_INSTALL_ROOT')
+    workspace = safe_path(runtime_root()/'workspaces')
+    workspace.mkdir(parents=True, exist_ok=True)
+    payload = dict(account=str(account_id), terminal_path=str(terminal), sha256=prep.template.sha256,
+                   workspace=str(workspace), host=str(enrollment.host_id), version=str(enrollment.version),
+                   broker=account.broker, server=account.server, fingerprint=account.identity_fingerprint,
+                   protected_secret=base64.b64encode(bytes(enrollment.protected_secret)).decode(),
+                   key=settings.ACCOUNT_FINGERPRINT_KEY, existing_observer=prep.code=='EXISTING_OBSERVER_PREPARED')
+    try:
+        result = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'), '-m',
+                                 'operations.trading_terminal_probe'], cwd=settings.BASE_DIR, env=private_env(),
+                                input=json.dumps(payload), text=True, capture_output=True, timeout=95,
+                                creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        outcome=json.loads(result.stdout)
+    except (subprocess.SubprocessError,OSError,ValueError):
+        raise ValidationError('ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED') from None
+    code=outcome['code']
+    if result.returncode or code!='ACCOUNT_TERMINAL_TRADING_READY' or outcome.get('orders_sent')!=0:
+        raise ValidationError(code if code.startswith('ACCOUNT_') and code.replace('_','').isalnum() else
+                              'ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED')
+    return code

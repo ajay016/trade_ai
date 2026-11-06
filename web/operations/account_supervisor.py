@@ -48,9 +48,11 @@ def inspect_config(path):
         raise ValidationError('ACCOUNT_CONFIG_UNAVAILABLE') from None
 
 
-def launch(path,secret,*,close_command=None):
+def launch(path,secret,*,close_command=None,profile=None):
     args=worker_command('close-all' if close_command else 'run',path)+['--secrets-stdin']
     if close_command:args+=['--close-command',str(close_command)]
+    if profile is not None:
+        args[1:1]=['-m','cProfile','-o',str(profile)]
     process=subprocess.Popen(args,
         cwd=settings.BASE_DIR.parent,env=private_env(),stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True,
@@ -149,6 +151,7 @@ class Supervisor:
             AccountLease.objects.filter(account_id__in=self.children).update(expires_at=now)
             return dict(status='HOST_DISABLED',active=len(self.children))
         query=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).order_by('updated_at')
+        launches=0
         for desired in query:
             account_id=desired.account_id
             row=AccountProcess.objects.filter(pk=account_id).first()
@@ -203,7 +206,9 @@ class Supervisor:
                     row.state='BLOCKED';row.code=failure_code(error,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED')
                     row.save();account_auto_recovery.event(row,row.code);continue
             if row and desired.revision<=row.revision and row.state!='WAITING':continue
-            if len(self.children)>=min(host.capacity,host.concurrency):continue
+            # Host capacity bounds resident account workers. Concurrency limits
+            # each startup wave so a busy account cannot keep later accounts waiting forever.
+            if len(self.children)>=host.capacity or launches>=host.concurrency:continue
             # Record a launch intent BEFORE Popen. Any supervisor loss between
             # this write and observing exit becomes an orphan, not a duplicate.
             row,_=AccountProcess.objects.update_or_create(account_id=account_id,defaults=dict(
@@ -213,6 +218,7 @@ class Supervisor:
                 recovery_attempts=row.recovery_attempts if row and row.revision==desired.revision else 0))
             try:
                 path,secret=self.prepared(account_id,host,now,close_only=close_only)
+                launches+=1
                 if close_only:
                     from .close_all import validate_command
                     validate_command(account_id,desired.close_command_id,timezone.now())

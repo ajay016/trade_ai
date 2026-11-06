@@ -91,6 +91,18 @@ def run(config,identity_secret,transport_secret,*,source_factory=native_source,c
             resources.callback(source.close)
             try:
                 source.initialize()
+                if source_factory is native_source:
+                    # A new portable terminal initially has no quote subscription.
+                    # Wait for its first actual tick, without relaxing approved trade freshness.
+                    import time
+                    source.specification()
+                    for retry in range(40):
+                        tick=source.module.symbol_info_tick(config.settings.broker_symbol)
+                        if tick and getattr(tick,'time_msc',0)>0 and tick.bid>0 and tick.ask>=tick.bid:
+                            break
+                        time.sleep(.2)
+                    else:
+                        raise ValueError('PRODUCT_WAITING_FOR_FIRST_BROKER_QUOTE')
                 if prepare_only or reconcile_only:
                     from .recovery_inspection import ReadOnlyModule
                     source.module=ReadOnlyModule(source.module)

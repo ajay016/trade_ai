@@ -18,12 +18,15 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
         if old and old['account_key'] != binding:
             raise ValueError('P2_DEMO_MOVEMENT_BINDING_CHANGED')
         start = timestamp(state['started_at'])
-        deals = broker.source.module.history_deals_get(start, broker.clock())
+        from .account_history import history_window
+        deals = history_window(broker.source,'history_deals_get',start, broker.clock())
         if deals is None or len(deals) > 10000:
             raise ValueError('P2_DEMO_ACCOUNT_HISTORY_UNAVAILABLE')
         events = {}; manual_events = set(); seen = set(); external = cash = losses = Decimal(0)
         own_positions = {a.get('position_id') for a in state['attempts'].values()} - {None, 0}
         own_orders = {a.get('order_ticket') for a in state['attempts'].values()} - {None, 0}
+        from .test_deal_proof import checked_deals
+        approved_external=checked_deals(broker)
         for deal in deals:
             ticket = int(deal.ticket)
             if ticket <= 0 or ticket in seen:
@@ -34,13 +37,21 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
             at = getattr(deal, 'time_msc', None)
             if at is None:
                 at = int(deal.time) * 1000
+            if getattr(broker.source,'source_clock','utc')=='icmarkets-server':
+                from datetime import UTC,datetime
+                from .account_history import utc_fill_time
+                at=round(1000*utc_fill_time(broker.source,datetime.fromtimestamp(at/1000,UTC)).timestamp())
             # The initial balance already includes pre-ledger history.
             if at < int(start.timestamp() * 1000):
                 continue
             amounts = {k: str(signed(getattr(deal, k))) for k in ('profit', 'commission', 'swap', 'fee')}
             net = sum((signed(v) for v in amounts.values()), Decimal(0))
             kind = int(deal.type)
-            if (getattr(deal, 'magic', 0) == 26091801 or
+            proof=approved_external.get(str(ticket))
+            external_test=bool(proof and proof['position']==getattr(deal,'position_id',0)
+                and proof['symbol']==getattr(deal,'symbol',None) and
+                (getattr(deal,'entry',None)==1 or proof['entry_order']==getattr(deal,'order',0)))
+            if (getattr(deal, 'magic', 0) == 26091801 and not external_test or
                     getattr(deal, 'position_id', 0) in own_positions or
                     getattr(deal, 'order', 0) in own_orders):
                 raise ValueError('P2_DEMO_UNMAPPED_CONTROLLER_DEAL')

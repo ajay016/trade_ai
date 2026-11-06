@@ -4609,3 +4609,5 @@ owned by the other chat; no training or model work was performed.
 <!-- management-unsent-20261030-end -->
 
 Product acceptance reference (November 6): [owner-only demo controls and broker evidence](product_demo_console_acceptance.md). This product milestone concerns the Telegram trading console and the two product accounts.
+
+Product-only checkpoint (Nov 7) — The product account and two-broker acceptance work is recorded in [the product plan](p2_product_platform_plan.md). ML and research decisions were outside this change.

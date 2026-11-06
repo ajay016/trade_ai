@@ -68,7 +68,7 @@ def inspect_manifest(value):
 
 
 def stopped(account,now,*,recovery=False):
-    if (AccountRuntimeControl.objects.filter(account=account,desired='running').exists()
+    if (AccountRuntimeControl.objects.filter(account=account).exclude(desired='stopped').exists()
         or AccountLease.objects.filter(account=account,expires_at__gt=now).exists()
         or (not recovery and AccountProcess.objects.filter(account=account,state__in=['STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED']).exists())):
         raise ValidationError('ACCOUNT_MUST_BE_STOPPED')
@@ -265,7 +265,7 @@ def export(actor,account_id,configuration_id):
     return path
 
 
-def reconcile(actor,account_id,configuration_id,*,runner=None):
+def reconcile(actor,account_id,configuration_id,*,runner=None,activate_terminal=False):
     """Prove process exclusion and broker state before retiring an orphan record."""
     with transaction.atomic():
         account,row,_,key,_=checked_row(actor,account_id,configuration_id,recovery=True)
@@ -273,12 +273,15 @@ def reconcile(actor,account_id,configuration_id,*,runner=None):
                 manifest_digest=row.digest,enabled=True).exists():raise ValidationError('APPROVAL_REQUIRED')
         if AccountConfiguration.objects.filter(account=account,check_until__gt=timezone.now()).exists():
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')
-        token=uuid4();row.check_token=token;row.check_until=timezone.now()+timedelta(seconds=60);row.save()
+        token=uuid4();row.check_token=token;row.check_until=timezone.now()+timedelta(seconds=150 if activate_terminal else 60);row.save()
         try:secret=cipher().decrypt(key.encrypted_secret.encode()).decode()
         except Exception:raise ValidationError('ACCOUNT_CREDENTIAL_UNAVAILABLE') from None
         value=row.manifest;account_key=row.account_key
     result={};code='ACCOUNT_RECONCILIATION_BLOCKED'
     try:
+        if activate_terminal:
+            from .terminal_activation import prepare_terminal
+            prepare_terminal(account_id, value)
         result=(runner or (lambda value,secret:read_only_command('reconcile',value,secret)))(value,secret)
         from .recovery_evidence import validate_closes
         validate_closes(account_id,result)

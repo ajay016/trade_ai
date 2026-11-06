@@ -32,7 +32,10 @@ AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ['accounts.backends.EmailBackend','django.contrib.auth.backends.ModelBackend']
 ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
 # Private local-node executable snapshots; no customer credentials are accepted.
-PROVISIONING_ROOT = BASE_DIR.parent / 'data/product_platform/terminal_provisioning'
+MT5_INSTALL_ROOT = Path(r'E:\Software\MetaTrader5 Apps')
+PROVISIONING_ROOT = MT5_INSTALL_ROOT / 'SignalDesk'
+LOCAL_MT5_NODE = os.environ.get('WEB_LOCAL_MT5_NODE', 'local-pc')
+ACCOUNT_RUNTIME_ROOT = Path(os.environ.get('WEB_ACCOUNT_RUNTIME_ROOT', BASE_DIR.parent/'data/product_platform/account_runtime'))
 MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
 # Legacy setting name retained for deployment compatibility. MFA now protects
 # both owner and customer sessions; production cannot disable it.

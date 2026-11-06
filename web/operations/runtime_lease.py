@@ -52,6 +52,6 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
         lease.save(update_fields=['expires_at'])
     # Expired subscriptions must not stop management of already-owned positions.
     # Entries still undergo their own subscription check immediately before send.
-    require_dispatch_checks(account_id,worker,lease.epoch,'management',at=now)
+    require_dispatch_checks(account_id,worker,lease.epoch,'management',at=at)
     return dict(status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
-                expires_at=lease.expires_at.isoformat(),orders_sent=0)
+                expires_at=lease.expires_at.isoformat(),lot_overrides=account.lot_overrides,orders_sent=0)

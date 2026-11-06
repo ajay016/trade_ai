@@ -1,3 +1,7 @@
+## November 7 — local account self-service
+
+8.4f / 8.6c.3b account entitlement, account-specific sizing, terminal preparation and activation are implemented. 8.6c.3c / 8.8c passed the scoped two-broker acceptance, including delete/re-add. Windows-host and ten-day operational acceptance are tracked separately. See [results and remaining phases](product_account_self_service.md).
+
 ## Current November 4 continuation:8.6f recovery and8.6g measurement
 
 Read-only unknown-close resolution, command-specific closure-only workers for

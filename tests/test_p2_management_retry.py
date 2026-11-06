@@ -35,6 +35,30 @@ class ManagementRetryTests(TestCase):
         self.addCleanup(patch.stopall)
         patch('trading_app.p2.demo.native_broker.time.sleep',side_effect=sleep).start()
 
+    def test_grant_denial_before_close_waits_and_only_sends_once(self):
+        for final_check in (False, True):
+            with self.subTest(final_check=final_check):
+                allocation=1 if final_check else 2
+                req=self.f.requests[allocation]
+                op=dict(action='CLOSE',allocation=allocation)
+                key='grant-'+str(allocation)
+                deadline=(self.clock.now()+timedelta(seconds=10)).isoformat()
+                self.c.arm()
+                original=self.b.authorized
+                def denied():
+                    state=read(self.b)['actions'].get(key,{})
+                    if not final_check or state.get('status')=='ATTEMPTED':
+                        raise ValueError('PRODUCT_GRANT_UNAVAILABLE')
+                    return original()
+                before=len(self.f.calls)
+                with patch.object(self.b,'authorized',side_effect=denied):
+                    self.assertEqual(self.b.manage(req,op,key,deadline),'P2_MANAGEMENT_WAITING_GRANT')
+                self.assertEqual(len(self.f.calls),before)
+                self.assertFalse(self.b.engine_path.with_suffix('.stop').exists())
+                self.c.arm()
+                self.assertEqual(self.b.manage(req,op,key,deadline),'CONFIRMED')
+                self.assertEqual(len(self.f.calls),before+1)
+
     def test_error_then_success_rechecks_and_sends_same_targets_once_more(self):
         self.rejects=1
         self.assertEqual(self.f.direct(dict(action='MOVE_SL_TO_ENTRY',allocation=2)),'CONFIRMED')

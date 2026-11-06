@@ -39,12 +39,14 @@ def subscription_access(account, *, at=None):
     return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
 
 
-def operational_issues(account, now, worker_id, epoch):
+def operational_issues(account, now, worker_id, epoch, *, current=False):
     """Shared connection/fencing checks; billing must not prevent protection."""
     issues=[]
     if account.environment!='demo': issues.append('DEMO_ONLY')
     reader=AccountWorker.objects.select_related('slot__host').filter(pk=account.pk).first()
     enrollment=BrokerEnrollment.objects.filter(pk=account.pk).first()
+    if current:
+        now=timezone.now()  # Check age after reading the concurrently refreshed host/observer records.
     if not enrollment or not enrollment.enabled or not enrollment.verified_at or enrollment.code!='DEMO_LOGIN_VERIFIED':
         issues.append('MANAGED_DEMO_LOGIN_UNVERIFIED')
     if (not reader or not reader.enabled or not reader.slot_id or not reader.slot.enabled or
@@ -79,7 +81,7 @@ def dispatch_checks(account_id, *, operation='entry', worker_id=None, epoch=None
     now=now_checked(at)
     account=TradingAccount.objects.select_related('owner').get(pk=account_id)
     access=subscription_access(account,at=now)
-    issues=operational_issues(account,now,worker_id,epoch)
+    issues=operational_issues(account,now,worker_id,epoch,current=at is None)
     if operation=='entry':
         if not access['eligible']:issues.insert(0,access['code'])
         control=PlatformControl.objects.filter(pk=1).first()

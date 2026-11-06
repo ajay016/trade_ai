@@ -37,6 +37,12 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
             self.report(**change);self.assertFalse(recoverable_exit(self.row,self.now))
         self.report();self.row.recovery_attempts=3;self.assertFalse(recoverable_exit(self.row,self.now))
         self.row.recovery_attempts=0;self.row.exit_code=0;self.assertFalse(recoverable_exit(self.row,self.now))
+    def test_confirmed_worker_exit_with_recent_healthy_report_allows_read_only_check(self):
+        self.report(state='RUNNING',last_error=None)
+        self.assertTrue(recoverable_exit(self.row,self.now))
+        self.report(state='RUNNING',last_error=None,epoch=2)
+        self.assertFalse(recoverable_exit(self.row,self.now))
+
     def test_missing_invalid_or_secret_exception_text_cannot_authorize(self):
         self.assertFalse(recoverable_exit(self.row,self.now))
         (self.workspace/'runtime.json').write_text('[]')

@@ -16,8 +16,8 @@
     {% if account.environment == 'live' %}
       <h2>Real account registered</h2><p>This account supports reporting. Live execution is unavailable.</p><a class="button primary" href="/trades/?account={{ account.pk }}">View reports</a>
     {% elif not prepared %}
-      <p class="account-kicker">Terminal setup required</p><h2>Prepare an MT5 terminal</h2><p>This demo account needs its own terminal before the broker login can be saved.</p>
-      {% if request.user.is_superuser %}<a class="button primary" href="/controllers/provisioning/">Prepare an account terminal →</a>{% else %}<p>Ask the owner to prepare this account's terminal.</p>{% endif %}
+      <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. SignalDesk will reserve a dedicated terminal on an available host.</p>
+      {% include 'portal/account_credentials_form.html' %}
     {% elif not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' %}
       <p class="account-kicker">Step 2 of 3</p><h2>{% if connection.credentials_saved %}Correct the rejected MT5 login{% else %}Save your MT5 credentials{% endif %}</h2>
       <p>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}MT5 rejected the saved credentials. Check the server and login shown under MT5 account before replacing them.{% else %}Use the MT5 login and MT5 password your broker issued for {{ account.server }}.{% endif %}</p>
@@ -32,17 +32,17 @@
       {% endif %}
       {% if connection.checking %}<p>Verification is already in progress. Refresh status to check its result.</p>
       {% elif verification_blocked %}<p>Verification is blocked: {{ connection.code|account_issue_label }}.</p>{% if request.user.is_superuser %}<a class="button primary" href="/controllers/setup/">Review terminal setup</a>{% endif %}
-      {% elif request.user.is_superuser %}
+      {% else %}
         {% if connection.next_attempt_at and connection.failures %}<p class="retry-time">Retry available from <strong>{{ connection.next_attempt_at|utcstamp }} UTC</strong></p>{% endif %}
-        {% if connection.code != 'MT5_CONNECTION_FAILED' %}<p>Keep MT5 signed into this demo account for verification.</p>{% endif %}
+        <p>Verify the saved MT5 login on this account’s assigned terminal.</p>
         <div class="connection-actions">
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="primary">{% if connection.failures %}Retry verification{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% else %}Connect and verify demo account{% endif %}</button></form>
         <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
         <small>Uses the saved login and password. Allow up to 65 seconds.</small></div>
-      {% else %}<p>{% if connection.code != 'DEMO_LOGIN_VERIFIED' %}Your credentials are saved. The owner can now verify the terminal.{% endif %}</p>{% endif %}
+      {% endif %}
       <details class="credential-replacement"><summary>Replace saved credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
     {% endif %}
-    {% if account.environment == 'live' or not prepared or not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' or connection.checking or verification_blocked or not request.user.is_superuser %}
+    {% if account.environment == 'live' or not prepared or not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' or connection.checking or verification_blocked %}
       <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
     {% endif %}
   </section>
@@ -61,8 +61,8 @@
     <a href="#section-entry-checks" class="text-link">Review entry checks ↓</a>
     {% include 'portal/account_readiness.html' %}
   {% endif %}
-  <details class="setup-reference"><summary>Connection history &amp; commands</summary>
+  <details class="setup-reference"><summary>Connection history{% if request.user.is_superuser %} &amp; commands{% endif %}</summary>
     {% for event in connection.events %}<p>{{ event.recorded_at|utcstamp }} UTC · {{ event.code|account_issue_label }}</p>{% empty %}<p>No connection checks recorded yet.</p>{% endfor %}
-    <pre><code>{{ status_command }}</code></pre><pre><code>{{ enroll_command }}</code></pre>{% if request.user.is_superuser %}<pre><code>{{ connect_command }}</code></pre>{% endif %}
+    {% if request.user.is_superuser %}<pre><code>{{ status_command }}</code></pre><pre><code>{{ enroll_command }}</code></pre><pre><code>{{ connect_command }}</code></pre>{% endif %}
   </details>
 </div>

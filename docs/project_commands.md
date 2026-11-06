@@ -6086,3 +6086,5 @@ Account setup through the UI: /accounts/ → Add account (dialog; direct fallbac
 Open /packages/ for the owner plan catalogue. Use its Invoices & quotes, Receipt reviews and Receiving methods tabs for the corresponding actions. The existing product test runner covers creation and duplicate errors, customer receipts and viewport checks.
 
 Owner demo controls (November 6): [website and product commands](product_project_start_commands.md) and [original Exness commands](p2_project_start_commands.md) include the UI equivalents, private evidence, resource baseline and reviewed publisher transport.
+
+Product panel and operator commands (Nov 7) — Use [the panel and equivalent operator commands](product_project_start_commands.md#account-automation-november-7) for activation, disable, host recovery and tests.

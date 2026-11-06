@@ -522,3 +522,12 @@ class ConfigurationEvent(models.Model):
     action = models.CharField(max_length=16)
     code = models.CharField(max_length=64)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+class BrokerAutomationPreset(models.Model):
+    """Reviewed connection and trading policy shared by matching accounts on this host."""
+    template = models.ForeignKey(BrokerTerminalTemplate,on_delete=models.PROTECT)
+    server = models.CharField(max_length=120)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    policy = models.JSONField()
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['template','server'],name='automation_template_server_once')]

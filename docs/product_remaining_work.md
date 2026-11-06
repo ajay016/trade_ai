@@ -1,5 +1,11 @@
 # Current product checklist — November 5, 2026
 
+## Current local status — November 7
+
+The [account workflow and acceptance results](product_account_self_service.md) supersede the earlier checkpoints below. **Local PC:** 8.4f and 8.6c.3b self-service demo activation works from the panel. 8.6c.3c / 8.8c passed a two-account real-demo open and close on newly provisioned terminals. Original accounts are disabled and flat. Remaining operational work is the trading-day audit, unresolved historical attribution and sustained host capacity/failure testing. **Live server:** deploy and verify 8.7–8.8 on actual Windows hosting. **Payment + email:** Whop/crypto settlement and production delivery remain separate.
+
+## Earlier checkpoints
+
 Current continuation and full UI requirements: [product_local_completion.md](product_local_completion.md).
 Owner has reported MFA completed and authorized controlled demo tests. Earlier
 NOT_ENROLLED / zero-terminal observations below are historical, not fresh status.

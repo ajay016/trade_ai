@@ -19,7 +19,7 @@ def root_required(actor):
 
 
 @transaction.atomic
-def grant_trial(actor, owner, package, slots, days=None, at=None):
+def grant_trial(actor, owner, package, slots=1, days=None, at=None):
     root_required(actor)
     now = at or timezone.now()
     owner = get_user_model().objects.select_for_update().get(pk=owner.pk)

@@ -65,6 +65,12 @@ class ProvisionalTests(TestCase):
         return next(r.get('demo_decision', {}) for r in self.f.journal.rows.values()
                     if r['observation']['message_id']==mid)
 
+    def test_open_with_triple_lotsize_uses_only_account_policy(self):
+        self.emit('OPEN NEW GOLD SELLS\n\nTRIPLE LOTSIZE JUST DO IT', 1)
+        self.assertEqual(len(self.n.sends),2,self.decision(1))
+        self.assertTrue(all(Decimal(str(r['volume']))==Decimal(self.b.settings.lots_per_allocation)
+                            for r in self.n.sends))
+
     def test_first_call_details_and_close_using_details_reply(self):
         self.emit('OPEN GOLD BUY', 1)
         self.assertEqual(len(self.n.sends), 2, self.decision(1))

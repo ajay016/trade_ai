@@ -359,6 +359,14 @@ def account_configuration(request,account_id):
                 uploaded=request.FILES.get('manifest')
                 if not uploaded:raise ValidationError('CONFIGURATION_FILE_REQUIRED')
                 row=service.stage(request.user,account_id,uploaded.read(32769));message=row.code
+            elif action=='publish-preset':
+                from operations.automation import publish_preset
+                row=AccountConfiguration.objects.get(pk=identifier,account=account)
+                publish_preset(request.user,row)
+                message='New accounts on this broker and server can now use this reviewed policy.'
+            elif action=='activate-terminal':
+                row=service.reconcile(request.user,account_id,identifier,activate_terminal=True)
+                message=row.code
             elif action=='routes':
                 message=service.routes(request.user,account_id,identifier,request.POST.get('reviewed_digest'))['status']
             elif action in ('prepare','approve','revoke','export','reconcile'):
@@ -436,9 +444,17 @@ def account_connection(request, account_id):
                 local = settings.DEBUG and request.META.get('REMOTE_ADDR') in ('127.0.0.1','::1') and request.get_host().split(':')[0] in ('localhost','127.0.0.1')
                 if not request.is_secure() and not local:
                     raise ValidationError('Use HTTPS to submit broker credentials')
+                if not prepared:
+                    from operations.automation import ensure_provisioned,preset_for
+                    ensure_provisioned(account,preset_for(account))
+                    prepared=True
                 result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
             elif action == 'connect':
-                result = connect_once(request.user,account_id)
+                from operations.automation import preset_for
+                # The customer selects only their own account. Its reviewed preset fixes
+                # the host, executable and demo identity for this read-only probe.
+                verifier=request.user if request.user.is_superuser else preset_for(account).actor
+                result = connect_once(verifier,account_id)
             else:
                 raise ValidationError('Unknown connection action')
             if not inline:
@@ -457,6 +473,8 @@ def account_connection(request, account_id):
         if not inline:
             messages.error(request,error)
             return redirect('account-connection',account_id=account_id)
+    from operations.models import AccountRuntimeControl
+    account.activated=AccountRuntimeControl.objects.filter(pk=account_id,desired='running').exists()
     info = status(request.user,account_id)
     quote=lambda value:"'"+str(value).replace("'","''")+"'"
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
@@ -561,6 +579,7 @@ def broker_catalogue(request):
 def host_setup(request):
     if not allowed(request):return redirect('/login/')
     if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
+    from django.shortcuts import get_object_or_404
     from operations.host_setup import save_host
     from operations.models import WorkerHost
     from django.db.models import Count
@@ -568,6 +587,11 @@ def host_setup(request):
     from django.core.exceptions import ImproperlyConfigured
     if request.method=='POST':
         try:
+            if request.POST.get('action') in ('Install','Disable','Status'):
+                from operations.managed_host import schedule_recovery
+                host=get_object_or_404(WorkerHost,pk=request.POST.get('host'))
+                messages.info(request,schedule_recovery(host,request.user,request.POST['action']))
+                return redirect('host-setup')
             if request.POST.get('action')=='gateway_tls_init':
                 gateway_tls.initialize()
                 messages.success(request,'Local TLS created. Configure its CA path before starting the gateway. No trading was started.')
@@ -698,6 +722,18 @@ def workspace(request,page='overview',account_id=None):
             c['captured_accounts']=BrokerSnapshot.objects.filter(account__in=visible).values('account_id').distinct().count()
             # Overview is a short summary, not a second unbounded account directory.
             c['accounts']=c['accounts'][:6]
+        if page=='accounts':
+            from datetime import timedelta
+            from operations.models import AccountRuntimeControl, AccountProcess, AccountLease
+            from django.utils import timezone
+            displayed=[c['selected']] if account_id else c['accounts']
+            keys=[row['id'] for row in displayed]
+            requested={str(k) for k in AccountRuntimeControl.objects.filter(account_id__in=keys,desired='running').values_list('account_id',flat=True)}
+            observed={str(k) for k in AccountProcess.objects.filter(account_id__in=keys,state='RUNNING',observed_at__gte=timezone.now()-timedelta(seconds=45)).values_list('account_id',flat=True)}
+            leased={str(k) for k in AccountLease.objects.filter(account_id__in=keys,expires_at__gt=timezone.now()).values_list('account_id',flat=True)}
+            for row in displayed:
+                row['activated']=str(row['id']) in requested
+                row['worker_online']=str(row['id']) in observed & leased
         if page=='accounts' and not account_id:
             from operations.models import BrokerEnrollment
             # Limit this lookup to accounts already selected by tenant-scoped pagination.
@@ -778,3 +814,91 @@ def setup_status(request):
     try:context=inventory(request.user,request)
     except ValueError:return HttpResponse('Invalid table query',status=400)
     return render(request,'portal/setup_status.html',context)
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def account_lots(request, account_id):
+    if not allowed(request):
+        return redirect('/login/')
+    from django.shortcuts import get_object_or_404
+    from trading.models import TradingAccount
+    from trading import lot_rules
+    account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
+    error=None
+    if request.method=='POST':
+        try:
+            lot_rules.save(request.user,account_id,request.POST.getlist('floor'),request.POST.getlist('lot'),
+                           request.POST.get('revision'), request.POST.get('confirm')=='on', reset=request.POST.get('action')=='reset')
+            messages.success(request,'Lot rules saved for '+account.label+'.')
+            return redirect(request.path)
+        except ValidationError as exc:
+            error=' '.join(exc.messages)
+    return render(request,'portal/account_lots.html',{'account':account,'rows':lot_rules.rows(account),'error':error})
+
+@never_cache
+@require_http_methods(['POST'])
+def account_automation(request,account_id):
+    if not allowed(request):
+        return redirect('/login/')
+    from django.core.exceptions import ObjectDoesNotExist
+    from operations.automation import set_automation
+    action=request.POST.get('action')
+    if action not in ('activate','disable'):
+        return HttpResponse('Unknown account action',status=400)
+    try:
+        set_automation(request.user,account_id,action=='activate')
+        message = ('Activation requested. Waiting for the account worker heartbeat.' if action=='activate'
+                   else 'Automation disabled. Existing broker positions and pending orders stay open.')
+        if request.headers.get('X-Requested-With')=='XMLHttpRequest':
+            return JsonResponse({'message':message,'activated':action=='activate'})
+        messages.success(request,message)
+    except (ValidationError,ObjectDoesNotExist) as exc:
+        message=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Account configuration unavailable.'
+        if request.headers.get('X-Requested-With')=='XMLHttpRequest':
+            return JsonResponse({'error':message},status=409)
+        messages.error(request,message)
+    return redirect('/accounts/')
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def account_removal(request,account_id):
+    if not allowed(request):
+        return redirect('/login/')
+    from django.shortcuts import get_object_or_404
+    from trading.models import TradingAccount
+    from trading.account_removal import remove
+    from operations.models import AccountConfiguration
+    from operations.automation import preset_for
+    from operations.account_configuration import reconcile
+    account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
+    error=None
+    if request.method=='POST':
+        try:
+            confirm=request.POST.get('confirmation')
+            cfg=AccountConfiguration.objects.filter(account=account,state='APPROVED').first()
+            if cfg and confirm==account.label:
+                checked=reconcile(preset_for(account).actor,account.pk,cfg.pk)
+                if checked.recovery_result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY':
+                    raise ValidationError(checked.code)
+            remove(request.user,account_id,confirm)
+            messages.success(request,'Account deleted.')
+            return redirect('/accounts/')
+        except ValidationError as exc:
+            error=' '.join(exc.messages)
+    return render(request,'portal/account_removal.html',{'account':account,'error':error})
+
+@never_cache
+@require_http_methods(['GET'])
+def account_activity(request,account_id=None):
+    if not allowed(request):return redirect('/login/')
+    from django.shortcuts import get_object_or_404
+    from trading.models import TradingAccount
+    from operations.account_activity import activities
+    if account_id is not None:
+        account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
+        return JsonResponse(activities([account])[str(account.pk)])
+    keys=request.GET.getlist('account')
+    if not 0<len(keys)<=100:return HttpResponse('Use 1–100 account IDs',status=400)
+    try:ids=[uuid.UUID(k) for k in keys]
+    except ValueError:return HttpResponse('Invalid account ID',status=400)
+    return JsonResponse(activities(TradingAccount.visible_to(request.user).filter(pk__in=ids)))

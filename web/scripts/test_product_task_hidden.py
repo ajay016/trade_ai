@@ -15,6 +15,12 @@ class HiddenTaskTests(unittest.TestCase):
         with patch.object(Path,'read_text',return_value='{"mode":"fleet","owner":"owner","host":"bad host"}'):
             with self.assertRaises(ValueError):launcher.command('reporting','ignored')
 
+    def test_recovery_check_is_scoped_to_one_host_and_owner(self):
+        host='12345678-1234-5678-9234-567812345678'
+        self.assertEqual(launcher.command('recovery',host,8)[2:],
+            ['product_managed_host','--host',host,'--owner-id','8','--check'])
+        with self.assertRaises(ValueError):launcher.command('recovery',host,0)
+
     def test_read_only_commands(self):
         args = launcher.command('fleet', 'local-pc')
         self.assertEqual(args[2:], ['product_fleet', 'tick', '--host', 'local-pc'])

@@ -1,0 +1,29 @@
+from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand
+from operations.managed_host import serve, recover_host, schedule_recovery
+from operations.models import WorkerHost
+from operations.services import _root
+
+
+class Command(BaseCommand):
+    help = 'Run or recover local workers for explicitly activated demo accounts.'
+    def add_arguments(self, parser):
+        parser.add_argument('--host', required=True)
+        owner = parser.add_mutually_exclusive_group(required=True)
+        owner.add_argument('--owner')
+        owner.add_argument('--owner-id', type=int)
+        action = parser.add_mutually_exclusive_group()
+        action.add_argument('--check', action='store_true')
+        action.add_argument('--recovery-task', choices=['Install','Disable','Status'])
+
+    def handle(self, *args, **options):
+        users = get_user_model().objects
+        actor = users.get(pk=options['owner_id']) if options['owner_id'] else users.get(username=options['owner'])
+        _root(actor)
+        host = WorkerHost.objects.get(pk=options['host'])
+        if options['check']:
+            self.stdout.write(recover_host(host, actor))
+        elif options['recovery_task']:
+            self.stdout.write(schedule_recovery(host, actor, options['recovery_task']))
+        else:
+            serve(host.pk, actor)

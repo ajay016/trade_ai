@@ -53,6 +53,11 @@ class GrantClient:
         except (OSError,ValueError):
             raise ValueError('PRODUCT_TLS_CA_UNAVAILABLE') from None
         connection=http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=2,context=context)
+        if url.hostname=='localhost':
+            # Our local gateway listens on IPv4. Dial it directly while leaving
+            # the HTTPS Host header, SNI and certificate validation on localhost.
+            dial=connection._create_connection
+            connection._create_connection=lambda address,*args,**kwargs: dial(('127.0.0.1',address[1]),*args,**kwargs)
         try:
             connection.request('POST',target,body=body,headers=headers)
             response=connection.getresponse();raw=response.read(limit+1)

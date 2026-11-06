@@ -10,5 +10,8 @@
 .\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls status
 .\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve</pre><p>Run init once. Serve stays in its own terminal; Ctrl+C stops only the gateway. This local gateway listens on 127.0.0.1:8443. Live servers need their own transport configuration.</p></details></section>
 </div>
+<section class="panel"><h2>Automatic host recovery</h2><p>Check this Windows host every minute while its service user is signed in. Recovery starts workers only for accounts with automation already activated.</p>
+{% for host in hosts %}<form method="post" class="actions">{% csrf_token %}<input type="hidden" name="host" value="{{ host.pk }}"><strong>{{ host.label }}</strong>
+<button class="button primary" name="action" value="Install">Enable recovery</button><button class="button" name="action" value="Status">Check status</button><button class="button" name="action" value="Disable">Disable recovery</button></form>{% endfor %}</section>
 <section class="panel"><h2>Equivalent server commands</h2><pre>.\web\.venv\Scripts\python.exe web/manage.py product_host_setup list --owner platformowner
 .\web\.venv\Scripts\python.exe web/manage.py product_host_setup save --owner platformowner --name windows-node-2 --label "London Windows server" --capacity 1 --concurrency 1</pre><p>For an existing machine, provide its unchanged capacity and concurrency to update its display name.</p></section></main>{% endblock %}
