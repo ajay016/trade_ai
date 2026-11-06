@@ -94,4 +94,5 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
   from closing positions; do not label read-only checks as trading controls.
 
 ## Continuing authorized product implementation
+- Give the owner clickable dashboard paths for normal setup and operations, including authentication. Server commands belong in the operator reference as optional equivalents. If a routine step only exists in a terminal, implement its owner screen before handing it off.
 - When the owner asks to continue through local phases, proceed to the next independent subphase after tests and documentation. Do not stop merely to ask for another implementation command. Respect external dependencies and existing no-trading/risk/ML boundaries.

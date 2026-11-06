@@ -102,22 +102,13 @@ days; rotation is a stopped-service operator task until automated renewal exists
 Do not reuse this localhost certificate for a public/live Windows node.
 
 
-### Separate product Telegram login
+### Connect Telegram from the owner panel
 
-An explicit login-only command now exists; it uses only the private product session,
-hidden local prompts and the collector lock. It disconnects on success/failure and
-does not start collection or trading:
-
-```powershell
-.\venv\Scripts\python.exe -m trading_app.services.p2_product_collector login
-```
-
-Enter your phone number, the Telegram login code and your Telegram two-step
-password if requested, in that terminal only. Success is
-PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED. The Message inbox screen shows these
-steps. This interactive login has NOT been performed by the agent; no Telegram
-code was requested. Eight mocked collector/login/outbox tests passed. Actual
-login is the remaining operator input; do not copy the old controller session.
+Open **Operations → Telegram connection**, or visit http://127.0.0.1:8000/controllers/telegram/.
+Sign in as the owner. Enter the phone number with country code, choose **Send login code**,
+and enter the code on this page. Telegram may also ask for the two-step password.
+**Check connection** verifies the saved product session. A verified session can later
+be used by the separate collector. This sign-in flow only authenticates Telegram.
 
 Reports filter fix (November 6): open http://localhost:8000/trades/ and press Ctrl+F5. Filter bars now fill their section; the account selector supports search and multiple chips without a nested input border. Server commands and colours are unchanged.
 

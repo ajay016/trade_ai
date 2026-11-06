@@ -22,6 +22,30 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_owner_telegram_login_through_panel(self):
+        from unittest.mock import patch
+        self.login('owner')
+        self.go('/controllers/')
+        self.page.get_by_role('link', name='Telegram connection', exact=True).click()
+        with patch('portal.telegram_login.run_step', side_effect=['code', 'invalid_code', 'password', 'connected', 'connected']) as worker:
+            self.page.get_by_label('Telegram phone number').fill('+12345678910')
+            self.page.get_by_role('button', name='Send login code').click()
+            for code in ('54321', '54322'):
+                self.page.get_by_label('Telegram login code').fill(code)
+                self.page.get_by_role('button', name='Verify code').click()
+            self.page.get_by_label('Telegram two-step password').fill('fixture-secret')
+            self.page.get_by_role('button', name='Verify password').click()
+            expect(self.page.get_by_role('status')).to_contain_text('connection verified')
+            self.assertNotIn('fixture-secret', self.page.content())
+            self.page.get_by_role('button', name='Check connection').click()
+            self.assertEqual([c.args[0] for c in worker.call_args_list], ['send','code','code','password','check'])
+            for width in (390, 768, 1440):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            self.logout(); self.login('alice')
+            self.assertEqual(self.go('/controllers/telegram/').status, 403)
+            self.assertEqual(worker.call_count, 5)
+
     def test_maintenance_user_fields_and_group_transfer_responsive(self):
         from django.contrib.auth.models import Group
         self.db(lambda:Group.objects.create(name='Browser reviewers'))
@@ -476,7 +500,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.login('owner');self.go('/controllers/')
         self.page.get_by_role('link',name='Message delivery rehearsal',exact=True).click()
         expect(self.page.get_by_role('heading',name='Connect the product Telegram collector',exact=True)).to_be_visible()
-        expect(self.page.get_by_text('PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED',exact=True)).to_be_visible()
+        expect(self.page.get_by_role('link',name='Open Telegram connection')).to_have_attribute('href','/controllers/telegram/')
         self.page.get_by_label('Stream name',exact=True).fill('browser-replay')
         self.page.get_by_label('Account',exact=True).select_option(str(self.account.pk))
         self.page.get_by_role('button',name='Save replay route',exact=True).click()

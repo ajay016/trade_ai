@@ -101,3 +101,12 @@ NOT_ENROLLED/zero-terminal observations no longer describe current setup.
 Local HTTPS was initialized and tested without enabling orders; its test process was stopped. Certificate renewal/service supervision and interactive collector login remain.
 
 Latest integrated verification: 573 product tests, 65 account-runtime tests and 8 collector tests passed (overlapping suites). Django checks passed, no missing migrations. No actual orders were sent.
+
+
+### November 6 update — owner Telegram connection (8.6c.3b)
+
+The owner can complete Telegram sign-in at **Operations → Telegram connection**
+(/controllers/telegram/), including phone, login code, optional two-step password,
+retry and status. The owner guide describes the screen. Real Telegram sign-in
+still requires the owner's private input in the browser. Product account activation
+and controlled broker tests follow separately.

@@ -201,3 +201,12 @@ Select2 were repaired, followed by a populated inventory covering workspace,
 operational, maintenance and authentication screens at 1440/768/390px. UI fixes
 and validation are recorded in [product_ui_audit_20261106.md](product_ui_audit_20261106.md).
 This updates local UI acceptance only; broker/deployment acceptance remains separate.
+
+
+### November 6 update — owner Telegram connection (8.6c.3b)
+
+The owner can complete Telegram sign-in at **Operations → Telegram connection**
+(/controllers/telegram/), including phone, login code, optional two-step password,
+retry and status. The owner guide describes the screen. Real Telegram sign-in
+still requires the owner's private input in the browser. Product account activation
+and controlled broker tests follow separately.

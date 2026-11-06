@@ -1,0 +1,32 @@
+{% extends 'portal/panel_base.html' %}
+{% block title %}Telegram connection{% endblock %}
+{% block panel_body %}
+<div class="workspace account-operations">
+<header class="contextbar"><a href="/controllers/">← Operations</a><strong>Telegram connection</strong></header>
+<main id="content">
+<section class="panel">
+  <h1>Telegram connection</h1>
+  <p>Connect the Telegram account that can read your signal channel. Signing in here only saves the product session.</p>
+  <p role="status">{{ notice }}</p>
+  {% if stage == 'phone' %}
+  <form method="post">{% csrf_token %}
+    <label>Telegram phone number<input type="tel" name="value" autocomplete="tel" required placeholder="+880…" maxlength="16"></label>
+    <button name="action" value="send">Send login code</button>
+  </form>
+  {% elif stage == 'code' %}
+  <form method="post">{% csrf_token %}
+    <label>Telegram login code<input type="password" name="value" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label>
+    <button name="action" value="code">Verify code</button>
+  </form>
+  {% elif stage == 'password' %}
+  <form method="post">{% csrf_token %}
+    <label>Telegram two-step password<input type="password" name="value" autocomplete="off" required maxlength="256"></label>
+    <button name="action" value="password">Verify password</button>
+  </form>
+  {% endif %}
+  <form method="post">{% csrf_token %}
+    <button name="action" value="check">Check connection</button>
+    {% if stage == 'code' or stage == 'password' %}<button name="action" value="reset">Start sign-in again</button>{% endif %}
+  </form>
+</section></main></div>
+{% endblock %}
