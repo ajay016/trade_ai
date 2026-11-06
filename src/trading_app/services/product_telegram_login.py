@@ -48,6 +48,14 @@ async def advance(client, path, request):
                 state["retry_after"] = now + max(60, exc.seconds)
                 save(path, state)
                 return "wait"
+            result = {
+                'PhoneNumberInvalidError': 'rejected_phone', 'PhoneNumberBannedError': 'blocked_phone',
+                'ApiIdInvalidError': 'api_credentials', 'ApiIdPublishedFloodError': 'api_credentials',
+                'PhoneNumberFloodError': 'wait', 'SendCodeUnavailableError': 'delivery_failed',
+                'SmsCodeCreateFailedError': 'delivery_failed',
+            }.get(type(exc).__name__)
+            if result:
+                return result
             raise
         state.update(phone=phone, hash=sent.phone_code_hash, stage="code", expires=now + 300, tries=0)
         save(path, state)
@@ -107,6 +115,8 @@ def main():
             status = asyncio.run(step(root, folder, request))
     except RuntimeError as exc:
         status = "busy" if str(exc).startswith("P2_ALREADY_RUNNING") else "unavailable"
+    except (ConnectionError, TimeoutError):
+        status = "network"
     except Exception:
         status = "unavailable"
     print(json.dumps({"status": status}))

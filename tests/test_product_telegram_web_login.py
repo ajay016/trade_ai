@@ -54,3 +54,8 @@ class WebLoginSteps(TestCase):
         self.client.is_user_authorized.return_value = True
         self.assertEqual(self.step("send", "+12345678910"), "connected")
         self.client.send_code_request.assert_not_awaited()
+
+    def test_send_rejection_is_actionable_without_advancing(self):
+        self.client.send_code_request.side_effect = type('PhoneNumberInvalidError', (Exception,), {})()
+        self.assertEqual(self.step('send', '+12345678910'), 'rejected_phone')
+        self.assertNotIn('"hash"', self.path.read_text())

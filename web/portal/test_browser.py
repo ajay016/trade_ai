@@ -27,24 +27,36 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.login('owner')
         self.go('/controllers/')
         self.page.get_by_role('link', name='Telegram connection', exact=True).click()
-        with patch('portal.telegram_login.run_step', side_effect=['code', 'invalid_code', 'password', 'connected', 'connected']) as worker:
+        panel_navigations = []
+        self.page.on('framenavigated', lambda frame: panel_navigations.append(frame.url))
+        with patch('portal.telegram_login.run_step', side_effect=['wait', 'code', 'disconnected', 'invalid_code', 'password', 'connected', 'connected']) as worker:
             self.page.get_by_label('Telegram phone number').fill('+12345678910')
             self.page.get_by_role('button', name='Send login code').click()
-            for code in ('54321', '54322'):
-                self.page.get_by_label('Telegram login code').fill(code)
-                self.page.get_by_role('button', name='Verify code').click()
+            expect(self.page.get_by_role('status')).to_contain_text('limiting code requests')
+            expect(self.page.get_by_label('Telegram phone number')).to_have_value('+12345678910')
+            self.page.get_by_role('button', name='Send login code').click()
+            self.page.get_by_label('Telegram login code').fill('54321')
+            self.page.get_by_role('button', name='Check connection').click()
+            expect(self.page.get_by_role('status')).to_contain_text('Enter the login code')
+            expect(self.page.get_by_label('Telegram login code')).to_have_value('54321')
+            self.page.get_by_role('button', name='Verify code').click()
+            expect(self.page.get_by_role('status')).to_contain_text('rejected that code')
+            self.page.get_by_label('Telegram login code').fill('54322')
+            self.page.get_by_role('button', name='Verify code').click()
             self.page.get_by_label('Telegram two-step password').fill('fixture-secret')
             self.page.get_by_role('button', name='Verify password').click()
             expect(self.page.get_by_role('status')).to_contain_text('connection verified')
             self.assertNotIn('fixture-secret', self.page.content())
             self.page.get_by_role('button', name='Check connection').click()
-            self.assertEqual([c.args[0] for c in worker.call_args_list], ['send','code','code','password','check'])
+            expect(self.page.get_by_role('status')).to_contain_text('connection verified')
+            self.assertEqual([c.args[0] for c in worker.call_args_list], ['send','send','check','code','code','password','check'])
+            self.assertEqual(panel_navigations, [])
             for width in (390, 768, 1440):
                 self.page.set_viewport_size({'width':width,'height':900})
                 self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.logout(); self.login('alice')
             self.assertEqual(self.go('/controllers/telegram/').status, 403)
-            self.assertEqual(worker.call_count, 5)
+            self.assertEqual(worker.call_count, 7)
 
     def test_maintenance_user_fields_and_group_transfer_responsive(self):
         from django.contrib.auth.models import Group

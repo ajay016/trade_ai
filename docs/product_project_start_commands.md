@@ -121,3 +121,6 @@ To rerun the complete local UI regression against an isolated test database:
 ```
 Expected result: `OK`; populated viewport evidence is generated under
 `data/product_platform/browser/full-ui-audit/`. See `product_ui_audit_20261106.md`.
+
+
+Telegram status and sign-in now update in place on the owner screen. A connection check preserves an in-progress code/password challenge. Provider rejection or wait messages appear in Connection status.
