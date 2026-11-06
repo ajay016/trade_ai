@@ -117,7 +117,7 @@
     const body = form ? new FormData(form) : null;
     const action = body?.get('action');
     const pending = registration ? 'Registering account…' : refresh ? 'Reading connection status…' :
-      action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. This can take up to 65 seconds…';
+      action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
     root.dataset.busy = 'true';
     buttons.forEach(button => { button.disabled = true; });

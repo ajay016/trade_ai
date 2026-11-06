@@ -27,7 +27,7 @@
       {% elif connection.failures and not connection.checking %}
         <p class="connection-state failed">Verification failed</p>
         <h2>{{ connection.code|account_issue_label }}</h2>
-        {% if connection.code == 'MT5_CONNECTION_FAILED' %}<p>Open the assigned MT5 terminal and check that it is signed into the account shown here.</p>{% endif %}
+        {% if connection.code == 'MT5_CONNECTION_FAILED' %}<p>Check the exact server and login against your broker’s account page. Retry verification when available. If it fails again, ask the owner to check the Windows host.</p>{% endif %}
       {% else %}<p class="account-kicker">Step 3 of 3</p><h2>Verify the MT5 connection</h2>
       {% endif %}
       {% if connection.checking %}<p>Verification is already in progress. Refresh status to check its result.</p>
@@ -38,7 +38,7 @@
         <div class="connection-actions">
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="primary">{% if connection.failures %}Retry verification{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% elif account.environment == 'live' %}Verify real account (no orders){% else %}Connect and verify demo account{% endif %}</button></form>
         <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
-        <small>Uses the saved login and password. Allow up to 65 seconds.</small></div>
+        <small>Uses the saved login and password. The first connection can take up to two minutes while MT5 searches for the server.</small></div>
       {% endif %}
       <details class="credential-replacement"><summary>Replace saved credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
     {% endif %}

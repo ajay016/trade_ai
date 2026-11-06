@@ -67,8 +67,13 @@ def recorded_decision(controller,event):
         for leg in signal.get('legs',[]):
             request=leg['request']
             attempt=broker.read()['attempts'].get(request['client_key'],{})
-            result['legs'].append(dict(allocation=request['allocation'],state=attempt.get('status',leg['status']),
-                                       order=attempt.get('order_ticket') or 0))
+            evidence=dict(allocation=request['allocation'],state=attempt.get('status',leg['status']),
+                          order=attempt.get('order_ticket') or 0)
+            try:stamp=datetime.fromisoformat(attempt.get('attempted_at') or '')
+            except (TypeError,ValueError):stamp=None
+            if stamp and stamp.utcoffset() is not None:
+                evidence['attempted_at']=stamp.isoformat()
+            result['legs'].append(evidence)
     for saved in read(broker)['events'].values():
         if saved.get('source')==key and saved.get('revision')==revision:
             result['management'].extend(saved.get('outcomes',[]))

@@ -32,11 +32,58 @@ def connect(mt5, job, credentials, start, process_check):
             if fresh:
                 with login_config(terminal,credentials,job['server'],'[Experts]'+CONFIG.split('[Experts]',1)[1]) as cfg:
                     process=start(terminal,dict(job,config=cfg.name))
-                    wait_config(terminal,process,cfg)
-                    return attach(mt5,terminal,job,credentials,existing,fresh)
+                    from threading import Event,Thread
+                    done=Event()
+                    def dismiss_update():
+                        while not done.wait(.25) and process.poll() is None:
+                            defer_startup_update(process)
+                    watcher=Thread(target=dismiss_update,daemon=True)
+                    watcher.start()
+                    try:
+                        wait_config(terminal,process,cfg)
+                        if job.get('discover_server'):
+                            from operations.mt5_directory import discover
+                            discover(process,terminal,job['server'])
+                        return attach(mt5,terminal,job,credentials,existing,fresh)
+                    finally:
+                        done.set()
+                        watcher.join(timeout=2)
         start(terminal,job)
-        return attach(mt5,terminal,job,credentials,existing,fresh)
-    return attach(mt5,terminal,job,credentials,existing,False)
+        result=attach(mt5,terminal,job,credentials,existing,fresh)
+    else:
+        result=attach(mt5,terminal,job,credentials,existing,False)
+    if start is start_terminal and job.get('discover_server') and not existing and result['status'] in (
+            'MT5_CONNECTION_FAILED','MT5_DISCONNECTED'):
+        from operations.mt5_directory import attached_process,discover
+        with attached_process(terminal) as process:
+            defer_startup_update(process)
+            discover(process,terminal,job['server'])
+            return attach(mt5,terminal,job,credentials,existing,False)
+    return result
+
+
+def defer_startup_update(process):
+    """Defer only the recognized MT5 update dialog on our newly spawned child."""
+    import ctypes
+    from ctypes import wintypes
+    user=ctypes.WinDLL('user32',use_last_error=True)
+    callback=ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
+    user.GetDlgItem.restype=wintypes.HWND
+    user.GetDlgItem.argtypes=[wintypes.HWND,ctypes.c_int]
+    def title(hwnd):
+        buf=ctypes.create_unicode_buffer(256)
+        user.GetWindowTextW(hwnd,buf,256)
+        return buf.value
+    def visit(hwnd,_):
+        pid=wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+        if pid.value==process.pid and user.IsWindowVisible(hwnd) and title(hwnd)=='Welcome to LiveUpdate':
+            later=user.GetDlgItem(hwnd,2)
+            restart=user.GetDlgItem(hwnd,1)
+            if later and restart and title(later)=='Later' and title(restart)=='Restart':
+                user.PostMessageW(later,0x00F5,0,0)  # BM_CLICK, without moving mouse or focus
+        return True
+    if process.poll() is None:user.EnumWindows(callback(visit),0)
 
 
 def wait_config(terminal,process,cfg,log_root=None):
@@ -156,7 +203,7 @@ def main():
         code = str(exc)
         allowed = {'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
                    'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
-                   'PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
+                   'PORTABLE_DIRECTORY_UNAVAILABLE','PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
         result = {'status':code if code in allowed else 'ENROLLMENT_CHECK_FAILED','orders_sent':0}
     except Exception:
         # Never print raw exceptions from the broker, OS or credential decoder.

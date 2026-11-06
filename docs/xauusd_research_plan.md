@@ -4613,3 +4613,5 @@ Product acceptance reference (November 6): [owner-only demo controls and broker 
 Product-only checkpoint (Nov 7) — The product account and two-broker acceptance work is recorded in [the product plan](p2_product_platform_plan.md). ML and research decisions were outside this change.
 
 Telegram product handoff (November 7) — [Local PC, live server and payment/email status](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). The Telegram acceptance audit and product tests are separate from research.
+
+Separate Telegram product checkpoint — [single-installation acceptance and remaining gates](product_remaining_work.md#shared-mt5-base-acceptance--november-7-current). No ML or strategy parameter changes.

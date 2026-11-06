@@ -44,9 +44,13 @@ def save_status(host_id,state,**details):
     os.replace(tmp,path)
 
 
-def ensure_host(host,actor):
+def require_execution_services():
     if not all((settings.WORKER_GATEWAY_ENABLED,settings.NATIVE_GRANTS_ENABLED,settings.LIVE_SIGNALS_ENABLED)):
         raise ValidationError('Product demo execution is disabled on this Windows host.')
+
+
+def ensure_host(host,actor):
+    require_execution_services()
     gateway_tls.status()
     previous=observed(host.pk)
     if previous.get('state') in ('STARTING','SERVING'):

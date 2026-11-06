@@ -56,7 +56,7 @@ def terminal_resources(request):
         except (ValidationError,ValueError,TypeError) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'RESOURCE_REQUEST_INVALID'
     samples=list(service.history(request.user))
-    return render(request,'portal/terminal_resources.html',dict(samples=samples,baselines=service.baselines(samples),
+    return render(request,'portal/terminal_resources.html',dict(samples=samples,baselines=service.baselines(samples),dispatch=service.dispatch_summary(request.user),
         request_id=uuid.uuid4(),error=error))
 
 
@@ -365,11 +365,11 @@ def account_configuration(request,account_id):
                 uploaded=request.FILES.get('manifest')
                 if not uploaded:raise ValidationError('CONFIGURATION_FILE_REQUIRED')
                 row=service.stage(request.user,account_id,uploaded.read(32769));message=row.code
-            elif action=='publish-preset':
+            elif action in ('publish-preset','publish-base-server','publish-base-default'):
                 from operations.automation import publish_preset
                 row=AccountConfiguration.objects.get(pk=identifier,account=account)
-                publish_preset(request.user,row,renew=request.POST.get('renew')=='on')
-                message='New accounts on this broker and server can now use this reviewed policy.'
+                publish_preset(request.user,row,renew=request.POST.get('renew')=='on',scope={'publish-preset':'server','publish-base-server':'base-server','publish-base-default':'base-default'}[action])
+                message='The reviewed policy is now available for the selected account scope.'
             elif action=='activate-terminal':
                 row=service.reconcile(request.user,account_id,identifier,activate_terminal=True)
                 message=row.code
@@ -515,7 +515,7 @@ def provisioning(request):
         try:
             action = request.POST.get('action')
             if action == 'template':
-                row = import_template(request.user, request.POST.get('host'), request.POST.get('broker'),
+                row = import_template(request.user, request.POST.get('host'), '*' if request.POST.get('shared_base') else request.POST.get('broker'),
                                       request.POST.get('terminal_path', ''))
                 messages.success(request, 'TEMPLATE_PINNED: executable snapshot saved; no terminal started.')
             elif action == 'broker_policy':
@@ -560,7 +560,7 @@ def provisioning(request):
         'existing_workers':AccountWorker.objects.filter(slot__isnull=False,mode='mt5_readonly',enabled=True,
                     account__environment='demo',account__terminalpreparation__isnull=True).select_related('account','slot__host')[:25],
         'preparations':preparations,'paging':paging,'headers':headers,
-        'template_command':base+'template'+scope+" --host HOST_NAME --broker 'BROKER' --terminal-path 'C:\\BROKER_FOLDER\\terminal64.exe'",
+        'template_command':base+'template'+scope+" --host HOST_NAME --broker '*' --terminal-path 'C:\\MT5_BASE\\terminal64.exe'",
         'prepare_command':base+'prepare'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
         'adopt_command':base+'adopt'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
         'tick_command':base+'tick'+scope+' --host HOST_NAME',

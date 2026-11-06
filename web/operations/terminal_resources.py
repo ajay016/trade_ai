@@ -117,3 +117,34 @@ def baselines(samples):
             cpu=sum(t['machine_cpu_percent'] for t in terminals)
             group['peak_cpu']=round(max(cpu,group['peak_cpu'] or 0),3)
     return sorted(groups.values(),key=lambda row:row['last'],reverse=True)
+
+def dispatch_summary(actor, *, now=None):
+    """Project-wide receipt-to-attempt latency, separate from a broker's fill time."""
+    from datetime import datetime,timedelta
+    from django.utils import timezone
+    from .models import LiveSignalDelivery
+    _root(actor)
+    now=now or timezone.now()
+    samples=[]
+    summary=dict(deliveries=0,unfinished=0,clock_exclusions=0,samples=0,p50_ms=None,p95_ms=None)
+    # Index-backed primary-key scan bounds dashboard work independently of retained history.
+    rows=LiveSignalDelivery.objects.order_by('-pk').values_list('receipt__received_at','completed_at','decision')[:1000]
+    for received,completed,decision in rows:
+        if not now-timedelta(days=1)<=received<=now:continue
+        summary['deliveries']+=1
+        if completed is None:
+            summary['unfinished']+=1
+            continue
+        # Only take the first native entry attempt for a given account/message. Missing evidence
+        # is neither a zero latency nor evidence that the broker accepted the request.
+        stamps=[datetime.fromisoformat(leg['attempted_at']) for leg in decision.get('legs',[]) if leg.get('attempted_at')]
+        if stamps:
+            first=min(stamps)
+            if received<=first<=completed:
+                samples.append((first-received).total_seconds()*1000)
+            else:summary['clock_exclusions']+=1
+    if samples:
+        samples.sort()
+        summary.update(samples=len(samples),p50_ms=round(samples[math.ceil(len(samples)*.50)-1],1),
+                       p95_ms=round(samples[math.ceil(len(samples)*.95)-1],1))
+    return summary

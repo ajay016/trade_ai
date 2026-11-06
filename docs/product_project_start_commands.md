@@ -204,3 +204,30 @@ Rebuild the October 30 private audit from its local snapshot (no broker connecti
 .\venv\Scripts\python.exe -m trading_app.services.p2_message_evidence_audit --snapshot-dir data/product_platform/acceptance/telegram-20261030 --dates 2026-10-30
 ```
 Open the printed index.html locally. Keep this report private.
+
+## One MT5 installation for multiple accounts
+
+**One-time owner setup.** Open Operations → Terminal preparation. Choose the host, select **Use as shared MT5 base for multiple brokers**, leave Broker name blank and choose the installed terminal64.exe. On this PC the shared source is already pinned. Its path is `E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe`. Keep the existing host's specific broker installations if they are still used by older accounts.
+
+**Policy.** On an approved administrator account's configuration page, **Use on shared base for this server** copies that exact reviewed policy. **Use as shared default for verified UTC-feed accounts** explicitly broadens the scope to compatible accounts. Server-specific broker clocks take priority. Publishing a policy does not start an account. Exness and IC Markets have exact-server policies on the local shared base.
+
+**Customer or admin.** Sign in → Accounts → Add account. Enter the broker's exact server, MT5 login and account label. Select **Continue to account connection**, save the MT5 login/password and choose **Connect and verify demo account**. After verification, **Activate trading** on the account card is a separate, order-enabled action. From **Signal history**, inspect delivery, decision and ticket evidence; from Trades & reports, inspect broker accounting. When the host's execution services are disabled, Activate explains the refusal without starting a worker. An English MT5 company-directory screen is currently required for automatic discovery on a fresh installation. The checked builds use the terminal's built-in search. [MetaTrader company search](https://www.metatrader5.com/en/releasenotes/terminal/page5)
+
+**Optional server equivalents** (PowerShell, repository root):
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_provision template --owner platformowner --host local-pc --broker '*' --terminal-path 'E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe'
+.\web\.venv\Scripts\python.exe web/manage.py product_account_automation publish-base-server --user platformowner --account ACCOUNT_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_account_automation publish-base-default --user platformowner --account ACCOUNT_UUID
+```
+
+**Tests.** The first command below creates an isolated database, uses the two owner's already-protected demo credentials, runs real Chromium login/registration, checks the disabled Activate guard and verifies terminal permissions without placing orders. It requires stopped product controllers, the two approved local demo configurations, a trusted executable and the Windows service identity that can read the protected credentials. Test terminals are closed at the end. The second command runs the isolated product suite with synthetic broker fixtures.
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/demo_pair_acceptance.py --clean-login --base-terminal 'E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+```
+
+
+**Dispatch timing (8.6g).** Operations → MT5 resource measurements shows recent account-delivery counts and median/95th-percentile receipt-to-first-entry-attempt times from the product ledger. Old deliveries without timestamps are excluded. View the same report without activating trading:
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_terminal_resources dispatch --owner platformowner
+```

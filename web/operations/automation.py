@@ -10,11 +10,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from trading.models import BrokerServer, TradingAccount
+from trading.models import TradingAccount
 from . import account_configuration as config, account_credentials, enrollment, provisioning
 from .entry_access import subscription_access
 from .fleet_runtime import tick
-from .managed_host import ensure_host
+from .managed_host import ensure_host, require_execution_services
 from .models import (BrokerTerminalTemplate, BrokerAutomationPreset, AccountConfiguration, AccountExecutionApproval,
                      AccountRuntimeControl, PlatformControl, TerminalPreparation)
 from .runtime_controls import control
@@ -24,15 +24,29 @@ PRESET_FIELDS=('version','settings','settings_digest','providers','origin','sour
 
 
 @transaction.atomic
-def publish_preset(actor,row,*,renew=False):
+def publish_preset(actor,row,*,renew=False,scope='server'):
     _root(actor)
     if (row.state!='APPROVED' or not row.account.owner.is_superuser or config.digest(row.manifest)!=row.digest or
             not AccountExecutionApproval.objects.filter(account=row.account,manifest_digest=row.digest,
                     enabled=True,expires_at__gt=timezone.now()).exists()):
         raise ValidationError('Use a current approved administrator demo policy.')
     preparation=row.account.terminalpreparation
+    policy={k:deepcopy(row.manifest[k]) for k in PRESET_FIELDS}
+    if scope in ('base-server','base-default'):
+        base=BrokerTerminalTemplate.objects.filter(host=preparation.template.host,broker=provisioning.SHARED_BASE,
+            host__enabled=True,actor__is_active=True,actor__is_superuser=True).first()
+        if not base:raise ValidationError('Register a shared MT5 base on this host first.')
+        if scope=='base-default':
+            policy['settings']['broker_name']=policy['settings']['expected_server']=provisioning.SHARED_BASE
+            policy['settings_digest']=hashlib.sha256(config.encoded(policy['settings'])+b'\n').hexdigest()
+        return install_broker_policy(actor,base.pk,json.dumps(policy),renew=renew)
+    if scope!='server':raise ValidationError('Invalid policy scope.')
     preset,_=BrokerAutomationPreset.objects.update_or_create(template=preparation.template,
-        server=row.account.server.casefold(),defaults={'actor':actor,'policy':{k:row.manifest[k] for k in PRESET_FIELDS},'renew_while_active':renew})
+        server=row.account.server.casefold(),defaults={'actor':actor,'policy':policy,'renew_while_active':renew})
+    if renew and row.actor_id==actor.pk:
+        row.renewal_preset=preset
+        row.renewal_policy_digest=config.digest(policy)
+        row.save(update_fields=['renewal_preset','renewal_policy_digest'])
     return preset
 
 
@@ -41,8 +55,13 @@ def install_broker_policy(actor,template_id,raw,*,renew=False):
     _root(actor)
     template=BrokerTerminalTemplate.objects.select_related('host').get(pk=template_id,host__enabled=True)
     policy=config.parse(raw)
-    if set(policy)!=set(PRESET_FIELDS) or not isinstance(policy['settings'],dict) or str(policy['settings'].get('broker_name','')).casefold()!=template.broker.casefold():
+    if set(policy)!=set(PRESET_FIELDS) or not isinstance(policy['settings'],dict):
+        raise ValidationError('Use the reviewed broker policy fields.')
+    broker=str(policy['settings'].get('broker_name','')).casefold()
+    if not broker or template.broker not in (broker,provisioning.SHARED_BASE):
         raise ValidationError('Use a complete reviewed broker policy matching the template, without account or credential fields.')
+    if broker==provisioning.SHARED_BASE and policy['source_clock']!='utc':
+        raise ValidationError('A shared default needs a UTC feed. Publish a server-specific policy for a different broker clock.')
     from .gateway_tls import status
     if policy['origin']!=status()['origin']:raise ValidationError('The policy must use this node’s trusted gateway.')
     manifest=deepcopy(policy)
@@ -50,7 +69,12 @@ def install_broker_policy(actor,template_id,raw,*,renew=False):
         terminal_path=str(provisioning.template_path(template))),key_id=str(uuid4()),
         workspace=str(config.runtime_root()/'workspaces'),expires_at=(timezone.now()+timedelta(hours=1)).isoformat())
     config.inspect_manifest(manifest)
-    preset,_=BrokerAutomationPreset.objects.update_or_create(template=template,server='*',
+    scope=provisioning.SHARED_BASE
+    if template.broker==provisioning.SHARED_BASE and broker!=provisioning.SHARED_BASE:
+        scope=policy['settings']['expected_server'].casefold()
+        if scope==provisioning.SHARED_BASE:
+            raise ValidationError('Use the exact server in a broker-specific policy on the shared base.')
+    preset,_=BrokerAutomationPreset.objects.update_or_create(template=template,server=scope,
         defaults=dict(policy=policy,actor=actor,renew_while_active=renew))
     return preset
 
@@ -59,26 +83,21 @@ def connection_template(account):
     """Choose a trusted broker installation for login proof, independently of order policy."""
     broker=account.broker.casefold()
     server=account.server.casefold()
-    listed=BrokerServer.objects.filter(broker__iexact=broker,server__iexact=server,
-                                       environment=account.environment,active=True).exists()
-    namespace=re.sub('[^a-z0-9]','',broker)
-    named_server=re.fullmatch(r'[a-z][a-z0-9]*-[a-z0-9][a-z0-9-]{0,79}',server)
     reviewed=BrokerAutomationPreset.objects.filter(server=server,template__broker=broker,actor__is_active=True,actor__is_superuser=True).exists()
-    family=server.split('-',1)[0]
-    known_family=named_server and (family==namespace or BrokerServer.objects.filter(broker__iexact=broker, active=True, server__istartswith=family+'-').exists())
-    if not (listed or reviewed or known_family):
+    if not (reviewed or provisioning.directory_server(account)):
         raise ValidationError('Choose a broker directory server name. Network addresses and unrelated server names cannot be used.')
-    choices=BrokerTerminalTemplate.objects.filter(broker=broker,host__enabled=True,actor__is_active=True,
-            actor__is_superuser=True).select_related('host','actor').order_by('host_id')
+    choices=BrokerTerminalTemplate.objects.filter(broker__in=(broker,provisioning.SHARED_BASE),host__enabled=True,
+        actor__is_active=True,actor__is_superuser=True).select_related('host','actor').order_by('host_id')
     preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
     if preparation:choices=choices.filter(pk=preparation.template_id)
-    for template in choices:
+    for template in sorted(choices,key=lambda t:t.broker==provisioning.SHARED_BASE):
         if preparation or template.host.slots.count()<template.host.capacity:return template
     raise ValidationError('No prepared Windows terminal is available for this broker.')
 
 
 def preset_for(account):
-    choices=BrokerAutomationPreset.objects.filter(template__broker=account.broker.casefold(),
+    broker=account.broker.casefold()
+    choices=BrokerAutomationPreset.objects.filter(template__broker__in=(broker,provisioning.SHARED_BASE),
         template__host__enabled=True,actor__is_active=True,actor__is_superuser=True
     ).select_related('actor','template__host').order_by('template__host_id','pk')
     preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
@@ -86,6 +105,9 @@ def preset_for(account):
         choices=choices.filter(template_id=preparation.template_id)
     server=account.server.casefold()
     available=[p for p in choices if preparation or p.template.host.slots.count()<p.template.host.capacity]
+    available=[p for p in available if p.template.broker!=provisioning.SHARED_BASE or
+               str(p.policy.get('settings',{}).get('broker_name','')).casefold() in (broker,provisioning.SHARED_BASE)]
+    available.sort(key=lambda p:p.template.broker==provisioning.SHARED_BASE)
     for preset in available:
         if preset.server==server:return preset
     # Accept broker directory identifiers only, never a customer-defined IP, URL
@@ -170,6 +192,7 @@ def _set_automation(actor,account_id,enable):
         raise ValidationError('Live execution has not been enabled for this product.')
     if not subscription_access(account)['eligible']:
         raise ValidationError('An eligible subscription or trial is required for this account.')
+    require_execution_services()
     preset=preset_for(account)
     if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
         ensure_host(preset.template.host,preset.actor)

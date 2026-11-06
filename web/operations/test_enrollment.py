@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import Mock, patch
 import uuid
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -102,11 +103,22 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertFalse(status(self.user,self.a.pk)['credentials_saved'])
 
     def test_wrong_identity_and_other_customer_and_live_rejected(self):
-        from django.contrib.auth import get_user_model
         other=get_user_model().objects.create_user('other','other@example.test')
         with self.assertRaises(PermissionDenied): enroll(other,self.a.pk,'123','secret')
         with self.assertRaises(ValidationError): self.save(login='124')
         self.assertFalse(BrokerEnrollment.objects.exists())
+
+    def test_shared_base_cannot_bind_same_server_login_under_another_broker_label(self):
+        unrelated_label='Different registered name'
+        canonical=json.dumps([unrelated_label.casefold(),'demo','123'])
+        self.b.broker=unrelated_label
+        self.b.identity_fingerprint=hmac.new(KEY.encode(),canonical.encode(),hashlib.sha256).hexdigest()
+        self.b.save()
+        self.save()
+        with patch('operations.enrollment.unseal',return_value={'login':'123','password':'fixture'}):
+            result=connect_once(self.root,self.a.pk,runner=Mock(return_value=READY))
+        self.assertEqual(result['status'],'IDENTITY_ALREADY_VERIFIED')
+        self.assertFalse(self.a.terminalpreparation.slot.enabled)
 
     def test_verified_owner_wins_over_an_unverified_duplicate(self):
         fingerprint=self.a.identity_fingerprint
@@ -189,7 +201,7 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertTrue(finish(job,READY))
         self.assertFalse(AccountWorker.objects.get(pk=self.a.pk).enabled)
 
-    def test_web_https_csrf_and_customer_cannot_run_connection(self):
+    def test_web_https_csrf_and_customer_can_verify_only_own_connection(self):
         from django.test import Client
         self.client.force_login(self.user)
         url=f'/accounts/{self.a.pk}/connection/'
@@ -201,7 +213,13 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertContains(response,'CREDENTIALS_ENROLLED')
         self.assertNotContains(response,'fixture-private-password')
         self.assertNotContains(response,'value="123"')
-        self.assertContains(self.client.post(url,{'action':'connect'},follow=True),'broker directory')
+        with patch('operations.enrollment.run_connection',return_value=READY) as probe:
+            self.assertContains(self.client.post(url,{'action':'connect'},follow=True),'DEMO_LOGIN_VERIFIED')
+            probe.assert_called_once()
+        other=get_user_model().objects.create_user('outside-user','outside@example.test')
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(url,{'action':'connect'}).status_code,403)
+        self.client.force_login(self.user)
         strict=Client(enforce_csrf_checks=True);strict.force_login(self.user)
         self.assertEqual(strict.post(url,body,secure=True).status_code,403)
 

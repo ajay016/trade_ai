@@ -119,13 +119,19 @@ def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,decision=None,a
     if decision:
         def code(value):
             return isinstance(value,str) and re.fullmatch('[A-Z][A-Z0-9_]{0,95}',value)
+        def attempt_stamp(leg):
+            if 'attempted_at' not in leg:return True
+            value=leg['attempted_at']
+            if not isinstance(value,str) or len(value)>40:return False
+            try:return timezone.is_aware(datetime.fromisoformat(value))
+            except ValueError:return False
         if (not isinstance(decision,dict) or set(decision)!={'revision','outcome','reason','legs','management'}
                 or not isinstance(decision['revision'],str) or not re.fullmatch('[a-f0-9]{64}',decision['revision'])
                 or not code(decision['outcome']) or decision['reason']!='' and not code(decision['reason'])
                 or not isinstance(decision['legs'],list) or len(decision['legs'])>2
                 or not isinstance(decision['management'],list) or len(decision['management'])>100
                 or not all(code(c) for c in decision['management'])
-                or not all(isinstance(leg,dict) and set(leg)=={'allocation','order','state'}
+                or not all(isinstance(leg,dict) and set(leg) in ({'allocation','order','state'},{'allocation','order','state','attempted_at'}) and attempt_stamp(leg)
                            and type(leg['allocation']) is int and leg['allocation'] in (1,2) and code(leg['state'])
                            and type(leg['order']) is int and leg['order']>=0 for leg in decision['legs'])):
             raise ValidationError('LIVE_DECISION_INVALID')

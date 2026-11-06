@@ -440,6 +440,23 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('tbody tr')).to_have_count(1)
         expect(self.page.locator('tbody')).to_contain_text('QUOTE_TOO_OLD')
 
+    def test_owner_registers_shared_mt5_base_from_panel(self):
+        from tempfile import TemporaryDirectory
+        from django.test import override_settings
+        from operations.models import BrokerTerminalTemplate
+        from operations.fleet import register_host
+        self.db(lambda:register_host('shared-browser','mt5_readonly',3,2))
+        with TemporaryDirectory() as folder, override_settings(PROVISIONING_ROOT=Path(folder)/'private'):
+            exe=Path(folder)/'terminal64.exe'
+            exe.write_bytes(b'MZ'+b'synthetic binary'*20)
+            self.login('owner');self.go('/controllers/provisioning/')
+            self.page.get_by_label('Template host').select_option(label='Shared Browser')
+            self.page.get_by_label('Use as shared MT5 base').check()
+            self.page.get_by_label('Trusted terminal executable').fill(str(exe))
+            self.page.get_by_role('button',name='Save broker template',exact=True).click()
+            expect(self.page.get_by_role('status')).to_contain_text('TEMPLATE_PINNED')
+            self.assertTrue(self.db(lambda:BrokerTerminalTemplate.objects.filter(host__name='shared-browser',broker='*').exists()))
+
     def test_broker_catalogue_owner_edit_and_customer_search(self):
         self.login('owner');self.go('/accounts/')
         self.page.get_by_role('link',name='Manage brokers',exact=True).click()
@@ -834,8 +851,14 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.get_by_label('New MT5 password',exact=True)).to_have_value('')
             self.page.get_by_text('Replace saved credentials',exact=True).click()
             expect(self.page.get_by_role('button',name='Connect and verify demo account')).to_be_visible()
-            self.page.get_by_role('button',name='Connect and verify demo account').click()
-            expect(self.page.get_by_role('alert')).to_contain_text('broker directory')
+            with patch('operations.enrollment.run_connection',return_value={
+                    'status':'DEMO_LOGIN_VERIFIED','snapshot':{'positions':0,'pending':0},'orders_sent':0}) as probe:
+                self.page.get_by_role('button',name='Connect and verify demo account').click()
+                expect(self.page.get_by_role('heading',name='Demo login verified')).to_be_visible()
+                probe.assert_called_once()
+            # Start a fresh verification for the owner-facing timeout/retry exercise.
+            self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(
+                code='CREDENTIALS_ENROLLED',next_attempt_at=None,verified_at=None))
             self.go('/overview/');self.logout();self.login('owner')
             self.go(f'/accounts/{self.account.pk}/connection/')
             navigations=[]

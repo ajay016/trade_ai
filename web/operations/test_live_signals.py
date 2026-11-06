@@ -130,6 +130,22 @@ class LiveSignalTests(LiveFixtures,TestCase):
         with self.assertRaises(CommandError):call_command('product_live_signals','status',owner='alice',account=str(self.a.pk))
         self.assertEqual(LiveSignalDelivery.objects.get().state,'queued')
 
+    def test_dispatch_latency_uses_first_recorded_attempt_and_handles_old_receipts(self):
+        from .terminal_resources import dispatch_summary
+        for n,ms in enumerate((None,100,900,-50)):
+            ingest(self.stream.pk,self.publisher,payload(n+1))
+            job=self.get()
+            received=LiveSignalReceipt.objects.get(sequence=job['sequence'],stream=self.stream).received_at
+            legs=[dict(allocation=1,state='FILLED',order=18)]
+            if ms is not None:legs[0]['attempted_at']=(received+timedelta(milliseconds=ms)).isoformat()
+            result=dict(revision='b'*64,outcome='PROVISIONAL_OPEN_PAIR',reason='',legs=legs,management=[])
+            self.ack(job,decision=result,at=received+timedelta(seconds=2))
+        ingest(self.stream.pk,self.publisher,payload(5))
+        report=dispatch_summary(self.root,now=timezone.now()+timedelta(seconds=3))
+        self.assertEqual((report['samples'],report['p50_ms'],report['p95_ms']),(2,100,900))
+        self.assertEqual((report['deliveries'],report['unfinished'],report['clock_exclusions']),(5,1,1))
+        with self.assertRaises(PermissionDenied):dispatch_summary(self.auser)
+
     def test_three_hundred_account_fanout_is_exactly_once(self):
         from .test_fleet import account
         from .models import LiveSignalRoute
@@ -137,10 +153,14 @@ class LiveSignalTests(LiveFixtures,TestCase):
         from .models import AccountRuntimeControl
         AccountRuntimeControl.objects.bulk_create([AccountRuntimeControl(account=a,desired='running') for a in accounts])
         LiveSignalRoute.objects.bulk_create([LiveSignalRoute(stream=self.stream,account=a,actor=self.root,enabled=True) for a in accounts])
-        event=payload();result=ingest(self.stream.pk,self.publisher,event)
-        self.assertEqual(result['deliveries'],300)
-        ingest(self.stream.pk,self.publisher,event)
-        self.assertEqual(LiveSignalDelivery.objects.count(),300)
+        for mid,text in enumerate(('OPEN GOLD BUYS','OPEN EXTRA GOLD BUYS','CLOSE ALL GOLD BUYS'),start=1):
+            event=payload(mid,text=text,reply_to=1 if mid>1 else None)
+            result=ingest(self.stream.pk,self.publisher,event)
+            self.assertEqual(result['deliveries'],300)
+            ingest(self.stream.pk,self.publisher,event)
+        self.assertEqual(LiveSignalDelivery.objects.count(),900)
+        self.assertEqual(list(LiveSignalDelivery.objects.filter(account=self.a).order_by('receipt__sequence')
+            .values_list('receipt__payload__message_id',flat=True)),[1,2,3])
 
 
 @override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)

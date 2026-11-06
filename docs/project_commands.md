@@ -6090,3 +6090,5 @@ Owner demo controls (November 6): [website and product commands](product_project
 Product panel and operator commands (Nov 7) — Use [the panel and equivalent operator commands](product_project_start_commands.md#account-automation-november-7) for activation, disable, host recovery and tests.
 
 Telegram product, November 7 — [customer-entered servers, signal history, broker policy, startup and test commands](product_project_start_commands.md#customer-entered-mt5-servers-and-per-account-evidence-november-7).
+
+Shared Windows MT5 base — [panel setup, clean two-broker verification and equivalent operator commands](product_project_start_commands.md#one-mt5-installation-for-multiple-accounts).

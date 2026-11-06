@@ -1,6 +1,7 @@
 """Local node terminal preparation. No login, terminal launch or order capability."""
 import hashlib
 import os
+import re
 from pathlib import Path
 import stat
 import uuid
@@ -13,6 +14,21 @@ from django.utils import timezone
 from .models import (WorkerHost, TerminalSlot, AccountWorker, BrokerTerminalTemplate,
                      TerminalPreparation, PreparationEvent)
 from .services import _root
+
+SHARED_BASE = '*'
+
+
+def directory_server(account):
+    from trading.models import BrokerServer
+    broker=account.broker.strip().casefold()
+    server=account.server.strip().casefold()
+    if BrokerServer.objects.filter(broker__iexact=broker,server__iexact=server,
+                                   environment=account.environment,active=True).exists():
+        return True
+    # Only MT5 directory identifiers are eligible for automatic cross-broker use.
+    # Broker-selected IP addresses, paths and network endpoints require owner review.
+    return bool(re.fullmatch(r'[a-z][a-z0-9 _-]{1,119}',server,re.ASCII))
+
 
 MAX_BINARY = 256 * 1024 * 1024
 
@@ -215,7 +231,7 @@ def reserve(actor, account_id, template_id):
     if (not host.enabled or host.mode != 'mt5_readonly' or not worker.enabled or
         worker.mode != 'mt5_readonly' or not account.owner.is_active or
         account.environment not in ('demo','live') or not account.enrollment_fingerprint or
-        account.broker.casefold() != template.broker):
+        (account.broker.casefold() != template.broker and not (template.broker==SHARED_BASE and directory_server(account)))):
         raise ValidationError('Active matching demo account, observer and host required')
     old = TerminalPreparation.objects.filter(account=account).first()
     if old:
@@ -230,7 +246,7 @@ def reserve(actor, account_id, template_id):
     if len(target) > 500:
         raise ValidationError('Prepared terminal path exceeds storage limit')
     slot = TerminalSlot.objects.create(host=host, name='account-'+str(account.pk),
-        terminal_path=target, broker=template.broker,
+        terminal_path=target, broker=account.broker.strip().casefold(),
         server=account.server.casefold(), fingerprint=account.enrollment_fingerprint, enabled=False)
     prepared = TerminalPreparation.objects.create(account=account, template=template, slot=slot, actor=actor)
     PreparationEvent.objects.create(preparation=prepared, actor=actor, code=prepared.code, source='system')
@@ -282,14 +298,17 @@ def prepare_next(actor, host_id, *, source='cli'):
     """One queued account per invocation; no unbounded installation fan-out."""
     _root(actor)
     templates = BrokerTerminalTemplate.objects.filter(host_id=host_id).order_by('created_at')
-    for template in templates:
+    # Prefer explicit installations before the host-wide fallback.
+    for template in sorted(templates,key=lambda t:t.broker==SHARED_BASE):
         workers = AccountWorker.objects.filter(enabled=True, slot__isnull=True, mode='mt5_readonly',
-            account__owner__is_active=True, account__environment='demo', account__broker__iexact=template.broker
+            account__owner__is_active=True, account__environment__in=('live','demo')
         ).filter(Q(account__terminalpreparation__isnull=True) | Q(account__terminalpreparation__template=template)
         ).filter(Q(account__terminalpreparation__next_attempt_at__isnull=True) |
                  Q(account__terminalpreparation__next_attempt_at__lte=timezone.now())
         ).exclude(account__terminalpreparation__code='PREPARED_AWAITING_VERIFIED_LOGIN').order_by('created_at')
-        worker = workers.first()
-        if worker:
+        if template.broker!=SHARED_BASE:
+            workers=workers.filter(account__broker__iexact=template.broker)
+        for worker in workers.select_related('account'):
+            if template.broker==SHARED_BASE and not directory_server(worker.account):continue
             return prepare(actor, worker.pk, template.pk, source=source)
     return {'status':'NO_PENDING_PREPARATION', 'orders_sent':0}

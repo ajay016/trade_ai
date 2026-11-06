@@ -1,6 +1,7 @@
 """Opt-in, real demo acceptance on isolated PostgreSQL. No real channel impersonation in the product DB.
 
-Run from the repository root with web/.venv/Scripts/python.exe and --run-demo.
+Use --clean-login with --base-terminal for browser verification with all execution disabled.
+Use --run-demo only for separately authorized order-enabled acceptance.
 Only the two stopped, flat, enrolled owner demo accounts can be used. The separate
 test database, terminal folders and evidence are retained so failures can be audited.
 """
@@ -20,7 +21,7 @@ sys.path.insert(0,str(ROOT/'web'))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings')
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None):
     import django
     django.setup()
     import psycopg
@@ -36,8 +37,8 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
         raise RuntimeError('Stop the product workers before isolated acceptance.')
     items=[]
     for cfg in accounts:
-        proof=reconcile(cfg.account.owner,cfg.account_id,cfg.pk).recovery_result
-        if proof.get('open_position_count')!=0 or proof.get('pending_order_count')!=0 or proof.get('orders_sent')!=0:
+        proof={} if clean_base else reconcile(cfg.account.owner,cfg.account_id,cfg.pk).recovery_result
+        if not clean_base and (proof.get('open_position_count')!=0 or proof.get('pending_order_count')!=0 or proof.get('orders_sent')!=0):
             raise RuntimeError(f'{cfg.account.broker}: fresh flat reconciliation required.')
         enrollment=cfg.account.brokerenrollment
         items.append(dict(use_existing=use_existing,broker=cfg.account.broker,server=cfg.account.server,id=str(cfg.account_id),
@@ -58,10 +59,104 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     env=dict(os.environ, WEB_DB_HOST='127.0.0.1',WEB_DB_PORT='55438',WEB_DB_NAME=name,
              WEB_DB_USER='platform_bootstrap',WEB_DB_PASSWORD=secret,WEB_ACCOUNT_RUNTIME_ROOT=str(work/'runtime'),
              WEB_WORKER_GATEWAY_ENABLED='1',WEB_LIVE_SIGNALS_ENABLED='1',WEB_NATIVE_GRANTS_ENABLED='1')
+    if clean_base:
+        env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--base-terminal',str(clean_base)] if clean_base else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
+
+
+def _browser_logins(items, base):
+    """Read-only acceptance from two empty portable profiles in a disposable product database."""
+    if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
+        raise RuntimeError('Dedicated local acceptance database required')
+    import django
+    django.setup()
+    from django.conf import settings
+    from django.contrib.auth import get_user_model
+    from billing.models import PackageVersion
+    from billing.services import grant_trial
+    from operations import automation, provisioning
+    from operations.fleet import register_host
+    from operations.windows_secrets import unseal
+    if any((settings.WORKER_GATEWAY_ENABLED,settings.NATIVE_GRANTS_ENABLED,settings.LIVE_SIGNALS_ENABLED)):
+        raise RuntimeError('Clean login requires execution disabled.')
+    users=get_user_model()
+    owner=users.objects.create_superuser('clean-owner','owner@example.test')
+    customer=users.objects.create_user('clean-customer','customer@example.test')
+    package=PackageVersion.objects.create(name='Acceptance',mode='per_account',price='25')
+    grant_trial(owner,customer,package)
+    host=register_host('clean-host','mt5_readonly',3,2)
+    base=provisioning.safe_path(base)
+    if not base.is_relative_to(provisioning.safe_path(settings.MT5_INSTALL_ROOT)):
+        raise RuntimeError('Base must be inside the configured installation folder.')
+    template=provisioning.import_template(owner,host.pk,provisioning.SHARED_BASE,base)
+    from shared_base_browser import website,register
+    web_password=uuid4().hex
+    for user in (owner,customer):user.set_password(web_password);user.save()
+    result=[]
+    with website() as url:
+        for item in sorted(items,key=lambda row:row['broker']):
+            actor=owner if not result else customer
+            cred=unseal(base64.b64decode(item['ciphertext']),item['id'],item['host'],item['version'])
+            proof=register(url,actor,web_password,item,cred,base)
+            del cred
+            from trading.models import TradingAccount
+            account=TradingAccount.objects.get(owner=actor,broker=item['broker'])
+            prepared=account.terminalpreparation
+            if prepared.template_id!=template.pk or Path(prepared.slot.terminal_path)!=provisioning.account_path(host.pk,account.pk):
+                raise RuntimeError('Account connected through the wrong installation.')
+            status=account.brokerenrollment.code
+            record=dict(broker=item['broker'],role='owner' if actor==owner else 'customer',terminal=prepared.slot.terminal_path,
+                        status=status,capabilities=account.brokerenrollment.capabilities,orders_sent=0,**proof)
+            result.append(record)
+            path=Path(settings.ACCOUNT_RUNTIME_ROOT).parent/'clean-login.json'
+            path.write_text(json.dumps(result,indent=2),encoding='utf8')
+            print(item['broker'],status,flush=True)
+            if status!='DEMO_LOGIN_VERIFIED':continue
+            # Review exactly the existing per-broker policy in this isolated database.
+            # No signal collection, runtime leases, controllers or order capability.
+            from operations import account_configuration as config
+            from operations.fleet_runtime import tick
+            policy={key:item['manifest'][key] for key in automation.PRESET_FIELDS}
+            preset=automation.install_broker_policy(owner,template.pk,json.dumps(policy))
+            tick(host.pk)
+            account.refresh_from_db()
+            row=automation.verified_manifest(account,preset)
+            checked=config.reconcile(owner,account.pk,row.pk,activate_terminal=True)
+            record.update(readiness=checked.recovery_result.get('status',checked.code),
+                          positions=checked.recovery_result.get('open_position_count'),
+                          pending=checked.recovery_result.get('pending_order_count'),
+                          activation='DENIED_ON_EXECUTION_DISABLED_HOST')
+            path.write_text(json.dumps(result,indent=2),encoding='utf8')
+            print(item['broker'],record['readiness'],flush=True)
+    return int(not all(r.get('readiness')=='ACCOUNT_RECONCILED_START_SEPARATELY' for r in result))
+
+
+def clean_login(items, base):
+    import django
+    django.setup()
+    from django.conf import settings
+    from operations.models import TerminalPreparation
+    from operations.provisioning import account_path,safe_path
+    if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
+        raise RuntimeError('Refusing to touch terminals outside the disposable test')
+    try:
+        return _browser_logins(items,base)
+    finally:
+        for row in TerminalPreparation.objects.select_related('slot'):
+            target=safe_path(account_path(row.slot.host_id,row.account_id))
+            if target!=Path(row.slot.terminal_path) or not target.is_relative_to(safe_path(settings.PROVISIONING_ROOT)):
+                raise RuntimeError('Test terminal path changed')
+            env=dict(os.environ,SIGNALDESK_TEST_EXE=str(target))
+            # Only the disposable account's exact executable may be closed. This test never arms a worker.
+            command="""$ErrorActionPreference='Stop'; foreach($p in @(Get-Process -Name terminal64 -ErrorAction SilentlyContinue)){
+                if($p.Path -eq $env:SIGNALDESK_TEST_EXE){$null=$p.CloseMainWindow();
+                    if(-not $p.WaitForExit(4000)){ $p.Kill(); $p.WaitForExit(4000) | Out-Null }
+                }}"""
+            subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],
+                           env=env,timeout=20,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 def exercise(items,setup_only=False, recovery_test=False):
@@ -231,6 +326,8 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     group=parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--run-demo',action='store_true')
+    group.add_argument('--clean-login',action='store_true')
+    parser.add_argument('--base-terminal',type=Path)
     group.add_argument('--isolated',action='store_true')
     parser.add_argument('--existing-terminals',action='store_true')
     parser.add_argument('--retry-run')
@@ -238,4 +335,10 @@ if __name__=='__main__':
     parser.add_argument('--test-recovery',action='store_true',help='In setup-only mode, interrupt one isolated worker and verify its peer continues.')
     options=parser.parse_args()
     if options.test_recovery and not options.setup_only:parser.error('--test-recovery requires --setup-only')
+    if options.clean_login:
+        if not options.base_terminal or options.retry_run or options.existing_terminals:
+            parser.error('Use --clean-login with --base-terminal and fresh account folders.')
+        raise SystemExit(bootstrap(clean_base=options.base_terminal))
+    if options.isolated and options.base_terminal:
+        raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery) if options.run_demo else exercise(json.load(sys.stdin),options.setup_only,options.test_recovery))

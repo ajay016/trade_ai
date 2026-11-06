@@ -34,6 +34,41 @@ class PreparationFixtures:
 
 
 class PreparationTests(PreparationFixtures, TestCase):
+    def test_third_customer_joins_shared_base_without_disturbing_two_activated_accounts(self):
+        from .automation import connection_template
+        from .models import AccountRuntimeControl,AccountWorker
+        self.h.capacity=3;self.h.save()
+        shared=import_template(self.root,self.h.pk,'*',self.exe)
+        for idx,acct in enumerate((self.a,self.b)):
+            acct.broker=['First Broker','Second Broker'][idx]
+            acct.server=['First-Demo01','Second-Trade02'][idx];acct.save()
+            self.assertEqual(connection_template(acct),shared)
+            result=prepare(self.root,acct.pk,shared.pk)
+            AccountRuntimeControl.objects.create(account=acct,desired='running')
+            self.assertEqual(result['orders_sent'],0)
+        customer=get_user_model().objects.create_user('third-customer','third@example.test')
+        third=account(customer,103)
+        third.broker='Third Brand';third.server='DifferentCompany-Demo03';third.save();enqueue(third)
+        self.assertEqual(connection_template(third),shared)
+        path=Path(prepare(self.root,third.pk,shared.pk)['terminal_path'])
+        self.assertEqual(path.read_bytes(),self.exe.read_bytes())
+        self.assertEqual(TerminalSlot.objects.values('terminal_path').distinct().count(),3)
+        self.assertEqual(AccountRuntimeControl.objects.filter(desired='running').count(),2)
+        self.assertEqual(third.terminalpreparation.slot.broker,'third brand')
+        self.assertFalse(third.terminalpreparation.slot.enabled)
+        self.assertFalse(AccountWorker.objects.get(pk=third.pk).slot_id)
+
+    def test_shared_base_rejects_customer_network_destinations(self):
+        from .automation import connection_template
+        shared=import_template(self.root,self.h.pk,'*',self.exe)
+        self.a.broker='Other'
+        for server in ('fake.example','127.0.0.1:443','https://bad.invalid','../bad'):
+            self.a.server=server;self.a.save()
+            with self.subTest(server=server),self.assertRaises(ValidationError):
+                connection_template(self.a)
+            with self.assertRaises(ValidationError):prepare(self.root,self.a.pk,shared.pk)
+        self.assertFalse(TerminalSlot.objects.exists())
+
     def test_copies_only_executable_and_leaves_slots_disabled(self):
         first = prepare(self.root, self.a.pk, self.template.pk)
         second = prepare(self.root, self.b.pk, self.template.pk)

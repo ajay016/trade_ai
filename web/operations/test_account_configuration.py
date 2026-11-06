@@ -82,6 +82,31 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
                 install_broker_policy(self.root,self.template.pk,json.dumps(dict(policy,key_id='unexpected')))
         self.assertFalse(AccountExecutionApproval.objects.exists())
 
+    def test_shared_base_publishes_distinct_server_and_default_policies(self):
+        from .automation import publish_preset,preset_for
+        from .provisioning import import_template
+        from .models import BrokerAutomationPreset
+        self.a.owner=self.root;self.a.save()
+        self.value.update(version=1,providers={'-123':'fxtradingvision_vip'},origin='https://localhost:8443',
+                          source_clock='utc',retention_days=30)
+        row=self.approve(self.prepare(self.stage()))
+        base=import_template(self.root,self.h.pk,'*',self.exe)
+        with patch('operations.gateway_tls.status',return_value={'origin':self.value['origin']}),patch.object(service,'inspect_manifest'):
+            with self.assertRaises(PermissionDenied):publish_preset(self.user,row,scope='base-default')
+            exact=publish_preset(self.root,row,scope='base-server')
+            shared=publish_preset(self.root,row,scope='base-default')
+        self.assertEqual(exact.template,base)
+        self.assertEqual(exact.server,self.a.server.casefold())
+        self.assertEqual(shared.server,'*')
+        expected=dict(self.value['settings'],broker_name='*',expected_server='*')
+        self.assertEqual(shared.policy['settings'],expected)
+        self.b.broker='New Company';self.b.server='NewCompany-Demo';self.b.save()
+        # Model this account as prepared from the shared installation.
+        from .provisioning import prepare
+        prepare(self.root,self.b.pk,base.pk)
+        self.assertEqual(preset_for(self.b),shared)
+        self.assertEqual(BrokerAutomationPreset.objects.count(),2)
+
     def test_publisher_reload_requests_are_scoped_to_route_changes(self):
         from .managed_host import request_publisher_reload
         path=self.folder/'routes.json'

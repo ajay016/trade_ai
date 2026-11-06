@@ -36,7 +36,7 @@ class AccountMessageTests(TestCase):
         self.assertEqual(len(self.f.n.positions),2)
         report=self.client.acknowledge.call_args.args[1]['decision']
         self.assertEqual([x['allocation'] for x in report['legs']],[1,2])
-        self.assertTrue(all(leg['order'] and leg['state']=='FILLED' for leg in report['legs']))
+        self.assertTrue(all(leg['order'] and leg['state']=='FILLED' and leg['attempted_at'] for leg in report['legs']))
         self.assertEqual(report['outcome'],'PROVISIONAL_OPEN_PAIR')
         self.send('OPEN EXTRA GOLD BUYS',2,1)
         self.assertEqual(len(self.f.n.positions),4)
@@ -67,6 +67,55 @@ class AccountMessageTests(TestCase):
             self.client.claim.return_value={**job,**change}
             with self.assertRaisesRegex(ValueError,'RECEIPT_INVALID'):process_once(self.session,self.client)
         self.assertFalse(self.f.n.sends);self.client.acknowledge.assert_not_called()
+
+    def test_new_customer_joins_after_fills_and_peer_rejection_is_isolated(self):
+        def new_account():
+            account=AccountMessageTests()
+            account.setUp()
+            self.addCleanup(account.doCleanups)
+            return account
+
+        def fanout(text,mid,reply=None):
+            event=self.job(text,mid,reply)
+            for account in active:
+                if account is self:
+                    job=event
+                else:
+                    elapsed=(self.f.clock.now()-account.f.clock.now()).total_seconds()
+                    if elapsed>0:account.f.clock.sleep(elapsed)
+                    account.f.m.raw.time_msc=int(account.f.clock.now().timestamp()*1000)
+                    job={**event,'account_id':account.session.binding.account_id,'token':str(uuid.uuid4())}
+                account.client.claim.return_value=job
+                process_once(account.session,account.client)
+
+        second=new_account()
+        active=[self,second]
+        fanout('OPEN GOLD BUYS',1)
+        self.assertEqual([len(a.f.n.positions) for a in active],[2,2])
+        second.f.management_behavior='reject'
+        fanout('NEW TRADE IDEA\nBUY GOLD @ 2999\nTP1: 3010\nTP2: 3020\nSL: 2998\n'
+               'Trade accordingly and only trade with money you can afford to LOSE',2,1)
+        self.assertEqual([p.sl for p in self.f.n.positions],[2998,2998])
+        self.assertNotEqual([p.sl for p in second.f.n.positions],[2998,2998])
+        second.f.management_behavior=None
+        third=new_account()
+        active.append(third)
+        fanout('OPEN NEW GOLD SELLS',3)
+        self.assertEqual(len(self.f.n.positions),4)
+        self.assertEqual(len(third.f.n.positions),2)
+        self.assertEqual(len(third.session.controller.journal.rows),1)
+        self.assertEqual(len({a.session.binding.account_id for a in active}),3)
+        fanout('Close TP2 here',4,3)
+        # The first publication preceded the simulated fills on the two slower accounts.
+        self.assertEqual([len(a.f.n.positions) for a in active],[3,4,2])
+        for account in (second,third):
+            self.assertEqual(account.client.acknowledge.call_args.args[1]['decision']['management'],
+                             ['POSITION_OPENED_AFTER_INSTRUCTION'])
+        latest=max(a.f.clock.now() for a in active)
+        self.f.clock.sleep((latest-self.f.clock.now()).total_seconds()+2)
+        fanout('Close TP2 here',5,3)
+        self.assertEqual([len(a.f.n.positions) for a in active],[3,3,1],
+                         [a.client.acknowledge.call_args.args[1]['decision'] for a in active])
 
     def test_delayed_and_backfill_receipts_keep_original_timestamps(self):
         job=self.job('OPEN GOLD BUY',1);self.f.clock.sleep(15)

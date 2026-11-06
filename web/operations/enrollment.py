@@ -10,7 +10,7 @@ import subprocess
 import uuid
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Case, Value, When
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
@@ -19,7 +19,7 @@ from .models import (AccountWorker, TerminalPreparation, BrokerEnrollment, Enrol
                      TerminalSlot, WorkerEvent)
 from .provisioning import account_path, safe_path
 from .services import _root
-from .windows_secrets import seal, SecretUnavailable
+from .windows_secrets import seal, unseal, SecretUnavailable
 
 READY_PREPARATIONS = ('PREPARED_AWAITING_VERIFIED_LOGIN', 'EXISTING_OBSERVER_PREPARED')
 PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
@@ -28,7 +28,7 @@ PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTAB
              'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
              'PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED'}
 TRANSIENT = {'MT5_CONNECTION_FAILED','MT5_DISCONNECTED','MT5_READ_FAILED',
-             'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED','PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
+             'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED','PORTABLE_DIRECTORY_UNAVAILABLE','PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
 
 
 def execution_busy(account_id):
@@ -124,7 +124,7 @@ def _claim_with_reason(actor, account_id):
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):
         raise ValidationError('Managed terminal identity or location changed')
-    row.token, row.lease_until, row.code = uuid.uuid4(), now+timedelta(seconds=90), 'DEMO_LOGIN_CHECKING'
+    row.token, row.lease_until, row.code = uuid.uuid4(), now+timedelta(seconds=135 if prep.template.broker=='*' else 90), 'DEMO_LOGIN_CHECKING'
     row.save()
     # Block observer claims during the login check, including recovery after an
     # expired login lease. This never clears an execution/legacy-controller lease.
@@ -133,7 +133,7 @@ def _claim_with_reason(actor, account_id):
     worker.save(update_fields=['lease_until','token'])
     EnrollmentEvent.objects.create(enrollment=row,actor=actor,code=row.code)
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
-                terminal_path=str(target), existing_observer=existing, sha256=prep.template.sha256, broker=worker.account.broker,
+                terminal_path=str(target), existing_observer=existing, discover_server=not existing and prep.template.broker=='*', sha256=prep.template.sha256, broker=worker.account.broker,
                 server=worker.account.server, environment=worker.account.environment, fingerprint=worker.account.enrollment_fingerprint,
                 protected_secret=base64.b64encode(bytes(row.protected_secret)).decode()), None
 
@@ -151,7 +151,7 @@ def run_connection(job):
     try:
         process = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'),
                                   str(Path(__file__).with_name('enrollment_probe.py'))],
-            input=json.dumps(payload), text=True, capture_output=True, timeout=65, env=env,
+            input=json.dumps(payload), text=True, capture_output=True, timeout=110 if job.get('discover_server') else 65, env=env,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if process.returncode:
             return {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
@@ -160,6 +160,25 @@ def run_connection(job):
         return {'status':'ENROLLMENT_TIMEOUT','orders_sent':0}
     except (OSError, ValueError):
         return {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+
+
+def alias_conflict(account, enrollment):
+    """Serialize binding on the MT5 server, independently of the user-entered broker label."""
+    normalized=account.server.strip().casefold()
+    lock=int.from_bytes(hashlib.sha256(('verified-mt5-server:'+normalized).encode()).digest()[:8],'big',signed=True)
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_advisory_xact_lock(%s)',[lock])
+    others=TradingAccount.objects.filter(server__iexact=account.server,identity_fingerprint__isnull=False).exclude(
+        broker__iexact=account.broker).exclude(pk=account.pk).values_list('broker','identity_fingerprint')
+    peers=list(others)
+    if not peers:return False
+    credentials=unseal(bytes(enrollment.protected_secret),account.pk,enrollment.host_id,enrollment.version)
+    login=str(int(credentials['login']))
+    for broker,identity in peers:
+        canonical=json.dumps([broker.strip().casefold(),normalized,login]).encode()
+        expected=hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(),canonical,hashlib.sha256).hexdigest()
+        if hmac.compare_digest(expected,identity):return True
+    return False
 
 
 @transaction.atomic
@@ -185,7 +204,12 @@ def finish(job, result):
             (worker.account.broker, worker.account.server) != (job['broker'],job['server']) or
             prep.slot.terminal_path != job['terminal_path'].casefold() or prep.slot.host_id != row.host_id):
             code = 'INVALID_RESULT'
-        elif not worker.account.identity_fingerprint:
+        else:
+            try:
+                if alias_conflict(worker.account,row):code='IDENTITY_ALREADY_VERIFIED'
+            except SecretUnavailable:
+                code='WINDOWS_SECRET_UNAVAILABLE'
+        if code==verified_code and not worker.account.identity_fingerprint:
             # The first successful broker check owns the globally unique binding.
             # Losing a concurrent claim must leave this worker's slot disabled.
             try:

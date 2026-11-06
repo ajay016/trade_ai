@@ -38,3 +38,14 @@ Commercial Whop and crypto payment verification, production email delivery, doma
 ## November 7 follow-up
 
 Customers can select a listed server or type their exact broker server. Registration reserves their own plan capacity. Read-only MT5 login proof binds the identity. A verified Real account remains read-only. Each eligible demo account has its own **Signal history** with delivery state and broker evidence captured at processing. The account must have a current lease, worker heartbeat, reviewed routes and a healthy subscribed Telegram publisher before the card can show **Listening for signals**. See the [current outstanding acceptance](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist).
+
+## One shared, signed-out MT5 base — verified November 7
+
+Chromium tested the owner and customer through the actual registration and credential forms. The base directory supplied neither account's login. The first attempt exposed a rejected server-family name and a terminal that could not attach before broker discovery. SignalDesk now searches the exact server through MT5's company directory, defers a recognized startup update on its own child and verifies the actual login/server/mode. A read-only binding guard prevents the same server and login being enrolled twice under different broker labels. Each eligible demo account must pass its own terminal permissions and balance reconciliation.
+
+Final private run `acceptance_demo_20261106_215543_0b8c1a`: Exness owner and IC Markets customer both recorded DEMO_LOGIN_VERIFIED and ACCOUNT_RECONCILED_START_SEPARATELY, zero positions, zero pending orders and zero sends. Clicking Activate returned the expected execution-disabled message. This exercise did not run controllers. See [commands and panel paths](product_project_start_commands.md#one-mt5-installation-for-multiple-accounts).
+
+
+Final verification run `acceptance_demo_20261106_222222_df0172` checked each portable executable against MT5 Base and confirmed that no account login database existed before first verification. Both browser roles passed login, guarded activation and signal-history navigation. Both broker reconciliations passed with zero positions, pending orders and sends. Test terminals were closed afterward.
+
+The final Django/PostgreSQL suite passed 619 tests in 676.948 seconds, including Chromium. The separate controller suite passed 132 tests. A further three-account synthetic sequence exercised a rejected SL update, another account's successful update, a customer joining midstream and exact close targeting. A close published before the slower accounts filled was recorded as POSITION_OPENED_AFTER_INSTRUCTION. A fresh close after their fills closed the targeted allocations. No earlier command was applied to a position it predated. Operational records and test results are private under data/product_platform/acceptance.

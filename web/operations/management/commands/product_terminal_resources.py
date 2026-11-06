@@ -2,19 +2,21 @@ import json
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand,CommandError
 from django.core.exceptions import ValidationError,PermissionDenied
-from operations.terminal_resources import collect,history,baselines
+from operations.terminal_resources import collect,history,baselines,dispatch_summary
 
 
 class Command(BaseCommand):
     help='Read-only local MT5 process resource sample; no MT5 connection or capacity change.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['sample','status','baseline'])
+        p.add_argument('action',choices=['sample','status','baseline','dispatch'])
         p.add_argument('--owner',required=True);p.add_argument('--request-id')
     def handle(self,*args,**o):
         try:
             actor=get_user_model().objects.get(username=o['owner'])
             if o['action']=='sample':
                 result=collect(actor,o['request_id']).report
+            elif o['action']=='dispatch':
+                result=dispatch_summary(actor)
             elif o['action']=='baseline':
                 result=baselines(history(actor))
             else:

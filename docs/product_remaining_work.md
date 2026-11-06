@@ -1,4 +1,6 @@
-# Current product checklist — November 5, 2026
+# Product checklist
+
+**Current:** [shared-base acceptance, completed phases and remaining work](#shared-mt5-base-acceptance--november-7-current). Earlier dated snapshots below describe their own test windows.
 
 ## Current local status — November 7
 
@@ -149,3 +151,18 @@ Next planned test is 8.6c.3c / 8.6e–f, connecting a newly entered server throu
 **Validation on November 7.** The full 608-test Django/PostgreSQL suite passed in 721.379 seconds. The final 91 targeted tests passed, including a populated, filtered signal history at 390, 768 and 1440 pixels. The 129-test controller regression suite passed. Later focused suites passed for the account adapter (20), publisher (6), runtime (15), message delivery (5) and evidence audit (6). Counts overlap. Django checks and migration drift checks passed. Four migrations were applied to the local product database. The local website recognized the new signal history URL and redirected an anonymous visitor to sign-in.
 
 Read-only checks on the already-running MT5 terminals confirmed USD hedging demo accounts with XAUUSDm at Exness and XAUUSD at IC Markets. Each had zero open positions and zero pending orders. No trading session was started or restarted, no orders were sent, and no account risk rules were edited. The detailed October 30 signal report and deal comparison stay in ignored local acceptance storage.
+
+## Shared MT5 base acceptance — November 7 (current)
+
+**Local PC, completed.** 8.4f / 8.6c.3b now supports one registered MT5 installation for multiple brokers. New accounts get isolated portable folders. A supported English-language terminal searches its own broker directory for the exact server. 8.8c Chromium acceptance used a fresh database, an admin's Exness account and a customer's IC Markets account, and the same signed-out base. Both verified and both passed read-only terminal-permission setup/reconciliation while flat. An execution-disabled host refused each Activate request. Three-account isolation and a 300-account consecutive-signal simulation are separate from real broker fills. The shared base and the two current, exact-server policies were pinned on the local host with identical settings digests; no account was activated.
+
+**Local PC, still open.** 8.6c.3c / 8.6e–f still require a session with execution enabled to prove fresh overlapping orders, account-local failure and recovery while positions are open on these installations. Existing prepared-terminal demo acceptance remains valid for its original scope. A new broker requires MT5 directory resolution, a compatible verified gold contract/clock, and an exact policy or an explicitly published compatible shared default. Real login verification is available; real-money order dispatch remains gated. 8.5e still has historical deal rows without account-bound signal provenance. 2.1–2.2 has nine dates with evidence; the tenth day and exception review remain outstanding. 8.6g sustained *loaded* capacity and latency remain open.
+
+**Live server.** 8.6g / 8.7–8.8 need blank-host deployment, Windows service identity, reboot/logoff, build upgrades, monitoring, backups, remote-host placement and measured load. Only this Windows PC and this English MT5 build were tested.
+
+**Payment + email.** 8.1 / 8.3 / 8.4 production email, billing renewals and Whop/crypto settlement remain pending the domain, hosting and provider acceptance.
+
+
+8.6g measurement: 25 samples were taken per idle terminal over two minutes in the isolated installation. Peak working set was 137.64 MiB for Exness and 167.23 MiB for IC Markets. CPU time over the sample was 3.59 and 0.08 seconds respectively. The Operations resource screen now reports receipt-to-first-entry-attempt timing for new account deliveries. It excludes missing or inconsistent clocks and does not claim a broker fill, live throughput or a safe customer limit.
+
+Final release checks: **619/619 product tests passed**, 132 controller regressions passed, and the additional three-account isolation/timing regression passed. The separate clean browser run verified no inherited login database and matching executable hashes before both logins. The retained Telegram journal still ends on October 30, with nine audited activity dates.

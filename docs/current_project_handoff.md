@@ -5970,3 +5970,5 @@ Product local handoff (Nov 7) — Both managed demo terminals filled and closed 
 Telegram product, November 7 — [local onboarding, per-account decisions, approval renewal and operational evidence](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). Product migrations 0023–0025 and trading 0005 were applied. This work sent zero orders.
 
 Windows MT5 onboarding: the product installation root is now configurable per host. Default and alternate-drive checks passed and a relative folder was rejected. The plan records the single-install, multi-broker acceptance requirement; real execution and generic broker provisioning remain open.
+
+Shared MT5 base, November 7. [Current local, live server and payment/email status](product_remaining_work.md#shared-mt5-base-acceptance--november-7-current). Actual Chromium admin/customer demo onboarding and read-only Algo permission checks passed from one signed-out base. No demo controller restarted and no orders sent.
