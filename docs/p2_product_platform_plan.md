@@ -1,6 +1,6 @@
 ## November 7 — roadmap after the live-trading audit
 
-The approved SL policy used during the nine trading days is settled. All work below must preserve it and the recommended equity tiers in `src/trading_app/p2/demo/equity_tiers.json`. Lots are per target and selected independently for each account. Keep custom rows, change warnings, confirmation, fallback to the recommended value and Reset defaults. Verify these behaviors as regressions.
+The approved SL policy used during the nine trading days is settled. All work below must preserve it and the recommended equity tiers in `src/trading_app/p2/demo/equity_tiers.json`. On a new account, prefill each **Equity from (USD)** and **Lots per target** input pair with its recommended values. The account holder can edit either field or choose **Add row** for another pair. Reopening the editor shows that account’s saved values. Keep change warnings, removal confirmation, fallback to the recommended value and **Reset defaults**. Verify these behaviors as regressions.
 
 ### Local PC
 
