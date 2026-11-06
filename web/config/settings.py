@@ -1,5 +1,5 @@
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -32,7 +32,10 @@ AUTH_USER_MODEL = "accounts.User"
 AUTHENTICATION_BACKENDS = ['accounts.backends.EmailBackend','django.contrib.auth.backends.ModelBackend']
 ACCOUNT_FINGERPRINT_KEY = os.environ.get("WEB_ACCOUNT_FINGERPRINT_KEY", "")
 # Private local-node executable snapshots; no customer credentials are accepted.
-MT5_INSTALL_ROOT = Path(r'E:\Software\MetaTrader5 Apps')
+_mt5_root = PureWindowsPath(os.environ.get('WEB_MT5_INSTALL_ROOT', r'E:\Software\MetaTrader5 Apps'))
+if not _mt5_root.is_absolute() or not _mt5_root.drive.endswith(':') or not _mt5_root.name or '..' in _mt5_root.parts:
+    raise ImproperlyConfigured('WEB_MT5_INSTALL_ROOT must be an absolute folder on a local Windows drive.')
+MT5_INSTALL_ROOT = Path(str(_mt5_root))
 PROVISIONING_ROOT = MT5_INSTALL_ROOT / 'SignalDesk'
 LOCAL_MT5_NODE = os.environ.get('WEB_LOCAL_MT5_NODE', 'local-pc')
 ACCOUNT_RUNTIME_ROOT = Path(os.environ.get('WEB_ACCOUNT_RUNTIME_ROOT', BASE_DIR.parent/'data/product_platform/account_runtime'))

@@ -4,6 +4,8 @@ The approved SL policy used during the nine trading days is settled. All work be
 
 ### Local PC
 
+**Required end-to-end onboarding test (8.4f / 8.6c.3b–c).** Start with one trusted MT5 installation on the Windows host. The operator sets the host's installation folder once using `WEB_MT5_INSTALL_ROOT` in `web/.env`. From the panel alone, two different users add their logins, passwords and exact broker servers. The product prepares separate account folders, verifies the identities, and reports any unsupported broker or permission failure. Activation configures and checks Algo Trading and Python trading permission for that account, starts its own worker, and must show readiness before accepting signals. Verify one eligible signal independently on both brokers with each account's lot rules. Today, provisioning still selects a broker-specific prepared template and Real mode has login proof only. A blank-host, single-install test across brokers and the real execution release remain open.
+
 **Completed:** The prepared Exness and IC Markets demo flow passed its scoped two-account test. Admin-owned accounts are subscription-exempt. Per-account lot editing and separate workers are implemented.
 
 1. **8.4f / 8.6c.3b — next: customer onboarding and account identity.** Accept the customer's MT5 login, password and selected or entered broker server. Verify the broker endpoint and actual Demo/Real mode before binding the account. Test a previously unlisted server, a wrong password, an investor login and conflicting registrations. An unverified registration must not lock out the verified customer.

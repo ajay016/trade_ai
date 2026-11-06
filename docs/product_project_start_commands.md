@@ -2,6 +2,8 @@
 
 Run these in the VS Code terminal or PowerShell. No npm command is required.
 
+On a Windows execution host, set `WEB_MT5_INSTALL_ROOT` in `web/.env` before preparing terminals. Your PC defaults to `E:\Software\MetaTrader5 Apps`. On another host use its own absolute local folder, for example `WEB_MT5_INSTALL_ROOT="D:\Trading\MT5"`. SignalDesk prepares managed terminals beneath its `SignalDesk` subfolder. Changing the setting does not relocate existing accounts.
+
 ```powershell
 Set-Location "E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai"
 .\web\.venv\Scripts\python.exe web/manage.py check
