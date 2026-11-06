@@ -20,6 +20,7 @@ from .provisioning import account_path, safe_path
 from .services import _root
 from .windows_secrets import seal, SecretUnavailable
 
+READY_PREPARATIONS = ('PREPARED_AWAITING_VERIFIED_LOGIN', 'EXISTING_OBSERVER_PREPARED')
 PERMANENT = {'IDENTITY_MISMATCH','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
              'BROKER_LOGIN_REJECTED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
              'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
@@ -50,19 +51,19 @@ def enroll(actor, account_id, login, password):
     if account.environment != 'demo' or not account.owner.is_active:
         raise ValidationError('An active customer demo account is required')
     if not isinstance(login,str) or not login.isascii() or not login.isdigit() or not 1 <= len(login) <= 20:
-        raise ValidationError('Enter the registered broker account number')
+        raise ValidationError('Enter the numeric MT5 login registered for this account')
     if not isinstance(password,str) or not 1 <= len(password) <= 256 or any(ord(c)<32 for c in password):
-        raise ValidationError('Enter a valid broker password')
+        raise ValidationError('Enter a valid MT5 password')
     if len(settings.ACCOUNT_FINGERPRINT_KEY) < 32:
         raise ValidationError('Account identity service is unavailable')
     canonical = json.dumps([account.broker.strip().casefold(), account.server.strip().casefold(), str(int(login))])
     fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), canonical.encode(), hashlib.sha256).hexdigest()
     if not account.identity_fingerprint or not hmac.compare_digest(fingerprint, account.identity_fingerprint):
-        raise ValidationError('Account number does not match the registered account')
+        raise ValidationError('MT5 login does not match the registered account')
     worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
     if execution_busy(account.pk):raise ValidationError('Stop this account trading worker before changing its connection')
     prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)
-    if prep.code not in ('PREPARED_AWAITING_VERIFIED_LOGIN','EXISTING_OBSERVER_PREPARED') or worker.mode != 'mt5_readonly':
+    if prep.code not in READY_PREPARATIONS or worker.mode != 'mt5_readonly':
         raise ValidationError('Prepare this demo account terminal first')
     if worker.slot_id not in (None, prep.slot_id):
         raise ValidationError('Another terminal is assigned to this account')
@@ -94,19 +95,22 @@ def status(actor, account_id):
 
 
 @transaction.atomic
-def claim(actor, account_id):
+def _claim_with_reason(actor, account_id):
     _root(actor)
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
     row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
     now = timezone.now()
-    if execution_busy(account_id):return None
+    if execution_busy(account_id):
+        return None, 'A trading worker is using this account. Wait until it is available.'
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
         worker.account.environment != 'demo' or worker.mode != 'mt5_readonly'):
-        return None
+        return None, 'Check that the customer, enrollment, host and read-only demo worker are enabled.'
     if row.lease_until and row.lease_until > now or worker.lease_until and worker.lease_until > now:
-        return None
-    if row.next_attempt_at and row.next_attempt_at > now or row.code in PERMANENT:
-        return None
+        return None, 'Another check is using this terminal. Wait for it to finish.'
+    if row.next_attempt_at and row.next_attempt_at > now:
+        return None, f'The next verification is available after {row.next_attempt_at:%H:%M:%S} UTC on {row.next_attempt_at:%d %b %Y}.'
+    if row.code in PERMANENT:
+        return None, f'Resolve the recorded setup issue ({row.code}) before retrying.'
     prep = TerminalPreparation.objects.select_related('slot','template').get(pk=account_id)
     existing=prep.code=='EXISTING_OBSERVER_PREPARED'
     target = safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
@@ -124,7 +128,12 @@ def claim(actor, account_id):
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
                 terminal_path=str(target), existing_observer=existing, sha256=prep.template.sha256, broker=worker.account.broker,
                 server=worker.account.server, fingerprint=worker.account.identity_fingerprint,
-                protected_secret=base64.b64encode(bytes(row.protected_secret)).decode())
+                protected_secret=base64.b64encode(bytes(row.protected_secret)).decode()), None
+
+
+def claim(actor, account_id):
+    job, _ = _claim_with_reason(actor, account_id)
+    return job
 
 
 def run_connection(job):
@@ -188,9 +197,9 @@ def finish(job, result):
 
 
 def connect_once(actor, account_id, *, runner=None):
-    job = claim(actor, account_id)
+    job, reason = _claim_with_reason(actor, account_id)
     if job is None:
-        return {'status':'NOT_DUE_OR_BLOCKED','orders_sent':0}
+        return {'status':'NOT_DUE_OR_BLOCKED','reason':reason,'orders_sent':0}
     try:
         result = (runner or run_connection)(job)
     except Exception:

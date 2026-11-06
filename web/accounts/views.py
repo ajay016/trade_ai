@@ -37,7 +37,7 @@ def user_data(user):
 
 def account_data(obj):
     return {"id": str(obj.id), "label": obj.label, "broker": obj.broker,
-            "masked_login": obj.masked_login, "environment": obj.environment, "status": obj.status}
+            "masked_login": obj.masked_login, "server": obj.server, "environment": obj.environment, "status": obj.status}
 
 
 @require_GET

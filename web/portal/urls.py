@@ -21,6 +21,7 @@ urlpatterns += [path('controllers/provisioning/', views.provisioning, name='term
 urlpatterns += [path('controllers/brokers/', views.broker_catalogue, name='broker-catalogue')]
 urlpatterns += [path('controllers/hosts/', views.host_setup, name='host-setup')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
+urlpatterns += [path('accounts/new/', views.account_register, name='account-register')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_operations, name='account-operations')]
 urlpatterns += [path(name+"/", views.auth_page, {"page":name}, name=name) for name in views.AUTH]
 urlpatterns += [path("actions/<slug:action>/",views.action),path("accounts/<uuid:account_id>/",views.workspace,{'page':'accounts'})]

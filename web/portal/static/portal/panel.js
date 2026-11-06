@@ -1,5 +1,14 @@
 (() => {
   const app = document.querySelector('.app');
+  if (document.body.classList.contains('maintenance')) {
+    // Django builds the group and permission filters when the window finishes loading.
+    window.addEventListener('load', () => setTimeout(() => {
+      for (const input of document.querySelectorAll('.selector-filter input')) {
+        const hint = input.closest('.selector-filter').querySelector('label [aria-label]');
+        if (hint) input.setAttribute('aria-label', hint.getAttribute('aria-label'));
+      }
+    }, 0));
+  }
   const sidebar=document.querySelector('.sidebar');
   const mobile=window.matchMedia('(max-width:767px)');
   const syncNavigation=()=>{
@@ -36,17 +45,33 @@
     select.hidden=true;select.after(choices);
   });
   const $ = window.jQuery;
-  if ($?.fn.select2) $('.app select:not([data-native])').each(function () {
-    const node = this;
-    const config = {placeholder:node.dataset.placeholder, width:'100%', minimumResultsForSearch:node.options.length > 6 ? 0 : Infinity};
-    if (node.dataset.optionsUrl) {
-      config.minimumResultsForSearch = 0;
-      config.ajax = {url:node.dataset.optionsUrl, dataType:'json', delay:250, cache:false,
-        data:params => ({q:params.term || '', page:params.page || 1}),
-        processResults:data => ({results:data.results, pagination:{more:data.more}})};
-    }
-    $(node).select2(config);
-  });
+  function initializeSelects(root) {
+    if (!$?.fn.select2) return;
+    $(root).find('select:not([data-native], .select2-hidden-accessible)').each(function () {
+      const node = this;
+      const config = {placeholder:node.dataset.placeholder, width:'100%', minimumResultsForSearch:node.options.length > 6 ? 0 : Infinity};
+      if (node.closest('dialog')) config.dropdownParent = $(node.closest('dialog'));
+      if (node.dataset.optionsUrl) {
+        config.minimumResultsForSearch = 0;
+        config.ajax = {url:node.dataset.optionsUrl, dataType:'json', delay:250, cache:false,
+          data:params => {
+            const query = {q:params.term || '', page:params.page || 1};
+            if (node.name === 'broker_profile') query.environment = node.form.elements.environment.value;
+            return query;
+          },
+          processResults:data => ({results:data.results, pagination:{more:data.more}})};
+      }
+      $(node).select2(config);
+      const name = node.getAttribute('aria-label') || node.name.replaceAll('_',' ');
+      const searchLabel = 'Search ' + name;
+      $(node).next('.select2').find('.select2-search__field').attr('aria-label', searchLabel);
+      $(node).on('select2:open', () => {
+        $('.select2-container--open .select2-search__field').attr('aria-label', searchLabel);
+      });
+    });
+  }
+  window.initializePanelSelects = initializeSelects;
+  if (app) initializeSelects(app);
   document.querySelectorAll('[data-range-days]').forEach(button=>button.addEventListener('click',()=>{
     const form=button.closest('form'), end=new Date();end.setUTCHours(0,0,0,0);end.setUTCDate(end.getUTCDate()+1);
     const start=new Date(end);start.setUTCDate(start.getUTCDate()-Number(button.dataset.rangeDays));

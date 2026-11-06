@@ -6080,3 +6080,5 @@ Details:docs/p2_management_unsent_recovery.md. Start/stop/resume commands remain
 in docs/p2_project_start_commands.md. Current patch does not clear the prior
 saved incident or restart trading; recovery/restart requires owner authorization.
 <!-- management-unsent-20261030-end -->
+
+Account setup through the UI: /accounts/ → Add account (dialog; direct fallback /accounts/new/) → Continue to account connection. Account verification reports its result on the same page. Existing equivalent operator commands remain in the connection reference.

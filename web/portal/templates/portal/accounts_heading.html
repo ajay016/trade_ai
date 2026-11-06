@@ -2,7 +2,7 @@
   <div>
     <p class="account-kicker">Broker workspace</p>
     <h1>{% if connection_page %}{{ account.label }}{% else %}Accounts{% endif %}</h1>
-    <p>{% if connection_page %}{{ account.broker }} · {{ account.server }} · {{ account.masked_login }}{% else %}Register a brokerage account or manage an existing connection.{% endif %}</p>
+    <p>{% if connection_page %}{{ account.broker }} · MT5 server {{ account.server }} · Login {{ account.masked_login }}{% else %}Register a brokerage account or manage an existing connection.{% endif %}</p>
   </div>
-  <a class="account-add" href="{% if connection_page or selected %}/accounts/{% endif %}#add-account"><span aria-hidden="true">＋</span> Add account</a>
+  <a class="account-add" href="{% url 'account-register' %}"><span aria-hidden="true">＋</span> Add account</a>
 </header>

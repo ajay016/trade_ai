@@ -26,6 +26,13 @@ class CatalogueTests(TestCase):
         self.assertEqual(account_form()['fields'][1]['options_url'],'/workspace/options/broker-servers/')
         self.client.force_login(self.user)
         self.assertIn('Demo-Server',self.client.get('/workspace/options/broker-servers/').json()['results'][0]['text'])
+        real=save_entry(self.root,'Fixture','Real-Server','live')
+        for mode, expected in [('live',real),('demo',row)]:
+            options=self.client.get('/workspace/options/broker-servers/',{'environment':mode}).json()
+            self.assertEqual([option['id'] for option in options['results']], [str(expected.pk)])
+        mismatch=self.client.post('/accounts/new/',{'broker_profile':str(row.pk),'environment':'live'},HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(mismatch.status_code,400)
+        self.assertIn('selected account type',mismatch.json()['error'])
         _,_,payload,_=decode('account',{'broker_profile':str(row.pk),'broker':'injected','environment':'live'})
         self.assertEqual(payload['server'],'Demo-Server');self.assertEqual(payload['environment'],'demo')
         save_entry(self.root,'Fixture','Demo-Server','demo',False)

@@ -2,7 +2,8 @@
 import copy
 import json
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.urls import reverse
 from django.shortcuts import render, redirect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -376,6 +377,36 @@ class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def account_register(request):
+    if not allowed(request):
+        return redirect('/login/')
+    error = None
+    if request.method == 'POST':
+        inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        try:
+            handler, _, payload, kwargs = forms.decode('account', request.POST)
+            if payload['environment'] != request.POST.get('environment', payload['environment']):
+                raise ValidationError('Choose an MT5 server for the selected account type.')
+            response = invoke(request, handler, payload, **kwargs)
+            result = json.loads(response.content)
+            if response.status_code < 400:
+                url = reverse('account-connection', args=[result['account']['id']])
+                if inline:
+                    return JsonResponse({'message': 'Account registered. Continue to connection setup.', 'url': url})
+                return redirect(url)
+            error = result.get('detail') or 'Account registration could not be completed.'
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+        except (KeyError, ValueError, TypeError):
+            error = 'Check the account details and try again.'
+        if inline:
+            return JsonResponse({'error': error}, status=400)
+    template = 'portal/account_register_fields.html' if request.headers.get('X-Requested-With') == 'XMLHttpRequest' else 'portal/account_register.html'
+    return render(request, template, {'form':forms.account_form(), 'error':error, 'title':'Add account'})
+
+
 @sensitive_post_parameters('password','login')
 @sensitive_variables()
 @never_cache
@@ -384,12 +415,15 @@ def account_connection(request, account_id):
     if not allowed(request):
         return redirect('/login/')
     from django.core.exceptions import ObjectDoesNotExist
-    from operations.enrollment import PERMANENT, account_access, enroll, status, connect_once
+    from operations.enrollment import PERMANENT, READY_PREPARATIONS, account_access, enroll, status, connect_once
     from operations.models import TerminalPreparation
     from operations.entry_access import entry_checks,dispatch_checks
+    inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    result = None
+    error = None
     try:
         account = account_access(request.user, account_id)
-        prepared = TerminalPreparation.objects.filter(pk=account_id).exists()
+        prepared = TerminalPreparation.objects.filter(pk=account_id, code__in=READY_PREPARATIONS).exists()
         if request.method == 'POST':
             action = request.POST.get('action')
             if action == 'enroll':
@@ -404,23 +438,29 @@ def account_connection(request, account_id):
                 result = connect_once(request.user,account_id)
             else:
                 raise ValidationError('Unknown connection action')
-            messages.success(request,result['status'])
-            return redirect('account-connection',account_id=account_id)
-        info = status(request.user,account_id)
+            if not inline:
+                messages.info(request,result['status'])
+                return redirect('account-connection',account_id=account_id)
     except PermissionDenied:
         return HttpResponse('Account access denied',status=403)
     except ObjectDoesNotExist:
         if request.method == 'GET': raise Http404('Account unavailable') from None
+        if inline:
+            return JsonResponse({'error':'The account or terminal setup is unavailable. Return to Accounts and check its setup.'}, status=404)
         messages.error(request,'Prepare this account terminal before enrollment.')
         return redirect('account-connection',account_id=account_id)
     except ValidationError as exc:
-        messages.error(request,' '.join(exc.messages))
-        return redirect('account-connection',account_id=account_id)
+        error = ' '.join(exc.messages)
+        if not inline:
+            messages.error(request,error)
+            return redirect('account-connection',account_id=account_id)
+    info = status(request.user,account_id)
     quote=lambda value:"'"+str(value).replace("'","''")+"'"
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
     scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
     access=entry_checks(account_id)
-    return render(request,'portal/account_connection.html',{'account':account,'prepared':prepared,'connection':info,
+    return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'account':account,'prepared':prepared,'connection':info,
+        'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
         'management_access':dispatch_checks(account_id,operation='management'),
@@ -628,7 +668,7 @@ def workspace(request,page='overview',account_id=None):
             metadata_request.GET=QueryDict('')
         c.update(read(metadata_request,accounts.accounts))
         if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
-        if page in ('overview','accounts'):
+        if page == 'overview' or (page == 'accounts' and account_id):
             snapshot_request=copy.copy(request)
             if account_id:
                 snapshot_request.GET=request.GET.copy();snapshot_request.GET['account']=str(account_id)
@@ -643,7 +683,12 @@ def workspace(request,page='overview',account_id=None):
             c['captured_accounts']=BrokerSnapshot.objects.filter(account__in=visible).values('account_id').distinct().count()
             # Overview is a short summary, not a second unbounded account directory.
             c['accounts']=c['accounts'][:6]
-        if page=='accounts':c['account_form']=forms.account_form()
+        if page=='accounts' and not account_id:
+            from operations.models import BrokerEnrollment
+            # Limit this lookup to accounts already selected by tenant-scoped pagination.
+            states = {str(key):code for key,code in BrokerEnrollment.objects.filter(pk__in=[row['id'] for row in c['accounts']]).values_list('pk','code')}
+            for row in c['accounts']:
+                row['connection_code'] = states.get(row['id'])
         if page=='trades':
             c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()
             selected_scope=reporting.scope(request)

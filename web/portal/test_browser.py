@@ -91,13 +91,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         account=str(self.account.pk)
         owner_paths=[f'/{name}/' for name in PAGES]+[
             '/controllers/setup/','/controllers/report-collection/','/controllers/close-all/',
-            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/','/controllers/telegram/',
+            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/','/controllers/telegram/','/accounts/new/',
             '/controllers/provisioning/','/controllers/brokers/','/controllers/hosts/',
             f'/accounts/{account}/',f'/accounts/{account}/connection/',
             f'/controllers/accounts/{account}/',f'/controllers/accounts/{account}/runtime/',
             f'/controllers/accounts/{account}/configuration/',f'/controllers/accounts/{account}/order-intents/',
         ]+admin_paths
-        customer_paths=[f'/{name}/' for name in PAGES if name not in OWNER_PAGES]+[f'/accounts/{account}/',f'/accounts/{account}/connection/']
+        customer_paths=[f'/{name}/' for name in PAGES if name not in OWNER_PAGES]+['/accounts/new/',f'/accounts/{account}/',f'/accounts/{account}/connection/']
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/full-ui-audit'
         folder.mkdir(parents=True,exist_ok=True)
         manifest=[];issues=[];height_checks=[]
@@ -116,6 +116,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                         expect(self.page.locator('.sidebar')).to_have_count(1)
                         detached=self.page.locator('.panel form>label[for]').evaluate_all('(nodes)=>nodes.filter(n=>{const c=document.getElementById(n.htmlFor);return c&&!n.contains(c)}).map(n=>n.htmlFor)')
                         if detached:issues.append((role,width,path,'detached grid labels',detached))
+                    unnamed = self.page.locator("input:not([type=hidden]), select, textarea, button").evaluate_all('''controls=>controls.filter(el=>{
+                        if (!el.getClientRects().length || el.closest('[aria-hidden=true]') || el.getAttribute('aria-hidden')==='true') return false;
+                        const labelled = (el.getAttribute('aria-labelledby') || '').split(' ').some(id=>document.getElementById(id)?.textContent.trim());
+                        const label = [...(el.labels || [])].some(l=>l.textContent.trim() || l.getAttribute('aria-label')?.trim() || l.querySelector('img[alt]:not([alt=""])'));
+                        return !(labelled || label || el.getAttribute('aria-label')?.trim() || el.title.trim() ||
+                            (el.tagName==='BUTTON' && el.textContent.trim()) ||
+                            (['submit','reset','button'].includes(el.type) && el.value));
+                    }).map(el=>el.tagName+':'+(el.name||el.className||el.id))''')
+                    if unnamed:issues.append((role,width,path,'unlabelled controls',unnamed))
                     clipped=self.page.locator('input,select,textarea').evaluate_all('''nodes=>nodes.filter(e=>{
                         const r=e.getBoundingClientRect();if(r.width<5||r.height<5)return false;
                         for(let p=e.parentElement;p;p=p.parentElement){const s=getComputedStyle(p),b=p.getBoundingClientRect();
@@ -233,15 +242,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 name=path.strip('/').replace('/','-') or 'home'
                 self.page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True,animations='disabled')
         self.page.set_viewport_size({'width':1440,'height':960});self.go('/accounts/?page=2')
-        expect(self.page.locator('.data-table').first.locator('tbody .serial-cell')).to_have_text([str(i) for i in range(11,21)])
+        cards = self.page.locator('.broker-cards')
+        expect(cards.locator('.card-serial')).to_have_text([f'#{i}' for i in range(11,21)])
         expect(self.page.get_by_label('Rows per page',exact=True)).to_have_value('10')
-        table=self.page.locator('.data-table').first
-        self.assertEqual(table.evaluate('(e)=>getComputedStyle(e).borderCollapse'),'separate')
-        self.assertEqual(table.evaluate('(e)=>getComputedStyle(e).borderSpacing'),'0px 3px')
-        first=table.locator('tbody tr').first.locator('td').first
-        self.assertEqual(first.evaluate('(e)=>getComputedStyle(e).borderTopLeftRadius'),'14px')
         self.page.get_by_role('button',name='25 rows per page',exact=True).click()
-        expect(table.locator('tbody .serial-cell')).to_have_count(25)
+        expect(cards.locator('.broker-card')).to_have_count(25)
         self.page.get_by_label('Appearance',exact=True).click()
         self.page.get_by_role('button',name='Reference lime',exact=True).click()
         self.assertEqual(self.page.locator('html').get_attribute('data-panel-theme'),'reference')
@@ -336,10 +341,20 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         control.locator('xpath=following-sibling::span').click()
         self.page.locator('.select2-search__field').last.fill('Browser')
         self.page.get_by_role('option',name='Browser Broker · Browser-Demo · Demo',exact=True).click()
+        modal=self.page.get_by_role('dialog',name='Add an MT5 account')
+        modal.get_by_text('Real',exact=True).click()
+        expect(control).to_have_value('')
+        control.locator('xpath=following-sibling::span').click()
+        self.page.locator('.select2-search__field').last.fill('Browser')
+        expect(self.page.locator('.select2-results')).to_contain_text('No results found')
+        self.page.keyboard.press('Escape')
+        modal.get_by_text('Demo',exact=True).click()
+        control.locator('xpath=following-sibling::span').click()
+        self.page.get_by_role('option',name='Browser Broker · Browser-Demo · Demo',exact=True).click()
         self.page.get_by_label('Account label',exact=True).fill('Catalogue account')
-        self.page.get_by_label('Account number',exact=True).fill('123456')
-        self.page.get_by_role('button',name='Register account details',exact=True).click();self.saved()
-        expect(self.page.locator('tbody')).to_contain_text('Catalogue account')
+        self.page.get_by_label('MT5 login',exact=True).fill('123456')
+        self.page.get_by_role('button',name='Register account details',exact=True).click();expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible();self.go('/accounts/')
+        expect(self.page.locator('.broker-cards')).to_contain_text('Catalogue account')
         self.assertEqual(self.go('/controllers/brokers/').status,403)
 
     def test_windows_host_setup_browser_and_unchanged_limits(self):
@@ -390,8 +405,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(pager.locator('[aria-current="page"]')).to_contain_text('2')
         self.page.get_by_label('Search accounts',exact=True).fill('069')
         self.page.get_by_role('button',name='Apply filters',exact=True).click()
-        expect(self.page.locator('tbody')).to_contain_text('Browser account 069')
-        expect(self.page.locator('tbody tr')).to_have_count(1)
+        expect(self.page.locator('.broker-cards')).to_contain_text('Browser account 069')
+        expect(self.page.locator('.broker-card')).to_have_count(1)
         self.go('/trades/')
         select=self.page.locator('select[name="account"]')
         select.locator('xpath=following-sibling::span').click()
@@ -686,21 +701,50 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.db(setup)
             self.login('alice');self.go(f'/accounts/{self.account.pk}/')
             self.page.get_by_role('link',name='Connect account',exact=True).click()
-            self.page.get_by_label('Broker account number',exact=True).fill('123')
-            self.page.get_by_label('Broker password',exact=True).fill('browser-synthetic-password')
+            self.page.get_by_label('MT5 login',exact=True).fill('123')
+            self.page.get_by_label('MT5 password',exact=True).fill('browser-synthetic-password')
             self.page.get_by_role('button',name='Save protected credentials',exact=True).click()
             expect(self.page.get_by_text('CREDENTIALS_ENROLLED',exact=True).first).to_be_visible()
             self.assertNotIn('browser-synthetic-password',self.page.content())
-            self.assertEqual(self.page.get_by_label('Broker password',exact=True).input_value(),'')
+            self.assertEqual(self.page.get_by_label('MT5 password',exact=True).input_value(),'')
             self.assertEqual(self.page.get_by_role('button',name='Connect and verify demo account').count(),0)
             self.go('/overview/');self.logout();self.login('owner')
             self.go(f'/accounts/{self.account.pk}/connection/')
+            navigations=[]
+            self.page.on('framenavigated',lambda frame:navigations.append(frame.url))
+            from threading import Event
+            release=Event()
+            def slow_probe(job):
+                release.wait(5)
+                return {'status':'ENROLLMENT_TIMEOUT','orders_sent':0}
+            with patch('operations.enrollment.run_connection',side_effect=slow_probe) as probe:
+                self.page.get_by_role('button',name='Connect and verify demo account').click()
+                try:
+                    expect(self.page.locator('[data-setup-feedback]')).to_contain_text('Verifying the MT5 login')
+                    expect(self.page.get_by_role('button',name='Connect and verify demo account')).to_be_disabled()
+                finally:
+                    release.set()
+                expect(self.page.get_by_role('alert')).to_contain_text('terminal took too long')
+                self.assertEqual(probe.call_count,1)
+            self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(next_attempt_at=None))
+            with patch('operations.enrollment.run_connection',return_value={'status':'BROKER_LOGIN_REJECTED','orders_sent':0}):
+                self.page.get_by_role('button',name='Connect and verify demo account').click()
+                expect(self.page.get_by_role('alert')).to_contain_text('Check your MT5 login, MT5 password and MT5 server')
+                self.page.get_by_label('MT5 login',exact=True).fill('123')
+                self.page.get_by_label('MT5 password',exact=True).fill('synthetic-replacement')
+                self.page.get_by_role('button',name='Save protected credentials').click()
+                expect(self.page.get_by_text('CREDENTIALS_ENROLLED',exact=True).first).to_be_visible()
             with patch('operations.enrollment.run_connection',return_value={'status':'DEMO_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}}):
                 self.page.get_by_role('button',name='Connect and verify demo account').click()
                 expect(self.page.get_by_text('DEMO_LOGIN_VERIFIED',exact=True).first).to_be_visible()
             self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.enabled))
+            self.page.get_by_role('button',name='Connect and verify demo account').click()
+            expect(self.page.get_by_role('alert')).to_contain_text('next verification is available after')
+            self.page.get_by_role('link',name='Refresh connection status').click()
+            expect(self.page.locator('[data-setup-feedback]')).to_contain_text('status refreshed')
+            self.assertEqual(navigations,[])
             expect(self.page.get_by_role('heading',name='Demo login verified')).to_be_visible()
-            expect(self.page.get_by_label('Broker password',exact=True)).to_be_hidden()
+            expect(self.page.get_by_label('MT5 password',exact=True)).to_be_hidden()
             expect(self.page.get_by_role('link',name='Review entry checks')).to_be_visible()
             folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
             folder.mkdir(parents=True,exist_ok=True)
@@ -787,17 +831,31 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
             folder.mkdir(parents=True,exist_ok=True)
             self.page.screenshot(path=str(folder/f'directory-{width}.png'),animations='disabled')
-        self.page.locator('a[href="#add-account"]').click()
+            card = self.page.locator('.broker-card').first
+            self.assertEqual(card.evaluate('e=>getComputedStyle(e).borderTopWidth'), '1px')
+            url = self.page.url
+            add.click()
+            modal = self.page.get_by_role('dialog',name='Add an MT5 account')
+            expect(modal.get_by_label('MT5 login',exact=True)).to_be_visible()
+            modal.get_by_text('Real',exact=True).click()
+            expect(modal.locator('.real-note')).to_be_visible()
+            self.assertEqual(self.page.url, url)
+            self.assertTrue(modal.evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+            self.page.screenshot(path=str(folder/f'register-dialog-{width}.png'),animations='disabled')
+            self.page.keyboard.press('Escape')
+            expect(modal).to_have_count(0)
+            expect(add).to_be_focused()
+        self.page.get_by_role('link',name='Add account').click()
         f=self.form('Register account details')
-        for name,value in [('Account label','Added account'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123456')]:f.get_by_label(name,exact=True).fill(value)
-        f.get_by_role('button').click();self.saved()
+        for name,value in [('Account label','Added account'),('Broker name','Fixture'),('MT5 server','demo'),('MT5 login','123456')]:f.get_by_label(name,exact=True).fill(value)
+        f.get_by_role('button',name='Register account details').click();expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
         from operations.models import AccountWorker
         self.assertEqual(self.db(lambda:AccountWorker.objects.filter(account__owner=self.a).count()),1)
-        self.page.reload();self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
-        self.page.locator('a[href="#add-account"]').click();f=self.form('Register account details')
-        for name,value in [('Account label','Over capacity'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123457')]:f.get_by_label(name,exact=True).fill(value)
-        f.get_by_role('button').click();expect(self.page.get_by_role('alert')).to_be_visible()
+        self.go('/accounts/');self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+        self.page.get_by_role('link',name='Add account').click();f=self.form('Register account details')
+        for name,value in [('Account label','Over capacity'),('Broker name','Fixture'),('MT5 server','demo'),('MT5 login','123457')]:f.get_by_label(name,exact=True).fill(value)
+        f.get_by_role('button',name='Register account details').click();expect(self.page.get_by_role('alert')).to_be_visible()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
 
     def test_owner_replacement_terminal_verifies_before_rebinding(self):
@@ -1012,6 +1070,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertNotIn('+00:00',report.inner_text())
             self.page.screenshot(path=str(folder/f'overview-{width}.png'),full_page=True,animations='disabled')
             self.go('/accounts/')
+            self.page.get_by_role('link',name='Alice account',exact=True).click()
             expect(self.page.get_by_role('heading',name='Account summary',exact=False)).to_be_visible()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.page.screenshot(path=str(folder/f'accounts-{width}.png'),full_page=True,animations='disabled')

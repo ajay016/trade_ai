@@ -5954,3 +5954,5 @@ MT5 inventory claim. Old ATTEMPTED has no new no-send proof: inspect/reconcile
 only with authorization; do not automatically clear it or restart. Phase2.3c/f
 repair;2.1–2.2 acceptance and separate interpretation cases remain. ML otherchat.
 <!-- management-unsent-20261030-end -->
+
+Accounts flow: card directory, Add account dialog with Demo/Real modes, MT5-specific labels and step-based broker connection. Inline verification distinguishes timeout, failure, verified and blocked, including the exact cooldown time. Browser tests use synthetic credentials/probes. See docs/product_panel_layouts.md.

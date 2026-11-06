@@ -6,6 +6,18 @@ from django.utils.dateparse import parse_datetime
 register=template.Library()
 
 ACCOUNT_ISSUES = {
+    'BROKER_LOGIN_REJECTED': 'MT5 rejected the login. Check your MT5 login, MT5 password and MT5 server',
+    'BROKER_LOGIN_FAILED': 'MT5 could not complete the login. Check the server connection and try again',
+    'MT5_READ_FAILED': 'The terminal could not read the account. Check that MT5 is connected',
+    'ACCOUNT_CHANGED': 'The MT5 account changed during verification. Check which account is signed in',
+    'WINDOWS_SECRET_UNAVAILABLE': 'The assigned Windows host could not open the saved credentials',
+    'PORTABLE_PATH_MISMATCH': 'The connected terminal uses a different folder from the assigned terminal',
+    'ENROLLMENT_TIMEOUT': 'The terminal took too long to respond',
+    'ENROLLMENT_CHECK_FAILED': 'The verification service could not read the terminal',
+    'MT5_DISCONNECTED': 'The terminal disconnected during verification',
+    'MT5_CONNECTION_FAILED': 'The terminal connection failed',
+    'IDENTITY_MISMATCH': 'The terminal is signed into a different account',
+    'NOT_DEMO': 'The terminal reported a non-demo account',
     'SUBSCRIPTION_REQUIRED': 'This customer needs a subscription.',
     'SUBSCRIPTION_EXPIRED': 'The subscription has expired.',
     'CUSTOMER_DISABLED': 'Customer access is disabled.',

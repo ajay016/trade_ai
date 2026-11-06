@@ -18,6 +18,11 @@ def options(request,kind):
     if kind=='broker-servers':
         from trading.models import BrokerServer
         query=BrokerServer.objects.filter(active=True).filter(Q(broker__icontains=term)|Q(server__icontains=term)).order_by('broker','server','pk')
+        if 'environment' in request.GET:
+            mode = request.GET['environment']
+            if mode not in ('demo', 'live'):
+                return JsonResponse({'error':'invalid_environment'}, status=400)
+            query = query.filter(environment=mode)
         convert=lambda row:dict(id=str(row.pk),text=str(row))
     elif kind=='streams':
         if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)

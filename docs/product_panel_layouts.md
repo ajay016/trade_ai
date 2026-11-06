@@ -66,3 +66,12 @@ checks use the existing services.
 
 Browser evidence: data/product_platform/browser/account-onboarding/ (1440, 768,
 390 CSS pixels). Existing demo verification is simulated for these tests.
+
+
+### MT5 account dialog and staged verification
+
+The Accounts header and card directory open Add account in a keyboard-accessible dialog. Demo and Real have separate server choices and instructions. Selecting an account type resets the previous server. The MT5 password is entered only during secure, prepared demo enrollment. Real accounts currently support reporting. A direct registration URL remains available.
+
+Account cards have even one-pixel outlines. Registration, directory filtering, verification, credential submission and status refresh report results inline. The verification service explains a declined claim, including the next eligible check for a cooldown. Browser tests use isolated data and simulated broker responses.
+
+November 6 validation: 102 panel, catalogue and enrollment tests passed. After fixing unlabeled controls, 36 final checks passed, including 219 populated page visits (73 route/role combinations at 1440, 768 and 390 px). The audit recorded zero missing control labels, overflow or alignment issues; the maximum edge difference across 158 side-by-side card comparisons was zero. The connection tests exercised simulated rejection, corrected credentials, timeout, success, cooldown and refresh. No live MT5 call or trade was needed.

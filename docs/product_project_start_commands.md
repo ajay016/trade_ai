@@ -126,4 +126,4 @@ Expected result: `OK`; populated viewport evidence is generated under
 Telegram status and sign-in now update in place on the owner screen. A connection check preserves an in-progress code/password challenge. Provider rejection or wait messages appear in Connection status.
 
 
-Accounts: use the mint Add account button in the page header. It opens the registration form before the directory. On a verified connection, use Review entry checks for readiness or Update saved credentials when replacement is needed.
+Accounts: open the card directory at /accounts/. Choose Add account to open the dialog. Select Demo or Real and enter the MT5 server and numeric login. After registration, use Continue to account connection. Credentials, terminal verification and readiness are separate steps. Saving and verification update the current page and report the result inline.

@@ -5511,3 +5511,5 @@ ensures this 34-month source cannot be silently confused with Raw Spread data.
 Runtime paths above are under src/trading_app. Private test evidence remains
 under data/p2/reports/management_unsent_20261030, outside Git.
 <!-- management-unsent-20261030-end -->
+
+portal/account_register_fields.html supplies the shared modal form. portal/account_register.html, account_steps.html, account_readiness.html, account_credentials_form.html and account_setup.js implement browser-based registration, staged connection and in-place results. operations/enrollment.py returns the reason for declined verification without changing its eligibility checks.

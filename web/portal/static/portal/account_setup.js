@@ -1,0 +1,186 @@
+(() => {
+  // Bookmarks from the previous directory pointed to an in-page registration form.
+  if (location.pathname === '/accounts/' && location.hash === '#add-account') {
+    queueMicrotask(() => document.querySelector('.account-add')?.click());
+  }
+  const directory = document.querySelector('.accounts-directory');
+  let filterAfterCreate;
+  if (directory) {
+    const filters = directory.querySelector('form');
+    const notice = directory.querySelector('.directory-feedback');
+    let active;
+    async function filter(url) {
+      active?.abort();
+      const thisRequest = new AbortController();
+      active = thisRequest;
+      notice.textContent = 'Loading accounts…';
+      try {
+        const response = await fetch(url, {signal:thisRequest.signal, credentials:'same-origin', cache:'no-store'});
+        if (!response.ok) throw new Error();
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const results = page.querySelector('[data-account-results]');
+        const count = page.querySelector('.accounts-directory .count-pill');
+        if (!results || !count) throw new Error();
+        directory.querySelector('[data-account-results]').replaceWith(results);
+        directory.querySelector('.count-pill').textContent = count.textContent;
+        const size = page.querySelector('select[data-page-size]')?.value;
+        filters.querySelectorAll('.page-size-choices button').forEach(button => {
+          button.setAttribute('aria-pressed', String(button.textContent === size));
+        });
+        history.replaceState(null, '', url);
+        notice.textContent = `Matching accounts: ${count.textContent}`;
+      } catch (error) {
+        if (error.name !== 'AbortError') notice.textContent = 'Account list could not be updated. Check your session and try again.';
+      }
+    }
+    filterAfterCreate = () => filter(location.href);
+    filters.addEventListener('change', event => {
+      if (event.target.name === 'environment') filters.requestSubmit();
+    });
+    filters.addEventListener('submit', event => {
+      event.preventDefault();
+      filter(location.pathname + '?' + new URLSearchParams(new FormData(filters)));
+    });
+    directory.addEventListener('click', event => {
+      const link = event.target.closest('.pagination a, .card-sorts a, .filter-actions a');
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (link.closest('.filter-actions')) {
+        filters.reset();
+        filters.elements.search.value = '';
+        filters.elements.environment.value = '';
+        const size = filters.querySelector('[data-page-size]');
+        if (size) size.value = '10';
+      }
+      filter(link.href);
+    });
+  }
+  // Fetch a fresh form on each open so every registration gets a distinct idempotency key.
+  const app = document.querySelector('.app');
+  let dialog;
+  document.addEventListener('click', async event => {
+    const link = event.target.closest('a[href="/accounts/new/"]');
+    if (!app || !link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (dialog?.open) return;
+    const modal = document.createElement('dialog');
+    dialog = modal;
+    modal.className = 'account-modal';
+    modal.setAttribute('aria-label', 'Add an MT5 account');
+    app.append(modal);
+    modal.textContent = 'Loading account form…';
+    modal.showModal();
+    modal.addEventListener('cancel', event => { if (modal.querySelector('[data-busy]')) event.preventDefault(); });
+    modal.addEventListener('close', () => {
+      const widgets = window.jQuery?.(modal).find('select.select2-hidden-accessible');
+      if (widgets?.length) widgets.select2('destroy');
+      modal.remove();
+      (link.isConnected ? link : app.querySelector('.account-add'))?.focus();
+    }, {once:true});
+    try {
+      const response = await fetch(link.href, {headers:{'X-Requested-With':'XMLHttpRequest'}, cache:'no-store'});
+      const form = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('[data-registration]');
+      if (!response.ok || !form) throw new Error();
+      if (!modal.open) return;
+      modal.replaceChildren(form);
+      window.initializePanelSelects?.(form);
+      form.querySelector('input:checked')?.focus();
+    } catch {
+      if (!modal.open) return;
+      modal.textContent = 'The account form could not be loaded. ';
+      const retry = document.createElement('a');
+      retry.href = link.href;
+      retry.textContent = 'Open registration page';
+      retry.addEventListener('click', event => event.stopPropagation());
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = 'Close';
+      close.onclick = () => modal.close();
+      modal.append(retry, close);
+      close.focus();
+    }
+  });
+
+  document.addEventListener('change', event => {
+    if (!event.target.matches('[data-registration] input[name=environment]')) return;
+    const select = event.target.form.elements.broker_profile;
+    if (select) {
+      select.value = '';
+      window.jQuery?.(select).trigger('change');
+    }
+    event.target.form.closest('[data-registration]').querySelector('[data-registration-feedback]').replaceChildren();
+  });
+  async function request(root, form, refresh = false) {
+    const registration = root.matches('[data-registration]');
+    if (root.dataset.busy) return;
+    const feedback = root.querySelector('[data-registration-feedback], [data-setup-feedback]');
+    const body = form ? new FormData(form) : null;
+    const action = body?.get('action');
+    const pending = registration ? 'Registering account…' : refresh ? 'Reading connection status…' :
+      action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. This can take up to 65 seconds…';
+    const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
+    root.dataset.busy = 'true';
+    buttons.forEach(button => { button.disabled = true; });
+    feedback.removeAttribute('role');
+    feedback.className = 'setup-feedback notice';
+    feedback.textContent = pending;
+    feedback.scrollIntoView({block: 'nearest'});
+    try {
+      const response = await fetch(form?.getAttribute('action') || location.pathname, {
+        method: refresh ? 'GET' : 'POST', body, credentials: 'same-origin', cache: 'no-store',
+        headers: {'X-Requested-With':'XMLHttpRequest'},
+      });
+      if (response.redirected && new URL(response.url).pathname === '/login/') {
+        throw new Error('Your owner or customer session expired. Sign in again before continuing.');
+      }
+      if (registration || response.headers.get('content-type')?.includes('application/json')) {
+        const result = await response.json();
+        if (!response.ok || result.error) throw new Error(result.error || 'The request could not be completed.');
+        if (!result.url || !registration) throw new Error('Account status is unavailable.');
+        const next = document.createElement('a');
+        next.href = result.url;
+        next.textContent = 'Continue to account connection →';
+        next.className = 'button primary';
+        form.hidden = true;
+        if (directory) filterAfterCreate();
+        feedback.textContent = result.message + ' ';
+        feedback.append(next);
+        next.focus();
+        return;
+      }
+      if (!response.ok) throw new Error(response.status === 403 ? 'Owner access is required for this action.' : 'The account check could not be confirmed. Refresh status before retrying.');
+      const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const next = html.querySelector('[data-account-fields]');
+      if (!next) throw new Error('The account status could not be confirmed. Refresh status before retrying.');
+      root.replaceChildren(next);
+      const message = next.querySelector('[data-setup-feedback]');
+      if (refresh) {
+        message.textContent = 'Connection status refreshed.';
+        message.classList.add('notice');
+      }
+      message.focus();
+    } catch (error) {
+      feedback.className = 'setup-feedback error';
+      feedback.setAttribute('role','alert');
+      feedback.textContent = error instanceof TypeError || error instanceof SyntaxError
+        ? 'The website could not confirm the result. Check the account status before retrying.' : error.message;
+    } finally {
+      delete root.dataset.busy;
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+  document.addEventListener('submit', event => {
+    const root = event.target.closest('[data-registration], [data-account-setup]');
+    if (!root) return;
+    event.preventDefault();
+    request(root, event.target);
+  });
+  document.addEventListener('click', event => {
+    const close = event.target.closest('[data-close-registration]');
+    if (close && dialog?.open) dialog.close();
+    const refresh = event.target.closest('[data-refresh-status]');
+    if (!refresh) return;
+    event.preventDefault();
+    request(refresh.closest('[data-account-setup]'), null, true);
+  });
+})();

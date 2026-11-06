@@ -59,15 +59,21 @@ def decode(action, post):
 
 def account_form():
     from trading.models import BrokerServer
-    if BrokerServer.objects.filter(active=True).exists():
-        profile=field('broker_profile','Broker and server','select',options=[])
+    active = BrokerServer.objects.filter(active=True)
+    server_modes = set(active.order_by().values_list('environment', flat=True).distinct())
+    if server_modes:
+        # Native fallback offers the first page. The searchable widget pages the full catalogue.
+        servers = active.order_by('broker','server','pk')[:25]
+        profile=field('broker_profile','MT5 server','select',options=[(str(row.pk), str(row)) for row in servers])
         profile['options_url']='/workspace/options/broker-servers/'
-        return form('account','Register account details',[field('label','Account label'),profile,
-            field('login','Account number'),field('request_id','','hidden',str(uuid4()))],
+        spec = form('account','Register account details',[field('label','Account label'),profile,
+            field('login','MT5 login'),field('request_id','','hidden',str(uuid4()))],
             note='Choose a Demo or Real server. Registration does not enable trading; connection and readiness are shown separately.')
+        spec['server_modes'] = server_modes
+        return spec
     return form('account','Register account details',[
-        field('label','Account label'),field('broker','Broker name'),field('server','Broker server'),
-        field('login','Account number'),field('environment','Environment','select',options=[('demo','Demo'),('live','Live metadata only')]),
+        field('label','Account label'),field('broker','Broker name'),field('server','MT5 server'),
+        field('login','MT5 login'),field('environment','Environment','select',options=[('demo','Demo'),('live','Live metadata only')]),
         field('request_id','','hidden',str(uuid4()))],note='Reserves a subscribed account slot. No password, broker connection or order is sent.')
 
 
