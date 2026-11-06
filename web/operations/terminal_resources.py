@@ -66,7 +66,7 @@ def measure(*,probe=None,sleep=time.sleep,clock=time.monotonic):
         if old and p['cpu']>=old['cpu']:
             cpu=round(100*(p['cpu']-old['cpu'])/elapsed/after['cores'],3)
             if cpu>100:cpu=None
-        rows.append(dict(pid=p['pid'],machine_cpu_percent=cpu,rss_bytes=p['rss'],private_bytes=p['private'],
+        rows.append(dict(pid=p['pid'],process_started_at=p['started'],machine_cpu_percent=cpu,rss_bytes=p['rss'],private_bytes=p['private'],
             handles=p['handles'],stable_process=old is not None,
             matching_slots=slots.get(str(PureWindowsPath(p['path'])).casefold(),[])))
     return dict(status='RESOURCE_SAMPLE_RECORDED',machine=socket.gethostname(),elapsed_seconds=round(elapsed,3),
@@ -94,3 +94,26 @@ def collect(actor,request_id,*,sampler=None):
 def history(actor):
     _root(actor)
     return TerminalResourceSample.objects.order_by('-pk')[:20]
+
+
+def baselines(samples):
+    groups={}
+    for sample in samples:
+        terminals=sample.report['terminals']
+        if not terminals or not all(t.get('stable_process') for t in terminals):
+            continue
+        key=(sample.report['machine'],tuple(sorted((t['pid'], t.get('process_started_at') or 'single-sample-'+str(sample.pk), tuple(
+            sorted(str(slot['slot_id']) for slot in t.get('matching_slots',[]) if 'slot_id' in slot)
+        )) for t in terminals)))
+        group=groups.setdefault(key,dict(machine=key[0],terminals=len(terminals),samples=0,
+            first=sample.recorded_at,last=sample.recorded_at,min_rss=None,max_rss=None,peak_cpu=None))
+        total=sum(t['rss_bytes'] for t in terminals)
+        group['samples']+=1
+        group['first']=min(group['first'],sample.recorded_at)
+        group['last']=max(group['last'],sample.recorded_at)
+        group['min_rss']=min(total,group['min_rss']) if group['min_rss'] is not None else total
+        group['max_rss']=max(total,group['max_rss']) if group['max_rss'] is not None else total
+        if all(t['machine_cpu_percent'] is not None for t in terminals):
+            cpu=sum(t['machine_cpu_percent'] for t in terminals)
+            group['peak_cpu']=round(max(cpu,group['peak_cpu'] or 0),3)
+    return sorted(groups.values(),key=lambda row:row['last'],reverse=True)

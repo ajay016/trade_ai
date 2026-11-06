@@ -1,0 +1,11 @@
+.legacy-console nav,.session-actions { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+.legacy-console nav a { border-radius:8px; padding:7px 12px; color:var(--desk-accent-ink); }
+.legacy-console nav [aria-current] { background:var(--desk-sidebar); color:var(--desk-on-sidebar); }
+.session-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.app .session-grid .panel { margin:0; min-width:0; }
+.legacy-console dl { display:grid; grid-template-columns:minmax(110px,.6fr) minmax(0,1fr); gap:8px; }
+.legacy-console dt { color:var(--desk-muted); }.legacy-console dd { margin:0; overflow-wrap:anywhere; }
+.session-state { font-size:20px; color:var(--desk-accent-ink); }
+.legacy-console details { padding:12px; border-bottom:1px solid var(--desk-line); overflow-wrap:anywhere; }
+.legacy-console pre { overflow:auto; }
+@media(max-width:900px) { .session-grid { grid-template-columns:minmax(0,1fr); } }

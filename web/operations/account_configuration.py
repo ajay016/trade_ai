@@ -183,6 +183,38 @@ def prepare(actor,account_id,configuration_id,*,runner=read_only_prepare):
 
 
 @transaction.atomic
+def routes(actor, account_id, configuration_id, reviewed_digest):
+    from .interpretation import bind
+    from .live_signals import configure_route
+    from .models import InterpretationBinding, LiveSignalRoute, SignalStream
+
+    account,row,_,_,_=checked_row(actor,account_id,configuration_id)
+    if row.digest != reviewed_digest or row.state not in ('PREPARED','APPROVED'):
+        raise ValidationError('REVIEWED_PREPARED_CONFIGURATION_REQUIRED')
+    mappings=row.manifest.get('providers')
+    if not isinstance(mappings,dict) or not mappings:
+        raise ValidationError('MANIFEST_PROVIDER_REQUIRED')
+    wanted=set()
+    for channel,provider in sorted(mappings.items()):
+        matches=list(InterpretationBinding.objects.filter(chat_id=int(channel),provider=provider)[:2])
+        if len(matches)>1:
+            raise ValidationError('AMBIGUOUS_STREAM_BINDING')
+        if matches:
+            stream=matches[0].stream
+        else:
+            name='demo-'+digest([channel,provider])[:20]
+            stream,_=SignalStream.objects.get_or_create(name=name)
+            bind(actor,name,provider,int(channel))
+        wanted.add(stream.pk)
+    current=set(LiveSignalRoute.objects.filter(account=account,enabled=True).values_list('stream_id',flat=True))
+    if current-wanted:
+        raise ValidationError('EXISTING_ROUTE_OUTSIDE_REVIEWED_MANIFEST')
+    for stream_id in sorted(wanted-current):
+        configure_route(actor,stream_id,account.pk,True)
+    return {'status':'ACCOUNT_ROUTES_CONFIGURED','streams':len(wanted),'orders_sent':0}
+
+
+@transaction.atomic
 def approve(actor,account_id,configuration_id,reviewed_digest):
     account,row,slot,key,expiry=checked_row(actor,account_id,configuration_id)
     if reviewed_digest!=row.digest:raise ValidationError('REVIEWED_CONFIGURATION_REQUIRED')

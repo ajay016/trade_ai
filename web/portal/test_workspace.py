@@ -21,6 +21,17 @@ class WorkspaceTests(TestCase):
         self.account=TradingAccount.objects.create(owner=self.a,label='Alice account',broker='Fixture')
         self.other=TradingAccount.objects.create(owner=self.b,label='Bob secret account',broker='Fixture')
 
+    def test_original_demo_actions_require_a_local_owner_and_a_valid_action_ticket(self):
+        from unittest.mock import patch
+        path='/controllers/demo-session/'
+        with patch('portal.legacy_console.gateway') as gateway:
+            self.client.force_login(self.a)
+            self.assertEqual(self.client.post(path,{'action':'start'}).status_code,403)
+            self.client.force_login(self.root)
+            self.assertEqual(self.client.post(path,{'action':'start'},REMOTE_ADDR='192.0.2.1').status_code,403)
+            self.assertContains(self.client.post(path,{'action':'start','ticket':'forged'},HTTP_HOST='localhost'),'Result unavailable')
+            gateway.assert_not_called()
+
     def test_every_customer_page_uses_templates_and_has_no_foreign_account(self):
         self.client.force_login(self.a)
         for page in ['overview','accounts','trades','subscription','notifications','profile','help','more']:

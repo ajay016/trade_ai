@@ -35,6 +35,37 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
         return service.prepare(self.root,self.a.pk,row.pk,runner=kwargs.get('runner',lambda value,secret:result))
     def approve(self,row):return service.approve(self.root,self.a.pk,row.pk,row.digest)
 
+    def test_reviewed_live_routes_are_idempotent_and_do_not_arm_trading(self):
+        from .models import LiveSignalRoute,LiveSignalRouteChange,SignalRoute
+        self.value['providers']={'-123':'fxtradingvision_vip'}
+        row=self.prepare(self.stage())
+        with self.assertRaises(ValidationError):
+            service.routes(self.root,self.a.pk,row.pk,'wrong')
+        for _ in range(2):
+            result=service.routes(self.root,self.a.pk,row.pk,row.digest)
+            self.assertEqual(result['orders_sent'],0)
+        self.assertEqual(LiveSignalRoute.objects.filter(account=self.a,enabled=True).count(),1)
+        self.assertEqual(LiveSignalRouteChange.objects.count(),1)
+        self.assertFalse(SignalRoute.objects.exists())
+        self.assertFalse(AccountExecutionApproval.objects.exists())
+
+    def test_publisher_uses_only_reviewed_streams_and_never_account_scopes(self):
+        from .publisher_setup import prepare as prepare_publisher
+        from worker_gateway.models import Credential
+        self.value.update(providers={'-123':'fxtradingvision_vip'},origin='https://localhost:8443')
+        row=self.prepare(self.stage())
+        self.approve(row)
+        service.routes(self.root,self.a.pk,row.pk,row.digest)
+        with self.assertRaises(PermissionDenied):
+            prepare_publisher(self.user,validator=lambda *_:None)
+        for _ in range(2):
+            result=prepare_publisher(self.root,validator=lambda *_:None)
+            self.assertFalse(result['collector_started'])
+            key=Credential.objects.get(pk=result['key_id'])
+            self.assertEqual(key.scopes,['signals.publish'])
+            self.assertFalse(key.worker.accounts.exists())
+        self.assertEqual(Credential.objects.filter(scopes=['signals.publish']).count(),1)
+
     def test_full_review_prepare_approve_export_revoke_no_start(self):
         row=self.stage();self.assertEqual(self.stage().pk,row.pk)
         self.assertFalse(AccountExecutionApproval.objects.exists())

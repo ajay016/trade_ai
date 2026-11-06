@@ -4607,3 +4607,5 @@ and operational observation. Do not infer broker acceptance from fake tests.
 Phase2.1–2.2 acceptance and remaining interpretation cases stay open. ML remains
 owned by the other chat; no training or model work was performed.
 <!-- management-unsent-20261030-end -->
+
+Product acceptance reference (November 6): [owner-only demo controls and broker evidence](product_demo_console_acceptance.md). This product milestone concerns the Telegram trading console and the two product accounts.

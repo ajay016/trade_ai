@@ -3,10 +3,11 @@ import hmac
 import json
 import uuid
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
 from billing.models import Subscription
-from billing.services import entitlement
+from billing.services import entitlement, owner_plan_exempt
 from .models import TradingAccount
 
 
@@ -33,17 +34,21 @@ def create_draft_account(owner, data, at=None):
     canonical["server"]=canonical["server"].casefold()
     canonical["login"]=str(int(canonical["login"]))
     digest=hmac.new(key.encode(),json.dumps(canonical,sort_keys=True).encode(),hashlib.sha256).hexdigest()
-    sub=Subscription.objects.select_for_update().filter(owner=owner).first()
+    # Serialize retries and read the current role even when no subscription exists.
+    owner=get_user_model().objects.select_for_update().get(pk=owner.pk)
+    if not owner.is_active:
+        raise ValidationError('The account owner is inactive')
     previous=TradingAccount.objects.filter(owner=owner,creation_request_id=request_id).first()
     if previous:
         if previous.creation_digest != digest:
             raise ValidationError("Request identifier already used with different details")
         return previous,False
-    if not owner.is_active or sub is None or entitlement(sub,at)["state"] not in ("trial","paid","grace"):
-        raise ValidationError("An active subscription or trial is required")
-    # Row lock serializes simultaneous account additions against the same allowance.
-    if TradingAccount.objects.filter(owner=owner).count() >= sub.slots:
-        raise ValidationError("All subscribed account slots are already in use")
+    if not owner_plan_exempt(owner):
+        sub=Subscription.objects.select_for_update().filter(owner=owner).first()
+        if sub is None or entitlement(sub,at)["state"] not in ("trial","paid","grace"):
+            raise ValidationError("An active subscription or trial is required")
+        if TradingAccount.objects.filter(owner=owner).count() >= sub.slots:
+            raise ValidationError("All subscribed account slots are already in use")
     identity=json.dumps([canonical[k] for k in ("broker","server","login")])
     fingerprint=hmac.new(key.encode(),identity.encode(),hashlib.sha256).hexdigest()
     try:

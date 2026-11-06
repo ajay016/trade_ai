@@ -4,6 +4,33 @@ This guide starts the existing Telegram/MT5 demo controller. The Django website,
 Whop payments and product reporting are separate. You do not need to start the
 website, FastAPI, ML or Codex to run demo trading.
 
+## Start, stop or recover from the owner screen
+
+Open **Operations → Exness Telegram demo controller** at
+[http://127.0.0.1:8000/controllers/demo-session/](http://127.0.0.1:8000/controllers/demo-session/).
+Use the signed-in owner session on the Windows machine hosting MT5.
+The product Telegram sign-in page also links here. The product collector session
+and the original controller's Telegram session are separate.
+
+| Button | Result to check |
+|---|---|
+| Start demo trading | May send approved Exness DEMO orders on eligible signals. Wait for **Listening for signals**, an advancing heartbeat and the session mode. |
+| Stop controller | First shows a request. Confirm STOPPED and release of the controller lock. Open positions and pending orders stay in place. |
+| Restart demo trading | Requests stop, waits for confirmed exit of the same session, then starts once. An unresolved exit or halt blocks the replacement. |
+| Check recovery | Runs the original read-only resume operation. **Recovery passed** leaves the controller stopped until a separate Start. |
+| Refresh status | Reads heartbeat, saved halt, error, recovery and last decision. A past recovery result is historical. |
+
+**Messages & outcomes** searches retained local revisions by message ID or UTC
+receipt date. **Day coverage** groups by UTC publication date and keeps the
+frozen eight-day audit separate. **Incident log** shows sanitized recorded
+diagnostics, including handled errors. A missing message, missing cause or
+unconfirmed broker effect stays unknown. Opening these tabs sends no orders.
+
+The controls are local-only and use the original risk checks, account binding
+and terminal path. They never approve or revise a policy. If you moved the
+Exness installation, set `WEB_OWNER_DEMO_TERMINAL` in `web/.env` and reload
+Django. Do not run the original controller alongside a product execution worker.
+
 ## 1. Prepare
 
 Open this repository in VS Code. Select **venv/Scripts/python.exe** using

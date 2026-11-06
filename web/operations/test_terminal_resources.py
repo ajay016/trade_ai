@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.core.management import call_command
-from .terminal_resources import checked,measure,collect
+from .terminal_resources import checked,measure,collect,baselines
 from .models import TerminalResourceSample
 
 
@@ -46,6 +46,16 @@ class TerminalResourcesTests(TestCase):
         with patch('operations.terminal_resources.measure',return_value=sampler.return_value):
             call_command('product_terminal_resources','sample',owner=self.owner.username,request_id=str(uuid4()),stdout=StringIO())
         self.assertEqual(TerminalResourceSample.objects.count(),2)
+    def test_baseline_keeps_different_process_sets_separate(self):
+        a=collect(self.owner,uuid4(),sampler=self.sample)
+        b=collect(self.owner,uuid4(),sampler=self.sample)
+        third=self.sample()
+        third['terminals'][0]['pid']+=1
+        c=collect(self.owner,uuid4(),sampler=lambda:third)
+        bands=baselines([a,b,c])
+        self.assertEqual([r['samples'] for r in bands],[1,2])
+        self.assertEqual(bands[1]['min_rss'],bands[1]['max_rss'])
+
     def test_probe_failure_does_not_save_acceptance_and_allows_later_sample(self):
         with self.assertRaises(ValidationError):collect(self.owner,uuid4(),sampler=Mock(side_effect=ValidationError('TEST_FAILED')))
         self.assertEqual(TerminalResourceSample.objects.count(),0)

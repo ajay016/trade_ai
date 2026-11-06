@@ -7,6 +7,7 @@
       <label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label>
       <label><input type="radio" name="environment" value="live"><span>Real</span></label>
     </fieldset>
+    {% if request.user.is_superuser %}<p>Owner account · No subscription required.</p>{% endif %}
     <div class="register-fields">
     {% for f in form.fields %}
       {% if f.type == 'hidden' %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">

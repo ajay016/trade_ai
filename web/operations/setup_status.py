@@ -4,8 +4,9 @@ from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 from trading.models import TradingAccount
 from billing.models import Subscription
+from billing.services import owner_plan_exempt
 from .models import (AccountWorker, BrokerEnrollment, AccountConfiguration,
-                     AccountExecutionApproval, SignalRoute, PlatformControl)
+                     AccountExecutionApproval, LiveSignalRoute, PlatformControl)
 from .services import _root
 from portal.tables import paginate
 
@@ -22,7 +23,7 @@ def inventory(actor, request):
         configured=Exists(AccountConfiguration.objects.filter(account=OuterRef('pk'))),
         approved=Exists(AccountExecutionApproval.objects.filter(account=OuterRef('pk'),enabled=True,expires_at__gt=now)),
         subscribed=Exists(Subscription.objects.filter(owner_id=OuterRef('owner_id'))),
-        routed=Exists(SignalRoute.objects.filter(account=OuterRef('pk'),enabled=True)))
+        routed=Exists(LiveSignalRoute.objects.filter(account=OuterRef('pk'),enabled=True)))
     if search:query=query.filter(Q(label__icontains=search)|Q(owner__email__icontains=search)|Q(broker__icontains=search))
     page,paging,headers=paginate(request,query,{'account':'label','customer':'owner__email','broker':'broker'},'account')
     from worker_gateway.models import Worker,Credential
@@ -37,11 +38,11 @@ def inventory(actor, request):
         steps=[
             ('Terminal assigned',account.has_slot,'/controllers/provisioning/'),
             ('Demo connection verified',account.verified,f'/accounts/{account.pk}/connection/'),
-            ('Subscription record',account.subscribed,'/users/'),
+            ('Owner access — no plan required',True,'/accounts/') if owner_plan_exempt(account.owner) else ('Subscription record',account.subscribed,'/users/'),
             ('Dedicated transport credential',account.pk in keyed,base+'/configuration/'),
             ('Configuration staged',account.configured,base+'/configuration/'),
             ('Unexpired approval record',account.approved,base+'/configuration/'),
-            ('Message route configured',account.routed,'/controllers/message-inbox/'),
+            ('Live message route configured',account.routed,base+'/configuration/'),
         ]
         rows.append(dict(account=str(account.pk),label=account.label,customer=account.owner.email,
             broker=account.broker,environment=account.environment,

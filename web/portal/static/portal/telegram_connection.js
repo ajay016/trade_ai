@@ -66,3 +66,31 @@
     }
   });
 })();
+
+const publisherForm = document.querySelector('[data-publisher-prepare]');
+publisherForm?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = publisherForm.querySelector('button');
+  if (button.disabled) return;
+  const notice = document.querySelector('[data-publisher-result]');
+  const body = new FormData(publisherForm);
+  body.set('action', button.value);
+  button.disabled = true;
+  notice.textContent = 'Checking approved accounts and channels…';
+  try {
+    const response = await fetch(location.pathname, {
+      method: 'POST', body, credentials: 'same-origin', cache: 'no-store',
+      headers: {'X-Requested-With': 'XMLHttpRequest'},
+    });
+    if (response.redirected) {
+      notice.textContent = 'Your session expired. Sign in again.';
+      return;
+    }
+    const result = await response.json();
+    notice.textContent = result.message;
+  } catch {
+    notice.textContent = 'The website could not confirm publisher setup. Retry to check the saved configuration.';
+  } finally {
+    button.disabled = false;
+  }
+});

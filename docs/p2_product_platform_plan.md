@@ -931,3 +931,7 @@ payments remain deferred. These dependencies do not block further local coding.
 <!-- account-adapter-20261103-end -->
 
 Categorized completed/left checklist and exact next integration: [product_account_adapter.md](product_account_adapter.md).
+
+## November 6 — Phase 8.4f owner billing rule
+
+An active root’s own MT5 accounts have billing access without a subscription or account-slot limit. Never create a synthetic subscription to represent that exemption. It ends when the owner loses root status or is disabled. Customer accounts, including those managed by an admin, use their actual owner’s paid, grace or trial entitlement. All account, broker, execution and risk gates still apply.

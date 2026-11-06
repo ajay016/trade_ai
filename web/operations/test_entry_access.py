@@ -39,6 +39,17 @@ class EntryAccessTests(EntryAccessFixtures,TestCase):
     def check(self,**kwargs):
         return entry_checks(self.a.pk,worker_id=self.worker,epoch=3,at=kwargs.get('at',self.now))
 
+    def test_owner_access_skips_only_billing_and_is_rechecked_after_demotion(self):
+        self.a.owner=self.root;self.a.save()
+        self.assertEqual(self.check()['subscription']['code'],'OWNER_ACCESS_INCLUDED')
+        self.assertTrue(self.check()['prerequisites_passed'])
+        PlatformControl.objects.update(entries_blocked=True)
+        self.assertIn('OWNER_ENTRIES_STOPPED',self.check()['issues'])
+        type(self.root).objects.filter(pk=self.root.pk).update(is_superuser=False)
+        self.assertIn('SUBSCRIPTION_REQUIRED',self.check()['issues'])
+        type(self.root).objects.filter(pk=self.root.pk).update(is_superuser=True,is_active=False)
+        self.assertIn('CUSTOMER_DISABLED',self.check()['issues'])
+
     def test_active_checks_never_claim_trading_is_enabled(self):
         value=self.check()
         self.assertTrue(value['prerequisites_passed']);self.assertFalse(value['orders_enabled'])

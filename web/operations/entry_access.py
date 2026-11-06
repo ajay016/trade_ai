@@ -8,7 +8,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from billing.models import Subscription
-from billing.services import entitlement
+from billing.services import entitlement, owner_plan_exempt
 from trading.models import TradingAccount
 from .models import AccountWorker, BrokerEnrollment, AccountLease, PlatformControl
 
@@ -23,6 +23,8 @@ def subscription_access(account, *, at=None):
     now=now_checked(at)
     if not account.owner.is_active:
         return {'eligible':False,'code':'CUSTOMER_DISABLED','state':'disabled','access_until':None,'slots':0}
+    if owner_plan_exempt(account.owner):
+        return {'eligible':True,'code':'OWNER_ACCESS_INCLUDED','state':'owner','access_until':None,'slots':None}
     sub=Subscription.objects.filter(owner_id=account.owner_id).first()
     if sub is None:
         return {'eligible':False,'code':'SUBSCRIPTION_REQUIRED','state':'missing','access_until':None,'slots':0}

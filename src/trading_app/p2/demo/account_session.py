@@ -13,6 +13,16 @@ from trading_app.p2.demo.account_controller import AccountController
 from trading_app.p2.storage.journal import WriterLock
 
 
+def terminal_session_lock(workspaces, terminal_path):
+    canonical=str(Path(terminal_path).resolve()).casefold()
+    key=hashlib.sha256(canonical.encode()).hexdigest()
+    directory=Path(workspaces)/'.terminal-locks'
+    for path in (directory,*directory.parents):
+        if path.is_symlink() or getattr(path,'is_junction',lambda:False)():
+            raise ValueError('PRODUCT_WORKSPACE_REDIRECTED')
+    return WriterLock(directory/f'{key}.lock')
+
+
 class AccountSession:
     def __init__(self,binding,workspace_root,factory):
         if not isinstance(binding,AccountBinding) or not callable(factory):
@@ -30,11 +40,9 @@ class AccountSession:
                 raise ValueError('PRODUCT_WORKSPACE_REDIRECTED')
         # Lock before construction/MT5 initialization. Different account UUIDs
         # cannot run concurrently against the same terminal installation.
-        terminal=str(Path(self.binding.terminal_path).resolve()).casefold()
-        terminal_key=hashlib.sha256(terminal.encode()).hexdigest()
         stack=ExitStack()
         try:
-            stack.enter_context(WriterLock(self.root/'.terminal-locks'/f'{terminal_key}.lock'))
+            stack.enter_context(terminal_session_lock(self.root,self.binding.terminal_path))
             stack.enter_context(WriterLock(folder/'session.lock'))
             controller=self.factory(folder)
             if (not isinstance(controller,AccountController) or controller.broker.product_binding!=self.binding

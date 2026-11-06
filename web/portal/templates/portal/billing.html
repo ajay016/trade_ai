@@ -4,7 +4,7 @@
     <section class="panel"><h2>Create a package version</h2>{% include 'portal/form.html' with form=package_form %}</section>
   {% else %}
     <section class="panel"><h2>Your access</h2>
-      {% if subscription %}
+      {% if root %}<p>Your own MT5 accounts have owner access without a subscription or billing slot limit.</p>{% elif subscription %}
         <span class="badge">{{ subscription.state }}</span>
         <dl class="details"><dt>Package</dt><dd>{{ subscription.package.name }}</dd>
           <dt>Accounts allowed</dt><dd>{{ subscription.slots }}</dd>

@@ -1,0 +1,41 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block title %}Exness demo controller · SignalDesk{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/legacy_console.css' %}">{% endblock %}
+{% block panel_body %}
+<main id="content" class="legacy-console">
+<header><a href="/controllers/">← Operations</a><h1>Exness demo controller</h1><p>Original Telegram trading session · Exness demo only</p></header>
+<nav aria-label="Demo session sections"><a href="?tab=control" {% if tab == 'control' %}aria-current="page"{% endif %}>Session</a><a href="?tab=messages" {% if tab == 'messages' %}aria-current="page"{% endif %}>Messages &amp; outcomes</a><a href="?tab=logs" {% if tab == 'logs' %}aria-current="page"{% endif %}>Incident log</a><a href="?tab=coverage" {% if tab == 'coverage' %}aria-current="page"{% endif %}>Day coverage</a></nav>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if tab == 'control' %}
+<div data-controller-result aria-live="polite">{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}</div>
+<div class="session-grid"><section class="panel"><h2>Session status</h2>
+<strong class="session-state" data-session-state>{{ status.state|default:'Status unavailable' }}</strong>
+<dl><dt>Heartbeat (UTC)</dt><dd data-field="heartbeat">{{ status.heartbeat|default:'No heartbeat' }}</dd><dt>Mode</dt><dd data-field="mode">{{ status.mode|default:'Unknown' }}</dd><dt>Saved halt</dt><dd data-field="halt">{{ status.halt|yesno:'Yes,No,Unknown' }}</dd>
+<dt>Last error</dt><dd data-field="error">{{ status.error|default:'None recorded' }}</dd><dt>Last recovery result</dt><dd data-field="recovery">{{ status.recovery|default:'None recorded' }}</dd><dt>Last panel request</dt><dd data-field="request">{{ status.last_request.result|default:"None recorded" }}</dd><dt>Last decision</dt><dd data-field="decision">{{ status.decision.outcome|default:'None recorded' }}</dd></dl>
+<a href="?tab=control" data-refresh>Refresh status</a></section>
+<section class="panel"><h2>Controller actions</h2><p>Start and restart can place demo orders on eligible signals. Stop ends automation and leaves positions and pending orders open.</p>
+<div class="session-actions">{% for action,label,ticket in controls %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="ticket" value="{{ ticket }}"><button {% if action == 'start' %}class="primary"{% endif %}>{{ label }}</button></form>{% endfor %}</div>
+<p>Recovery checks broker records and leaves the controller stopped. After a pass, choose Start separately.</p></section></div>
+<details><summary>Equivalent PowerShell commands</summary><p>From the project folder, use the original controller command guide for your host’s configured terminal path.</p><pre>.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run status
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run stop
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run resume --terminal-path "&lt;Exness terminal64.exe&gt;"
+.\venv\Scripts\python.exe -m trading_app.services.p2_demo_run run --terminal-path "&lt;Exness terminal64.exe&gt;"</pre></details>
+{% elif tab == 'messages' %}
+<section class="panel"><h2>Retained channel messages</h2><p>Shows locally recorded revisions. Missing history cannot establish what the channel posted while the controller was offline. Entry allocations belong to the signal group; management outcomes are linked to the recorded revision.</p>
+<form method="get" class="table-filters"><input type="hidden" name="tab" value="messages"><label>Message ID or UTC receipt date<input name="q" maxlength="32" value="{{ request.GET.q }}" placeholder="ID or YYYY-MM-DD"></label><button>Search</button></form>
+{% if evidence %}<p>{{ evidence.total }} matching revisions · {{ evidence.retention_days }}-day retention</p>
+{% for row in evidence.items %}<details class="message-row"><summary>#{{ row.id }} · {{ row.published }} · {{ row.outcome }}</summary><p>{{ row.text }}</p><dl><dt>Source</dt><dd>{{ row.capture }} · {{ row.kind }}</dd><dt>Parsed action</dt><dd>{{ row.action }}</dd><dt>Saved reason</dt><dd>{% firstof row.reason row.explanation 'No reason recorded' %}</dd>
+{% if row.management %}<dt>Management</dt><dd>{{ row.management }}{% for target in row.targets %}<div>{{ target.operation }} · Allocation {{ target.allocation|default:'unresolved' }} · {{ target.result }}</div>{% endfor %}
+{% for action in row.checked_actions %}<div>Allocation {{ action.allocation }} · {{ action.journal_status }} · corroborated in saved broker evidence: {{ action.corroborated_in_saved_broker_snapshot|yesno:'Yes,No' }}</div>{% endfor %}</dd>{% endif %}{% for leg in row.legs %}<dt>Allocation {{ leg.allocation|default:'unknown' }}</dt><dd>{{ leg.state }} · History verified: {{ leg.history_verified|yesno:'Yes,No' }}</dd>{% endfor %}</dl></details>{% empty %}<p>No retained messages match this selection.</p>{% endfor %}
+<p>Page {{ evidence.page }} of {{ evidence.pages }} · {% if evidence.page > 1 %}<a href="?tab=messages&amp;q={{ request.GET.q|urlencode }}&amp;page={{ evidence.page|add:'-1' }}">Previous</a>{% endif %} {% if evidence.page < evidence.pages %}<a href="?tab=messages&amp;q={{ request.GET.q|urlencode }}&amp;page={{ evidence.page|add:'1' }}">Next</a>{% endif %}</p>{% endif %}</section>
+{% elif tab == 'coverage' %}
+<section class="panel"><h2>Retained message coverage</h2><p>Unique messages by publication date (UTC), within the current retention window. A date with messages does not certify a completed trading day. Recorded entry attempts and management records are evidence of activity; neither proves a fill.</p>
+<div class="table-scroll"><table><thead><tr><th scope="col" aria-label="Serial number">#</th><th>UTC date</th><th>Messages</th><th>Original live receipts</th><th>Saved decisions</th><th>Entry attempt evidence</th><th>Management records</th><th>Maximum receipt-to-attempt delay</th></tr></thead><tbody>
+{% for day in coverage.days %}<tr><td>{{ forloop.counter }}</td><td>{{ day.day }}</td><td>{{ day.messages }}</td><td>{{ day.live }}</td><td>{{ day.decisions }}</td><td>{{ day.entry_evidence }}</td><td>{{ day.management }}</td><td>{% if day.timed_entries %}{{ day.max_receipt_to_attempt_s }} seconds ({{ day.timed_entries }} timed entries){% else %}No comparable timing{% endif %}</td></tr>{% empty %}<tr><td colspan="8">No retained message evidence.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h2>Previously audited dates</h2><p>The frozen eight-day review includes a partial October 29. Overlapping dates above are not additional days.</p>{% for day in coverage.previous_days %}<p>{{ day.date }} · {{ day.actionable }} actionable or needing review · {{ day.no_live_actionable }} without a live receipt</p>{% empty %}<p>No archived audit available.</p>{% endfor %}</section>
+{% else %}
+<section class="panel"><h2>Recent controller evidence</h2><p>Newest 100 saved events. A handled error alone does not prove a crash. If no cause was recorded, the cause is unknown.</p>{% for warning in warnings %}<p>{{ warning }}</p>{% endfor %}
+{% for kind,at,record in logs %}<details><summary>{{ at|date:'Y-m-d H:i:s' }} UTC · {{ kind }} · {% firstof record.reason record.error_type record.result record.state 'Recorded event' %}</summary><dl>{% for name,value in record.items %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></details>{% empty %}<p>No events available.</p>{% endfor %}</section>
+{% endif %}
+</main>{% if tab == 'control' %}<script src="{% static 'portal/legacy_console.js' %}" defer></script>{% endif %}
+{% endblock %}

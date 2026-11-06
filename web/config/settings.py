@@ -99,3 +99,6 @@ WORKER_ENCRYPTION_KEY = os.environ.get("WEB_WORKER_ENCRYPTION_KEY", "")
 WORKER_CA_FILE = os.environ.get("WEB_WORKER_CA_FILE", "")
 WORKER_ALLOWED_HOSTS = os.environ.get("WEB_WORKER_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 WORKER_ALLOW_LOOPBACK_HTTP = DEBUG and os.environ.get("WEB_WORKER_ALLOW_LOOPBACK_HTTP", "0") == "1"
+
+# Optional host setting; never accept a terminal path from a browser request.
+OWNER_DEMO_TERMINAL = os.environ.get('WEB_OWNER_DEMO_TERMINAL', '')

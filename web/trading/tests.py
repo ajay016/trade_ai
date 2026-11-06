@@ -33,6 +33,20 @@ class CapacityTests(TestCase):
         self.sub=grant_trial(self.root,self.owner,self.package,4)
         grant_trial(self.root,self.other,self.package,4)
 
+    def test_owner_can_register_without_a_subscription_or_slot_limit(self):
+        from billing.models import Subscription
+        for n in range(5):
+            account,created=create_draft_account(self.root,payload(str(200000+n)))
+            self.assertTrue(created)
+            self.assertEqual(account.owner,self.root)
+        self.assertFalse(Subscription.objects.filter(owner=self.root).exists())
+        type(self.root).objects.filter(pk=self.root.pk).update(is_superuser=False,is_staff=True)
+        with self.assertRaisesMessage(ValidationError,'active subscription'):
+            create_draft_account(self.root,payload('300000'))
+        type(self.root).objects.filter(pk=self.root.pk).update(is_superuser=True,is_active=False)
+        with self.assertRaisesMessage(ValidationError,'inactive'):
+            create_draft_account(self.root,payload('300000'))
+
     def test_addition_has_no_execution_or_raw_login_storage(self):
         obj,created=create_draft_account(self.owner,payload())
         self.assertTrue(created)

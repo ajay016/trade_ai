@@ -31,6 +31,7 @@ class NativeChecks:
             'demo': getattr(account, 'trade_mode', None) == 0,
             'hedging': getattr(account, 'margin_mode', None) == 2,
             'connected': getattr(terminal, 'connected', None) is True,
+            'terminal_algo_trading': getattr(terminal, 'trade_allowed', None),
             'trade_allowed': all((getattr(account, 'trade_allowed', False),
                                   getattr(account, 'trade_expert', False),
                                   getattr(terminal, 'trade_allowed', False),

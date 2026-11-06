@@ -50,6 +50,8 @@ def recover_verified_broker(broker, settings, audit_path, clock):
         facts = broker.snapshot(require_fresh_quote=False)
     finally:
         broker.review_account_movements = False
+    if all(facts[k] for k in ('demo', 'hedging', 'connected')) and facts.get('terminal_algo_trading') is False:
+        raise ValueError('P2_DEMO_TERMINAL_ALGO_TRADING_OFF')
     if not all(facts[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
     if facts['positions'] or facts['pending_orders']:

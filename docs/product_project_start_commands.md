@@ -129,3 +129,26 @@ Telegram status and sign-in now update in place on the owner screen. A connectio
 Accounts: open the card directory at /accounts/. Choose Add account to open the dialog. Select Demo or Real and enter the MT5 server and numeric login. After registration, use Continue to account connection. Credentials, terminal verification and readiness are separate steps. Saving and verification update the current page and report the result inline.
 
 Open /packages/ in the owner workspace. Choose Create plan, or use the tabs for customer invoices and USDT quotes, submitted receipts, and receiving destinations. Use Receipt reviews → Review receipt for an individual decision. All actions use the dashboard; no new startup command.
+
+
+## Original Exness controller and product account routes
+
+Use **Operations → Exness Telegram demo controller** (local Windows only),
+or open /controllers/demo-session/. Exact original PowerShell equivalents for
+Start, Stop, Restart, status and read-only recovery are in p2_project_start_commands.md.
+For a private read-only diagnostic from the project directory:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_owner_console status
+.\venv\Scripts\python.exe -m trading_app.services.p2_owner_console coverage
+.\venv\Scripts\python.exe -m trading_app.services.p2_owner_console evidence --page 1
+.\web\.venv\Scripts\python.exe web/manage.py product_terminal_resources baseline --owner platformowner
+```
+
+**Account setup centre → Account configuration → Connect reviewed message routes**
+registers the channels in that account’s exact prepared manifest. This is separate
+from replay routing and from permission to execute orders. The equivalent is
+`product_account_configuration routes --owner platformowner --account ACCOUNT_UUID --configuration CONFIGURATION_UUID --reviewed-digest REVIEWED_DIGEST`
+through the existing web/manage.py command runner. No new database migration.
+
+The owner’s accounts no longer need a subscription or account slots. Customer rules still apply to customer-owned accounts. The Telegram page’s **Prepare publisher transport** checks the approved channel set and creates/reuses an encrypted publish-only credential without exposing its secret. Equivalent command: `.\web\.venv\Scripts\python.exe web/manage.py product_publisher_setup --owner platformowner`. This validates the publisher configuration without starting the collector or enabling the gateway.

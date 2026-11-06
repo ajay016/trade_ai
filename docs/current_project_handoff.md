@@ -5962,3 +5962,5 @@ The MT5 connection screen now puts the last failure, retry eligibility and prima
 The MT5 account summary shows the registered server, masked login and a password-presence indicator independent of the last verification result. A retry uses the existing protected credentials. Only an explicit replacement asks for the full matching login and new password. Status reads do not fetch or decrypt the protected secret. The 31 focused browser and enrollment checks passed using synthetic credentials.
 
 The owner billing workspace now separates the plan catalogue, customer invoices and quotes, receiving methods, and receipt reviews. The product guides cover navigation and the customer subscription page keeps its original workflow.
+
+Owner demo update (November 6): [verified local results and remaining acceptance](product_demo_console_acceptance.md). Active root-owned accounts now have built-in billing access. Exness and IC Markets passed read-only preparation, recovery was exercised on flat Exness, and the two-account order-enabled run is pending.

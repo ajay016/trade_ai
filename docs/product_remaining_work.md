@@ -9,6 +9,16 @@ This is the current concise checklist. Older dated checkpoints remain historical
 The existing owner demo controller is separate and was not restarted or modified
 by a product command during this continuation.
 
+## Current November 6 decision and verified local state
+
+- **8.4f:** Active root-owned MT5 accounts are automatically eligible on billing grounds, with no plan, paid invoice, expiry or subscription slot requirement. Registration and dispatch use the account owner's role, not the operator viewing the screen. Customers and staff-only users retain the normal billing gates. Broker identity, account capacity on the Windows host, approvals, risk checks and disabled-account restrictions still apply.
+- **8.6 original Exness console:** Operations → Exness Telegram demo controller now provides Start, Stop, Restart, read-only recovery, advancing heartbeat, private retained messages, incident diagnostics and day coverage. Local process and browser acceptance passed. Actual read-only recovery passed. No real trading Start or Restart was performed.
+- **8.6c.3b:** Both installed terminals passed identity and exact-policy preparation. Both owner accounts now have reviewed live signal routes, approvals and private exported manifests. The product Telegram session is connected. Native authorization and live dispatch remain switched off; new entries remain blocked. Recorded setup is separate from a running gateway/supervisor or observed fill.
+- **8.5e / 8.6g / 2.1–2.2:** The 31-day Exness capture contained 294 deal rows. Twelve trading rows still lack a verified ledger link. IC Markets returned one deal row. Both had zero open positions at capture. Two terminals were measured at idle, without a production load/capacity claim. Eight previously audited dates plus October 30 give nine distinct dates with evidence, not nine clean passes.
+- **Remaining:** A controlled order-enabled two-account session, real fill/close/restart/uncertain-result acceptance, sustained loaded-terminal measurement, ten-day trading audit, and live-host/domain/payment/email acceptance. No public plan is required to test the owner's accounts. Use the newer checkpoint above instead of the historical connection/subscription statements below.
+
+**Latest two-account check:** Exness product recovery passed. IC Markets product recovery identified its terminal Algo Trading switch as off. Both checks sent zero orders. Publisher validation passed twice for two routes and reused the same credential. [Acceptance evidence and limits](product_demo_console_acceptance.md).
+
 ## Local PC
 
 ### Implemented and tested in this continuation
@@ -36,6 +46,7 @@ UI redesign and local acceptance details are tracked in [product_local_completio
 
 | Phase/subphase | Remaining work | Dependency / status |
 |---|---|---|
+| 8.6 owner controller controls — first local implementation | Operate the original Exness Telegram demo controller from the owner panel: start, confirm an advancing heartbeat, inspect the last signal and halt cause, request stop and confirm exit, run read-only recovery, then start again separately | Owner screen and lifecycle handling implemented. Browser and isolated process tests pass, including duplicate prevention, graceful restart and failed recovery. Actual trading-session lifecycle acceptance remains; the real original controller was left stopped. |
 | 8.6c.3b / 8.4f actual activation | Separate Telegram collector login, approval and entitlement setup | Both credentials and manifests now exist; both actual broker preparations and local HTTPS handshake passed. No approvals/routes/subscriptions yet; execution remains inactive |
 | 8.6e / 8.6f acceptance | Real broker acceptance of closure-only workers, unknown-send reconciliation and same-host recovery | Local components implemented; product activation, controlled broker tests and actual Windows reboot/service tests remain. Unknown outcomes without broker proof stay blocked. See product_emergency_recovery.md |
 | 8.5e remaining | Real customer attribution acceptance and additional evidence for unknown/manual rows | No manual origin is inferred from an unmatched bot ledger |

@@ -22,6 +22,56 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_original_controller_console_owner_browser(self):
+        from unittest.mock import patch
+        from datetime import UTC, datetime
+        state={'state':'STOPPED','exclusive_lock':False,'halt':False,'decision':{},'started':None,'mode':'READY_TO_START'}
+        calls=[]
+        def stand_in(action,*args):
+            if action=='status':
+                if state['exclusive_lock']:
+                    state.update(heartbeat=datetime.now(UTC).isoformat(),age=0,telegram_seen=True)
+                return state.copy()
+            if action=='coverage':
+                return {'days':[dict(day='2026-10-30',messages=3,live=2,entry_evidence=1,decisions=2,management=0,timed_entries=0)],'previous_days':[]}
+            if action=='evidence':
+                return {'total':1,'page':1,'pages':1,'retention_days':10,'items':[dict(id=7,text='Fixture OPEN',outcome='MISSING_DECISION')]}
+            calls.append(action)
+            if action in ('start','restart'):
+                state.update(state='CONNECTED_IDLE',exclusive_lock=True,started=datetime.now(UTC).isoformat())
+            elif action=='stop':state.update(state='STOPPED',exclusive_lock=False)
+            return {'result': 'P2_DEMO_RESTART_CHECK_PASSED' if action=='resume' else 'REQUEST_ACCEPTED'}
+        with patch('portal.legacy_console.gateway',side_effect=stand_in):
+            self.login('owner');self.go('/controllers/')
+            self.page.get_by_role('link',name='Exness Telegram demo controller').click()
+            for width in (1440,768,390):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+                folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/demo-console'
+                folder.mkdir(parents=True,exist_ok=True)
+                self.page.screenshot(path=str(folder/f'owner-console-{width}.png'),animations='disabled')
+            self.page.get_by_role('button',name='Start demo trading',exact=True).click()
+            expect(self.page.locator('[data-controller-result]')).to_contain_text('REQUEST ACCEPTED')
+            self.page.get_by_role('link',name='Refresh status').click()
+            expect(self.page.locator('[data-session-state]')).to_have_text('Listening for signals',timeout=12000)
+            self.page.get_by_role('button',name='Restart demo trading').click()
+            expect(self.page.locator('[data-controller-result]')).to_contain_text('REQUEST ACCEPTED')
+            self.page.get_by_role('button',name='Stop controller').click()
+            expect(self.page.locator('[data-session-state]')).to_have_text('STOPPED')
+            self.page.get_by_role('button',name='Check recovery').click()
+            expect(self.page.locator('[data-controller-result]')).to_contain_text('Recovery passed')
+            self.assertEqual(calls,['start','restart','stop','resume'])
+            self.page.get_by_role('link',name='Messages & outcomes').click()
+            self.page.get_by_text('#7',exact=False).first.click()
+            expect(self.page.get_by_text('Fixture OPEN')).to_be_visible()
+            self.page.get_by_role('link',name='Day coverage').click()
+            expect(self.page.get_by_text('2026-10-30',exact=True)).to_be_visible()
+            with patch('portal.legacy_console.collect',return_value=([('diagnostic',timezone.now(),{'error_type':'FixtureError'})],[],0)):
+                self.page.get_by_role('link',name='Incident log').click()
+                expect(self.page.locator('summary').filter(has_text='FixtureError')).to_be_visible()
+            self.go('/overview/');self.logout();self.login('alice')
+            self.assertEqual(self.go('/controllers/demo-session/').status,403)
+
     def test_owner_telegram_login_through_panel(self):
         from unittest.mock import patch
         self.login('owner')
@@ -50,6 +100,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.get_by_role('button', name='Check connection').click()
             expect(self.page.get_by_role('status')).to_contain_text('connection verified')
             self.assertEqual([c.args[0] for c in worker.call_args_list], ['send','send','check','code','code','password','check'])
+            with patch('operations.publisher_setup.prepare', return_value={'account_routes':2}):
+                self.page.get_by_role('button',name='Prepare publisher transport').click()
+                expect(self.page.locator('[data-publisher-result]')).to_contain_text('2 account routes')
             self.assertEqual(panel_navigations, [])
             for width in (390, 768, 1440):
                 self.page.set_viewport_size({'width':width,'height':900})

@@ -44,6 +44,17 @@ class OpenRecoveryTests(TestCase):
         f.emit('OPEN GOLD BUYS',6)
         self.assertEqual(len(f.n.sends),6,f.decision(6))
 
+    def test_disabled_terminal_algo_trading_blocks_recovery_with_specific_reason(self):
+        f=self.f
+        self.stop()
+        actual=f.b.snapshot
+        def disabled(**options):
+            return dict(actual(**options),terminal_algo_trading=False,trade_allowed=False)
+        with patch.object(f.b,'snapshot',side_effect=disabled):
+            with self.assertRaisesRegex(ValueError,'P2_DEMO_TERMINAL_ALGO_TRADING_OFF'):
+                self.recover()
+        self.assertFalse(f.n.sends)
+
     def test_missing_protection_keeps_halt(self):
         f=self.f;f.emit('OPEN GOLD SELLS',1);self.stop()
         f.n.positions[0].sl=0

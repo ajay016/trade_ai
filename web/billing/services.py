@@ -8,6 +8,11 @@ from .dates import next_month, resumed_expiry
 from .models import BillingPolicy, Subscription, Invoice, BillingAudit, AccessInterval, ExtensionRequest
 
 
+def owner_plan_exempt(account_owner):
+    """Only an active root's own brokerage accounts have unmetered billing access."""
+    return account_owner.is_active and account_owner.is_superuser
+
+
 def root_required(actor):
     if not actor.is_active or not actor.is_superuser:
         raise PermissionDenied("Root permission required")

@@ -55,7 +55,8 @@ def terminal_resources(request):
             return redirect(request.path)
         except (ValidationError,ValueError,TypeError) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'RESOURCE_REQUEST_INVALID'
-    return render(request,'portal/terminal_resources.html',dict(samples=service.history(request.user),
+    samples=list(service.history(request.user))
+    return render(request,'portal/terminal_resources.html',dict(samples=samples,baselines=service.baselines(samples),
         request_id=uuid.uuid4(),error=error))
 
 
@@ -358,6 +359,8 @@ def account_configuration(request,account_id):
                 uploaded=request.FILES.get('manifest')
                 if not uploaded:raise ValidationError('CONFIGURATION_FILE_REQUIRED')
                 row=service.stage(request.user,account_id,uploaded.read(32769));message=row.code
+            elif action=='routes':
+                message=service.routes(request.user,account_id,identifier,request.POST.get('reviewed_digest'))['status']
             elif action in ('prepare','approve','revoke','export','reconcile'):
                 args=[request.user,account_id,identifier]
                 if action=='approve':args.append(request.POST.get('reviewed_digest'))

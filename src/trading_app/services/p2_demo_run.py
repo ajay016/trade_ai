@@ -1,15 +1,17 @@
 """Approved single-account foreground demo controller. Never a real-money service."""
 import argparse
 import asyncio
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, replace
 from datetime import timedelta
 import json
 import multiprocessing
+import os
 from pathlib import Path
 import secrets
 import signal
 import time
+from uuid import UUID
 
 from trading_app.config import HistoryOffsetMode, load_settings
 from trading_app.p2.config import load_recorder_settings, local_path
@@ -278,8 +280,42 @@ def session(root, settings, telegram_settings, proposed, seconds, recovery=False
         source.close()
 
 
+@contextmanager
+def stop_transition(root):
+    deadline=time.monotonic()+3
+    with ExitStack() as stack:
+        while True:
+            try:
+                stack.enter_context(WriterLock(local_path(root,'.secrets/p2/stop-transition.lock')))
+                break
+            except RuntimeError as exc:
+                if not str(exc).startswith('P2_ALREADY_RUNNING') or time.monotonic()>=deadline:
+                    raise
+                time.sleep(.02)
+        yield
+
+
+def clear_start_stop_request(root, marker):
+    # A delayed web launch must never erase a stop submitted after its admission.
+    # The manual CLI still clears its previous session's stop on explicit start.
+    with stop_transition(root):
+        token=os.environ.get('P2_PANEL_RUN_REQUEST')
+        if token:
+            folder=local_path(root,'.secrets/p2/panel')
+            receipt=json.loads((folder/(str(UUID(token))+'.json')).read_text(encoding='utf-8'))
+            latest=json.loads((folder/'last.json').read_text(encoding='utf-8'))
+            epoch_path=folder/'stop-stamp.json'
+            epoch=json.loads(epoch_path.read_text(encoding='utf-8'))['id'] if epoch_path.exists() else None
+            stop=json.loads(marker.read_text(encoding='utf-8')) if marker.exists() else {}
+            if (latest.get('request_id')!=token or receipt.get('stop_epoch')!=epoch or
+                    stop.get('requested_at','')>=receipt['at']):
+                raise ValueError('P2_DEMO_PANEL_START_CANCELLED')
+        marker.unlink(missing_ok=True)
+
+
 def request_stop(root):
-    atomic_json(paths(root)['stop_request'], {'requested_at': utcnow().isoformat()})
+    with stop_transition(root):
+        atomic_json(paths(root)['stop_request'], {'requested_at': utcnow().isoformat()})
     return {'status': 'P2_DEMO_STOP_REQUESTED', 'orders_enabled': False,
             'interpretation': 'WAIT_FOR_STOPPED_DOES_NOT_CLOSE_POSITIONS'}
 
@@ -310,9 +346,13 @@ def run(root, seconds=None, terminal_path=None, *, recovery=False, pending_polic
             mt5_history_time_offset_hours=0)
         if terminal_path:
             settings = replace(settings, mt5_terminal_path=Path(terminal_path))
+        if settings.mt5_terminal_path:
+            from trading_app.p2.demo.account_session import terminal_session_lock
+            workspace=os.environ.get('P2_ACCOUNT_WORKSPACES') or local_path(root,'data/product_platform/account_runtime/workspaces')
+            stack.enter_context(terminal_session_lock(workspace,settings.mt5_terminal_path))
         target = p['recovery'] if recovery else p['report']
         if not recovery:
-            p['stop_request'].unlink(missing_ok=True)
+            clear_start_stop_request(root,p['stop_request'])
         atomic_json(target, {'status': 'P2_DEMO_RESTART_CHECKING' if recovery else 'P2_DEMO_CONTROLLER_STARTING', 'state': 'STARTING',
             'heartbeat_at': utcnow().isoformat(), 'owner_approved': True, 'orders_enabled': False})
         worker = multiprocessing.get_context('spawn').Process(

@@ -5,7 +5,8 @@ import subprocess
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.http import HttpResponse
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -65,6 +66,22 @@ def connection(request):
              and request.META.get("REMOTE_ADDR") in {"127.0.0.1", "::1"})
     if not (request.is_secure() or local):
         return HttpResponse("Use HTTPS or open this page on localhost.", status=403)
+    if request.method=='POST' and request.POST.get('action')=='prepare_publisher':
+        from operations.publisher_setup import prepare
+        from django.contrib import messages
+        try:
+            report=prepare(request.user)
+            message = f"Publisher configuration validated for {report['account_routes']} account routes. No collector was started."
+            success = True
+        except ValidationError as exc:
+            message, success = ' '.join(exc.messages), False
+        except (OSError,subprocess.SubprocessError,ImproperlyConfigured):
+            message = 'Publisher validation unavailable. Check the trading environment and worker encryption settings.'
+            success = False
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'message': message, 'success': success}, status=200 if success else 422)
+        messages.add_message(request, messages.SUCCESS if success else messages.ERROR, message)
+        return redirect('telegram-connection')
     state = request.session.get("telegram_connection", {})
     stage = state.get("stage", "phone")
     inline = request.method == 'POST' and request.headers.get('X-Requested-With') == 'XMLHttpRequest'
