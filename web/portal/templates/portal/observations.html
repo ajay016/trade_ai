@@ -1,1 +1,9 @@
-<section class="panel"><h2>Account status</h2>{% for state in observations.states %}<article class="package-row"><h3>{{ state.label }}</h3><span class="badge">{{ state.status }}</span><p>{% if state.stale %}No fresh heartbeat. Last reported: {{ state.last_reported_status|default:'none' }}{% else %}Reported {{ state.age_seconds }} seconds ago{% endif %}</p></article>{% empty %}<p>No account observations.</p>{% endfor %}</section>{% include 'portal/incident_history.html' %}
+{% if page == 'notifications' %}
+<section class="panel"><h2>Account updates</h2>
+  <div class="checks-grid" data-card-row>{% for state in observations.states|slice:':4' %}{% include 'portal/operations_state.html' %}{% empty %}<p>No account observations.</p>{% endfor %}</div>
+  {% if observations.states|length > 4 %}<details><summary>More accounts</summary><div class="checks-grid" data-card-row>{% for state in observations.states|slice:'4:' %}{% include 'portal/operations_state.html' %}{% endfor %}</div></details>{% endif %}
+</section>
+{% include 'portal/incident_history.html' with history_title='Activity timeline' %}
+{% else %}
+<div class="card-row activity-feed" data-card-row><section class="panel"><h2>Account status</h2><div class="heartbeat-list">{% for state in observations.states %}<article class="package-row"><h3>{{ state.label }}</h3><span class="badge">{{ state.status }}</span><p>{% if state.stale %}No fresh heartbeat. Last reported: {{ state.last_reported_status|default:'none' }}{% else %}Reported {{ state.age_seconds }} seconds ago{% endif %}</p></article>{% empty %}<p>No account observations.</p>{% endfor %}</div></section>{% include 'portal/incident_history.html' %}</div>
+{% endif %}

@@ -1,0 +1,9 @@
+<div class="plan-list" data-card-row>
+  {% for package in packages %}
+    <article><h3>{{ package.name }} <small>v{{ package.version }}</small></h3>
+      <strong>{{ package.currency }} {{ package.price }}</strong>
+      <p>{% if package.mode == 'bundle' %}{{ package.bundle_size }} accounts{% else %}Per account{% endif %} · Calendar month</p>
+    </article>
+  {% empty %}<p>No packages published yet.</p>{% endfor %}
+</div>
+{% include 'portal/pagination.html' with paging=package_pages %}

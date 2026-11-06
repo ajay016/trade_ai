@@ -1,0 +1,65 @@
+/* Each template chooses which activities belong in a row. Only siblings in
+   that rendered row stretch together; independent rows size to their content. */
+.app [data-card-row] {
+  display:grid;
+  grid-template-columns:var(--page-columns, repeat(2,minmax(0,1fr)));
+  gap:14px; align-items:stretch; margin:0 0 16px;
+}
+.app [data-card-row] > * { min-width:0; margin:0; height:auto; align-self:stretch; }
+.app .workspace [data-card-row] > .panel { margin:0; height:auto; }
+.app [data-card-row] > :only-child { grid-column:1/-1; }
+.app .workspace-users .table-toolbar, .app .list-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.app .access-desk { --page-columns:minmax(0,1fr) minmax(0,1.3fr); }
+.app .catalogue-editor { --page-columns:minmax(0,1.2fr) minmax(0,1fr); }
+.app .access-invoices { --page-columns:minmax(0,1fr) minmax(0,1.35fr); }
+.app .quote-grid,.app .directory-grid,.app .checks-grid,.app .resource-grid {
+  --page-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
+}
+.app .directory-link,.app .link-menu a { display:flex; align-items:center; gap:12px; }
+.app .directory-link svg { color:var(--desk-accent-ink); }
+.app .directory-link span,.app .link-menu a span { margin-left:auto; }
+.app .directory-grid a:hover,.app .link-menu a:hover { border-color:var(--desk-accent-line); background:var(--desk-sunken); }
+.app .link-menu a { padding:12px 0; border-top:1px solid var(--desk-line); }
+.app .identity-desk { --page-columns:minmax(0,1.2fr) minmax(0,1fr); }
+.app .identity-initial { float:right; display:grid; place-items:center; width:42px; height:42px; border-radius:12px; background:var(--desk-accent-soft); color:var(--desk-accent-ink); font-size:19px; }
+.app .workspace-profile .details { margin-top:14px; }
+.app .checks-grid > article,.app .resource-grid > article,.app .observer-actions > article {
+  background:var(--desk-surface); border:1px solid var(--desk-line); border-radius:12px; padding:12px;
+}
+.app .checks-grid { margin:12px 0 0; }
+.app .plan-list { --page-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); }
+.app .plan-list article { padding:12px; border-radius:12px; background:var(--desk-sunken); }
+.app .plan-list article strong { display:block; font-size:18px; color:var(--desk-accent-ink); }
+.app .workspace-notifications .ops-state small { display:block; margin-top:6px; color:var(--desk-muted); }
+.app .activity-feed { --page-columns:minmax(230px,.7fr) minmax(0,1.5fr); }
+.app .heartbeat-list { max-height:37rem; overflow:auto; }
+.app .heartbeat-list article { display:grid; grid-template-columns:1fr auto; align-items:baseline; gap:4px 8px; padding:10px 0; }
+.app .heartbeat-list h3 { min-width:0; overflow-wrap:anywhere; }
+.app .heartbeat-list p { grid-column:1/-1; margin:0; font-size:13px; }
+.app .registry-editor { --page-columns:minmax(0,1.65fr) minmax(0,1fr); }
+.app .collection-console,.app .closure-review { --page-columns:minmax(0,.8fr) minmax(0,1.2fr); }
+.app .host-enrollment,.app .config-intake,.app .mail-desk { --page-columns:minmax(0,1fr) minmax(0,1.2fr); }
+.app .telegram-signin { --page-columns:minmax(0,1.3fr) minmax(0,1fr); max-width:1040px; }
+.app .telegram-signin form,.app .mail-desk form { margin-block:14px; }
+.app .runtime-controls > :last-child,.app .closure-review > :first-child { border-top:3px solid var(--desk-danger); }
+.app .switch-strip { --page-columns:repeat(3,minmax(0,1fr)); }
+.app .switch-strip .metric { min-height:0; gap:6px; padding:12px 16px; }
+.app .setup-table progress { display:block; width:min(100%,160px); height:7px; accent-color:var(--desk-accent); margin:7px 0; }
+.app .worker-metrics { --page-columns:repeat(4,minmax(0,1fr)); }
+.app .worker-metrics .metric { min-height:0; padding:14px; }
+.app .observer-actions > article { padding:13px; }
+.app .issue-notice { max-width:46rem; margin:1rem auto; }
+.app .subtitle:empty { display:none; }
+.app .section-links { display:flex; flex-wrap:wrap; gap:6px; padding:8px 0 14px; }
+.app .section-links a { padding:5px 11px; border-radius:9px; border:1px solid var(--desk-line); background:var(--desk-surface); color:var(--desk-accent-ink); font-size:13px; }
+.app h2[id^='section-'] { scroll-margin-top:96px; }
+@media(max-width:1199px) {
+  .app .card-row,.app .billing-grid { --page-columns:minmax(0,1fr); }
+  .app .worker-metrics { --page-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:599px) {
+  .app [data-card-row] { --page-columns:minmax(0,1fr); gap:10px; }
+  .app .directory-grid { --page-columns:repeat(2,minmax(0,1fr)); }
+  .app .directory-link { flex-wrap:wrap; padding:12px; }
+  .app .heartbeat-list { max-height:20rem; }
+}

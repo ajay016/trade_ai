@@ -1,0 +1,54 @@
+# Phase 8.2 — panel layouts by page
+
+Trades, Accounts and Overview use their existing templates and styles on the shared
+workspace route. The new stylesheet loads only for the redesigned pages. Operations
+keeps its previously tested layout and stylesheet.
+
+| Local page | Layout and primary task |
+|---|---|
+| Customers | Searchable customer directory first, followed by a trial form alongside the extension request queue. |
+| Packages | Published versions alongside the version editor, receiving instructions and quotes, then a separate receipt review table. |
+| Subscription | Access and invoices share the first row. Available packages and payment instructions follow below. |
+| Incidents | Scrollable account heartbeat list beside the incident search and diagnostic history. |
+| Notifications | Recent account statuses above the personal activity timeline. Additional account statuses expand in place. |
+| Profile | Account identity and access links. |
+| More | Icon directory of permitted destinations. |
+| Help | Customer task directory or an owner readiness checklist, according to role. |
+| Account setup | Execution switches and per-account progress bars above the existing setup links. |
+| Broker catalogue | Server directory beside the broker editor. |
+| Windows hosting | Machine inventory first, with machine registration and gateway setup below. |
+| Terminal preparation | Direct links to existing terminals, templates, account preparation and preparation status. |
+| Report collection | Host collection control beside recorded collection status. |
+| Resource measurements | Samples grouped by machine, with separate process cards. |
+| Telegram and email | Telegram sign-in beside connection status. Email diagnostic action beside SMTP troubleshooting. |
+| Message rehearsal | Routing, delivery history and interpretation sections with in-page navigation. |
+| Account connection | Credentials and verification before separate entry and management prerequisite checks. |
+| Account operations | Worker metrics, connection controls and separate request/event histories. |
+| Account configuration | Credential and manifest intake side by side; recorded configurations below. |
+| Trading worker | Distinct worker requests and closure-only controls with direct navigation to recovery and history. |
+| Submission recovery | Native authorization and delivery context above the submission ledger. |
+| Close all | Confirmation controls beside account results. |
+| Maintenance | Model directory, searchable lists, grouped editable fields and compact read-only records. |
+
+Rows size to the tallest card in their own rendered row. Narrow form layouts stack
+in reading order. Changes affect presentation only.
+
+## Browser evidence
+
+The inventory visits populated owner/customer pages and maintenance forms at
+1440, 768 and 390 CSS pixels. It checks control clipping, page overflow, section
+link destinations, stylesheet isolation and the geometry of visible card pairs.
+The manifest, screenshots, detected issues and measurements are saved locally in
+`data/product_platform/browser/full-ui-audit/`.
+
+## Final local results
+
+All 76 UI and functional regression tests passed. The final populated audit passed in 94.532 seconds across 213 viewport visits (71 page/role combinations). It reported 0 issues.
+
+| Chromium width | Side-by-side comparisons | Largest top/bottom difference |
+|---|---:|---:|
+| 1440px | 117 | 0px |
+| 768px | 14 | 0px |
+| 390px | 9 | 0px |
+
+Results cover the synthetic fixtures and viewport sizes listed above. The account, trade and overview routes were checked for isolation from the redesign styles.

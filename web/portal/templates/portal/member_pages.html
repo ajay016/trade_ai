@@ -1,0 +1,38 @@
+{% if page == 'users' %}
+  {% include 'portal/customers_table.html' %}
+  <div class="card-row access-desk" data-card-row>
+    <section class="panel"><h2>Grant a trial</h2>{% include 'portal/form.html' with form=trial_form %}</section>
+    <section class="panel"><h2>Extension requests</h2>
+      {% for item in requests %}
+        <article class="package-row"><h3>{{ item.username }} · {{ item.days }} days</h3><p>{{ item.reason }}</p>{% include 'portal/form.html' with form=item.form %}</article>
+      {% empty %}<p>No pending extension requests.</p>{% endfor %}
+    </section>
+  </div>
+{% elif page == 'profile' %}
+  <div class="card-row identity-desk" data-card-row>
+    <section class="panel identity-card"><span class="identity-initial" aria-hidden="true">{{ request.user.email|first|upper }}</span>
+      <h2>Your profile</h2><strong>{{ request.user.email }}</strong>
+      <dl class="details"><dt>Username</dt><dd>{{ request.user.username }}</dd><dt>Timezone</dt><dd>{{ request.user.timezone }}</dd><dt>Role</dt><dd>{% if root %}Owner{% else %}Customer{% endif %}</dd></dl>
+    </section>
+    <nav class="panel link-menu" aria-label="Account workspace"><h2>Account workspace</h2>
+      <a href="/accounts/">Trading accounts <span>→</span></a>
+      <a href="/subscription/">Subscription and invoices <span>→</span></a>
+      <a href="/{% if root %}incidents{% else %}notifications{% endif %}/">Account activity <span>→</span></a>
+    </nav>
+  </div>
+{% elif page == 'more' %}
+  <nav class="directory-grid" data-card-row aria-label="Workspace pages">
+    {% for key,label in nav %}<a class="panel directory-link" href="/{{ key }}/"><svg class="desk-icon" aria-hidden="true"><use href="#desk-{{ key }}"></use></svg><strong>{% if key == 'controllers' %}Operations{% else %}{{ label }}{% endif %}</strong><span aria-hidden="true">→</span></a>{% endfor %}
+    <a class="panel directory-link" href="/"><strong>Public website</strong><span aria-hidden="true">↗</span></a>
+  </nav>
+{% elif readiness %}
+  <section class="panel"><header class="list-heading"><h2>Release readiness</h2><span class="badge">Release ready: {{ readiness.release_ready|yesno:'Yes,No' }}</span></header>
+    <div class="checks-grid" data-card-row>{% for check in readiness.checks %}<article><h3>{{ check.name }}</h3><span class="badge">{{ check.status }}</span><p>{{ check.detail }}</p></article>{% endfor %}</div>
+  </section>
+{% else %}
+  <nav class="directory-grid" data-card-row aria-label="Workspace help">
+    <a class="panel" href="/accounts/"><h2>Account connections</h2><p>Review your registered accounts and connection details.</p></a>
+    <a class="panel" href="/trades/"><h2>Trading reports</h2><p>Filter account activity or export a report.</p></a>
+    <a class="panel" href="/subscription/"><h2>Subscription</h2><p>Check access dates, invoices and payment instructions.</p></a>
+  </nav>
+{% endif %}

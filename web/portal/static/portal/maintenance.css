@@ -49,3 +49,26 @@ body.app.maintenance { display:block;background:var(--desk-canvas);color:var(--d
  .maintenance.dashboard #content-main,.maintenance.dashboard #content-related { width:100%;float:none }
  .maintenance.dashboard #content-related { margin-top:18px }
 }
+
+/* Maintenance index is a model directory. Long billing lists get their own row. */
+.maintenance.dashboard #content-main,.maintenance.dashboard #content-related { width:100%; float:none; }
+.maintenance.dashboard #content-related { margin:14px 0 0; }
+.maintenance .maintenance-directory { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; gap:12px; }
+.maintenance .maintenance-directory .module { margin:0; min-width:0; }
+.maintenance .maintenance-directory .app-billing { grid-column:1/-1; }
+.maintenance .maintenance-directory table { min-width:0; width:100%; }
+.maintenance .maintenance-directory table th,.maintenance .maintenance-directory table td { padding:9px 8px; }
+.maintenance .maintenance-directory table caption { text-align:left; }
+.maintenance.change-list #changelist-filter h3 { margin-top:12px; }
+.maintenance #changelist.filtered { display:grid; grid-template-columns:minmax(0,1fr) minmax(185px,220px); gap:12px; border:0; background:transparent; align-items:stretch; }
+.maintenance #changelist.filtered > .changelist-form-container,.maintenance #changelist.filtered > #changelist-filter { margin:0; min-width:0; width:auto; border:1px solid var(--desk-line); border-radius:14px; overflow:auto; background:var(--desk-surface); }
+.maintenance #changelist.filtered > #changelist-filter h2 { margin:0; }
+.maintenance.change-form .module.aligned:not(:has(input:not([type=hidden]),textarea,select)) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.maintenance.change-form .module.aligned > h2,.maintenance.change-form .module.aligned > .description { grid-column:1/-1; }
+.maintenance.change-form .aligned .readonly { font-variant-numeric:tabular-nums; }
+@media(max-width:1100px) {
+ .maintenance .maintenance-directory,.maintenance.change-form .module.aligned:not(:has(input:not([type=hidden]),textarea,select)) { grid-template-columns:minmax(0,1fr); }
+ .maintenance #changelist.filtered { grid-template-columns:minmax(0,1fr); }
+ .maintenance #changelist.filtered > #changelist-filter { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+ .maintenance #changelist-filter > h2,.maintenance #changelist-filter-extra-actions { grid-column:1/-1; }
+}

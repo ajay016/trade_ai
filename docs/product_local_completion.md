@@ -210,3 +210,6 @@ The owner can complete Telegram sign-in at **Operations → Telegram connection*
 retry and status. The owner guide describes the screen. Real Telegram sign-in
 still requires the owner's private input in the browser. Product account activation
 and controlled broker tests follow separately.
+
+
+Phase 8.2: Remaining panel layouts and scoped browser coverage are documented in [product_panel_layouts.md](product_panel_layouts.md).

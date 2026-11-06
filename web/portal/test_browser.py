@@ -79,7 +79,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         account=str(self.account.pk)
         owner_paths=[f'/{name}/' for name in PAGES]+[
             '/controllers/setup/','/controllers/report-collection/','/controllers/close-all/',
-            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/',
+            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/','/controllers/telegram/',
             '/controllers/provisioning/','/controllers/brokers/','/controllers/hosts/',
             f'/accounts/{account}/',f'/accounts/{account}/connection/',
             f'/controllers/accounts/{account}/',f'/controllers/accounts/{account}/runtime/',
@@ -88,7 +88,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         customer_paths=[f'/{name}/' for name in PAGES if name not in OWNER_PAGES]+[f'/accounts/{account}/',f'/accounts/{account}/connection/']
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/full-ui-audit'
         folder.mkdir(parents=True,exist_ok=True)
-        manifest=[];issues=[]
+        manifest=[];issues=[];height_checks=[]
         for role,paths in [('owner',owner_paths),('alice',customer_paths),('public',['/']+[f'/{name}/' for name in AUTH])]:
             if role!='public':self.login(role)
             for width in (1440,768,390):
@@ -128,7 +128,26 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                         else:
                             self.assertGreaterEqual(hosts['y'],actions['y']+actions['height'])
                     if path in ('/trades/','/overview/','/accounts/'):
-                        expect(self.page.locator('link[href*="operations.css"]')).to_have_count(0)
+                        expect(self.page.locator('link[href*="operations.css"], link[href*="page_layouts.css"]')).to_have_count(0)
+                    # Compare actual neighbours, including the last, incomplete row.
+                    # A stacked card gets its own height; only side-by-side edges must match.
+                    rows=self.page.locator('[data-card-row], .maintenance #changelist.filtered').evaluate_all('''groups=>groups.map(group=>{
+                        const cards=[...group.children].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+                        let pairs=0, mismatch=0;
+                        for(let i=0;i<cards.length;i++)for(const b of cards.slice(i+1)){
+                            const a=cards[i];if(a.right<=b.left+1 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1){
+                                pairs++;mismatch=Math.max(mismatch,Math.abs(a.top-b.top),Math.abs(a.bottom-b.bottom));
+                            }
+                        }
+                        return {group:group.className,cards:cards.length,pairs,mismatch};
+                    })''')
+                    for row in rows:
+                        height_checks.append(dict(role=role,path=path,width=width,**row))
+                        if row['mismatch']>1:issues.append((role,width,path,'unaligned card edges',row))
+                    if width==1440 and path in ('/users/','/packages/','/subscription/','/profile/','/incidents/','/controllers/hosts/','/controllers/close-all/','/controllers/telegram/'):
+                        self.assertTrue(any(row['pairs'] for row in rows), (role,path,'expected paired cards'))
+                    for href in self.page.locator('.section-links a').evaluate_all('nodes=>nodes.map(n=>n.hash)'):
+                        expect(self.page.locator(href)).to_have_count(1)
                     if path=='/packages/' and width==390:
                         review=self.page.locator('.review-table tbody tr').first
                         expect(review.locator('form')).to_be_visible()
@@ -140,6 +159,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             if role!='public':self.logout()
         (folder/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
         (folder/'issues.json').write_text(json.dumps(issues,indent=2),encoding='utf-8')
+        (folder/'card-rows.json').write_text(json.dumps(height_checks,indent=2),encoding='utf-8')
         self.assertEqual(issues,[])
 
     def test_report_filters_full_width_and_multiselect_without_nested_input(self):
