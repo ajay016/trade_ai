@@ -59,17 +59,39 @@
 .app .register-room header h1 { color:inherit; }.app .register-room header .account-kicker { color:var(--desk-on-dark-accent); }
 .app .register-room .panel { border-radius:0 0 16px 16px; }
 .app .register-room [hidden] { display:none; }
-.setup-track { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); list-style:none; gap:8px; padding:0; margin:14px 0; }
-.setup-track li { display:flex; align-items:center; gap:8px; padding:10px; border-radius:10px; background:var(--desk-band); color:var(--desk-muted); }
-.setup-track b { display:grid; place-items:center; min-width:23px; height:23px; border-radius:50%; background:var(--desk-surface); color:var(--desk-accent-ink); }
-.setup-track .complete { background:var(--desk-accent-soft); color:var(--desk-accent-ink); }
-.setup-track .current { background:var(--desk-accent); color:var(--desk-action-ink); font-weight:650; }
-
-.setup-reference,.setup-feedback:not(:empty) { margin:12px 0; }
+/* Keep the account identity next to the task; neither panel stretches across a wide monitor. */
+.app .workspace main.connect-desk { width:100%; max-width:1160px; margin-inline:auto; padding:clamp(12px,2vw,30px); box-sizing:border-box; }
+.connection-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.connection-heading h1 { margin:6px 0 0; overflow-wrap:anywhere; }
+.connection-heading a,.connection-task summary { color:var(--desk-accent-ink); font-weight:600; }
+.app .connection-add { flex:none; padding:8px 12px; border-radius:9px; background:var(--desk-accent-soft); }
+.connection-layout { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr); gap:14px; align-items:stretch; }
+.connection-task,.connection-identity,.setup-reference { min-width:0; padding:20px; border:1px solid var(--desk-line); border-radius:var(--desk-radius); background:var(--desk-surface); overflow-wrap:anywhere; }
+.app .connection-task h2 { font-size:clamp(21px,2.1vw,28px); line-height:1.22; margin:0 0 8px; }
+.app .connection-task p { margin:6px 0 12px; }
+.app .connection-state.failed { display:inline-flex; gap:7px; align-items:center; background:var(--desk-danger-bg); color:var(--desk-danger); border-radius:8px; padding:4px 8px; font-weight:650; }
+.connection-state.failed::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+.connection-identity { display:flex; flex-direction:column; background:var(--desk-sidebar); color:var(--desk-on-sidebar); border-color:var(--desk-sidebar); }
+.connection-identity header,.connection-identity dl > div { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.app .connection-identity h2 { color:inherit; }
+.connection-identity header span { border-radius:6px; background:var(--desk-sidebar-hover); color:var(--desk-on-dark-accent); padding:3px 8px; }
+.connection-identity dl { margin:10px 0 14px; }
+.connection-identity dl > div { padding:7px 0; border-bottom:1px solid var(--desk-sidebar-line); }
+.connection-identity dt { color:var(--desk-sidebar-muted); }
+.connection-identity dd { margin:0; text-align:end; font-weight:600; }
+.app .connection-identity a { color:var(--desk-on-dark-accent); margin-top:auto; }
+.connection-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-block:14px; }
+.connection-actions small { color:var(--desk-muted); }
+.app .connection-actions form { margin:0; padding:0; }
+.app .connection-task details { margin:10px 0; }
+.app .connection-task .refresh-link { margin-top:6px; }
+.setup-reference { margin-block:14px; padding:12px 18px; }
+.setup-reference summary { color:var(--desk-accent-ink); font-weight:600; }
+.setup-reference pre { overflow-x:auto; }
 .setup-feedback { scroll-margin-top:92px; }
-.setup-reference summary,.setup-task details summary { font-weight:600; color:var(--desk-accent-ink); }
-@media(max-width:599px) { .setup-track li { flex-direction:column; align-items:flex-start; padding:8px; font-size:12px; } }
-
+.setup-feedback.notice,.setup-feedback.error { margin-block:10px; }
+@media(max-width:1000px) { .connection-layout { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:599px) { .app .workspace main.connect-desk { padding:10px 0; } .connection-task,.connection-identity { padding:16px; } }
 .app .account-modal {
   width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 32px); padding:0;
   color:var(--desk-ink); background:var(--desk-surface); border:1px solid var(--desk-line);
@@ -103,3 +125,5 @@
 .app .register-room [data-registration-feedback]:not(:empty) { margin:12px 20px; }
 .app .register-room .primary,.app .broker-card .primary { background:var(--desk-accent); color:var(--desk-action-ink); }
 @media(max-width:599px) { .app .register-fields { grid-template-columns:minmax(0,1fr); } }
+
+.app .connection-actions .refresh-link { margin:0; }

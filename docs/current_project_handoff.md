@@ -5956,3 +5956,5 @@ repair;2.1–2.2 acceptance and separate interpretation cases remain. ML otherch
 <!-- management-unsent-20261030-end -->
 
 Accounts flow: card directory, Add account dialog with Demo/Real modes, MT5-specific labels and step-based broker connection. Inline verification distinguishes timeout, failure, verified and blocked, including the exact cooldown time. Browser tests use synthetic credentials/probes. See docs/product_panel_layouts.md.
+
+The MT5 connection screen now puts the last failure, retry eligibility and primary action together, with broker identity alongside on desktop and below on smaller screens. Ten focused tests passed using synthetic broker responses, including a saved terminal-connection failure at 1920, 1440, 768 and 390 pixels. No broker call or controller action was performed.

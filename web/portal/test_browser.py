@@ -726,9 +726,31 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     release.set()
                 expect(self.page.get_by_role('alert')).to_contain_text('terminal took too long')
                 self.assertEqual(probe.call_count,1)
+            # Reopen the saved terminal-connection failure seen in the owner's screenshot.
+            self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(code='MT5_CONNECTION_FAILED'))
+            self.page.reload()
+            navigations.clear()
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
+            folder.mkdir(parents=True,exist_ok=True)
+            for width in (1920,1440,768,390):
+                self.page.set_viewport_size({'width':width,'height':920})
+                expect(self.page.get_by_role('heading',name='The terminal connection failed')).to_be_visible()
+                expect(self.page.get_by_role('button',name='Retry verification')).to_be_in_viewport()
+                expect(self.page.get_by_text('MT5 server',exact=True)).to_be_visible()
+                task=self.page.locator('.connection-task').bounding_box()
+                identity=self.page.locator('.connection-identity').bounding_box()
+                if width>=1440:
+                    self.assertLessEqual(self.page.locator('main.connect-desk').bounding_box()['width'],1160)
+                    self.assertAlmostEqual(task['y'],identity['y'],delta=1)
+                    self.assertAlmostEqual(task['height'],identity['height'],delta=1)
+                else:
+                    self.assertGreaterEqual(identity['y'],task['y']+task['height'])
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+                self.page.screenshot(path=str(folder/f'connection-failure-{width}.png'),animations='disabled')
+            self.page.set_viewport_size({'width':1440,'height':900})
             self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(next_attempt_at=None))
             with patch('operations.enrollment.run_connection',return_value={'status':'BROKER_LOGIN_REJECTED','orders_sent':0}):
-                self.page.get_by_role('button',name='Connect and verify demo account').click()
+                self.page.get_by_role('button',name='Retry verification').click()
                 expect(self.page.get_by_role('alert')).to_contain_text('Check your MT5 login, MT5 password and MT5 server')
                 self.page.get_by_label('MT5 login',exact=True).fill('123')
                 self.page.get_by_label('MT5 password',exact=True).fill('synthetic-replacement')
@@ -738,7 +760,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.page.get_by_role('button',name='Connect and verify demo account').click()
                 expect(self.page.get_by_text('DEMO_LOGIN_VERIFIED',exact=True).first).to_be_visible()
             self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.enabled))
-            self.page.get_by_role('button',name='Connect and verify demo account').click()
+            self.page.get_by_role('button',name='Verify again').click()
             expect(self.page.get_by_role('alert')).to_contain_text('next verification is available after')
             self.page.get_by_role('link',name='Refresh connection status').click()
             expect(self.page.locator('[data-setup-feedback]')).to_contain_text('status refreshed')
