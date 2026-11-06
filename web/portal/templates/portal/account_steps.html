@@ -18,9 +18,9 @@
     {% elif not prepared %}
       <p class="account-kicker">Terminal setup required</p><h2>Prepare an MT5 terminal</h2><p>This demo account needs its own terminal before the broker login can be saved.</p>
       {% if request.user.is_superuser %}<a class="button primary" href="/controllers/provisioning/">Prepare an account terminal →</a>{% else %}<p>Ask the owner to prepare this account's terminal.</p>{% endif %}
-    {% elif connection.code == 'CREDENTIALS_REQUIRED' or connection.code == 'BROKER_LOGIN_REJECTED' %}
-      <p class="account-kicker">Step 2 of 3</p><h2>Enter your MT5 login and password</h2>
-      <p>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}The broker rejected the saved login. Enter the updated credentials.{% else %}Use the MT5 login and MT5 password your broker issued for {{ account.server }}.{% endif %}</p>
+    {% elif not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' %}
+      <p class="account-kicker">Step 2 of 3</p><h2>{% if connection.credentials_saved %}Correct the rejected MT5 login{% else %}Save your MT5 credentials{% endif %}</h2>
+      <p>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}MT5 rejected the saved credentials. Check the server and login shown under MT5 account before replacing them.{% else %}Use the MT5 login and MT5 password your broker issued for {{ account.server }}.{% endif %}</p>
       {% include 'portal/account_credentials_form.html' %}
     {% else %}
       {% if connection.code == 'DEMO_LOGIN_VERIFIED' %}<p class="account-kicker">Verified demo connection</p><h2>Demo login verified</h2><p>Last verified {{ connection.verified_at|utcstamp }} UTC. Review entry checks below for trading readiness.</p>
@@ -38,11 +38,11 @@
         <div class="connection-actions">
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="primary">{% if connection.failures %}Retry verification{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% else %}Connect and verify demo account{% endif %}</button></form>
         <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
-        <small>Allow up to 65 seconds</small></div>
+        <small>Uses the saved login and password. Allow up to 65 seconds.</small></div>
       {% else %}<p>{% if connection.code != 'DEMO_LOGIN_VERIFIED' %}Your credentials are saved. The owner can now verify the terminal.{% endif %}</p>{% endif %}
-      <details><summary>Update saved credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
+      <details class="credential-replacement"><summary>Replace saved credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
     {% endif %}
-    {% if account.environment == 'live' or not prepared or connection.code == 'CREDENTIALS_REQUIRED' or connection.code == 'BROKER_LOGIN_REJECTED' or connection.checking or verification_blocked or not request.user.is_superuser %}
+    {% if account.environment == 'live' or not prepared or not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' or connection.checking or verification_blocked or not request.user.is_superuser %}
       <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
     {% endif %}
   </section>
@@ -50,8 +50,9 @@
     <header><h2 id="terminal-heading">MT5 account</h2><span>{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span></header>
     <dl>
       <div><dt>Broker</dt><dd>{{ account.broker }}</dd></div>
-      <div><dt>MT5 server</dt><dd>{{ account.server }}</dd></div>
-      <div><dt>MT5 login</dt><dd>{{ account.masked_login }}</dd></div>
+      <div><dt>MT5 server</dt><dd>{{ account.server|default:"Unavailable" }}</dd></div>
+      <div><dt>MT5 login</dt><dd>{{ account.masked_login|default:"Unavailable" }}</dd></div>
+      {% if account.environment != 'live' %}<div><dt>MT5 password</dt><dd data-password-state>{% if connection.credentials_saved %}Saved securely{% else %}Not saved yet{% endif %}</dd></div>{% endif %}
     </dl>
     <a href="/accounts/{{ account.pk }}/">View account details →</a>
   </aside>

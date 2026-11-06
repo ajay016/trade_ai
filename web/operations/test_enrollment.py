@@ -92,6 +92,15 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertNotIn('123',str(status(self.user,self.a.pk)['events']))
         self.assertFalse(status(self.user,self.a.pk)['trading_enabled'])
 
+    def test_saved_indicator_uses_the_secret_record_not_the_check_result(self):
+        self.assertFalse(status(self.user,self.a.pk)['credentials_saved'])
+        self.save()
+        row=BrokerEnrollment.objects.filter(pk=self.a.pk)
+        row.update(code='MT5_CONNECTION_FAILED')
+        self.assertTrue(status(self.user,self.a.pk)['credentials_saved'])
+        row.update(protected_secret=b'')
+        self.assertFalse(status(self.user,self.a.pk)['credentials_saved'])
+
     def test_wrong_identity_and_other_customer_and_live_rejected(self):
         from django.contrib.auth import get_user_model
         other=get_user_model().objects.create_user('other','other@example.test')

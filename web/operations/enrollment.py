@@ -11,6 +11,7 @@ import uuid
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import Case, Value, When
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from trading.models import TradingAccount
@@ -85,8 +86,12 @@ def enroll(actor, account_id, login, password):
 
 def status(actor, account_id):
     account = account_access(actor, account_id)
-    row = BrokerEnrollment.objects.filter(pk=account.pk).first()
+    # Show whether a protected record exists without fetching the ciphertext for display.
+    row = BrokerEnrollment.objects.defer('protected_secret').annotate(
+        has_secret=Case(When(protected_secret=b'', then=Value(False)), default=Value(True)),
+    ).filter(pk=account.pk).first()
     return {'account':str(account.pk), 'code':row.code if row else 'CREDENTIALS_REQUIRED',
+            'credentials_saved':bool(row and row.has_secret),
             'verified_at':row.verified_at if row else None, 'failures':row.failures if row else 0,
             'next_attempt_at':row.next_attempt_at if row else None,
             'checking':bool(row and row.lease_until and row.lease_until > timezone.now()),
