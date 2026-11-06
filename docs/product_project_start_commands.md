@@ -124,3 +124,6 @@ Expected result: `OK`; populated viewport evidence is generated under
 
 
 Telegram status and sign-in now update in place on the owner screen. A connection check preserves an in-progress code/password challenge. Provider rejection or wait messages appear in Connection status.
+
+
+Accounts: use the mint Add account button in the page header. It opens the registration form before the directory. On a verified connection, use Review entry checks for readiness or Update saved credentials when replacement is needed.

@@ -5,6 +5,27 @@ from django.utils.dateparse import parse_datetime
 
 register=template.Library()
 
+ACCOUNT_ISSUES = {
+    'SUBSCRIPTION_REQUIRED': 'This customer needs a subscription.',
+    'SUBSCRIPTION_EXPIRED': 'The subscription has expired.',
+    'CUSTOMER_DISABLED': 'Customer access is disabled.',
+    'ACCOUNT_CAPACITY_REQUIRES_REVIEW': 'Review this account against the subscription’s account allowance.',
+    'DEMO_ONLY': 'This check supports demo accounts only.',
+    'MANAGED_DEMO_LOGIN_UNVERIFIED': 'The managed demo login needs verification.',
+    'ACCOUNT_WORKER_UNAVAILABLE': 'The account worker is unavailable.',
+    'ACCOUNT_BROKER_BINDING_CHANGED': 'The account’s broker assignment has changed.',
+    'HOST_HEARTBEAT_STALE': 'The host needs a fresh status report.',
+    'BROKER_OBSERVATION_STALE': 'A fresh broker observation is needed.',
+    'ACCOUNT_HOST_MISMATCH': 'The assigned host does not match this account.',
+    'EXECUTION_LEASE_REQUIRED': 'This check requires a current execution lease from the account worker.',
+    'OWNER_ENTRIES_STOPPED': 'The owner has stopped new entries.',
+}
+
+
+@register.filter
+def account_issue_label(code):
+    return ACCOUNT_ISSUES.get(code, code)
+
 
 @register.filter
 def precise_number(value):

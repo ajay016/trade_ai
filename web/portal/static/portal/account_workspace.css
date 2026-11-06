@@ -1,0 +1,57 @@
+/* Account onboarding uses the active theme, with filled actions and distinct
+   surfaces for identity, verified status, follow-up actions and diagnostics. */
+.app .account-banner {
+  display:flex; align-items:center; justify-content:space-between; gap:18px;
+  padding:20px 24px; margin:0 0 14px; border-radius:var(--desk-radius);
+  background:linear-gradient(108deg,var(--desk-sidebar),var(--desk-sidebar-hover));
+  color:var(--desk-on-sidebar);
+}
+.app .account-banner h1 { margin:0; color:inherit; }
+.app .account-banner p:not(.account-kicker) { color:var(--desk-sidebar-muted); margin:3px 0 0; }
+.app .account-kicker { margin:0 0 5px; color:var(--desk-accent-ink); font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+.app .account-banner .account-kicker { color:var(--desk-on-dark-accent); }
+.app .account-add {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px; flex-shrink:0;
+  min-height:44px; border-radius:12px; padding:9px 18px; font-weight:700;
+  background:var(--desk-on-dark-accent); color:var(--desk-sidebar);
+}
+.app .account-add:hover { background:var(--desk-on-sidebar); color:var(--desk-sidebar); }
+.app .account-add span { font-size:20px; line-height:1; }
+.app .account-register { display:none; border-top:4px solid var(--desk-accent); scroll-margin-top:90px; }
+.app .account-register:target,.app main:has(> [role=alert]) .account-register { display:block; }
+.register-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; }
+.register-heading a { color:var(--desk-accent-ink); }
+.app .accounts-directory .table-toolbar { justify-content:flex-start; gap:10px; }
+.app .accounts-directory .table-toolbar > div:first-child { margin-right:auto; }
+.app .accounts-directory .button:not(.primary),.app .connect-desk .refresh-link { background:var(--desk-accent-soft); color:var(--desk-accent-ink); border-color:var(--desk-accent-line); }
+.app .connect-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:stretch; gap:14px; margin:0 0 14px; }
+.app .connect-pair > * { min-width:0; overflow-wrap:anywhere; margin:0; }
+.app .connect-pair .panel { margin:0; }
+.app .connection-summary { border-radius:var(--desk-radius); border:1px solid var(--desk-line); border-left:5px solid var(--desk-warning); background:var(--desk-warning-bg); padding:16px 20px; }
+.app .connection-summary.verified { border-color:var(--desk-accent-line); border-left-color:var(--desk-success); background:var(--desk-success-bg); }
+.app .connect-desk h2 { font-size:19px; margin:0 0 6px; }
+.connection-facts { display:flex; gap:25px; flex-wrap:wrap; margin:10px 0; }
+.connection-facts dt { color:var(--desk-muted); font-size:12px; }
+.connection-facts dd { margin:0; font-weight:600; }
+.app .connect-desk .refresh-link { display:inline-flex; align-items:center; min-height:36px; border:1px solid var(--desk-accent-line); border-radius:9px; padding:5px 12px; font-weight:600; }
+.app .next-action { border-top:4px solid var(--desk-accent); }
+.app .next-action .primary { margin-top:7px; }
+.app .credential-card { border-top:3px solid var(--desk-accent-line); }
+.app .credential-card > details:first-of-type > summary { font-size:16px; color:var(--desk-accent-ink); font-weight:650; }
+.app .verify-card { border-top:3px solid var(--desk-accent); }
+.app .connect-desk .button.primary,.app .connect-desk button.primary { background:var(--desk-accent); color:var(--desk-action-ink); border-color:var(--desk-accent); }
+.app .connect-desk button:disabled { opacity:.6; cursor:default; }
+.app .connect-desk [id] { scroll-margin-top:92px; }
+.app .prerequisite-pair .badge { background:var(--desk-warning-bg); color:var(--desk-warning); }
+.app .connection-history { background:var(--desk-sunken); }
+.account-checklist { padding-left:20px; margin:10px 0; }
+.account-checklist li { margin-block:4px; }.account-checklist li::marker { color:var(--desk-warning); }
+.app .connection-history summary { font-weight:650; }
+@media(max-width:900px) {
+ .app .connect-pair { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:599px) {
+ .app .account-banner { flex-wrap:wrap; padding:16px; }
+ .app .account-banner > div { min-width:0; overflow-wrap:anywhere; }
+ .app .account-add { width:100%; }
+}

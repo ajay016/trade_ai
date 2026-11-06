@@ -1,0 +1,5 @@
+{% load presentation %}
+{% if report.issues %}
+<ul class="account-checklist">{% for issue in report.issues %}<li>{{ issue|account_issue_label }}</li>{% endfor %}</ul>
+<details><summary>Diagnostic codes</summary>{% for issue in report.issues %}<code>{{ issue }}</code>{% if not forloop.last %} · {% endif %}{% endfor %}</details>
+{% else %}<p class="notice">These prerequisites passed at the last check.</p>{% endif %}

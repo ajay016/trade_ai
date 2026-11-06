@@ -331,6 +331,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('button',name='Save broker server',exact=True).click()
         expect(self.page.locator('tbody')).to_contain_text('Browser-Demo')
         self.logout();self.login();self.go('/accounts/')
+        self.page.get_by_role('link',name='Add account').click()
         control=self.page.locator('select[name="broker_profile"]')
         control.locator('xpath=following-sibling::span').click()
         self.page.locator('.select2-search__field').last.fill('Browser')
@@ -698,6 +699,19 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.page.get_by_role('button',name='Connect and verify demo account').click()
                 expect(self.page.get_by_text('DEMO_LOGIN_VERIFIED',exact=True).first).to_be_visible()
             self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.enabled))
+            expect(self.page.get_by_role('heading',name='Demo login verified')).to_be_visible()
+            expect(self.page.get_by_label('Broker password',exact=True)).to_be_hidden()
+            expect(self.page.get_by_role('link',name='Review entry checks')).to_be_visible()
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
+            folder.mkdir(parents=True,exist_ok=True)
+            for width in (1440,768,390):
+                self.page.set_viewport_size({'width':width,'height':900})
+                self.page.evaluate('window.scrollTo(0,0)')
+                self.page.screenshot(path=str(folder/f'verified-{width}.png'),animations='disabled')
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            self.page.get_by_role('link',name='Add account').click()
+            expect(self.page.get_by_label('Account label',exact=True)).to_be_visible()
+            self.go('/accounts/'+str(self.account.pk)+'/connection/')
             expect(self.page.get_by_role('heading',name='Existing-trade management prerequisites',exact=True)).to_be_visible()
             self.page.get_by_text('Equivalent management check',exact=True).click()
             expect(self.page.get_by_text('product_dispatch_access',exact=False)).to_be_visible()
@@ -764,6 +778,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_customer_register_account_and_capacity_failure(self):
         self.login();self.go('/accounts/')
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            add=self.page.get_by_role('link',name='Add account')
+            expect(add).to_be_in_viewport()
+            self.assertNotEqual(add.evaluate('e=>getComputedStyle(e).backgroundColor'),'rgb(255, 255, 255)')
+            expect(self.page.locator('#add-account')).to_be_hidden()
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.screenshot(path=str(folder/f'directory-{width}.png'),animations='disabled')
         self.page.locator('a[href="#add-account"]').click()
         f=self.form('Register account details')
         for name,value in [('Account label','Added account'),('Broker name','Fixture'),('Broker server','demo'),('Account number','123456')]:f.get_by_label(name,exact=True).fill(value)

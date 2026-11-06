@@ -1,19 +1,52 @@
-{% extends 'portal/panel_base.html' %}{% block title %}{{ account.label }} · Secure connection{% endblock %}
-{% block panel_body %}<div class="workspace account-operations"><header class="contextbar"><a href="/accounts/{{ account.pk }}/">← Account</a><strong>Connect account</strong><a href="/overview/">Overview</a></header><main id="content">
-<div class="page-heading"><div><p class="eyebrow">BROKER ACCOUNT CONNECTION</p><h1>{{ account.label }}</h1><p>{{ account.broker }} · {{ account.server }} · {{ account.masked_login }}</p></div></div>
-<nav class="section-links" aria-label="On this page"><a href="#section-connection">Connection</a>
-<a href="#section-entry-checks">Entry checks</a>
-<a href="#section-history">History</a></nav>
-
-{% for message in messages %}<div class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}" role="status">{{ message }}</div>{% endfor %}
-<section class="panel"><h2 id="section-connection">Connection status</h2><span class="badge">{{ connection.code }}</span><p>Last verified: {{ connection.verified_at|default:'Not verified' }} · Failures: {{ connection.failures }}</p><p>A successful connection verifies access to this exact demo account. It does not enable automated trading.</p><a class="button" href="">Refresh connection status</a><details><summary>Equivalent status command</summary><pre><code>{{ status_command }}</code></pre></details></section>
-{% if account.environment == 'live' %}<section class="panel"><h2>Real account registered</h2><p>Real-money connection and execution are not activated in this release. This account is registered for setup and reporting; demo credentials must not be submitted for it.</p></section>{% elif prepared %}<section class="panel"><h2>Provide broker credentials</h2><p>Credentials are protected for the Windows service user. They are never shown again. Enter them here, not in chat. A broker password authenticates account access; it is not legal ownership verification.</p>
-<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="enroll"><label>Broker account number<input type="password" name="login" maxlength="20" inputmode="numeric" autocomplete="off" required></label><label>Broker password<input type="password" name="password" maxlength="256" autocomplete="new-password" required></label><button type="submit">Save protected credentials</button></form>
-<details><summary>Equivalent enrollment command</summary><pre><code>{{ enroll_command }}</code></pre><p>The command prompts for both values without echoing them. Do not put credentials in command arguments.</p></details></section>
-{% if request.user.is_superuser %}<section class="panel"><h2>Verify prepared demo terminal</h2><p>A prepared portable terminal may be started for verification. An adopted existing terminal must already be running and signed into the matching account; its installation and profile are kept unchanged. It never starts the Telegram trading controller or sends orders. Allow up to65 seconds.</p><form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit">Connect and verify demo account</button></form><details><summary>Equivalent connection command</summary><pre><code>{{ connect_command }}</code></pre></details></section>{% endif %}
-{% else %}<section class="panel"><h2>Terminal preparation required</h2><p>This account has no managed terminal reservation yet. Existing manually connected observers continue unchanged.</p>{% if request.user.is_superuser %}<a href="/controllers/provisioning/">Prepare an account terminal →</a>{% endif %}</section>{% endif %}
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block title %}{{ account.label }} · Secure connection{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=1">{% endblock %}
+{% block panel_body %}<div class="workspace account-operations">
+<header class="contextbar"><a href="/accounts/">← All accounts</a><strong>Broker connection</strong></header>
+<main id="content" class="connect-desk">
+{% include 'portal/accounts_heading.html' with connection_page=True %}
+{% for message in messages %}<div role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}">{{ message }}</div>{% endfor %}
+<div class="connect-pair">
+<section class="connection-summary {% if connection.code == 'DEMO_LOGIN_VERIFIED' %}verified{% endif %}">
+  <p class="account-kicker">Connection status</p>
+  <h2>{% if account.environment == 'live' %}Real account registered{% elif connection.checking %}Checking the terminal{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Demo login verified{% elif not prepared %}Terminal setup required{% elif connection.code == 'CREDENTIALS_REQUIRED' %}Credentials needed{% elif connection.code == 'CREDENTIALS_ENROLLED' %}Credentials saved{% else %}Connection needs attention{% endif %}</h2>
+  <dl class="connection-facts"><div><dt>Last verified (UTC)</dt><dd>{{ connection.verified_at|utcstamp }}</dd></div><div><dt>Failures</dt><dd>{{ connection.failures }}</dd></div></dl>
+  <p><a class="refresh-link" href="">↻ Refresh connection status</a></p>
+  <details><summary>Connection details</summary><code>{{ connection.code }}</code><details><summary>Equivalent status command</summary><pre><code>{{ status_command }}</code></pre></details></details>
+</section>
+<section class="panel next-action"><p class="account-kicker">Next step</p>
+{% if account.environment == 'live' %}<h2>View your account reports</h2><p>Real accounts are registered for reporting. Automated execution is unavailable for this account type.</p><a class="button primary" href="/trades/?account={{ account.pk }}">Open reports →</a>
+{% elif connection.checking %}<h2>Verification in progress</h2><p>Refresh the connection status to see the recorded result.</p>
+{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}<h2>Review account readiness</h2><p>The broker login was verified. Review the separate entry and management checks below.</p><a class="button primary" href="#section-entry-checks">Review entry checks →</a>
+{% elif not prepared %}<h2>Prepare the terminal</h2><p>This account needs a managed terminal before credentials can be saved.</p>{% if request.user.is_superuser %}<a href="/controllers/provisioning/" class="button primary">Prepare an account terminal →</a>{% else %}<p>Ask the owner to prepare this account’s terminal.</p>{% endif %}
+{% elif connection.code == 'CREDENTIALS_REQUIRED' %}<h2>Connect this broker account</h2><p>Start with the broker login details for this account.</p><a class="button primary" href="#broker-credentials">Enter broker credentials ↓</a>
+ {% elif connection.code == 'BROKER_LOGIN_REJECTED' %}<h2>Update the broker login</h2><p>The broker rejected the saved credentials.</p><a class="button primary" href="#broker-credentials">Update broker credentials ↓</a>
+{% elif verification_blocked %}<h2>Review the account setup</h2><p>Resolve the recorded connection issue before verifying again.</p>{% if request.user.is_superuser %}<a class="button primary" href="/controllers/setup/">Open account setup →</a>{% else %}<p>Ask the owner to review the account setup.</p>{% endif %}
+{% else %}<h2>Verify the demo connection</h2>{% if request.user.is_superuser %}<p>Check the saved login against the prepared terminal.</p><a href="#verify-terminal" class="button primary">Go to verification ↓</a>{% else %}<p>The owner can verify the prepared terminal with the saved credentials.</p>{% endif %}
+{% endif %}
+</section></div>
+{% if prepared and account.environment != 'live' %}
+<div class="connection-actions card-row" data-card-row>
+<section class="panel credential-card" id="broker-credentials">
+  <p class="account-kicker">Broker credentials</p>
+  <details {% if connection.code == 'CREDENTIALS_REQUIRED' or connection.code == 'BROKER_LOGIN_REJECTED' %}open{% endif %}>
+    <summary>{% if connection.code == 'CREDENTIALS_REQUIRED' %}Provide broker credentials{% else %}Update saved credentials{% endif %}</summary>
+    <p>Enter the login for {{ account.broker }}. Saved passwords are protected and hidden.</p>
+    <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="action" value="enroll">
+      <label>Broker account number<input type="password" name="login" maxlength="20" inputmode="numeric" autocomplete="off" required></label>
+      <label>Broker password<input type="password" name="password" maxlength="256" autocomplete="new-password" required></label>
+      <button class="primary" type="submit">Save protected credentials</button>
+    </form>
+  </details>
+  <details><summary>Equivalent enrollment command</summary><pre><code>{{ enroll_command }}</code></pre></details>
+</section>
+{% if request.user.is_superuser %}<section class="panel verify-card" id="verify-terminal"><p class="account-kicker">Terminal verification</p><h2>Verify prepared demo terminal</h2>
+<p>Keep an adopted terminal open on the matching demo account. Verification can take up to 65 seconds.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="primary" {% if connection.checking or verification_blocked or connection.code == 'CREDENTIALS_REQUIRED' %}disabled{% endif %}>Connect and verify demo account</button></form>
+<details><summary>Equivalent connection command</summary><pre><code>{{ connect_command }}</code></pre></details></section>{% endif %}
+</div>{% endif %}
 <div class="card-row prerequisite-pair" data-card-row>
-<section class="panel"><h2 id="section-entry-checks">Subscription and entry prerequisites</h2><p>Subscription: {{ access.subscription.state }} · Account allowance: {{ access.subscription.slots }} · Access ends: {{ access.subscription.access_until|default:'No active access' }}</p><p>This is a current diagnostic, not permission to trade. The customer trading adapter is not connected, and risk checks are still required at execution.</p>{% for issue in access.issues %}<p><span class="badge">{{ issue }}</span></p>{% endfor %}<details><summary>Equivalent prerequisite check</summary><pre><code>{{ access_command }}</code></pre></details></section>
-<section class="panel"><h2>Existing-trade management prerequisites</h2><p>Expired subscriptions and the new-entry stop do not by themselves block protection or closing an existing bot-owned trade. The correct account, verified connection and worker lease are still required. This check cannot send orders and does not grant permission to change a trade.</p>{% for issue in management_access.issues %}<p><span class="badge">{{ issue }}</span></p>{% endfor %}<p>An execution lease is supplied by the account worker, not by opening this page. Native ticket ownership and risk checks remain mandatory.</p><details><summary>Equivalent management check</summary><pre><code>{{ management_command }}</code></pre></details></section>
+<section class="panel"><p class="account-kicker">Entry checks</p><h2 id="section-entry-checks">Subscription and entry prerequisites</h2><p>Subscription: {{ access.subscription.state }} · Account allowance: {{ access.subscription.slots }} · Access ends: {% if access.subscription.access_until %}{{ access.subscription.access_until|utcstamp }} UTC{% else %}No active access{% endif %}</p><p>This is a current diagnostic, not permission to trade. Risk checks still apply when an order is submitted.</p>{% include 'portal/account_checklist.html' with report=access %}<details><summary>Equivalent prerequisite check</summary><pre><code>{{ access_command }}</code></pre></details></section>
+<section class="panel"><p class="account-kicker">Position management</p><h2>Existing-trade management prerequisites</h2><p>Expired subscriptions and the new-entry stop do not by themselves block protection or closing an existing bot-owned trade. The correct account, verified connection and worker lease are still required. This check cannot send orders and does not grant permission to change a trade.</p>{% include 'portal/account_checklist.html' with report=management_access %}<p>An execution lease is supplied by the account worker, not by opening this page. Native ticket ownership and risk checks remain mandatory.</p><details><summary>Equivalent management check</summary><pre><code>{{ management_command }}</code></pre></details></section>
 </div>
-<section class="panel"><h2 id="section-history">Connection history</h2>{% for event in connection.events %}<p>{{ event.recorded_at }} · {{ event.code }}</p>{% empty %}<p>No enrollment events recorded.</p>{% endfor %}</section></main></div>{% endblock %}
+<section class="panel connection-history"><details><summary id="section-history">Connection history · {{ connection.events|length }} recent events</summary>{% for event in connection.events %}<p>{{ event.recorded_at }} · {{ event.code }}</p>{% empty %}<p>No enrollment events recorded.</p>{% endfor %}</details></section></main></div>{% endblock %}

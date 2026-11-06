@@ -52,3 +52,17 @@ All 76 UI and functional regression tests passed. The final populated audit pass
 | 390px | 9 | 0px |
 
 Results cover the synthetic fixtures and viewport sizes listed above. The account, trade and overview routes were checked for isolation from the redesign styles.
+
+## Accounts update after owner screenshot
+
+Accounts now has its own onboarding stylesheet and a prominent mint Add account
+action at the top of the directory, individual account and connection pages.
+The action opens the registration form before the directory. Connection status
+uses a separate surface from the next step. Verified accounts hide credential
+replacement by default. Missing credentials open the form, and rejected broker
+logins lead to credential replacement. Entry and management checks show readable
+reasons with diagnostic codes available on demand. Broker calls and access
+checks use the existing services.
+
+Browser evidence: data/product_platform/browser/account-onboarding/ (1440, 768,
+390 CSS pixels). Existing demo verification is simulated for these tests.

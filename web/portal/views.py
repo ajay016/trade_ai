@@ -384,7 +384,7 @@ def account_connection(request, account_id):
     if not allowed(request):
         return redirect('/login/')
     from django.core.exceptions import ObjectDoesNotExist
-    from operations.enrollment import account_access, enroll, status, connect_once
+    from operations.enrollment import PERMANENT, account_access, enroll, status, connect_once
     from operations.models import TerminalPreparation
     from operations.entry_access import entry_checks,dispatch_checks
     try:
@@ -421,6 +421,7 @@ def account_connection(request, account_id):
     scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
     access=entry_checks(account_id)
     return render(request,'portal/account_connection.html',{'account':account,'prepared':prepared,'connection':info,
+        'verification_blocked':info['code'] in PERMANENT,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
         'management_access':dispatch_checks(account_id,operation='management'),
         'management_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_dispatch_access'+scope+' --operation management',
