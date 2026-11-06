@@ -30,6 +30,27 @@ class AccountAdapterTests(TestCase):
         self.calls=[];self.deny_second=False
         self.broker=self.make()
 
+    def test_discovered_gold_on_another_demo_broker_is_bound_to_the_verified_identity(self):
+        from trading_app.p2.demo.product_source import ProductMT5Source
+        from trading_app.p2.shadow.quote_capture import CaptureError
+        from unittest.mock import Mock
+        settings=replace(self.source.settings,broker_name='OtherBroker',broker_server='OtherBroker-Trial',
+                         broker_symbol='GOLD.demo')
+        module=Mock()
+        info=Bag(login=123456,server=settings.broker_server,trade_mode=0,currency='USD',margin_mode=2)
+        module.account_info.return_value=info
+        source=ProductMT5Source(settings,module=module,clock=self.clock.now)
+        self.assertIs(source.check_identity(),info)
+        module.symbol_info.return_value=Bag(currency_base='XAU')
+        with patch('trading_app.p2.shadow.quote_capture.LocalMT5Source.specification',return_value={'symbol':'GOLD.demo'}):
+            self.assertEqual(source.specification()['symbol'],'GOLD.demo')
+        module.symbol_info.return_value.currency_base='EUR'
+        with self.assertRaises(CaptureError):source.specification()
+        info.login+=1
+        with self.assertRaises(CaptureError):source.check_identity()
+        info.trade_mode=2
+        with self.assertRaises(CaptureError):source.check_identity()
+
     def grant(self,binding,key,digest,operation,request):
         self.calls.append((operation,request))
         if self.deny_second and request.get('allocation')==2:raise ValueError('SUBSCRIPTION_EXPIRED')
@@ -293,7 +314,7 @@ class AccountAdapterTests(TestCase):
         self.broker=self.make()
         self.assertEqual(self.broker.snapshot()['broker'],'IC Markets')
         self.assertEqual(self.execute()['state'],'OPEN_PAIR')
-        with patch('trading_app.p2.shadow.quote_capture.LocalMT5Source') as factory:
+        with patch('trading_app.p2.demo.product_source.ProductMT5Source') as factory:
             native_source(Bag(settings=self.settings,binding=self.binding,source_clock='icmarkets-server'))
             self.assertEqual(factory.call_args.args[0].broker_name,'ICMarkets')
         self.source.settings=replace(self.source.settings,broker_name='Exness')

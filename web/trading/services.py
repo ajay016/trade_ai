@@ -8,7 +8,7 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
 from billing.models import Subscription
 from billing.services import entitlement, owner_plan_exempt
-from .models import TradingAccount
+from .models import BrokerServer, TradingAccount
 
 
 @transaction.atomic
@@ -49,18 +49,21 @@ def create_draft_account(owner, data, at=None):
             raise ValidationError("An active subscription or trial is required")
         if TradingAccount.objects.filter(owner=owner).count() >= sub.slots:
             raise ValidationError("All subscribed account slots are already in use")
+    if BrokerServer.objects.filter(broker__iexact=canonical["broker"],server__iexact=canonical["server"],environment=canonical["environment"],active=False).exists():
+        raise ValidationError("This broker server is closed for new registrations")
     identity=json.dumps([canonical[k] for k in ("broker","server","login")])
     fingerprint=hmac.new(key.encode(),identity.encode(),hashlib.sha256).hexdigest()
+    if (TradingAccount.objects.filter(identity_fingerprint=fingerprint).exists() or
+            TradingAccount.objects.filter(owner=owner,pending_fingerprint=fingerprint).exists()):
+        raise ValidationError("Account identity is already registered")
     try:
         with transaction.atomic():
             account=TradingAccount.objects.create(owner=owner,label=canonical["label"],broker=data["broker"].strip(),
                 server=data["server"].strip(),masked_login="***"+(canonical["login"][-4:] if len(canonical["login"])>4 else ""),environment=canonical["environment"],
-                identity_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest)
+                pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest)
     except IntegrityError:
         raise ValidationError("Account identity is already registered; ownership must be reviewed")
-    if account.environment == 'demo':
-        # Queue connection work in the same transaction as registration. This
-        # reserves no server and grants no execution authority or ownership proof.
-        from operations.fleet import enqueue
-        enqueue(account)
+    # A real account may verify its login, but has no execution route or grant.
+    from operations.fleet import enqueue
+    enqueue(account)
     return account,True

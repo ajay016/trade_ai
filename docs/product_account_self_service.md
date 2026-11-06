@@ -34,3 +34,7 @@ The first fresh-install run caught a denied unsent TP2 close during a background
 ## Payment + email
 
 Commercial Whop and crypto payment verification, production email delivery, domain setup and end-to-end paid renewal acceptance depend on the deployment. They are separate from local demo account activation.
+
+## November 7 follow-up
+
+Customers can select a listed server or type their exact broker server. Registration reserves their own plan capacity. Read-only MT5 login proof binds the identity. A verified Real account remains read-only. Each eligible demo account has its own **Signal history** with delivery state and broker evidence captured at processing. The account must have a current lease, worker heartbeat, reviewed routes and a healthy subscribed Telegram publisher before the card can show **Listening for signals**. See the [current outstanding acceptance](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist).

@@ -5966,3 +5966,5 @@ The owner billing workspace now separates the plan catalogue, customer invoices 
 Owner demo update (November 6): [verified local results and remaining acceptance](product_demo_console_acceptance.md). Active root-owned accounts now have built-in billing access. Exness and IC Markets passed read-only preparation, recovery was exercised on flat Exness, and the two-account order-enabled run is pending.
 
 Product local handoff (Nov 7) — Both managed demo terminals filled and closed both target allocations. Original registrations are disabled and reconciled flat. See [account acceptance](product_account_self_service.md).
+
+Telegram product, November 7 — [local onboarding, per-account decisions, approval renewal and operational evidence](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). Product migrations 0023–0025 and trading 0005 were applied. This work sent zero orders.

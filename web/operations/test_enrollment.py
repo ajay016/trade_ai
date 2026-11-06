@@ -106,9 +106,36 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         other=get_user_model().objects.create_user('other','other@example.test')
         with self.assertRaises(PermissionDenied): enroll(other,self.a.pk,'123','secret')
         with self.assertRaises(ValidationError): self.save(login='124')
-        self.a.environment='live';self.a.save()
-        with self.assertRaises(ValidationError): self.save()
         self.assertFalse(BrokerEnrollment.objects.exists())
+
+    def test_verified_owner_wins_over_an_unverified_duplicate(self):
+        fingerprint=self.a.identity_fingerprint
+        self.a.pending_fingerprint=fingerprint
+        self.a.identity_fingerprint=None
+        self.a.save()
+        self.b.pending_fingerprint=fingerprint
+        self.b.identity_fingerprint=None
+        self.b.save()
+        from .models import TerminalSlot
+        TerminalSlot.objects.filter(pk=self.b.terminalpreparation.slot_id).update(fingerprint=fingerprint)
+        self.save();self.save(self.b)
+        self.assertEqual(connect_once(self.root,self.b.pk,runner=Mock(return_value=READY))['status'],'DEMO_LOGIN_VERIFIED')
+        self.assertEqual(connect_once(self.root,self.a.pk,runner=Mock(return_value=READY))['status'],'IDENTITY_ALREADY_VERIFIED')
+        self.a.refresh_from_db();self.b.refresh_from_db()
+        self.assertIsNone(self.a.identity_fingerprint)
+        self.assertEqual(self.b.identity_fingerprint,fingerprint)
+        self.assertFalse(self.a.terminalpreparation.slot.enabled)
+
+    def test_real_login_proof_cannot_enable_demo_execution_or_assign_an_enabled_slot(self):
+        self.a.environment='live'
+        self.a.save()
+        self.save()
+        result=connect_once(self.root,self.a.pk,runner=Mock(return_value={**READY,'status':'LIVE_LOGIN_VERIFIED'}))
+        self.assertEqual(result['status'],'LIVE_LOGIN_VERIFIED')
+        self.assertFalse(self.a.terminalpreparation.slot.enabled)
+        from operations.automation import set_automation
+        with self.assertRaisesMessage(ValidationError,'Live execution'):
+            set_automation(self.user,self.a.pk,True)
 
     def test_success_enables_only_correct_observer_slot(self):
         self.save()
@@ -174,7 +201,7 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertContains(response,'CREDENTIALS_ENROLLED')
         self.assertNotContains(response,'fixture-private-password')
         self.assertNotContains(response,'value="123"')
-        self.assertEqual(self.client.post(url,{'action':'connect'}).status_code,403)
+        self.assertContains(self.client.post(url,{'action':'connect'},follow=True),'broker directory')
         strict=Client(enforce_csrf_checks=True);strict.force_login(self.user)
         self.assertEqual(strict.post(url,body,secure=True).status_code,403)
 
@@ -223,28 +250,49 @@ class EnrollmentTests(PreparationFixtures,TestCase):
 class ConnectionProbeTests(SimpleTestCase):
     def setUp(self):
         self.path=Path('C:/managed/terminal64.exe').resolve()
-        self.account=SimpleNamespace(login=123,server='Demo',trade_mode=0)
+        self.account=SimpleNamespace(login=123,server='Demo',trade_mode=0,trade_allowed=True,trade_expert=True,currency='USD',margin_mode=2)
         fingerprint=hmac.new(KEY.encode(),json.dumps(['fixture','demo','123']).encode(),hashlib.sha256).hexdigest()
         self.job={'terminal_path':str(self.path),'broker':'Fixture','server':'Demo','key':KEY,'fingerprint':fingerprint}
         self.mt5=SimpleNamespace(ACCOUNT_TRADE_MODE_DEMO=0,initialize=Mock(return_value=True),shutdown=Mock(),
             RES_E_AUTH_FAILED=-6,last_error=Mock(return_value=(-6,'fixture')),
             account_info=Mock(side_effect=[None,self.account,self.account]),login=Mock(return_value=True),
             terminal_info=Mock(return_value=SimpleNamespace(connected=True,data_path=str(self.path.parent))),
-            positions_get=Mock(return_value=[]),orders_get=Mock(return_value=[]))
+            positions_get=Mock(return_value=[]),orders_get=Mock(return_value=[]),symbols_get=Mock(return_value=[]))
         self.start=Mock();self.running=Mock(return_value=False)
 
     def check(self):
         return connect(self.mt5,self.job,{'login':'123','password':'fixture'},self.start,self.running)
 
+    def test_fresh_terminal_distinguishes_login_rejection_from_ipc_failure(self):
+        self.mt5.initialize.return_value=False
+        self.assertEqual(self.check()['status'],'BROKER_LOGIN_REJECTED')
+        self.mt5.last_error.return_value=(-10003,'fixture')
+        self.assertEqual(self.check()['status'],'MT5_CONNECTION_FAILED')
+        self.mt5.login.assert_not_called()
+
     def test_first_login_uses_only_named_portable_terminal(self):
-        self.assertEqual(self.check(),READY)
+        result=self.check()
+        self.assertEqual(result.pop('capabilities')['currency'],'USD')
+        self.assertEqual(result,READY)
         self.start.assert_called_once()
         self.mt5.initialize.assert_called_once_with(str(self.path),timeout=20000,portable=True,login=123,password='fixture',server='Demo')
         self.mt5.shutdown.assert_called_once()
         self.assertNotIn('Password=',CONFIG);self.assertIn('KeepPrivate=0',CONFIG)
 
+    def test_real_identity_is_read_only_and_mode_must_match(self):
+        self.job['environment']='live'
+        self.mt5.ACCOUNT_TRADE_MODE_REAL=2
+        self.assertEqual(self.check()['status'],'NOT_REAL')
+        self.account.trade_mode=2
+        self.mt5.account_info.side_effect=[None,self.account,self.account]
+        self.assertEqual(self.check()['status'],'LIVE_LOGIN_VERIFIED')
+
+    def test_investor_permissions_do_not_verify_for_automated_use(self):
+        self.account.trade_allowed=False
+        self.assertEqual(self.check()['status'],'BROKER_TRADING_PERMISSION_REQUIRED')
+
     def test_wrong_existing_account_does_not_switch_login(self):
-        self.mt5.account_info.side_effect=[SimpleNamespace(login=999,server='Demo',trade_mode=0)]
+        self.mt5.account_info.side_effect=[SimpleNamespace(login=999,server='Demo',trade_mode=0,trade_allowed=True,trade_expert=True,currency='USD',margin_mode=2)]
         self.assertEqual(self.check()['status'],'IDENTITY_MISMATCH')
         self.mt5.login.assert_not_called()
 
@@ -256,7 +304,7 @@ class ConnectionProbeTests(SimpleTestCase):
     def test_live_and_changed_account_and_rejected_login(self):
         self.mt5.account_info.side_effect=[None,SimpleNamespace(login=123,server='Demo',trade_mode=2)]
         self.assertEqual(self.check()['status'],'NOT_DEMO')
-        self.mt5.account_info.side_effect=[None,self.account,SimpleNamespace(login=999,server='Demo',trade_mode=0)]
+        self.mt5.account_info.side_effect=[None,self.account,SimpleNamespace(login=999,server='Demo',trade_mode=0,trade_allowed=True,trade_expert=True,currency='USD',margin_mode=2)]
         self.assertEqual(self.check()['status'],'ACCOUNT_CHANGED')
         self.mt5.account_info.side_effect=[None]
         self.mt5.login.return_value=False

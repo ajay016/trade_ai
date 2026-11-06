@@ -22,14 +22,25 @@ class PublisherOutbox:
     """
     def __init__(self,path,routes):
         self.path=Path(path);self.routes=dict(routes)
-        if not self.path.is_absolute() or not routes or any(type(k) is not int or type(v) is not int or v<1 for k,v in routes.items()):
+        if not self.path.is_absolute() or not routes or any(type(k) is not int or type(v) is not int or v<1 for k,v in routes.items()) or len(set(routes.values()))!=len(routes):
             raise ValueError('PRODUCT_PUBLISHER_CONFIG_INVALID')
         for p in (self.path,*self.path.parents):
             if p.is_symlink() or getattr(p,'is_junction',lambda:False)():raise ValueError('PRODUCT_PUBLISHER_PATH_REDIRECTED')
         self.binding={str(k):v for k,v in self.routes.items()}
         if self.path.exists():
-            value=self.read()
-            if value['routes']!=self.binding:raise ValueError('PRODUCT_PUBLISHER_ROUTES_CHANGED')
+            previous=json.loads(self.path.read_text(encoding='utf-8'))
+            if previous.get('routes')!=self.binding:
+                # Never redirect queued receipts. Unchanged pending streams may drain;
+                # removed streams with undelivered events need explicit reconciliation.
+                old_routes=previous.get('routes')
+                pending=previous.get('pending')
+                if previous.get('version')!=1 or not isinstance(old_routes,dict) or not isinstance(pending,list):
+                    raise ValueError('PRODUCT_PUBLISHER_STATE_INVALID')
+                unchanged={stream for channel,stream in old_routes.items() if self.binding.get(channel)==stream}
+                if any(not isinstance(row,dict) or row.get('stream') not in unchanged for row in pending):
+                    raise ValueError('PRODUCT_PUBLISHER_ROUTES_CHANGED')
+                atomic_json(self.path,{**previous,'routes':self.binding})
+            self.read()
 
     def read(self):
         if not self.path.exists():return dict(version=1,routes=self.binding,pending=[])
@@ -75,7 +86,7 @@ class PublisherOutbox:
         return 'PUBLISHED'
 
 
-async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None):
+async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,reload_path=None):
     """Receive-only collector with bounded reconnects and no history-as-live."""
     import asyncio
     from trading_app.p2.telegram_gateway.recorder_source import RetryableSourceError
@@ -84,12 +95,17 @@ async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None):
     polls=failures=0;connected=False
     def report(state,code=None):
         status_json(outbox.path.with_suffix('.status.json'),dict(state=state,heartbeat_at=utcnow().isoformat(),
-            pending=len(outbox.read()['pending']),last_error=code,orders_enabled=False))
+            routes=outbox.binding,pending=len(outbox.read()['pending']),last_error=code,orders_enabled=False))
     try:
         while max_polls is None or polls<max_polls:
             if Path(stop_path).exists():break
             polls+=1
             try:
+                if reload_path and Path(reload_path).exists():
+                    # Preserve captured events under their original route before changing subscriptions.
+                    if await asyncio.to_thread(outbox.flush_one,client)=='EMPTY':
+                        break
+                    continue
                 if not connected:
                     await source.connect();connected=True
                 events=await source.poll(.5)

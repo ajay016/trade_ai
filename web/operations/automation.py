@@ -2,18 +2,20 @@
 from copy import deepcopy
 from datetime import timedelta
 import json
+import hashlib
+import re
 from uuid import uuid4
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from trading.models import TradingAccount
+from trading.models import BrokerServer, TradingAccount
 from . import account_configuration as config, account_credentials, enrollment, provisioning
 from .entry_access import subscription_access
 from .fleet_runtime import tick
 from .managed_host import ensure_host
-from .models import (BrokerAutomationPreset, AccountConfiguration, AccountExecutionApproval,
+from .models import (BrokerTerminalTemplate, BrokerAutomationPreset, AccountConfiguration, AccountExecutionApproval,
                      AccountRuntimeControl, PlatformControl, TerminalPreparation)
 from .runtime_controls import control
 from .services import _root
@@ -21,7 +23,8 @@ from .services import _root
 PRESET_FIELDS=('version','settings','settings_digest','providers','origin','source_clock','retention_days')
 
 
-def publish_preset(actor,row):
+@transaction.atomic
+def publish_preset(actor,row,*,renew=False):
     _root(actor)
     if (row.state!='APPROVED' or not row.account.owner.is_superuser or config.digest(row.manifest)!=row.digest or
             not AccountExecutionApproval.objects.filter(account=row.account,manifest_digest=row.digest,
@@ -29,20 +32,80 @@ def publish_preset(actor,row):
         raise ValidationError('Use a current approved administrator demo policy.')
     preparation=row.account.terminalpreparation
     preset,_=BrokerAutomationPreset.objects.update_or_create(template=preparation.template,
-        server=row.account.server.casefold(),defaults={'actor':actor,'policy':{k:row.manifest[k] for k in PRESET_FIELDS}})
+        server=row.account.server.casefold(),defaults={'actor':actor,'policy':{k:row.manifest[k] for k in PRESET_FIELDS},'renew_while_active':renew})
     return preset
 
 
+def install_broker_policy(actor,template_id,raw,*,renew=False):
+    """Publish a reviewed account-independent policy, without an admin trading account."""
+    _root(actor)
+    template=BrokerTerminalTemplate.objects.select_related('host').get(pk=template_id,host__enabled=True)
+    policy=config.parse(raw)
+    if set(policy)!=set(PRESET_FIELDS) or not isinstance(policy['settings'],dict) or str(policy['settings'].get('broker_name','')).casefold()!=template.broker.casefold():
+        raise ValidationError('Use a complete reviewed broker policy matching the template, without account or credential fields.')
+    from .gateway_tls import status
+    if policy['origin']!=status()['origin']:raise ValidationError('The policy must use this node’s trusted gateway.')
+    manifest=deepcopy(policy)
+    manifest.update(binding=dict(account_id=str(uuid4()),identity_fingerprint='0'*64,
+        terminal_path=str(provisioning.template_path(template))),key_id=str(uuid4()),
+        workspace=str(config.runtime_root()/'workspaces'),expires_at=(timezone.now()+timedelta(hours=1)).isoformat())
+    config.inspect_manifest(manifest)
+    preset,_=BrokerAutomationPreset.objects.update_or_create(template=template,server='*',
+        defaults=dict(policy=policy,actor=actor,renew_while_active=renew))
+    return preset
+
+
+def connection_template(account):
+    """Choose a trusted broker installation for login proof, independently of order policy."""
+    broker=account.broker.casefold()
+    server=account.server.casefold()
+    listed=BrokerServer.objects.filter(broker__iexact=broker,server__iexact=server,
+                                       environment=account.environment,active=True).exists()
+    namespace=re.sub('[^a-z0-9]','',broker)
+    named_server=re.fullmatch(r'[a-z][a-z0-9]*-[a-z0-9][a-z0-9-]{0,79}',server)
+    reviewed=BrokerAutomationPreset.objects.filter(server=server,template__broker=broker,actor__is_active=True,actor__is_superuser=True).exists()
+    family=server.split('-',1)[0]
+    known_family=named_server and (family==namespace or BrokerServer.objects.filter(broker__iexact=broker, active=True, server__istartswith=family+'-').exists())
+    if not (listed or reviewed or known_family):
+        raise ValidationError('Choose a broker directory server name. Network addresses and unrelated server names cannot be used.')
+    choices=BrokerTerminalTemplate.objects.filter(broker=broker,host__enabled=True,actor__is_active=True,
+            actor__is_superuser=True).select_related('host','actor').order_by('host_id')
+    preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
+    if preparation:choices=choices.filter(pk=preparation.template_id)
+    for template in choices:
+        if preparation or template.host.slots.count()<template.host.capacity:return template
+    raise ValidationError('No prepared Windows terminal is available for this broker.')
+
+
 def preset_for(account):
-    choices=BrokerAutomationPreset.objects.filter(server=account.server.casefold(),
-        template__broker=account.broker.casefold(),template__host__enabled=True,actor__is_active=True,
-        actor__is_superuser=True).select_related('actor','template__host').order_by('template__host_id')
+    choices=BrokerAutomationPreset.objects.filter(template__broker=account.broker.casefold(),
+        template__host__enabled=True,actor__is_active=True,actor__is_superuser=True
+    ).select_related('actor','template__host').order_by('template__host_id','pk')
     preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
     if preparation:
         choices=choices.filter(template_id=preparation.template_id)
-    for preset in choices:
-        if preparation or preset.template.host.slots.count()<preset.template.host.capacity:
-            return preset
+    server=account.server.casefold()
+    available=[p for p in choices if preparation or p.template.host.slots.count()<p.template.host.capacity]
+    for preset in available:
+        if preset.server==server:return preset
+    # Accept broker directory identifiers only, never a customer-defined IP, URL
+    # or hostname to which a terminal might send credentials. The reviewed prefix
+    # limits lookup to sibling names of a trusted broker installation.
+    if re.fullmatch(r'[a-z][a-z0-9]*-[a-z0-9][a-z0-9-]{0,79}',server):
+        family=server.split('-',1)[0]+'-'
+        siblings=[p for p in available if p.server.startswith(family)]
+        policies=set()
+        for p in siblings:
+            policy=deepcopy(p.policy)
+            policy.pop('settings_digest',None)
+            policy['settings'].pop('expected_server',None)
+            policies.add(config.digest(policy))
+        if len(policies)==1:return siblings[0]
+        if len(policies)>1:raise ValidationError('This broker has different approved policies. A matching server policy is required.')
+    # A broker-wide preset requires a separate, explicit owner review. It can
+    # apply only after verifying this server through its trusted terminal template.
+    for preset in available:
+        if preset.server=='*' and connection_template(account).pk==preset.template_id:return preset
     raise ValidationError('No available Windows terminal slot with a reviewed policy for this broker and server.')
 
 
@@ -62,6 +125,20 @@ def verified_manifest(account,preset):
         return row
     key=account_credentials.create(preset.actor,account.pk)
     manifest=deepcopy(preset.policy)
+    facts=account.brokerenrollment.capabilities
+    if facts:
+        if facts.get('currency')!='USD' or facts.get('hedging') is not True:
+            raise ValidationError('This strategy currently requires a USD hedging account.')
+        symbols=facts.get('tradable_gold_symbols',[])
+        configured=manifest['settings']['broker_symbol']
+        known_ic=account.broker.casefold() in ('ic markets','icmarkets') and configured=='XAUUSD'
+        if not known_ic and configured not in symbols:
+            if not facts.get('directory_complete') or len(symbols)!=1:
+                raise ValidationError('A unique tradeable XAU/USD contract could not be verified for this account.')
+            manifest['settings']['broker_symbol']=symbols[0]
+    manifest['settings']['broker_name']=account.broker
+    manifest['settings']['expected_server']=account.server
+    manifest['settings_digest']=hashlib.sha256(config.encoded(manifest['settings'])+b'\n').hexdigest()
     manifest.update(binding={'account_id':str(account.pk),'identity_fingerprint':account.identity_fingerprint,
                  'terminal_path':account.terminalpreparation.slot.terminal_path},
         key_id=key['key_id'],workspace=str(config.runtime_root()/'workspaces'),
@@ -70,7 +147,12 @@ def verified_manifest(account,preset):
     row=config.prepare(preset.actor,account.pk,row.pk)
     if row.state!='PREPARED':
         raise ValidationError(row.code)
-    return config.approve(preset.actor,account.pk,row.pk,row.digest)
+    row=config.approve(preset.actor,account.pk,row.pk,row.digest)
+    if preset.renew_while_active:
+        row.renewal_preset=preset
+        row.renewal_policy_digest=config.digest(preset.policy)
+        row.save(update_fields=['renewal_preset','renewal_policy_digest'])
+    return row
 
 
 def set_automation(actor,account_id,enable):

@@ -15,7 +15,7 @@ class MessageClient(GrantClient):
     def acknowledge(self,account_id,job):
         account_id=str(UUID(account_id))
         return self.post(f'/v1/accounts/{account_id}/message-ack/',dict(epoch=self.epoch,
-            delivery=job['delivery'],token=job['token'],outcome='PROCESSING_RECORDED'))
+            delivery=job['delivery'],token=job['token'],outcome='PROCESSING_RECORDED',decision=job.get('decision',{})))
 
 
 def observation(session,job):
@@ -48,6 +48,33 @@ def observation(session,job):
         raise ValueError('PRODUCT_MESSAGE_RECEIPT_INVALID') from None
 
 
+def recorded_decision(controller,event):
+    journal=controller.journal
+    _,revision=journal.revision(event)
+    row=journal.rows.get(revision)
+    decision=(row or {}).get('demo_decision',{})
+    key=journal.key(event)
+    result=dict(revision=revision,outcome=decision.get('outcome') or
+                ('SOURCE_REMOVED' if key in journal.redactions else 'NO_DECISION_RECORDED'),
+                reason=decision.get('parse_reason') or '',legs=[],management=[])
+    if not row:return result
+    from .management_execution import read
+    from trading_app.p2.shadow.inputs import fingerprint
+    broker=controller.broker
+    signal=controller.engine.read()['signals'].get(fingerprint(key),{})
+    # A later edit of the same channel message must not inherit the original fills.
+    if signal.get('revision')==revision:
+        for leg in signal.get('legs',[]):
+            request=leg['request']
+            attempt=broker.read()['attempts'].get(request['client_key'],{})
+            result['legs'].append(dict(allocation=request['allocation'],state=attempt.get('status',leg['status']),
+                                       order=attempt.get('order_ticket') or 0))
+    for saved in read(broker)['events'].values():
+        if saved.get('source')==key and saved.get('revision')==revision:
+            result['management'].extend(saved.get('outcomes',[]))
+    return result
+
+
 def process_once(session,client):
     if not session.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
     job=client.claim(session.binding.account_id)
@@ -57,6 +84,12 @@ def process_once(session,client):
     session.deliver([event])
     # A lost HTTP acknowledgement can cause delivery again. The same original
     # receipt reaches the durable account journal; it cannot become a new entry.
+    try:
+        job['decision']=recorded_decision(session.controller,event)
+    except (KeyError,TypeError,ValueError,OSError):
+        # Reporting failure after dispatch must not turn a consumed message into a new attempt.
+        job['decision']=dict(revision=session.controller.journal.revision(event)[1],
+            outcome='DECISION_EVIDENCE_UNAVAILABLE',reason='',legs=[],management=[])
     result=client.acknowledge(session.binding.account_id,job)
     if result.get('status') not in ('PROCESSING_ACKNOWLEDGED','ALREADY_ACKNOWLEDGED'):
         raise ValueError('PRODUCT_MESSAGE_ACK_UNCONFIRMED')

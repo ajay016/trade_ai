@@ -1,4 +1,5 @@
 """Product Telegram collector. Uses its own session, never the demo session."""
+from dataclasses import replace
 import argparse
 import asyncio
 import json
@@ -36,7 +37,8 @@ def main(argv=None):
         if not args.routes or not args.origin or not args.key_id:
             raise ValueError('PRODUCT_COLLECTOR_ROUTES_OR_TRANSPORT_REQUIRED')
         routes={int(k):v for k,v in json.loads(args.routes.read_text()).items()}
-        if set(routes)!=set(settings.providers):raise ValueError('PRODUCT_COLLECTOR_ROUTES_MISMATCH')
+        if not routes or not routes.keys()<=settings.providers.keys():raise ValueError('PRODUCT_COLLECTOR_ROUTES_MISMATCH')
+        settings=replace(settings,providers={k:settings.providers[k] for k in routes})
         client=PublisherClient(args.origin,args.key_id,os.environ.get('PRODUCT_PUBLISHER_HMAC_SECRET','0'*64) if args.action=='validate' else os.environ.get('PRODUCT_PUBLISHER_HMAC_SECRET',''),1)
         if args.action=='validate':
             if any(type(v) is not int or v<1 for v in routes.values()):raise ValueError('PRODUCT_STREAM_INVALID')
@@ -46,7 +48,7 @@ def main(argv=None):
             if not (folder/'telegram.session').exists():raise ValueError('PRODUCT_COLLECTOR_SEPARATE_LOGIN_REQUIRED')
             if (folder/'collector.stop').exists():raise ValueError('PRODUCT_COLLECTOR_STOP_REQUESTED')
             source=TelethonSource(settings,folder/'telegram')
-            asyncio.run(collect(source,PublisherOutbox(folder/'outbox.json',routes),client,folder/'collector.stop'))
+            asyncio.run(collect(source,PublisherOutbox(folder/'outbox.json',routes),client,folder/'collector.stop',reload_path=args.routes.with_suffix('.reload')))
         return 0
     except KeyboardInterrupt:
         print('PRODUCT_COLLECTOR_STOPPED');return 130

@@ -61,7 +61,7 @@ def register_slot(host, name, path, broker, server, fingerprint=''):
 @transaction.atomic
 def enqueue(account, mode='mt5_readonly'):
     account = TradingAccount.objects.select_for_update().select_related('owner').get(pk=account.pk)
-    if mode not in MODES or account.environment != 'demo' or not account.owner.is_active or not account.identity_fingerprint:
+    if mode not in MODES or (account.environment=='live' and mode!='mt5_readonly') or account.environment not in ('demo','live') or not account.owner.is_active or not account.enrollment_fingerprint:
         raise ValidationError('An active owner and identified demo account are required')
     worker, created = AccountWorker.objects.get_or_create(account=account, defaults={'mode': mode})
     if worker.mode != mode:
@@ -114,7 +114,8 @@ def claim(account_id, host_id, *, at=None):
     worker.generation += 1
     worker.token = uuid.uuid4()
     worker.lease_until = now+timedelta(seconds=60)
-    worker.state, worker.code = 'checking', 'READ_ONLY_CHECK'
+    refresh = worker.code == 'READ_ONLY_READY' and worker.state == 'observing'
+    worker.state, worker.code = 'checking', 'READ_ONLY_REFRESH' if refresh else 'READ_ONLY_CHECK'
     worker.save()
     WorkerEvent.objects.create(worker=worker, code=worker.code, generation=worker.generation)
     return dict(account=str(worker.pk), token=str(worker.token), generation=worker.generation,

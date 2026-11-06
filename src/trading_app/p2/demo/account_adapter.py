@@ -49,7 +49,7 @@ class AccountSettings(Settings):
     features: AccountFeatures = field(default_factory=AccountFeatures)
 
     def __post_init__(self):
-        validate_settings(self,execution_profile(self.broker_name))
+        validate_settings(self,execution_profile(self.broker_name),reviewed_product=True)
         if not isinstance(self.features,AccountFeatures):raise ValueError('PRODUCT_FEATURE_POLICY_INVALID')
 
 

@@ -36,7 +36,7 @@ ACTIONS = {
 def decode(action, post):
     view, destination, target_name, names, types = ACTIONS[action]
     payload={name:post.get(name,"") for name in names.split()}
-    if action=='account' and post.get('broker_profile'):
+    if action=='account' and post.get('broker_profile') and post.get('server_entry')!='custom':
         from trading.models import BrokerServer
         from django.core.exceptions import ValidationError
         try:profile=BrokerServer.objects.get(pk=post['broker_profile'],active=True)

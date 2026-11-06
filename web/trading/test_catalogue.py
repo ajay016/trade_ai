@@ -41,6 +41,12 @@ class CatalogueTests(TestCase):
         self.assertEqual(response.status_code,200)
         self.assertContains(response,'Check the form fields')
 
+    def test_custom_server_overrides_a_previous_dropdown_selection(self):
+        listed=save_entry(self.root,'Fixture','OldServer','demo')
+        _,_,value,_=decode('account',{'broker_profile':str(listed.pk),'server_entry':'custom',
+                                      'broker':'Exness','server':'Exness-New98','environment':'demo'})
+        self.assertEqual((value['broker'],value['server']),('Exness','Exness-New98'))
+
     def test_owner_page_customer_denied_real_metadata_choice(self):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get('/controllers/brokers/').status_code,403)

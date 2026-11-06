@@ -27,6 +27,13 @@ class EvidenceAuditTests(TestCase):
         self.assertEqual([m['verdict'] for m in r['messages']],['NO_LIVE_RECEIPT_IN_RETAINED_JOURNAL','NO_CONFIRMED_ACTION_EVIDENCE'])
         self.assertEqual(r['days'][0]['allocations_filled'],0)
 
+    def test_received_while_session_declined_is_evidence_of_a_known_skip(self):
+        row=self.row(1,'OPEN GOLD SELLS')
+        row['demo_decision']={'outcome':'SESSION_NOT_ACCEPTING_ORDERS'}
+        result=self.audit([row])
+        self.assertEqual(result['messages'][0]['verdict'],'RECEIVED_WHILE_SESSION_NOT_ACCEPTING')
+        self.assertEqual(result['days'][0]['allocations_filled'],0)
+
     def test_claim_is_not_action_and_size_cannot_be_a_trade(self):
         r=self.audit([self.row(1,'TP1 hit'),self.row(2,'DOUBLE LOTSIZE'),self.row(3,'Move SL to entry')])
         self.assertEqual([m['actionable'] for m in r['messages']],[False,False,True])

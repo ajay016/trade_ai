@@ -959,3 +959,7 @@ Categorized completed/left checklist and exact next integration: [product_accoun
 ## November 6 — Phase 8.4f owner billing rule
 
 An active root’s own MT5 accounts have billing access without a subscription or account-slot limit. Never create a synthetic subscription to represent that exemption. It ends when the owner loses root status or is disabled. Customer accounts, including those managed by an admin, use their actual owner’s paid, grace or trial entitlement. All account, broker, execution and risk gates still apply.
+
+## November 7 local roadmap checkpoint
+
+The onboarding and broker proof portion of **8.4f / 8.6c.3b** and durable signal-decision reporting in **8.5e** are now implemented. **8.6c.3c / 8.6e–f** has account-scoped route health, broker capability checks, conditional approval renewal and worker isolation. See [completed components and release gates](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). The next acceptance step is part of the original plan. Real order execution remains disabled.

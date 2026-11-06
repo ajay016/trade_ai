@@ -95,10 +95,13 @@ class PreparationTests(PreparationFixtures, TestCase):
         self.a.broker = 'Other'; self.a.save()
         with self.assertRaises(ValidationError): prepare(self.root, self.a.pk, self.template.pk)
 
-    def test_disabled_customer_live_account_and_assigned_worker_rejected(self):
-        self.a.environment = 'live'; self.a.save()
-        with self.assertRaises(ValidationError): prepare(self.root, self.a.pk, self.template.pk)
-        self.a.environment = 'demo'; self.a.save()
+    def test_live_account_can_prepare_only_a_disabled_slot_for_login_proof(self):
+        self.a.environment='live'; self.a.save()
+        result=prepare(self.root,self.a.pk,self.template.pk)
+        self.assertEqual(result['status'],'PREPARED_AWAITING_VERIFIED_LOGIN')
+        self.assertFalse(self.a.terminalpreparation.slot.enabled)
+
+    def test_disabled_customer_and_assigned_worker_rejected(self):
         self.user.is_active = False; self.user.save()
         with self.assertRaises(ValidationError): prepare(self.root, self.a.pk, self.template.pk)
         self.user.is_active = True; self.user.save()

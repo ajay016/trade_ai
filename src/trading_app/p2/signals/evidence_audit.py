@@ -98,6 +98,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
         elif not actionable:verdict='CONTEXT_MEDIA_OR_UNREVIEWED_TEXT'
         elif not live:verdict='NO_LIVE_RECEIPT_IN_RETAINED_JOURNAL'
         elif any(x.startswith('P2_') or x.startswith('REHEARSAL_') for x in outcomes):verdict='RECEIVED_BLOCKED_SEE_REASON'
+        elif outcomes==['SESSION_NOT_ACCEPTING_ORDERS']:verdict='RECEIVED_WHILE_SESSION_NOT_ACCEPTING'
         elif 'NOT_PARSED_INITIAL_SIGNAL' in outcomes:verdict='RECEIVED_NOT_UNDERSTOOD'
         else:verdict='NO_CONFIRMED_ACTION_EVIDENCE'
         fixed_language=old.get(key,{}).get('intent')=='UNSUPPORTED' and any(v['intent'] in ('INTERPRETED','ENTRY') or
@@ -149,7 +150,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
             'Native saved evidence proves recorded fills/closes; provider profit/TP claims are not broker evidence.',
             'Management PARTIAL_OR_BLOCKED is not automatically failure: inspect per-operation results and context-only clauses.',
             'Automatic TP1 runner protection is not attributed to a channel message without an event/action-key link.',
-            'Today is partial. Eight activity dates do not constitute eight accepted uninterrupted trading days.',
+            'A date with recorded activity counts toward coverage. Accepting it requires reviewing the session and its exceptions.',
             'No model training, account changes, order submissions or controller control commands were performed.'])
 
 
@@ -168,9 +169,9 @@ def render(report):
         cells=[r['published_at'],r['message_id'],r['text'],', '.join(r['actions']),r['verdict'],', '.join(r['outcomes']),fix]
         lines.append('<tr data-action="'+str(int(r['actionable']))+'">'+''.join('<td>'+esc(x)+'</td>' for x in cells)+
             '<td><details><summary>Every revision / broker evidence</summary><pre>'+esc(json.dumps(evidence,indent=2,ensure_ascii=False))+'</pre></details></td></tr>')
-    return '''<!doctype html><meta charset="utf-8"><title>Eight-day Telegram execution audit</title>
+    return '''<!doctype html><meta charset="utf-8"><title>Telegram execution audit</title>
 <style>body{font:15px system-ui;margin:24px;background:#101722;color:#e9edf3}table{border-collapse:collapse;width:100%;margin:20px 0}td,th{border:1px solid #465061;padding:8px;vertical-align:top}td{white-space:pre-wrap;max-width:380px}pre{white-space:pre-wrap;max-width:700px}input{padding:10px;width:50%}summary{cursor:pointer}h1{color:#73c7ff}</style>
-<h1>Eight-day Telegram signal audit — not an operational pass</h1><p>Saved evidence compared with current offline interpretation. No trading or policy changes. Private: keep this report local.</p>
+<h1>Telegram signal audit</h1><p>Saved evidence compared with current offline interpretation. No trading or policy changes. Private: keep this report local.</p>
 <ul>'''+''.join('<li>'+esc(x)+'</li>' for x in report['limitations'])+'''</ul>
 <h2>Implemented in code; not deployed to the running process</h2><p>'''+str(fixed)+''' actionable/review message wordings newly recognized. Added reviewed OPEN/EXTRA/hedge, stop and conditional close variants; short-entry dependency boundaries; exact-reply SELL LIMIT removal with wrong-side protection. This count is not recovered trades. Existing risk settings remain unchanged.</p>
 <h2>Still unresolved / requires safe interpretation</h2><ul>'''+unresolved+'''</ul>

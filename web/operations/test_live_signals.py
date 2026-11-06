@@ -39,6 +39,24 @@ class LiveSignalTests(LiveFixtures,TestCase):
     def get(self,**kw):return claim(self.a.pk,self.worker,self.lease.epoch,**kw)
     def ack(self,job,**kw):return acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED',**kw)
 
+    def test_signal_history_saved_decision_is_private_and_idempotent(self):
+        result=dict(revision='a'*64,outcome='PROVISIONAL_OPEN_PAIR',reason='',
+                    legs=[dict(allocation=1,state='FILLED',order=717)],management=[])
+        event=payload(19)
+        ingest(self.stream.pk,self.publisher,event)
+        job=self.get()
+        acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED',decision=result)
+        acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED')
+        self.client.force_login(self.a.owner)
+        page=self.client.get(f'/accounts/{self.a.pk}/signals/?message=19')
+        self.assertContains(page,'PROVISIONAL_OPEN_PAIR')
+        self.assertContains(page,'order 717')
+        self.assertNotContains(self.client.get(f'/accounts/{self.a.pk}/signals/?message=9'),'order 717')
+        from django.contrib.auth import get_user_model
+        other=get_user_model().objects.create_user(username='history-stranger')
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(f'/accounts/{self.a.pk}/signals/').status_code,404)
+
     def test_replay_and_live_routes_are_separate_and_keep_original_receipt(self):
         replay_ingest(self.root,'replay',replay_message())
         self.assertEqual(self.get()['status'],'EMPTY')

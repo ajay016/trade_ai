@@ -64,6 +64,12 @@ class AccountRuntime:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         validate_lease(lease,self.session.binding.account_id,self.client.epoch,controller.clock())
+        if 'policy_expires_at' in lease:
+            from trading_app.p2.shadow.inputs import timestamp
+            expiry=timestamp(lease['policy_expires_at'])
+            if expiry<=controller.clock():
+                raise ValueError('PRODUCT_POLICY_EXPIRED')
+            controller.expires_at=expiry.isoformat()
         controller.broker.lot_overrides = lease.get('lot_overrides', [])
         job=self.client.close_claim(self.session.binding)
         if job.get('status')!='EMPTY':

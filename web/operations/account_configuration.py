@@ -248,19 +248,24 @@ def revoke(actor,account_id,configuration_id):
     return row
 
 
-@transaction.atomic
-def export(actor,account_id,configuration_id):
-    account,row,_,_,_=checked_row(actor,account_id,configuration_id)
-    if row.state!='APPROVED' or not AccountExecutionApproval.objects.filter(
-        account=account,manifest_digest=row.digest,enabled=True).exists():raise ValidationError('APPROVAL_REQUIRED')
+def write_manifest(row,name):
     folder=runtime_root()/'configs';folder.mkdir(parents=True,exist_ok=True)
-    path=folder/(str(account.pk)+'.json')
+    path=folder/name
     if folder.resolve()!=folder.absolute() or path.resolve()!=path.absolute():raise ValidationError('CONFIGURATION_PATH_REDIRECTED')
     temporary=folder/(str(uuid4())+'.tmp')
     try:
         with temporary.open('xb') as stream:stream.write(encoded(row.manifest));stream.flush();os.fsync(stream.fileno())
         os.replace(temporary,path)
     finally:temporary.unlink(missing_ok=True)
+    return path
+
+
+@transaction.atomic
+def export(actor,account_id,configuration_id):
+    account,row,_,_,_=checked_row(actor,account_id,configuration_id)
+    if row.state!='APPROVED' or not AccountExecutionApproval.objects.filter(
+        account=account,manifest_digest=row.digest,enabled=True).exists():raise ValidationError('APPROVAL_REQUIRED')
+    path=write_manifest(row,str(account.pk)+'.json')
     ConfigurationEvent.objects.create(configuration=row,actor=actor,action='export',code='CONFIGURATION_EXPORTED')
     return path
 

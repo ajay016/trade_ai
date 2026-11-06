@@ -27,6 +27,8 @@ ACCOUNT_ISSUES = {
     'ACCOUNT_WORKER_UNAVAILABLE': 'The account worker is unavailable.',
     'ACCOUNT_BROKER_BINDING_CHANGED': 'The account’s broker assignment has changed.',
     'HOST_HEARTBEAT_STALE': 'The host needs a fresh status report.',
+    'BROKER_TRADING_PERMISSION_REQUIRED': 'The broker login does not allow automated trading. Check the MT5 trading password and account permissions.',
+    'IDENTITY_ALREADY_VERIFIED': 'This MT5 account is already verified on another registration.',
     'BROKER_OBSERVATION_STALE': 'A fresh broker observation is needed.',
     'ACCOUNT_HOST_MISMATCH': 'The assigned host does not match this account.',
     'EXECUTION_LEASE_REQUIRED': 'This check requires a current execution lease from the account worker.',

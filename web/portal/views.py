@@ -353,6 +353,12 @@ def account_configuration(request,account_id):
     if request.method=='POST':
         try:
             action=request.POST.get('action');identifier=request.POST.get('configuration')
+            if action=='download-policy':
+                from operations.automation import PRESET_FIELDS
+                row=AccountConfiguration.objects.get(pk=identifier,account=account,state='APPROVED')
+                response=JsonResponse({k:row.manifest[k] for k in PRESET_FIELDS})
+                response['Content-Disposition']='attachment; filename="broker-policy.json"'
+                return response
             if action=='credential':
                 message=account_credentials.create(request.user,account_id)['status']
             elif action=='stage':
@@ -362,7 +368,7 @@ def account_configuration(request,account_id):
             elif action=='publish-preset':
                 from operations.automation import publish_preset
                 row=AccountConfiguration.objects.get(pk=identifier,account=account)
-                publish_preset(request.user,row)
+                publish_preset(request.user,row,renew=request.POST.get('renew')=='on')
                 message='New accounts on this broker and server can now use this reviewed policy.'
             elif action=='activate-terminal':
                 row=service.reconcile(request.user,account_id,identifier,activate_terminal=True)
@@ -445,15 +451,20 @@ def account_connection(request, account_id):
                 if not request.is_secure() and not local:
                     raise ValidationError('Use HTTPS to submit broker credentials')
                 if not prepared:
-                    from operations.automation import ensure_provisioned,preset_for
-                    ensure_provisioned(account,preset_for(account))
+                    from operations.automation import connection_template
+                    from operations.fleet import enqueue
+                    from operations.provisioning import prepare
+                    template=connection_template(account)
+                    enqueue(account)
+                    provision=prepare(template.actor,account.pk,template.pk,source='web')
+                    if provision['status'] not in READY_PREPARATIONS:raise ValidationError(provision['detail'])
                     prepared=True
                 result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
             elif action == 'connect':
-                from operations.automation import preset_for
+                from operations.automation import connection_template
                 # The customer selects only their own account. Its reviewed preset fixes
                 # the host, executable and demo identity for this read-only probe.
-                verifier=request.user if request.user.is_superuser else preset_for(account).actor
+                verifier=request.user if request.user.is_superuser else connection_template(account).actor
                 result = connect_once(verifier,account_id)
             else:
                 raise ValidationError('Unknown connection action')
@@ -507,6 +518,12 @@ def provisioning(request):
                 row = import_template(request.user, request.POST.get('host'), request.POST.get('broker'),
                                       request.POST.get('terminal_path', ''))
                 messages.success(request, 'TEMPLATE_PINNED: executable snapshot saved; no terminal started.')
+            elif action == 'broker_policy':
+                from operations.automation import install_broker_policy
+                file=request.FILES.get('policy')
+                if not file:raise ValidationError('Choose a broker policy file.')
+                install_broker_policy(request.user,request.POST.get('template'),file.read(32769),renew=request.POST.get('renew')=='on')
+                messages.success(request,'Broker policy validated and saved. No account started trading.')
             elif action == 'adopt':
                 result=adopt_existing(request.user,request.POST.get('account'),request.POST.get('template'),source='web')
                 messages.success(request,result['status']+': existing terminal retained. Continue to Connect account.')
@@ -902,3 +919,23 @@ def account_activity(request,account_id=None):
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
     return JsonResponse(activities(TradingAccount.visible_to(request.user).filter(pk__in=ids)))
+
+
+@never_cache
+@require_http_methods(['GET'])
+def signal_history(request,account_id):
+    if not allowed(request):return redirect('/login/')
+    from django.shortcuts import get_object_or_404
+    from trading.models import TradingAccount
+    from operations.models import LiveSignalDelivery
+    from .tables import paginate
+    account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
+    query=LiveSignalDelivery.objects.filter(account=account).select_related('receipt')
+    if request.GET.get('state') in ('queued','claimed','done'):query=query.filter(state=request.GET['state'])
+    mid=request.GET.get('message','').strip()
+    if mid:
+        if not mid.isascii() or not mid.isdecimal() or len(mid)>19:return HttpResponse('Invalid message number',status=400)
+        query=query.filter(receipt__payload__message_id=int(mid))
+    try:rows,paging,_=paginate(request,query,{'received':'receipt__received_at'},'-received')
+    except ValueError:return HttpResponse('Invalid table query',status=400)
+    return render(request,'portal/signal_history.html',dict(account=account,rows=rows,paging=paging,states=('queued','claimed','done')))

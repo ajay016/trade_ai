@@ -155,9 +155,9 @@ def adopt_existing(actor, account_id, template_id, *, source='cli'):
     if not worker.slot_id:raise ValidationError('An assigned observer terminal is required')
     slot=TerminalSlot.objects.select_for_update().get(pk=worker.slot_id)
     if (worker.mode!='mt5_readonly' or not worker.enabled or not account.owner.is_active or account.environment!='demo'
-        or not account.identity_fingerprint or not slot.enabled or not worker.slot.host.enabled
+        or not account.enrollment_fingerprint or not slot.enabled or not worker.slot.host.enabled
         or slot.host_id!=template.host_id or account.broker.casefold()!=template.broker
-        or slot.fingerprint!=account.identity_fingerprint or slot.server!=account.server.casefold()):
+        or slot.fingerprint!=account.enrollment_fingerprint or slot.server!=account.server.casefold()):
         raise ValidationError('Active matching demo observer, identity and broker template required')
     # Never adopt while a process could be submitting an order or using this IPC binding.
     if (worker.lease_until and worker.lease_until>now or AccountLease.objects.filter(account=account,expires_at__gt=now).exists()
@@ -214,7 +214,7 @@ def reserve(actor, account_id, template_id):
     account = worker.account
     if (not host.enabled or host.mode != 'mt5_readonly' or not worker.enabled or
         worker.mode != 'mt5_readonly' or not account.owner.is_active or
-        account.environment != 'demo' or not account.identity_fingerprint or
+        account.environment not in ('demo','live') or not account.enrollment_fingerprint or
         account.broker.casefold() != template.broker):
         raise ValidationError('Active matching demo account, observer and host required')
     old = TerminalPreparation.objects.filter(account=account).first()
@@ -231,7 +231,7 @@ def reserve(actor, account_id, template_id):
         raise ValidationError('Prepared terminal path exceeds storage limit')
     slot = TerminalSlot.objects.create(host=host, name='account-'+str(account.pk),
         terminal_path=target, broker=template.broker,
-        server=account.server.casefold(), fingerprint=account.identity_fingerprint, enabled=False)
+        server=account.server.casefold(), fingerprint=account.enrollment_fingerprint, enabled=False)
     prepared = TerminalPreparation.objects.create(account=account, template=template, slot=slot, actor=actor)
     PreparationEvent.objects.create(preparation=prepared, actor=actor, code=prepared.code, source='system')
     return prepared

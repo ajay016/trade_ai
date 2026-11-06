@@ -96,7 +96,7 @@ def acknowledge_signal(account_id,worker_id,body):
     from operations.live_signals import acknowledge
     if not settings.LIVE_SIGNALS_ENABLED:raise Rejected('LIVE_SIGNALS_DISABLED',503)
     data=json_object(body)
-    if set(data)!={'epoch','delivery','token','outcome'}:raise Rejected('INVALID_ACK_REQUEST',400)
+    if set(data) not in ({'epoch','delivery','token','outcome'},{'epoch','delivery','token','outcome','decision'}):raise Rejected('INVALID_ACK_REQUEST',400)
     return acknowledge(account_id,worker_id,**data)
 
 

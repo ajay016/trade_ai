@@ -38,6 +38,12 @@ class TradingAccount(models.Model):
     environment = models.CharField(max_length=8, choices=[("demo", "Demo"), ("live", "Live")], default="demo")
     status = models.CharField(max_length=16, default="not_connected", editable=False)
     identity_fingerprint = models.CharField(max_length=64,unique=True,null=True,editable=False)
+    pending_fingerprint = models.CharField(max_length=64,null=True,editable=False)
+
+    @property
+    def enrollment_fingerprint(self):
+        return self.identity_fingerprint or self.pending_fingerprint
+
     creation_request_id = models.UUIDField(null=True,editable=False)
     lot_overrides = models.JSONField(default=list, blank=True)
     lot_revision = models.PositiveIntegerField(default=0)

@@ -100,6 +100,15 @@ class EntryAccessTests(EntryAccessFixtures,TestCase):
         slot=self.a.terminalpreparation.slot;slot.fingerprint='f'*64;slot.save()
         self.assertIn('ACCOUNT_WORKER_UNAVAILABLE',self.check()['issues'])
 
+    def test_refresh_uses_only_an_unexpired_success_and_current_lease(self):
+        reader=AccountWorker.objects.filter(pk=self.a.pk)
+        reader.update(state='checking',code='READ_ONLY_REFRESH',token=uuid.uuid4(),lease_until=self.now+timedelta(seconds=10))
+        self.assertTrue(self.check()['prerequisites_passed'])
+        reader.update(lease_until=self.now)
+        self.assertIn('BROKER_OBSERVATION_STALE',self.check()['issues'])
+        reader.update(code='READ_ONLY_CHECK',lease_until=self.now+timedelta(seconds=10))
+        self.assertIn('BROKER_OBSERVATION_STALE',self.check()['issues'])
+
     def test_unverified_live_and_missing_subscription(self):
         BrokerEnrollment.objects.update(verified_at=None)
         self.assertIn('MANAGED_DEMO_LOGIN_UNVERIFIED',self.check()['issues'])

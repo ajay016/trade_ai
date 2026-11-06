@@ -46,6 +46,19 @@ class PublisherTests(TestCase):
         self.box.enqueue([message()])
         with self.assertRaisesRegex(ValueError,'ROUTES_CHANGED'):PublisherOutbox(self.path,{CHAT:9})
 
+    def test_route_refresh_drains_pending_with_original_uuid_before_disconnect(self):
+        self.box.enqueue([message()])
+        pending=self.box.read()['pending'][0]
+        source=Mock(connect=AsyncMock(),close=AsyncMock(),poll=AsyncMock())
+        marker=self.root/'routes.reload'
+        marker.touch()
+        asyncio.run(collect(source,self.box,self.client,self.root/'stop',reload_path=marker))
+        source.connect.assert_not_called()
+        source.close.assert_awaited_once()
+        self.client.publish.assert_called_once_with(7,pending['payload'])
+        new_box=PublisherOutbox(self.path,{CHAT:8})
+        self.assertFalse(new_box.read()['pending'])
+
     def test_loop_retries_publish_but_never_changes_event(self):
         source=Mock(connect=AsyncMock(),close=AsyncMock(),poll=AsyncMock(side_effect=[(message(),),()]),health=AsyncMock())
         self.client.publish.side_effect=[ValueError('PRODUCT_GRANT_UNAVAILABLE'),{'status':'ALREADY_RECORDED'}]

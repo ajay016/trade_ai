@@ -12,18 +12,20 @@
     {% for f in form.fields %}
       {% if f.type == 'hidden' %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">
       {% elif f.name == 'broker_profile' %}
-        <label>{{ f.label }}<select aria-label="MT5 server" name="broker_profile" required data-options-url="{{ f.options_url }}" data-placeholder="Search broker or MT5 server"><option value=""></option>{% for id,name in f.options %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+        <label>{{ f.label }}<select aria-label="MT5 server" name="broker_profile" data-options-url="{{ f.options_url }}" data-placeholder="Search broker or MT5 server"><option value=""></option>{% for id,name in f.options %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+        <fieldset class="account-modes"><legend>Server selection</legend>
+          <label><input type="radio" name="server_entry" value="listed" checked><span>Listed server</span></label>
+          <label><input type="radio" name="server_entry" value="custom"><span>Enter my server</span></label>
+        </fieldset>
+        <div class="custom-mt5-server"><label>Broker name<input name="broker" maxlength="80" placeholder="As shown by your broker"></label>
+        <label>Exact MT5 server<input name="server" maxlength="120" placeholder="Server from your broker account"></label></div>
       {% elif f.name != 'environment' %}
         <label>{{ f.label }}<input name="{{ f.name }}" {% if f.name == 'login' %}inputmode="numeric" pattern="[0-9]+" maxlength="20" placeholder="Numeric login from MT5"{% elif f.name == 'server' %}placeholder="Exact server name"{% elif f.name == 'label' %}placeholder="Name for your dashboard"{% endif %} required></label>
       {% endif %}
     {% endfor %}
     </div>
     <p class="mode-note demo-note">Use the MT5 server and numeric login issued by your broker. After a terminal is assigned, enter your MT5 password in the secure connection step.</p>
-    <p class="mode-note real-note">Real accounts can be registered for reports. Live connection and trading are unavailable, so no MT5 password is collected.</p>
-    {% if form.server_modes %}
-      {% if 'demo' not in form.server_modes %}<p class="mode-note demo-note">No demo MT5 server is listed. {% if request.user.is_superuser %}<a href="/controllers/brokers/">Add a demo server in Manage brokers.</a>{% else %}Ask the workspace owner to add your server.{% endif %}</p>{% endif %}
-      {% if 'live' not in form.server_modes %}<p class="mode-note real-note">No real MT5 server is listed. {% if request.user.is_superuser %}<a href="/controllers/brokers/">Add a real server in Manage brokers.</a>{% else %}Ask the workspace owner to add your server.{% endif %}</p>{% endif %}
-    {% endif %}
+    <p class="mode-note real-note">Verify a real MT5 login without sending orders. Real-money execution is disabled.</p>
     <div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit">Register account details</button></div>
   </form>
   <div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>

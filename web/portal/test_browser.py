@@ -418,6 +418,28 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.get_by_role('button',name='Save protected credentials',exact=True)).to_be_visible()
             self.assertEqual(self.db(lambda:TerminalPreparation.objects.count()),1)
 
+    def test_signal_history_filters_and_shows_account_evidence_across_screen_sizes(self):
+        from operations.models import SignalStream, LiveSignalReceipt, LiveSignalDelivery
+        def populate():
+            stream=SignalStream.objects.create(name='history-browser')
+            for n in range(1,13):
+                receipt=LiveSignalReceipt.objects.create(stream=stream,sequence=n,event_key=uuid.uuid4(),
+                    publisher=uuid.uuid4(),payload={'message_id':n,'kind':'new'},digest='a'*64)
+                LiveSignalDelivery.objects.create(receipt=receipt,account=self.account,state='done',decision={
+                    'outcome':'ENTRY_BLOCKED','reason':'QUOTE_TOO_OLD','legs':[],'management':[]})
+        self.db(populate)
+        self.login()
+        self.go('/accounts/')
+        self.page.locator('.broker-card').filter(has_text='Alice account').get_by_role('link',name='Signal history').click()
+        expect(self.page.locator('tbody tr')).to_have_count(10)
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width)
+        self.page.get_by_label('Telegram message number').fill('4')
+        self.page.get_by_role('button',name='Apply filters').click()
+        expect(self.page.locator('tbody tr')).to_have_count(1)
+        expect(self.page.locator('tbody')).to_contain_text('QUOTE_TOO_OLD')
+
     def test_broker_catalogue_owner_edit_and_customer_search(self):
         self.login('owner');self.go('/accounts/')
         self.page.get_by_role('link',name='Manage brokers',exact=True).click()
@@ -445,6 +467,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_label('MT5 login',exact=True).fill('123456')
         self.page.get_by_role('button',name='Register account details',exact=True).click();expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible();self.go('/accounts/')
         expect(self.page.locator('.broker-cards')).to_contain_text('Catalogue account')
+        self.db(lambda:Subscription.objects.filter(owner_id=self.account.owner_id).update(slots=4))
+        self.page.get_by_role('link',name='Register another account').click()
+        self.page.get_by_text('Enter my server',exact=True).click()
+        self.page.get_by_label('Broker name',exact=True).fill('Exness')
+        self.page.get_by_label('Exact MT5 server',exact=True).fill('Exness-New98')
+        self.page.get_by_label('Account label',exact=True).fill('Customer entered server')
+        self.page.get_by_label('MT5 login',exact=True).fill('123457')
+        self.page.get_by_role('button',name='Register account details',exact=True).click()
+        expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible()
         self.assertEqual(self.go('/controllers/brokers/').status,403)
 
     def test_windows_host_setup_browser_and_unchanged_limits(self):
@@ -804,7 +835,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.get_by_text('Replace saved credentials',exact=True).click()
             expect(self.page.get_by_role('button',name='Connect and verify demo account')).to_be_visible()
             self.page.get_by_role('button',name='Connect and verify demo account').click()
-            expect(self.page.get_by_role('alert')).to_contain_text('reviewed policy')
+            expect(self.page.get_by_role('alert')).to_contain_text('broker directory')
             self.go('/overview/');self.logout();self.login('owner')
             self.go(f'/accounts/{self.account.pk}/connection/')
             navigations=[]

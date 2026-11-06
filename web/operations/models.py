@@ -191,6 +191,7 @@ class PreparationEvent(models.Model):
 class BrokerEnrollment(models.Model):
     account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
     host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT)
+    capabilities = models.JSONField(default=dict,blank=True)
     version = models.UUIDField(default=uuid.uuid4)
     protected_secret = models.BinaryField(editable=False)
     enabled = models.BooleanField(default=True)
@@ -259,6 +260,7 @@ class LiveSignalDelivery(models.Model):
     lease_until = models.DateTimeField(null=True)
     attempts = models.PositiveIntegerField(default=0)
     outcome = models.CharField(max_length=64,blank=True)
+    decision = models.JSONField(default=dict,blank=True)
     completed_at = models.DateTimeField(null=True)
     class Meta:
         constraints=[models.UniqueConstraint(fields=['receipt','account'],name='live_delivery_once')]
@@ -499,6 +501,8 @@ class AccountConfiguration(models.Model):
     """Immutable settings proposal; preparation evidence is never order evidence."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    renewal_preset = models.ForeignKey('BrokerAutomationPreset',null=True,on_delete=models.SET_NULL)
+    renewal_policy_digest = models.CharField(max_length=64,blank=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     manifest = models.JSONField()
     digest = models.CharField(max_length=64)
@@ -527,6 +531,7 @@ class BrokerAutomationPreset(models.Model):
     """Reviewed connection and trading policy shared by matching accounts on this host."""
     template = models.ForeignKey(BrokerTerminalTemplate,on_delete=models.PROTECT)
     server = models.CharField(max_length=120)
+    renew_while_active = models.BooleanField(default=False)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
     policy = models.JSONField()
     class Meta:

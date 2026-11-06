@@ -131,3 +131,6 @@
 .account-automation{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin:.7rem 0}.account-automation form{margin:0}.account-automation .account-delete{color:#893737}.account-automation a{font-weight:600}
 
 .automation-feedback{flex-basis:100%;margin:0;color:var(--text-muted,currentColor)}.automation-feedback:empty{display:none}
+
+.custom-mt5-server{display:none}
+.mt5-register-form:has([name="server_entry"][value="custom"]:checked) .custom-mt5-server{display:grid;gap:.65rem}

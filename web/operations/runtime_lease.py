@@ -53,5 +53,16 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
     # Expired subscriptions must not stop management of already-owned positions.
     # Entries still undergo their own subscription check immediately before send.
     require_dispatch_checks(account_id,worker,lease.epoch,'management',at=at)
-    return dict(status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
+    if epoch and not close_command:
+        from .approval_renewal import renew_if_delegated
+        # A failed optional renewal must preserve management under the original valid grant.
+        try:
+            with transaction.atomic():
+                renew_if_delegated(account, approval, worker, now)
+        except (OSError,ValidationError):
+            import logging
+            logging.getLogger(__name__).warning('Approval renewal deferred for account %s', account.pk)
+            approval.refresh_from_db()
+
+    return dict(policy_expires_at=approval.expires_at.isoformat(),status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
                 expires_at=lease.expires_at.isoformat(),lot_overrides=account.lot_overrides,orders_sent=0)

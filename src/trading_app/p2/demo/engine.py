@@ -42,10 +42,14 @@ class Settings:
         return fingerprint(asdict(self))
 
 
-def validate_settings(settings, broker_name):
+def validate_settings(settings, broker_name, *, reviewed_product=False):
     """Share numeric validation without changing legacy serialized settings."""
     from trading_app.p2.shadow.quote_capture import GOLD_SYMBOLS
-    if (broker_name not in GOLD_SYMBOLS or broker_name.lower() not in settings.expected_server.lower()
+    if reviewed_product:
+        if any(not isinstance(v,str) or not v.strip() or len(v)>120 or not v.isprintable()
+               for v in (broker_name,settings.expected_server,settings.broker_symbol)):
+            raise ValueError('PRODUCT_CONTRACT_INVALID')
+    elif (broker_name not in GOLD_SYMBOLS or broker_name.lower() not in settings.expected_server.lower()
             or settings.broker_symbol not in GOLD_SYMBOLS[broker_name]):
         raise ValueError('P2_DEMO_CONFIG_INVALID')
     for field in fields(Settings):
@@ -320,7 +324,7 @@ class Engine:
             if signal.get('entry_kind')=='LIMIT':
                 signal['pending_expires_at']=requests[0]['expires_at']
             state['account_key']=snapshot['account_key']
-            record={'state':'PREPARED','legs':[]}
+            record={'state':'PREPARED','revision':row['revision'],'legs':[]}
             if preflight_rejections:
                 record['preflight_quote_rejections']=list(preflight_rejections)
             if entry_lineage:record['entry_lineage']=dict(entry_lineage)

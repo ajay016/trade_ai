@@ -1,4 +1,5 @@
 """Prepare a publish-only identity for the channels in approved demo manifests."""
+from datetime import timedelta
 import json
 from pathlib import Path
 import subprocess
@@ -34,25 +35,37 @@ def validate_collector(mapping, origin, key_id):
             raise ValidationError('Collector channel allowlist or gateway origin does not match the reviewed routes.')
 
 
+def reviewed_routes(account_ids=None):
+    routes=LiveSignalRoute.objects.filter(enabled=True)
+    if account_ids is not None:
+        routes=routes.filter(account_id__in=account_ids)
+    pairs=list(routes.values_list('account_id','stream_id'))
+    bindings={row.stream_id:row for row in InterpretationBinding.objects.filter(stream_id__in={stream for _,stream in pairs})}
+    configs={row.account_id:row for row in AccountConfiguration.objects.filter(account_id__in={key for key,_ in pairs},
+        state='APPROVED',account__environment='demo',account__owner__is_active=True,
+        account__accountexecutionapproval__enabled=True,account__accountexecutionapproval__actor__is_active=True,
+        account__accountexecutionapproval__actor__is_superuser=True,
+        account__accountexecutionapproval__expires_at__gt=timezone.now(),
+        account__accountexecutionapproval__manifest_digest=F('digest'))}
+    mapping,eligible,origins,unavailable={}, {},set(),[]
+    for account_id,stream in pairs:
+        binding=bindings.get(stream)
+        row=configs.get(account_id)
+        channel=str(binding.chat_id) if binding else None
+        if not binding or not row or digest(row.manifest)!=row.digest or row.manifest.get('providers',{}).get(channel)!=binding.provider:
+            unavailable.append(str(account_id))
+            continue
+        if mapping.setdefault(channel,stream)!=stream:
+            raise ValidationError('A channel has more than one destination stream.')
+        eligible.setdefault(account_id,set()).add(stream)
+        origins.add(row.manifest['origin'])
+    return mapping,eligible,origins,unavailable
+
+
 @transaction.atomic
 def prepare(actor, *, validator=validate_collector):
     _root(actor)
-    mapping={}
-    origins=set()
-    routes=list(LiveSignalRoute.objects.select_for_update().filter(enabled=True).select_related('account','stream'))
-    for route in routes:
-        binding=InterpretationBinding.objects.filter(stream=route.stream).first()
-        config=AccountConfiguration.objects.filter(account=route.account,state='APPROVED',
-            account__environment='demo', account__owner__is_active=True,
-            account__accountexecutionapproval__enabled=True,
-            account__accountexecutionapproval__expires_at__gt=timezone.now(),
-            account__accountexecutionapproval__manifest_digest=F('digest')).first()
-        channel=str(binding.chat_id) if binding else None
-        if not binding or not config or digest(config.manifest)!=config.digest or config.manifest['providers'].get(channel)!=binding.provider:
-            raise ValidationError('Every enabled route must match an approved demo account manifest.')
-        if mapping.setdefault(channel,route.stream_id)!=route.stream_id:
-            raise ValidationError('A channel has more than one destination stream.')
-        origins.add(config.manifest['origin'])
+    mapping,eligible,origins,unavailable=reviewed_routes()
     if not mapping or len(origins)!=1:
         raise ValidationError('A single reviewed gateway origin and at least one channel are required.')
     ids=sorted(mapping.values())
@@ -65,9 +78,10 @@ def prepare(actor, *, validator=validate_collector):
     active=Credential.objects.filter(worker=worker,active=True,expires_at__gt=timezone.now())
     if active.exclude(scopes=['signals.publish']).exists():
         raise ValidationError('Publisher identity has unexpected scopes.')
-    key=active.order_by('-expires_at').first()
+    key=active.filter(expires_at__gt=timezone.now()+timedelta(hours=1)).order_by('-expires_at').first()
     if key is None:
         key,_=issue_key(worker,['signals.publish'])
     validator(mapping,origins.pop(),key.pk)
-    return {'status':'PUBLISHER_CONFIG_VALIDATED','streams':len(ids),'account_routes':len(routes),
+    return {'status':'PUBLISHER_CONFIG_VALIDATED','streams':len(ids),'account_routes':sum(map(len,eligible.values())),'unavailable_accounts':unavailable,
+            'routes':mapping,
             'key_id':str(key.pk),'expires_at':key.expires_at.isoformat(),'orders_sent':0,'collector_started':False}

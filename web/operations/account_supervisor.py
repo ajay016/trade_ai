@@ -97,7 +97,9 @@ class Supervisor:
         if (not approval or not approval.enabled or approval.expires_at<=now or approval.slot.host_id!=host.pk
             or not approval.actor.is_active or not approval.actor.is_superuser or approval.account.environment!='demo'):
             raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
-        path=self.directory/(str(account_id)+'.json')
+        path=self.directory/(str(account_id)+'.'+approval.manifest_digest+'.json') if approval.manifest_digest else None
+        if path is None or not path.is_file():
+            path=self.directory/(str(account_id)+'.json')
         if path.resolve()!=path.absolute():raise ValidationError('ACCOUNT_CONFIG_REDIRECTED')
         data=self.inspector(path)
         if not approval.manifest_digest or data.get('manifest_digest')!=approval.manifest_digest:

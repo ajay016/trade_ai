@@ -10,7 +10,7 @@ import subprocess
 import uuid
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Case, Value, When
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
@@ -22,8 +22,8 @@ from .services import _root
 from .windows_secrets import seal, SecretUnavailable
 
 READY_PREPARATIONS = ('PREPARED_AWAITING_VERIFIED_LOGIN', 'EXISTING_OBSERVER_PREPARED')
-PERMANENT = {'IDENTITY_MISMATCH','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
-             'BROKER_LOGIN_REJECTED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
+PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
+             'BROKER_LOGIN_REJECTED','BROKER_TRADING_PERMISSION_REQUIRED','IDENTITY_ALREADY_VERIFIED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
              'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
              'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
              'PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED'}
@@ -50,8 +50,8 @@ def account_access(actor, account_id):
 @transaction.atomic
 def enroll(actor, account_id, login, password):
     account = account_access(actor, account_id)
-    if account.environment != 'demo' or not account.owner.is_active:
-        raise ValidationError('An active customer demo account is required')
+    if account.environment not in ('demo','live') or not account.owner.is_active:
+        raise ValidationError('An active customer MT5 account is required')
     if not isinstance(login,str) or not login.isascii() or not login.isdigit() or not 1 <= len(login) <= 20:
         raise ValidationError('Enter the numeric MT5 login registered for this account')
     if not isinstance(password,str) or not 1 <= len(password) <= 256 or any(ord(c)<32 for c in password):
@@ -60,13 +60,13 @@ def enroll(actor, account_id, login, password):
         raise ValidationError('Account identity service is unavailable')
     canonical = json.dumps([account.broker.strip().casefold(), account.server.strip().casefold(), str(int(login))])
     fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), canonical.encode(), hashlib.sha256).hexdigest()
-    if not account.identity_fingerprint or not hmac.compare_digest(fingerprint, account.identity_fingerprint):
+    if not account.enrollment_fingerprint or not hmac.compare_digest(fingerprint, account.enrollment_fingerprint):
         raise ValidationError('MT5 login does not match the registered account')
     worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
     if execution_busy(account.pk):raise ValidationError('Stop this account trading worker before changing its connection')
     prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)
     if prep.code not in READY_PREPARATIONS or worker.mode != 'mt5_readonly':
-        raise ValidationError('Prepare this demo account terminal first')
+        raise ValidationError('Prepare this account terminal first')
     if worker.slot_id not in (None, prep.slot_id):
         raise ValidationError('Another terminal is assigned to this account')
     previous = BrokerEnrollment.objects.select_for_update().filter(pk=account.pk).first()
@@ -80,7 +80,7 @@ def enroll(actor, account_id, login, password):
     row, _ = BrokerEnrollment.objects.update_or_create(account=account, defaults={
         'host_id':prep.slot.host_id,'version':version,'protected_secret':protected,'enabled':True,
         'code':'CREDENTIALS_ENROLLED','token':None,'lease_until':None,'next_attempt_at':None,
-        'verified_at':None,'failures':0})
+        'verified_at':None,'capabilities':{},'failures':0})
     EnrollmentEvent.objects.create(enrollment=row, actor=actor, code='CREDENTIALS_ENROLLED')
     return {'status':row.code, 'account':str(account.pk), 'orders_sent':0}
 
@@ -92,6 +92,7 @@ def status(actor, account_id):
         has_secret=Case(When(protected_secret=b'', then=Value(False)), default=Value(True)),
     ).filter(pk=account.pk).first()
     return {'account':str(account.pk), 'code':row.code if row else 'CREDENTIALS_REQUIRED',
+            'capabilities':row.capabilities if row else {},
             'credentials_saved':bool(row and row.has_secret),
             'verified_at':row.verified_at if row else None, 'failures':row.failures if row else 0,
             'next_attempt_at':row.next_attempt_at if row else None,
@@ -109,7 +110,7 @@ def _claim_with_reason(actor, account_id):
     if execution_busy(account_id):
         return None, 'A trading worker is using this account. Wait until it is available.'
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
-        worker.account.environment != 'demo' or worker.mode != 'mt5_readonly'):
+        worker.account.environment not in ('demo','live') or worker.mode != 'mt5_readonly'):
         return None, 'Check that the customer, enrollment, host and read-only demo worker are enabled.'
     if row.lease_until and row.lease_until > now or worker.lease_until and worker.lease_until > now:
         return None, 'Another check is using this terminal. Wait for it to finish.'
@@ -121,7 +122,7 @@ def _claim_with_reason(actor, account_id):
     existing=prep.code=='EXISTING_OBSERVER_PREPARED'
     target = safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
-        worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.identity_fingerprint):
+        worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):
         raise ValidationError('Managed terminal identity or location changed')
     row.token, row.lease_until, row.code = uuid.uuid4(), now+timedelta(seconds=90), 'DEMO_LOGIN_CHECKING'
     row.save()
@@ -133,7 +134,7 @@ def _claim_with_reason(actor, account_id):
     EnrollmentEvent.objects.create(enrollment=row,actor=actor,code=row.code)
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
                 terminal_path=str(target), existing_observer=existing, sha256=prep.template.sha256, broker=worker.account.broker,
-                server=worker.account.server, fingerprint=worker.account.identity_fingerprint,
+                server=worker.account.server, environment=worker.account.environment, fingerprint=worker.account.enrollment_fingerprint,
                 protected_secret=base64.b64encode(bytes(row.protected_secret)).decode()), None
 
 
@@ -170,29 +171,40 @@ def finish(job, result):
         not row.lease_until or row.lease_until <= now or str(worker.token) != job['token']):
         return False
     code = result.get('status') if isinstance(result,dict) and type(result.get('orders_sent')) is int and result['orders_sent']==0 else 'INVALID_RESULT'
-    if code not in PERMANENT | TRANSIENT | {'DEMO_LOGIN_VERIFIED'}:
+    verified_code='LIVE_LOGIN_VERIFIED' if job.get('environment','demo')=='live' else 'DEMO_LOGIN_VERIFIED'
+    if code not in PERMANENT | TRANSIENT | {verified_code}:
         code = 'INVALID_RESULT'
     snapshot = result.get('snapshot') if isinstance(result,dict) else None
-    if code == 'DEMO_LOGIN_VERIFIED' and (not isinstance(snapshot,dict) or set(snapshot)!={'positions','pending'} or
+    if code == verified_code and (not isinstance(snapshot,dict) or set(snapshot)!={'positions','pending'} or
                                        any(type(v) is not int or not 0<=v<=10000 for v in snapshot.values())):
         code = 'INVALID_RESULT'
-    if code == 'DEMO_LOGIN_VERIFIED':
+    if code == verified_code:
         prep = TerminalPreparation.objects.select_related('slot').get(pk=row.pk)
         if (worker.slot_id not in (None,prep.slot_id) or not worker.account.owner.is_active or not row.host.enabled or
-            worker.account.environment != 'demo' or worker.account.identity_fingerprint != job['fingerprint'] or
+            worker.account.environment != job.get('environment','demo') or worker.account.enrollment_fingerprint != job['fingerprint'] or
             (worker.account.broker, worker.account.server) != (job['broker'],job['server']) or
             prep.slot.terminal_path != job['terminal_path'].casefold() or prep.slot.host_id != row.host_id):
             code = 'INVALID_RESULT'
-        else:
+        elif not worker.account.identity_fingerprint:
+            # The first successful broker check owns the globally unique binding.
+            # Losing a concurrent claim must leave this worker's slot disabled.
+            try:
+                with transaction.atomic():
+                    TradingAccount.objects.filter(pk=row.pk,identity_fingerprint__isnull=True).update(
+                        identity_fingerprint=job['fingerprint'],pending_fingerprint=None)
+            except IntegrityError:
+                code='IDENTITY_ALREADY_VERIFIED'
+        if code==verified_code:
             slot = TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)
-            slot.enabled = True; slot.save(update_fields=['enabled'])
+            slot.enabled = worker.account.environment=='demo'; slot.save(update_fields=['enabled'])
             worker.slot = slot
             worker.state, worker.code, worker.failures = 'observing','READ_ONLY_READY',0
             worker.snapshot, worker.last_success_at = snapshot, now
             worker.next_attempt_at = now+timedelta(seconds=30)
+            row.capabilities=result.get('capabilities',{})
             row.verified_at, row.failures, row.next_attempt_at = now,0,now+timedelta(minutes=5)
             WorkerEvent.objects.create(worker=worker,code=worker.code,generation=worker.generation)
-    if code != 'DEMO_LOGIN_VERIFIED':
+    if code != verified_code:
         row.failures += 1
         row.next_attempt_at = now+timedelta(seconds=min(300,5*2**min(row.failures,6))) if code in TRANSIENT else None
     row.code, row.token, row.lease_until = code, None, None

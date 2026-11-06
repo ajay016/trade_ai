@@ -59,7 +59,11 @@ def operational_issues(account, now, worker_id, epoch, *, current=False):
         observed=reader.last_success_at
         if not host_time or not timedelta(0)<=now-host_time<=timedelta(seconds=90):
             issues.append('HOST_HEARTBEAT_STALE')
-        if reader.code!='READ_ONLY_READY' or not observed or not timedelta(0)<=now-observed<=timedelta(seconds=90):
+        # A new observation in progress does not invalidate the last successful
+        # observation for the same bound account. Its original expiry still applies.
+        refreshing=(reader.code=='READ_ONLY_REFRESH' and reader.state=='checking'
+                    and reader.token and reader.lease_until and reader.lease_until>now)
+        if (reader.code!='READ_ONLY_READY' and not refreshing) or not observed or not timedelta(0)<=now-observed<=timedelta(seconds=90):
             issues.append('BROKER_OBSERVATION_STALE')
         if enrollment and enrollment.host_id!=reader.slot.host_id:
             issues.append('ACCOUNT_HOST_MISMATCH')

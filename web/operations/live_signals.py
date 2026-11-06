@@ -104,7 +104,7 @@ def claim(account_id,worker,epoch,*,at=None):
 
 
 @transaction.atomic
-def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,at=None):
+def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,decision=None,at=None):
     now=at or timezone.now()
     if type(epoch) is not int or epoch<1 or type(delivery) is not int or delivery<1 or timezone.is_naive(now):raise ValidationError('LIVE_ACK_INVALID')
     if not isinstance(outcome,str) or not re.fullmatch('[A-Z][A-Z0-9_]{0,63}',outcome):raise ValidationError('LIVE_ACK_INVALID')
@@ -116,6 +116,20 @@ def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,at=None):
         if row.outcome!=outcome:raise ValidationError('LIVE_ACK_CHANGED')
         return {'status':'ALREADY_ACKNOWLEDGED','orders_sent':0}
     if row.state!='claimed' or not row.lease_until or row.lease_until<=now:raise ValidationError('LIVE_ACK_EXPIRED')
+    if decision:
+        def code(value):
+            return isinstance(value,str) and re.fullmatch('[A-Z][A-Z0-9_]{0,95}',value)
+        if (not isinstance(decision,dict) or set(decision)!={'revision','outcome','reason','legs','management'}
+                or not isinstance(decision['revision'],str) or not re.fullmatch('[a-f0-9]{64}',decision['revision'])
+                or not code(decision['outcome']) or decision['reason']!='' and not code(decision['reason'])
+                or not isinstance(decision['legs'],list) or len(decision['legs'])>2
+                or not isinstance(decision['management'],list) or len(decision['management'])>100
+                or not all(code(c) for c in decision['management'])
+                or not all(isinstance(leg,dict) and set(leg)=={'allocation','order','state'}
+                           and type(leg['allocation']) is int and leg['allocation'] in (1,2) and code(leg['state'])
+                           and type(leg['order']) is int and leg['order']>=0 for leg in decision['legs'])):
+            raise ValidationError('LIVE_DECISION_INVALID')
+        row.decision=decision
     row.state='done';row.outcome=outcome;row.completed_at=now;row.lease_until=None;row.save()
     # This acknowledges processing, never claims that the broker filled a trade.
     return {'status':'PROCESSING_ACKNOWLEDGED','orders_sent':0}

@@ -59,7 +59,9 @@ class ExistingProbeTests(ConnectionProbeTests):
         self.mt5.terminal_info.return_value.path=str(self.path.parent)
         self.mt5.terminal_info.return_value.data_path='C:/existing/profile'
         self.mt5.account_info.side_effect=[self.account,self.account,self.account]
-        self.assertEqual(self.check(),READY)
+        result=self.check()
+        self.assertTrue(result['capabilities']['hedging'])
+        self.assertEqual({k:result[k] for k in READY},READY)
         self.start.assert_not_called()
         self.mt5.initialize.assert_called_once_with(str(self.path),timeout=10000,portable=False)
 

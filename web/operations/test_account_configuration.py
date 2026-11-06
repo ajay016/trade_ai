@@ -35,6 +35,63 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
         return service.prepare(self.root,self.a.pk,row.pk,runner=kwargs.get('runner',lambda value,secret:result))
     def approve(self,row):return service.approve(self.root,self.a.pk,row.pk,row.digest)
 
+    def test_opt_in_renewal_keeps_settings_and_pins_existing_worker_and_key(self):
+        from .approval_renewal import renew_if_delegated
+        from .models import BrokerAutomationPreset
+        preset=BrokerAutomationPreset.objects.create(template=self.template,server=self.a.server,
+            actor=self.root,policy={'sample':'reviewed'},renew_while_active=True)
+        row=self.approve(self.prepare(self.stage()))
+        approval=AccountExecutionApproval.objects.get(pk=self.a.pk)
+        old_expiry=approval.expires_at
+        renew_if_delegated(self.a,approval,self.key.worker_id,self.now)
+        self.assertEqual(approval.expires_at,old_expiry)
+        row.renewal_preset=preset
+        row.renewal_policy_digest=service.digest(preset.policy)
+        row.save()
+        renew_if_delegated(self.a,approval,self.worker,self.now)
+        self.assertEqual(approval.expires_at,old_expiry)
+        preset.policy={'sample':'changed'};preset.save()
+        renew_if_delegated(self.a,approval,self.key.worker_id,self.now)
+        self.assertEqual(approval.expires_at,old_expiry)
+        preset.policy={'sample':'reviewed'};preset.save()
+        renew_if_delegated(self.a,approval,self.key.worker_id,self.now)
+        self.assertGreater(approval.expires_at,old_expiry)
+        self.assertLessEqual(approval.expires_at,self.key.expires_at)
+        path=self.runtime/'configs'/f'{self.a.pk}.{approval.manifest_digest}.json'
+        manifest=json.loads(path.read_bytes())
+        self.assertEqual(manifest.pop('expires_at'),approval.expires_at.isoformat())
+        self.assertEqual(manifest,{k:v for k,v in row.manifest.items() if k!='expires_at'})
+        self.assertEqual(AccountConfiguration.objects.filter(state='APPROVED').count(),1)
+        renew_if_delegated(self.a,approval,self.key.worker_id,self.now)
+        self.assertEqual(AccountConfiguration.objects.count(),2)
+
+    def test_broker_wide_policy_is_owner_scoped_and_contains_no_account_identity(self):
+        from .automation import install_broker_policy, PRESET_FIELDS
+        policy=dict(version=1,settings={'broker_name':self.a.broker},settings_digest='a'*64,
+            providers={'-123':'fxtradingvision_vip'},origin='https://localhost:8443',source_clock='utc',retention_days=30)
+        self.assertEqual(set(policy),set(PRESET_FIELDS))
+        with self.assertRaises(PermissionDenied):
+            install_broker_policy(self.user,self.template.pk,json.dumps(policy))
+        with patch('operations.gateway_tls.status',return_value={'origin':policy['origin']}), patch.object(service,'inspect_manifest') as inspect:
+            preset=install_broker_policy(self.root,self.template.pk,json.dumps(policy),renew=True)
+            inspect.assert_called_once()
+            self.assertTrue(preset.renew_while_active)
+            self.assertEqual(preset.server,'*')
+            self.assertEqual(preset.policy,policy)
+            with self.assertRaises(ValidationError):
+                install_broker_policy(self.root,self.template.pk,json.dumps(dict(policy,key_id='unexpected')))
+        self.assertFalse(AccountExecutionApproval.objects.exists())
+
+    def test_publisher_reload_requests_are_scoped_to_route_changes(self):
+        from .managed_host import request_publisher_reload
+        path=self.folder/'routes.json'
+        marker=path.with_suffix('.reload')
+        with patch('operations.managed_host.reviewed_routes',return_value=({'-123':7},{},set(),[])):
+            request_publisher_reload(path,{'-123':7},self.now+timedelta(days=1))
+            self.assertFalse(marker.exists())
+            request_publisher_reload(path,{'-123':8},self.now+timedelta(days=1))
+            self.assertTrue(marker.exists())
+
     def test_reviewed_live_routes_are_idempotent_and_do_not_arm_trading(self):
         from .models import LiveSignalRoute,LiveSignalRouteChange,SignalRoute
         self.value['providers']={'-123':'fxtradingvision_vip'}
@@ -58,8 +115,12 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
         service.routes(self.root,self.a.pk,row.pk,row.digest)
         with self.assertRaises(PermissionDenied):
             prepare_publisher(self.user,validator=lambda *_:None)
+        from .models import LiveSignalRoute
+        valid=LiveSignalRoute.objects.get(account=self.a)
+        LiveSignalRoute.objects.create(account=self.b,stream=valid.stream,enabled=True,actor=self.root)
         for _ in range(2):
             result=prepare_publisher(self.root,validator=lambda *_:None)
+            self.assertEqual(result['unavailable_accounts'],[str(self.b.pk)])
             self.assertFalse(result['collector_started'])
             key=Credential.objects.get(pk=result['key_id'])
             self.assertEqual(key.scopes,['signals.publish'])

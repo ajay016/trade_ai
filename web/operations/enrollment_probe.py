@@ -60,14 +60,28 @@ def wait_config(terminal,process,cfg,log_root=None):
     raise ValueError('PORTABLE_START_NOT_CONFIRMED')
 
 
+def capabilities(mt5, account):
+    symbols=mt5.symbols_get()
+    gold=sorted({symbol.name for symbol in symbols or () if
+        getattr(symbol,'currency_base',None)=='XAU' and getattr(symbol,'currency_profit',None)=='USD'
+        and getattr(symbol,'trade_mode',None)==getattr(mt5,'SYMBOL_TRADE_MODE_FULL',4)})
+    return dict(currency=account.currency,hedging=account.margin_mode==getattr(mt5,'ACCOUNT_MARGIN_MODE_RETAIL_HEDGING',2),
+                tradable_gold_symbols=gold[:100],directory_complete=symbols is not None and len(gold)<=100)
+
+
 def attach(mt5,terminal,job,credentials,existing,first_install):
     # All IPC calls name the dedicated executable. No discovery/default login.
     init_options={'timeout':20000 if first_install else 10000,'portable':not existing}
     if first_install:
         # Only a newly provisioned account-specific terminal has no identity to resume.
         init_options.update(login=int(credentials['login']),password=credentials['password'],server=job['server'])
+    real=job.get('environment','demo')=='live'
+    expected_mode=mt5.ACCOUNT_TRADE_MODE_REAL if real else mt5.ACCOUNT_TRADE_MODE_DEMO
+    mismatch='NOT_REAL' if real else 'NOT_DEMO'
     if not mt5.initialize(str(terminal), **init_options):
-        return {'status':'MT5_CONNECTION_FAILED', 'orders_sent':0}
+        error=mt5.last_error()
+        failed_auth=first_install and error and error[0]==mt5.RES_E_AUTH_FAILED
+        return {'status':'BROKER_LOGIN_REJECTED' if failed_auth else 'MT5_CONNECTION_FAILED','orders_sent':0}
     try:
         info = mt5.terminal_info()
         location=getattr(info,'path' if existing else 'data_path','') if info else ''
@@ -77,8 +91,8 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
         if existing and before is None:return {'status':'MT5_READ_FAILED','orders_sent':0}
         if before and not identity_matches(before, job):
             return {'status':'IDENTITY_MISMATCH', 'orders_sent':0}
-        if before and before.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-            return {'status':'NOT_DEMO', 'orders_sent':0}
+        if before and before.trade_mode != expected_mode:
+            return {'status':mismatch, 'orders_sent':0}
         if not mt5.login(int(credentials['login']), password=credentials['password'], server=job['server'], timeout=10000):
             error = mt5.last_error()
             code = 'BROKER_LOGIN_REJECTED' if error and error[0] == mt5.RES_E_AUTH_FAILED else 'BROKER_LOGIN_FAILED'
@@ -86,8 +100,10 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
         after = mt5.account_info()
         if not identity_matches(after, job):
             return {'status':'IDENTITY_MISMATCH', 'orders_sent':0}
-        if after.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-            return {'status':'NOT_DEMO', 'orders_sent':0}
+        if after.trade_mode != expected_mode:
+            return {'status':mismatch, 'orders_sent':0}
+        if not getattr(after,'trade_allowed',False) or not getattr(after,'trade_expert',False):
+            return {'status':'BROKER_TRADING_PERMISSION_REQUIRED','orders_sent':0}
         terminal_info = mt5.terminal_info()
         if terminal_info is None or not terminal_info.connected:
             return {'status':'MT5_DISCONNECTED', 'orders_sent':0}
@@ -97,10 +113,11 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
         if positions is None or orders is None:
             return {'status':'MT5_READ_FAILED', 'orders_sent':0}
         final = mt5.account_info()
-        if not identity_matches(final, job) or final.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
+        if not identity_matches(final, job) or final.trade_mode != expected_mode:
             return {'status':'ACCOUNT_CHANGED', 'orders_sent':0}
-        return {'status':'DEMO_LOGIN_VERIFIED', 'orders_sent':0,
-                'snapshot':{'positions':len(positions), 'pending':len(orders)}}
+        return {'status':'LIVE_LOGIN_VERIFIED' if real else 'DEMO_LOGIN_VERIFIED', 'orders_sent':0,
+                'snapshot':{'positions':len(positions), 'pending':len(orders)},
+                'capabilities':capabilities(mt5,final)}
     finally:
         mt5.shutdown()
 

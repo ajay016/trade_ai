@@ -72,8 +72,13 @@ class CapacityTests(TestCase):
     def test_cross_user_identity_duplicate_normalization(self):
         create_draft_account(self.owner,payload())
         data=payload("0012345678");data["broker"]="fixture broker";data["server"]=" fixture-demo "
+        second,_=create_draft_account(self.other,data)
+        first=TradingAccount.objects.get(owner=self.owner)
+        self.assertIsNone(first.identity_fingerprint)
+        self.assertEqual(first.pending_fingerprint,second.pending_fingerprint)
+        TradingAccount.objects.filter(pk=first.pk).update(identity_fingerprint=first.pending_fingerprint,pending_fingerprint=None)
+        data["request_id"]=str(uuid.uuid4())
         with self.assertRaises(ValidationError):create_draft_account(self.other,data)
-        self.assertEqual(TradingAccount.objects.filter(owner=self.other).count(),0)
 
     def test_fifth_account_denied(self):
         for n in range(4):create_draft_account(self.owner,payload(str(100000+n)))

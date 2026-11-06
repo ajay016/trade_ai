@@ -168,3 +168,37 @@ Operator equivalents (replace the angle-bracket values; activation can send demo
 ```
 
 **Install** and **Disable** can replace **Status** to manage the local recovery task. Reconciliation reads broker state. The test command uses the disposable PostgreSQL cluster. The explicit `web/scripts/demo_pair_acceptance.py --run-demo` test can send actual orders on the two demo accounts. It is not a routine startup command. Use `--setup-only` to verify both workers without publishing an order instruction. Combining it with `--test-recovery` interrupts one isolated test worker and verifies a replacement lease and continuity of its peer.
+
+## Customer-entered MT5 servers and per-account evidence (November 7)
+
+1. Start Django with the commands at the top of this file. Open http://127.0.0.1:8000/accounts/ and sign in with email, password and the prompted authentication step.
+2. Select **Add account**, then **Demo** or **Real**. Choose a listed broker server or **Enter my server** and enter the broker and exact MT5 server from that account's broker portal. Enter the MT5 login. Open **Connect account**, save the protected credentials, and verify. Read the result there. A real verified login can be inspected but cannot submit orders.
+3. Open **Signal history** on the account card to filter product deliveries by message number or state. Open **View collected broker deals** for historical accounting evidence. A delivery acknowledgement alone does not establish a fill. The separate legacy controller journal is available from Operations.
+4. For a prepared broker, an owner can publish the reviewed broker policy in **Operations → Terminal preparation**. Checking the renewal option delegates extension of this exact approval on an active worker up to its current account credential expiry. Leaving it clear preserves fixed expiry. The account's lot editor continues to use its saved values.
+5. For an eligible demo account, **Activate trading** is the separate order-enabled action. Opening the website, connecting an account, publishing a policy, running tests and reading signal history do not activate trading.
+
+From the project folder in PowerShell:
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate --noinput
+.\web\.venv\Scripts\python.exe web/manage.py check
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+```
+
+In a second terminal, the full isolated PostgreSQL product suite and synthetic publisher tests:
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_account_publisher.py
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_account_adapter.py
+```
+
+Optional owner CLI for the same broker policy upload. Supply a real template ID and a previously reviewed policy file. Run with `--help` to see the optional renewal flag.
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_broker_policy --help
+.\web\.venv\Scripts\python.exe web/manage.py product_broker_policy --owner platformowner --template TEMPLATE_UUID --file "C:\path\reviewed-policy.json"
+```
+
+Rebuild the October 30 private audit from its local snapshot (no broker connection):
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_message_evidence_audit --snapshot-dir data/product_platform/acceptance/telegram-20261030 --dates 2026-10-30
+```
+Open the printed index.html locally. Keep this report private.

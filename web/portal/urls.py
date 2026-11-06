@@ -32,3 +32,5 @@ urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_op
 urlpatterns += [path(name+"/", views.auth_page, {"page":name}, name=name) for name in views.AUTH]
 urlpatterns += [path("actions/<slug:action>/",views.action),path("accounts/<uuid:account_id>/",views.workspace,{'page':'accounts'})]
 urlpatterns += [path(name+"/",views.workspace,{'page':name}) for name in views.PAGES]
+
+urlpatterns += [path('accounts/<uuid:account_id>/signals/',views.signal_history,name='account-signals')]

@@ -134,7 +134,7 @@ def exercise(items,setup_only=False, recovery_test=False):
             if item['use_existing']:
                 from operations.fleet import register_slot
                 from operations.models import AccountWorker
-                slot=register_slot(host,'test-'+str(i),src['binding']['terminal_path'],account.broker,account.server,account.identity_fingerprint)
+                slot=register_slot(host,'test-'+str(i),src['binding']['terminal_path'],account.broker,account.server,account.enrollment_fingerprint)
                 AccountWorker.objects.filter(pk=account.pk).update(slot=slot)
                 provisioning.adopt_existing(root,account.pk,template.pk)
             automation.ensure_provisioned(account,preset)

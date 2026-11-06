@@ -206,6 +206,19 @@ class Journal:
     def key(event):
         return f"{event.transport}:{event.chat_id}:{event.message_id}"
 
+    @staticmethod
+    def revision(event):
+        payload = asdict(event)
+        for name in ("observed_at", "published_at", "edited_at"):
+            stamp = payload[name]
+            payload[name] = stamp.astimezone(UTC).isoformat() if stamp else None
+        # Capture mode/receipt/kind describe delivery, not a content revision.
+        # History and a live EDIT snapshot can be the same source revision.
+        identity = {k: v for k, v in payload.items()
+                    if k not in ("observed_at", "capture_mode", "kind", "delivery_context", "adapter_version")}
+        revision = hashlib.sha256(encode(identity)).hexdigest()
+        return payload,revision
+
     def commit(self, events, cursors=None):
         rows, redact, seen, redactions = {}, [], dict(self.rows), {}
         filtered = duplicate = 0
@@ -227,15 +240,7 @@ class Journal:
             if key in self.suppressed:
                 duplicate += 1
                 continue
-            payload = asdict(event)
-            for name in ("observed_at", "published_at", "edited_at"):
-                stamp = payload[name]
-                payload[name] = stamp.astimezone(UTC).isoformat() if stamp else None
-            # Capture mode/receipt/kind describe delivery, not a content revision.
-            # History and a live EDIT snapshot can be the same source revision.
-            identity = {k: v for k, v in payload.items()
-                        if k not in ("observed_at", "capture_mode", "kind", "delivery_context", "adapter_version")}
-            revision = hashlib.sha256(encode(identity)).hexdigest()
+            payload,revision=self.revision(event)
             if revision in seen:
                 duplicate += 1
                 old = seen[revision]

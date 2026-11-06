@@ -34,6 +34,10 @@ class AccountMessageTests(TestCase):
     def test_full_transport_contract_to_controller_and_owned_fills(self):
         self.send('OPEN GOLD BUYS',1)
         self.assertEqual(len(self.f.n.positions),2)
+        report=self.client.acknowledge.call_args.args[1]['decision']
+        self.assertEqual([x['allocation'] for x in report['legs']],[1,2])
+        self.assertTrue(all(leg['order'] and leg['state']=='FILLED' for leg in report['legs']))
+        self.assertEqual(report['outcome'],'PROVISIONAL_OPEN_PAIR')
         self.send('OPEN EXTRA GOLD BUYS',2,1)
         self.assertEqual(len(self.f.n.positions),4)
         self.send('NEW TRADE IDEA\nBUY GOLD @ 2999\nTP1: 3010\nTP2: 3020\nSL: 2998\n'

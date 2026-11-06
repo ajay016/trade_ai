@@ -19,7 +19,7 @@ from .account_configuration import runtime_root
 from .account_supervisor import Supervisor, host_lock, private_env
 from .fleet_runtime import tick
 from .models import AccountRuntimeControl, InterpretationBinding, WorkerHost
-from .publisher_setup import prepare
+from .publisher_setup import prepare, reviewed_routes
 
 
 def state_file(host_id):
@@ -87,9 +87,10 @@ def schedule_recovery(host, actor, action):
 def publisher(actor):
     report=prepare(actor)
     key=Credential.objects.select_related('worker').get(pk=report['key_id'])
-    pairs=InterpretationBinding.objects.filter(stream__in=key.worker.streams.all()).values_list('chat_id','stream_id')
+    pairs=report['routes']
     path=runtime_root()/('routes-'+str(key.pk)+'.json')
     path.write_text(json.dumps(dict(pairs)),encoding='utf8')
+    path.with_suffix('.reload').unlink(missing_ok=True)
     env=private_env()
     env['PRODUCT_PUBLISHER_HMAC_SECRET']=cipher().decrypt(key.encrypted_secret.encode()).decode()
     origin=gateway_tls.status()['origin']
@@ -97,8 +98,16 @@ def publisher(actor):
     args=[str(root/'venv/Scripts/python.exe'),'-m','trading_app.services.p2_product_collector','run',
           '--key-id',str(key.pk),'--origin',origin,'--routes',str(path)]
     with (runtime_root()/'publisher.log').open('ab') as log:
-        return subprocess.Popen(args,cwd=root,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+        process=subprocess.Popen(args,cwd=root,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
                                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    return process,path,pairs,key.expires_at
+
+
+def request_publisher_reload(source_path,previous,expires_at):
+    mapping,_,_,_=reviewed_routes()
+    if mapping!=previous or timezone.now()+timedelta(hours=1)>=expires_at:
+        source_path.with_suffix('.reload').touch()
+
 
 
 def serve(host_id, actor):
@@ -116,17 +125,30 @@ def serve(host_id, actor):
                         creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             idle_since=None
             source_retry=0
+            inspect_routes_at=0
+            publisher_issue=None
             while True:
                 if gateway.poll() is not None:
                     raise ValidationError('Managed HTTPS gateway exited; inspect gateway.log.')
                 active=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped').exists()
                 if active and (source is None or source.poll() is not None) and time.monotonic()>=source_retry:
-                    source=publisher(actor)
+                    try:
+                        source,source_path,source_mapping,source_expiry=publisher(actor)
+                        publisher_issue=None
+                    except (ValidationError,OSError,subprocess.SubprocessError):
+                        # A Telegram setup failure must not fence healthy account workers.
+                        publisher_issue='PUBLISHER_START_FAILED'
                     source_retry=time.monotonic()+30
+                if active and source and source.poll() is None and time.monotonic()>=inspect_routes_at:
+                    try:
+                        request_publisher_reload(source_path,source_mapping,source_expiry)
+                    except (OSError,ValidationError):
+                        publisher_issue='PUBLISHER_ROUTE_CHECK_FAILED'
+                    inspect_routes_at=time.monotonic()+30
                 tick(host.pk)
                 supervisor.step()
                 save_status(host.pk,'SERVING',publisher_alive=bool(source and source.poll() is None),
-                            worker_count=len(supervisor.children))
+                            worker_count=len(supervisor.children),publisher_issue=publisher_issue)
                 if active or supervisor.children:
                     idle_since=None
                 elif idle_since is None:
