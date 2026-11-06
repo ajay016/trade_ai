@@ -40,9 +40,15 @@ def packages(request):
         if not request.user.is_superuser:
             rows = rows.filter(active=True)
         from portal.tables import paginate
-        try:rows,paging,_=paginate(request,rows,{'name':'name','version':'version','price':'price'},'name',prefix='packages_')
+        search = request.GET.get('plan_search','').strip()
+        state = request.GET.get('plan_state','')
+        if len(search)>100 or state not in ('','active','inactive'):
+            return JsonResponse({'error':'invalid_plan_filter'},status=400)
+        if search: rows = rows.filter(name__icontains=search)
+        if state: rows = rows.filter(active=state=='active')
+        try:rows,paging,headers=paginate(request,rows,{'name':'name','version':'version','price':'price'},'name',prefix='packages_')
         except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
-        return JsonResponse({"packages":[package_data(p) for p in rows],"package_pages":paging})
+        return JsonResponse({"packages":[package_data(p) for p in rows],"package_pages":paging,"plan_headers":headers})
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
     try:

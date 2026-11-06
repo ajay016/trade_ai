@@ -1,0 +1,59 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block title %}Plans &amp; payments · SignalDesk{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/packages.css' %}">{% endblock %}
+{% block panel_body %}
+<main id="content" class="billing-desk">
+  <h1>Plans &amp; payments</h1>
+  <nav class="billing-tabs" aria-label="Billing sections">
+    <a href="/packages/" {% if billing_tab == 'plans' %}aria-current="page"{% endif %}>Plans</a>
+    <a href="?tab=invoices" {% if billing_tab == 'invoices' %}aria-current="page"{% endif %}>Invoices &amp; quotes</a>
+    <a href="?tab=receipts" {% if billing_tab == 'receipts' %}aria-current="page"{% endif %}>Receipt reviews</a>
+    <a href="?tab=methods" {% if billing_tab == 'methods' %}aria-current="page"{% endif %}>Receiving methods</a>
+  </nav>
+  {% for message in messages %}<p role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}">{{ message }}</p>{% endfor %}
+  <header class="billing-head"><div>
+    {% if billing_tab == 'plans' %}<h2>Subscription plans</h2><p>Monthly pricing and account allowances for each published version.</p>
+    {% elif billing_tab == 'invoices' %}<h2>Invoices &amp; USDT quotes</h2><p>Issue a customer invoice, then publish a quote with payment instructions.</p>
+    {% elif billing_tab == 'receipts' %}<h2>Receipt reviews</h2><p>Check the credited payment before granting subscription access.</p>
+    {% else %}<h2>Receiving methods</h2><p>Manage the destinations customers can use to pay in USDT.</p>{% endif %}
+  </div><div class="billing-actions">
+    {% if billing_tab == 'plans' %}<a href="?new=plan" class="button primary" data-editor="plan">+ Create plan</a>
+    {% elif billing_tab == 'invoices' %}<a href="?tab=invoices&amp;new=invoice" class="button primary" data-editor="invoice">+ Create invoice</a><a href="?tab=invoices&amp;new=quote" class="button" data-editor="quote">Publish quote</a>
+    {% elif billing_tab == 'methods' %}<a href="?tab=methods&amp;new=wallet" class="button primary" data-editor="wallet">+ Wallet address</a><a href="?tab=methods&amp;new=binance" class="button" data-editor="binance">Add Binance Pay</a>{% endif %}
+  </div></header>
+  {% if billing_tab == 'plans' %}
+    <form method="get" class="billing-filter"><label>Find a plan<input type="search" name="plan_search" value="{{ request.GET.plan_search }}" maxlength="100" placeholder="Plan name"></label>
+      <label>Status<select name="plan_state"><option value="">All statuses</option><option value="active" {% if request.GET.plan_state == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if request.GET.plan_state == 'inactive' %}selected{% endif %}>Inactive</option></select></label>
+      <label>Sort by<select name="packages_sort"><option value="name">Name A–Z</option><option value="-name" {% if package_pages.sort == '-name' %}selected{% endif %}>Name Z–A</option><option value="price" {% if package_pages.sort == 'price' %}selected{% endif %}>Price: low to high</option><option value="-price" {% if package_pages.sort == '-price' %}selected{% endif %}>Price: high to low</option></select></label>
+      <label>Rows per page<select name="packages_page_size"><option>10</option><option {% if package_pages.size == 25 %}selected{% endif %}>25</option><option {% if package_pages.size == 50 %}selected{% endif %}>50</option><option {% if package_pages.size == 100 %}selected{% endif %}>100</option></select></label>
+      <button>Filter</button>{% if request.GET.plan_search or request.GET.plan_state %}<a href="/packages/">Clear filters</a>{% endif %}
+    </form>
+    <div class="plan-register"><table aria-label="Subscription plans"><thead><tr class="plan-columns"><th scope="col">#</th><th scope="col" aria-sort="{{ plan_headers.name.direction }}"><a href="{{ plan_headers.name.url }}">Plan ↕</a></th><th scope="col" aria-sort="{{ plan_headers.price.direction }}"><a href="{{ plan_headers.price.url }}">Monthly price ↕</a></th><th scope="col">Account allowance</th><th scope="col">Status</th></tr></thead><tbody>
+    {% for plan in packages %}<tr class="plan-record">
+      <td class="plan-number">{% row_number package_pages forloop.counter0 %}</td>
+      <th scope="row">{{ plan.name }}<small>Version {{ plan.version }}</small></th>
+      <td><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>per month</small></td>
+      <td>{% if plan.mode == 'bundle' %}Blocks of {{ plan.bundle_size }} accounts{% else %}Per account{% endif %}</td>
+      <td><span class="plan-badge {% if plan.active %}active{% endif %}">{{ plan.active|yesno:'Active,Inactive' }}</span></td>
+    </tr>{% empty %}<tr><td colspan="5" class="billing-empty">{% if request.GET.plan_search or request.GET.plan_state %}No plans match these filters.{% else %}No plans yet. Choose <strong>Create plan</strong> to set your first monthly price.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% include 'portal/pagination.html' with paging=package_pages %}
+    {% include 'portal/billing_editor.html' with key='plan' heading='Create plan version' form=package_form %}
+  {% else %}
+    <form class="billing-filter" method="get"><input type="hidden" name="tab" value="{{ billing_tab }}">
+      <label>{% if billing_tab == 'methods' %}Find receiving method{% elif billing_tab == 'receipts' %}Find receipt{% else %}Find quote{% endif %}<input type="search" name="payment_search" value="{{ request.GET.payment_search }}" maxlength="100" placeholder="{% if billing_tab == 'methods' %}Method name{% elif billing_tab == 'receipts' %}Reference or customer email{% else %}Method or customer email{% endif %}"></label><button>Filter</button>{% if request.GET.payment_search %}<a href="?tab={{ billing_tab }}">Clear filter</a>{% endif %}
+    </form>
+    {% if billing_tab == 'methods' %}
+      {% include 'portal/payment_routes.html' %}
+      {% include 'portal/billing_editor.html' with key='wallet' heading='Add a USDT wallet' form=payment_forms.0 %}
+      {% include 'portal/billing_editor.html' with key='binance' heading='Add Binance Pay' form=payment_forms.1 %}
+    {% elif billing_tab == 'invoices' %}
+      <section class="panel"><h3>Customer invoices</h3><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Customer</th><th>Period start (UTC)</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+      {% for invoice in invoice_rows %}<tr><td>{% row_number invoice_pages forloop.counter0 %}</td><td>{{ invoice.subscription.owner.username }}</td><td>{{ invoice.period_start|utcstamp }}</td><td>{{ invoice.currency }} {{ invoice.amount|money }}</td><td>{{ invoice.paid_at|yesno:'Paid,Unpaid' }}</td></tr>{% empty %}<tr><td colspan="5">No customer invoices yet.</td></tr>{% endfor %}
+      </tbody></table></div>{% include 'portal/pagination.html' with paging=invoice_pages %}</section>
+      <h3>Payment quotes</h3>{% include 'portal/payment_quotes.html' %}
+      {% include 'portal/billing_editor.html' with key='invoice' heading='Create customer invoice' form=payment_forms.2 %}
+      {% include 'portal/billing_editor.html' with key='quote' heading='Publish payment quote' form=payment_forms.3 %}
+    {% else %}{% include 'portal/payment_receipts.html' %}{% endif %}
+  {% endif %}
+</main><script defer src="{% static 'portal/packages.js' %}"></script>
+{% endblock %}

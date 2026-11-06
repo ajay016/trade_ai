@@ -1,0 +1,12 @@
+<section class="panel">
+  <h3>Receiving instructions</h3>
+  {% for route in payments.routes %}
+    <article class="package-row">
+      <strong>{{ route.label }}</strong>
+      <p>{{ route.network_label }} · {{ route.active|yesno:'Active,Retired' }}</p>
+      <code>{{ route.destination }}</code>
+      {% if route.active %}<details><summary>Retire receiving instructions</summary>{% include 'portal/form.html' with form=route.form %}</details>{% endif %}
+    </article>
+  {% empty %}<p>No receiving routes configured.</p>{% endfor %}
+  {% include 'portal/pagination.html' with paging=payments.route_pages %}
+</section>

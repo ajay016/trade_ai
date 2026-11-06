@@ -1,0 +1,34 @@
+{% load presentation %}
+<section class="panel">
+  {% if billing_tab != 'receipts' %}<h3>Receipt reviews</h3>{% endif %}
+  <div class="table-scroll">
+    <table class="data-table review-table">
+      <thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th><th>Customer / status</th><th>Reference</th><th>Review</th></tr></thead>
+      <tbody>
+      {% for claim in payments.claims %}
+        <tr>
+          <td class="serial-cell">{% row_number payments.claim_pages forloop.counter0 %}</td>
+          <td data-label="Customer / status"><h4>{{ claim.username }} · {{ claim.status }}</h4></td>
+          <td data-label="Reference"><code>{{ claim.reference }}</code></td>
+          <td data-label="Review">
+            {% if claim.reason %}<p>{{ claim.reason }}</p>{% endif %}
+            {% if claim.form %}
+              {% if billing_tab == 'receipts' %}
+                <a class="button" href="{% querystring new='claim-'|add:claim.id %}" data-editor="claim-{{ claim.id }}">Review receipt</a>
+              {% else %}{% include 'portal/form.html' with form=claim.form %}{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="4">No payment claims submitted.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'portal/pagination.html' with paging=payments.claim_pages %}
+</section>
+{% if billing_tab == 'receipts' %}
+  {% for claim in payments.claims %}
+    {% if claim.form %}
+      {% include 'portal/billing_editor.html' with key='claim-'|add:claim.id form=claim.form heading='Review payment receipt' %}
+    {% endif %}
+  {% endfor %}
+{% endif %}

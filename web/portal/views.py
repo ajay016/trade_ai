@@ -633,18 +633,29 @@ def account_operations(request, account_id):
 def action(request, action):
     if not allowed(request):return redirect('/login/')
     if action not in forms.ACTIONS:raise Http404
+    error = None
     try:
         view,destination,payload,kwargs=forms.decode(action,request.POST)
         result=invoke(request,view,payload,**kwargs)
         data=json.loads(result.content)
         if result.status_code>=400:
-            messages.error(request,data.get('detail') or data.get('error','Request failed').replace('_',' '))
-        else:
-            messages.success(request,'Saved successfully. Refreshing this page will not repeat the action.')
+            error = data.get('detail') or data.get('error','Request failed').replace('_',' ')
     except (ValueError,TypeError,KeyError,ValidationError):
         destination=forms.ACTIONS[action][1]
-        messages.error(request,'Check the form fields and UTC dates. No request was submitted.')
-    return redirect('/'+destination+'/')
+        error = 'Check the form fields and UTC dates. No request was submitted.'
+    url = '/' + destination + '/'
+    if destination == 'packages':
+        tab = {'route':'methods','retire':'methods','quote':'invoices','invoice':'invoices','review':'receipts'}.get(action)
+        if tab:
+            url += '?tab=' + tab
+    inline = destination == 'packages' and request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if error and inline:
+        return JsonResponse({'error':error},status=400)
+    if error:
+        messages.error(request,error)
+    else:
+        messages.success(request,'Saved successfully. Refreshing this page will not repeat the action.')
+    return JsonResponse({'url':url}) if inline else redirect(url)
 
 
 @never_cache
@@ -666,7 +677,8 @@ def workspace(request,page='overview',account_id=None):
         if page!='accounts' or account_id:
             from django.http import QueryDict
             metadata_request.GET=QueryDict('')
-        c.update(read(metadata_request,accounts.accounts))
+        if page != 'packages':
+            c.update(read(metadata_request,accounts.accounts))
         if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
         if page == 'overview' or (page == 'accounts' and account_id):
             snapshot_request=copy.copy(request)
@@ -703,15 +715,20 @@ def workspace(request,page='overview',account_id=None):
             c['fleet_next']=c['fleet']['offset']+100
             c['fleet_previous']=max(0,c['fleet']['offset']-100)
         if page=='help' and root:c['readiness']=read(request,operations.readiness)
-        if page in ('subscription','packages','users'):
+        if page == 'packages':
+            tab = request.GET.get('tab', 'plans')
+            if tab not in ('plans', 'invoices', 'methods', 'receipts'):
+                raise Http404('Billing section unavailable')
+            c['billing_tab'] = tab
+        if page in ('subscription','users') or (page=='packages' and tab in ('plans','invoices','methods')):
             c.update(read(request,billing.packages))
         if page=='subscription':
             c.update(read(request,billing.subscription))
             c['extension_form']=forms.form('request_extension','Request extension',[forms.field('days','Total extra days requested','number',1),forms.field('reason','Reason','textarea')])
         if page=='packages':c['package_form']=forms.package_form()
-        if page in ('subscription','packages'):
+        if page=='subscription' or (page=='packages' and tab!='plans'):
             c['payments']=read(request,payments.workspace)
-            if root:
+            if root and (page != 'packages' or tab in ('methods','invoices')):
                 customers=read(request,billing.root_customers)['customers']
                 c['payment_forms']=forms.payment_forms(c['payments'],customers,c['packages'])
             for claim in c['payments']['claims']:
@@ -731,6 +748,18 @@ def workspace(request,page='overview',account_id=None):
                 item['form']=forms.form('extension_decision','Save decision',[forms.field('approve','Decision','select',options=[('false','Decline'),('true','Approve within policy')]),forms.field('reason','Decision reason')],target=item['id'])
     except PageError as exc:
         return render(request,'portal/problem.html',{'error':exc.data.get('detail') or exc.data.get('error'),'title':'Request unavailable'},status=exc.status)
+    if page == 'packages':
+        if tab == 'invoices':
+            from billing.models import Invoice
+            from .tables import paginate
+            try:
+                c['invoice_rows'], c['invoice_pages'], _ = paginate(
+                    request, Invoice.objects.select_related('subscription__owner'),
+                    {'time':'period_start','amount':'amount'}, '-time', prefix='invoices_')
+            except ValueError:
+                return HttpResponse('Invalid invoice page or sort order.',status=400)
+        c['title'] = 'Plans & payments'
+        return render(request, 'portal/packages.html', c)
     if page == 'controllers':
         c['title'] = 'Operations'
         return render(request, 'portal/controllers.html', c)

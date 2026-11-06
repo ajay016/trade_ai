@@ -78,10 +78,10 @@ def account_form():
 
 
 def package_form():
-    return form('package','Create package',[
-        field('name','Package name'),field('version','Version','number',1),
+    return form('package','Publish plan',[
+        field('name','Plan name'),field('version','Version','number',1),
         field('mode','Billing mode','select',options=[('bundle','Account bundle'),('per_account','Per account (size 1)')]),
-        field('price','Price','number'),field('currency','Currency','text','USDT'),field('bundle_size','Bundle size','number',4)],note='Publish a new version to change pricing; existing terms remain immutable.')
+        field('price','Monthly price','number'),field('currency','Currency','text','USDT'),field('bundle_size','Accounts per bundle','number',4)],note='Publish a new version to change pricing. Existing subscriptions keep their current terms.')
 
 
 def payment_forms(data,customers,packages):

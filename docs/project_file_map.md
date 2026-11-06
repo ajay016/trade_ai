@@ -5513,3 +5513,5 @@ under data/p2/reports/management_unsent_20261030, outside Git.
 <!-- management-unsent-20261030-end -->
 
 portal/account_register_fields.html supplies the shared modal form. portal/account_register.html, account_steps.html, account_readiness.html, account_credentials_form.html and account_setup.js implement browser-based registration, staged connection and in-place results. operations/enrollment.py returns the reason for declined verification without changing its eligibility checks.
+
+portal/packages.html, billing_editor.html, packages.css and packages.js implement the owner's billing tabs, paged catalogue and task-specific editors. payment_quotes.html, payment_receipts.html and payment_routes.html share the existing payment displays with the subscription page.

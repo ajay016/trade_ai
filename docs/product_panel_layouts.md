@@ -79,3 +79,9 @@ November 6 validation: 102 panel, catalogue and enrollment tests passed. After f
 The MT5 connection screen now puts the last failure, retry eligibility and primary action together, with broker identity alongside on desktop and below on smaller screens. Ten focused tests passed using synthetic broker responses, including a saved terminal-connection failure at 1920, 1440, 768 and 390 pixels. No broker call or controller action was performed.
 
 The MT5 account summary shows the registered server, masked login and a password-presence indicator independent of the last verification result. A retry uses the existing protected credentials. Only an explicit replacement asks for the full matching login and new password. Status reads do not fetch or decrypt the protected secret. The 31 focused browser and enrollment checks passed using synthetic credentials.
+
+### Plans and payments
+
+The owner's Packages route opens the subscription plan catalogue. Monthly price, per-account or bundle terms, status and version are visible in each row. Plan name and status filters, sorting and pagination run on the server. The Invoices & quotes, Receipt reviews and Receiving methods sections have shareable links. Editors open on demand. Invalid submissions retain their values and display the server response. The customer subscription page and billing rules use the existing services.
+
+Billing validation: 75 billing and portal tests passed, including all four billing sections at 1440, 768 and 390 px. The full panel audit recorded 228 visits and zero reported issues. The three final Chromium workflows passed with the final labels and layout. All payment records used for tests were synthetic.

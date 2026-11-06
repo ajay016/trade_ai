@@ -5960,3 +5960,5 @@ Accounts flow: card directory, Add account dialog with Demo/Real modes, MT5-spec
 The MT5 connection screen now puts the last failure, retry eligibility and primary action together, with broker identity alongside on desktop and below on smaller screens. Ten focused tests passed using synthetic broker responses, including a saved terminal-connection failure at 1920, 1440, 768 and 390 pixels. No broker call or controller action was performed.
 
 The MT5 account summary shows the registered server, masked login and a password-presence indicator independent of the last verification result. A retry uses the existing protected credentials. Only an explicit replacement asks for the full matching login and new password. Status reads do not fetch or decrypt the protected secret. The 31 focused browser and enrollment checks passed using synthetic credentials.
+
+The owner billing workspace now separates the plan catalogue, customer invoices and quotes, receiving methods, and receipt reviews. The product guides cover navigation and the customer subscription page keeps its original workflow.

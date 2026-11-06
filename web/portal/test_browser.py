@@ -91,7 +91,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         account=str(self.account.pk)
         owner_paths=[f'/{name}/' for name in PAGES]+[
             '/controllers/setup/','/controllers/report-collection/','/controllers/close-all/',
-            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/','/controllers/telegram/','/accounts/new/',
+            '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/','/controllers/telegram/','/accounts/new/','/packages/?tab=invoices','/packages/?tab=methods','/packages/?tab=receipts',
             '/controllers/provisioning/','/controllers/brokers/','/controllers/hosts/',
             f'/accounts/{account}/',f'/accounts/{account}/connection/',
             f'/controllers/accounts/{account}/',f'/controllers/accounts/{account}/runtime/',
@@ -165,13 +165,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     for row in rows:
                         height_checks.append(dict(role=role,path=path,width=width,**row))
                         if row['mismatch']>1:issues.append((role,width,path,'unaligned card edges',row))
-                    if width==1440 and path in ('/users/','/packages/','/subscription/','/profile/','/incidents/','/controllers/hosts/','/controllers/close-all/','/controllers/telegram/'):
+                    if width==1440 and path in ('/users/','/subscription/','/profile/','/incidents/','/controllers/hosts/','/controllers/close-all/','/controllers/telegram/'):
                         self.assertTrue(any(row['pairs'] for row in rows), (role,path,'expected paired cards'))
                     for href in self.page.locator('.section-links a').evaluate_all('nodes=>nodes.map(n=>n.hash)'):
                         expect(self.page.locator(href)).to_have_count(1)
-                    if path=='/packages/' and width==390:
+                    if path=='/packages/?tab=receipts' and width==390:
                         review=self.page.locator('.review-table tbody tr').first
-                        expect(review.locator('form')).to_be_visible()
+                        expect(review.get_by_role('link',name='Review receipt')).to_be_visible()
                         self.assertEqual(review.locator('td').last.evaluate('e=>getComputedStyle(e).borderRightWidth'),'0px')
                     # Browser diagnostics and screenshots survive an assertion failure.
                     slug=f'{role}-{index:02}-{width}'
@@ -994,16 +994,50 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(self.go('/accounts/'+str(self.other.pk)+'/').status,404)
         self.assertEqual(self.go('/users/').status,403)
 
+    def test_package_catalogue_and_editors_at_each_width(self):
+        self.login('owner')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/billing'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.go('/packages/')
+            expect(self.page.get_by_role('table',name='Subscription plans')).to_be_visible()
+            self.page.screenshot(path=str(folder/f'plans-{width}.png'),animations='disabled')
+            self.page.get_by_role('link',name='Create plan').click()
+            dialog=self.page.get_by_role('dialog',name='Create plan version')
+            expect(dialog).to_be_in_viewport()
+            self.assertTrue(dialog.evaluate('d=>d.scrollWidth<=d.clientWidth+1'))
+            mode=dialog.get_by_label('Billing mode')
+            mode.select_option('per_account')
+            expect(dialog.get_by_label('Accounts per bundle')).to_have_value('1')
+            self.assertTrue(dialog.get_by_label('Accounts per bundle').evaluate('e=>e.readOnly'))
+            mode.select_option('bundle')
+            expect(dialog.get_by_label('Accounts per bundle')).to_have_value('4')
+            self.page.screenshot(path=str(folder/f'create-plan-{width}.png'),animations='disabled')
+            self.page.keyboard.press('Escape')
+            expect(self.page.get_by_role('link',name='Create plan')).to_be_focused()
+
     def test_owner_navigation_package_creation_and_trial(self):
         self.login('owner')
         for width in [390,768,1440]:
             self.page.set_viewport_size(dict(width=width,height=900))
             for path in ['users','packages','incidents','controllers','help']:
                 self.go('/'+path+'/');self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
-        self.go('/packages/');f=self.form('Create package')
-        f.get_by_label('Package name').fill('Four accounts');f.get_by_label('Price',exact=True).fill('100')
+        self.go('/packages/');self.page.get_by_role('link',name='Create plan').click();f=self.form('Publish plan')
+        f.get_by_label('Plan name').fill('Four accounts');f.get_by_label('Monthly price',exact=True).fill('100')
         f.get_by_role('button').click();self.saved()
         self.assertTrue(self.db(lambda:PackageVersion.objects.filter(name='Four accounts').exists()))
+        self.page.get_by_label('Find a plan').fill('Four accounts')
+        self.page.get_by_role('button',name='Filter',exact=True).click()
+        expect(self.page.locator('.plan-record')).to_have_count(1)
+        self.page.get_by_role('link',name='Create plan').click()
+        f=self.form('Publish plan')
+        f.get_by_label('Plan name').fill('Four accounts');f.get_by_label('Monthly price',exact=True).fill('100')
+        f.get_by_role('button').click()
+        expect(self.page.get_by_role('alert')).to_contain_text('unique name/version')
+        expect(f.get_by_label('Plan name')).to_have_value('Four accounts')
+        self.page.keyboard.press('Escape')
+        expect(self.page.get_by_role('dialog')).to_have_count(0)
         self.go('/users/');f=self.form('Grant trial')
         f.get_by_label('Customer',exact=True).select_option(str(self.b.public_id));f.get_by_label('Package',exact=True).select_option(str(self.package.pk))
         f.get_by_role('button').click();self.saved()
@@ -1020,19 +1054,25 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_payment_setup_customer_claim_and_owner_receipt(self):
         self.login('owner');self.go('/packages/')
+        self.page.get_by_role('link',name='Receiving methods',exact=True).click()
+        self.page.get_by_role('link',name='Wallet address').click()
         f=self.form('Save USDT wallet receiving instructions')
         f.get_by_label('Route name').fill('Fixture BEP20');f.get_by_label('Receiving wallet address').fill('0x'+'1'*40)
         f.get_by_label('I verified these receiving details in my Binance account.').check();f.get_by_role('button').click();self.saved()
+        self.page.get_by_role('link',name='Add Binance Pay').click()
         f=self.form('Save Binance Pay receiving instructions');f.get_by_label('Route name').fill('Fixture Pay');f.get_by_label('Binance receiving UID / Pay ID').fill('12345678')
         f.get_by_label('Original Binance Pay receive/share link').fill('https://pay.binance.com/fixture-only');f.get_by_label('I verified these receiving details in my Binance account.').check();f.get_by_role('button').click();self.saved()
+        self.page.get_by_role('link',name='Invoices & quotes').click()
+        self.page.get_by_role('link',name='Create invoice').click()
         f=self.form('Create invoice');f.get_by_label('Invoice customer').select_option(str(self.b.public_id));f.get_by_label('Invoice package').select_option(str(self.package.pk));f.get_by_role('button').click();self.saved()
+        self.page.get_by_role('link',name='Publish quote').click()
         f=self.form('Publish USDT quote');f.get_by_label('Quote receiving route').select_option(label='Fixture BEP20 · BNB Smart Chain (BEP20)');f.get_by_label('Quoted USDT amount').fill('25')
         f.get_by_label('Quote expires (UTC)').fill(self.browser_datetime((timezone.now()+timedelta(hours=1)).replace(second=0)));f.get_by_role('button').click();self.saved()
         self.logout();self.login('bob');self.page.set_viewport_size(dict(width=390,height=844));self.go('/subscription/')
         expect(self.page.get_by_role('img',name='Payment QR for Fixture BEP20')).to_be_visible()
         self.page.get_by_label('Transaction reference / Binance payment ID').fill('synthetic-receipt');self.page.get_by_role('button',name='Submit payment reference').click();self.saved()
         self.assertIsNone(self.db(lambda:get_user_model().objects.get(pk=self.b.pk).ever_paid_at))
-        self.logout();self.login('owner');self.go('/packages/');f=self.form('Save receipt decision')
+        self.logout();self.login('owner');self.go('/packages/');self.page.get_by_role('link',name='Receipt reviews').click();self.page.get_by_role('link',name='Review receipt').click();f=self.form('Save receipt decision')
         f.get_by_label('Receipt decision').select_option('true');f.get_by_label('Receipt time (UTC)').fill(self.browser_datetime(timezone.now()))
         f.get_by_label(re.compile('I checked the credited receipt')).check();f.get_by_label('Review reason').fill('Verified synthetic fixture');f.get_by_role('button').click();self.saved()
         self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
@@ -1049,7 +1089,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         secret=self.db(lambda:enroll_root(self.owner))
         with override_settings(REQUIRE_ROOT_MFA=True):
             self.login('owner',otp=pyotp.TOTP(secret).now())
-            self.go('/packages/');expect(self.page.get_by_role('heading',name='Packages',exact=True)).to_be_visible()
+            self.go('/packages/');expect(self.page.get_by_role('heading',name='Plans & payments',exact=True)).to_be_visible()
             self.context.clear_cookies();self.go('/packages/');expect(self.page.get_by_role('heading',name='Welcome back.',exact=True)).to_be_visible()
 
     def test_identity_signup_verify_and_password_recovery(self):

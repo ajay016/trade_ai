@@ -127,3 +127,5 @@ Telegram status and sign-in now update in place on the owner screen. A connectio
 
 
 Accounts: open the card directory at /accounts/. Choose Add account to open the dialog. Select Demo or Real and enter the MT5 server and numeric login. After registration, use Continue to account connection. Credentials, terminal verification and readiness are separate steps. Saving and verification update the current page and report the result inline.
+
+Open /packages/ in the owner workspace. Choose Create plan, or use the tabs for customer invoices and USDT quotes, submitted receipts, and receiving destinations. Use Receipt reviews → Review receipt for an individual decision. All actions use the dashboard; no new startup command.
