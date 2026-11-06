@@ -612,7 +612,7 @@ def workspace(request,page='overview',account_id=None):
     if not allowed(request):return redirect('/login/')
     if page not in PAGES:raise Http404
     root=request.user.is_superuser
-    if page in ('accounts','trades','users','incidents','notifications') and not account_id:
+    if page in ('accounts','trades','users','incidents','notifications','controllers') and not account_id:
         request.GET=request.GET.copy()
         request.GET.setdefault('page','1')
         request.GET.setdefault('page_size','10')
@@ -685,6 +685,9 @@ def workspace(request,page='overview',account_id=None):
                 item['form']=forms.form('extension_decision','Save decision',[forms.field('approve','Decision','select',options=[('false','Decline'),('true','Approve within policy')]),forms.field('reason','Decision reason')],target=item['id'])
     except PageError as exc:
         return render(request,'portal/problem.html',{'error':exc.data.get('detail') or exc.data.get('error'),'title':'Request unavailable'},status=exc.status)
+    if page == 'controllers':
+        c['title'] = 'Operations'
+        return render(request, 'portal/controllers.html', c)
     return render(request,'portal/workspace.html',c)
 
 

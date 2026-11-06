@@ -1,20 +1,5 @@
-{% load presentation %}<section class="panel">
-  <h2>Windows account workers</h2><p><a class="button primary" href="/controllers/setup/">Account setup centre</a></p>
-  <p><a class="button" href="{% url 'telegram-connection' %}">Telegram connection</a></p>
-  <p><a class="button" href="/controllers/close-all/">Close all demo exposure</a></p>
-  <p><a class="button" href="/controllers/provisioning/">Prepare account terminals</a> <a class="button" href="/controllers/report-collection/">Account report collection</a></p>
-  <p>Read-only connection checks. These workers do not place trades. A stale host heartbeat means its current health is unknown.</p>
-  <h3>Hosting machines and capacity</h3><p><a class="button" href="/controllers/hosts/">Manage Windows hosting</a> <a class="button" href="/controllers/brokers/">Manage broker catalogue</a></p>
-  <p><a href="/controllers/resources/">Measure local MT5 resources</a></p>
-  <p><a href="/controllers/message-inbox/">Message delivery rehearsal</a></p>
-  <p><a href="/controllers/email-check/">Email connection check</a></p>
-  {% for host in fleet.hosts %}
-  <article class="package-row"><strong>{{ host.label }}</strong>
-    <p>{{ host.mode }} · {{ host.capacity }} configured account slots · {{ host.concurrency }} concurrent checks</p>
-    <p>Last heartbeat: {{ host.heartbeat_at|default:'Not started' }}</p>
-  </article>
-  {% empty %}<p>No Windows hosts registered. New accounts wait for capacity.</p>{% endfor %}
-  <h3>Account connections · {{ fleet.total }} total</h3>
+{% load presentation %}<section class="panel ops-workers" id="account-workers">
+  <div class="ops-heading"><h2>Windows account workers</h2><span class="ops-count">{{ fleet.total }} connection{{ fleet.total|pluralize }}</span></div>
   <form method="get" class="table-filters"><label>Search account workers<input name="fleet_search" value="{{ request.GET.fleet_search }}" maxlength="100" placeholder="Account, email or status code"></label><button>Filter workers</button></form>
   <div class="table-scroll"><table class="data-table"><thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th><th aria-sort="{{ fleet.headers.account.direction }}"><a href="{{ fleet.headers.account.url }}">Account</a></th><th aria-sort="{{ fleet.headers.state.direction }}"><a href="{{ fleet.headers.state.url }}">Status</a></th><th>Host</th><th aria-sort="{{ fleet.headers.failures.direction }}"><a href="{{ fleet.headers.failures.url }}">Failures</a></th><th aria-sort="{{ fleet.headers.time.direction }}"><a href="{{ fleet.headers.time.url }}">Last successful check</a></th></tr></thead><tbody>
   {% for worker in fleet.workers %}<tr><td class="serial-cell">{% row_number fleet.paging forloop.counter0 %}</td><td><a href="{% url 'account-operations' worker.account %}">{{ worker.label }}</a><p><a href="{% url 'account-operations' worker.account %}">Status, controls &amp; server commands →</a></p></td><td>{{ worker.state }} <span class="badge">{{ worker.code }}</span>{% if not worker.enabled %}<p>Observer stopped by owner.</p>{% endif %}</td><td>{{ worker.host|default:'Not assigned' }}<small>{{ worker.host_online|yesno:'Current heartbeat,Unknown or offline' }}</small></td><td>{{ worker.failures }}</td><td>{{ worker.last_success_at|default:'None' }}{% if worker.next_attempt_at %}<small>Next check: {{ worker.next_attempt_at }}</small>{% endif %}</td></tr>

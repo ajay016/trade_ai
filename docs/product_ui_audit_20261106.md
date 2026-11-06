@@ -94,3 +94,6 @@ text token; its focused responsive interaction result follows below.
 Final focused maintenance test passed in 4.566 seconds at all three widths,
 including group transfer both ways, field bounds and selected-heading text colour.
 Screenshots: maintenance-controls-final-1440/768/390.png.
+
+
+8.2 Operations follow-up. Workspace tools and host capacity share one desktop row with equal heights. Account workers appear before history. The geometry test measured 227.8 px for both cards at 1440 and 1920 px; at 768 and 390 px they stack at natural heights. Wide ledger and directory screens retain their own layouts. Populated navigation/viewport checks and the focused height test passed.

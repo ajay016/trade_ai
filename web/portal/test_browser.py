@@ -116,6 +116,19 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                         recent=self.page.locator('#content-related').bounding_box()
                         if recent['y']<main['y']+main['height']:
                             issues.append((role,width,path,'tablet dashboard columns compressed'))
+                    if path=='/controllers/':
+                        tools=self.page.get_by_role('navigation',name='Operations tools')
+                        expect(tools.get_by_role('link')).to_have_count(6)
+                        actions=self.page.locator('.ops-top > section').first.bounding_box()
+                        hosts=self.page.locator('.ops-hosts').bounding_box()
+                        if width==1440:
+                            self.assertAlmostEqual(actions['y'],hosts['y'],delta=2)
+                            self.assertAlmostEqual(actions['height'],hosts['height'],delta=1)
+                            self.assertGreater(hosts['x'],actions['x']+actions['width'])
+                        else:
+                            self.assertGreaterEqual(hosts['y'],actions['y']+actions['height'])
+                    if path in ('/trades/','/overview/','/accounts/'):
+                        expect(self.page.locator('link[href*="operations.css"]')).to_have_count(0)
                     if path=='/packages/' and width==390:
                         review=self.page.locator('.review-table tbody tr').first
                         expect(review.locator('form')).to_be_visible()
@@ -804,9 +817,23 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.login('owner');self.go('/controllers/')
         expect(self.page.get_by_role('heading',name='Windows account workers')).to_be_visible()
         expect(self.page.get_by_text('WORKER_CRASH',exact=True)).to_be_visible()
-        for width in (390,768,1440):
+        import json
+        evidence=Path(__file__).resolve().parents[2]/'data/product_platform/browser/operations'
+        evidence.mkdir(parents=True,exist_ok=True)
+        measures={}
+        for width in (390,768,1440,1920):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            cards=self.page.locator('.ops-top > section').evaluate_all('nodes => nodes.map(n => {const {top,height,bottom}=n.getBoundingClientRect();return {top,height,bottom}})')
+            self.assertEqual(len(cards),2)
+            if width >= 1100:
+                self.assertAlmostEqual(cards[0]['bottom'],cards[1]['bottom'],delta=1)
+                self.assertAlmostEqual(cards[0]['height'],cards[1]['height'],delta=1)
+            else:
+                self.assertGreater(cards[1]['top'],cards[0]['bottom'])
+            measures[width]=cards
+            self.page.screenshot(path=str(evidence/f'operations-{width}.png'),animations='disabled')
+        (evidence/'card-heights.json').write_text(json.dumps(measures,indent=2),encoding='utf-8')
         def recover():
             AccountWorker.objects.update(next_attempt_at=timezone.now())
             tick(host_id,runner=lambda job:{'status':'READ_ONLY_READY','orders_sent':0,'snapshot':{'positions':0,'pending':0}})

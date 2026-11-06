@@ -1,0 +1,47 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block title %}Operations · SignalDesk{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'portal/operations.css' %}?v=2">{% endblock %}
+{% block panel_body %}
+<main id="content" class="ops-board">
+  <header class="ops-banner">
+    <div><h1>Operations</h1><p>Account workers, connections and activity</p></div>
+    <dl class="ops-totals">
+      <div><dt>Windows hosts</dt><dd>{{ fleet.hosts|length }}</dd></div>
+      <div><dt>Saved events</dt><dd>{{ controller_data.count|default:0 }}</dd></div>
+    </dl>
+  </header>
+  {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  <div class="ops-top">
+    <section class="panel" aria-labelledby="ops-actions">
+      <div class="ops-heading"><h2 id="ops-actions">Workspace tools</h2></div>
+      <nav class="ops-tools" aria-label="Operations tools">
+        {% include 'portal/operations_tool.html' with route='setup-status' label='Account setup centre' icon='accounts' %}
+        {% include 'portal/operations_tool.html' with route='telegram-connection' label='Telegram connection' icon='notifications' %}
+        {% include 'portal/operations_tool.html' with route='terminal-provisioning' label='Prepare account terminals' icon='controllers' %}
+        {% include 'portal/operations_tool.html' with route='fleet-report-collection' label='Account report collection' icon='trades' %}
+        {% include 'portal/operations_tool.html' with route='signal-inbox' label='Message delivery rehearsal' icon='incidents' %}
+        {% include 'portal/operations_tool.html' with route='email-check' label='Email connection check' icon='profile' %}
+      </nav>
+      <div class="ops-emergency"><a href="{% url 'owner-close-all' %}">Close all demo exposure <span aria-hidden="true">→</span></a></div>
+    </section>
+    <section class="panel ops-hosts" aria-labelledby="ops-host-title">
+      <div class="ops-heading"><h2 id="ops-host-title">Hosting capacity</h2><a href="{% url 'host-setup' %}">Manage Windows hosting</a></div>
+      {% for host in fleet.hosts %}
+      <article><h3>{{ host.label }}</h3>
+        <p>{{ host.capacity }} account slot{{ host.capacity|pluralize }} · {{ host.concurrency }} concurrent check{{ host.concurrency|pluralize }} · {{ host.mode }}</p>
+        <small>Last heartbeat · {{ host.heartbeat_at|default:'Not started' }}</small>
+      </article>
+      {% empty %}<p>No Windows hosts registered.</p>{% endfor %}
+      <div class="ops-host-links"><a href="{% url 'broker-catalogue' %}">Manage broker catalogue</a><a href="{% url 'terminal-resources' %}">Measure local MT5 resources</a></div>
+    </section>
+  </div>
+  {% include 'portal/fleet.html' %}
+  <section class="panel" aria-labelledby="ops-states">
+    <div class="ops-heading"><h2 id="ops-states">Account status</h2></div>
+    <div class="ops-states">{% for state in observations.states|slice:':4' %}{% include 'portal/operations_state.html' %}{% empty %}<p>No account observations.</p>{% endfor %}</div>
+    {% if observations.states|length > 4 %}<details class="ops-more"><summary>Show {{ observations.states|length|add:'-4' }} more accounts</summary><div class="ops-states">{% for state in observations.states|slice:'4:' %}{% include 'portal/operations_state.html' %}{% endfor %}</div></details>{% endif %}
+  </section>
+  <div class="ops-history">{% include 'portal/incident_history.html' %}{% include 'portal/operation_history.html' %}</div>
+  {% if controller_data %}{% include 'portal/controller_evidence.html' %}{% endif %}
+</main>
+{% endblock %}
