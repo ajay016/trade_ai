@@ -1,3 +1,23 @@
+## November 7 — roadmap after the live-trading audit
+
+The approved SL policy used during the nine trading days is settled. All work below must preserve it and the recommended equity tiers in `src/trading_app/p2/demo/equity_tiers.json`. Lots are per target and selected independently for each account. Keep custom rows, change warnings, confirmation, fallback to the recommended value and Reset defaults. Verify these behaviors as regressions.
+
+### Local PC
+
+**Completed:** The prepared Exness and IC Markets demo flow passed its scoped two-account test. Admin-owned accounts are subscription-exempt. Per-account lot editing and separate workers are implemented.
+
+1. **8.4f / 8.6c.3b — next: customer onboarding and account identity.** Accept the customer's MT5 login, password and selected or entered broker server. Verify the broker endpoint and actual Demo/Real mode before binding the account. Test a previously unlisted server, a wrong password, an investor login and conflicting registrations. An unverified registration must not lock out the verified customer.
+2. **8.6c.3c / 8.6e–f — execution and protection.** Apply the verified account mode consistently to routing, worker startup, grants, reconciliation, reporting and Close all. Discover broker capabilities. Isolate a failed account or route from its peers. Test overlapping entries, later details, partial fills, ambiguous sends, SL/TP and close instructions, approval renewal and recovery with open positions. Require separate authorization for an actual real-account pilot.
+3. **8.5e / 2.1–2.2 — operational evidence.** Show durable per-account Telegram decisions, reasons and confirmed broker outcomes. Show publisher and worker health separately. Continue the trading-day audit.
+
+### Live server
+
+**8.6g / 8.7–8.8 — pending.** Prepare a blank Windows host once, then prove two customers can onboard without desktop clicks or manual server-catalogue edits. Test reboot, logoff, terminal updates, outages and recovery; measure capacity and signal latency under load before adding hosts.
+
+### Payment + email
+
+**8.1 / 8.3 / 8.4 — pending deployment work.** Keep Whop and crypto settlement, production email and paid renewal acceptance separate. Preserve admin exemptions and customer trial/package account limits.
+
 ## November 7 — local account self-service
 
 8.4f / 8.6c.3b account entitlement, account-specific sizing, terminal preparation and activation are implemented. 8.6c.3c / 8.8c passed the scoped two-broker acceptance, including delete/re-add. Windows-host and ten-day operational acceptance are tracked separately. See [results and remaining phases](product_account_self_service.md).
