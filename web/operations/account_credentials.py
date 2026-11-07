@@ -1,4 +1,5 @@
 """Owner-only scoped worker credentials, retained encrypted on the server."""
+from .account_mode import verified_code
 from datetime import timedelta
 from django.db import transaction
 from django.db.models import Count
@@ -27,7 +28,7 @@ def scoped_keys(account_id):
 def rows(actor,account_id):
     _root(actor)
     TradingAccount.objects.get(pk=account_id)
-    return list(scoped_keys(account_id).values('id','expires_at','scopes'))
+    return list(scoped_keys(account_id).values('id','expires_at','scopes','replaces_id','handover_at'))
 
 
 @transaction.atomic
@@ -35,8 +36,8 @@ def create(actor,account_id):
     _root(actor)
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
     now=timezone.now();stopped(account,now)
-    if account.environment!='demo' or not BrokerEnrollment.objects.filter(
-        account=account,enabled=True,verified_at__isnull=False,code='DEMO_LOGIN_VERIFIED').exists():
+    if account.environment not in ('demo','live') or not BrokerEnrollment.objects.filter(
+        account=account,enabled=True,verified_at__isnull=False,code=verified_code(account)).exists():
         raise ValidationError('VERIFIED_DEMO_CONNECTION_REQUIRED')
     # Account locking makes repeated clicks/CLI retries return the same key.
     key=scoped_keys(account.pk).filter(expires_at__gt=now+timedelta(minutes=5)).first()

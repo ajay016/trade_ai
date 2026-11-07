@@ -6,17 +6,18 @@ from operations import close_all
 
 
 class Command(BaseCommand):
-    help='Owner Close all DEMO positions (manual and bot) and pending orders; or inspect progress.'
+    help='Owner Close all positions and pending orders with explicit demo-only or all-account scope; or inspect progress.'
     def add_arguments(self,p):
         p.add_argument('action',choices=['request','status'])
         p.add_argument('--owner',required=True)
         p.add_argument('--request-id');p.add_argument('--reason')
         p.add_argument('--confirm-all-demo-exposure',action='store_true')
+        p.add_argument('--confirm-all-account-exposure',action='store_true')
     def handle(self,*args,**o):
         try:
             actor=get_user_model().objects.get(username=o['owner'])
             if o['action']=='request':
-                close_all.request(actor,o['request_id'],o['reason'],confirmed=o['confirm_all_demo_exposure'])
+                close_all.request(actor,o['request_id'],o['reason'],confirmed=o['confirm_all_demo_exposure'] or o['confirm_all_account_exposure'],include_real=o['confirm_all_account_exposure'])
             result=[dict(command_id=str(c.pk),account_id=str(c.account_id),label=c.account.label,
                 state=c.state,code=c.result_code,snapshot=c.result_snapshot) for c in close_all.status(actor)]
         except (ObjectDoesNotExist,PermissionDenied,ValidationError,ValueError,TypeError) as error:

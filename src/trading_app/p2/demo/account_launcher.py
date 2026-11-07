@@ -74,7 +74,7 @@ def native_source(config):
         broker_server=config.settings.expected_server,broker_symbol=config.settings.broker_symbol,
         allow_real_mt5=True,mt5_terminal_path=Path(config.binding.terminal_path),
         mt5_history_offset_mode=HistoryOffsetMode.ICMARKETS_US_DST if config.source_clock=='icmarkets-server' else HistoryOffsetMode.FIXED)
-    return ProductMT5Source(values,source_clock=config.source_clock)
+    return ProductMT5Source(values,source_clock=config.source_clock,environment=config.binding.environment)
 
 
 def run(config,identity_secret,transport_secret,*,source_factory=native_source,client_factory=RuntimeClient,
@@ -149,6 +149,7 @@ def run(config,identity_secret,transport_secret,*,source_factory=native_source,c
                 lease=client.close_lease(config.binding,config.settings.digest,broker.account_key(),0,close_command)
                 epoch=validate_lease(lease,config.binding.account_id,0,clock())
                 client=client_factory(config.origin,config.key_id,transport_secret,epoch)
+                if lease.get('credential_rollover'):client=client.with_rollover(lease,config.binding,clock())
                 state=CloseOnlyRuntime(session,client,close_command).run(max_steps=max_steps)
                 return dict(status='ACCOUNT_CLOSE_ONLY_ENDED',account_id=config.binding.account_id,
                             close_status=state,ordinary_trading_started=False)
@@ -158,6 +159,7 @@ def run(config,identity_secret,transport_secret,*,source_factory=native_source,c
             if lease.get('status')=='RUNTIME_STOP_REQUESTED':raise ValueError('PRODUCT_WORKER_STOP_REQUESTED')
             epoch=validate_lease(lease,config.binding.account_id,0,clock())
             client=client_factory(config.origin,config.key_id,transport_secret,epoch)
+            if lease.get('credential_rollover'):client=client.with_rollover(lease,config.binding,clock())
             broker.authorize_product=client
             AccountRuntime(session,client).run(max_steps=max_steps)
             return dict(status='ACCOUNT_WORKER_ENDED',account_id=config.binding.account_id,broker_flat_claimed=False)

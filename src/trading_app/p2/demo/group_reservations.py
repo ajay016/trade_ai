@@ -32,8 +32,10 @@ def stamp(value):
 
 class GroupReservations:
     def __init__(self, path, *, account_key, settings_digest, risk_limit, margin_limit,
-                 max_groups=1, max_age_seconds=5, independent_groups=False, multiple_linked_children=False):
+                 max_groups=1, max_age_seconds=5, independent_groups=False, multiple_linked_children=False, environment='demo'):
         self.path = Path(path)
+        if environment not in ('demo','live'):raise ValueError('P2_GROUP_ACCOUNT_MODE_INVALID')
+        self.environment = environment
         if (max_groups is not None and (type(max_groups) is not int or max_groups < 1)
                 or max_groups is None and not independent_groups or not 0 < max_age_seconds <= 60):
             raise ValueError('P2_GROUP_INVALID_LIMITS')
@@ -46,6 +48,7 @@ class GroupReservations:
             max_groups=max_groups, max_age_seconds=max_age_seconds)
         if independent_groups:
             self.binding['independent_groups'] = True
+        if environment != 'demo':self.binding['environment'] = environment
         if multiple_linked_children:
             self.binding['multiple_linked_children'] = True
 
@@ -59,7 +62,7 @@ class GroupReservations:
         return state
 
     def _snapshot(self, state, snapshot, now):
-        if (snapshot['account_key'] != self.binding['account_key'] or snapshot['demo'] is not True
+        if (snapshot['account_key'] != self.binding['account_key'] or snapshot['demo'] is not (self.environment == 'demo')
                 or snapshot['complete'] is not True or snapshot['unowned_exposure'] is not False):
             raise ValueError('P2_GROUP_ACCOUNT_OR_EXPOSURE_UNVERIFIED')
         age = (now - stamp(snapshot['at'])).total_seconds()

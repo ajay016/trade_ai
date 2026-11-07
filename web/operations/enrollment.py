@@ -220,7 +220,7 @@ def finish(job, result):
                 code='IDENTITY_ALREADY_VERIFIED'
         if code==verified_code:
             slot = TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)
-            slot.enabled = worker.account.environment=='demo'; slot.save(update_fields=['enabled'])
+            slot.enabled = worker.account.environment in ('demo','live'); slot.save(update_fields=['enabled'])
             worker.slot = slot
             worker.state, worker.code, worker.failures = 'observing','READ_ONLY_READY',0
             worker.snapshot, worker.last_success_at = snapshot, now

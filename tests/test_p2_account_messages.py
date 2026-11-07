@@ -12,7 +12,8 @@ from trading_app.p2.signals.synthetic import CHAT,PROVIDER
 
 class AccountMessageTests(TestCase):
     def setUp(self):
-        self.f=fixtures.AccountControllerTests();self.f.setUp();self.addCleanup(self.f.doCleanups)
+        self.f=fixtures.AccountControllerTests();self.f.environment=getattr(self,'environment','demo')
+        self.f.setUp();self.addCleanup(self.f.doCleanups)
         self.session=AccountSession(self.f.f.binding,self.f.f.root,lambda folder:self.f.make())
         self.session.__enter__();self.addCleanup(self.session.__exit__,None,None,None)
         self.client=Mock();self.client.acknowledge.return_value={'status':'PROCESSING_ACKNOWLEDGED'}

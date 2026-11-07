@@ -11,7 +11,7 @@ from operations.fleet_runtime import tick
 
 
 class Command(BaseCommand):
-    help = 'Manage isolated read-only demo workers; never places orders or starts demo trading.'
+    help = 'Manage isolated read-only account workers; never places orders or starts demo trading.'
 
     def add_arguments(self, parser):
         parser.add_argument('action', choices=['host', 'slot', 'enqueue', 'tick', 'run', 'status', 'recheck'])
@@ -44,8 +44,8 @@ class Command(BaseCommand):
                 host = WorkerHost.objects.get(name=o['host'])
                 if action == 'slot':
                     account = TradingAccount.objects.get(pk=o['account'])
-                    if account.environment != 'demo' or host.mode != 'mt5_readonly':
-                        raise ValidationError('CLI slots require a preconfigured demo terminal')
+                    if account.environment not in ('demo','live') or host.mode != 'mt5_readonly':
+                        raise ValidationError('CLI slots require a preconfigured registered-account terminal')
                     slot = register_slot(host, o['slot'] or '', o['terminal_path'] or '', account.broker, account.server, account.identity_fingerprint or '')
                     result = {'slot':slot.name, 'host':host.name, 'orders_sent':0}
                 elif action == 'tick':

@@ -58,8 +58,11 @@ class AccountBinding:
     account_id: str
     identity_fingerprint: str
     terminal_path: str
+    environment: str = 'demo'
 
     def __post_init__(self):
+        if self.environment not in ('demo', 'live'):
+            raise ValueError('PRODUCT_ACCOUNT_MODE_INVALID')
         if str(uuid.UUID(self.account_id))!=self.account_id:
             raise ValueError('PRODUCT_ACCOUNT_ID_INVALID')
         if len(self.identity_fingerprint)!=64 or any(c not in '0123456789abcdef' for c in self.identity_fingerprint):
@@ -102,6 +105,9 @@ class AccountNativeBroker(NativeBroker):
         folder.mkdir(parents=True,exist_ok=True)
         manifest={'version':1,'account_id':binding.account_id,'identity_fingerprint':binding.identity_fingerprint,
                   'terminal_path':str(Path(binding.terminal_path).resolve()),'settings_digest':settings.digest}
+        # Keep existing demo ledgers byte-compatible; real workspaces bind mode explicitly.
+        if binding.environment != 'demo':
+            manifest['environment'] = binding.environment
         with WriterLock(folder/'binding.lock'):
             path=folder/'binding.json'
             if path.exists():
@@ -139,6 +145,8 @@ class AccountNativeBroker(NativeBroker):
     def _verify_identity(self,source=None):
         source=source or self.source
         actual=source.check_identity();settings=self.product_settings
+        if actual.trade_mode != (2 if self.product_binding.environment == 'live' else 0):
+            raise ValueError('PRODUCT_ACCOUNT_MODE_CHANGED')
         if (source.settings.broker_name!=execution_profile(settings.broker_name) or source.settings.broker_server!=settings.expected_server
             or source.settings.broker_symbol!=settings.broker_symbol):raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
         expected=Path(self.product_binding.terminal_path).resolve()
@@ -162,7 +170,8 @@ class AccountNativeBroker(NativeBroker):
         self._verify_identity()
         if result['broker']!=execution_profile(self.settings.broker_name):
             raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
-        return dict(result,broker=self.settings.broker_name,lot_overrides=getattr(self, 'lot_overrides', ()))
+        return dict(result,broker=self.settings.broker_name,execution_environment=self.product_binding.environment,
+                    lot_overrides=getattr(self, 'lot_overrides', ()))
 
     def _fresh_authorization(self):
         self.permit=None

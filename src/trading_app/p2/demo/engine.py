@@ -94,6 +94,16 @@ def candidate(row, now, settings, *, pending_enabled=False):
             'entry_high':parsed['entry_high'], 'sl':parsed['stop_loss'], 'targets':dict(parsed['targets'])}
 
 
+def account_mode_allowed(snapshot, settings):
+    # Only an explicitly bound product adapter can use a real account. Legacy
+    # demo commands continue rejecting live snapshots, even with forged markers.
+    if snapshot['demo'] is True:
+        return snapshot.get('execution_environment', 'demo') == 'demo'
+    from .account_adapter import AccountSettings
+    return (isinstance(settings, AccountSettings) and snapshot['demo'] is False
+            and snapshot.get('execution_environment') == 'live')
+
+
 def plans(signal, snapshot, settings, now):
     """Revalidate combined risk and broker geometry before either allocation."""
     if signal.get('entry_kind') == 'LIMIT':
@@ -101,7 +111,7 @@ def plans(signal, snapshot, settings, now):
         return limit_plans(dict(signal, entry_kind='LIMIT_GEOMETRY'), snapshot, settings, now)
     if (snapshot['broker']!=getattr(settings,'broker_name','Exness') or snapshot['server']!=settings.expected_server or
             snapshot['symbol']!=settings.broker_symbol or snapshot['currency']!='USD' or
-            snapshot['demo'] is not True or snapshot['hedging'] is not True or
+            not account_mode_allowed(snapshot, settings) or snapshot['hedging'] is not True or
             snapshot['connected'] is not True or snapshot['trade_allowed'] is not True):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
     age=require_fresh_snapshot(snapshot,settings,now)
@@ -553,7 +563,7 @@ class Engine:
         with WriterLock(self.path.with_suffix('.lock')):
             state=self.read()
             snapshot=broker.snapshot(require_fresh_quote=False) if monitoring else broker.snapshot()
-            if state['account_key']!=snapshot['account_key'] or snapshot['demo'] is not True:
+            if state['account_key']!=snapshot['account_key'] or not account_mode_allowed(snapshot, self.settings):
                 raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
             for signal_key, record in state['signals'].items():
                 if (not record['legs'] and record.get('completion')=='UNSENT_QUOTE_MOVED'

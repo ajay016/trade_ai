@@ -1,3 +1,9 @@
+## November 7 — shared execution and automatic key handover
+
+**Current implementation:** [shared Demo/Real pipeline, rollover and acceptance](product_shared_execution_20261107.md). Local **8.6c.3c / 8.6e–f** now has mode-bound execution for both environments and automatic scoped worker-key rollover. This supersedes older statements that product real execution is unimplemented or disabled solely by account type. Existing numerical risk policies and ML are unchanged. Actual real-money trading was not run.
+
+**Local PC left:** market-open fresh-terminal broker sequences/recovery (8.6c.3c / 8.8c), sustained capacity (8.6g), historical attribution and operational trading-day audit (8.5e / 2.1–2.2). These acceptance tasks do not mean a separate real execution engine remains to be built. **Live server left:** 8.7–8.8 Windows deployment and operational acceptance. **Payment + email left:** 8.1 / 8.3 / 8.4 / 8.8b provider/domain and production acceptance. The next step is the existing multi-account demo acceptance, not a risk-policy change.
+
 ## November 7 — roadmap after the live-trading audit
 
 The approved SL policy used during the nine trading days is settled. All work below must preserve it and the recommended equity tiers in `src/trading_app/p2/demo/equity_tiers.json`. On a new account, prefill each **Equity from (USD)** and **Lots per target** input pair with its recommended values. The account holder can edit either field or choose **Add row** for another pair. Reopening the editor shows that account’s saved values. Keep change warnings, removal confirmation, fallback to the recommended value and **Reset defaults**. Verify these behaviors as regressions.

@@ -26,7 +26,7 @@ class CloseAllTests(TestCase):
         self.m.order_send.side_effect=self.send
         self.b=Mock(workspace=Path(self.tmp.name),source=Bag(module=self.m),
                     settings=Bag(digest='b'*64,max_quote_age_seconds='5',slippage_buffer='2'),
-                    product_binding=Bag(account_id=self.account))
+                    product_binding=Bag(account_id=self.account,environment='demo'))
         self.b.account_key.return_value='a'*64;self.b.clock.side_effect=lambda:self.now
         self.b.reconcile.return_value={'attempts':{}}
         self.client=Mock();self.client.close_grant.side_effect=self.grant
@@ -150,9 +150,10 @@ class CloseAllTests(TestCase):
         with self.assertRaisesRegex(ValueError,'WRONG_ACCOUNT'):self.step()
         self.job['account_id']=self.account;self.job['ever_authorized']=True
         with self.assertRaisesRegex(ValueError,'JOURNAL_MISSING'):self.step()
-        self.job['ever_authorized']=False;self.m.account_info.return_value.trade_mode=2
+        self.job['ever_authorized']=False;original=self.m.account_info.return_value.trade_mode
+        self.m.account_info.return_value.trade_mode=0 if original==2 else 2
         with self.assertRaisesRegex(ValueError,'DEMO_CONNECTION'):self.step()
-        self.m.account_info.return_value.trade_mode=0
+        self.m.account_info.return_value.trade_mode=original
         self.m.symbol_info_tick.side_effect=lambda s:Bag(time_msc=0,bid=1,ask=2)
         with self.assertRaisesRegex(ValueError,'STALE_QUOTE'):self.step()
         self.assertFalse(self.sends)

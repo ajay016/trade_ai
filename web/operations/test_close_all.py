@@ -12,6 +12,18 @@ from . import close_all
 
 @override_settings(NATIVE_GRANTS_ENABLED=True)
 class CloseAllTests(NativeAuthorizationFixtures,TestCase):
+    def test_explicit_all_account_scope_includes_real_and_does_not_expand_old_demo_requests(self):
+        from .models import BrokerEnrollment
+        self.a.environment='live';self.a.save()
+        BrokerEnrollment.objects.filter(account=self.a).update(code='LIVE_LOGIN_VERIFIED')
+        batch,_=close_all.request(self.root,uuid4(),'All account closure',confirmed=True,include_real=True,at=self.now)
+        self.assertEqual(batch.scope,'all_accounts')
+        self.assertEqual(batch.commands.count(),2)
+        job=self.claim()
+        self.assertEqual(self.grant(job)['command_id'],job['command_id'])
+        with self.assertRaisesMessage(ValidationError,'CLOSE_ALL_REQUEST_CHANGED'):
+            close_all.request(self.root,batch.request_id,batch.reason,confirmed=True,include_real=False)
+
     def request(self):
         self.batch,_=close_all.request(self.root,uuid4(),'Emergency closure',confirmed=True,at=self.now)
         return self.batch

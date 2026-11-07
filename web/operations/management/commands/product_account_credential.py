@@ -17,5 +17,5 @@ class Command(BaseCommand):
             actor=get_user_model().objects.get(username=options['owner'])
             result=(create if options['action']=='create' else rows)(actor,options['account'])
         except (ObjectDoesNotExist,PermissionDenied,ValidationError,ImproperlyConfigured,ValueError):
-            raise CommandError('Verified stopped demo account, owner access and server encryption configuration required') from None
+            raise CommandError('Verified stopped account, owner access and server encryption configuration required') from None
         self.stdout.write(json.dumps(result,cls=DjangoJSONEncoder))

@@ -1,6 +1,7 @@
 """Serial account-worker pump. Transport recovery never replays a broker send."""
 import re
 import time
+from dataclasses import replace
 from uuid import UUID
 
 from .account_messages import MessageClient, process_once
@@ -8,6 +9,19 @@ from trading_app.p2.storage.journal import status_json
 
 
 class RuntimeClient(MessageClient):
+    def with_rollover(self, lease, binding, now):
+        value = lease.get('credential_rollover')
+        if value is None:return self
+        from trading_app.p2.shadow.inputs import timestamp
+        try:
+            if (set(value) != {'account_id','previous_key_id','key_id','secret','expires_at'}
+                    or value['account_id'] != binding.account_id or value['previous_key_id'] != self.key_id
+                    or value['key_id'] == self.key_id or timestamp(value['expires_at']) <= now):
+                raise ValueError
+            return replace(self,key_id=value['key_id'],secret=value['secret'])
+        except (KeyError,TypeError,ValueError):
+            raise ValueError('PRODUCT_KEY_ROLLOVER_INVALID') from None
+
     def close_lease(self,binding,settings_digest,account_key,epoch,command):
         return self.post(f'/v1/accounts/{binding.account_id}/close-lease/',dict(epoch=epoch,
             settings_digest=settings_digest,account_key=account_key,identity=binding.identity_fingerprint,
@@ -64,6 +78,9 @@ class AccountRuntime:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         validate_lease(lease,self.session.binding.account_id,self.client.epoch,controller.clock())
+        if lease.get('credential_rollover'):
+            self.client=self.client.with_rollover(lease,self.session.binding,controller.clock())
+            controller.broker.authorize_product=self.client
         if 'policy_expires_at' in lease:
             from trading_app.p2.shadow.inputs import timestamp
             expiry=timestamp(lease['policy_expires_at'])

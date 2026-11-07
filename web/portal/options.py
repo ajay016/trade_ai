@@ -41,7 +41,7 @@ def options(request,kind):
             convert=lambda row:dict(id=str(row.pk),text=row.label+' · '+row.network)
         else:
             from operations.models import AccountWorker
-            query=AccountWorker.objects.filter(mode='mt5_readonly',enabled=True,account__environment='demo',account__owner__is_active=True).select_related('account')
+            query=AccountWorker.objects.filter(mode='mt5_readonly',enabled=True,account__environment__in=('demo','live'),account__owner__is_active=True).select_related('account')
             query=query.filter(slot__isnull=True) if kind=='unprepared-accounts' else query.filter(slot__isnull=False,account__terminalpreparation__isnull=True)
             query=query.filter(Q(account__label__icontains=term)|Q(account__broker__icontains=term)).order_by('account__label','pk')
             convert=lambda row:dict(id=str(row.pk),text=row.account.label+' · '+row.account.broker)

@@ -22,7 +22,7 @@ def main(argv=None):
         if args.action=='validate':
             result=dict(status='CONFIG_VALID',account_id=config.binding.account_id,
                         settings_digest=config.settings.digest,orders_sent=0,approval_checked=False,
-                        identity=config.binding.identity_fingerprint,terminal_path=config.binding.terminal_path,
+                        identity=config.binding.identity_fingerprint,terminal_path=config.binding.terminal_path,environment=config.binding.environment,
                         key_id=config.key_id,workspace=str(config.workspace),expires_at=config.expires_at,
                         manifest_digest=config.manifest_digest)
         elif args.action=='status':

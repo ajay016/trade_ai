@@ -4643,3 +4643,7 @@ Both workers recovered independently and customer Disable/Activate preserved the
 peer; both stale quotes blocked order acceptance. Original desired-running controls
 and final MT5 process counts were zero; both copied settings objects exactly
 matched original policies. No orders, risk edits, ML changes or `.env` changes.
+
+## November 7 — product implementation update; ML unchanged
+
+Local product 8.6c.3c / 8.6e–f now shares the Demo/Real execution pipeline and renews scoped worker transport keys automatically. This is trading infrastructure work, not an ML experiment or trading-performance result. Numerical risk rules, lot defaults/overrides and research data are unchanged. See [current implementation and test evidence](product_shared_execution_20261107.md). Next local evidence: market-open demo sequences/recovery, host capacity and trading-day audit. Windows deployment and Payment + email acceptance remain separate; no real-money pilot occurred.

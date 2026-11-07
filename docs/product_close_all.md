@@ -1,3 +1,7 @@
+## November 7 — scope update
+
+The owner panel now confirms closure of **all registered Demo and Real accounts**, including manual positions and pending orders. Actual closure still requires an authorized, connected account worker and broker evidence. The CLI equivalent uses `--confirm-all-account-exposure`; the existing `--confirm-all-demo-exposure` flag and historical demo requests remain Demo-only. No Close all command was run in this change. See [shared execution and acceptance](product_shared_execution_20261107.md). Older dated Demo-only descriptions below describe the previous scope.
+
 # Owner Close all — Phase 8.6e
 
 Local implementation: owner screen, equivalent CLI, signed worker transport and

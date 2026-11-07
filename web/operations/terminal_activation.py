@@ -35,7 +35,7 @@ def prepare_terminal(account_id, manifest):
     workspace.mkdir(parents=True, exist_ok=True)
     payload = dict(account=str(account_id), terminal_path=str(terminal), sha256=prep.template.sha256,
                    workspace=str(workspace), host=str(enrollment.host_id), version=str(enrollment.version),
-                   broker=account.broker, server=account.server, fingerprint=account.identity_fingerprint,
+                   broker=account.broker, server=account.server, fingerprint=account.identity_fingerprint, environment=account.environment,
                    protected_secret=base64.b64encode(bytes(enrollment.protected_secret)).decode(),
                    key=settings.ACCOUNT_FINGERPRINT_KEY, existing_observer=prep.code=='EXISTING_OBSERVER_PREPARED')
     try:

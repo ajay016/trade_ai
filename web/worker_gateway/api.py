@@ -100,14 +100,14 @@ def acknowledge_signal(account_id,worker_id,body):
     return acknowledge(account_id,worker_id,**data)
 
 
-def runtime_lease(account_id,worker_id,body):
+def runtime_lease(account_id,worker_id,body,*,credential_id=None):
     from operations.runtime_lease import renew
     if not settings.NATIVE_GRANTS_ENABLED or not settings.LIVE_SIGNALS_ENABLED:
         raise Rejected('RUNTIME_DISABLED',503)
     data=json_object(body)
     if set(data)!={'epoch','settings_digest','account_key','identity','terminal_path'}:
         raise Rejected('INVALID_RUNTIME_LEASE',400)
-    return renew(account_id,worker_id,**data)
+    return renew(account_id,worker_id,**data,credential_id=credential_id)
 
 
 async def handle(request,account_id,scope,operation):
@@ -132,6 +132,8 @@ async def handle(request,account_id,scope,operation):
         def authenticated_operation():
             # Nonce verification commits before business work. Both use one thread-local connection.
             worker_id=verify(headers,request.method,target,payload,account_id,scope)
+            if operation in (runtime_lease,close_lease):
+                return operation(account_id,worker_id,payload,credential_id=headers['x-worker-key'])
             return operation(account_id,worker_id,payload)
         result=await run_in_threadpool(database_call,authenticated_operation)
         return JSONResponse(result,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
@@ -196,7 +198,7 @@ async def claim_close(account_id:UUID,request:Request):
     return await handle(request,account_id,'runtime.lease',lambda *args:close_operation('claim',*args))
 
 
-def close_lease(account_id,worker_id,body):
+def close_lease(account_id,worker_id,body,*,credential_id=None):
     from operations.runtime_lease import renew
     if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('RUNTIME_DISABLED',503)
     data=json_object(body)
@@ -204,7 +206,7 @@ def close_lease(account_id,worker_id,body):
         raise Rejected('INVALID_RUNTIME_LEASE',400)
     if not isinstance(data['close_command'],str) or not data['close_command']:
         raise Rejected('INVALID_RUNTIME_LEASE',400)
-    return renew(account_id,worker_id,**data)
+    return renew(account_id,worker_id,**data,credential_id=credential_id)
 
 
 @app.post('/v1/accounts/{account_id}/close-lease/')

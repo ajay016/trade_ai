@@ -49,7 +49,7 @@ def configure_route(actor,stream_id,account_id,enabled=False):
     if type(enabled) is not bool:raise ValidationError('LIVE_ROUTE_INVALID')
     stream=SignalStream.objects.select_for_update().get(pk=stream_id)
     account=TradingAccount.objects.get(pk=account_id)
-    if account.environment!='demo':raise ValidationError('DEMO_ACCOUNT_REQUIRED')
+    if account.environment not in ('demo','live'):raise ValidationError('ACCOUNT_MODE_INVALID')
     route=LiveSignalRoute.objects.update_or_create(stream=stream,account=account,
         defaults={'actor':actor,'enabled':enabled})[0]
     LiveSignalRouteChange.objects.create(route=route,actor=actor,enabled=enabled)
@@ -71,7 +71,7 @@ def ingest(stream_id,publisher,payload):
     receipt=LiveSignalReceipt.objects.create(stream=stream,sequence=stream.live_sequence,
         event_key=clean['event_key'],publisher=publisher,payload=clean,digest=digest,
         provider=binding.provider,chat_id=binding.chat_id)
-    targets=LiveSignalRoute.objects.filter(stream=stream,enabled=True,account__environment='demo',
+    targets=LiveSignalRoute.objects.filter(stream=stream,enabled=True,account__environment__in=('demo','live'),
         account__owner__is_active=True,account__accountruntimecontrol__desired='running')
     batch=[];count=0
     for account_id in targets.values_list('account_id',flat=True).iterator(chunk_size=300):

@@ -138,16 +138,16 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertEqual(self.b.identity_fingerprint,fingerprint)
         self.assertFalse(self.a.terminalpreparation.slot.enabled)
 
-    def test_real_login_proof_cannot_enable_demo_execution_or_assign_an_enabled_slot(self):
+    def test_real_login_proof_enables_only_observation_not_trading(self):
         self.a.environment='live'
         self.a.save()
         self.save()
         result=connect_once(self.root,self.a.pk,runner=Mock(return_value={**READY,'status':'LIVE_LOGIN_VERIFIED'}))
         self.assertEqual(result['status'],'LIVE_LOGIN_VERIFIED')
-        self.assertFalse(self.a.terminalpreparation.slot.enabled)
-        from operations.automation import set_automation
-        with self.assertRaisesMessage(ValidationError,'Live execution'):
-            set_automation(self.user,self.a.pk,True)
+        self.assertTrue(self.a.terminalpreparation.slot.enabled)
+        from operations.models import AccountRuntimeControl,AccountExecutionApproval
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a,desired='running').exists())
+        self.assertFalse(AccountExecutionApproval.objects.filter(account=self.a,enabled=True).exists())
 
     def test_success_enables_only_correct_observer_slot(self):
         self.save()

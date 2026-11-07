@@ -22,6 +22,29 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_real_account_activation_uses_same_customer_controls_without_orders(self):
+        from unittest.mock import patch
+        self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment='live'))
+        self.login('alice')
+        self.go('/accounts/')
+        card=self.page.locator('.broker-card').filter(has_text='Alice account')
+        expect(card.locator('.type-chip')).to_have_text('Real')
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(card.get_by_role('button',name='Activate trading')).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+        with patch('operations.automation.set_automation') as action:
+            card.get_by_role('button',name='Activate trading').click()
+            expect(card.get_by_text('Activation requested.',exact=False)).to_be_visible()
+            self.assertEqual(action.call_args.args[1],self.account.pk)
+            self.assertTrue(action.call_args.args[2])
+            card.get_by_role('button',name='Disable automation').click()
+            expect(card.get_by_text('Automation disabled.',exact=False)).to_be_visible()
+            self.assertFalse(action.call_args.args[2])
+        self.go(f'/accounts/{self.account.pk}/')
+        expect(self.page.get_by_role('button',name='Activate trading')).to_be_visible()
+        self.assertNotIn('manage.py',self.page.content())
+
     def test_customer_account_cards_lot_rules_and_delete(self):
         from unittest.mock import patch
         self.login('alice')
@@ -587,15 +610,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
     @override_settings(NATIVE_GRANTS_ENABLED=True)
     def test_owner_close_all_screen_scope_confirmation_and_responsive_results(self):
         self.login('owner');self.go('/controllers/')
-        self.page.get_by_role('link',name='Close all demo exposure',exact=True).click()
-        expect(self.page.get_by_role('heading',name='Close all demo exposure',exact=True)).to_be_visible()
+        self.page.get_by_role('link',name='Close all account exposure',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Close all account exposure',exact=True)).to_be_visible()
         self.page.get_by_label('Reason',exact=True).fill('Browser fixture closure')
         self.page.get_by_role('checkbox').check()
-        self.page.get_by_role('button',name='Request Close all demo exposure',exact=True).click()
+        self.page.get_by_role('button',name='Request Close all account exposure',exact=True).click()
         expect(self.page.get_by_text('Close request recorded.',exact=False)).to_be_visible()
         expect(self.page.get_by_text('CLOSE_ALL_WAITING_WORKER',exact=False).first).to_be_visible()
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
+            self.page.evaluate("Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))")
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
             folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
             folder.mkdir(parents=True,exist_ok=True)

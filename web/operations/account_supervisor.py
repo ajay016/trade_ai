@@ -95,7 +95,7 @@ class Supervisor:
             raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
         approval=AccountExecutionApproval.objects.select_related('account','actor','slot').filter(pk=account_id).first()
         if (not approval or not approval.enabled or approval.expires_at<=now or approval.slot.host_id!=host.pk
-            or not approval.actor.is_active or not approval.actor.is_superuser or approval.account.environment!='demo'):
+            or not approval.actor.is_active or not approval.actor.is_superuser or approval.account.environment not in ('demo','live')):
             raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
         path=self.directory/(str(account_id)+'.'+approval.manifest_digest+'.json') if approval.manifest_digest else None
         if path is None or not path.is_file():
@@ -104,7 +104,7 @@ class Supervisor:
         data=self.inspector(path)
         if not approval.manifest_digest or data.get('manifest_digest')!=approval.manifest_digest:
             raise ValidationError('ACCOUNT_MANIFEST_REVIEW_REQUIRED')
-        if (data['account_id']!=str(account_id) or data['settings_digest']!=approval.settings_digest
+        if (data.get('environment','demo')!=approval.account.environment or data['account_id']!=str(account_id) or data['settings_digest']!=approval.settings_digest
             or data['identity']!=approval.identity_fingerprint
             or PureWindowsPath(data['terminal_path'])!=PureWindowsPath(approval.terminal_path)):
             raise ValidationError('ACCOUNT_CONFIG_BINDING_CHANGED')

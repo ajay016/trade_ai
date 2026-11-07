@@ -17,8 +17,8 @@ def probe(mt5, job, key, process_check):
         info, before = mt5.terminal_info(), mt5.account_info()
         if info is None or not info.connected or before is None:
             return {'status':'MT5_DISCONNECTED', 'orders_sent':0}
-        if before.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-            return {'status':'NOT_DEMO', 'orders_sent':0}
+        if job.get('environment','demo') not in ('demo','live') or before.trade_mode != (2 if job.get('environment','demo')=='live' else 0):
+            return {'status':'ACCOUNT_MODE_MISMATCH', 'orders_sent':0}
         identity = json.dumps([job['broker'].strip().casefold(), before.server.strip().casefold(), str(int(before.login))])
         digest = hmac.new(key.encode(), identity.encode(), hashlib.sha256).hexdigest()
         if before.server.casefold() != job['server'].casefold() or not hmac.compare_digest(digest, job['fingerprint']):

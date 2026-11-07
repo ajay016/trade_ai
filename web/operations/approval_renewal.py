@@ -8,7 +8,7 @@ from .models import AccountConfiguration, ConfigurationEvent, TerminalPreparatio
 
 def renew_if_delegated(account, approval, worker_id, now):
     # The caller holds the account lock and has validated the existing worker epoch.
-    if not approval.enabled or account.environment!='demo' or not now < approval.expires_at <= now + timedelta(days=1):
+    if not approval.enabled or account.environment not in ('demo','live') or not now < approval.expires_at <= now + timedelta(days=1):
         return
     row = AccountConfiguration.objects.select_related('renewal_preset__actor').filter(
         account=account, state='APPROVED', digest=approval.manifest_digest).first()

@@ -36,6 +36,17 @@ class LiveFixtures(Fixtures):
 
 @override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
 class LiveSignalTests(LiveFixtures,TestCase):
+    def test_same_signal_fans_out_to_activated_demo_and_real_accounts_only(self):
+        from .models import AccountRuntimeControl
+        self.b.environment='live';self.b.save()
+        AccountRuntimeControl.objects.create(account=self.b,desired='running')
+        configure_route(self.root,self.stream.pk,self.b.pk,True)
+        result=ingest(self.stream.pk,self.publisher,payload())
+        self.assertEqual(result['deliveries'],2)
+        self.assertEqual(set(LiveSignalDelivery.objects.values_list('account_id',flat=True)),{self.a.pk,self.b.pk})
+        AccountRuntimeControl.objects.filter(account=self.b).update(desired='stopped')
+        self.assertEqual(ingest(self.stream.pk,self.publisher,payload(2))['deliveries'],1)
+
     def get(self,**kw):return claim(self.a.pk,self.worker,self.lease.epoch,**kw)
     def ack(self,job,**kw):return acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED',**kw)
 

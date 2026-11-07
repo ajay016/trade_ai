@@ -32,12 +32,12 @@ def close_all(request):
     if request.method=='POST':
         try:
             service.request(request.user,request.POST.get('request_id'),request.POST.get('reason'),
-                            confirmed=request.POST.get('confirmed')=='yes')
+                            confirmed=request.POST.get('confirmed')=='yes',include_real=True)
             messages.success(request,'Close request recorded. Check every account result below; queued does not mean closed.')
             return redirect(request.path)
         except (ValidationError,ValueError,TypeError) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'OWNER_CLOSE_REQUEST_INVALID'
-    return render(request,'portal/close_all.html',dict(title='Close all demo exposure',
+    return render(request,'portal/close_all.html',dict(title='Close all account exposure',
         commands=service.status(request.user),request_id=uuid.uuid4(),error=error))
 
 
@@ -556,9 +556,9 @@ def provisioning(request):
         'hosts':WorkerHost.objects.filter(enabled=True, mode='mt5_readonly').order_by('name'),
         'templates':BrokerTerminalTemplate.objects.select_related('host').order_by('broker'),
         'workers':AccountWorker.objects.filter(slot__isnull=True, mode='mt5_readonly', enabled=True,
-                    account__environment='demo', account__owner__is_active=True).select_related('account__owner')[:25],
+                    account__environment__in=('demo','live'), account__owner__is_active=True).select_related('account__owner')[:25],
         'existing_workers':AccountWorker.objects.filter(slot__isnull=False,mode='mt5_readonly',enabled=True,
-                    account__environment='demo',account__terminalpreparation__isnull=True).select_related('account','slot__host')[:25],
+                    account__environment__in=('demo','live'),account__terminalpreparation__isnull=True).select_related('account','slot__host')[:25],
         'preparations':preparations,'paging':paging,'headers':headers,
         'template_command':base+'template'+scope+" --host HOST_NAME --broker '*' --terminal-path 'C:\\MT5_BASE\\terminal64.exe'",
         'prepare_command':base+'prepare'+scope+' --account ACCOUNT_UUID --template TEMPLATE_UUID',
@@ -915,7 +915,7 @@ def account_activity(request,account_id=None):
         account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
         return JsonResponse(activities([account])[str(account.pk)])
     keys=request.GET.getlist('account')
-    if not 0<len(keys)<=100:return HttpResponse('Use 1–100 account IDs',status=400)
+    if not 0<len(keys)<=100:return HttpResponse('Use 1â€“100 account IDs',status=400)
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
     return JsonResponse(activities(TradingAccount.visible_to(request.user).filter(pk__in=ids)))

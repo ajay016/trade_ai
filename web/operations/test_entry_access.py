@@ -111,9 +111,9 @@ class EntryAccessTests(EntryAccessFixtures,TestCase):
 
     def test_unverified_live_and_missing_subscription(self):
         BrokerEnrollment.objects.update(verified_at=None)
-        self.assertIn('MANAGED_DEMO_LOGIN_UNVERIFIED',self.check()['issues'])
+        self.assertIn('MANAGED_LOGIN_UNVERIFIED',self.check()['issues'])
         self.a.environment='live';self.a.save()
-        self.assertIn('DEMO_ONLY',self.check()['issues'])
+        self.assertIn('MANAGED_LOGIN_UNVERIFIED',self.check()['issues'])
         self.sub.delete()
         self.assertIn('SUBSCRIPTION_REQUIRED',self.check()['issues'])
 

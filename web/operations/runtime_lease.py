@@ -12,7 +12,7 @@ from .native_authorization import digest
 
 
 @transaction.atomic
-def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_path,*,at=None,close_command=None):
+def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_path,*,at=None,close_command=None,credential_id=None):
     now=at or timezone.now()
     if (type(epoch) is not int or epoch<0 or timezone.is_naive(now)
         or not all(digest(v) for v in (settings_digest,account_key,identity))
@@ -53,6 +53,18 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
     # Expired subscriptions must not stop management of already-owned positions.
     # Entries still undergo their own subscription check immediately before send.
     require_dispatch_checks(account_id,worker,lease.epoch,'management',at=at)
+    replacement = None
+    if credential_id is not None:
+        from .credential_rollover import rollover
+        try:
+            with transaction.atomic():
+                replacement = rollover(account,approval,worker,credential_id,now)
+        except OSError:
+            # A temporary manifest write failure must not interrupt a still-valid
+            # key/approval. Roll back issuance and retry on the next lease renewal.
+            import logging
+            logging.getLogger(__name__).warning('Worker key rollover deferred for account %s',account.pk)
+            approval.refresh_from_db()
     if epoch and not close_command:
         from .approval_renewal import renew_if_delegated
         # A failed optional renewal must preserve management under the original valid grant.
@@ -64,5 +76,5 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
             logging.getLogger(__name__).warning('Approval renewal deferred for account %s', account.pk)
             approval.refresh_from_db()
 
-    return dict(policy_expires_at=approval.expires_at.isoformat(),status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
+    return dict(**({'credential_rollover':replacement} if replacement else {}),policy_expires_at=approval.expires_at.isoformat(),status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
                 expires_at=lease.expires_at.isoformat(),lot_overrides=account.lot_overrides,orders_sent=0)

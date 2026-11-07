@@ -14,18 +14,20 @@ from .native_authorization import authorize
 
 
 @transaction.atomic
-def request(actor, request_id, reason, *, confirmed=False, at=None):
+def request(actor, request_id, reason, *, confirmed=False, at=None, include_real=False):
     _root(actor)
     if confirmed is not True or not isinstance(reason,str) or not 1<=len(reason.strip())<=300:
         raise ValidationError('CLOSE_ALL_CONFIRMATION_REQUIRED')
     if not settings.NATIVE_GRANTS_ENABLED:
         raise ValidationError('NATIVE_AUTHORIZATION_DISABLED')
+    if type(include_real) is not bool:raise ValidationError('CLOSE_ALL_SCOPE_INVALID')
+    scope='all_accounts' if include_real else 'all_demo'
     now=at or timezone.now()
     PlatformControl.objects.get_or_create(pk=1)
     control=PlatformControl.objects.select_for_update().get(pk=1)
     old=CommandBatch.objects.filter(actor=actor,request_id=UUID(str(request_id))).first()
     if old:
-        if old.simulated or (old.action,old.scope,old.reason)!=('close_all','all_demo',reason.strip()):
+        if old.simulated or (old.action,old.scope,old.reason)!=('close_all',scope,reason.strip()):
             raise ValidationError('CLOSE_ALL_REQUEST_CHANGED')
         return old,False
     if ExecutionCommand.objects.filter(batch__simulated=False,batch__action='close_all',
@@ -33,11 +35,11 @@ def request(actor, request_id, reason, *, confirmed=False, at=None):
         raise ValidationError('CLOSE_ALL_ALREADY_PENDING')
     control.entries_blocked=True;control.stop_epoch+=1;control.save()
     batch=CommandBatch.objects.create(actor=actor,request_id=request_id,action='close_all',
-        scope='all_demo',reason=reason.strip(),simulated=False)
+        scope=scope,reason=reason.strip(),simulated=False)
     CloseAllPlan.objects.create(batch=batch,stop_epoch=control.stop_epoch,expires_at=now+timedelta(minutes=30))
     # Include disconnected/stopped accounts: excluding them would falsely imply
     # the owner's entire scope was flat. They remain visibly awaiting a worker.
-    for account in TradingAccount.objects.filter(environment='demo').order_by('pk'):
+    for account in TradingAccount.objects.filter(environment__in=('demo','live') if include_real else ('demo',)).order_by('pk'):
         command=ExecutionCommand.objects.create(batch=batch,account=account,result_code='CLOSE_ALL_WAITING_WORKER')
         CommandTransition.objects.create(command=command,state='queued',code='CLOSE_ALL_WAITING_WORKER')
     return batch,True
@@ -46,7 +48,7 @@ def request(actor, request_id, reason, *, confirmed=False, at=None):
 def _locked(account_id,worker,epoch,now):
     if type(epoch) is not int or epoch<1:raise ValidationError('CLOSE_ALL_EPOCH_INVALID')
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
-    if account.environment!='demo':raise ValidationError('DEMO_REQUIRED')
+    if account.environment not in ('demo','live'):raise ValidationError('DEMO_REQUIRED')
     lease=AccountLease.objects.filter(pk=account_id).first()
     if lease and lease.purpose=='close_all':
         checked_lease(account_id,worker,epoch,now,purpose='close_all',close_command=lease.close_command_id)
@@ -69,9 +71,11 @@ def _command_scope(lease,command_id):
 
 def _valid(command,now):
     batch=command.batch
+    if batch.scope=='all_demo' and command.account.environment!='demo':
+        raise ValidationError('CLOSE_ALL_SCOPE_CHANGED')
     plan=CloseAllPlan.objects.filter(batch=batch).first()
     control=PlatformControl.objects.get(pk=1)
-    if (batch.simulated or batch.action!='close_all' or batch.scope!='all_demo' or not plan
+    if (batch.simulated or batch.action!='close_all' or batch.scope not in ('all_demo','all_accounts') or not plan
         or not batch.actor.is_active or not batch.actor.is_superuser
         or not control.entries_blocked or control.stop_epoch<plan.stop_epoch):
         raise ValidationError('CLOSE_ALL_AUTHORIZATION_INVALID')

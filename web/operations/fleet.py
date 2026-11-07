@@ -12,7 +12,7 @@ from .models import WorkerHost, TerminalSlot, AccountWorker, WorkerEvent
 MODES = {'simulation', 'mt5_readonly'}
 RETRY = {'WAITING_FOR_MT5', 'TERMINAL_CHECK_FAILED', 'MT5_DISCONNECTED',
          'MT5_CONNECTION_FAILED', 'MT5_READ_FAILED', 'WORKER_TIMEOUT', 'WORKER_CRASH'}
-BLOCK = {'IDENTITY_MISMATCH', 'ACCOUNT_CHANGED', 'NOT_DEMO', 'INVALID_RESULT'}
+BLOCK = {'IDENTITY_MISMATCH', 'ACCOUNT_CHANGED', 'NOT_DEMO', 'ACCOUNT_MODE_MISMATCH', 'INVALID_RESULT'}
 
 
 def clock(at=None):
@@ -81,7 +81,7 @@ def place(host_id, *, at=None):
     placed = 0
     for slot in free:
         candidates = AccountWorker.objects.select_for_update(skip_locked=True, of=('self',)).filter(
-            slot__isnull=True, enabled=True, mode=host.mode, account__environment='demo', account__owner__is_active=True,
+            slot__isnull=True, enabled=True, mode=host.mode, account__environment__in=('demo','live') if host.mode=='mt5_readonly' else ('demo',), account__owner__is_active=True,
             account__broker__iexact=slot.broker, account__server__iexact=slot.server)
         if host.mode == 'mt5_readonly':
             candidates = candidates.filter(account__identity_fingerprint=slot.fingerprint)
@@ -105,7 +105,7 @@ def claim(account_id, host_id, *, at=None):
         return None
     if worker.lease_until and worker.lease_until > now or worker.next_attempt_at and worker.next_attempt_at > now:
         return None
-    if not worker.account.owner.is_active or worker.account.environment != 'demo':
+    if not worker.account.owner.is_active or worker.account.environment not in ('demo','live'):
         worker.state, worker.code = 'blocked', 'ACCOUNT_DISABLED'
         worker.save()
         return None
@@ -120,7 +120,7 @@ def claim(account_id, host_id, *, at=None):
     WorkerEvent.objects.create(worker=worker, code=worker.code, generation=worker.generation)
     return dict(account=str(worker.pk), token=str(worker.token), generation=worker.generation,
                 mode=worker.mode, terminal_path=slot.terminal_path, broker=worker.account.broker,
-                server=worker.account.server, fingerprint=worker.account.identity_fingerprint)
+                server=worker.account.server, fingerprint=worker.account.identity_fingerprint, environment=worker.account.environment)
 
 
 @transaction.atomic

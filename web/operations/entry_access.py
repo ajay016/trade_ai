@@ -4,6 +4,7 @@ The legacy controller does not call this service. The future per-account adapter
 must call it immediately before each send and also run its deterministic broker
 risk checks. No cached dashboard result may authorize an order.
 """
+from .account_mode import verified_code
 from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -42,13 +43,13 @@ def subscription_access(account, *, at=None):
 def operational_issues(account, now, worker_id, epoch, *, current=False):
     """Shared connection/fencing checks; billing must not prevent protection."""
     issues=[]
-    if account.environment!='demo': issues.append('DEMO_ONLY')
+    if account.environment not in ('demo','live'): issues.append('ACCOUNT_MODE_INVALID')
     reader=AccountWorker.objects.select_related('slot__host').filter(pk=account.pk).first()
     enrollment=BrokerEnrollment.objects.filter(pk=account.pk).first()
     if current:
         now=timezone.now()  # Check age after reading the concurrently refreshed host/observer records.
-    if not enrollment or not enrollment.enabled or not enrollment.verified_at or enrollment.code!='DEMO_LOGIN_VERIFIED':
-        issues.append('MANAGED_DEMO_LOGIN_UNVERIFIED')
+    if not enrollment or not enrollment.enabled or not enrollment.verified_at or enrollment.code!=verified_code(account):
+        issues.append('MANAGED_LOGIN_UNVERIFIED')
     if (not reader or not reader.enabled or not reader.slot_id or not reader.slot.enabled or
         not reader.slot.host.enabled or reader.slot.fingerprint!=account.identity_fingerprint):
         issues.append('ACCOUNT_WORKER_UNAVAILABLE')

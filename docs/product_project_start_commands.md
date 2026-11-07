@@ -25,7 +25,7 @@ Use the header **Appearance** menu to select **Ivory jade** or **Reference lime*
 to Ivory jade. Use Ctrl+F5 to load the new section and palette assets.
 
 - **Overview:** `/overview/` — saved account/report coverage.
-- **Accounts:** `/accounts/` — add Demo or Real metadata; Connect account.
+- **Accounts:** `/accounts/` — add/connect Demo or Real accounts; Activate trading and Disable automation.
 - **Account setup centre:** `/controllers/setup/` — every recorded setup step and
   links to configuration, connection and worker controls.
 - **Operations:** `/controllers/` — account workers, status and incident history.
@@ -53,7 +53,7 @@ For a specific account, copy its UUID from its product page URL:
 .\web\.venv\Scripts\python.exe web/manage.py product_account_runtime status --owner platformowner --account ACCOUNT_UUID
 ```
 
-The verified connection result is **DEMO_LOGIN_VERIFIED**. This proves connection
+The verified connection result is **DEMO_LOGIN_VERIFIED** or **LIVE_LOGIN_VERIFIED**, matching the registered type. This proves connection
 verification only. Admin-owned accounts are subscription-exempt; customer accounts
 need an eligible package or trial. Use the setup centre for the current account's
 approvals, routes and execution switches rather than assuming a historical status.
@@ -96,8 +96,8 @@ terminal:
 .\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve
 ```
 
-Ctrl+C in that terminal stops only the gateway. Native order authorization and
-live signal dispatch remain disabled. This command is not an account-worker start.
+Ctrl+C in that terminal stops only the gateway. Serving the gateway does not itself
+enable account execution or change dispatch settings. This command is not an account-worker start.
 For a fresh installation only, run `product_gateway_tls init` once (or use Hosting
 → Create local HTTPS certificate). It refuses to overwrite existing certificates.
 Keep web/.env and the encrypted key directory private. The certificate lasts 30
@@ -277,3 +277,15 @@ For normal use, open `/login/`, complete email/password then MFA, and use
 stops its worker; it does not close positions. Owner Operations offers status,
 recovery and Close all separately. The regular legacy controller's instructions
 remain in `p2_project_start_commands.md`; no legacy start/resume was run here.
+
+## November 7 — shared account modes and automatic key renewal
+
+Demo and Real product accounts now use the same trading implementation. Existing risk settings remain unchanged. See [implementation, tests and limits](product_shared_execution_20261107.md). No npm or separate real-account controller is needed. Open Accounts → Add account → enter MT5 login/password/exact server and select Demo or Real → verify → Activate trading. Activation of a Real account can send real-money orders; no Real account was activated during this implementation.
+
+Active account transport keys rotate automatically before expiry; no daily/manual renewal command is needed. On another installation apply the additive schema update before launching the updated gateway/workers:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate worker_gateway
+```
+
+This migration has already been applied on this PC. It does not start or restart trading. Existing processes must load the new release through their normal lifecycle; do not assume a running old worker hot-loads fixes. Use account status and Signal history to verify actual readiness and outcomes.

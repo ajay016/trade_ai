@@ -19,7 +19,7 @@ def inventory(actor, request):
     query=TradingAccount.objects.select_related('owner').annotate(
         has_slot=Exists(AccountWorker.objects.filter(account=OuterRef('pk'),slot__isnull=False)),
         verified=Exists(BrokerEnrollment.objects.filter(account=OuterRef('pk'),enabled=True,
-            verified_at__isnull=False,code='DEMO_LOGIN_VERIFIED')),
+            verified_at__isnull=False,code__in=('DEMO_LOGIN_VERIFIED','LIVE_LOGIN_VERIFIED'))),
         configured=Exists(AccountConfiguration.objects.filter(account=OuterRef('pk'))),
         approved=Exists(AccountExecutionApproval.objects.filter(account=OuterRef('pk'),enabled=True,expires_at__gt=now)),
         subscribed=Exists(Subscription.objects.filter(owner_id=OuterRef('owner_id'))),

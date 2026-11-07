@@ -6136,3 +6136,7 @@ For normal use, open `/login/`, complete email/password then MFA, and use
 stops its worker; it does not close positions. Owner Operations offers status,
 recovery and Close all separately. The regular legacy controller's instructions
 remain in `p2_project_start_commands.md`; no legacy start/resume was run here.
+
+## November 7 — shared execution and worker key rollover
+
+Use [the current start guide](product_project_start_commands.md) and [mode/rollover validation commands](product_shared_execution_20261107.md#screens-and-commands). Account activation/disable stays in the panel for both Demo and Real accounts. Key rollover needs no daily command. For other installations run `web/manage.py migrate worker_gateway` with the web virtual environment before deploying new workers. Owner `product_close_all request --confirm-all-account-exposure` includes Real accounts; the historical `--confirm-all-demo-exposure` remains Demo-only. This implementation did not execute either closure command or start trading.

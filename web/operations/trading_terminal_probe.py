@@ -57,12 +57,14 @@ def inspect(mt5, path, job, *, portable):
             if not mt5.login(int(credential['login']), password=credential['password'], server=job['server'], timeout=8000):
                 raise ValueError('ACCOUNT_TERMINAL_LOGIN_FAILED')
             account, info = mt5.account_info(), mt5.terminal_info()
-        if not info or not info.connected or not identity_matches(account, job) or account.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
+        if not info or not info.connected or not identity_matches(account, job) or job.get('environment','demo') not in ('demo','live') or account.trade_mode != (2 if job.get('environment','demo')=='live' else 0):
             raise ValueError('ACCOUNT_TERMINAL_IDENTITY_MISMATCH')
         if not account.trade_allowed or not account.trade_expert:
             raise ValueError('ACCOUNT_BROKER_TRADING_DISABLED')
         positions, orders = mt5.positions_get(), mt5.orders_get()
-        if positions is None or orders is None or not identity_matches(mt5.account_info(), job):
+        final = mt5.account_info()
+        if (positions is None or orders is None or not identity_matches(final, job)
+                or final.trade_mode != (2 if job.get('environment','demo')=='live' else 0)):
             raise ValueError('ACCOUNT_EXPOSURE_UNKNOWN')
         return info, bool(positions or orders)
     finally:

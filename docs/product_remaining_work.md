@@ -1,12 +1,12 @@
 # Product checklist
 
-**Current:** [fresh-terminal worker recovery, test results and remaining gates](product_local_acceptance_20261107.md). Earlier dated snapshots below describe their own test windows.
+**Current:** [shared Demo/Real execution, automatic key rollover and remaining acceptance](product_shared_execution_20261107.md). Earlier dated snapshots below describe their own test windows.
 
 ## Current local status — November 7
 
-For the next implementation and release gates, follow the [roadmap after the live-trading audit](p2_product_platform_plan.md#november-7--roadmap-after-the-live-trading-audit). Start with customer-entered MT5 servers and verified account mode. Preserve the approved trading rules throughout.
+For the next implementation and release gates, follow the [roadmap after the live-trading audit](p2_product_platform_plan.md#november-7--roadmap-after-the-live-trading-audit). Customer-entered servers, verified account mode and shared execution are now implemented. Continue market-open broker acceptance and measured capacity. Preserve the approved trading rules throughout.
 
-The [account workflow and acceptance results](product_account_self_service.md) supersede the earlier checkpoints below. **Local PC:** 8.4f and 8.6c.3b self-service demo activation works from the panel. 8.6c.3c / 8.8c passed a two-account real-demo open and close on newly provisioned terminals. Original accounts are disabled and flat. Remaining operational work is the trading-day audit, unresolved historical attribution and sustained host capacity/failure testing. **Live server:** deploy and verify 8.7–8.8 on actual Windows hosting. **Payment + email:** Whop/crypto settlement and production delivery remain separate.
+**Earlier checkpoint (not a fresh account-status reading):** [account workflow and acceptance results](product_account_self_service.md). **Local PC:** 8.4f and 8.6c.3b self-service demo activation works from the panel. 8.6c.3c / 8.8c passed a two-account real-demo open and close on newly provisioned terminals. Original accounts are disabled and flat. Remaining operational work is the trading-day audit, unresolved historical attribution and sustained host capacity/failure testing. **Live server:** deploy and verify 8.7–8.8 on actual Windows hosting. **Payment + email:** Whop/crypto settlement and production delivery remain separate.
 
 ## Earlier checkpoints
 

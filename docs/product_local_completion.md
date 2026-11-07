@@ -1,3 +1,7 @@
+## Current November 7 — shared Demo/Real pipeline
+
+The product now supports both registered modes through one execution path, with automatic scoped worker-key rollover. [Current implementation, test results and remaining acceptance](product_shared_execution_20261107.md) supersede older demo-only/missing-rollover descriptions below. Risk settings and ML are unchanged; no real-money trade or regular controller restart was performed.
+
 # Local completion plan — November 5, 2026
 
 Owner authorized continuation through local subphases, including controlled demo

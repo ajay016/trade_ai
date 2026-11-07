@@ -31,6 +31,16 @@ class NativeAuthorizationFixtures(EntryAccessFixtures):
 
 
 class NativeAuthorizationTests(NativeAuthorizationFixtures,TestCase):
+    def test_real_account_uses_identical_per_send_checks_and_verified_mode(self):
+        self.a.environment='live';self.a.save()
+        with self.assertRaises(ValidationError):self.grant()
+        BrokerEnrollment.objects.filter(account=self.a).update(code='LIVE_LOGIN_VERIFIED')
+        for operation in ('entry','management','cancel','replacement_close'):
+            self.assertEqual(self.grant(operation=operation)['operation'],operation)
+        self.sub.trial_end=self.now;self.sub.save()
+        with self.assertRaisesMessage(ValidationError,'SUBSCRIPTION_EXPIRED'):self.grant()
+        self.assertEqual(self.grant(operation='management')['operation'],'management')
+
     def test_grant_matches_native_adapter_contract_and_durable_audit(self):
         result=self.grant()
         self.assertEqual(set(result),{'account_id','account_key','settings_digest','operation','request_digest','expires_at'})

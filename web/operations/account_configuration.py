@@ -1,4 +1,5 @@
 """Owner-reviewed account manifests. No defaults, trading start, or policy migration."""
+from .account_mode import verified_code
 from datetime import datetime, timedelta
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
@@ -76,10 +77,10 @@ def stopped(account,now,*,recovery=False):
 
 def binding(account,value,now):
     try:
-        enrollment=BrokerEnrollment.objects.get(account=account,enabled=True,code='DEMO_LOGIN_VERIFIED')
+        enrollment=BrokerEnrollment.objects.get(account=account,enabled=True,code=verified_code(account))
         worker=AccountWorker.objects.select_related('slot__host').get(account=account)
         slot=worker.slot
-        if (account.environment!='demo' or not enrollment.verified_at or not slot
+        if (value['binding'].get('environment','demo')!=account.environment or not enrollment.verified_at or not slot
             or enrollment.host_id!=slot.host_id or not worker.enabled or not slot.enabled
             or value['binding']['account_id']!=str(account.pk)
             or value['binding']['identity_fingerprint']!=account.identity_fingerprint

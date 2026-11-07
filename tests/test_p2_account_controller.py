@@ -19,6 +19,12 @@ from trading_app.p2.telegram_gateway.fake_recorder import FakeRecorderSource
 class AccountControllerTests(TestCase):
     def setUp(self):
         self.f=fixtures.AccountAdapterTests();self.f.setUp();self.addCleanup(self.f.doCleanups)
+        if getattr(self,'environment','demo')=='live':
+            from trading_app.p2.demo.product_source import ProductMT5Source
+            self.f.source.module.account_info().trade_mode=2
+            self.f.source=ProductMT5Source(self.f.source.settings,module=self.f.source.module,
+                clock=self.f.clock.now,environment='live')
+            self.f.binding=replace(self.f.binding,environment='live')
         self.n=self.f.f;self.clock=self.f.clock;self.m=self.n.m
         self.f.settings=replace(self.f.settings,features=AccountFeatures(
             management_enabled=True,linked_entries_enabled=True,max_active_groups=3))

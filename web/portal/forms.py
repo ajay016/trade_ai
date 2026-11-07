@@ -73,7 +73,7 @@ def account_form():
         return spec
     return form('account','Register account details',[
         field('label','Account label'),field('broker','Broker name'),field('server','MT5 server'),
-        field('login','MT5 login'),field('environment','Environment','select',options=[('demo','Demo'),('live','Live metadata only')]),
+        field('login','MT5 login'),field('environment','Environment','select',options=[('demo','Demo'),('live','Real')]),
         field('request_id','','hidden',str(uuid4()))],note='Reserves a subscribed account slot. No password, broker connection or order is sent.')
 
 

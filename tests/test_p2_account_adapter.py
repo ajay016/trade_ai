@@ -196,8 +196,12 @@ class AccountAdapterTests(TestCase):
         source.settings=replace(source.settings,mt5_terminal_path=exe)
         terminal=source.module.terminal_info();terminal.path=str(exe.parent)
         source.module.terminal_info=lambda:terminal
+        environment=getattr(self,'pending_environment','demo')
+        from trading_app.p2.demo.product_source import ProductMT5Source
+        source.module.account_info().trade_mode=2 if environment=='live' else 0
+        source=ProductMT5Source(source.settings,module=source.module,clock=f.f.clock.now,environment=environment)
         settings=AccountSettings(**asdict(f.f.settings),features=AccountFeatures(pending_enabled=True))
-        binding=AccountBinding(str(uuid.uuid4()),identity_fingerprint(settings,123456,self.secret),str(exe))
+        binding=AccountBinding(str(uuid.uuid4()),identity_fingerprint(settings,123456,self.secret),str(exe),environment)
         def make():
             return AccountNativeBroker(source,settings,binding,f.f.root/'product',self.secret,self.grant,
                                        clock=f.f.clock.now)

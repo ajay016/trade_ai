@@ -5533,3 +5533,14 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 - `tests/test_p2_account_controller.py`: eight BUY/SELL restart, EXTRA/details, SL/close and failure-sequence variants.
 - `web/operations/terminal_resources.py`: bounded timing summary that excludes invalid legacy timestamps.
 - `docs/product_local_acceptance_20261107.md`: current real-demo evidence and explicit remaining acceptance gates.
+
+## November 7 — shared execution and automatic rollover files
+
+- `web/operations/account_mode.py`: exact registered Demo/Real enrollment code.
+- `web/operations/credential_rollover.py`: lease-bound successor key issuance, immutable manifest replacement, lost-response retry and predecessor retirement.
+- `web/worker_gateway/migrations/0003_credential_rollover.py`: key predecessor and handover timestamp schema.
+- `web/operations/runtime_lease.py`, `web/worker_gateway/api.py`: pass the authenticated key identity into rollover; retain policy/scope checks.
+- `src/trading_app/p2/demo/account_runtime.py`, `account_launcher.py`, `account_emergency.py`: adopt the successor in normal and closure-only workers.
+- `account_adapter.py`, `product_source.py`, `engine.py`, `native_broker.py`, `group_reservations.py`: shared mode-bound broker execution; legacy demo commands remain demo-only.
+- `tests/test_p2_account_modes.py`, `tests/test_p2_account_terminal_mode.py`, `web/operations/test_credential_rollover.py`: shared execution/failure tests, permission-mode checks and concurrent key handover.
+- `docs/product_shared_execution_20261107.md`: outcome, final validation, commands and remaining acceptance by category.

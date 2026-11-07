@@ -13,7 +13,7 @@ ACTIONS = ('start', 'stop', 'resume', 'restart', 'recheck')
 
 
 def relocate_observer(actor, account_id, terminal_path, *, probe_runner=None, source='cli'):
-    """Verify the same demo identity before replacing a terminal installation path."""
+    """Verify the same registered identity before replacing a terminal installation path."""
     _root(actor)
     if source not in ('web', 'cli'):
         raise ValidationError('Invalid operation source')
@@ -25,14 +25,14 @@ def relocate_observer(actor, account_id, terminal_path, *, probe_runner=None, so
     path = PureWindowsPath(terminal_path)
     if not path.is_absolute() or path.name.casefold() != 'terminal64.exe' or '..' in path.parts or str(path).startswith('\\\\'):
         raise ValidationError('Use a local absolute terminal64.exe path')
-    if worker.mode != 'mt5_readonly' or worker.account.environment != 'demo' or not worker.slot_id:
-        raise ValidationError('An assigned read-only demo worker is required')
+    if worker.mode != 'mt5_readonly' or worker.account.environment not in ('demo','live') or not worker.slot_id:
+        raise ValidationError('An assigned read-only account worker is required')
     original_slot, original_path = worker.slot_id, worker.slot.terminal_path
     job = dict(mode='mt5_readonly', terminal_path=str(path), broker=worker.account.broker,
-               server=worker.account.server, fingerprint=worker.account.identity_fingerprint)
+               server=worker.account.server, fingerprint=worker.account.identity_fingerprint, environment=worker.account.environment)
     result = (probe_runner or run_probe)(job)
     if not isinstance(result, dict) or result.get('status') != 'READ_ONLY_READY' or type(result.get('orders_sent')) is not int or result['orders_sent'] != 0:
-        raise ValidationError('Replacement terminal did not confirm the registered demo account; binding unchanged')
+        raise ValidationError('Replacement terminal did not confirm the registered account; binding unchanged')
     # Network/IPC verification happens outside DB locks. Recheck assignment and
     # lease under locks before saving; a probe is not authority to swap accounts.
     with transaction.atomic():
@@ -44,7 +44,7 @@ def relocate_observer(actor, account_id, terminal_path, *, probe_runner=None, so
         slot = TerminalSlot.objects.select_for_update().get(pk=original_slot)
         if slot.terminal_path != original_path or saved.lease_until and saved.lease_until > timezone.now():
             raise ValidationError('A check or binding change is in progress; retry when it finishes')
-        if slot.fingerprint != job['fingerprint'] or saved.account.environment != 'demo':
+        if slot.fingerprint != job['fingerprint'] or saved.account.environment != job['environment']:
             raise ValidationError('Slot identity changed; binding unchanged')
         normalized = str(path).casefold()
         if TerminalSlot.objects.filter(host=slot.host, terminal_path=normalized).exclude(pk=slot.pk).exists():
@@ -124,7 +124,7 @@ def control_observer(actor, account_id, action, request_id, reason, *, source):
     else:
         if reading:
             raise ValidationError('A bounded read is in progress; wait before requesting another check')
-        if not worker.account.owner.is_active or worker.account.environment != 'demo':
+        if not worker.account.owner.is_active or worker.account.environment not in ('demo','live'):
             raise ValidationError('An active customer and demo account are required')
         if action == 'recheck' and not worker.enabled:
             raise ValidationError('Observer is stopped; choose Start or Resume first')

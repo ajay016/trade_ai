@@ -42,7 +42,7 @@ def reviewed_routes(account_ids=None):
     pairs=list(routes.values_list('account_id','stream_id'))
     bindings={row.stream_id:row for row in InterpretationBinding.objects.filter(stream_id__in={stream for _,stream in pairs})}
     configs={row.account_id:row for row in AccountConfiguration.objects.filter(account_id__in={key for key,_ in pairs},
-        state='APPROVED',account__environment='demo',account__owner__is_active=True,
+        state='APPROVED',account__environment__in=('demo','live'),account__owner__is_active=True,
         account__accountexecutionapproval__enabled=True,account__accountexecutionapproval__actor__is_active=True,
         account__accountexecutionapproval__actor__is_superuser=True,
         account__accountexecutionapproval__expires_at__gt=timezone.now(),

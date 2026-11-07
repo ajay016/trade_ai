@@ -43,6 +43,17 @@ class FleetTests(TestCase):
         self.h = host()
         enqueue(self.a, 'simulation'); enqueue(self.b, 'simulation')
 
+    def test_readonly_cli_slot_accepts_both_registered_modes(self):
+        from io import StringIO
+        from django.core.management import call_command
+        h=register_host('cli-mode-parity','mt5_readonly',2,1)
+        for index,mode in enumerate(('demo','live')):
+            a=(self.a,self.b)[index];a.environment=mode;a.save()
+            output=StringIO()
+            call_command('product_fleet','slot',host=h.name,slot=f'mode-{mode}',
+                account=str(a.pk),terminal_path=f'C:/fixture/{mode}/terminal64.exe',stdout=output)
+            self.assertEqual(json.loads(output.getvalue())['orders_sent'],0)
+
     def test_placement_is_idempotent_and_unique(self):
         self.assertEqual(place(self.h.pk), 2)
         self.assertEqual(place(self.h.pk), 0)
@@ -279,7 +290,7 @@ class NativeProbeTests(SimpleTestCase):
         self.assertEqual(probe(self.mt,self.job,KEY,lambda p:True)['status'],'IDENTITY_MISMATCH')
         self.mt.positions_get.assert_not_called()
         self.a.trade_mode=2
-        self.assertEqual(probe(self.mt,self.job,KEY,lambda p:True)['status'],'NOT_DEMO')
+        self.assertEqual(probe(self.mt,self.job,KEY,lambda p:True)['status'],'ACCOUNT_MODE_MISMATCH')
 
     def test_account_switch_during_read_refused(self):
         self.mt.account_info.side_effect=[self.a,SimpleNamespace(login=999,server='Demo',trade_mode=0)]

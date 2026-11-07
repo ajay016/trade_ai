@@ -1,4 +1,5 @@
-"""Self-service demo activation. A customer selects only their own account; the preset supplies all infrastructure."""
+"""Self-service account activation. A customer selects only their own account; the preset supplies all infrastructure."""
+from .account_mode import verified_code
 from copy import deepcopy
 from datetime import timedelta
 import json
@@ -162,7 +163,7 @@ def verified_manifest(account,preset):
     manifest['settings']['expected_server']=account.server
     manifest['settings_digest']=hashlib.sha256(config.encoded(manifest['settings'])+b'\n').hexdigest()
     manifest.update(binding={'account_id':str(account.pk),'identity_fingerprint':account.identity_fingerprint,
-                 'terminal_path':account.terminalpreparation.slot.terminal_path},
+                 'terminal_path':account.terminalpreparation.slot.terminal_path, 'environment':account.environment},
         key_id=key['key_id'],workspace=str(config.runtime_root()/'workspaces'),
         expires_at=(min(timezone.datetime.fromisoformat(key['expires_at']), now+timedelta(days=7))).isoformat())
     row=config.stage(preset.actor,account.pk,json.dumps(manifest))
@@ -188,8 +189,8 @@ def _set_automation(actor,account_id,enable):
     if not enable:
         return control(actor,account.pk,'stop',uuid4(),'Disabled from account card',source='web',
                        own_account=actor.pk==account.owner_id)
-    if account.environment!='demo':
-        raise ValidationError('Live execution has not been enabled for this product.')
+    if account.environment not in ('demo','live'):
+        raise ValidationError('Unsupported account environment.')
     if not subscription_access(account)['eligible']:
         raise ValidationError('An eligible subscription or trial is required for this account.')
     require_execution_services()
@@ -200,9 +201,9 @@ def _set_automation(actor,account_id,enable):
     ensure_provisioned(account,preset)
     if not enrollment.status(actor,account_id)['credentials_saved']:
         raise ValidationError('Save the MT5 login and password in Connect account, then activate.')
-    if not account.brokerenrollment.verified_at or account.brokerenrollment.code!='DEMO_LOGIN_VERIFIED':
+    if not account.brokerenrollment.verified_at or account.brokerenrollment.code!=verified_code(account):
         result=enrollment.connect_once(preset.actor,account.pk)
-        if result['status']!='DEMO_LOGIN_VERIFIED':
+        if result['status']!=verified_code(account):
             raise ValidationError(result.get('reason') or result['status'])
     tick(preset.template.host_id)
     account.refresh_from_db()

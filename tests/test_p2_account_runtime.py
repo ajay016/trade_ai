@@ -27,6 +27,26 @@ class RuntimeTests(TestCase):
         self.assertEqual(status.call_count,2)
         self.assertFalse(self.f.f.n.sends)
 
+    def test_rollover_replaces_transport_and_authorizer_without_restarting_controller(self):
+        replacement=Mock(epoch=3)
+        replacement.lease.side_effect=self.client.lease.side_effect
+        replacement.claim.return_value={'status':'EMPTY'}
+        replacement.close_claim.return_value={'status':'EMPTY'}
+        lease=self.client.lease.side_effect()
+        lease['credential_rollover']={'secret':'private-rotation-fixture'}
+        self.client.lease.side_effect=None;self.client.lease.return_value=lease
+        self.client.with_rollover.return_value=replacement
+        self.runtime.run(max_steps=2)
+        self.assertIs(self.runtime.session.controller,self.c)
+        self.assertIs(self.runtime.client,replacement)
+        self.assertIs(self.c.broker.authorize_product,replacement)
+        self.client.lease.assert_called_once()
+        replacement.lease.assert_called_once()
+        self.assertEqual(replacement.claim.call_count,2)
+        self.assertFalse(self.c.engine.read()['halted'])
+        self.assertFalse(self.f.f.n.sends)
+        self.assertNotIn('private-rotation-fixture',self.runtime.status_path.read_text())
+
     def test_owner_close_runs_before_channel_messages_and_bypasses_engine_pause(self):
         self.c.execution_error='P2_MANAGEMENT_UNCONFIRMED'
         self.client.close_claim.return_value={'status':'OWNER_CLOSE_ALL','command_id':'fixture'}

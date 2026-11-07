@@ -25,7 +25,7 @@ class CloseAllExecutor:
     def snapshot(self,*,for_send=True):
         self.b.verify_policy();self.b._verify_identity()
         account=self.m.account_info();terminal=self.m.terminal_info()
-        if (not account or account.trade_mode!=0 or account.margin_mode!=2 or not terminal
+        if (not account or account.trade_mode!=(2 if self.b.product_binding.environment=='live' else 0) or account.margin_mode!=2 or not terminal
             or not terminal.connected or for_send and (not terminal.trade_allowed or not account.trade_allowed)):
             raise ValueError('OWNER_CLOSE_DEMO_CONNECTION_REQUIRED')
         positions=rows(self.m.positions_get());pending=rows(self.m.orders_get())

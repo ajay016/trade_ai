@@ -30,6 +30,7 @@ class NativeGroups:
         b=self.broker
         limit=getattr(b,'max_active_groups',1)
         return GroupReservations(self.path,account_key=b.account_key(),settings_digest=b.settings.digest,
+            environment=getattr(getattr(b,'product_binding',None),'environment','demo'),
             risk_limit=risk_limit(b.settings),
             margin_limit=None if risk_limit(b.settings) is None else b.read()['baseline_equity'],
             max_groups=getattr(b,'group_capacity_limit',None if getattr(b,'group_count_unlimited',False) else limit),independent_groups=limit>1,

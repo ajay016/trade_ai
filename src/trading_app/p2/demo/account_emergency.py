@@ -25,6 +25,9 @@ class CloseOnlyRuntime:
         lease=self.client.close_lease(binding,c.settings.digest,self.b.account_key(),self.client.epoch,self.command)
         if lease.get('status')=='RUNTIME_STOP_REQUESTED' and lease.get('account_id')==binding.account_id:return 'STOPPED'
         validate_lease(lease,binding.account_id,self.client.epoch,c.clock())
+        if lease.get('credential_rollover'):
+            self.client=self.client.with_rollover(lease,binding,c.clock())
+            self.b.authorize_product=self.client
         job=self.client.close_claim(binding)
         if job.get('status')=='EMPTY':return 'STOPPED'
         if job.get('status')!='OWNER_CLOSE_ALL' or job.get('command_id')!=self.command:

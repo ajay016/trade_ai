@@ -266,7 +266,8 @@ class NativeBroker(NativeChecks):
             reserved={r['client_key'] for r in pair if pending_confirmed(r,self.evidence(r))}
             return not check_limit_pair(self,pair,snapshot,self.settings,reserved=reserved)['blockers']
         s, m = self.settings, self.source.module
-        if not all(snapshot[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
+        from .engine import account_mode_allowed
+        if not account_mode_allowed(snapshot,s) or not all(snapshot[k] for k in ('hedging', 'connected', 'trade_allowed')):
             raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
         if snapshot['server'] != s.expected_server or snapshot['symbol'] != s.broker_symbol or snapshot['currency'] != 'USD':
             raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')

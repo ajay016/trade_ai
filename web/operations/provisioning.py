@@ -170,7 +170,7 @@ def adopt_existing(actor, account_id, template_id, *, source='cli'):
     now=timezone.now()
     if not worker.slot_id:raise ValidationError('An assigned observer terminal is required')
     slot=TerminalSlot.objects.select_for_update().get(pk=worker.slot_id)
-    if (worker.mode!='mt5_readonly' or not worker.enabled or not account.owner.is_active or account.environment!='demo'
+    if (worker.mode!='mt5_readonly' or not worker.enabled or not account.owner.is_active or account.environment not in ('demo','live')
         or not account.enrollment_fingerprint or not slot.enabled or not worker.slot.host.enabled
         or slot.host_id!=template.host_id or account.broker.casefold()!=template.broker
         or slot.fingerprint!=account.enrollment_fingerprint or slot.server!=account.server.casefold()):
