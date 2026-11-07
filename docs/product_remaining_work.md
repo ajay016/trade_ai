@@ -1,6 +1,6 @@
 # Product checklist
 
-**Current:** [shared-base acceptance, completed phases and remaining work](#shared-mt5-base-acceptance--november-7-current). Earlier dated snapshots below describe their own test windows.
+**Current:** [fresh-terminal worker recovery, test results and remaining gates](product_local_acceptance_20261107.md). Earlier dated snapshots below describe their own test windows.
 
 ## Current local status — November 7
 
@@ -166,3 +166,32 @@ Read-only checks on the already-running MT5 terminals confirmed USD hedging demo
 8.6g measurement: 25 samples were taken per idle terminal over two minutes in the isolated installation. Peak working set was 137.64 MiB for Exness and 167.23 MiB for IC Markets. CPU time over the sample was 3.59 and 0.08 seconds respectively. The Operations resource screen now reports receipt-to-first-entry-attempt timing for new account deliveries. It excludes missing or inconsistent clocks and does not claim a broker fill, live throughput or a safe customer limit.
 
 Final release checks: **619/619 product tests passed**, 132 controller regressions passed, and the additional three-account isolation/timing regression passed. The separate clean browser run verified no inherited login database and matching executable hashes before both logins. The retained Telegram journal still ends on October 30, with nine audited activity dates.
+
+
+## November 7 continuation — fresh terminals and worker recovery
+
+Current results and remaining gates: [local acceptance](product_local_acceptance_20261107.md).
+8.6e–f now has actual flat-account crash/recovery evidence on both newly created
+Exness and IC Markets terminals, plus customer Disable/Activate while the peer
+kept running. The order-enabled acceptance run stopped at STALE_QUOTE on both
+brokers (about 14 hours old); it sent no orders. This is not a missing owner
+permission. The original controller stayed stopped; complete settings matched
+both original policies. The full local release is still open until fresh-quote
+order/management/failure acceptance, loaded capacity, attribution and the trading-day
+audit are complete. Real-money execution remains gated. ML was not touched.
+
+Expanded controller sequences found and fixed a lost management reply causing an
+unnecessary halt despite an observable broker effect. Exact effect/history is
+now checked before halting; unconfirmed sends remain blocked and are never
+blindly repeated. The owner timing page excludes malformed historical timestamps.
+
+
+Final November 7 continuation verification: 620 product/browser tests passed,
+130 account-worker/controller tests passed, 107 management tests passed, and seven
+preflight tests passed. Counts for focused suites overlap these totals. Django
+checks passed, no migration drift. Actual isolated broker test evidence is in
+`data/product_platform/acceptance/acceptance_demo_20261107_120628_95064a/result.json`.
+Both workers recovered independently and customer Disable/Activate preserved the
+peer; both stale quotes blocked order acceptance. Original desired-running controls
+and final MT5 process counts were zero; both copied settings objects exactly
+matched original policies. No orders, risk edits, ML changes or `.env` changes.

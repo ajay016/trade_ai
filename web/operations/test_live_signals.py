@@ -162,6 +162,17 @@ class LiveSignalTests(LiveFixtures,TestCase):
         self.assertEqual(list(LiveSignalDelivery.objects.filter(account=self.a).order_by('receipt__sequence')
             .values_list('receipt__payload__message_id',flat=True)),[1,2,3])
 
+    def test_monitoring_survives_malformed_historical_timestamps(self):
+        from .terminal_resources import dispatch_summary
+        for mid,bad in enumerate(('not-a-date','2026-11-07T10:00:00',42),1):
+            ingest(self.stream.pk,self.publisher,payload(mid))
+            LiveSignalDelivery.objects.filter(receipt__payload__message_id=mid).update(state='done',
+                completed_at=timezone.now(),decision={'legs':[{'attempted_at':bad}]})
+        report=dispatch_summary(self.root)
+        self.assertEqual(report['clock_exclusions'],3)
+        self.assertEqual(report['samples'],0)
+        self.assertIsNone(report['p95_ms'])
+
 
 @override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
 class LiveSignalConcurrencyTests(LiveFixtures,TransactionTestCase):

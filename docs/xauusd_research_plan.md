@@ -4615,3 +4615,31 @@ Product-only checkpoint (Nov 7) — The product account and two-broker acceptanc
 Telegram product handoff (November 7) — [Local PC, live server and payment/email status](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). The Telegram acceptance audit and product tests are separate from research.
 
 Separate Telegram product checkpoint — [single-installation acceptance and remaining gates](product_remaining_work.md#shared-mt5-base-acceptance--november-7-current). No ML or strategy parameter changes.
+
+## November 7 continuation — fresh terminals and worker recovery
+
+Current results and remaining gates: [local acceptance](product_local_acceptance_20261107.md).
+8.6e–f now has actual flat-account crash/recovery evidence on both newly created
+Exness and IC Markets terminals, plus customer Disable/Activate while the peer
+kept running. The order-enabled acceptance run stopped at STALE_QUOTE on both
+brokers (about 14 hours old); it sent no orders. This is not a missing owner
+permission. The original controller stayed stopped; complete settings matched
+both original policies. The full local release is still open until fresh-quote
+order/management/failure acceptance, loaded capacity, attribution and the trading-day
+audit are complete. Real-money execution remains gated. ML was not touched.
+
+Expanded controller sequences found and fixed a lost management reply causing an
+unnecessary halt despite an observable broker effect. Exact effect/history is
+now checked before halting; unconfirmed sends remain blocked and are never
+blindly repeated. The owner timing page excludes malformed historical timestamps.
+
+
+Final November 7 continuation verification: 620 product/browser tests passed,
+130 account-worker/controller tests passed, 107 management tests passed, and seven
+preflight tests passed. Counts for focused suites overlap these totals. Django
+checks passed, no migration drift. Actual isolated broker test evidence is in
+`data/product_platform/acceptance/acceptance_demo_20261107_120628_95064a/result.json`.
+Both workers recovered independently and customer Disable/Activate preserved the
+peer; both stale quotes blocked order acceptance. Original desired-running controls
+and final MT5 process counts were zero; both copied settings objects exactly
+matched original policies. No orders, risk edits, ML changes or `.env` changes.

@@ -137,7 +137,14 @@ def dispatch_summary(actor, *, now=None):
             continue
         # Only take the first native entry attempt for a given account/message. Missing evidence
         # is neither a zero latency nor evidence that the broker accepted the request.
-        stamps=[datetime.fromisoformat(leg['attempted_at']) for leg in decision.get('legs',[]) if leg.get('attempted_at')]
+        # Historical/imported evidence can predate the current acknowledgement schema.
+        # A malformed row must not take the owner monitoring page offline or be counted as zero.
+        try:
+            stamps=[datetime.fromisoformat(leg['attempted_at']) for leg in decision.get('legs',[]) if leg.get('attempted_at')]
+            if any(timezone.is_naive(stamp) for stamp in stamps):raise ValueError
+        except (ValueError,TypeError,AttributeError):
+            summary['clock_exclusions']+=1
+            continue
         if stamps:
             first=min(stamps)
             if received<=first<=completed:

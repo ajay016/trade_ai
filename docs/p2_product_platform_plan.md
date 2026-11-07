@@ -965,3 +965,21 @@ An active root’s own MT5 accounts have billing access without a subscription o
 ## November 7 local roadmap checkpoint
 
 The onboarding and broker proof portion of **8.4f / 8.6c.3b** and durable signal-decision reporting in **8.5e** are now implemented. **8.6c.3c / 8.6e–f** has account-scoped route health, broker capability checks, conditional approval renewal and worker isolation. See [completed components and release gates](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). The next acceptance step is part of the original plan. Real order execution remains disabled.
+
+
+## November 7 continuation — fresh terminals and worker recovery
+
+Current results and remaining gates: [local acceptance](product_local_acceptance_20261107.md).
+8.6e–f now has actual flat-account crash/recovery evidence on both newly created
+Exness and IC Markets terminals, plus customer Disable/Activate while the peer
+kept running. The order-enabled acceptance run stopped at STALE_QUOTE on both
+brokers (about 14 hours old); it sent no orders. This is not a missing owner
+permission. The original controller stayed stopped; complete settings matched
+both original policies. The full local release is still open until fresh-quote
+order/management/failure acceptance, loaded capacity, attribution and the trading-day
+audit are complete. Real-money execution remains gated. ML was not touched.
+
+Expanded controller sequences found and fixed a lost management reply causing an
+unnecessary halt despite an observable broker effect. Exact effect/history is
+now checked before halting; unconfirmed sends remain blocked and are never
+blindly repeated. The owner timing page excludes malformed historical timestamps.

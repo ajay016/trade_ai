@@ -212,12 +212,32 @@ class ManagementExecutionTests(TestCase):
 
     def test_lost_modify_ack_reconciles_read_only_without_resend(self):
         self.behavior='lost'
-        with self.assertRaises(TimeoutError):self.direct(dict(action='AMEND_TP',price='3025'))
-        self.assertEqual(read(self.b)['actions']['x']['status'],'ATTEMPTED')
+        self.assertEqual(self.direct(dict(action='AMEND_TP',price='3025')),'CONFIRMED')
+        self.assertTrue(read(self.b)['actions']['x']['response_missing'])
         self.b.permit=None;refresh(self.b)
         self.assertEqual(read(self.b)['actions']['x']['status'],'CONFIRMED')
         self.assertEqual(len(self.calls),1)
+        self.assertFalse(self.b.engine_path.with_suffix('.stop').exists())
+
+    def test_missing_reply_without_effect_stays_uncertain_and_never_resends(self):
+        def lost(request):
+            self.calls.append(request)
+            raise TimeoutError('synthetic response lost before any observable effect')
+        self.m.order_send=lost
+        with self.assertRaisesRegex(ValueError,'P2_MANAGEMENT_UNCONFIRMED'):
+            self.direct(dict(action='AMEND_TP',price='3025'))
         self.assertTrue(self.b.engine_path.with_suffix('.stop').exists())
+        self.assertEqual(len(self.calls),1)
+        with self.assertRaises(ValueError):self.direct(dict(action='AMEND_TP',price='3025'))
+        self.assertEqual(len(self.calls),1)
+
+    def test_lost_close_reply_confirms_exact_history_once(self):
+        self.behavior='lost'
+        self.assertEqual(self.direct(dict(action='CLOSE')),'CONFIRMED')
+        self.assertEqual(len(self.calls),1)
+        self.assertFalse(self.b.engine_path.with_suffix('.stop').exists())
+        self.assertEqual(self.direct(dict(action='CLOSE')),'CONFIRMED')
+        self.assertEqual(len(self.calls),1)
 
     def test_unconfirmed_send_halts_and_is_never_retried(self):
         self.behavior='reject'

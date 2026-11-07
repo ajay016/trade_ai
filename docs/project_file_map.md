@@ -5524,3 +5524,12 @@ Telegram product, November 7 — web/operations/enrollment_probe.py verifies mod
 
 Shared base onboarding — web/operations/provisioning.py pins the base and creates private account folders. automation.py selects reviewed policies. enrollment.py verifies server/login identity across broker labels. mt5_directory.py searches the signed terminal's company directory. enrollment_probe.py handles fresh/retried connections. web/scripts/demo_pair_acceptance.py and shared_base_browser.py exercise real terminal setup from Chromium in a disposable database.
 Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_resources command and account_messages.py for first native attempt evidence.
+
+### November 7 local acceptance and lost-reply fix
+- `web/scripts/demo_pair_acceptance.py`: fresh shared-base execution preflight, isolated two-role worker recovery, lifecycle testing and flat-only terminal cleanup.
+- `web/scripts/demo_acceptance_probe.py`: read-only exact-demo identity, exposure, permissions and clock-correct quote check; cannot send orders.
+- `tests/test_demo_acceptance_probe.py`: wrong identity/mode, stale/invalid quote, exposure and permission regression coverage.
+- `src/trading_app/p2/demo/native_broker.py`: confirms exact management effects after a missing send response before deciding whether to halt; no blind resend.
+- `tests/test_p2_account_controller.py`: eight BUY/SELL restart, EXTRA/details, SL/close and failure-sequence variants.
+- `web/operations/terminal_resources.py`: bounded timing summary that excludes invalid legacy timestamps.
+- `docs/product_local_acceptance_20261107.md`: current real-demo evidence and explicit remaining acceptance gates.

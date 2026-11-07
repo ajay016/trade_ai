@@ -129,16 +129,18 @@ class UnsentManagementTests(TestCase):
             calls.append(request)
             raise ManagementPreflightRejected('P2_MANAGEMENT_QUOTE_STALE')
         with patch.object(self.m,'order_send',side_effect=send):
-            with self.assertRaises(ManagementPreflightRejected):
+            with self.assertRaisesRegex(ValueError,'P2_MANAGEMENT_UNCONFIRMED'):
                 self.f.direct(dict(action='MOVE_SL_TO_ENTRY',allocation=2))
         self.assertEqual(len(calls),1)
         self.assertEqual(read(self.b)['actions']['x']['status'],'ATTEMPTED')
         self.assertTrue(self.b.engine_path.with_suffix('.stop').exists())
 
     def test_old_uncertain_intent_is_not_reclassified_when_expired(self):
-        self.f.behavior='lost'
-        with self.assertRaises(TimeoutError):
-            self.f.direct(dict(action='MOVE_SL_TO_ENTRY',allocation=2))
+        # Unlike a lost response with a visible effect, this send has no proof either way.
+        with patch.object(self.m,'order_send',side_effect=TimeoutError('unknown outcome')) as sender:
+            with self.assertRaisesRegex(ValueError,'P2_MANAGEMENT_UNCONFIRMED'):
+                self.f.direct(dict(action='MOVE_SL_TO_ENTRY',allocation=2))
+            sender.assert_called_once()
         # A missing response cannot prove no send; persistence keeps its history.
         action=read(self.b)['actions']['x']
         self.assertEqual(action['status'],'ATTEMPTED')

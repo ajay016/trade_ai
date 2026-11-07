@@ -741,9 +741,17 @@ class NativeBroker(NativeChecks):
             self.authorized();self.management_guard()
             check_send_time(self,deadline,action['quote_at'])
             send_started=True
-            result=self.source.module.order_send(native)
+            response_missing=False
+            try:
+                result=self.source.module.order_send(native)
+            except Exception:
+                # A lost reply is not proof of rejection. The durable intent already
+                # exists: inspect the exact position/history below, without resending.
+                result=None
+                response_missing=True
             with WriterLock(path(self).with_suffix('.lock')):
                 state=read(self);state['actions'][key]['retcode']=getattr(result,'retcode',None)
+                if response_missing:state['actions'][key]['response_missing']=True
                 atomic_json(path(self),state)
             for delay in (0,.1,.2,.4):
                 if delay:time.sleep(delay)

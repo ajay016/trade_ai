@@ -139,8 +139,7 @@ class ManagementRetryTests(TestCase):
 
     def test_lost_ack_is_reconciled_but_never_resent(self):
         self.f.behavior='lost'
-        with self.assertRaises(TimeoutError):
-            self.f.direct(dict(action='MOVE_SL_TO_ENTRY',allocation=2))
+        self.assertEqual(self.f.direct(dict(action='MOVE_SL_TO_ENTRY',allocation=2)),'CONFIRMED')
         refresh(self.b)
         self.assertEqual(read(self.b)['actions']['x']['status'],'CONFIRMED')
         self.assertEqual(len(self.sent),1)

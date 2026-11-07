@@ -92,7 +92,10 @@ class ManagementPrecisionTests(TestCase):
             original(request)
             raise ValueError('P2_MANAGEMENT_PRICE_STEP')
         f.m.order_send=send;self.tp1()
-        self.assertTrue(f.c.engine.read()['halted'])
+        self.assertFalse(f.c.engine.read()['halted'])
+        from trading_app.p2.demo.management_execution import read
+        actions=read(f.b)['actions'].values()
+        self.assertTrue(all(a['status']=='CONFIRMED' and not a.get('unsent_checks') for a in actions))
         calls=len(f.calls);f.c.status('CONNECTED_IDLE')
         self.assertEqual(len(f.calls),calls)
 
@@ -105,10 +108,10 @@ class ManagementPrecisionTests(TestCase):
         f.emit('Close TP2 here',3,reply_to_message_id=1)
         self.assertFalse(f.n.positions)
 
-    def test_lost_management_ack_still_halts_and_never_resends(self):
+    def test_proven_lost_management_ack_continues_and_never_resends(self):
         f=self.f;self.open_pair();f.behavior='lost'
         self.tp1()
-        self.assertTrue(f.c.engine.read()['halted'])
+        self.assertFalse(f.c.engine.read()['halted'])
         sends=len(f.calls);f.c.status('CONNECTED_IDLE')
         self.assertEqual(len(f.calls),sends)
 

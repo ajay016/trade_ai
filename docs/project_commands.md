@@ -6092,3 +6092,47 @@ Product panel and operator commands (Nov 7) — Use [the panel and equivalent op
 Telegram product, November 7 — [customer-entered servers, signal history, broker policy, startup and test commands](product_project_start_commands.md#customer-entered-mt5-servers-and-per-account-evidence-november-7).
 
 Shared Windows MT5 base — [panel setup, clean two-broker verification and equivalent operator commands](product_project_start_commands.md#one-mt5-installation-for-multiple-accounts).
+
+## Fresh-base isolated acceptance — November 7
+
+The regular product/controller is not started by these tests. They use a private
+PostgreSQL database and fresh account folders; the existing approved numerical
+settings are copied unchanged. Two supplied demo logins are test fixtures, not a
+limit on how many accounts the product supports. Close your ordinary workers first.
+
+```powershell
+Set-Location 'E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai'
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin 'E:\Software\PostgreSQL18\bin'
+.\web\.venv\Scripts\python.exe web/scripts/demo_pair_acceptance.py --run-demo --base-terminal 'E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe' --setup-only --test-recovery
+```
+
+The last command tests fresh setup, both worker interruptions and the customer's
+Disable/Activate service without publishing trading instructions. Expected output
+includes two `interrupted worker recovered` results and `customer disable and
+activate passed`. Every final exposure must be zero. It does not prove fills.
+
+For the separately authorized order-enabled test, omit `--setup-only`:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/demo_pair_acceptance.py --run-demo --base-terminal 'E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe' --test-recovery
+```
+
+This may spend demo balance. Exit 2 with `order sequence blocked` means at least
+one broker failed the fresh-quote preflight; it is not an accepted trading run.
+It leaves original controllers stopped. Never clear a halt or relax freshness to
+force the test. A terminal with unknown/remaining exposure is retained for review.
+
+Regression commands (simulated brokers; no actual orders):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+.\venv\Scripts\python.exe -m unittest discover -s tests -p 'test_p2_account*.py'
+.\venv\Scripts\python.exe -m unittest discover -s tests -p 'test_p2_management*.py'
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_demo_acceptance_probe.py
+```
+
+For normal use, open `/login/`, complete email/password then MFA, and use
+`/accounts/` → **Connect account** → **Activate trading**. **Disable account**
+stops its worker; it does not close positions. Owner Operations offers status,
+recovery and Close all separately. The regular legacy controller's instructions
+remain in `p2_project_start_commands.md`; no legacy start/resume was run here.

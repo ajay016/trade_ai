@@ -233,6 +233,7 @@ class AccountControllerTests(TestCase):
         self.emit('OPEN NEW GOLD BUYS',104)
         self.assertEqual(len(self.n.positions),6,self.decision(104))
         self.assertIsNone(self.c.execution_error)
+
         self.detail(105,103)
         self.m.raw.bid=3007;self.m.raw.ask=3007.2
         self.emit('Close TP1 here and move SL to entry',106,reply_to_message_id=105)
@@ -243,3 +244,43 @@ class AccountControllerTests(TestCase):
         self.emit('OPEN NEW GOLD SELLS',108)
         self.assertEqual(len(self.n.positions),6,self.decision(108))
         self.assertIsNone(self.c.execution_error)
+
+    def test_direction_and_management_failure_matrix_across_restart(self):
+        for side in ('BUY','SELL'):
+            for failure in (None,'reject','lost','stale'):
+                with self.subTest(side=side,failure=failure):
+                    f=AccountControllerTests();f.setUp()
+                    try:
+                        f.emit('OPEN GOLD '+side,201)
+                        parent={p.identifier:(p.sl,p.tp) for p in f.n.positions}
+                        self.assertEqual(len(parent),2)
+                        extra=f.emit('OPEN EXTRA GOLD '+side,202,reply_to_message_id=201)
+                        self.assertEqual(len(f.n.positions),4,f.decision(202))
+                        f.b=f.f.make();f.c=f.make()
+                        sends=len(f.n.sends)
+                        f.c.persist([extra])
+                        self.assertEqual(len(f.n.sends),sends,'Restart replay duplicated an entry')
+                        levels=('3010','3020','2998') if side=='BUY' else ('2990','2980','3003')
+                        f.emit(f'NEW TRADE IDEA\n{side} GOLD @ 2999\nTP1: {levels[0]}\nTP2: {levels[1]}\nSL: {levels[2]}\n'
+                               'Trade accordingly and only trade with money you can afford to LOSE',203,reply_to_message_id=202)
+                        self.assertEqual({p.identifier:(p.sl,p.tp) for p in f.n.positions if p.identifier in parent},parent)
+                        f.m.raw.bid=3007 if side=='BUY' else 2992
+                        f.m.raw.ask=f.m.raw.bid+.2
+                        f.management_behavior=failure if failure in ('reject','lost') else None
+                        update=f.event('Move SL to entry',204,reply_to_message_id=203)
+                        if failure=='stale':f.m.raw.time_msc-=60000
+                        f.c.persist([update])
+                        self.assertIsNone(f.c.execution_error,f.decision(204))
+                        f.management_behavior=None
+                        f.emit('Move SL to entry',205,reply_to_message_id=203)
+                        self.assertTrue(all(p.sl==p.price_open for p in f.n.positions if p.identifier not in parent),f.decision(205))
+                        f.emit('Close TP1 here',206,reply_to_message_id=999999)
+                        self.assertEqual(len(f.n.positions),4)
+                        f.emit('Close TP1 here',207,reply_to_message_id=203)
+                        self.assertEqual(len(f.n.positions),3,f.decision(207))
+                        f.emit('Close TP2 here',208,reply_to_message_id=203)
+                        self.assertEqual({p.identifier for p in f.n.positions},set(parent),f.decision(208))
+                        f.emit('OPEN NEW GOLD '+side,209)
+                        self.assertEqual(len(f.n.positions),4,f.decision(209))
+                        self.assertIsNone(f.c.execution_error)
+                    finally:f.doCleanups()

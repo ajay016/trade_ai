@@ -21,7 +21,7 @@ sys.path.insert(0,str(ROOT/'web'))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings')
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False):
     import django
     django.setup()
     import psycopg
@@ -54,15 +54,15 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     work.mkdir(parents=True,exist_ok=bool(retry))
     secret=(ROOT/'data/product_platform/bootstrap-password').read_text().strip()
     with psycopg.connect(host='127.0.0.1',port=55438,user='platform_bootstrap',password=secret,
-                         dbname='postgres',autocommit=True) as db:
+                         dbname='postgres',autocommit=True,connect_timeout=5) as db:
         if not retry:db.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(name)))
     env=dict(os.environ, WEB_DB_HOST='127.0.0.1',WEB_DB_PORT='55438',WEB_DB_NAME=name,
              WEB_DB_USER='platform_bootstrap',WEB_DB_PASSWORD=secret,WEB_ACCOUNT_RUNTIME_ROOT=str(work/'runtime'),
              WEB_WORKER_GATEWAY_ENABLED='1',WEB_LIVE_SIGNALS_ENABLED='1',WEB_NATIVE_GRANTS_ENABLED='1')
-    if clean_base:
+    if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--base-terminal',str(clean_base)] if clean_base else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -159,7 +159,17 @@ def clean_login(items, base):
                            env=env,timeout=20,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 
 
-def exercise(items,setup_only=False, recovery_test=False):
+def read_demo(manifest):
+    from django.conf import settings
+    from operations.account_supervisor import private_env
+    child=subprocess.run([str(ROOT/'venv/Scripts/python.exe'),str(ROOT/'web/scripts/demo_acceptance_probe.py')],
+        input=json.dumps(dict(manifest=manifest,identity=settings.ACCOUNT_FINGERPRINT_KEY)),
+        capture_output=True,text=True,timeout=20,env=private_env(),creationflags=subprocess.CREATE_NO_WINDOW)
+    if child.returncode:raise RuntimeError('Read-only acceptance probe failed; no broker readiness claimed.')
+    return json.loads(child.stdout)
+
+
+def exercise(items,setup_only=False, recovery_test=False,base=None):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -193,6 +203,7 @@ def exercise(items,setup_only=False, recovery_test=False):
         (runtime.parent/('recovery-test.json' if recovery_test else 'setup-only.json' if setup_only else 'result.json')).write_text(json.dumps(results,indent=2),encoding='utf8')
         print(stage,value,flush=True)
     accounts=[]
+    preflights={}
     from operations.account_supervisor import launch
     supervisor=Supervisor(str(host.pk),runtime/'configs',launcher=lambda path,secret:launch(path,secret,profile=runtime/(path.stem+'.prof')))
     gateway=subprocess.Popen([sys.executable,str(ROOT/'web/manage.py'),'product_gateway_tls','serve'],
@@ -216,7 +227,8 @@ def exercise(items,setup_only=False, recovery_test=False):
             actor=root if i==0 else customer
             cred=unseal(base64.b64decode(item['ciphertext']),item['id'],item['host'],item['version'])
             src=item['manifest']
-            template=provisioning.import_template(root,host.pk,item['broker'],src['binding']['terminal_path'])
+            template=provisioning.import_template(root,host.pk,provisioning.SHARED_BASE if base else item['broker'],
+                                                  base or src['binding']['terminal_path'])
             policy={k:src[k] for k in automation.PRESET_FIELDS}
             # The isolated fixture stream cannot be confused with a production Telegram chat.
             policy['providers']={'-1000000000999':next(iter(policy['providers'].values()))}
@@ -236,9 +248,26 @@ def exercise(items,setup_only=False, recovery_test=False):
             if not enrollment.status(actor,account.pk)['credentials_saved']:
                 enrollment.enroll(actor,account.pk,cred['login'],cred['password'])
             del cred
+            if base:
+                from shared_base_browser import virgin_profile
+                record('new terminal isolation',broker=account.broker,
+                       **virgin_profile(actor,account.broker,account.server,base))
             verified=(dict(status='DEMO_LOGIN_VERIFIED') if enrollment.status(actor,account.pk)['code']=='DEMO_LOGIN_VERIFIED' else enrollment.connect_once(root,account.pk))
             record('fresh registration and login',broker=account.broker,result=verified['status'])
             if verified['status']!='DEMO_LOGIN_VERIFIED':raise RuntimeError(verified['status'])
+            # Inspect exposure before a worker takes terminal ownership. Preserve the exact
+            # existing numerical policy; a weekend quote cannot qualify as an order test.
+            from operations import account_configuration as config
+            tick(host.pk)
+            account.refresh_from_db()
+            row=automation.verified_manifest(account,preset)
+            checked=config.reconcile(root,account.pk,row.pk,activate_terminal=True)
+            if checked.code!='ACCOUNT_RECONCILED_START_SEPARATELY':raise RuntimeError(checked.code)
+            proof=read_demo(row.manifest)
+            preflights[account.pk]=proof
+            record('read-only execution preflight',broker=account.broker,**proof)
+            if proof.get('positions')!=0 or proof.get('pending')!=0:
+                raise RuntimeError('Both acceptance accounts must be flat before the test.')
             # The separate fixture starts its own real gateway and supervisor and never connects Telegram.
             with patch('operations.automation.ensure_host',return_value=None):
                 automation.set_automation(actor,account.pk,True)
@@ -248,26 +277,39 @@ def exercise(items,setup_only=False, recovery_test=False):
         wait_for(online,60)
         record('two account leases active')
         if recovery_test:
-            if not setup_only:raise ValueError('Fault injection requires the order-free setup test.')
-            first,peer=(a.pk for a in accounts)
             def running(a):
                 report=runtime/'workspaces'/str(a)/'runtime.json'
                 return report.is_file() and json.loads(report.read_text())['state']=='RUNNING'
             wait_for(lambda:all(running(a.pk) for a in accounts),30)
-            original=supervisor.children[first]
-            unaffected=supervisor.children[peer]
-            epoch=AccountLease.objects.get(pk=first).epoch
-            # Terminate only our own isolated test child by its Popen handle.
-            original.terminate()
-            original.wait(timeout=10)
-            wait_for(lambda:AccountLease.objects.filter(pk=first,epoch__gt=epoch,expires_at__gt=clock.now()).exists() and running(first),120)
-            if supervisor.children[peer] is not unaffected or unaffected.poll() is not None:
-                raise RuntimeError('Peer worker was interrupted')
-            record('interrupted worker recovered',broker=accounts[0].broker,new_epoch=AccountLease.objects.get(pk=first).epoch,
-                   peer_worker_continued=True,trade_instructions=0)
+            # Faults occur while flat and before any instruction is published, in both roles.
+            for index,account in enumerate(accounts):
+                first=account.pk;peer=accounts[1-index].pk
+                original=supervisor.children[first]
+                unaffected=supervisor.children[peer]
+                epoch=AccountLease.objects.get(pk=first).epoch
+                original.terminate()
+                original.wait(timeout=10)
+                wait_for(lambda:AccountLease.objects.filter(pk=first,epoch__gt=epoch,expires_at__gt=clock.now()).exists() and running(first),120)
+                if supervisor.children[peer] is not unaffected or unaffected.poll() is not None:
+                    raise RuntimeError('Peer worker was interrupted')
+                record('interrupted worker recovered',broker=account.broker,new_epoch=AccountLease.objects.get(pk=first).epoch,
+                       peer_worker_continued=True,trade_instructions=0)
+            # Use the same service as the customer's Disable/Activate buttons, while its peer stays up.
+            customer_account=accounts[1];peer=supervisor.children[accounts[0].pk]
+            automation.set_automation(customer_account.owner,customer_account.pk,False)
+            wait_for(lambda:customer_account.pk not in supervisor.children,30)
+            with patch('operations.automation.ensure_host',return_value=None):
+                automation.set_automation(customer_account.owner,customer_account.pk,True)
+            wait_for(lambda:online() and running(customer_account.pk),60)
+            if supervisor.children[accounts[0].pk] is not peer or peer.poll() is not None:
+                raise RuntimeError('Customer stop/start interrupted the owner account')
+            record('customer disable and activate passed',peer_worker_continued=True,trade_instructions=0)
         if setup_only:
             record('setup verified without publishing an order instruction')
             return 0
+        if any(p['status']!='FRESH_DEMO_QUOTE' for p in preflights.values()):
+            record('order sequence blocked',reason='Fresh executable quotes required on both brokers',orders_sent=0)
+            return 2
         stream=LiveSignalRoute.objects.get(account=accounts[0],enabled=True).stream
         publisher=uuid4()
         def send(mid,text,reply=None):
@@ -319,7 +361,35 @@ def exercise(items,setup_only=False, recovery_test=False):
             supervisor.fence_owned()
             gateway.terminate()
             gateway.wait(timeout=10)
+            # New test terminals may be closed only after broker evidence proves flat.
+            # Never shut a terminal with residual/unknown exposure just to tidy a test.
+            if base:
+                for account in accounts:
+                    from operations.models import AccountConfiguration
+                    cfg=AccountConfiguration.objects.filter(account=account,state='APPROVED').first()
+                    if not cfg:continue
+                    try:proof=read_demo(cfg.manifest)
+                    except Exception:
+                        record('terminal retained',broker=account.broker,reason='Flatness could not be verified')
+                        continue
+                    record('final broker exposure',broker=account.broker,**proof)
+                    if proof.get('positions')==0 and proof.get('pending')==0:
+                        close_fresh_terminal(account)
     return 0
+
+
+def close_fresh_terminal(account):
+    from django.conf import settings
+    from operations.provisioning import account_path,safe_path
+    slot=account.terminalpreparation.slot
+    target=safe_path(account_path(slot.host_id,account.pk))
+    if target!=Path(slot.terminal_path) or not target.is_relative_to(safe_path(settings.PROVISIONING_ROOT)):
+        raise RuntimeError('Acceptance terminal path mismatch')
+    command="""$ErrorActionPreference='Stop'; foreach($p in @(Get-Process -Name terminal64 -ErrorAction SilentlyContinue)){
+      if($p.Path -eq $env:SIGNALDESK_TEST_EXE){$null=$p.CloseMainWindow();
+        if(-not $p.WaitForExit(4000)){ $p.Kill(); $p.WaitForExit(4000) | Out-Null }}}"""
+    subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],
+        env=dict(os.environ,SIGNALDESK_TEST_EXE=str(target)),timeout=20,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 if __name__=='__main__':
@@ -328,17 +398,22 @@ if __name__=='__main__':
     group.add_argument('--run-demo',action='store_true')
     group.add_argument('--clean-login',action='store_true')
     parser.add_argument('--base-terminal',type=Path)
+    parser.add_argument('--execution',action='store_true',help=argparse.SUPPRESS)
     group.add_argument('--isolated',action='store_true')
     parser.add_argument('--existing-terminals',action='store_true')
     parser.add_argument('--retry-run')
     parser.add_argument('--setup-only',action='store_true',help='Register, connect and verify two workers without publishing a signal.')
-    parser.add_argument('--test-recovery',action='store_true',help='In setup-only mode, interrupt one isolated worker and verify its peer continues.')
+    parser.add_argument('--test-recovery',action='store_true',help='While flat, interrupt each isolated worker and verify its peer continues before any order sequence.')
     options=parser.parse_args()
-    if options.test_recovery and not options.setup_only:parser.error('--test-recovery requires --setup-only')
     if options.clean_login:
         if not options.base_terminal or options.retry_run or options.existing_terminals:
             parser.error('Use --clean-login with --base-terminal and fresh account folders.')
         raise SystemExit(bootstrap(clean_base=options.base_terminal))
-    if options.isolated and options.base_terminal:
+    if options.base_terminal and (options.existing_terminals or options.retry_run):
+        parser.error('Fresh-base acceptance cannot reuse an existing account installation.')
+    if options.execution and not options.isolated:parser.error('Internal option')
+    if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
-    raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery) if options.run_demo else exercise(json.load(sys.stdin),options.setup_only,options.test_recovery))
+    raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
+                              clean_base=options.base_terminal,execution=True) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal))
