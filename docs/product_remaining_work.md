@@ -1,5 +1,7 @@
 # Product checklist
 
+**November 8 operational reset:** [clean-base acceptance](product_clean_base_acceptance_20261108.md). Old accounts are removed; one shared base is rebuilt, policies are unchanged, and 98 isolated tests passed. Re-adding and activating the three demo accounts through the actual panel is pending owner sign-in/MFA. Earlier connected-account states below are historical.
+
 **Current:** [shared Demo/Real execution, automatic key rollover and remaining acceptance](product_shared_execution_20261107.md). Earlier dated snapshots below describe their own test windows.
 
 ## Current local status — November 7

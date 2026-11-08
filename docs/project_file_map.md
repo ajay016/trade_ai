@@ -5544,3 +5544,8 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 - `account_adapter.py`, `product_source.py`, `engine.py`, `native_broker.py`, `group_reservations.py`: shared mode-bound broker execution; legacy demo commands remain demo-only.
 - `tests/test_p2_account_modes.py`, `tests/test_p2_account_terminal_mode.py`, `web/operations/test_credential_rollover.py`: shared execution/failure tests, permission-mode checks and concurrent key handover.
 - `docs/product_shared_execution_20261107.md`: outcome, final validation, commands and remaining acceptance by category.
+
+
+## November 8 — clean-base acceptance record
+
+- `docs/product_clean_base_acceptance_20261108.md`: completed stale-reference cleanup, unchanged-policy proof, executed test commands/results and explicit remaining owner/customer panel acceptance. Private reset evidence and database backups stay outside Git.

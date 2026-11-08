@@ -6006,3 +6006,8 @@ matched original policies. No orders, risk edits, ML changes or `.env` changes.
 User-authorized implementation now uses the same product execution pipeline for Demo and Real accounts, with exact broker-reported mode checks. Automatic scoped worker keys rotate through authenticated lease responses without restarting the worker or changing the risk policy. See [implementation, validation and remaining work](product_shared_execution_20261107.md). The additive worker_gateway.0003 migration was backed up and applied; saved policy/lot/manifests/controller-state hashes were unchanged. No real orders or regular trading restart were performed. ML work remains separate.
 
 Local 8.6c.3c / 8.6e–f code is implemented. Next: market-open demo acceptance/recovery, 8.6g capacity and 8.5e / 2.1–2.2 audit evidence. Live server 8.7–8.8 and Payment + email 8.1/8.3/8.4/8.8b acceptance remain. Existing old processes need an approved lifecycle deployment to load updated code; no hot reload is claimed.
+
+
+## November 8 — clean-base reset checkpoint
+
+See [clean-base acceptance](product_clean_base_acceptance_20261108.md). Removed obsolete unused Exness/IC Markets template records only after exact policy comparison; rebuilt the shared executable from the retained MT5 Base. Zero product accounts/slots/runtime controls remain. Risk policy hashes unchanged. 92 isolated account tests and six browser regressions passed. Real owner/customer account creation and activation are still pending owner panel sign-in/MFA; do not claim this checkpoint proves broker activation. No ML/configuration changes or orders.

@@ -4647,3 +4647,8 @@ matched original policies. No orders, risk edits, ML changes or `.env` changes.
 ## November 7 — product implementation update; ML unchanged
 
 Local product 8.6c.3c / 8.6e–f now shares the Demo/Real execution pipeline and renews scoped worker transport keys automatically. This is trading infrastructure work, not an ML experiment or trading-performance result. Numerical risk rules, lot defaults/overrides and research data are unchanged. See [current implementation and test evidence](product_shared_execution_20261107.md). Next local evidence: market-open demo sequences/recovery, host capacity and trading-day audit. Windows deployment and Payment + email acceptance remain separate; no real-money pilot occurred.
+
+
+## November 8 — product clean-base acceptance, ML unchanged
+
+Local PC 8.4f / 8.6c.3b: stale unused broker templates removed, identical shared policies preserved and executable rebuilt from MT5 Base. 92 isolated account tests plus six browser regressions passed. Actual three-demo-account panel setup/activation awaits owner sign-in/MFA and customer trial setup; 8.6c.3c / 8.8c broker acceptance is not completed by these tests. Live server 8.7–8.8 and Payment + email remain separate. [Checkpoint](product_clean_base_acceptance_20261108.md).
