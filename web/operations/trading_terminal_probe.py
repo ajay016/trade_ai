@@ -1,4 +1,4 @@
-"""Prepare only a pinned demo terminal. This process has no order submission path."""
+"""Prepare a pinned account terminal. This process has no order submission path."""
 import base64
 import json
 import os
@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 
-from operations.enrollment_probe import identity_matches, wait_config
+from operations.enrollment_probe import identity_matches, wait_config, deferred_startup_update
 from operations.provisioning_files import verify_launch_file
 from operations.windows_secrets import unseal
 from trading_app.p2.demo.account_session import terminal_session_lock
@@ -43,8 +43,16 @@ def start_terminal(path, portable, config, profile=None):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
 
 
-def inspect(mt5, path, job, *, portable):
-    if not mt5.initialize(str(path), portable=portable, timeout=8000):
+def inspect(mt5, path, job, *, portable, startup_credentials=None):
+    options=dict(portable=portable,timeout=8000)
+    if startup_credentials is not None:
+        # Only our own cold launch/restart reaches this branch. MT5 can replace
+        # its process during first-run updates; initialize must carry the same
+        # pinned login if it has to launch the successor. Never do this when
+        # inspecting an already-running terminal with an unverified identity.
+        options.update(login=int(startup_credentials['login']),password=startup_credentials['password'],
+                       server=job['server'],timeout=20000)
+    if not mt5.initialize(str(path), **options):
         raise ValueError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE')
     try:
         info, account = mt5.terminal_info(), mt5.account_info()
@@ -112,12 +120,22 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
     verify_launch_file(path, job['sha256'])
     with terminal_session_lock(job['workspace'], path), TemporaryDirectory(dir=path.parent,prefix='signaldesk-') as folder:
         config = Path(folder)/'start.ini'
-        # A cold terminal first opens in observation mode to establish the bound demo identity.
+        from operations.terminal_start_file import login_config
+        # A cold terminal first opens in observation mode to establish the bound account identity.
         if not running(path):
-            config.write_text('[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n',encoding='utf-16')
-            process = start(path,portable,config)
-            await_start(process,path,running)
-        info, has_exposure = inspect(mt5,path,job,portable=portable)
+            # Passwords are deliberately not retained by MT5. A restart must use
+            # the approved account's temporary encrypted login config again.
+            credentials=unseal(base64.b64decode(job['protected_secret']),job['account'],job['host'],job['version'])
+            with login_config(path,credentials,job['server'],'[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n') as secured:
+                process = start(path,portable,secured)
+                with deferred_startup_update(process):
+                    await_start(process,path,running)
+                    if portable:
+                        wait_config(path,process,secured)
+                    verify_launch_file(path, job['sha256'])
+                    info, has_exposure = inspect(mt5,path,job,portable=portable,startup_credentials=credentials)
+        else:
+            info, has_exposure = inspect(mt5,path,job,portable=portable)
         if info.trade_allowed and not info.tradeapi_disabled:
             return 'ACCOUNT_TERMINAL_TRADING_READY'
         if has_exposure:
@@ -139,12 +157,15 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
             raise ValueError('ACCOUNT_TERMINAL_GRACEFUL_EXIT_UNCONFIRMED')
         enable_stopped_terminal(info.data_path)
         config.write_text(f'[Charts]\nProfileLast={profile}\n[Experts]\nEnabled=1\nAllowLiveTrading=1\nAllowDllImport=0\nAccount=1\nProfile=0\n',encoding='utf-16')
-        from operations.terminal_start_file import login_config
         credentials=unseal(base64.b64decode(job['protected_secret']),job['account'],job['host'],job['version'])
         with login_config(path,credentials,job['server'],config.read_text(encoding='utf-16')) as secured:
             process=start(path,portable,secured,profile)
-            wait_config(path,process,secured,log_root=info.data_path)
-            info,_=inspect(mt5,path,job,portable=portable)
+            # First-run IDE/tester updates may otherwise restart MT5 here and
+            # discard the temporary login config, leaving a blocking login dialog.
+            with deferred_startup_update(process):
+                wait_config(path,process,secured,log_root=info.data_path)
+                verify_launch_file(path, job['sha256'])
+                info,_=inspect(mt5,path,job,portable=portable,startup_credentials=credentials)
         if not info.trade_allowed or info.tradeapi_disabled:
             raise ValueError('ACCOUNT_TERMINAL_PERMISSION_UNCONFIRMED')
         return 'ACCOUNT_TERMINAL_TRADING_READY'
@@ -160,13 +181,31 @@ def await_start(process,path,running):
     raise ValueError('ACCOUNT_TERMINAL_START_UNCONFIRMED')
 
 
+def failure_code(error):
+    code=str(error)
+    # Preserve our finite startup diagnostics without exposing raw OS/broker
+    # exceptions or credentials. The host API accepts ACCOUNT_ codes only.
+    if code in {'PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED',
+                'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
+                'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH'}:
+        code='ACCOUNT_'+code
+    if not code.startswith('ACCOUNT_') or not code.replace('_','').isalnum() or len(code)>64:
+        return 'ACCOUNT_TRADING_TERMINAL_UNAVAILABLE'
+    return code
+
+
 if __name__=='__main__':
+    diagnostic={}
     try:
         from reporting.mt5_source import running_terminal
         import MetaTrader5
         result=prepare_terminal(json.load(sys.stdin),MetaTrader5,running_terminal)
     except Exception as error:
-        result=str(error)
-        if not result.startswith('ACCOUNT_') or not result.replace('_','').isalnum() or len(result)>64:
-            result='ACCOUNT_TRADING_TERMINAL_UNAVAILABLE'
-    print(json.dumps({'code':result,'orders_sent':0}))
+        result=failure_code(error)
+        # Type and source line help diagnose setup failures without retaining
+        # exception messages, local variables, broker credentials or file paths.
+        import traceback
+        frames=traceback.extract_tb(error.__traceback__)
+        diagnostic={'failure_type':type(error).__name__,
+                    'failure_location':f'{Path(frames[-1].filename).name}:{frames[-1].lineno}' if frames else ''}
+    print(json.dumps({'code':result,'orders_sent':0,**diagnostic}))

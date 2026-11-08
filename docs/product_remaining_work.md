@@ -1,6 +1,6 @@
 # Product checklist
 
-**November 8 operational reset:** [clean-base acceptance](product_clean_base_acceptance_20261108.md). Old accounts are removed; one shared base is rebuilt, policies are unchanged, and 98 isolated tests passed. Re-adding and activating the three demo accounts through the actual panel is pending owner sign-in/MFA. Earlier connected-account states below are historical.
+**November 8 latest:** [clean-base acceptance](product_clean_base_acceptance_20261108.md). Owner Exness, owner IC Markets and customer Exness were added through the panel with separate terminals, verified and activated. All three were listening at the final check; zero sends and unchanged risk/lot policies. Global duplicate rejection, customer isolation and trial capacity were checked in the actual browser. Final suites passed 11 native + 63 product + 4 status/browser tests. **Next local implementation (8.6f):** fix whole-process-tree cold-terminal recovery and execution-host lifetime separation; two accounts needed explicit terminal recovery after the development web process tree exited. Fresh-market fill/management acceptance remains 8.6c.3c/8.8c. Earlier snapshots below are historical.
 
 **Current:** [shared Demo/Real execution, automatic key rollover and remaining acceptance](product_shared_execution_20261107.md). Earlier dated snapshots below describe their own test windows.
 

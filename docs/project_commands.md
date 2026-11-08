@@ -6145,3 +6145,16 @@ Use [the current start guide](product_project_start_commands.md) and [mode/rollo
 ## November 8 — clean-base panel acceptance
 
 [Clean-base acceptance and exact commands](product_clean_base_acceptance_20261108.md) records the executed base-registration command and both regression commands. Normal owner entry is http://127.0.0.1:8000/login/ with MFA; Accounts → Add account remains the setup flow. Base registration alone does not create accounts or activate trading.
+
+
+## November 8 — clean-base three-account verification
+
+Normal operations: http://127.0.0.1:8000/accounts/ → owner email/password/MFA → account card status, Signal history or Reports. All three test demo accounts were left activated; no legacy controller command is needed. Use 127.0.0.1 because another project answered localhost:8000. The development web process-tree recovery limitation and exact regression commands are recorded in [clean-base acceptance](product_clean_base_acceptance_20261108.md).
+
+```powershell
+.\venv\Scripts\python.exe -m unittest tests.test_p2_account_terminal_startup tests.test_p2_account_terminal_mode
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_account_configuration operations.test_provisioning
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_activity_clock portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete
+```
+
+Final results: 11, 63 and 4 passed respectively. These are isolated fixtures, not market-open fill tests.

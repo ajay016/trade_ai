@@ -22,7 +22,8 @@ def activities(accounts):
     try:publisher=read_private(path)
     except ValidationError:publisher={}
     stamp=parse_datetime(publisher.get('heartbeat_at','')) if publisher.get('heartbeat_at') else None
-    healthy=(stamp and timezone.is_aware(stamp) and timedelta(0)<=now-stamp<timedelta(seconds=45)
+    publisher_read_at=timezone.now()
+    healthy=(stamp and timezone.is_aware(stamp) and timedelta(0)<=publisher_read_at-stamp<timedelta(seconds=45)
              and publisher.get('state')=='COLLECTING' and isinstance(publisher.get('routes'),dict))
     try:_,routes,_,_=reviewed_routes(keys)
     except ValidationError:routes={}
@@ -39,7 +40,11 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published):
     runtime=saved('runtime.json')
     report=saved('controller.json')
     heartbeat=parse_datetime(runtime.get('heartbeat_at','')) if runtime.get('heartbeat_at') else None
-    fresh=heartbeat and timezone.is_aware(heartbeat) and timedelta(0)<=now-heartbeat<timedelta(seconds=45)
+    # The worker may publish between the request's initial clock sample and this
+    # file read. Compare with the read completion time, not the earlier request
+    # time; genuine future/stale heartbeats still fail the same freshness gate.
+    read_at=timezone.now()
+    fresh=heartbeat and timezone.is_aware(heartbeat) and timedelta(0)<=read_at-heartbeat<timedelta(seconds=45)
     if not desired:state='Disabled'
     elif report.get('execution_paused') and fresh:state='Execution paused'
     elif fresh and lease and runtime.get('state')=='RUNNING':

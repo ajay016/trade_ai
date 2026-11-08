@@ -27,6 +27,7 @@ class TerminalModeTests(TestCase):
                 mt5.positions_get.return_value=[];mt5.orders_get.return_value=[]
                 job=dict(broker='Fixture',server='Fixture-Server',key=key,fingerprint=identity,environment=environment)
                 _,exposure=inspect(mt5,path,job,portable=True)
+                mt5.initialize.assert_called_once_with(str(path),portable=True,timeout=8000)
                 self.assertFalse(exposure)
                 mt5.order_send.assert_not_called();mt5.login.assert_not_called()
                 account.trade_mode=2 if mode==0 else 0

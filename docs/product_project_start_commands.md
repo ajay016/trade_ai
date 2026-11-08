@@ -2,6 +2,10 @@
 
 Run these in the VS Code terminal or PowerShell. No npm command is required.
 
+**November 8:** the three clean-base demo accounts are already activated. Open **http://127.0.0.1:8000/accounts/** and sign in as owner to inspect **Listening for signals**, **Signal history** and **Reports**. Do not start the legacy single-account controller as well. Use `127.0.0.1`, not `localhost`, on this PC: another project was observed answering the latter address. [Actual results and recovery limitation](product_clean_base_acceptance_20261108.md).
+
+The development server's parent execution session can terminate its spawned worker host when stopped. Until the separate execution-host recovery work is completed, do not assume restarting the website preserves every worker; check each account afterwards. This is a development-host limitation, not an instruction to delete halts or skip reconciliation.
+
 On a Windows execution host, set `WEB_MT5_INSTALL_ROOT` in `web/.env` before preparing terminals. Your PC defaults to `E:\Software\MetaTrader5 Apps`. On another host use its own absolute local folder, for example `WEB_MT5_INSTALL_ROOT="D:\Trading\MT5"`. SignalDesk prepares managed terminals beneath its `SignalDesk` subfolder. Changing the setting does not relocate existing accounts.
 
 ```powershell

@@ -1,0 +1,145 @@
+"""First-run permission restart and cold activation retain protected login setup."""
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from threading import Event
+from types import SimpleNamespace as Bag
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'web'))
+from operations import trading_terminal_probe as probe
+from operations.enrollment_probe import deferred_startup_update
+
+
+class TerminalStartupTests(TestCase):
+    def test_startup_errors_are_specific_without_exposing_exception_details(self):
+        self.assertEqual(probe.failure_code(ValueError('PORTABLE_START_EXITED')),'ACCOUNT_PORTABLE_START_EXITED')
+        self.assertEqual(probe.failure_code(OSError('private path or credential')),'ACCOUNT_TRADING_TERMINAL_UNAVAILABLE')
+
+    def exercise(self, *, cold=False, exposure=False, failure=False, environment='demo'):
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/'terminal64.exe'
+            job=dict(terminal_path=str(path),existing_observer=False,sha256='fixture',workspace=folder,
+                     protected_secret='',account='a',host='h',version='v',server='Fixture',environment=environment)
+            initial=Bag(data_path=folder,trade_allowed=False,tradeapi_disabled=False)
+            ready=Bag(data_path=folder,trade_allowed=True,tradeapi_disabled=False)
+            events=[]
+            @contextmanager
+            def secured(*args):
+                file=Path(folder)/'protected-test.ini'
+                file.write_text(args[3])
+                events.append(('config',args[3]))
+                try:yield file
+                finally:file.unlink();events.append(('removed',))
+            @contextmanager
+            def watched(process):
+                events.append(('watch_on',))
+                try:yield
+                finally:events.append(('watch_off',))
+            count=0
+            def inspect(*args,**kwargs):
+                nonlocal count
+                count+=1
+                if cold or count>1:
+                    self.assertTrue((Path(folder)/'protected-test.ini').exists())
+                    self.assertEqual(events[-1],('watch_on',))
+                    self.assertEqual(kwargs['startup_credentials'],{'login':'123','password':'synthetic'})
+                else:
+                    self.assertNotIn('startup_credentials',kwargs)
+                if failure and count>1:raise ValueError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE')
+                return (initial,exposure) if count==1 else (ready,False)
+            process=Mock();process.poll.return_value=None
+            start=Mock(return_value=process);close=Mock()
+            running=Mock(side_effect=[False,False] if cold else [True,False])
+            with patch.object(probe,'verify_launch_file') as verify, \
+                 patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                 patch.object(probe,'unseal',return_value={'login':'123','password':'synthetic'}), \
+                 patch('operations.terminal_start_file.login_config',side_effect=secured), \
+                 patch.object(probe,'deferred_startup_update',side_effect=watched), \
+                 patch.object(probe,'inspect',side_effect=inspect), \
+                 patch.object(probe,'await_start'),patch.object(probe,'wait_config'), \
+                 patch.object(probe,'enable_stopped_terminal') as enable:
+                if exposure or failure:
+                    with self.assertRaisesRegex(ValueError,'HAS_OPEN_EXPOSURE' if exposure else 'IPC_UNAVAILABLE'):
+                        probe.prepare_terminal(job,Mock(),running,close=close,start=start)
+                else:
+                    self.assertEqual(probe.prepare_terminal(job,Mock(),running,close=close,start=start),
+                                     'ACCOUNT_TERMINAL_TRADING_READY')
+                self.assertTrue(verify.called)
+                for call in verify.call_args_list:self.assertEqual(call.args,(path,'fixture'))
+                self.assertFalse((Path(folder)/'protected-test.ini').exists())
+                if exposure:
+                    close.assert_not_called();enable.assert_not_called()
+                else:
+                    self.assertEqual(start.call_count,2 if cold else 1)
+                    self.assertEqual(sum(x==('watch_on',) for x in events),start.call_count)
+                    self.assertEqual(sum(x==('watch_off',) for x in events),start.call_count)
+                if cold:self.assertIn('Enabled=0',events[0][1])
+
+    def test_permission_restart_keeps_config_and_update_guard_until_inspection(self):
+        for mode in ('demo','live'):
+            with self.subTest(mode=mode):self.exercise(environment=mode)
+
+    def test_cold_start_authenticates_in_observation_mode_before_enabling(self):
+        self.exercise(cold=True)
+
+    def test_open_exposure_never_restarts_or_changes_permissions(self):
+        self.exercise(exposure=True)
+
+    def test_failed_permission_check_cleans_config_and_stops_watcher(self):
+        self.exercise(failure=True)
+
+    def test_update_watcher_stops_when_startup_scope_fails(self):
+        seen=Event();process=Mock();process.poll.return_value=None
+        with patch('operations.enrollment_probe.defer_startup_update',side_effect=lambda p:seen.set()) as defer:
+            with self.assertRaisesRegex(RuntimeError,'fixture'):
+                with deferred_startup_update(process):
+                    self.assertTrue(seen.wait(2))
+                    raise RuntimeError('fixture')
+            count=defer.call_count
+            self.assertGreater(count,0)
+            self.assertFalse(any(t.name for t in __import__('threading').enumerate() if t.name.endswith('(watch)')))
+
+    def test_config_parser_marker_does_not_announce_ipc_readiness(self):
+        from operations.enrollment_probe import wait_config
+        with TemporaryDirectory() as folder:
+            root=Path(folder);(root/'logs').mkdir()
+            log=root/'logs'/'20261108.log';cfg=root/'unique.ini'
+            log.write_text('Startup successfully initialized from start config unique.ini\n',encoding='utf-16')
+            process=Mock();process.poll.return_value=None
+            def finish_launch(_):
+                log.write_text('Terminal launched with unique.ini\n',encoding='utf-16')
+            with patch('operations.enrollment_probe.time.sleep',side_effect=finish_launch) as sleep:
+                wait_config(root/'terminal64.exe',process,cfg)
+            self.assertEqual(sleep.call_args_list[0].args,(.2,))
+
+    def test_update_handover_keeps_config_until_replacement_launch(self):
+        from operations.enrollment_probe import wait_config
+        with TemporaryDirectory() as folder:
+            root=Path(folder);(root/'logs').mkdir()
+            log=root/'logs'/'20261108.log';cfg=root/'unique.ini'
+            log.write_text(f'LiveUpdate start /update /path:"{root}" /config:unique.ini\n',encoding='utf-16')
+            process=Mock();process.poll.return_value=0
+            def replacement(_):log.write_text('Terminal launched with unique.ini\n',encoding='utf-16')
+            with patch('operations.enrollment_probe.time.sleep',side_effect=replacement):
+                wait_config(root/'terminal64.exe',process,cfg)
+
+    def test_unexplained_startup_exit_is_not_retried(self):
+        from operations.enrollment_probe import wait_config
+        with TemporaryDirectory() as folder:
+            process=Mock();process.poll.return_value=1
+            with self.assertRaisesRegex(ValueError,'PORTABLE_START_EXITED'):
+                wait_config(Path(folder)/'terminal64.exe',process,Path(folder)/'unique.ini')
+
+    def test_editor_log_cannot_hide_the_terminal_launch(self):
+        from operations.enrollment_probe import wait_config
+        with TemporaryDirectory() as folder:
+            root=Path(folder);(root/'logs').mkdir()
+            (root/'logs'/'metaeditor.log').write_text('Compiler completed',encoding='utf-16')
+            (root/'logs'/'20261108.log').write_text('Terminal launched with unique.ini',encoding='utf-16')
+            process=Mock();process.poll.return_value=None
+            with patch('operations.enrollment_probe.time.sleep') as sleep:
+                wait_config(root/'terminal64.exe',process,root/'unique.ini')
+            sleep.assert_called_once_with(1)

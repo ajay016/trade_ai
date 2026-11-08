@@ -5549,3 +5549,12 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 ## November 8 — clean-base acceptance record
 
 - `docs/product_clean_base_acceptance_20261108.md`: completed stale-reference cleanup, unchanged-policy proof, executed test commands/results and explicit remaining owner/customer panel acceptance. Private reset evidence and database backups stay outside Git.
+
+
+## November 8 — cold terminal startup and status checks
+
+- `web/operations/enrollment_probe.py`: bounded protected startup, dated terminal journals and vendor update handover/deferral shared with permission activation.
+- `web/operations/trading_terminal_probe.py`: exact-account cold activation, protected credentials across permission restart and sanitized startup diagnostics; no order submission.
+- `tests/test_p2_account_terminal_startup.py`: cold/restart/failure/exposure/journal/update regressions. `test_p2_account_terminal_mode.py` also checks that existing-terminal initialize receives no blind login credentials.
+- `web/operations/account_activity.py` and `test_activity_clock.py`: compare heartbeat timestamps against read completion; preserve future/stale, pause and lease rejection.
+- `docs/product_clean_base_acceptance_20261108.md`: actual three-account owner/customer panel results, limits, commands and remaining whole-tree recovery work. Private evidence and encrypted test fixture remain under ignored data/product_platform.

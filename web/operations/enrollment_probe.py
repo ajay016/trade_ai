@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 
 CONFIG = '[Common]\nKeepPrivate=0\n[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n'
 
@@ -32,22 +33,12 @@ def connect(mt5, job, credentials, start, process_check):
             if fresh:
                 with login_config(terminal,credentials,job['server'],'[Experts]'+CONFIG.split('[Experts]',1)[1]) as cfg:
                     process=start(terminal,dict(job,config=cfg.name))
-                    from threading import Event,Thread
-                    done=Event()
-                    def dismiss_update():
-                        while not done.wait(.25) and process.poll() is None:
-                            defer_startup_update(process)
-                    watcher=Thread(target=dismiss_update,daemon=True)
-                    watcher.start()
-                    try:
+                    with deferred_startup_update(process):
                         wait_config(terminal,process,cfg)
                         if job.get('discover_server'):
                             from operations.mt5_directory import discover
                             discover(process,terminal,job['server'])
                         return attach(mt5,terminal,job,credentials,existing,fresh)
-                    finally:
-                        done.set()
-                        watcher.join(timeout=2)
         start(terminal,job)
         result=attach(mt5,terminal,job,credentials,existing,fresh)
     else:
@@ -60,6 +51,28 @@ def connect(mt5, job, credentials, start, process_check):
             discover(process,terminal,job['server'])
             return attach(mt5,terminal,job,credentials,existing,False)
     return result
+
+
+@contextmanager
+def deferred_startup_update(process):
+    """Keep a newly spawned terminal from replacing itself before IPC is ready.
+
+    Deferral applies only to the recognized vendor update dialog on this child;
+    it never confirms login dialogs, enables password storage or changes updates.
+    Permission-setup restarts need the same guard as first-time enrollment.
+    """
+    from threading import Event, Thread
+    done=Event()
+    def watch():
+        while not done.wait(.25) and process.poll() is None:
+            defer_startup_update(process)
+    watcher=Thread(target=watch,daemon=True)
+    watcher.start()
+    try:
+        yield
+    finally:
+        done.set()
+        watcher.join(timeout=2)
 
 
 def defer_startup_update(process):
@@ -90,19 +103,29 @@ def wait_config(terminal,process,cfg,log_root=None):
     """Do not allow initialize() to spawn a competing unconfigured terminal."""
     end=time.monotonic()+22
     marker=cfg.name.casefold()
+    handed_over=False
     while time.monotonic()<end:
-        if process.poll() is not None:raise ValueError('PORTABLE_START_EXITED')
-        files=sorted(((Path(log_root) if log_root else terminal.parent)/'logs').glob('*.log'),key=lambda f:f.name,reverse=True)
+        # MetaEditor creates metaeditor.log in this same directory after first
+        # run; alphabetic selection would read that instead of MT5's journal.
+        files=sorted((f for f in ((Path(log_root) if log_root else terminal.parent)/'logs').glob('*.log')
+                      if len(f.stem)==8 and f.stem.isascii() and f.stem.isdigit()),key=lambda f:f.name,reverse=True)
         if files:
             try:
                 with files[0].open('rb') as log:
                     log.seek(max(0,files[0].stat().st_size-65536)//2*2)
                     tail=log.read().decode('utf-16-le',errors='replace').casefold()
-                if any(marker in row and ('initialized from start config' in row or 'launched with' in row) for row in tail.splitlines()):
-                    # The config parser starts before the Python IPC server.
+                rows=tail.splitlines()
+                handed_over=handed_over or any(marker in row and 'liveupdate' in row and '/update' in row
+                    and str(terminal.parent).casefold() in row for row in rows)
+                if any(marker in row and 'launched with' in row for row in rows):
+                    # Parsing config happens BEFORE LiveUpdate may hand off to a
+                    # replacement process. Wait for the actual terminal launch;
+                    # otherwise initialize spawns a competing unauthenticated app.
                     time.sleep(1)
                     return
             except OSError:pass
+        if process.poll() is not None and not handed_over:
+            raise ValueError('PORTABLE_START_EXITED')
         time.sleep(.2)
     raise ValueError('PORTABLE_START_NOT_CONFIRMED')
 

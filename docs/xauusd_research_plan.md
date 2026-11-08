@@ -4652,3 +4652,8 @@ Local product 8.6c.3c / 8.6e–f now shares the Demo/Real execution pipeline and
 ## November 8 — product clean-base acceptance, ML unchanged
 
 Local PC 8.4f / 8.6c.3b: stale unused broker templates removed, identical shared policies preserved and executable rebuilt from MT5 Base. 92 isolated account tests plus six browser regressions passed. Actual three-demo-account panel setup/activation awaits owner sign-in/MFA and customer trial setup; 8.6c.3c / 8.8c broker acceptance is not completed by these tests. Live server 8.7–8.8 and Payment + email remain separate. [Checkpoint](product_clean_base_acceptance_20261108.md).
+
+
+## November 8 — actual clean-base account activation; ML unchanged
+
+Local PC 8.4f/8.6c.3b onboarding/activation passed for owner Exness, owner IC Markets and test-customer Exness, with independent automatically provisioned terminals and unchanged policies/default lots. Final status: all three listening, zero order attempts. Native/product/status-browser suites passed 11/63/4 tests. Next local implementation is 8.6f host-lifetime separation and protected cold-terminal restoration after whole-tree loss; two accounts required explicit recovery after the development web session exited. Fresh-market 8.6c.3c/8.8c execution acceptance, 8.5e attribution, 8.6g capacity and 2.1–2.2 operational audit remain. Live server 8.7–8.8 and Payment + email are separate. ML was not changed. [Actual evidence and limits](product_clean_base_acceptance_20261108.md).
