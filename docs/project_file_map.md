@@ -5558,3 +5558,15 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 - `tests/test_p2_account_terminal_startup.py`: cold/restart/failure/exposure/journal/update regressions. `test_p2_account_terminal_mode.py` also checks that existing-terminal initialize receives no blind login credentials.
 - `web/operations/account_activity.py` and `test_activity_clock.py`: compare heartbeat timestamps against read completion; preserve future/stale, pause and lease rejection.
 - `docs/product_clean_base_acceptance_20261108.md`: actual three-account owner/customer panel results, limits, commands and remaining whole-tree recovery work. Private evidence and encrypted test fixture remain under ignored data/product_platform.
+
+
+## November 8 — account process recovery files
+
+- `web/operations/managed_host.py`: scheduler-owned startup on Windows, advisory-lock host ownership and heartbeat during bounded recovery.
+- `web/scripts/product_host_recovery.ps1`, `product_task_hidden.py`, and `web/operations/management/commands/product_managed_host.py`: hidden, unlimited-lifetime host task; starts only for committed activated-account intent.
+- `web/operations/automation.py`: saves activation intent before asking Windows to start the host.
+- `web/operations/account_supervisor.py` and `account_auto_recovery.py`: owned-child failure diagnostics, bounded reconciliation/restart, fresh-observer gating and healthy-run retry reset. Temporary child output is discarded after extracting a bounded safe code.
+- `web/operations/terminal_activation.py` and `trading_terminal_probe.py`: exact approved terminal restoration with protected login and empty chart profile; no order submission.
+- `web/operations/fleet.py`: recovery requests a fresh read without stealing an in-progress observer lease.
+- Recovery tests: `test_account_supervisor.py`, `test_account_auto_recovery.py`, `test_managed_host_recovery.py`, `tests/test_p2_account_terminal_startup.py`, `web/scripts/test_product_task_hidden.py`.
+- `docs/product_recovery_20261108.md`: fault-test outcomes, limitations, panel instructions, commands and remaining phases. Private actual-account evidence stays under ignored `data/product_platform/acceptance/recovery_20261108/`.

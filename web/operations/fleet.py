@@ -177,12 +177,14 @@ def status_rows(*, owner=None, offset=0, limit=100, query=None):
 
 
 @transaction.atomic
-def request_recheck(account_id):
+def request_recheck(account_id, *, allow_inflight=False):
     """Operator requests fresh observation; no evidence, ledger or halt is erased."""
     worker = AccountWorker.objects.select_for_update().get(pk=account_id)
     if not worker.enabled:
         raise ValidationError('Observer is stopped; use the owner resume operation')
     if worker.lease_until and worker.lease_until > timezone.now():
+        if allow_inflight:
+            return worker
         raise ValidationError('A read is in progress; wait for its bounded lease')
     worker.state = 'assigned' if worker.slot_id else 'waiting_capacity'
     worker.code = 'RECHECK_REQUESTED'

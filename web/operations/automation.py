@@ -213,11 +213,13 @@ def _set_automation(actor,account_id,enable):
         raise ValidationError(checked.code)
     config.routes(preset.actor,account.pk,row.pk,row.digest)
     config.export(preset.actor,account.pk,row.pk)
-    ensure_host(preset.template.host,preset.actor)
     with transaction.atomic():
         if actor.is_superuser:
             PlatformControl.objects.get_or_create(pk=1,defaults={'entries_blocked':False})
         if not PlatformControl.objects.filter(pk=1,entries_blocked=False).exists():
             raise ValidationError('The owner has stopped new entries for this platform.')
-        return control(actor,account.pk,'start',uuid4(),'Activated from account card',source='web',
-                       own_account=actor.pk==account.owner_id)
+        event=control(actor,account.pk,'start',uuid4(),'Activated from account card',source='web',
+                      own_account=actor.pk==account.owner_id)
+    # The scheduler-owned host checks committed intent before opening workers.
+    ensure_host(preset.template.host,preset.actor)
+    return event

@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
+from threading import Event, Thread, RLock
 from uuid import uuid4
 
 from django.conf import settings
@@ -20,6 +22,8 @@ from .account_supervisor import Supervisor, host_lock, private_env
 from .fleet_runtime import tick
 from .models import AccountRuntimeControl, InterpretationBinding, WorkerHost
 from .publisher_setup import prepare, reviewed_routes
+
+_status_lock=RLock()
 
 
 def state_file(host_id):
@@ -37,11 +41,35 @@ def observed(host_id):
 
 
 def save_status(host_id,state,**details):
-    path=state_file(host_id)
-    path.parent.mkdir(parents=True,exist_ok=True)
-    tmp=path.with_suffix('.'+uuid4().hex+'.tmp')
-    tmp.write_text(json.dumps(dict(state=state,at=timezone.now().isoformat(),**details)),encoding='utf8')
-    os.replace(tmp,path)
+    with _status_lock:
+        path=state_file(host_id)
+        path.parent.mkdir(parents=True,exist_ok=True)
+        tmp=path.with_suffix('.'+uuid4().hex+'.tmp')
+        tmp.write_text(json.dumps(dict(state=state,at=timezone.now().isoformat(),pid=os.getpid(),**details)),encoding='utf8')
+        os.replace(tmp,path)
+
+
+@contextmanager
+def host_heartbeat(host_id):
+    """A bounded broker recovery must not expire healthy peers' host freshness."""
+    done=Event()
+    def pulse():
+        from django.db import connections
+        try:
+            while not done.wait(5):
+                try:
+                    WorkerHost.objects.filter(pk=host_id,enabled=True).update(heartbeat_at=timezone.now())
+                    with _status_lock:
+                        value=json.loads(state_file(host_id).read_text(encoding='utf8'))
+                        state=value.pop('state');value.pop('at',None);value.pop('pid',None)
+                        save_status(host_id,state,**value)
+                except Exception:
+                    # Unavailable storage/DB must expire normally, never invent health.
+                    connections.close_all()
+        finally:connections.close_all()
+    thread=Thread(target=pulse,daemon=True,name='execution-host-heartbeat');thread.start()
+    try:yield
+    finally:done.set();thread.join(timeout=10)
 
 
 def require_execution_services():
@@ -54,6 +82,9 @@ def ensure_host(host,actor):
     gateway_tls.status()
     previous=observed(host.pk)
     if previous.get('state') in ('STARTING','SERVING'):
+        return
+    if os.name=='nt':
+        schedule_recovery(host,actor,'Start')
         return
     # Concurrent starters converge through the host advisory lock in serve().
     with (runtime_root()/'managed-host.log').open('ab') as log:
@@ -76,7 +107,7 @@ def recover_host(host, actor):
 def schedule_recovery(host, actor, action):
     from .services import _root
     _root(actor)
-    if os.name!='nt' or host.name!=settings.LOCAL_MT5_NODE or action not in ('Install','Disable','Status'):
+    if os.name!='nt' or host.name!=settings.LOCAL_MT5_NODE or action not in ('Install','Start','Disable','Status'):
         raise ValidationError('Select this local Windows host.')
     command=['powershell.exe','-NoProfile','-NonInteractive','-File',
               str(settings.BASE_DIR/'scripts'/'product_host_recovery.ps1'),
@@ -121,49 +152,55 @@ def serve(host_id, actor):
     with host_lock(host.pk) as acquired:
         if not acquired:
             return
-        try:
-            save_status(host.pk,'STARTING')
-            with (runtime_root()/'gateway.log').open('ab') as log:
-                gateway=subprocess.Popen([sys.executable,str(settings.BASE_DIR/'manage.py'),'product_gateway_tls','serve'],
-                        cwd=settings.BASE_DIR.parent,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
-                        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-            idle_since=None
-            source_retry=0
-            inspect_routes_at=0
-            publisher_issue=None
-            while True:
-                if gateway.poll() is not None:
-                    raise ValidationError('Managed HTTPS gateway exited; inspect gateway.log.')
-                active=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped').exists()
-                if active and (source is None or source.poll() is not None) and time.monotonic()>=source_retry:
-                    try:
-                        source,source_path,source_mapping,source_expiry=publisher(actor)
-                        publisher_issue=None
-                    except (ValidationError,OSError,subprocess.SubprocessError):
-                        # A Telegram setup failure must not fence healthy account workers.
-                        publisher_issue='PUBLISHER_START_FAILED'
-                    source_retry=time.monotonic()+30
-                if active and source and source.poll() is None and time.monotonic()>=inspect_routes_at:
-                    try:
-                        request_publisher_reload(source_path,source_mapping,source_expiry)
-                    except (OSError,ValidationError):
-                        publisher_issue='PUBLISHER_ROUTE_CHECK_FAILED'
-                    inspect_routes_at=time.monotonic()+30
-                tick(host.pk)
-                supervisor.step()
-                save_status(host.pk,'SERVING',publisher_alive=bool(source and source.poll() is None),
-                            worker_count=len(supervisor.children),publisher_issue=publisher_issue)
-                if active or supervisor.children:
-                    idle_since=None
-                elif idle_since is None:
-                    idle_since=time.monotonic()
-                elif time.monotonic()-idle_since>30:
-                    break
-                time.sleep(2)
-        finally:
-            supervisor.fence_owned()
-            for process in (source,gateway):
-                if process is not None and process.poll() is None:
-                    process.terminate()
-                    process.wait(timeout=10)
-            save_status(host.pk,'STOPPED')
+        with host_heartbeat(host.pk):
+            _serve_locked(host,actor,supervisor)
+
+
+def _serve_locked(host,actor,supervisor):
+    gateway=source=None
+    try:
+        save_status(host.pk,'STARTING')
+        with (runtime_root()/'gateway.log').open('ab') as log:
+            gateway=subprocess.Popen([sys.executable,str(settings.BASE_DIR/'manage.py'),'product_gateway_tls','serve'],
+                    cwd=settings.BASE_DIR.parent,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+                    creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        idle_since=None
+        source_retry=0
+        inspect_routes_at=0
+        publisher_issue=None
+        while True:
+            if gateway.poll() is not None:
+                raise ValidationError('Managed HTTPS gateway exited; inspect gateway.log.')
+            active=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped').exists()
+            if active and (source is None or source.poll() is not None) and time.monotonic()>=source_retry:
+                try:
+                    source,source_path,source_mapping,source_expiry=publisher(actor)
+                    publisher_issue=None
+                except (ValidationError,OSError,subprocess.SubprocessError):
+                    # A Telegram setup failure must not fence healthy account workers.
+                    publisher_issue='PUBLISHER_START_FAILED'
+                source_retry=time.monotonic()+30
+            if active and source and source.poll() is None and time.monotonic()>=inspect_routes_at:
+                try:
+                    request_publisher_reload(source_path,source_mapping,source_expiry)
+                except (OSError,ValidationError):
+                    publisher_issue='PUBLISHER_ROUTE_CHECK_FAILED'
+                inspect_routes_at=time.monotonic()+30
+            tick(host.pk)
+            supervisor.step()
+            save_status(host.pk,'SERVING',publisher_alive=bool(source and source.poll() is None),
+                        worker_count=len(supervisor.children),publisher_issue=publisher_issue)
+            if active or supervisor.children:
+                idle_since=None
+            elif idle_since is None:
+                idle_since=time.monotonic()
+            elif time.monotonic()-idle_since>30:
+                break
+            time.sleep(2)
+    finally:
+        supervisor.fence_owned()
+        for process in (source,gateway):
+            if process is not None and process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)
+        save_status(host.pk,'STOPPED')

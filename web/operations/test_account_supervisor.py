@@ -93,6 +93,37 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.assertEqual(self.supervisor.recovery.call_count,3)
         self.assertEqual(AccountProcess.objects.get().state,'EXITED')
 
+    def test_gateway_failure_before_first_heartbeat_still_requires_readonly_recovery(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.step();self.child.result=1
+        self.child.signaldesk_diagnostic=BytesIO(b'PRODUCT_GRANT_UNAVAILABLE\n')
+        self.supervisor.recovery=Mock()
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'RECOVER_WAIT')
+        self.supervisor.recovery.assert_not_called()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.child.result=None;self.supervisor.step()
+        self.supervisor.recovery.assert_called_once();self.assertEqual(len(self.launched),2)
+
+    def test_child_error_capture_discards_raw_text_and_closes_private_buffer(self):
+        from io import BytesIO
+        from .account_supervisor import child_failure
+        for raw,expected in [(b'PRODUCT_GRANT_UNAVAILABLE\n','PRODUCT_GRANT_UNAVAILABLE'),
+                (b'password=private value',None),(b'x'*9000,None),(b'A'*70,None),(b'\xff',None)]:
+            stream=BytesIO(raw);self.child.signaldesk_diagnostic=stream
+            self.assertEqual(child_failure(self.child),expected);self.assertTrue(stream.closed)
+            self.assertIsNone(child_failure(self.child))
+
+    def test_kill_before_first_report_schedules_proof_but_unknown_effect_blocks_restart(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.child.result=1;self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'RECOVER_WAIT')
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_OWNER_CLOSE_UNRESOLVED'))
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
+
     def test_recovery_failure_or_operator_stop_during_check_never_launches(self):
         self.supervisor.step();self.child.result=1
         with patch('operations.account_auto_recovery.recoverable_exit',return_value=True):self.supervisor.step()
@@ -101,6 +132,18 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.supervisor.recovery=stop_during_check
         self.supervisor.step();self.assertEqual(len(self.launched),1)
         self.assertEqual(AccountProcess.objects.get().state,'BLOCKED')
+
+    def test_retry_budget_resets_only_after_five_minutes_of_confirmed_health(self):
+        self.supervisor.step();AccountProcess.objects.update(recovery_attempts=3)
+        with patch('operations.account_auto_recovery.healthy_runtime',return_value=True):
+            self.supervisor.step();self.assertEqual(AccountProcess.objects.get().recovery_attempts,3)
+            self.supervisor.healthy_since[self.a.pk]=timezone.now()-timedelta(minutes=6)
+            self.supervisor.step();self.assertEqual(AccountProcess.objects.get().recovery_attempts,0)
+        AccountProcess.objects.update(recovery_attempts=3)
+        self.supervisor.healthy_since[self.a.pk]=timezone.now()-timedelta(minutes=6)
+        with patch('operations.account_auto_recovery.healthy_runtime',return_value=False):self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().recovery_attempts,3)
+        self.assertNotIn(self.a.pk,self.supervisor.healthy_since)
 
     def test_unknown_recovery_process_after_supervisor_loss_never_restarts(self):
         self.supervisor.step();self.supervisor.children.clear()
@@ -129,6 +172,22 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.supervisor.step();self.supervisor.step()
         self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
         self.assertEqual(self.supervisor.recovery.call_count,1)
+
+    def test_cold_recovery_can_restore_before_observer_but_cannot_launch_until_fresh(self):
+        from unittest.mock import Mock
+        from .models import AccountWorker
+        self.supervisor.step();self.supervisor.children.clear();self.supervisor.step()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        AccountWorker.objects.filter(pk=self.a.pk).update(last_success_at=self.now-timedelta(minutes=3))
+        self.supervisor.recovery=Mock()
+        self.supervisor.step()
+        self.supervisor.recovery.assert_called_once()
+        self.assertEqual(AccountProcess.objects.get().code,'RECOVERY_PROVED_WAITING_OBSERVATION')
+        self.assertEqual(len(self.launched),1)
+        self.supervisor.step();self.assertEqual(len(self.launched),1)
+        AccountWorker.objects.filter(pk=self.a.pk).update(last_success_at=timezone.now())
+        self.supervisor.step();self.assertEqual(len(self.launched),2)
+        self.supervisor.recovery.assert_called_once()
 
     def test_operator_stop_during_host_loss_wait_cancels_automatic_launch(self):
         self.supervisor.step();self.supervisor.children.clear();self.supervisor.step()
@@ -238,6 +297,7 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
             self.assertNotIn('private-test-secret',' '.join(argv))
             self.assertIn('--secrets-stdin',argv)
             self.assertEqual(popen.call_args.kwargs['env'],private_env())
+            popen.return_value.signaldesk_diagnostic.close()
 
     @override_settings(WORKER_CA_FILE='C:/private/node-ca.pem')
     def test_only_explicit_product_ca_is_forwarded(self):

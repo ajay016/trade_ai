@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 from datetime import timedelta
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 from django.test import TestCase,override_settings
 from django.core.exceptions import ValidationError
 from .test_native_authorization import NativeAuthorizationFixtures
@@ -43,6 +43,23 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
         self.report(state='RUNNING',last_error=None,epoch=2)
         self.assertFalse(recoverable_exit(self.row,self.now))
 
+    def test_health_for_budget_reset_requires_fresh_lease_and_exact_runtime_identity(self):
+        from .account_auto_recovery import healthy_runtime
+        from .models import AccountLease
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=self.now+timedelta(seconds=30))
+        self.report(state='RUNNING',last_error=None)
+        self.assertTrue(healthy_runtime(self.row,self.now))
+        self.report(state='RUNNING',last_error=None,heartbeat_at=(self.now+timedelta(milliseconds=10)).isoformat())
+        with patch('operations.account_auto_recovery.timezone.now',return_value=self.now+timedelta(milliseconds=20)):
+            self.assertTrue(healthy_runtime(self.row,self.now))
+        for change in (dict(epoch=2),dict(account_id=str(self.b.pk)),dict(state='FAILED'),
+                       dict(last_error='PRODUCT_GRANT_UNAVAILABLE'),dict(heartbeat_at=(self.now-timedelta(minutes=1)).isoformat())):
+            values=dict(state='RUNNING',last_error=None);values.update(change);self.report(**values)
+            self.assertFalse(healthy_runtime(self.row,self.now))
+        self.report(state='RUNNING',last_error=None)
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=self.now)
+        self.assertFalse(healthy_runtime(self.row,self.now))
+
     def test_missing_invalid_or_secret_exception_text_cannot_authorize(self):
         self.assertFalse(recoverable_exit(self.row,self.now))
         (self.workspace/'runtime.json').write_text('[]')
@@ -74,3 +91,28 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
         reconcile(self.a.pk,self.path,'fixture',runner=runner)
         self.path.write_text('{}')
         with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)
+
+    def test_default_recovery_restores_terminal_before_proof_and_refreshes_observer(self):
+        calls=[]
+        with patch('operations.terminal_activation.prepare_terminal',side_effect=lambda *a,**k:calls.append(('terminal',k))), \
+             patch('operations.account_configuration.read_only_command',side_effect=lambda *a:(calls.append(('proof',a[0])) or self.proof)), \
+             patch('operations.fleet.request_recheck',side_effect=lambda *a,**k:calls.append(('observer',k))):
+            reconcile(self.a.pk,self.path,'fixture')
+        self.assertEqual(calls,[('terminal',{'recovery':True}),('proof','reconcile'),('observer',{'allow_inflight':True})])
+
+    def test_failed_terminal_restore_never_reconciles_or_refreshes_evidence(self):
+        with patch('operations.terminal_activation.prepare_terminal',side_effect=ValidationError('ACCOUNT_CONFIG_BINDING_INVALID')), \
+             patch('operations.account_configuration.read_only_command') as read, \
+             patch('operations.fleet.request_recheck') as refresh:
+            with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture')
+        read.assert_not_called();refresh.assert_not_called()
+
+    def test_inflight_observer_lease_is_preserved_when_recovery_requests_freshness(self):
+        from .models import AccountWorker
+        from .fleet import request_recheck
+        worker=AccountWorker.objects.get(pk=self.a.pk)
+        worker.lease_until=self.now+timedelta(minutes=1);worker.save()
+        before=(worker.state,worker.code,worker.lease_until,worker.last_success_at)
+        result=request_recheck(self.a.pk,allow_inflight=True)
+        self.assertEqual((result.state,result.code,result.lease_until,result.last_success_at),before)
+        with self.assertRaises(ValidationError):request_recheck(self.a.pk)

@@ -29,6 +29,11 @@ class HiddenTaskTests(unittest.TestCase):
         self.assertEqual(args[2], 'product_reporting_tick')
         self.assertIn('fixture', args)
 
+    def test_scheduled_task_owns_long_lived_host(self):
+        host='12345678-1234-5678-9234-567812345678'
+        self.assertEqual(launcher.command('host',host,8)[2:],
+            ['product_managed_host','--host',host,'--owner-id','8','--scheduled'])
+
     def test_no_console_and_exit_status_preserved(self):
         with TemporaryDirectory() as folder, patch.object(launcher, '__file__', str(Path(folder)/'web/scripts/product_task_hidden.py')), patch.object(launcher.subprocess, 'run') as run:
             run.return_value.returncode = 7

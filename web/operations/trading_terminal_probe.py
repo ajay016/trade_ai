@@ -126,8 +126,18 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
             # Passwords are deliberately not retained by MT5. A restart must use
             # the approved account's temporary encrypted login config again.
             credentials=unseal(base64.b64decode(job['protected_secret']),job['account'],job['host'],job['version'])
-            with login_config(path,credentials,job['server'],'[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n') as secured:
-                process = start(path,portable,secured)
+            profile=None
+            protection='[Experts]\nEnabled=0\nAllowLiveTrading=0\nAllowDllImport=0\n'
+            if job.get('recovery'):
+                if not portable:
+                    raise ValueError('ACCOUNT_COLD_RECOVERY_REQUIRES_MANAGED_TERMINAL')
+                # Restore a previously approved terminal with an empty profile,
+                # including when positions exist. No EA or order is executed by
+                # this probe; reconciliation still precedes worker activation.
+                profile=empty_profile(path.parent)
+                protection=f'[Charts]\nProfileLast={profile}\n[Experts]\nEnabled=1\nAllowLiveTrading=1\nAllowDllImport=0\nAccount=1\nProfile=0\n'
+            with login_config(path,credentials,job['server'],protection) as secured:
+                process = start(path,portable,secured,profile) if profile else start(path,portable,secured)
                 with deferred_startup_update(process):
                     await_start(process,path,running)
                     if portable:
@@ -144,14 +154,7 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
             raise ValueError('ACCOUNT_TERMINAL_EXTERNAL_PYTHON_DISABLED')
         # A new empty chart profile avoids enabling EAs attached in a user's desktop profile.
         # Never reuse a chart profile that might have been modified by hand.
-        from uuid import uuid4
-        profile = PROFILE + '-' + uuid4().hex
-        charts = Path(info.data_path)/'MQL5'/'Profiles'/'Charts'
-        for part in (charts,*charts.parents):
-            if part.is_symlink() or part.is_junction():
-                raise ValueError('ACCOUNT_PROFILE_PATH_REDIRECTED')
-        charts.mkdir(parents=True,exist_ok=True)
-        (charts/profile).mkdir()
+        profile=empty_profile(info.data_path)
         close(path)
         if running(path):
             raise ValueError('ACCOUNT_TERMINAL_GRACEFUL_EXIT_UNCONFIRMED')
@@ -169,6 +172,18 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
         if not info.trade_allowed or info.tradeapi_disabled:
             raise ValueError('ACCOUNT_TERMINAL_PERMISSION_UNCONFIRMED')
         return 'ACCOUNT_TERMINAL_TRADING_READY'
+
+
+def empty_profile(data_path):
+    from uuid import uuid4
+    profile=PROFILE+'-'+uuid4().hex
+    charts=Path(data_path)/'MQL5'/'Profiles'/'Charts'
+    for part in (charts,*charts.parents):
+        if part.is_symlink() or part.is_junction():
+            raise ValueError('ACCOUNT_PROFILE_PATH_REDIRECTED')
+    charts.mkdir(parents=True,exist_ok=True)
+    (charts/profile).mkdir()
+    return profile
 
 
 def await_start(process,path,running):

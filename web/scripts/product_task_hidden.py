@@ -10,11 +10,12 @@ import subprocess
 def command(task, host, owner_id=None):
     root = Path(__file__).resolve().parents[2]
     args = [str(root / 'web/.venv/Scripts/python.exe'), str(root / 'web/manage.py')]
-    if task == 'recovery':
+    if task in ('recovery','host'):
         from uuid import UUID
         if str(UUID(host))!=host or type(owner_id) is not int or owner_id<=0:
             raise ValueError('Invalid recovery identity')
-        args += ['product_managed_host', '--host', host, '--owner-id', str(owner_id), '--check']
+        args += ['product_managed_host', '--host', host, '--owner-id', str(owner_id),
+                 '--scheduled' if task=='host' else '--check']
     elif task == 'fleet':
         if not re.fullmatch(r'[a-z0-9-]{1,50}', host):
             raise ValueError('Invalid host name')
@@ -33,7 +34,7 @@ def command(task, host, owner_id=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('task', choices=('fleet', 'reporting', 'recovery'))
+    parser.add_argument('task', choices=('fleet', 'reporting', 'recovery','host'))
     parser.add_argument('--host', default='local-pc')
     parser.add_argument('--owner-id', type=int)
     args = parser.parse_args(argv)
@@ -46,7 +47,7 @@ def main(argv=None):
     # Existing PowerShell logs may be UTF-16. Keep new UTF-8 output separate
     # instead of corrupting the old evidence by appending a different encoding.
     log = folder / (f'fleet-{args.host}-hidden.log' if args.task == 'fleet' else 'reporting-task-hidden.log')
-    if args.task=='recovery':log=folder/('host-recovery-'+args.host+'.log')
+    if args.task in ('recovery','host'):log=folder/('host-recovery-'+args.host+'.log')
     if log.exists() and log.stat().st_size > 1048576:
         log.replace(str(log)+'.previous')
     with log.open('ab') as stream:

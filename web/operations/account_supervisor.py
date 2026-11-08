@@ -12,6 +12,8 @@ import hashlib
 import json
 import os
 import subprocess
+from tempfile import TemporaryFile
+import re
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection
@@ -53,10 +55,15 @@ def launch(path,secret,*,close_command=None,profile=None):
     if close_command:args+=['--close-command',str(close_command)]
     if profile is not None:
         args[1:1]=['-m','cProfile','-o',str(profile)]
-    process=subprocess.Popen(args,
-        cwd=settings.BASE_DIR.parent,env=private_env(),stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,text=True,
-        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    diagnostic=TemporaryFile()
+    try:
+        process=subprocess.Popen(args,
+            cwd=settings.BASE_DIR.parent,env=private_env(),stdin=subprocess.PIPE,
+            stdout=diagnostic,stderr=subprocess.DEVNULL,text=True,
+            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    except BaseException:
+        diagnostic.close();raise
+    process.signaldesk_diagnostic=diagnostic
     try:
         process.stdin.write(json.dumps({'identity':settings.ACCOUNT_FINGERPRINT_KEY,'transport':secret}))
         process.stdin.close()
@@ -66,6 +73,19 @@ def launch(path,secret,*,close_command=None,profile=None):
         try:process.stdin.close()
         except OSError:pass
     return process
+
+
+def child_failure(process):
+    """Only consume our exited child's bounded, sanitized CLI result."""
+    stream=getattr(process,'signaldesk_diagnostic',None)
+    if stream is None:return None
+    process.signaldesk_diagnostic=None
+    try:
+        stream.seek(0);raw=stream.read(8193)
+        code=raw.decode('ascii').strip()
+        return code if re.fullmatch(r'[A-Z][A-Z0-9_]{1,63}',code) else None
+    except (OSError,ValueError,UnicodeError):return None
+    finally:stream.close()
 
 
 @contextmanager
@@ -86,9 +106,10 @@ class Supervisor:
             raise ValidationError('PRIVATE_CONFIG_DIRECTORY_REQUIRED')
         self.identity=uuid4();self.children={};self.inspector=inspector;self.launcher=launcher
         self.recovery=recovery
+        self.healthy_since={}
         self.close_launcher=close_launcher or (lambda path,secret,command:launch(path,secret,close_command=command))
 
-    def prepared(self,account_id,host,now,*,close_only=False):
+    def prepared(self,account_id,host,now,*,close_only=False,for_recovery=False):
         if AccountConfiguration.objects.filter(account_id=account_id,check_until__gt=now).exists():
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')
         if not (settings.WORKER_GATEWAY_ENABLED and settings.NATIVE_GRANTS_ENABLED and (close_only or settings.LIVE_SIGNALS_ENABLED)):
@@ -118,8 +139,8 @@ class Supervisor:
             or key.worker.streams.exists()):
             raise ValidationError('DEDICATED_ACCOUNT_CREDENTIAL_REQUIRED')
         # Reuse operational checks without manufacturing an execution lease.
-        issues=[item for item in operational_issues(approval.account,now,None,None)
-                if item!='EXECUTION_LEASE_REQUIRED']
+        issues=[item for item in operational_issues(approval.account,now,None,None,current=True)
+                if item!='EXECUTION_LEASE_REQUIRED' and not (for_recovery and item=='BROKER_OBSERVATION_STALE')]
         if issues:raise ValidationError(issues[0])
         if AccountLease.objects.filter(account_id=account_id,expires_at__gt=now).exists():
             raise ValidationError('ACCOUNT_LEASE_BUSY')
@@ -139,12 +160,26 @@ class Supervisor:
                 continue
             if result is None:
                 row.state='RUNNING';row.code='PROCESS_ALIVE_READINESS_SEPARATE'
+                if row.recovery_attempts and account_auto_recovery.healthy_runtime(row,now):
+                    since=self.healthy_since.setdefault(account_id,now)
+                    if now-since>=timedelta(minutes=5):
+                        row.recovery_attempts=0
+                        account_auto_recovery.event(row,'RECOVERY_BUDGET_RESET_AFTER_HEALTHY_RUN')
+                        self.healthy_since.pop(account_id,None)
+                else:self.healthy_since.pop(account_id,None)
             else:
+                self.healthy_since.pop(account_id,None)
                 row.state='EXITED';row.exit_code=result
-                row.code=account_auto_recovery.exit_reason(row,now) if result else 'PROCESS_ENDED_CHECK_ACCOUNT_STATUS'
+                failure=child_failure(process)
+                row.code=(failure or account_auto_recovery.exit_reason(row,now)) if result else 'PROCESS_ENDED_CHECK_ACCOUNT_STATUS'
                 if result:account_auto_recovery.event(row,row.code)
                 del self.children[account_id]
-                if account_auto_recovery.recoverable_exit(row,now):
+                startup_transport=(result and failure=='PRODUCT_GRANT_UNAVAILABLE' and row.recovery_attempts<3)
+                # An owned child killed before its first report has no receipt.
+                # Like host loss, permit only reconciliation after lease expiry;
+                # unresolved effects still block the replacement process.
+                interrupted_child=(result and failure is None and row.recovery_attempts<3)
+                if startup_transport or interrupted_child or account_auto_recovery.recoverable_exit(row,now):
                     row.state='RECOVER_WAIT';row.code='WAITING_FOR_READ_ONLY_RECOVERY'
                     row.next_recovery_at=now+timedelta(seconds=15*(2**row.recovery_attempts))
                     account_auto_recovery.event(row,row.code)
@@ -185,7 +220,7 @@ class Supervisor:
             if recovering:
                 if not row.next_recovery_at or row.next_recovery_at>now:continue
                 try:
-                    path,secret=self.prepared(account_id,host,now,close_only=close_only)
+                    path,secret=self.prepared(account_id,host,now,close_only=close_only,for_recovery=True)
                 except ValidationError as error:
                     row.code=error.messages[0][:64]
                     if row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
@@ -200,7 +235,12 @@ class Supervisor:
                     desired.refresh_from_db()
                     if desired.desired!=('close_only' if row.mode=='close_all' else 'running') or desired.revision!=row.revision:
                         raise ValidationError('RECOVERY_INTENT_CHANGED')
-                    self.prepared(account_id,host,timezone.now(),close_only=close_only)
+                    try:
+                        self.prepared(account_id,host,timezone.now(),close_only=close_only)
+                    except ValidationError as error:
+                        if error.messages!=['BROKER_OBSERVATION_STALE']:raise
+                        row.state='WAITING';row.code='RECOVERY_PROVED_WAITING_OBSERVATION'
+                        row.save();account_auto_recovery.event(row,row.code);continue
                     row.state='WAITING';row.code='RECOVERY_PROVED_START_PENDING'
                     account_auto_recovery.event(row,row.code);row.save()
                 except Exception as error:

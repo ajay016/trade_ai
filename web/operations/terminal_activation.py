@@ -13,7 +13,7 @@ from .models import AccountConfiguration, AccountExecutionApproval, TerminalPrep
 from .provisioning import safe_path
 
 
-def prepare_terminal(account_id, manifest):
+def prepare_terminal(account_id, manifest, *, recovery=False):
     from .account_configuration import binding, digest, runtime_root
     approval = AccountExecutionApproval.objects.select_related('account__owner', 'actor').get(pk=account_id)
     now = timezone.now()
@@ -27,6 +27,12 @@ def prepare_terminal(account_id, manifest):
     if not AccountConfiguration.objects.filter(account=account, state='APPROVED',
             digest=approval.manifest_digest, enrollment_version=enrollment.version).exists():
         raise ValidationError('ACCOUNT_CONFIG_BINDING_INVALID')
+    if recovery:
+        from .models import AccountRuntimeControl, AccountLease
+        if not AccountRuntimeControl.objects.filter(account=account,desired__in=['running','close_only']).exists():
+            raise ValidationError('RECOVERY_INTENT_CHANGED')
+        if AccountLease.objects.filter(account=account,expires_at__gt=now).exists():
+            raise ValidationError('ACCOUNT_LEASE_BUSY')
     prep = TerminalPreparation.objects.select_related('template').get(pk=account_id,slot=slot)
     terminal = safe_path(slot.terminal_path)
     if not terminal.is_relative_to(safe_path(settings.MT5_INSTALL_ROOT)):
@@ -37,7 +43,8 @@ def prepare_terminal(account_id, manifest):
                    workspace=str(workspace), host=str(enrollment.host_id), version=str(enrollment.version),
                    broker=account.broker, server=account.server, fingerprint=account.identity_fingerprint, environment=account.environment,
                    protected_secret=base64.b64encode(bytes(enrollment.protected_secret)).decode(),
-                   key=settings.ACCOUNT_FINGERPRINT_KEY, existing_observer=prep.code=='EXISTING_OBSERVER_PREPARED')
+                   key=settings.ACCOUNT_FINGERPRINT_KEY, existing_observer=prep.code=='EXISTING_OBSERVER_PREPARED',
+                   recovery=recovery)
     try:
         result = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'), '-m',
                                  'operations.trading_terminal_probe'], cwd=settings.BASE_DIR, env=private_env(),

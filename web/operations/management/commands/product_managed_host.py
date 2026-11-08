@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from operations.managed_host import serve, recover_host, schedule_recovery
 from operations.models import WorkerHost
@@ -14,6 +15,7 @@ class Command(BaseCommand):
         owner.add_argument('--owner-id', type=int)
         action = parser.add_mutually_exclusive_group()
         action.add_argument('--check', action='store_true')
+        action.add_argument('--scheduled', action='store_true')
         action.add_argument('--recovery-task', choices=['Install','Disable','Status'])
 
     def handle(self, *args, **options):
@@ -25,5 +27,10 @@ class Command(BaseCommand):
             self.stdout.write(recover_host(host, actor))
         elif options['recovery_task']:
             self.stdout.write(schedule_recovery(host, actor, options['recovery_task']))
+        elif options['scheduled']:
+            from operations.models import AccountRuntimeControl
+            if host.enabled and host.name==settings.LOCAL_MT5_NODE and AccountRuntimeControl.objects.filter(
+                    account__accountworker__slot__host=host).exclude(desired='stopped').exists():
+                serve(host.pk, actor)
         else:
             serve(host.pk, actor)

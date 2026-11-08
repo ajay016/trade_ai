@@ -54,12 +54,31 @@ def exit_reason(row,now):
     return 'PROCESS_EXIT_REVIEW_REQUIRED'
 
 
+def healthy_runtime(row,now):
+    """Fresh exact-account lease and heartbeat, not merely a live OS process."""
+    from .account_configuration import runtime_root
+    if row.mode!='runtime':return False
+    try:
+        value=read_private(runtime_root()/'workspaces'/str(row.account_id)/'runtime.json')
+        lease=AccountLease.objects.filter(account_id=row.account_id,expires_at__gt=now).first()
+        stamp=datetime.fromisoformat(value['heartbeat_at'])
+        read_at=max(now,timezone.now())
+        return bool(lease and lease.expires_at>read_at and value['account_id']==str(row.account_id)
+            and type(value['epoch']) is int and value['epoch']==lease.epoch
+            and value['state']=='RUNNING' and not value.get('last_error')
+            and timezone.is_aware(stamp) and 0<=(read_at-stamp).total_seconds()<=45)
+    except (ValidationError,ValueError,KeyError,TypeError):return False
+
+
 def reconcile(account_id,path,secret,*,runner=None):
     """Read-only IPC, exact reviewed manifest and no unresolved owner closes."""
     from .account_configuration import runtime_root,digest,read_only_command
     approval=AccountExecutionApproval.objects.get(pk=account_id)
     manifest=read_private(path)
     if digest(manifest)!=approval.manifest_digest:raise ValidationError('RECOVERY_MANIFEST_CHANGED')
+    if runner is None:
+        from .terminal_activation import prepare_terminal
+        prepare_terminal(account_id,manifest,recovery=True)
     result=(runner or read_only_command)('reconcile',manifest,secret)
     if (result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
         or result.get('account_id')!=str(account_id) or result.get('account_key')!=approval.account_key
@@ -69,6 +88,11 @@ def reconcile(account_id,path,secret,*,runner=None):
         raise ValidationError('RECOVERY_BROKER_PROOF_INVALID')
     from .recovery_evidence import validate_closes
     validate_closes(account_id,result)
+    if runner is None:
+        from .fleet import request_recheck
+        # Do not turn reconciliation into invented observer evidence. Remove
+        # failure backoff and require the independent observer's fresh read.
+        request_recheck(account_id,allow_inflight=True)
     return result
 
 

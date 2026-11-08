@@ -82,6 +82,28 @@ class TerminalStartupTests(TestCase):
         for mode in ('demo','live'):
             with self.subTest(mode=mode):self.exercise(environment=mode)
 
+    def test_approved_cold_recovery_with_positions_restores_empty_profile_without_restarting(self):
+        for mode in ('demo','live'):
+            with self.subTest(mode=mode), TemporaryDirectory() as folder:
+                path=Path(folder)/'terminal64.exe'
+                job=dict(terminal_path=str(path),existing_observer=False,sha256='fixture',workspace=folder,
+                    protected_secret='',account='a',host='h',version='v',server='Fixture',environment=mode,recovery=True)
+                close=Mock();start=Mock();mt5=Mock()
+                @contextmanager
+                def secured(path,credentials,server,protection):
+                    self.assertIn('Enabled=1',protection);self.assertIn('AllowDllImport=0',protection)
+                    yield Path(folder)/'encrypted.ini'
+                with patch.object(probe,'verify_launch_file'),patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                     patch.object(probe,'unseal',return_value={'login':'123','password':'synthetic'}), \
+                     patch('operations.terminal_start_file.login_config',side_effect=secured), \
+                     patch.object(probe,'deferred_startup_update',return_value=nullcontext()), \
+                     patch.object(probe,'await_start'),patch.object(probe,'wait_config'), \
+                     patch.object(probe,'inspect',return_value=(Bag(trade_allowed=True,tradeapi_disabled=False),True)):
+                    self.assertEqual(probe.prepare_terminal(job,mt5,lambda p:False,close=close,start=start),'ACCOUNT_TERMINAL_TRADING_READY')
+                close.assert_not_called();start.assert_called_once();mt5.order_send.assert_not_called()
+                profile=start.call_args.args[3]
+                self.assertEqual(list((Path(folder)/'MQL5/Profiles/Charts'/profile).iterdir()),[])
+
     def test_cold_start_authenticates_in_observation_mode_before_enabling(self):
         self.exercise(cold=True)
 

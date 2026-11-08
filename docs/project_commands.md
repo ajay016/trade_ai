@@ -6158,3 +6158,10 @@ Normal operations: http://127.0.0.1:8000/accounts/ → owner email/password/MFA 
 ```
 
 Final results: 11, 63 and 4 passed respectively. These are isolated fixtures, not market-open fill tests.
+
+
+## November 8 — Phase 8.6f automatic process recovery
+
+Windows now owns the long-running execution host independently of Django's web process. No manual restart is needed after the tested unexpected process failures. Intentional Disable stays disabled. Use Accounts for readiness and Operations for recovery events; a scheduled-task Running state alone does not prove broker readiness. The updated task has execution limit PT0S, minute/logon triggers and IgnoreNew overlap handling.
+
+[Exact website, task-inspection/reinstall and focused regression commands](product_recovery_20261108.md#operator-commands-and-regression-tests). No new environment variables; existing Exness/IC Markets examples remain unchanged. This local task needs its configured Windows user session; server reboot/logoff acceptance remains separate.
