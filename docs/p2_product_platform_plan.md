@@ -1,3 +1,7 @@
+## November 9 — audit-based repair sequence, no fixes authorized in this audit
+
+The [full audit and phased repair plan](product_full_audit_20261109.md) is the current remaining-work authority. It supersedes the statement below that local work is only acceptance. Shared execution exists, but automatic reporting/attribution still excludes real accounts. Personal/customer scoping and maintenance email creation also need code repairs. Follow L1a–L6 mapped to existing 8.1/8.2/8.4f/8.5e/8.6/8.8c and 2.1–2.2; retain separate Live server and Payment + email categories. The next implementation, when requested, is explicit personal versus customer account workspaces. The audit changed no application code, trading process, risk setting or ML work.
+
 ## November 7 — shared execution and automatic key handover
 
 **Current implementation:** [shared Demo/Real pipeline, rollover and acceptance](product_shared_execution_20261107.md). Local **8.6c.3c / 8.6e–f** now has mode-bound execution for both environments and automatic scoped worker-key rollover. This supersedes older statements that product real execution is unimplemented or disabled solely by account type. Existing numerical risk policies and ML are unchanged. Actual real-money trading was not run.

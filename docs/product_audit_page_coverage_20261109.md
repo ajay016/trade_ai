@@ -1,0 +1,91 @@
+# Page coverage — 9 November 2026
+
+Companion to [the audit and repair plan](product_full_audit_20261109.md). Synthetic isolated sessions; no operational trading actions. Widths are CSS pixels. This is a route/render inventory, not a claim that every possible button/state passed. Existing populated browser tests also inspect labels, clipping, sidebar presence and paired card edges. The targeted follow-up supplies the populated worker page. JSON endpoints and expected permission failures are excluded from the page table.
+
+| Role | Route | Widths checked |
+|---|---|---|
+| alice | `/accounts/` | 1440, 768, 390 |
+| alice | `/accounts/<uuid>/` | 1440, 768, 390 |
+| alice | `/accounts/<uuid>/connection/` | 1440, 768, 390 |
+| alice | `/accounts/<uuid>/delete/` | 1440, 768, 390 |
+| alice | `/accounts/<uuid>/lots/` | 1440, 768, 390 |
+| alice | `/accounts/<uuid>/signals/` | 1440, 768, 390 |
+| alice | `/accounts/new/` | 1440, 768, 390 |
+| alice | `/help/` | 1440, 768, 390 |
+| alice | `/more/` | 1440, 768, 390 |
+| alice | `/notifications/` | 1440, 768, 390 |
+| alice | `/overview/` | 1440, 768, 390 |
+| alice | `/profile/` | 1440, 768, 390 |
+| alice | `/subscription/` | 1440, 768, 390 |
+| alice | `/trades/` | 1440, 768, 390 |
+| owner | `/accounts/` | 1440, 768, 390 |
+| owner | `/accounts/<uuid>/` | 1440, 768, 390 |
+| owner | `/accounts/<uuid>/connection/` | 1440, 768, 390 |
+| owner | `/accounts/<uuid>/delete/` | 1440, 768, 390 |
+| owner | `/accounts/<uuid>/lots/` | 1440, 768, 390 |
+| owner | `/accounts/<uuid>/signals/` | 1440, 768, 390 |
+| owner | `/accounts/new/` | 1440, 768, 390 |
+| owner | `/admin/` | 1440, 768, 390 |
+| owner | `/admin/accounts/user/` | 1440, 768, 390 |
+| owner | `/admin/accounts/user/<id>/change/` | 1440, 768, 390 |
+| owner | `/admin/accounts/user/add/` | 1440, 768, 390 |
+| owner | `/admin/auth/group/` | 1440, 768, 390 |
+| owner | `/admin/auth/group/<id>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/billingaudit/` | 1440, 768, 390 |
+| owner | `/admin/billing/billingaudit/<id>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/billingpolicy/` | 1440, 768, 390 |
+| owner | `/admin/billing/billingpolicy/1/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/billingpolicy/add/` | 1440, 768, 390 |
+| owner | `/admin/billing/extensionrequest/` | 1440, 768, 390 |
+| owner | `/admin/billing/extensionrequest/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/invoice/` | 1440, 768, 390 |
+| owner | `/admin/billing/invoice/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/packageversion/` | 1440, 768, 390 |
+| owner | `/admin/billing/packageversion/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/packageversion/add/` | 1440, 768, 390 |
+| owner | `/admin/billing/paymentclaim/` | 1440, 768, 390 |
+| owner | `/admin/billing/paymentclaim/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/paymentquote/` | 1440, 768, 390 |
+| owner | `/admin/billing/paymentquote/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/paymentroute/` | 1440, 768, 390 |
+| owner | `/admin/billing/paymentroute/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/admin/billing/subscription/` | 1440, 768, 390 |
+| owner | `/admin/billing/subscription/<uuid>/change/` | 1440, 768, 390 |
+| owner | `/controllers/` | 1440, 768, 390 |
+| owner | `/controllers/accounts/<uuid>/` | 1440, 768, 390 |
+| owner | `/controllers/accounts/<uuid>/configuration/` | 1440, 768, 390 |
+| owner | `/controllers/accounts/<uuid>/order-intents/` | 1440, 768, 390 |
+| owner | `/controllers/accounts/<uuid>/runtime/` | 1440, 768, 390 |
+| owner | `/controllers/brokers/` | 1440, 768, 390 |
+| owner | `/controllers/close-all/` | 1440, 768, 390 |
+| owner | `/controllers/demo-session/` | 1440, 768, 390 |
+| owner | `/controllers/email-check/` | 1440, 768, 390 |
+| owner | `/controllers/hosts/` | 1440, 768, 390 |
+| owner | `/controllers/message-inbox/` | 1440, 768, 390 |
+| owner | `/controllers/provisioning/` | 1440, 768, 390 |
+| owner | `/controllers/report-collection/` | 1440, 768, 390 |
+| owner | `/controllers/resources/` | 1440, 768, 390 |
+| owner | `/controllers/setup/` | 1440, 768, 390 |
+| owner | `/controllers/telegram/` | 1440, 768, 390 |
+| owner | `/help/` | 1440, 768, 390 |
+| owner | `/incidents/` | 1440, 768, 390 |
+| owner | `/more/` | 1440, 768, 390 |
+| owner | `/notifications/` | 1440, 768, 390 |
+| owner | `/overview/` | 1440, 768, 390 |
+| owner | `/packages/` | 1440, 768, 390 |
+| owner | `/packages/?tab=invoices` | 1440, 768, 390 |
+| owner | `/packages/?tab=methods` | 1440, 768, 390 |
+| owner | `/packages/?tab=receipts` | 1440, 768, 390 |
+| owner | `/profile/` | 1440, 768, 390 |
+| owner | `/subscription/` | 1440, 768, 390 |
+| owner | `/trades/` | 1440, 768, 390 |
+| owner | `/users/` | 1440, 768, 390 |
+| public | `/` | 1440, 768, 390 |
+| public | `/forgot-password/` | 1440, 768, 390 |
+| public | `/login/` | 1440, 768, 390 |
+| public | `/register/` | 1440, 768, 390 |
+| public | `/resend-verification/` | 1440, 768, 390 |
+| public | `/reset-password/` | 1440, 768, 390 |
+| public | `/verify-email/` | 1440, 768, 390 |
+
+Maintenance change pages represent the registered model forms with synthetic records. Data combinations, production authentication and actual broker side effects require separate acceptance. The first inventory had insufficient fixtures for one worker detail; the populated rerun returned 200. Mobile transition artifacts were excluded after settled-state checks.
