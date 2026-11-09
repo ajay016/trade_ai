@@ -103,11 +103,6 @@
 
   document.addEventListener('change', event => {
     if (!event.target.matches('[data-registration] input[name=environment]')) return;
-    const select = event.target.form.elements.broker_profile;
-    if (select) {
-      select.value = '';
-      window.jQuery?.(select).trigger('change');
-    }
     event.target.form.closest('[data-registration]').querySelector('[data-registration-feedback]').replaceChildren();
   });
   async function request(root, form, refresh = false) {
@@ -116,7 +111,7 @@
     const feedback = root.querySelector('[data-registration-feedback], [data-setup-feedback]');
     const body = form ? new FormData(form) : null;
     const action = body?.get('action');
-    const pending = registration ? 'Registering account…' : refresh ? 'Reading connection status…' :
+    const pending = registration ? 'Saving account, preparing its terminal and verifying the MT5 login. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
       action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
     root.dataset.busy = 'true';
@@ -139,10 +134,13 @@
         if (!result.url || !registration) throw new Error('Account status is unavailable.');
         const next = document.createElement('a');
         next.href = result.url;
-        next.textContent = 'Continue to account connection →';
+        next.textContent = result.verified ? 'View connected account →' : 'Open connection details →';
         next.className = 'button primary';
-        form.hidden = true;
+        form.querySelector('[name=password]').value = '';
+        form.hidden = !!result.verified;
         if (directory) filterAfterCreate();
+        feedback.classList.toggle('error', !result.verified);
+        feedback.setAttribute('role', result.verified ? 'status' : 'alert');
         feedback.textContent = result.message + ' ';
         feedback.append(next);
         next.focus();

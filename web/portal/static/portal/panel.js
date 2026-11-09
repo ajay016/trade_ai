@@ -56,7 +56,10 @@
         config.ajax = {url:node.dataset.optionsUrl, dataType:'json', delay:250, cache:false,
           data:params => {
             const query = {q:params.term || '', page:params.page || 1};
-            if (node.name === 'broker_profile') query.environment = node.form.elements.environment.value;
+            for (const key of ['scope','customer']) {
+              const value = node.form?.querySelector('input[name='+key+']')?.value;
+              if(value) query[key]=value;
+            }
             return query;
           },
           processResults:data => ({results:data.results, pagination:{more:data.more}})};

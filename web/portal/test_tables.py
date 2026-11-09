@@ -83,7 +83,8 @@ class TableTests(TestCase):
         self.assertEqual(result['total'],10)
         self.assertEqual(self.client.get('/api/v1/root/fleet/',{'fleet_sort':'password'}).status_code,400)
         self.assertContains(self.client.get('/controllers/',{'fleet_page':6,'fleet_page_size':25}),'Worker 129')
-        self.assertContains(self.client.get('/overview/'),'132')
+        self.assertEqual(self.client.get('/overview/').context['account_count'],0)
+        self.assertContains(self.client.get('/overview/',{'scope':'fleet'}),'132')
 
     def test_broker_snapshot_query_count_is_bounded_and_customer_scoped(self):
         from django.test.utils import CaptureQueriesContext

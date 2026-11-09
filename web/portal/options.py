@@ -15,7 +15,11 @@ def options(request,kind):
         page=int(request.GET.get('page','1'))
         if len(term)>100 or not 1<=page<=4000:raise ValueError
     except ValueError:return JsonResponse({'error':'invalid_search'},status=400)
-    if kind=='broker-servers':
+    if kind=='brokers':
+        from trading.models import Broker
+        query=Broker.objects.filter(active=True,name__icontains=term).order_by('name','pk')
+        convert=lambda row:dict(id=str(row.pk),text=row.name)
+    elif kind=='broker-servers':
         from trading.models import BrokerServer
         query=BrokerServer.objects.filter(active=True).filter(Q(broker__icontains=term)|Q(server__icontains=term)).order_by('broker','server','pk')
         if 'environment' in request.GET:
@@ -30,7 +34,8 @@ def options(request,kind):
         query=SignalStream.objects.filter(name__icontains=term).order_by('name','pk')
         convert=lambda row:dict(id=row.name,text=row.name)
     elif kind in ('accounts','demo-accounts'):
-        query=TradingAccount.visible_to(request.user).filter(Q(label__icontains=term)|Q(broker__icontains=term)).order_by('label','pk')
+        from trading.workspace_scope import accounts as scoped_accounts
+        query=scoped_accounts(request).filter(Q(label__icontains=term)|Q(broker__icontains=term)).order_by('label','pk')
         if kind=='demo-accounts':query=query.filter(environment='demo')
         convert=lambda row:dict(id=str(row.pk),text=row.label+' · '+row.broker)
     elif kind in ('payment-routes','unprepared-accounts','existing-terminals'):

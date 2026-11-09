@@ -1,57 +1,118 @@
+import uuid
+from unittest.mock import patch
 from django.contrib.auth import get_user_model
-from django.core.exceptions import PermissionDenied,ValidationError
-from django.test import TestCase,override_settings
-from portal.forms import account_form,decode
-from .models import BrokerServer,BrokerCatalogueEvent
-from .catalogue import save_entry
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import TestCase, override_settings
+from portal.forms import account_form, decode
+from .models import Broker, BrokerEvent, TradingAccount
+from .catalogue import save_broker
 
 
-@override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
+@override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
+                   ACCOUNT_FINGERPRINT_KEY='catalogue-test-fingerprint-key-12345678')
 class CatalogueTests(TestCase):
     def setUp(self):
         self.root=get_user_model().objects.create_superuser('catalogue-root','root@example.test')
         self.user=get_user_model().objects.create_user('catalogue-user','customer@example.test')
-
-    def test_case_insensitive_idempotence_exact_broker_spelling_preserved(self):
-        a=save_entry(self.root,'Exness','Exness-MT5Trial','demo')
-        b=save_entry(self.root,'EXNESS','EXNESS-MT5TRIAL','demo',False)
-        self.assertEqual(a.pk,b.pk);self.assertEqual(b.server,'Exness-MT5Trial')
-        self.assertFalse(b.active);self.assertEqual(BrokerServer.objects.count(),1)
-        self.assertEqual(BrokerCatalogueEvent.objects.count(),2)
-        with self.assertRaises(PermissionDenied):save_entry(self.user,'x','y','demo')
-        with self.assertRaises(ValidationError):save_entry(self.root,'x','y','real')
-
-    def test_database_dropdown_and_tampered_profile(self):
-        row=save_entry(self.root,'Fixture','Demo-Server','demo')
-        self.assertEqual(account_form()['fields'][1]['options_url'],'/workspace/options/broker-servers/')
-        self.client.force_login(self.user)
-        self.assertIn('Demo-Server',self.client.get('/workspace/options/broker-servers/').json()['results'][0]['text'])
-        real=save_entry(self.root,'Fixture','Real-Server','live')
-        for mode, expected in [('live',real),('demo',row)]:
-            options=self.client.get('/workspace/options/broker-servers/',{'environment':mode}).json()
-            self.assertEqual([option['id'] for option in options['results']], [str(expected.pk)])
-        mismatch=self.client.post('/accounts/new/',{'broker_profile':str(row.pk),'environment':'live'},HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-        self.assertEqual(mismatch.status_code,400)
-        self.assertIn('selected account type',mismatch.json()['error'])
-        _,_,payload,_=decode('account',{'broker_profile':str(row.pk),'broker':'injected','environment':'live'})
-        self.assertEqual(payload['server'],'Demo-Server');self.assertEqual(payload['environment'],'demo')
-        save_entry(self.root,'Fixture','Demo-Server','demo',False)
-        with self.assertRaises(ValidationError):decode('account',{'broker_profile':str(row.pk)})
-        response=self.client.post('/actions/account/',{'broker_profile':str(row.pk)},follow=True)
-        self.assertEqual(response.status_code,200)
-        self.assertContains(response,'Check the form fields')
-
-    def test_custom_server_overrides_a_previous_dropdown_selection(self):
-        listed=save_entry(self.root,'Fixture','OldServer','demo')
-        _,_,value,_=decode('account',{'broker_profile':str(listed.pk),'server_entry':'custom',
-                                      'broker':'Exness','server':'Exness-New98','environment':'demo'})
-        self.assertEqual((value['broker'],value['server']),('Exness','Exness-New98'))
-
-    def test_owner_page_customer_denied_real_metadata_choice(self):
-        self.client.force_login(self.user)
-        self.assertEqual(self.client.get('/controllers/brokers/').status_code,403)
+        self.broker=save_broker(self.root,'FP Markets')
         self.client.force_login(self.root)
-        response=self.client.post('/controllers/brokers/',{'broker':'Fixture','server':'Real-Server','environment':'live','active':'on'})
-        self.assertEqual(response.status_code,302)
-        self.assertContains(self.client.get('/controllers/brokers/'),'Real-Server')
-        self.assertContains(self.client.get('/controllers/brokers/'),'Workspace')
+
+    def data(self, **changes):
+        result=dict(broker_id=str(self.broker.pk), label='New account', server='FPMarkets-UserChosen',
+                    login='123456', password='test-only-password', environment='demo', request_id=str(uuid.uuid4()))
+        result.update(changes)
+        return result
+
+    def test_case_insensitive_broker_update_and_permissions(self):
+        row=save_broker(self.root,'FP MARKETS',False)
+        self.assertEqual(row.pk,self.broker.pk)
+        self.assertEqual(row.name,'FP Markets')
+        self.assertEqual(Broker.objects.count(),1)
+        self.assertEqual(BrokerEvent.objects.count(),2)
+        with self.assertRaises(PermissionDenied):save_broker(self.user,'New')
+        with self.assertRaises(ValidationError):save_broker(self.root,'')
+
+    def test_customer_can_read_brokers_but_not_mutate_catalogue(self):
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get('/workspace/options/brokers/').json()['results'],
+                         [{'id':str(self.broker.pk),'text':'FP Markets'}])
+        for method in (self.client.get,self.client.post):
+            self.assertEqual(method('/controllers/brokers/',{'broker':'Forged'}).status_code,403)
+        self.assertFalse(Broker.objects.filter(name='Forged').exists())
+
+    def test_admin_saves_name_without_server_and_receives_json(self):
+        result=self.client.post('/controllers/brokers/',{'broker':'New Broker','active':'on'},HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(result.status_code,200)
+        self.assertIn('saved',result.json()['message'])
+        self.assertTrue(Broker.objects.filter(name='New Broker').exists())
+
+    def test_entered_server_preserved_broker_tampering_ignored(self):
+        _,_,payload,_=decode('account',self.data(broker='Forged',server='Exact-Server-12',environment='live'))
+        self.assertEqual(payload['broker'],'FP Markets')
+        self.assertEqual(payload['server'],'Exact-Server-12')
+        self.assertEqual(payload['environment'],'live')
+        self.assertNotIn('password',payload)
+        with self.assertRaises(ValidationError):decode('account',self.data(broker_id=str(uuid.uuid4())))
+        save_broker(self.root,'FP Markets',False)
+        with self.assertRaises(ValidationError):decode('account',self.data())
+
+    def test_empty_catalogue_never_falls_back_to_customer_broker_creation(self):
+        Broker.objects.update(active=False)
+        response=self.client.get('/accounts/new/')
+        self.assertContains(response,'No brokers are available')
+        self.assertNotContains(response,'name="broker"')
+        self.assertNotContains(response,'server_entry')
+        self.assertFalse(account_form()['has_brokers'])
+
+    def test_raw_api_cannot_register_unlisted_broker(self):
+        data=self.data();data.pop('broker_id');data.pop('password');data['broker']='Forged'
+        result=self.client.post('/api/v1/accounts/',data,content_type='application/json')
+        self.assertEqual(result.status_code,400)
+        self.assertEqual(TradingAccount.objects.count(),0)
+
+    @patch('operations.account_onboarding.connect_registered')
+    def test_both_modes_connect_with_same_pipeline_and_idempotent_metadata(self, connect):
+        for mode in ('demo','live'):
+            connect.return_value={'status':('DEMO' if mode=='demo' else 'LIVE')+'_LOGIN_VERIFIED'}
+            data=self.data(environment=mode,login='123456' if mode=='demo' else '123457')
+            first=self.client.post('/accounts/new/',data,secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            second=self.client.post('/accounts/new/',data,secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(first.status_code,200,first.content)
+            self.assertTrue(first.json()['verified'])
+            self.assertEqual(first.json()['url'],second.json()['url'])
+            self.assertNotIn(data['password'],first.content.decode())
+        self.assertEqual(TradingAccount.objects.count(),2)
+        from operations.models import AccountRuntimeControl
+        self.assertFalse(AccountRuntimeControl.objects.filter(desired='running').exists())
+
+    @patch('operations.account_onboarding.connect_registered',side_effect=ValidationError('No host capacity'))
+    def test_setup_failure_returns_saved_account_link_not_false_success(self, connect):
+        data=self.data()
+        response=self.client.post('/accounts/new/',data,secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code,200)
+        self.assertFalse(response.json()['verified'])
+        self.assertIn('No host capacity',response.json()['message'])
+        self.assertIn('/connection/',response.json()['url'])
+        self.assertNotIn(data['password'],response.content.decode())
+
+    @patch('operations.account_onboarding.connect_registered')
+    def test_cleartext_remote_password_rejected_before_registration(self, connect):
+        response=self.client.post('/accounts/new/',self.data(),REMOTE_ADDR='192.0.2.1',HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code,400)
+        self.assertIn('HTTPS',response.json()['error'])
+        self.assertFalse(TradingAccount.objects.exists());connect.assert_not_called()
+
+    def test_paginated_broker_search(self):
+        Broker.objects.bulk_create([Broker(name=f'Broker {i:03}') for i in range(60)])
+        response=self.client.get('/workspace/options/brokers/',{'q':'Broker','page':3}).json()
+        self.assertEqual(len(response['results']),10)
+        self.assertFalse(response['more'])
+
+    @patch('operations.account_onboarding.connect_registered',return_value={'status':'DEMO_LOGIN_VERIFIED'})
+    def test_legacy_server_catalogue_cannot_override_entered_account_server(self, connect):
+        from .models import BrokerServer
+        BrokerServer.objects.create(broker='FP Markets',server='FPMarkets-UserChosen',environment='demo',active=False)
+        response=self.client.post('/accounts/new/',self.data(),secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code,200)
+        self.assertTrue(response.json()['verified'])
+        self.assertEqual(TradingAccount.objects.get().server,'FPMarkets-UserChosen')

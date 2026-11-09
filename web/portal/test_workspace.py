@@ -70,8 +70,10 @@ class WorkspaceTests(TestCase):
         self.assertEqual(self.client.post('/actions/not-real/',{}).status_code,404)
 
     def test_account_submission_retries_do_not_duplicate(self):
+        from trading.models import Broker
+        broker=Broker.objects.create(name='Fixture')
         self.client.force_login(self.a)
-        body=dict(label='New account',broker='Fixture',server='demo',login='123456',environment='demo',request_id=str(uuid.uuid4()))
+        body=dict(label='New account',broker_id=str(broker.pk),server='demo',login='123456',environment='demo',request_id=str(uuid.uuid4()))
         for _ in range(2):self.client.post('/actions/account/',body)
         self.assertEqual(TradingAccount.objects.filter(label='New account').count(),1)
         self.assertContains(self.client.get('/accounts/'),'New account')

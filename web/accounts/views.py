@@ -120,14 +120,21 @@ def accounts(request):
     if request.method == "POST":
         from trading.services import create_draft_account
         try:
-            obj,created=create_draft_account(request.user,json.loads(request.body))
+            data=json.loads(request.body)
+            from trading.models import Broker
+            if not isinstance(data,dict) or not isinstance(data.get('broker'),str):
+                raise ValidationError('Select an available broker')
+            if not Broker.objects.filter(name__iexact=data['broker'].strip(),active=True).exists():
+                raise ValidationError('Select an available broker added by your administrator')
+            obj,created=create_draft_account(request.user,data)
         except (ValueError,TypeError,ValidationError) as exc:
             detail="; ".join(exc.messages) if isinstance(exc,ValidationError) else "Invalid JSON account metadata"
             return JsonResponse({"error":"account_not_added","detail":detail},status=400)
         except ImproperlyConfigured:
             return JsonResponse({"error":"account_setup_unavailable"},status=503)
         return JsonResponse({"account":account_data(obj),"execution_connected":False},status=201 if created else 200)
-    query=TradingAccount.visible_to(request.user)
+    from trading.workspace_scope import accounts as scoped_accounts
+    query=scoped_accounts(request)
     paging=None;headers={}
     if request.GET.get('page') or request.GET.get('page_size') or request.GET.get('sort'):
         from portal.tables import paginate

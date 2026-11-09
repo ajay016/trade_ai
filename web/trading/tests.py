@@ -95,6 +95,8 @@ class CapacityTests(TestCase):
         self.assertEqual(TradingAccount.objects.count(),0)
 
     def test_customer_api_creates_only_own_metadata(self):
+        from .models import Broker
+        Broker.objects.get_or_create(name='Fixture Broker')
         self.client.force_login(self.owner);data=payload()
         first=self.client.post("/api/v1/accounts/",data,content_type="application/json")
         self.assertEqual(first.status_code,201);self.assertFalse(first.json()["execution_connected"])

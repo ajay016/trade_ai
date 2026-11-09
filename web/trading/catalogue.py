@@ -1,6 +1,28 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from .models import BrokerServer,BrokerCatalogueEvent
+from .models import Broker, BrokerEvent, BrokerServer,BrokerCatalogueEvent
+
+
+@transaction.atomic
+def save_broker(actor, name, active=True):
+    if not actor.is_active or not actor.is_superuser:
+        raise PermissionDenied('Administrator access required')
+    if (not isinstance(name, str) or not 1 <= len(name.strip()) <= 80
+            or any(ord(c) < 32 for c in name) or type(active) is not bool):
+        raise ValidationError('Enter a broker name of 1 to 80 characters')
+    row, _ = Broker.objects.get_or_create(name__iexact=name.strip(),
+        defaults={'name': name.strip(), 'active': active})
+    row.active = active
+    row.save(update_fields=['active', 'updated_at'])
+    BrokerEvent.objects.create(broker=row, actor=actor, active=active)
+    return row
+
+
+def selected_broker(identifier):
+    try:
+        return Broker.objects.get(pk=identifier, active=True)
+    except (Broker.DoesNotExist, ValueError, TypeError, ValidationError):
+        raise ValidationError('Select an available broker added by your administrator') from None
 
 
 @transaction.atomic

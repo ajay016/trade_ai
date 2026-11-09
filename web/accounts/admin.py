@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.db.models import DateTimeField
 from .models import User
+from .admin_forms import PlatformUserCreationForm, PlatformUserChangeForm
 
 
 class NamedDateTime(AdminSplitDateTime):
@@ -15,6 +16,9 @@ class NamedDateTime(AdminSplitDateTime):
 
 @admin.register(User)
 class PlatformUserAdmin(UserAdmin):
+    add_form = PlatformUserCreationForm
+    form = PlatformUserChangeForm
+    add_fieldsets = ((None, {'classes': ('wide',), 'fields': ('username','email','usable_password','password1','password2')}),)
     formfield_overrides = {DateTimeField: {'widget': NamedDateTime}}
     list_per_page = 10
     readonly_fields = ("public_id", "ever_paid_at", "email_verified_at", "signup_pending")

@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta
 from django.utils import timezone
 from django.contrib import admin
-from trading.models import TradingAccount, BrokerServer
+from trading.models import TradingAccount, BrokerServer, Broker
 from billing.models import Invoice, PaymentRoute, PaymentQuote, PaymentClaim, ExtensionRequest, BillingPolicy
 from operations import models as ops
 from reporting.test_broker_import import fixture_report
@@ -22,7 +22,7 @@ def seed_audit(test):
     test.account.server=data['account']['server']
     test.account.identity_fingerprint=fingerprint('Fixture',test.account.server,data['account']['login'])
     test.account.save();import_capture(test.account,data)
-    BrokerServer.objects.create(broker='Fixture International Brokerage',server='Fixture-Demo',environment='demo')
+    Broker.objects.get_or_create(name='Fixture International Brokerage')
     invoice=Invoice.objects.create(subscription=test.sub,period_start=now,period_end=now+timedelta(days=30),access_end=now+timedelta(days=31),maximum_access_end=now+timedelta(days=45),amount=25,currency='USDT')
     route=PaymentRoute.objects.create(label='Fixture wallet — synthetic receiving route',method='wallet',network='BEP20',destination='0x'+'1'*40,qr_payload='0x'+'1'*40,created_by=test.owner)
     quote=PaymentQuote.objects.create(invoice=invoice,route=route,amount_usdt=25,expires_at=now+timedelta(days=1),created_by=test.owner)

@@ -4,6 +4,28 @@ from django.db import models
 from django.db.models.functions import Lower
 
 
+class Broker(models.Model):
+    """Admin-managed broker names; customers supply their own MT5 server."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=80)
+    active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name', 'id']
+        constraints = [models.UniqueConstraint(Lower('name'), name='broker_name_once')]
+
+    def __str__(self):
+        return self.name
+
+
+class BrokerEvent(models.Model):
+    broker = models.ForeignKey(Broker, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    active = models.BooleanField()
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+
 class BrokerServer(models.Model):
     """Owner-managed registration choices, never proof of broker connectivity."""
     id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)

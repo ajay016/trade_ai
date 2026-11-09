@@ -36,12 +36,9 @@ ACTIONS = {
 def decode(action, post):
     view, destination, target_name, names, types = ACTIONS[action]
     payload={name:post.get(name,"") for name in names.split()}
-    if action=='account' and post.get('broker_profile') and post.get('server_entry')!='custom':
-        from trading.models import BrokerServer
-        from django.core.exceptions import ValidationError
-        try:profile=BrokerServer.objects.get(pk=post['broker_profile'],active=True)
-        except (BrokerServer.DoesNotExist,ValueError):raise ValidationError('Choose an available broker server') from None
-        payload.update(broker=profile.broker,server=profile.server,environment=profile.environment)
+    if action=='account':
+        from trading.catalogue import selected_broker
+        payload['broker'] = selected_broker(post.get('broker_id')).name
     for name, kind in types.items():
         value=payload[name]
         if kind=='int': payload[name]=int(value)
@@ -58,23 +55,10 @@ def decode(action, post):
 
 
 def account_form():
-    from trading.models import BrokerServer
-    active = BrokerServer.objects.filter(active=True)
-    server_modes = set(active.order_by().values_list('environment', flat=True).distinct())
-    if server_modes:
-        # Native fallback offers the first page. The searchable widget pages the full catalogue.
-        servers = active.order_by('broker','server','pk')[:25]
-        profile=field('broker_profile','MT5 server','select',options=[(str(row.pk), str(row)) for row in servers])
-        profile['options_url']='/workspace/options/broker-servers/'
-        spec = form('account','Register account details',[field('label','Account label'),profile,
-            field('login','MT5 login'),field('request_id','','hidden',str(uuid4()))],
-            note='Choose a Demo or Real server. Registration does not enable trading; connection and readiness are shown separately.')
-        spec['server_modes'] = server_modes
-        return spec
-    return form('account','Register account details',[
-        field('label','Account label'),field('broker','Broker name'),field('server','MT5 server'),
-        field('login','MT5 login'),field('environment','Environment','select',options=[('demo','Demo'),('live','Real')]),
-        field('request_id','','hidden',str(uuid4()))],note='Reserves a subscribed account slot. No password, broker connection or order is sent.')
+    from trading.models import Broker
+    active = Broker.objects.filter(active=True)
+    return {'request_id': str(uuid4()), 'brokers': list(active.order_by('name', 'pk')[:25]),
+            'has_brokers': active.exists()}
 
 
 def package_form():

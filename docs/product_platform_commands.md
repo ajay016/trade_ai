@@ -1,3 +1,5 @@
+November 9 current instructions: [broker onboarding, personal/customer workspaces, server equivalents and tests](product_broker_onboarding_20261109.md). Admins add broker names on Accounts; users type their account server/login/password. Prior dated setup restrictions below are historical. No new .env variables or trading start required for these UI repairs.
+
 Account credentials, without displaying secrets: `.\web\.venv\Scripts\python.exe web/manage.py product_account_credential create --owner platformowner --account ACCOUNT_UUID` (repeat safely reuses a dedicated active key); replace create with list for read-only status. Same button: account configuration → Create or reuse account credential.
 
 Current short start/status guide: [product_project_start_commands.md](product_project_start_commands.md).

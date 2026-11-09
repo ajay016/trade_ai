@@ -13,7 +13,8 @@ from .models import Deal, Observation, BrokerSnapshot
 
 
 def scope(request):
-    accounts = TradingAccount.visible_to(request.user)
+    from trading.workspace_scope import accounts as scoped_accounts
+    accounts = scoped_accounts(request)
     values=request.GET.getlist('account')
     if len(values)>1:
         try:

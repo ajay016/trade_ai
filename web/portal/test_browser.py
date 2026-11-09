@@ -22,6 +22,59 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_maintenance_add_user_has_required_email_and_visible_duplicate_error(self):
+        self.login('owner');self.go('/admin/accounts/user/add/')
+        email=self.page.locator('#id_email')
+        expect(email).to_be_visible();expect(email).to_have_attribute('required','')
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':960})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+        self.page.locator('#id_username').fill('browsercreated')
+        email.fill('ALICE@example.test')
+        self.page.locator('#id_password1').fill('Strong-fixture-password-9981')
+        self.page.locator('#id_password2').fill('Strong-fixture-password-9981')
+        self.page.locator('input[name=_save]').click()
+        expect(self.page.locator('.field-email .errorlist')).to_contain_text('already exists')
+        self.page.locator('#id_email').fill('browsercreated@example.test')
+        self.page.locator('#id_password1').fill('Strong-fixture-password-9981')
+        self.page.locator('#id_password2').fill('Strong-fixture-password-9981')
+        self.page.locator('input[name=_save]').click()
+        expect(self.page.locator('.success')).to_contain_text('added successfully')
+        self.assertTrue(self.db(lambda:get_user_model().objects.filter(email='browsercreated@example.test',is_superuser=False).exists()))
+
+    def test_owner_personal_accounts_and_explicit_customer_workspace(self):
+        self.db(lambda:TradingAccount.objects.create(owner=self.owner,label='Owner personal',broker='Fixture'))
+        self.login('owner');self.go('/accounts/')
+        expect(self.page.locator('.broker-card')).to_contain_text('Owner personal')
+        expect(self.page.locator('.broker-card').filter(has_text='Alice account')).to_have_count(0)
+        self.go('/users/')
+        row=self.page.locator('tbody tr').filter(has_text='alice@example.test')
+        row.get_by_role('link',name='View accounts (1)').click()
+        expect(self.page.locator('h1')).to_have_text('Customer accounts')
+        expect(self.page.locator('.broker-card')).to_contain_text('Alice account')
+        expect(self.page.locator('.broker-card').filter(has_text='Owner personal')).to_have_count(0)
+        expect(self.page.get_by_role('link',name='Add account',exact=True)).to_have_count(0)
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/customer-workspaces'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+            self.page.screenshot(path=str(folder/f'customer-accounts-{width}.png'),animations='disabled')
+        self.page.locator('.broker-card').get_by_role('link',name='Reports',exact=False).click()
+        expect(self.page.get_by_role('heading',name='Trades for alice@example.test')).to_be_visible()
+        expect(self.page.locator('tbody')).to_contain_text('Alice account')
+        expect(self.page.locator('tbody')).not_to_contain_text('Bob private')
+        export=self.page.get_by_role('link',name='Export CSV')
+        response=self.context.request.get(self.live_server_url+export.get_attribute('href'))
+        self.assertEqual(response.status,200)
+        self.assertIn('Alice account',response.text());self.assertNotIn('Bob private',response.text())
+        self.page.locator('[name=account]').locator('xpath=following-sibling::span').click()
+        self.page.locator('.select2-search__field').last.fill('Bob')
+        expect(self.page.get_by_role('option',name='Bob private')).to_have_count(0)
+        self.page.keyboard.press('Escape')
+        self.page.get_by_role('button',name='Apply filters').click()
+        expect(self.page.get_by_role('heading',name='Trades for alice@example.test')).to_be_visible()
+
     def test_real_account_activation_uses_same_customer_controls_without_orders(self):
         from unittest.mock import patch
         self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment='live'))
@@ -302,7 +355,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         folder.mkdir(parents=True,exist_ok=True)
         for width in (1920,1440,768,390):
             self.page.set_viewport_size({'width':width,'height':1080})
-            self.go('/trades/')
+            self.go('/trades/?scope=fleet')
             filters=self.page.locator('form.table-filters')
             geometry=filters.evaluate('e=>{const p=e.parentElement,s=getComputedStyle(p);return {width:e.getBoundingClientRect().width,available:p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)}}')
             self.assertAlmostEqual(geometry['width'],geometry['available'],delta=2)
@@ -328,7 +381,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_studio_redesign_compact_forms_serials_and_responsive_screens(self):
         def seed():
-            TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Studio {i:02}',broker='Fixture',masked_login='***') for i in range(23)])
+            TradingAccount.objects.bulk_create([TradingAccount(owner=self.owner,label=f'Studio {i:02}',broker='Fixture',masked_login='***') for i in range(25)])
         self.db(seed);self.login('owner')
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/reference-panel'
         folder.mkdir(parents=True,exist_ok=True)
@@ -481,41 +534,51 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertTrue(self.db(lambda:BrokerTerminalTemplate.objects.filter(host__name='shared-browser',broker='*').exists()))
 
     def test_broker_catalogue_owner_edit_and_customer_search(self):
+        from unittest.mock import patch
+        from trading.models import Broker
         self.login('owner');self.go('/accounts/')
-        self.page.get_by_role('link',name='Manage brokers',exact=True).click()
-        self.page.get_by_label('Broker name',exact=True).fill('Browser Broker')
-        self.page.get_by_label('Exact server name',exact=True).fill('Browser-Demo')
-        self.page.get_by_role('button',name='Save broker server',exact=True).click()
-        expect(self.page.locator('tbody')).to_contain_text('Browser-Demo')
-        self.logout();self.login();self.go('/accounts/')
-        self.page.get_by_role('link',name='Add account').click()
-        control=self.page.locator('select[name="broker_profile"]')
-        control.locator('xpath=following-sibling::span').click()
-        self.page.locator('.select2-search__field').last.fill('Browser')
-        self.page.get_by_role('option',name='Browser Broker · Browser-Demo · Demo',exact=True).click()
-        modal=self.page.get_by_role('dialog',name='Add an MT5 account')
-        modal.get_by_text('Real',exact=True).click()
-        expect(control).to_have_value('')
-        control.locator('xpath=following-sibling::span').click()
-        self.page.locator('.select2-search__field').last.fill('Browser')
-        expect(self.page.locator('.select2-results')).to_contain_text('No results found')
+        url=self.page.url
+        self.page.get_by_role('link',name='Add / manage brokers',exact=True).click()
+        modal=self.page.get_by_role('dialog',name='Manage brokers')
+        expect(modal).to_be_visible()
+        expect(modal.get_by_label('Broker name',exact=True)).to_be_visible()
+        self.assertEqual(self.page.url,url)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(modal.evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.screenshot(path=str(folder/f'broker-names-{width}.png'),animations='disabled')
+        modal.get_by_label('Broker name',exact=True).fill('Browser Broker')
+        modal.get_by_role('button',name='Save broker',exact=True).click()
+        expect(modal.locator('tbody')).to_contain_text('Browser Broker')
+        expect(modal.locator('.broker-feedback')).to_contain_text('Broker saved')
+        self.assertEqual(self.page.url,url)
         self.page.keyboard.press('Escape')
-        modal.get_by_text('Demo',exact=True).click()
+        self.logout();self.login();self.go('/accounts/')
+        expect(self.page.get_by_role('link',name='Add / manage brokers')).to_have_count(0)
+        self.page.get_by_role('link',name='Add account').click()
+        modal=self.page.get_by_role('dialog',name='Add an MT5 account')
+        control=modal.locator('select[name="broker_id"]')
         control.locator('xpath=following-sibling::span').click()
-        self.page.get_by_role('option',name='Browser Broker · Browser-Demo · Demo',exact=True).click()
-        self.page.get_by_label('Account label',exact=True).fill('Catalogue account')
-        self.page.get_by_label('MT5 login',exact=True).fill('123456')
-        self.page.get_by_role('button',name='Register account details',exact=True).click();expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible();self.go('/accounts/')
-        expect(self.page.locator('.broker-cards')).to_contain_text('Catalogue account')
-        self.db(lambda:Subscription.objects.filter(owner_id=self.account.owner_id).update(slots=4))
-        self.page.get_by_role('link',name='Register another account').click()
-        self.page.get_by_text('Enter my server',exact=True).click()
-        self.page.get_by_label('Broker name',exact=True).fill('Exness')
-        self.page.get_by_label('Exact MT5 server',exact=True).fill('Exness-New98')
-        self.page.get_by_label('Account label',exact=True).fill('Customer entered server')
-        self.page.get_by_label('MT5 login',exact=True).fill('123457')
-        self.page.get_by_role('button',name='Register account details',exact=True).click()
-        expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible()
+        self.page.locator('.select2-search__field').last.fill('Browser')
+        self.page.get_by_role('option',name='Browser Broker',exact=True).click()
+        modal.get_by_text('Real',exact=True).click()
+        expect(control).to_have_value(str(self.db(lambda:Broker.objects.get(name='Browser Broker').pk)))
+        modal.get_by_text('Demo',exact=True).click()
+        self.assertNotIn('Enter my server',modal.inner_text())
+        modal.get_by_label('MT5 server',exact=True).fill('Broker-UserSuppliedServer')
+        modal.get_by_label('Account label',exact=True).fill('Catalogue account')
+        modal.get_by_label('MT5 login',exact=True).fill('123456')
+        modal.get_by_label('MT5 password',exact=True).fill('browser-fixture-password')
+        url=self.page.url
+        with patch('operations.account_onboarding.connect_registered',return_value={'status':'DEMO_LOGIN_VERIFIED'}) as connect:
+            modal.get_by_role('button',name='Connect account',exact=True).click()
+            expect(modal.get_by_role('link',name='View connected account')).to_be_visible()
+            self.assertEqual(connect.call_count,1)
+        self.assertEqual(self.page.url,url)
+        self.assertEqual(self.db(lambda:TradingAccount.objects.get(label='Catalogue account').server),'Broker-UserSuppliedServer')
+        expect(modal.locator('[name=password]')).to_have_value('')
         self.assertEqual(self.go('/controllers/brokers/').status,403)
 
     def test_windows_host_setup_browser_and_unchanged_limits(self):
@@ -804,6 +867,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.a=U.objects.create_user('alice','alice@example.test','fixture-password')
         self.b=U.objects.create_user('bob','bob@example.test','fixture-password')
         self.owner=U.objects.create_superuser('owner','owner@example.test','fixture-password')
+        from trading.models import Broker
+        Broker.objects.create(name='Fixture')
         self.package=PackageVersion.objects.create(name='Starter',mode='per_account',price='25',currency='USDT')
         self.sub=grant_trial(self.owner,self.a,self.package,2)
         self.account=TradingAccount.objects.create(owner=self.a,label='Alice account',broker='Fixture',masked_login='***01')
@@ -1044,16 +1109,31 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(modal).to_have_count(0)
             expect(add).to_be_focused()
         self.page.get_by_role('link',name='Add account').click()
-        f=self.form('Register account details')
-        for name,value in [('Account label','Added account'),('Broker name','Fixture'),('MT5 server','demo'),('MT5 login','123456')]:f.get_by_label(name,exact=True).fill(value)
-        f.get_by_role('button',name='Register account details').click();expect(self.page.get_by_role('link',name='Continue to account connection')).to_be_visible()
+        from unittest.mock import patch
+        def fill_registration(label, login):
+            f=self.form('Connect account')
+            control=f.locator('select[name="broker_id"]')
+            control.locator('xpath=following-sibling::span').click()
+            self.page.get_by_role('option',name='Fixture',exact=True).click()
+            for name,value in [('Account label',label),('MT5 server','demo'),('MT5 login',login),('MT5 password','fixture-password')]:
+                f.get_by_label(name,exact=True).fill(value)
+            return f
+        f=fill_registration('Added account','123456')
+        with patch('operations.account_onboarding.connect_registered',return_value={'status':'BROKER_LOGIN_REJECTED'}):
+            f.get_by_role('button',name='Connect account').click()
+            expect(self.page.get_by_role('link',name='Open connection details')).to_be_visible()
+            expect(self.page.get_by_role('alert')).to_contain_text('MT5 rejected the login')
+        expect(f.get_by_label('MT5 password',exact=True)).to_be_visible()
+        f.get_by_label('MT5 password',exact=True).fill('corrected-fixture-password')
+        with patch('operations.account_onboarding.connect_registered',return_value={'status':'DEMO_LOGIN_VERIFIED'}):
+            f.get_by_role('button',name='Connect account').click()
+            expect(self.page.get_by_role('link',name='View connected account')).to_be_visible()
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
-        from operations.models import AccountWorker
-        self.assertEqual(self.db(lambda:AccountWorker.objects.filter(account__owner=self.a).count()),1)
-        self.go('/accounts/');self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
-        self.page.get_by_role('link',name='Add account').click();f=self.form('Register account details')
-        for name,value in [('Account label','Over capacity'),('Broker name','Fixture'),('MT5 server','demo'),('MT5 login','123457')]:f.get_by_label(name,exact=True).fill(value)
-        f.get_by_role('button',name='Register account details').click();expect(self.page.get_by_role('alert')).to_be_visible()
+        self.go('/accounts/')
+        self.page.get_by_role('link',name='Add account').click()
+        f=fill_registration('Over capacity','123457')
+        f.get_by_role('button',name='Connect account').click()
+        expect(self.page.get_by_role('alert')).to_contain_text('account slots')
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
 
     def test_owner_replacement_terminal_verifies_before_rebinding(self):
@@ -1315,7 +1395,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             if width==1440:
                 self.page.locator('.broker-report').first.screenshot(path=str(folder/'broker-report-desktop.png'),animations='disabled')
         self.page.get_by_role('link',name='View stored deal report →').click()
-        expect(self.page.get_by_role('heading',name='Trade history',exact=True)).to_be_visible()
+        expect(self.page.get_by_role('heading',name='My trade history',exact=True)).to_be_visible()
         expect(self.page.get_by_text('unknown',exact=True).first).to_be_visible()
         self.go('/accounts/'+str(self.account.pk)+'/')
         expect(self.page.get_by_role('heading',name='Open positions at capture',exact=True)).to_be_visible()

@@ -132,5 +132,30 @@
 
 .automation-feedback{flex-basis:100%;margin:0;color:var(--text-muted,currentColor)}.automation-feedback:empty{display:none}
 
-.custom-mt5-server{display:none}
-.mt5-register-form:has([name="server_entry"][value="custom"]:checked) .custom-mt5-server{display:grid;gap:.65rem}
+
+
+
+.app .registration-wide { grid-column:1 / -1; }
+.app .register-fields small { color:var(--desk-muted); font-weight:400; }
+.broker-modal { width:min(850px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:0; border:1px solid var(--desk-line); border-radius:18px; background:var(--desk-surface); color:var(--desk-ink); overflow:auto; }
+.broker-modal::backdrop { background:rgb(15 28 24 / 54%); }
+.broker-editor { padding:20px; }
+.broker-editor header { display:flex; justify-content:space-between; gap:12px; align-items:start; }
+.broker-editor h2 { margin:0; }
+.broker-editor form { margin-block:14px; }
+.broker-editor .broker-save-form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:14px; background:var(--desk-accent-soft); border-radius:12px; }
+.broker-editor label { display:grid; gap:5px; }
+.broker-editor .broker-name-field { flex:1 1 220px; }
+.broker-editor .broker-availability { display:flex; align-items:center; }
+.broker-editor .broker-availability input { width:auto; }
+.broker-editor [data-close-brokers] { display:none; }
+.broker-modal [data-close-brokers] { display:block; }
+.broker-editor .broker-feedback:empty { display:none; }
+.broker-editor .table-scroll { overflow-x:auto; }
+.broker-editor td { overflow-wrap:anywhere; }
+@media(max-width:599px) {
+  .app .broker-editor .data-table { min-width:0; table-layout:fixed; }
+  .app .broker-editor .data-table th,.app .broker-editor .data-table td { padding:9px 6px; white-space:normal; }
+  .app .broker-editor .data-table th:first-child { width:26px; }
+  .app .broker-editor .data-table button { white-space:normal; padding:7px; font-size:12px; }
+}

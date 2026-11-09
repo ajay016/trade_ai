@@ -17,7 +17,7 @@ from operations import views as operations
 from . import forms
 from uuid import UUID
 from django.http import Http404
-from django.core.exceptions import ValidationError, PermissionDenied
+from django.core.exceptions import ValidationError, PermissionDenied, ImproperlyConfigured, ObjectDoesNotExist
 import uuid
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 
@@ -394,6 +394,8 @@ class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 
 
+@sensitive_post_parameters('password', 'login')
+@sensitive_variables()
 @never_cache
 @require_http_methods(['GET','POST'])
 def account_register(request):
@@ -403,15 +405,36 @@ def account_register(request):
     if request.method == 'POST':
         inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
         try:
+            from django.conf import settings
+            local = settings.DEBUG and request.META.get('REMOTE_ADDR') in ('127.0.0.1','::1') and request.get_host().split(':')[0] in ('localhost','127.0.0.1')
+            if not request.is_secure() and not local:
+                raise ValidationError('Use HTTPS to submit broker credentials')
+            password = request.POST.get('password', '')
+            if not 1 <= len(password) <= 256 or any(ord(c) < 32 for c in password):
+                raise ValidationError('Enter your MT5 trading password')
             handler, _, payload, kwargs = forms.decode('account', request.POST)
             if payload['environment'] != request.POST.get('environment', payload['environment']):
                 raise ValidationError('Choose an MT5 server for the selected account type.')
             response = invoke(request, handler, payload, **kwargs)
             result = json.loads(response.content)
             if response.status_code < 400:
-                url = reverse('account-connection', args=[result['account']['id']])
+                account_id = UUID(result['account']['id'])
+                url = reverse('account-connection', args=[account_id])
+                from operations.account_onboarding import connect_registered
+                from .templatetags.presentation import ACCOUNT_ISSUES
+                try:
+                    connection = connect_registered(request.user, account_id, payload['login'], password)
+                    code = connection['status']
+                    verified = code in ('DEMO_LOGIN_VERIFIED', 'LIVE_LOGIN_VERIFIED')
+                    message = ('Account connected. Review the account and activate trading when ready.' if verified else
+                        'Account saved. ' + ACCOUNT_ISSUES.get(code, 'Connection has not been verified yet') + '. Open connection details to continue.')
+                except (ValidationError, ImproperlyConfigured, ObjectDoesNotExist, OSError) as exc:
+                    verified = False
+                    code = 'CONNECTION_SETUP_INCOMPLETE'
+                    message = 'Account saved; connection incomplete. ' + (' '.join(exc.messages) if isinstance(exc, ValidationError) else 'The connection service is unavailable. Open connection details to retry.')
                 if inline:
-                    return JsonResponse({'message': 'Account registered. Continue to connection setup.', 'url': url})
+                    return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code})
+                messages.info(request, message)
                 return redirect(url)
             error = result.get('detail') or 'Account registration could not be completed.'
         except ValidationError as exc:
@@ -572,23 +595,29 @@ def provisioning(request):
 def broker_catalogue(request):
     if not allowed(request):return redirect('/login/')
     if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
-    from trading.catalogue import save_entry
-    from trading.models import BrokerServer
+    from trading.catalogue import save_broker
+    from trading.models import Broker
     from .tables import paginate
     from django.db.models import Q
     if request.method=='POST':
         try:
-            save_entry(request.user,request.POST.get('broker'),request.POST.get('server'),
-                request.POST.get('environment'),request.POST.get('active')=='on')
-            messages.success(request,'Broker server saved. Existing accounts and execution settings are unchanged.')
-        except ValidationError as exc:messages.error(request,'; '.join(exc.messages))
+            row=save_broker(request.user,request.POST.get('broker'),active=request.POST.get('active')=='on')
+            message='Broker saved. Users enter their own MT5 server when connecting an account.'
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'message':message,'id':str(row.pk)})
+            messages.success(request,message)
+        except ValidationError as exc:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error':'; '.join(exc.messages)},status=400)
+            messages.error(request,'; '.join(exc.messages))
         return redirect('broker-catalogue')
-    query=BrokerServer.objects.all();search=request.GET.get('search','').strip()
+    query=Broker.objects.all();search=request.GET.get('search','').strip()
     if len(search)>100:return HttpResponse('Search too long',status=400)
-    if search:query=query.filter(Q(broker__icontains=search)|Q(server__icontains=search))
-    try:rows,paging,headers=paginate(request,query,{'broker':'broker','server':'server','type':'environment'},'broker')
+    if search:query=query.filter(name__icontains=search)
+    try:rows,paging,headers=paginate(request,query,{'broker':'name'},'broker')
     except ValueError:return HttpResponse('Invalid table query',status=400)
-    return render(request,'portal/broker_catalogue.html',dict(title='Broker catalogue',rows=rows,paging=paging,headers=headers))
+    template='portal/broker_editor.html' if request.headers.get('X-Requested-With') == 'XMLHttpRequest' else 'portal/broker_catalogue.html'
+    return render(request,template,dict(title='Brokers',rows=rows,paging=paging,headers=headers))
 
 
 @never_cache
@@ -704,10 +733,26 @@ def action(request, action):
 
 @never_cache
 @require_http_methods(["GET"])
-def workspace(request,page='overview',account_id=None):
+def workspace(request,page='overview',account_id=None,customer_id=None):
     if not allowed(request):return redirect('/login/')
     if page not in PAGES:raise Http404
     root=request.user.is_superuser
+    from trading.workspace_scope import customer as scoped_customer, accounts as scoped_accounts
+    if customer_id:
+        request.GET=request.GET.copy();request.GET['customer']=str(customer_id)
+    if page in ('overview','accounts','trades'):
+        request.GET=request.GET.copy()
+        # An explicit account-detail link may target a customer's account, but
+        # the personal directory must never silently become the whole fleet.
+        explicit=account_id or (request.GET.get('account') if len(request.GET.getlist('account'))==1 else None)
+        if root and explicit and not request.GET.get('customer') and not request.GET.get('scope'):
+            from trading.models import TradingAccount
+            try:target=TradingAccount.objects.select_related('owner').filter(pk=explicit).first()
+            except (ValueError,ValidationError):target=None
+            if target and target.owner_id!=request.user.pk:
+                request.GET['customer']=str(target.owner.public_id)
+        request.GET.setdefault('scope','personal')
+    selected_customer=scoped_customer(request)
     if page in ('accounts','trades','users','incidents','notifications','controllers') and not account_id:
         request.GET=request.GET.copy()
         request.GET.setdefault('page','1')
@@ -716,14 +761,20 @@ def workspace(request,page='overview',account_id=None):
     menu=['overview','accounts','trades','users','packages','incidents','controllers','help'] if root else ['overview','accounts','trades','subscription','notifications','profile','help']
     c={'title':PAGES[page],'page':page,'root':root,'nav':[(p,PAGES[p]) for p in menu],
        'mobile_nav':[(p,PAGES[p]) for p in menu[:3]]+[('more','More')]}
+    c['selected_customer']=selected_customer
+    c['account_scope']=request.GET.get('scope','')
     try:
         metadata_request=copy.copy(request)
         if page!='accounts' or account_id:
             from django.http import QueryDict
-            metadata_request.GET=QueryDict('')
+            metadata_request.GET=QueryDict('',mutable=True)
+            for key in ('scope','customer'):
+                if request.GET.get(key):metadata_request.GET[key]=request.GET[key]
         if page != 'packages':
             c.update(read(metadata_request,accounts.accounts))
-        if account_id:c['selected']=read(request,accounts.account,account_id=account_id)['account']
+        if account_id:
+            if not scoped_accounts(request).filter(pk=account_id).exists():raise Http404
+            c['selected']=read(request,accounts.account,account_id=account_id)['account']
         if page == 'overview' or (page == 'accounts' and account_id):
             snapshot_request=copy.copy(request)
             if account_id:
@@ -734,7 +785,7 @@ def workspace(request,page='overview',account_id=None):
         if page=='overview':
             from trading.models import TradingAccount
             from reporting.models import BrokerSnapshot
-            visible=TradingAccount.visible_to(request.user)
+            visible=scoped_accounts(request)
             c['account_count']=visible.count()
             c['captured_accounts']=BrokerSnapshot.objects.filter(account__in=visible).values('account_id').distinct().count()
             # Overview is a short summary, not a second unbounded account directory.

@@ -1,32 +1,19 @@
 <section class="register-room" data-registration>
-  <header><div><p class="account-kicker">MetaTrader 5</p><h2 id="register-title">Add an account</h2></div>
-    <button type="button" class="dismiss-register" data-close-registration aria-label="Close add account">&times;</button>
-  </header>
-  <form method="post" action="{% url 'account-register' %}" class="mt5-register-form">{% csrf_token %}
-    <fieldset class="account-modes"><legend>Account type</legend>
-      <label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label>
-      <label><input type="radio" name="environment" value="live"><span>Real</span></label>
-    </fieldset>
-    {% if request.user.is_superuser %}<p>Owner account · No subscription required.</p>{% endif %}
-    <div class="register-fields">
-    {% for f in form.fields %}
-      {% if f.type == 'hidden' %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">
-      {% elif f.name == 'broker_profile' %}
-        <label>{{ f.label }}<select aria-label="MT5 server" name="broker_profile" data-options-url="{{ f.options_url }}" data-placeholder="Search broker or MT5 server"><option value=""></option>{% for id,name in f.options %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
-        <fieldset class="account-modes"><legend>Server selection</legend>
-          <label><input type="radio" name="server_entry" value="listed" checked><span>Listed server</span></label>
-          <label><input type="radio" name="server_entry" value="custom"><span>Enter my server</span></label>
-        </fieldset>
-        <div class="custom-mt5-server"><label>Broker name<input name="broker" maxlength="80" placeholder="As shown by your broker"></label>
-        <label>Exact MT5 server<input name="server" maxlength="120" placeholder="Server from your broker account"></label></div>
-      {% elif f.name != 'environment' %}
-        <label>{{ f.label }}<input name="{{ f.name }}" {% if f.name == 'login' %}inputmode="numeric" pattern="[0-9]+" maxlength="20" placeholder="Numeric login from MT5"{% elif f.name == 'server' %}placeholder="Exact server name"{% elif f.name == 'label' %}placeholder="Name for your dashboard"{% endif %} required></label>
-      {% endif %}
-    {% endfor %}
-    </div>
-    <p class="mode-note demo-note">Use the MT5 server and numeric login issued by your broker. After a terminal is assigned, enter your MT5 password in the secure connection step.</p>
-    <p class="mode-note real-note">Verify your real MT5 login first. Trading starts only when you choose Activate trading; real accounts use real funds.</p>
-    <div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit">Register account details</button></div>
-  </form>
-  <div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
+<header><div><p class="account-kicker">MetaTrader 5</p><h2 id="register-title">Add an account</h2></div><button type="button" class="dismiss-register" data-close-registration aria-label="Close add account">&times;</button></header>
+<form method="post" action="{% url 'account-register' %}" class="mt5-register-form">{% csrf_token %}
+<input type="hidden" name="request_id" value="{{ form.request_id }}">
+<fieldset class="account-modes"><legend>Account type</legend><label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label><label><input type="radio" name="environment" value="live"><span>Real</span></label></fieldset>
+{% if request.user.is_superuser %}<p>Admin account · No subscription required.</p>{% endif %}
+{% if not form.has_brokers %}<p role="status" class="notice">No brokers are available yet. {% if request.user.is_superuser %}<a href="{% url 'broker-catalogue' %}">Add a broker</a> before connecting an account.{% else %}Contact your administrator to add your broker.{% endif %}</p>{% endif %}
+<div class="register-fields">
+<label>Account label<input name="label" maxlength="100" placeholder="Name for your dashboard" required></label>
+<label>Broker<select name="broker_id" aria-label="Broker" data-options-url="/workspace/options/brokers/" data-placeholder="Search brokers" required><option value=""></option>{% for broker in form.brokers %}<option value="{{ broker.pk }}">{{ broker.name }}</option>{% endfor %}</select></label>
+<label class="registration-wide">MT5 server<input name="server" aria-label="MT5 server" maxlength="120" placeholder="Exact server provided for your account" required><small>Copy the server name from your broker's account details.</small></label>
+<label>MT5 login<input name="login" inputmode="numeric" pattern="[0-9]+" maxlength="20" autocomplete="off" placeholder="Your numeric MT5 account login" required></label>
+<label>MT5 password<input name="password" aria-label="MT5 password" type="password" maxlength="256" autocomplete="new-password" required><small>Use your trading password, not the read-only investor password.</small></label>
+</div>
+<p class="mode-note demo-note">We'll prepare a separate terminal and verify your login. Trading stays off until you activate the account.</p>
+<p class="mode-note real-note">This is a real-money account. Connecting verifies access; trading stays off until you activate it.</p>
+<div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers %}disabled{% endif %}>Connect account</button></div>
+</form><div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
 </section>
