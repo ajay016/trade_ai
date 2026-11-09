@@ -1,3 +1,14 @@
+## November 10 — broker reporting and loaded native recovery
+
+- `web/reporting/execution_proof.py`: validates existing native open-history evidence separately from closed-history evidence; not execution authority.
+- `web/reporting/history_clock.py`: approved UTC/server-clock conversion and bounded query windows; rejects ambiguous timestamps.
+- `web/reporting/deal_clock.py`: verified separate timestamp corrections, immutable original deal evidence and effective report-time query.
+- `web/reporting/migrations/0008_broker_history_clock.py`, `0009_broker_correction_rows.py`: clock provenance/corrections and distinct broker adjustment type.
+- `web/reporting/test_history_clock.py`: capture/query bounds, DST, old-row preservation, rollback, corrected date filters/CSV and account configuration.
+- Existing reporting collector/import/attribution/outcome/views/audit now use these paths. Existing native-proof and correction-row regression extended.
+- `src/trading_app/p2/signals/evidence_audit.py`: offline audit no longer asserts a worker deployment state it cannot observe.
+- `docs/product_reload_reporting_20261110.md`: loaded fix, actual account results, report recovery, retained audit, exact tests and remaining work.
+
 November 10 / pending recovery continuation:
 - `src/trading_app/p2/demo/native_broker.py`: lost cancellation responses reconcile exact broker evidence; no repeated REMOVE.
 - `tests/test_p2_pending_native.py`: confirmed cancellation, uncertain response and racing fill outcomes.

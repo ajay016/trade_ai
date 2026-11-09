@@ -9,7 +9,8 @@ from django.db import transaction
 
 from .broker_import import validate, fingerprint
 from .models import Deal, DealAttribution
-from .services import record_deal
+from .execution_proof import verified_history
+from .deal_clock import record_captured_deal
 
 
 def read_stable(path, limit=20*1024*1024):
@@ -86,7 +87,7 @@ def attribute_verified_ledger(account,capture,ledger,payloads):
     tickets={}
     for attempt in attempts.values():
         evidence=attempt.get('evidence') or {}
-        if attempt.get('status') not in ('FILLED','CLOSED') or evidence.get('history_verified') is not True:
+        if attempt.get('status') not in ('FILLED','CLOSED') or not verified_history(attempt,allow_legacy_status=True):
             continue
         req=attempt.get('request') or {}
         position=evidence.get('position_id')
@@ -110,7 +111,8 @@ def attribute_verified_ledger(account,capture,ledger,payloads):
         existing=Deal.objects.filter(account=account,source_id=source).first()
         if existing is None:
             raise ValidationError('Import broker evidence before attribution')
-        _,created=record_deal(account,payload)
+        capture_digest=hashlib.sha256(json.dumps(capture,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+        _,created=record_captured_deal(account,payload,row,capture.get('source_clock','utc'),capture_digest)
         assert not created
         match=tickets.get(row['ticket'])
         if match is None:

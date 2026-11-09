@@ -10,6 +10,7 @@ from django.views.decorators.http import require_GET
 from accounts.views import authenticated
 from trading.models import TradingAccount
 from .models import Deal, Observation, BrokerSnapshot
+from .deal_clock import effective_deals, report_at
 
 
 def scope(request):
@@ -39,10 +40,10 @@ def deal_query(request, accounts):
     end = date.fromisoformat(request.GET.get("end", str(today + timedelta(days=1))))
     if not 0 < (end - start).days <= 366:
         raise ValueError
-    query = Deal.objects.filter(account__in=accounts, occurred_at__gte=datetime.combine(start, time(), tz.utc),
-                                occurred_at__lt=datetime.combine(end, time(), tz.utc))
+    query = effective_deals().filter(account__in=accounts, report_at__gte=datetime.combine(start, time(), tz.utc),
+                                report_at__lt=datetime.combine(end, time(), tz.utc)).order_by("-report_at", "-id")
     kind=request.GET.get('kind','all')
-    if kind not in ('all','trade','cashflow'):raise ValueError
+    if kind not in ('all','trade','cashflow','adjust'):raise ValueError
     if kind!='all':query=query.filter(kind=kind)
     from django.db.models import Q
     search=request.GET.get('search','').strip()
@@ -70,7 +71,7 @@ def deal_query(request, accounts):
 def deal_data(obj):
     attributed = getattr(obj,'attribution',None)
     return {"id": str(obj.id), "account": str(obj.account_id), "account_label": obj.account.label,
-            "occurred_at": obj.occurred_at.isoformat(), "kind": obj.kind, "origin": 'bot' if attributed else obj.origin,
+            "occurred_at": report_at(obj).isoformat(), "kind": obj.kind, "origin": 'bot' if attributed else obj.origin,
             "signal_key": attributed.signal_key if attributed else None,
             "allocation": attributed.allocation if attributed else None,
             "currency": obj.currency, "symbol": obj.symbol, "side": obj.side, "entry": obj.entry,
@@ -97,7 +98,7 @@ def reports(request):
         from portal.tables import paginate
         try:
             page,paging,headers=paginate(request,query.select_related('account','attribution'),
-                {'time':'occurred_at','account':'account__label','symbol':'symbol','volume':'volume','profit':'profit'},'-time')
+                {'time':'report_at','account':'account__label','symbol':'symbol','volume':'volume','profit':'profit'},'-time')
         except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
         rows=page.object_list;offset=(page.number-1)*paging['size']
     else:rows=query.select_related('account','attribution')[offset:offset+100]

@@ -39,13 +39,21 @@ class Command(BaseCommand):
             except (ValueError,ValidationError):
                 raise CommandError('Use an existing product account UUID') from None
         root=settings.BASE_DIR.parent
+        source_clock='utc'
+        if options['account']:
+            from operations.models import AccountConfiguration
+            configuration=AccountConfiguration.objects.filter(account_id=options['account'],state='APPROVED').order_by('-created_at').first()
+            if configuration:
+                source_clock=configuration.manifest.get('source_clock','utc')
+                if source_clock not in ('utc','icmarkets-server'):
+                    raise CommandError('INVALID_HISTORY_CLOCK; controller unchanged')
         python=root/'venv/Scripts/python.exe'
         if not python.is_file():
             raise CommandError('The existing Windows MT5 virtual environment was not found; standalone capture is Windows-only')
         try:
             window = ['--start',options['start'],'--end',options['end']] if options['start'] else ['--days',str(options['days'])]
             result=subprocess.run([str(python),str(settings.BASE_DIR/'reporting/mt5_source.py'),
-                '--terminal-path',options['terminal_path'],*window],
+                '--terminal-path',options['terminal_path'],'--source-clock',source_clock,*window],
                 capture_output=True,text=True,timeout=60,cwd=root,
                 env={k:v for k,v in os.environ.items() if not k.startswith('WEB_')},
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -58,7 +66,7 @@ class Command(BaseCommand):
             code=payload.get('status')
             allowed={'WAITING_FOR_MT5','MT5_DISCONNECTED','MT5_READ_FAILED','MT5_CONNECTION_FAILED',
                      'ACCOUNT_CHANGED_DURING_CAPTURE','CAPTURE_TOO_LARGE_USE_SHORTER_WINDOW','CAPTURE_UNAVAILABLE',
-                     'TERMINAL_CHECK_FAILED','UNSUPPORTED_ACCOUNT_MODE','INVALID_CAPTURE_WINDOW'}
+                     'TERMINAL_CHECK_FAILED','UNSUPPORTED_ACCOUNT_MODE','INVALID_CAPTURE_WINDOW','ACCOUNT_HISTORY_CLOCK_AMBIGUOUS'}
             raise CommandError((code if code in allowed else 'CAPTURE_UNAVAILABLE')+'; no import or orders; controller unchanged')
         if not isinstance(payload.get('file'),str):
             raise CommandError('Unexpected capture destination; import refused')

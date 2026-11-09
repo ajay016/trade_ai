@@ -52,7 +52,7 @@ def record_deal(account, values):
     if data.get("kind") == "trade":
         if not data.get("symbol") or data.get("side") not in ("BUY", "SELL") or data.get("entry") not in ("in", "out", "inout") or data["volume"] <= 0 or data["cashflow"]:
             raise ValidationError("Trade evidence needs symbol, side, entry type and positive volume, without cash flow")
-    elif data.get("kind") == "cashflow":
+    elif data.get("kind") in ("cashflow", "adjust"):
         if any(data[n] for n in ("volume", "profit", "commission", "swap", "fee")) or any(data.get(n) for n in ("symbol", "side", "entry")):
             raise ValidationError("Cash flow must not be reported as trading performance")
     return _record(Deal, account, data, allowed)

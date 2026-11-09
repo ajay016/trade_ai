@@ -9,7 +9,9 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
-from .models import AllocationOutcome, SignalOutcome, Deal
+from .models import AllocationOutcome, SignalOutcome
+from .execution_proof import verified_history
+from .deal_clock import effective_deals, report_at
 
 COSTS = ('profit', 'commission', 'swap', 'fee')
 FINAL = {'CLOSED', 'NO_TRADE'}
@@ -57,7 +59,7 @@ def projection(attempt, capture, deals):
         exit_volume=Decimal(0), net=None, costs={}, deal_sources=[], opened_at=None, closed_at=None,
         activity_at=activity, observed_at=at, broker_status=status, position_id=position,
         state='INCOMPLETE', reason='BROKER_HISTORY_NOT_VERIFIED')
-    if proof.get('history_verified') is not True or proof.get('status') != status:
+    if not verified_history(attempt):
         return row
     if status in ('CANCELED', 'EXPIRED', 'REJECTED'):
         # These terminal pending-order proofs are produced only after the native
@@ -86,19 +88,19 @@ def projection(attempt, capture, deals):
         if (not link or link.signal_key != signal or link.allocation != req['allocation']
             or link.position_id != position or deal.kind != 'trade' or deal.entry not in ('in', 'out')
             or deal.symbol != req['symbol'] or deal.side != expected or deal.volume <= 0
-            or deal.currency != row['currency'] or deal.occurred_at > at):
+            or deal.currency != row['currency'] or report_at(deal) > at):
             row['reason'] = 'DEAL_OWNERSHIP_OR_CHRONOLOGY_CONFLICT'
             return row
     entries = [d for d in selected if d.entry == 'in']
     exits = [d for d in selected if d.entry == 'out']
     row.update(entry_volume=sum((d.volume for d in entries), Decimal(0)),
         exit_volume=sum((d.volume for d in exits), Decimal(0)), deal_sources=sorted(d.source_id for d in selected),
-        opened_at=min((d.occurred_at for d in entries), default=None),
-        activity_at=max(d.occurred_at for d in selected))
+        opened_at=min((report_at(d) for d in entries), default=None),
+        activity_at=max(report_at(d) for d in selected))
     if row['entry_volume'] != requested or row['exit_volume'] > requested:
         row['reason'] = 'ENTRY_OR_EXIT_VOLUME_INCOMPLETE'
         return row
-    if exits and min(d.occurred_at for d in exits) < max(d.occurred_at for d in entries):
+    if exits and min(report_at(d) for d in exits) < max(report_at(d) for d in entries):
         row['reason'] = 'DEAL_CHRONOLOGY_CONFLICT'
         return row
     costs = {k:sum((getattr(d,k) for d in selected), Decimal(0)) for k in COSTS}
@@ -113,7 +115,7 @@ def projection(attempt, capture, deals):
     present = [p for p in capture['positions'] if p['identifier'] == position]
     if status == 'CLOSED' and row['exit_volume'] == requested and not present:
         row.update(state='CLOSED', reason='ENTRY_EXIT_AND_COSTS_VERIFIED', net=net,
-            closed_at=max(d.occurred_at for d in exits))
+            closed_at=max(report_at(d) for d in exits))
     elif (status == 'FILLED' and row['exit_volume'] == 0 and len(present) == 1
           and number(present[0]['volume']) == requested and present[0]['symbol'] == req['symbol']
           and present[0]['type'] == (0 if req['side'] == 'BUY' else 1)):
@@ -140,7 +142,7 @@ def project_verified_ledger(account, capture, ledger, digest):
     deals = {}
     sources = sorted(sources)
     for offset in range(0, len(sources), 2000):
-        deals.update((d.source_id,d) for d in Deal.objects.filter(account=account,source_id__in=sources[offset:offset+2000]).select_related('attribution'))
+        deals.update((d.source_id,d) for d in effective_deals().filter(account=account,source_id__in=sources[offset:offset+2000]).select_related('attribution'))
     changed = 0
     for key,attempt in ledger['attempts'].items():
         hashed = hashlib.sha256(key.encode()).hexdigest()
@@ -172,7 +174,7 @@ def project_verified_ledger(account, capture, ledger, digest):
             for row in rows:
                 totals[row.currency] += row.net
         values = dict(state=state,
-            reason='BOTH_TARGETS_RESOLVED' if complete else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
+            reason='BOTH_TARGETS_RESOLVED' if complete else 'POSITIONS_OPEN_AT_CAPTURE' if state=='OPEN' else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
             totals={k:str(v) for k,v in totals.items()}, activity_at=max(r.activity_at for r in rows),
             observed_at=max(r.observed_at for r in rows))
         old = old_signals.get(signal)

@@ -12,8 +12,9 @@ from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
 from .models import BrokerSnapshot
-from .services import record_deal
 from .mt5_source import ACCOUNT_FIELDS, POSITION_FIELDS, DEAL_FIELDS
+from .history_clock import utc_stamp, CLOCKS
+from .deal_clock import record_captured_deal
 
 
 def exact(data, keys):
@@ -70,9 +71,12 @@ def fingerprint(broker, server, login):
 
 
 def validate(data):
-    exact(data, ['schema','collection_id','observed_at','window_start','window_end','account','positions','deals'])
-    if type(data['schema']) is not int or data['schema'] != 1:
+    exact(data, ['schema','collection_id','observed_at','window_start','window_end','account','positions','deals'] + (['source_clock'] if data.get('schema') == 2 else []))
+    if type(data['schema']) is not int or data['schema'] not in (1, 2):
         raise ValidationError('Unsupported report schema')
+    clock=data.get('source_clock','utc')
+    if clock not in CLOCKS:
+        raise ValidationError('Unsupported report clock')
     try:
         source = str(UUID(data['collection_id']))
     except (ValueError, TypeError, AttributeError):
@@ -109,7 +113,7 @@ def validate(data):
             raise ValidationError('Duplicate deal inside capture')
         tickets.add(ticket)
         try:
-            stamp = datetime.fromtimestamp(number(row['time_msc'])/1000, utc.utc)
+            stamp = utc_stamp(number(row['time_msc']), clock)
         except (OverflowError,ValueError,OSError):
             raise ValidationError('Invalid broker timestamp') from None
         if not start <= stamp < end:
@@ -126,10 +130,12 @@ def validate(data):
             payload.update(kind='trade',symbol=row['symbol'],side='BUY' if row['type']==0 else 'SELL',
                            entry={0:'in',1:'out',2:'inout',3:'out'}[row['entry']],
                            **{k:values[k] for k in ('volume','profit','commission','swap','fee')})
-        elif row['type'] in (2,3,6):
+        elif row['type'] in (2,3,5,6):
             if row['symbol'] or any(values[k] for k in ('volume','commission','swap','fee')):
                 raise ValidationError('Unexpected cashflow fields')
-            payload.update(kind='cashflow',cashflow=values['profit'])
+            # DEAL_TYPE_CORRECTION is a balance adjustment, not trading P&L or
+            # evidence of a deposit. Preserve even zero-value correction rows.
+            payload.update(kind='adjust' if row['type']==5 else 'cashflow',cashflow=values['profit'])
         else:
             # Never silently discard fees/corrections or mislabel them as deposits.
             raise ValidationError('Unsupported broker accounting type; import not applied')
@@ -152,11 +158,12 @@ def import_capture(account, data):
             raise ValidationError('Capture identifier reused with changed data')
         return previous, 0, False
     created = 0
+    raw_rows={r['ticket']:r for r in data['deals']}
     for payload in deals:
-        _, added = record_deal(account,payload)
+        _, added = record_captured_deal(account,payload,raw_rows[int(payload['source_id'].split(':')[1])],data.get('source_clock','utc'),digest)
         created += added
     snapshot = BrokerSnapshot(account=account,source_id=source,digest=digest,occurred_at=at,
-        window_start=start,window_end=end,currency=raw['currency'],balance=balances['balance'],equity=balances['equity'],
+        window_start=start,window_end=end,source_clock=data.get('source_clock','utc'),currency=raw['currency'],balance=balances['balance'],equity=balances['equity'],
         floating_profit=balances['profit'],margin=balances['margin'],free_margin=balances['margin_free'],credit=balances['credit'],
         positions=positions,deal_count=len(deals),
         trading_net=sum((sum((d.get(k,Decimal(0)) for k in ('profit','commission','swap','fee')),Decimal(0)) for d in deals),Decimal(0)),

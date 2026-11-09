@@ -27,7 +27,7 @@ class Evidence(models.Model):
 
 class Deal(Evidence):
     """Individual broker accounting rows, not inferred winning/losing signals."""
-    kind = models.CharField(max_length=8, choices=[("trade", "Trade"), ("cashflow", "Cash flow")])
+    kind = models.CharField(max_length=8, choices=[("trade", "Trade"), ("cashflow", "Cash flow"), ("adjust", "Broker adjustment")])
     origin = models.CharField(max_length=8, choices=[("bot", "Bot"), ("manual", "Manual"), ("unknown", "Unknown")])
     currency = models.CharField(max_length=3, validators=[RegexValidator(r"^[A-Z]{3}$")])
     symbol = models.CharField(max_length=32, blank=True)
@@ -62,9 +62,24 @@ class Observation(Evidence):
         indexes = [models.Index(fields=["account", "occurred_at"])]
 
 
+class DealClockCorrection(models.Model):
+    """Separate verified UTC interpretation; original broker row remains immutable."""
+    deal = models.OneToOneField(Deal, on_delete=models.CASCADE, related_name='clock_correction')
+    occurred_at = models.DateTimeField()
+    source_clock = models.CharField(max_length=32)
+    capture_digest = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError('Clock evidence is append-only')
+        return super().save(*args, **kwargs)
+
+
 class BrokerSnapshot(Evidence):
     """Complete allowlisted capture; a later failed/older import cannot erase it."""
     window_start = models.DateTimeField()
+    source_clock = models.CharField(max_length=32, default='utc')
     window_end = models.DateTimeField()
     currency = models.CharField(max_length=3)
     balance = models.DecimalField(max_digits=20, decimal_places=8)

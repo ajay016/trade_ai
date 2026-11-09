@@ -1,3 +1,7 @@
+## November 10 — existing-phase update (no new phases)
+
+8.6e–f / 8.8c: tested pending-cancel repair loaded into all three workers with positions preserved. Actual post-reload Exness TP1 close and runner break-even confirmed; no blind resend on repeat. 8.5e report evidence repaired and historical allocations resolved;15 legacy signal pairs and unknown origins remain. 2.1–2.2 retained audit rebuilt; it exposes remaining pending-replacement/compound-target implementation, not just market-open tests. [Detailed status, tests and remaining categories](product_reload_reporting_20261110.md). Risk and ML unchanged.
+
 # P2: Telegram signal collection and evaluation
 
 <!-- product-controller-reports-20261102-start -->

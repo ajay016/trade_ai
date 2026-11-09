@@ -59,6 +59,16 @@ class BrokerImportTests(TestCase):
         self.assertEqual(snapshot.positions[0]['price_open'],'4000')
         self.assertEqual(snapshot.trading_net,10)
 
+    def test_broker_corrections_are_retained_separately_from_trade_profit(self):
+        correction=copy.deepcopy(self.data['deals'][1]);correction.update(ticket=102,type=5,profit=0)
+        self.data['deals'].append(correction)
+        snapshot,count,_=import_capture(self.account,self.data)
+        self.assertEqual(count,3);self.assertEqual(snapshot.trading_net,10)
+        row=Deal.objects.get(source_id='mt5:102');self.assertEqual(row.kind,'adjust');self.assertEqual(row.cashflow,0)
+        self.data['collection_id']=str(uuid.uuid4());correction.update(ticket=103,profit=-3)
+        snapshot,count,_=import_capture(self.account,self.data)
+        self.assertEqual(snapshot.trading_net,10);self.assertEqual(snapshot.cashflow,997)
+
     def test_identical_retry_and_overlapping_capture_do_not_duplicate_deals(self):
         first,_,_=import_capture(self.account,self.data)
         second,count,created=import_capture(self.account,copy.deepcopy(self.data))

@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 import subprocess
 import uuid
+try:
+    from .history_clock import CLOCKS, query_window, utc_stamp
+except ImportError:  # Standalone collector uses the native MT5 virtual environment.
+    from history_clock import CLOCKS, query_window, utc_stamp
 
 ACCOUNT_FIELDS = ('login', 'server', 'currency', 'balance', 'equity', 'profit', 'margin', 'margin_free', 'credit')
 POSITION_FIELDS = ('ticket', 'identifier', 'symbol', 'type', 'volume', 'price_open', 'price_current', 'sl', 'tp', 'profit', 'swap', 'time_msc')
@@ -40,7 +44,7 @@ def selected(row, fields):
     return {field: getattr(row, field) for field in fields}
 
 
-def capture(mt5, terminal, start, end, process_check=running_terminal):
+def capture(mt5, terminal, start, end, process_check=running_terminal, *, source_clock='utc'):
     now = datetime.now(timezone.utc)
     if start.tzinfo is None or end.tzinfo is None or not timedelta(0) < end-start <= timedelta(days=31) or end > now:
         raise CaptureError('INVALID_CAPTURE_WINDOW')
@@ -55,7 +59,8 @@ def capture(mt5, terminal, start, end, process_check=running_terminal):
         if info is None or not info.connected or before is None:
             raise CaptureError('MT5_DISCONNECTED')
         positions = mt5.positions_get()
-        deals = mt5.history_deals_get(start, end)
+        query_start, query_end = query_window(start, end, source_clock)
+        deals = mt5.history_deals_get(query_start, query_end)
         after = mt5.account_info()
         if positions is None or deals is None or after is None:
             raise CaptureError('MT5_READ_FAILED')
@@ -70,10 +75,16 @@ def capture(mt5, terminal, start, end, process_check=running_terminal):
         account['environment'] = modes[after.trade_mode]
         # Broker history endpoints may include the upper boundary; keep a stable
         # half-open UTC interval so adjacent collection windows cannot overlap it.
-        rows = [selected(row, DEAL_FIELDS) for row in deals if start.timestamp()*1000 <= row.time_msc < end.timestamp()*1000]
-        return {'schema': 1, 'collection_id': str(uuid.uuid4()), 'observed_at': datetime.now(timezone.utc).isoformat(),
+        try:
+            rows = [selected(row, DEAL_FIELDS) for row in deals if start <= utc_stamp(row.time_msc, source_clock) < end]
+        except ValueError as exc:
+            raise CaptureError('ACCOUNT_HISTORY_CLOCK_AMBIGUOUS') from exc
+        data = {'schema': 1, 'collection_id': str(uuid.uuid4()), 'observed_at': datetime.now(timezone.utc).isoformat(),
                 'window_start': start.isoformat(), 'window_end': end.isoformat(), 'account': account,
                 'positions': [selected(row, POSITION_FIELDS) for row in positions], 'deals': rows}
+        if source_clock != 'utc':
+            data.update(schema=2, source_clock=source_clock)
+        return data
     finally:
         # Disconnects this Python client only; does not close the terminal or trades.
         mt5.shutdown()
@@ -85,6 +96,7 @@ def main():
     parser.add_argument('--days', type=int, default=1)
     parser.add_argument('--start')
     parser.add_argument('--end')
+    parser.add_argument('--source-clock', choices=CLOCKS, default='utc')
     args = parser.parse_args()
     if not 1 <= args.days <= 31:
         parser.error('--days must be 1–31')
@@ -94,7 +106,7 @@ def main():
             raise CaptureError('INVALID_CAPTURE_WINDOW')
         end = datetime.fromisoformat(args.end) if args.end else datetime.now(timezone.utc)
         start = datetime.fromisoformat(args.start) if args.start else end-timedelta(days=args.days)
-        data = capture(mt5, args.terminal_path, start, end)
+        data = capture(mt5, args.terminal_path, start, end, source_clock=args.source_clock)
         folder = Path(__file__).resolve().parents[2] / 'data/product_platform/broker_reports'
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / ('mt5_' + data['collection_id'] + '.json')

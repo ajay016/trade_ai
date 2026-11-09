@@ -57,3 +57,5 @@ class EvidenceAuditTests(TestCase):
         page=render(self.audit([self.row(1,'<script>alert(1)</script>')]))
         self.assertNotIn('<script>alert(1)</script>',page)
         self.assertIn('&lt;script&gt;',page)
+        self.assertIn('does not establish which code version',page)
+        self.assertNotIn('not deployed to the running process',page)

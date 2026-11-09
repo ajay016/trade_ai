@@ -8,7 +8,7 @@ Run these in the VS Code terminal or PowerShell. No npm command is required.
 
 **Current status is per account, not a promise from an earlier test.** Open [Accounts](http://127.0.0.1:8000/accounts/) after signing in. Inspect each account's activity, signal history and reports. A process being alive is not the same as listening or a signal being eligible.
 
-Windows managed-host scheduling and recovery are implemented separately from the web process. The November 9 background-recovery changes require a later planned host restart to load; this repair turn did not restart it. Actual host/market acceptance remains in the [current checklist](product_remaining_work.md).
+Windows managed-host scheduling and recovery are implemented separately from the web process. The November 10 approved reload loaded the tested native repair into all three workers; verify current account status rather than repeating a restart. Actual host/market acceptance remains in the [current checklist](product_remaining_work.md).
 
 Lost-authenticator preparation: **Profile → Security and backup codes**. [Recovery steps and optional commands](product_local_repairs_20261109.md#normal-panel-steps).
 

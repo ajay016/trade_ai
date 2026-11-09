@@ -82,6 +82,43 @@ class OutcomeTests(TestCase):
         self.assertEqual(row.state,'INCOMPLETE');self.assertIsNone(row.net)
         self.assertEqual(SignalOutcome.objects.get().totals,{})
 
+    def native_open(self):
+        self.capture['deals']=[d for d in self.capture['deals'] if d['entry']==0]
+        for allocation in (1,2):
+            self.capture['positions'].append(dict(ticket=900+allocation,identifier=100+allocation,
+                symbol='XAUUSD',type=0,volume=.02,price_open=4000,price_current=4001,
+                sl=3980,tp=4010,profit=2,swap=0,time_msc=self.capture['deals'][0]['time_msc']))
+            attempt=self.ledger['attempts'][f'target-{allocation}'];attempt['status']='FILLED'
+            attempt['request']['client_key']=f'key-{allocation}'
+            proof=attempt['evidence'];proof.pop('history_verified')
+            proof.update(status='FILLED',client_key=f'key-{allocation}',symbol='XAUUSD',side='BUY',
+                volume='.02',history_lookup='POSITION',deal_tickets=[allocation*10],net_realized_usd='-.5',
+                broker_amounts_signed=dict(profit='0',commission='-.5',swap='0',fee='0'))
+
+    def test_actual_native_open_contract_is_attributed_and_shown_open(self):
+        self.native_open();result=self.apply()
+        self.assertEqual(result['new_bot_links'],2)
+        self.assertEqual(list(AllocationOutcome.objects.values_list('state',flat=True)),['OPEN','OPEN'])
+        self.assertEqual(SignalOutcome.objects.get().state,'OPEN')
+        self.assertEqual(SignalOutcome.objects.get().totals,{})
+
+    def test_native_open_still_requires_exact_identity_and_current_position(self):
+        self.native_open();proof=self.ledger['attempts']['target-1']['evidence']
+        original=copy.deepcopy(proof)
+        for key,value in [('client_key','wrong'),('volume','.03'),('symbol','OTHER'),
+                          ('history_lookup',None),('status','CLOSED'),('history_verified',False)]:
+            with self.subTest(key=key):
+                proof.clear();proof.update(original);proof[key]=value;self.apply()
+                self.assertEqual(AllocationOutcome.objects.get(allocation=1).state,'INCOMPLETE')
+        proof.clear();proof.update(original)
+        self.capture['positions']=[];self.capture['collection_id']=str(uuid.uuid4());self.apply()
+        self.assertEqual(AllocationOutcome.objects.get(allocation=1).state,'INCOMPLETE')
+
+    def test_closed_native_shape_without_terminal_history_never_completes(self):
+        self.native_open()
+        attempt=self.ledger['attempts']['target-1'];attempt['status']='CLOSED';attempt['evidence']['status']='CLOSED'
+        self.apply();self.assertEqual(AllocationOutcome.objects.get(allocation=1).state,'INCOMPLETE')
+
     def test_cost_mismatch_missing_and_uncertain_proofs_not_final(self):
         proof=self.ledger['attempts']['target-1']['evidence']
         for value in ('123',None,'NaN'):

@@ -1,3 +1,9 @@
+## November 10 — loaded repair and remaining evidence
+
+[Current recovery/reporting continuation](product_reload_reporting_20261110.md). Approved three-worker reload preserved six open positions, exact protection and policy hashes. Actual later Exness signal: overlapping pair filled, TP1 closed, runner SL-to-entry confirmed; IC/customer kept existing margin rejection and wrong-target protection. No synthetic order tests while accounts occupied. 94 native/sequence/audit tests and175 isolated reporting/browser tests passed. Reporting corrections recovered missing history; ML unchanged.
+
+Retained nine-day audit is not full trading acceptance:569 actionable/review messages,271 missing retained live receipt,14 reviewed messages without current executable intent. Pending-contract replacement and compound/ordinal/price-target support are still implementation work; ambiguous/malformed statements must not be guessed. Preserve original phase numbers and make this distinction in future handoffs.
+
 # P2 continuation handoff
 
 <!-- product-controller-reports-20261102-start -->
