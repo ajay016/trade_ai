@@ -3,6 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
+from concurrent.futures import Future, ThreadPoolExecutor
+from threading import Event
+from time import monotonic
 from django.test import TestCase,TransactionTestCase,override_settings
 from django.utils import timezone
 from django.core.exceptions import ValidationError
@@ -18,6 +21,15 @@ class Child:
     pid=123456
     result=None
     def poll(self):return self.result
+
+
+class ImmediateExecutor:
+    """Deterministic completed jobs for single-account state-machine tests."""
+    def submit(self,callback,*args):
+        future=Future()
+        try:future.set_result(callback(*args))
+        except Exception as error:future.set_exception(error)
+        return future
 
 
 @override_settings(WORKER_GATEWAY_ENABLED=True,NATIVE_GRANTS_ENABLED=True,LIVE_SIGNALS_ENABLED=True,
@@ -36,11 +48,123 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
             expires_at=(self.now+timedelta(minutes=4)).isoformat(),key_id=str(self.key.pk))
         self.child=Child();self.launched=[]
         def launcher(path,secret):self.launched.append((path,secret));return self.child
-        self.supervisor=Supervisor(self.host.pk,Path(self.temp.name),inspector=lambda path:self.config,launcher=launcher)
+        self.supervisor=Supervisor(self.host.pk,Path(self.temp.name),inspector=lambda path:self.config,launcher=launcher,
+            recovery_executor=ImmediateExecutor())
         AccountLease.objects.filter(pk=self.a.pk).update(expires_at=self.now)
 
     def request(self,action):
         return control(self.root,self.a.pk,action,uuid4(),'Synthetic process test',source='cli')
+
+    def recovering_with_peer(self):
+        self.supervisor.step();self.supervisor.children.pop(self.a.pk)
+        AccountProcess.objects.filter(pk=self.a.pk).update(state='RECOVER_WAIT',next_recovery_at=timezone.now()-timedelta(seconds=1))
+        AccountProcess.objects.create(account=self.b,host=self.host,supervisor=self.supervisor.identity,
+            revision=1,state='RUNNING',code='TEST',pid=55)
+        self.supervisor.children[self.b.pk]=Child()
+
+    def test_slow_reconciliation_does_not_block_healthy_peer_or_host_ticks(self):
+        self.recovering_with_peer();entered=Event();release=Event()
+        def slow(*args):
+            entered.set()
+            if not release.wait(10):raise TimeoutError('synthetic stalled broker')
+        self.supervisor.recovery=slow
+        # Exercise the production thread wrapper, including connection cleanup.
+        self.supervisor.recovery_executor=None
+        try:
+            started=monotonic();self.supervisor.step()
+            self.assertLess(monotonic()-started,2)
+            self.assertTrue(entered.wait(2))
+            self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).state,'RECOVERING')
+            for _ in range(3):
+                self.supervisor.step()
+                self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
+            self.assertEqual(len(self.launched),1)
+            self.assertEqual(len(self.supervisor.recovery_jobs),1)
+            # A fresh observation can be persisted by the host while recovery
+            # is still waiting, without moving freshness limits or risk rules.
+            from .models import AccountWorker
+            observed=timezone.now()
+            AccountWorker.objects.filter(pk=self.b.pk).update(last_success_at=observed)
+            self.assertEqual(AccountWorker.objects.get(pk=self.b.pk).last_success_at,observed)
+        finally:
+            release.set()
+            self.supervisor.recovery_executor.shutdown(wait=True)
+        self.supervisor.step()
+        self.assertEqual(len(self.launched),2)
+        self.assertEqual(self.supervisor.recovery_jobs,{})
+
+    def test_pending_recovery_stop_rechecked_before_launch(self):
+        self.recovering_with_peer();future=Future()
+        from unittest.mock import Mock
+        self.supervisor.recovery_executor=Mock(submit=Mock(return_value=future))
+        self.supervisor.step();self.request('stop');future.set_result(None)
+        self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).code,'RECOVERY_INTENT_CHANGED')
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
+
+    def test_pending_recovery_approval_revocation_prevents_launch(self):
+        self.recovering_with_peer();future=Future()
+        from unittest.mock import Mock
+        self.supervisor.recovery_executor=Mock(submit=Mock(return_value=future))
+        self.supervisor.step();self.approval.enabled=False;self.approval.save()
+        future.set_result(None);self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).code,'ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
+
+    def test_executor_failure_does_not_stop_peer_supervision(self):
+        self.recovering_with_peer()
+        from unittest.mock import Mock
+        self.supervisor.recovery_executor=Mock(submit=Mock(side_effect=RuntimeError('synthetic executor closed')))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).code,'RECOVERY_SCHEDULER_UNAVAILABLE')
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
+        self.assertEqual(len(self.launched),1)
+
+    def test_pending_recovery_timeout_blocks_only_failed_account(self):
+        self.recovering_with_peer();future=Future()
+        from unittest.mock import Mock
+        self.supervisor.recovery_executor=Mock(submit=Mock(return_value=future))
+        self.supervisor.step();future.set_exception(ValidationError('ACCOUNT_OWNER_CLOSE_UNRESOLVED'))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).state,'BLOCKED')
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
+
+    def test_peer_can_renew_lease_and_authorize_signal_while_recovery_waits(self):
+        from .native_authorization import authorize
+        from .provisioning import prepare
+        from unittest.mock import Mock
+        self.supervisor.step()
+        prepare(self.root,self.b.pk,self.template.pk)
+        from .models import AccountWorker
+        AccountWorker.objects.filter(pk=self.b.pk).update(slot=self.b.terminalpreparation.slot)
+        AccountRuntimeControl.objects.create(account=self.b,desired='running',revision=1)
+        AccountProcess.objects.create(account=self.b,host=self.host,supervisor=self.supervisor.identity,
+            revision=1,state='RECOVER_WAIT',next_recovery_at=timezone.now()-timedelta(seconds=1))
+        # This second account's broker is deliberately pending. A's actual
+        # authorization service still checks its own lease, identity and rules.
+        future=Future();self.supervisor.recovery_executor=Mock(submit=Mock(return_value=future))
+        prepared=self.supervisor.prepared
+        with patch.object(self.supervisor,'prepared',side_effect=lambda account,*args,**kwargs:
+                (Path(self.temp.name)/'pending.json','fixture') if account==self.b.pk else prepared(account,*args,**kwargs)):
+            self.supervisor.step()
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=timezone.now()+timedelta(seconds=30))
+        result=authorize(account_id=self.a.pk,worker=self.worker,epoch=3,operation='entry',request_digest='c'*64,
+            account_key='a'*64,settings_digest='b'*64,identity=self.a.identity_fingerprint,
+            terminal_path=self.approval.terminal_path)
+        self.assertEqual(result['account_id'],str(self.a.pk))
+        self.assertFalse(future.done())
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RECOVERING')
+
+    def test_recovery_capacity_does_not_consume_attempt_until_slot_is_free(self):
+        self.recovering_with_peer();self.host.concurrency=1;self.host.save()
+        self.supervisor.recovery_jobs[uuid4()]=Future()
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).state,'RECOVER_WAIT')
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).recovery_attempts,0)
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
 
     def test_start_once_and_actual_handle_observed_without_readiness_claim(self):
         self.supervisor.step();self.supervisor.step()

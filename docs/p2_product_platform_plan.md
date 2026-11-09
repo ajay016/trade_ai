@@ -1,12 +1,10 @@
-## Current repair status — November 9
+## Current repair status — November 9 continuation
 
-**Broker names are admin-managed. Each account holder enters their own exact MT5 server, login and password.** There is no Listed server / Enter my server mode and no admin-maintained server dropdown. The prior contrary proposal was incorrect.
+Use the [current checklist](product_remaining_work.md) and [implementation/test record](product_local_repairs_20261109.md) for the current phased status. L1a–c, L2a–b, L3a, L3b and L4a have local implementations. L4b reporting is partial; L5 broker acceptance and L6 operational/load evidence remain. See the continuation record for exact tests and limitations, not the older checkpoints below.
 
-Implementation and phased status: [broker onboarding and workspace repairs](product_broker_onboarding_20261109.md). L1c, L1a and L1b.1 are implemented with targeted tests. Combined regression: 671/672 passed; the obsolete owner-pagination fixture was corrected and its browser rerun passed (2/2 focused checks). See the linked evidence for exact scope. Migration trading.0006 is applied locally. Actual FP Markets compatibility has not been established.
+Broker names are admin-managed. The account holder enters the exact MT5 server, login and password. There is no Listed server / Enter my server mode. Risk settings, trading processes and ML are unchanged.
 
-**Next: L1b.2**, lost-authenticator recovery with session revocation and re-enrollment. L2–L6 remain, plus the separate Live server and Payment + email work listed in that status document. This is not an all-local-complete claim. The [November 9 audit](product_full_audit_20261109.md) records the original findings and evidence; its unrepaired issues remain open. Trading processes, risk rules and ML are unchanged.
-
-The dated November 7 checkpoints below are historical. Use the current repair status above when they conflict.
+The November 7 checkpoints below are historical, not competing next-step lists.
 
 ## November 7 — shared execution and automatic key handover
 

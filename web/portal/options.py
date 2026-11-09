@@ -33,6 +33,11 @@ def options(request,kind):
         from operations.models import SignalStream
         query=SignalStream.objects.filter(name__icontains=term).order_by('name','pk')
         convert=lambda row:dict(id=row.name,text=row.name)
+    elif kind in ('fleet-accounts','demo-fleet-accounts'):
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        query=TradingAccount.objects.select_related('owner').filter(Q(label__icontains=term)|Q(broker__icontains=term)|Q(owner__email__icontains=term)).order_by('label','pk')
+        if kind=='demo-fleet-accounts':query=query.filter(environment='demo')
+        convert=lambda row:dict(id=str(row.pk),text=row.label+' · '+row.broker+' · '+row.owner.email)
     elif kind in ('accounts','demo-accounts'):
         from trading.workspace_scope import accounts as scoped_accounts
         query=scoped_accounts(request).filter(Q(label__icontains=term)|Q(broker__icontains=term)).order_by('label','pk')

@@ -1,10 +1,41 @@
 # Product checklist
 
-**Current November 9 implementation:** [completed/remaining work by category](product_broker_onboarding_20261109.md#current-completion-and-remaining-work). L1c broker-name onboarding, L1a personal/customer workspaces and L1b.1 maintenance email creation are implemented; the full run passed 671/672 tests, then the one outdated ownership fixture was corrected and its focused browser rerun passed. Next is L1b.2 lost-authenticator recovery. L2–L6, server deployment and payment/email acceptance remain. Admins add broker names; users enter their account-specific server/login/password. No actual FP Markets test or trading restart occurred.
+Current repair status: [November 9 local continuation](product_local_repairs_20261109.md). This is the current list; all dated snapshots below are historical.
 
-The audit and earlier snapshots below record their original checkpoints, not a second current plan.
+## Completed local implementation
 
-**Native audit result:** the separate136-test offline controller suite has133 passes and3 failures due to obsolete halt expectations for broker-confirmed management effects. Three follow-up evidence tests passed; the existing tests remain unchanged and red. Repair A10 alongside recovery acceptance; do not claim all suites pass. Details are in the November9 audit below.
+- L1a / 8.2, 8.4f: personal accounts separated from explicit customer/fleet workspaces.
+- L1b.1 / 8.1: maintenance user creation requires email.
+- L1b.2 / 8.1, 8.2: MFA backup-code generation, lost-device recovery, session revocation and replacement enrollment.
+- L1c / 8.4f: admin-managed broker names; each account holder enters their own exact server/login/password.
+- L2a / 8.4f: global expiring draft identity reservations and verified identity protection.
+- L2b / 8.5e: Demo/Real collection and attribution parity with exact identity/mode validation.
+- L3a / 8.6d–f: evidence-based per-account runtime status, unknown/stale states and useful next actions.
+- L3b / 8.6f: bounded background account recovery; completion rechecks current intent and launch gates. Isolated regression results are recorded in the continuation document.
+- L4a / 8.5e, 8.6g: independent account-state pagination and searchable fleet selectors, including account 301.
+- L4b partial / 8.5e, 8.2: trade/cashflow filters, coverage in exports and usable maintenance billing lists. Accounting rows are explicitly not called completed trades.
+
+## Local PC — left
+
+| Repair / existing phase | Remaining implementation | Separate acceptance |
+|---|---|---|
+| L4b / 8.5e | Evidence-backed completed position/allocation and channel-signal outcome views; retain unknown attribution where evidence is absent. | Reconcile available private historical evidence and verify collection coverage/age. |
+| L5 / 8.6c.3c, 8.6e–f, 8.8c | Fix only defects discovered by the controlled broker sequence. | Fresh multi-account entries, management, closes, uncertain sends and recovery with actual broker evidence. Not performed while trading must remain uninterrupted. |
+| L6 / 8.6g, 2.1–2.2 | Capacity changes only if measurements require them. | Sustained terminal/dispatch load and retained Telegram trading-day/message audit. Passing product tests does not finish this audit. |
+
+Immediate next implementation: L4b outcome evidence/reporting, before calling the report layer complete. Local automated repairs do not establish real-account or deployed acceptance.
+
+## Live server — left
+
+8.7c–f / 8.8d–e: blank Windows host provisioning, service identity, TLS/private networking, backups/restore, alerts, logoff/reboot and deployed recovery/capacity acceptance. Requires the selected host/domain.
+
+## Payment + email — left
+
+8.4d/g / 8.3g: Whop + crypto production acceptance and billing scheduling after hosting/domain. Production sender and delivery acceptance remain separate from local SMTP configuration. No new environment variables are required by this repair batch.
+
+ML stays with the other chat. MetaApi and native Android remain deferred. Risk policies and running trading processes are unchanged.
+
+## Historical checkpoints
 
 **Historical baseline — November 9 audit:** [findings and phased repair plan](product_full_audit_20261109.md). Local implementation is **not fully complete**: personal/customer account separation, admin email creation, Demo/Real reporting, global provisional identity handling, accurate status contracts, fleet pagination and MFA recovery need repair/completion. The audit restored isolated PostgreSQL 55438; all 649 existing product tests and four additional audit tests passed. Some audit tests reproduce defects rather than certify desired behaviour. No fixes or operational changes were made. Follow repair batches L1–L6 under the existing phases, separated into Local PC / Live server / Payment + email. Earlier snapshots below are historical, not the current next-step list. Risk settings and ML are unchanged.
 

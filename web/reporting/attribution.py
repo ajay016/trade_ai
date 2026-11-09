@@ -45,11 +45,11 @@ def attribute_capture(account, owner, capture, ledger, secret):
 @transaction.atomic
 def attribute_product_capture(account,actor,capture,ledger,workspace_binding,identity_secret):
     """Product-account provenance, independent of subscription or live trading."""
-    if not actor.is_active or not actor.is_superuser or account.environment!='demo':
-        raise ValidationError('Active owner and demo account required')
+    if not actor.is_active or not actor.is_superuser or account.environment not in ('demo','live'):
+        raise ValidationError('Active owner and supported account required')
     _,_,_,_,_,_,payloads=validate(capture)
     identity=capture['account']
-    if (identity['environment']!='demo' or not account.identity_fingerprint
+    if (identity['environment']!=account.environment or not account.identity_fingerprint
         or account.server!=identity['server'] or not hmac.compare_digest(
             fingerprint(account.broker,identity['server'],identity['login']),account.identity_fingerprint)):
         raise ValidationError('Capture belongs to another account')

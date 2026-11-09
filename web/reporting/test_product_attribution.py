@@ -75,6 +75,19 @@ class ProductAttributionTests(TestCase):
         self.actor=self.customer
         with self.assertRaises(ValidationError):self.apply()
 
+    def test_real_account_uses_same_provenance_and_rejects_demo_capture(self):
+        self.account.environment='live';self.account.save()
+        with self.assertRaises(ValidationError):self.apply()
+        self.capture['account']['environment']='live'
+        self.assertEqual(self.apply()['new_bot_links'],1)
+        self.assertEqual(self.apply()['new_bot_links'],0)
+        self.assertEqual(DealAttribution.objects.count(),1)
+
+    def test_demo_account_rejects_real_capture(self):
+        self.capture['account']['environment']='live'
+        with self.assertRaises(ValidationError):self.apply()
+        self.assertFalse(DealAttribution.objects.exists())
+
     def test_cli_reads_only_fixed_product_workspace(self):
         with TemporaryDirectory() as folder,override_settings(ACCOUNT_RUNTIME_ROOT=Path(folder)):
             workspace=Path(folder)/'workspaces'/str(self.account.pk);workspace.mkdir(parents=True)

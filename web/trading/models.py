@@ -61,6 +61,7 @@ class TradingAccount(models.Model):
     status = models.CharField(max_length=16, default="not_connected", editable=False)
     identity_fingerprint = models.CharField(max_length=64,unique=True,null=True,editable=False)
     pending_fingerprint = models.CharField(max_length=64,null=True,editable=False)
+    identity_claim_key = models.CharField(max_length=64,null=True,editable=False)
 
     @property
     def enrollment_fingerprint(self):
@@ -80,3 +81,10 @@ class TradingAccount(models.Model):
     def visible_to(cls, user):
         # Staff membership is not root permission; default scope is the owner.
         return cls.objects.all() if user.is_superuser else cls.objects.filter(owner=user)
+
+
+class AccountIdentityClaim(models.Model):
+    key = models.CharField(max_length=64, primary_key=True)
+    account = models.OneToOneField(TradingAccount, on_delete=models.CASCADE)
+    expires_at = models.DateTimeField(null=True)
+    verified = models.BooleanField(default=False)

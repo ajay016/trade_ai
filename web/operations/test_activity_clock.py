@@ -32,3 +32,25 @@ class ActivityClockTests(SimpleTestCase):
         now=datetime(2026,11,8,16,tzinfo=timezone.utc)
         self.assertEqual(self.status(now,paused=True),'Execution paused')
         self.assertEqual(self.status(now,lease=False),'Waiting for worker')
+
+    def test_account_epoch_pause_routes_and_blockers_share_one_contract(self):
+        now=datetime(2026,11,8,16,tzinfo=timezone.utc)
+        account=SimpleNamespace(pk='fixture')
+        base={'state':'RUNNING','heartbeat_at':now.isoformat(),'account_id':'fixture','epoch':2}
+        cases=[({},False,True,None,{}, {'channel'},{'channel'},'Disabled'),
+               ({},True,True,None,{}, {'channel'},{'channel'},'Listening for signals'),
+               ({'epoch':1},True,True,None,{}, {'channel'},{'channel'},'Waiting for worker'),
+               ({'account_id':'other'},True,True,None,{}, {'channel'},{'channel'},'Waiting for worker'),
+               ({'heartbeat_at':'broken'},True,True,None,{}, {'channel'},{'channel'},'Waiting for worker'),
+               ({},True,True,None,{'execution_paused':True},{'channel'},{'channel'},'Execution paused'),
+               ({},True,True,None,{},set(),set(),'No signal route'),
+               ({},True,True,None,{}, {'channel'},set(),'Waiting for Telegram publisher'),
+               ({},True,True,SimpleNamespace(state='RECOVERING',code='READ_ONLY_RECOVERY_STARTED'),{}, {'channel'},{'channel'},'Recovering connection'),
+               ({},True,True,SimpleNamespace(state='RECOVER_WAIT',code='WAITING_FOR_READ_ONLY_RECOVERY'),{}, {'channel'},{'channel'},'Waiting for recovery'),
+               ({},True,True,SimpleNamespace(state='BLOCKED',code='ACCOUNT_UNCERTAIN'),{}, {'channel'},{'channel'},'Needs attention')]
+        for changes,desired,lease,proc,report,routes,published,expected in cases:
+            with self.subTest(expected=expected,changes=changes),patch('operations.account_activity.runtime_root',return_value=Path('fixture')),patch('operations.account_activity.read_private',side_effect=[{**base,**changes},report]),patch('operations.account_activity.timezone.now',return_value=now):
+                result=activity(account,now,desired,lease,proc,0,routes,published,expected_epoch=2)
+                self.assertEqual(result['state'],expected)
+                self.assertEqual(result['execution_connected'],expected=='Listening for signals')
+                self.assertEqual(result['requested_state'],'running' if desired else 'stopped')

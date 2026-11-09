@@ -2,9 +2,11 @@
 
 Run these in the VS Code terminal or PowerShell. No npm command is required.
 
-**November 8:** the three clean-base demo accounts are already activated. Open **http://127.0.0.1:8000/accounts/** and sign in as owner to inspect **Listening for signals**, **Signal history** and **Reports**. Do not start the legacy single-account controller as well. Use `127.0.0.1`, not `localhost`, on this PC: another project was observed answering the latter address. [Actual results and recovery limitation](product_clean_base_acceptance_20261108.md).
+**Current status is per account, not a promise from an earlier test.** Open [Accounts](http://127.0.0.1:8000/accounts/) after signing in. Inspect each account's activity, signal history and reports. A process being alive is not the same as listening or a signal being eligible.
 
-The development server's parent execution session can terminate its spawned worker host when stopped. Until the separate execution-host recovery work is completed, do not assume restarting the website preserves every worker; check each account afterwards. This is a development-host limitation, not an instruction to delete halts or skip reconciliation.
+Windows managed-host scheduling and recovery are implemented separately from the web process. The November 9 background-recovery changes require a later planned host restart to load; this repair turn did not restart it. Actual host/market acceptance remains in the [current checklist](product_remaining_work.md).
+
+Lost-authenticator preparation: **Profile → Security and backup codes**. [Recovery steps and optional commands](product_local_repairs_20261109.md#normal-panel-steps).
 
 On a Windows execution host, set `WEB_MT5_INSTALL_ROOT` in `web/.env` before preparing terminals. Your PC defaults to `E:\Software\MetaTrader5 Apps`. On another host use its own absolute local folder, for example `WEB_MT5_INSTALL_ROOT="D:\Trading\MT5"`. SignalDesk prepares managed terminals beneath its `SignalDesk` subfolder. Changing the setting does not relocate existing accounts.
 

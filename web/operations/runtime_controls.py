@@ -79,7 +79,10 @@ def status(actor,account_id):
     lease=AccountLease.objects.filter(pk=account.pk).first()
     now=timezone.now()
     process=AccountProcess.objects.filter(pk=account.pk).first()
+    from .account_activity import activities
+    activity=activities([account])[str(account.pk)]
     return dict(account_id=str(account.pk),desired=row.desired if row else 'stopped',
+        activity=activity,
         close_command=str(row.close_command_id) if row and row.close_command_id else None,
         revision=row.revision if row else 0,lease_active=bool(lease and lease.expires_at>now),
         lease_expires_at=lease.expires_at.isoformat() if lease else None,
@@ -87,7 +90,7 @@ def status(actor,account_id):
         process=dict(state=process.state,mode=process.mode,code=process.code,pid=process.pid,revision=process.revision,
                      recovery_attempts=process.recovery_attempts,next_recovery_at=process.next_recovery_at.isoformat() if process.next_recovery_at else None,
                      observed_at=process.observed_at.isoformat(),
-                     observation_fresh=(now-process.observed_at).total_seconds()<=10) if process else None,
+                     observation_fresh=0<=(now-process.observed_at).total_seconds()<=10) if process else None,
         interpretation='DESIRED_STATE_AND_LEASE_ARE_NOT_BROKER_READINESS',
         recovery_events=list(AccountRecoveryEvent.objects.filter(account=account).order_by('-pk').values(
             'revision','attempt','code','recorded_at')[:20]),

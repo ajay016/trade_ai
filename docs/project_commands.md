@@ -1,3 +1,5 @@
+November 9 continuation: [MFA recovery, test commands and results](product_local_repairs_20261109.md). Normal flow is Profile → Security and backup codes; lost device → email/password → Use a backup code → replacement enrollment. Optional console generation: `.\web\.venv\Scripts\python.exe web/manage.py product_mfa_codes --username platformowner` (private prompts). Isolated full product tests: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py`. Run product test commands sequentially. Existing trading commands and risk settings unchanged; no new env variables.
+
 # Project command reference
 
 <!-- live-message-transport-20261103-start -->

@@ -5,6 +5,7 @@ saved PID. Unknown children after supervisor loss require reconciliation rather
 than a second account launch. Bounded transport retries live inside each worker.
 """
 from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime,timedelta
 from pathlib import Path, PureWindowsPath
 from uuid import uuid4
@@ -16,7 +17,7 @@ from tempfile import TemporaryFile
 import re
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, connections, close_old_connections
 from django.utils import timezone
 from worker_gateway.models import Credential
 from worker_gateway.security import cipher
@@ -100,14 +101,55 @@ def host_lock(host_id):
 
 
 class Supervisor:
-    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch,recovery=account_auto_recovery.reconcile,close_launcher=None):
+    def __init__(self,host_id,config_dir,*,inspector=inspect_config,launcher=launch,recovery=account_auto_recovery.reconcile,close_launcher=None,recovery_executor=None):
         self.host_id=host_id;self.directory=Path(config_dir)
         if not self.directory.is_absolute() or self.directory.resolve()!=self.directory.absolute():
             raise ValidationError('PRIVATE_CONFIG_DIRECTORY_REQUIRED')
         self.identity=uuid4();self.children={};self.inspector=inspector;self.launcher=launcher
         self.recovery=recovery
+        self.recovery_executor=recovery_executor
+        self.recovery_jobs={}
+        self.owns_recovery_executor=False
         self.healthy_since={}
         self.close_launcher=close_launcher or (lambda path,secret,command:launch(path,secret,close_command=command))
+
+    def _reconcile_in_thread(self,account_id,path,secret):
+        close_old_connections()
+        try:return self.recovery(account_id,path,secret)
+        finally:connections.close_all()
+
+    def _submit_recovery(self,host,row,path,secret):
+        if self.recovery_executor is None:
+            self.recovery_executor=ThreadPoolExecutor(max_workers=max(1,host.concurrency),thread_name_prefix='account-recovery')
+            self.owns_recovery_executor=True
+        callback=self._reconcile_in_thread if self.owns_recovery_executor else self.recovery
+        self.recovery_jobs[row.account_id]=self.recovery_executor.submit(callback,row.account_id,path,secret)
+
+    def _finish_recovery(self,row,desired,host):
+        future=self.recovery_jobs.pop(row.account_id)
+        try:
+            future.result()  # Called only after done(); never blocks peer supervision.
+            desired.refresh_from_db()
+            host.refresh_from_db()
+            if (not host.enabled or desired.desired!=('close_only' if row.mode=='close_all' else 'running')
+                    or desired.revision!=row.revision):
+                raise ValidationError('RECOVERY_INTENT_CHANGED')
+            try:
+                self.prepared(row.account_id,host,timezone.now(),close_only=desired.desired=='close_only')
+            except ValidationError as error:
+                if error.messages!=['BROKER_OBSERVATION_STALE']:raise
+                row.state='WAITING';row.code='RECOVERY_PROVED_WAITING_OBSERVATION'
+                row.save();account_auto_recovery.event(row,row.code)
+                return False
+            row.state='WAITING';row.code='RECOVERY_PROVED_START_PENDING'
+            row.save();account_auto_recovery.event(row,row.code)
+            return True
+        except Exception as error:
+            from .account_configuration import failure_code
+            row.state='BLOCKED';row.code=('RECOVERY_INTENT_CHANGED' if isinstance(error,ValidationError)
+                and error.messages==['RECOVERY_INTENT_CHANGED'] else failure_code(error,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED'))
+            row.save();account_auto_recovery.event(row,row.code)
+            return False
 
     def prepared(self,account_id,host,now,*,close_only=False,for_recovery=False):
         if AccountConfiguration.objects.filter(account_id=account_id,check_until__gt=now).exists():
@@ -192,6 +234,9 @@ class Supervisor:
         for desired in query:
             account_id=desired.account_id
             row=AccountProcess.objects.filter(pk=account_id).first()
+            if account_id in self.recovery_jobs:
+                if not self.recovery_jobs[account_id].done():continue
+                if not self._finish_recovery(row,desired,host):continue
             if account_id in self.children:
                 if desired.desired!=('close_only' if row.mode=='close_all' else 'running') or desired.revision!=row.revision:
                     AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
@@ -219,6 +264,9 @@ class Supervisor:
                 continue
             if recovering:
                 if not row.next_recovery_at or row.next_recovery_at>now:continue
+                # Bound both active work and queued jobs; another account keeps
+                # its observation/lease checks while broker IPC waits here.
+                if len(self.recovery_jobs)>=max(1,host.concurrency):continue
                 try:
                     path,secret=self.prepared(account_id,host,now,close_only=close_only,for_recovery=True)
                 except ValidationError as error:
@@ -228,25 +276,12 @@ class Supervisor:
                     row.save();continue
                 row.state='RECOVERING';row.recovery_attempts+=1;row.code='READ_ONLY_RECOVERY_STARTED';row.save()
                 account_auto_recovery.event(row,row.code)
-                try:
-                    self.recovery(account_id,path,secret)
-                    # Operator stop/restart/revocation can arrive during broker
-                    # IPC. Re-read intent and every launch gate before respawn.
-                    desired.refresh_from_db()
-                    if desired.desired!=('close_only' if row.mode=='close_all' else 'running') or desired.revision!=row.revision:
-                        raise ValidationError('RECOVERY_INTENT_CHANGED')
-                    try:
-                        self.prepared(account_id,host,timezone.now(),close_only=close_only)
-                    except ValidationError as error:
-                        if error.messages!=['BROKER_OBSERVATION_STALE']:raise
-                        row.state='WAITING';row.code='RECOVERY_PROVED_WAITING_OBSERVATION'
-                        row.save();account_auto_recovery.event(row,row.code);continue
-                    row.state='WAITING';row.code='RECOVERY_PROVED_START_PENDING'
-                    account_auto_recovery.event(row,row.code);row.save()
-                except Exception as error:
-                    from .account_configuration import failure_code
-                    row.state='BLOCKED';row.code=failure_code(error,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED')
+                try:self._submit_recovery(host,row,path,secret)
+                except RuntimeError:
+                    row.state='BLOCKED';row.code='RECOVERY_SCHEDULER_UNAVAILABLE'
                     row.save();account_auto_recovery.event(row,row.code);continue
+                if not self.recovery_jobs[account_id].done():continue
+                if not self._finish_recovery(row,desired,host):continue
             if row and desired.revision<=row.revision and row.state!='WAITING':continue
             # Host capacity bounds resident account workers. Concurrency limits
             # each startup wave so a busy account cannot keep later accounts waiting forever.
@@ -282,3 +317,6 @@ class Supervisor:
     def fence_owned(self):
         """Graceful supervisor exit: revoke new grants, never kill or liquidate."""
         AccountLease.objects.filter(account_id__in=self.children).update(expires_at=timezone.now())
+        for future in self.recovery_jobs.values():future.cancel()
+        if self.owns_recovery_executor:
+            self.recovery_executor.shutdown(wait=False,cancel_futures=True)

@@ -438,25 +438,47 @@ class ControllerStreamTests(TestCase):
         self.assertIsNotNone(f.c.execution_error)
         self.assertTrue(f.b.engine_path.with_suffix('.stop').exists())
 
-    def test_uncertain_management_close_pauses_execution_without_duplicate_close(self):
+    def test_lost_close_ack_with_broker_proof_continues_without_duplicate_close(self):
         f = self.f
         def lose_ack():
             f.behavior = 'lost'
         self.run_stream([self.message(1, 'OPEN GOLD SELLS'),
                          self.message(2, 'Close TP1 here', 1, lose_ack),
                          self.message(3, 'OPEN GOLD SELLS')], complete=False)
-        self.assert_state(2, 1, healthy=False)
-        self.assertEqual(len(f.calls), 1)
+        self.assert_state(4, 3)
+        self.assertEqual(len(f.calls), 1)  # The requested TP1 close, exactly once.
+        from trading_app.p2.demo.management_execution import read
+        self.assertTrue(all(a['status']=='CONFIRMED' for a in read(f.b)['actions'].values()))
+        self.assertEqual(len(f.calls),len({(r['position'],r['action']) for r in f.calls}))
 
-    def test_uncertain_sl_modification_pauses_execution_without_resending(self):
+    def test_lost_sl_ack_with_broker_proof_continues_without_resending(self):
         f = self.f
         def lose_ack():
             f.behavior = 'lost'
         self.run_stream([self.message(1, 'OPEN GOLD SELLS'),
                          self.message(2, 'Move SL to 3018', 1, lose_ack),
                          self.message(3, 'OPEN GOLD SELLS')], complete=False)
-        self.assert_state(2, 2, healthy=False)
-        self.assertEqual(len(f.calls), 1)
+        self.assert_state(4, 4)
+        self.assertEqual(len(f.calls), 2)  # Both allocations, once each.
+        from trading_app.p2.demo.management_execution import read
+        self.assertTrue(all(a['status']=='CONFIRMED' for a in read(f.b)['actions'].values()))
+        self.assertEqual(len(f.calls),len({(r['position'],r['action']) for r in f.calls}))
+
+    def test_unproved_management_timeout_is_not_treated_as_confirmed(self):
+        f=self.f
+        original=f.m.order_send
+        calls=[]
+        def timeout(request):
+            if 'position' in request:
+                calls.append(dict(request))
+                raise TimeoutError('No effect and no acknowledgement')
+            return original(request)
+        def lose_unproved_ack():f.m.order_send=timeout
+        self.run_stream([self.message(1,'OPEN GOLD SELLS'),
+                         self.message(2,'Close TP1 here',1,lose_unproved_ack),
+                         self.message(3,'OPEN GOLD SELLS')],complete=False)
+        self.assert_state(2,2,healthy=False)
+        self.assertEqual(len(calls),1)
 
     def test_journal_write_failure_never_sends_new_orders(self):
         f = self.f

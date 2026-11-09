@@ -38,3 +38,11 @@ class AuthenticationAudit(models.Model):
     action = models.CharField(max_length=32)
     reason = models.CharField(max_length=300, blank=True)
     recorded_at = models.DateTimeField(auto_now_add=True)
+
+
+class MfaRecoveryCode(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    device_version = models.UUIDField()
+    digest = models.CharField(max_length=64, unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(null=True, editable=False)

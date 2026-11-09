@@ -56,14 +56,18 @@ def create_draft_account(owner, data, at=None):
     if (TradingAccount.objects.filter(identity_fingerprint=fingerprint).exists() or
             TradingAccount.objects.filter(owner=owner,pending_fingerprint=fingerprint).exists()):
         raise ValidationError("Account identity is already registered")
+    from .identity_claims import reserve_key, assign
+    claim_key=reserve_key(canonical['server'],canonical['login'],now=at)
     try:
         with transaction.atomic():
             account=TradingAccount.objects.create(owner=owner,label=canonical["label"],broker=data["broker"].strip(),
                 server=data["server"].strip(),masked_login="***"+(canonical["login"][-4:] if len(canonical["login"])>4 else ""),environment=canonical["environment"],
-                pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest)
+                pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest,identity_claim_key=claim_key)
+            assign(claim_key,account,now=at)
     except IntegrityError:
         raise ValidationError("Account identity is already registered; ownership must be reviewed")
-    # A real account may verify its login, but has no execution route or grant.
+    # Registration in either mode does not grant execution; activation and
+    # per-send checks remain separate from this identity/capacity transaction.
     from operations.fleet import enqueue
     enqueue(account)
     return account,True

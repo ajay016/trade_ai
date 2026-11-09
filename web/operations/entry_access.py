@@ -93,7 +93,7 @@ def dispatch_checks(account_id, *, operation='entry', worker_id=None, epoch=None
         if control is None or control.entries_blocked:issues.append('OWNER_ENTRIES_STOPPED')
     return {'account':str(account_id),'operation':operation,'checked_at':now.isoformat(),'subscription':access,
             'prerequisites_passed':not issues,'issues':issues,'orders_enabled':False,
-            'execution_adapter':'NOT_CONNECTED','risk_checks':'REQUIRED_SEPARATELY',
+            'execution_adapter':'CHECK_ACCOUNT_RUNTIME','risk_checks':'REQUIRED_SEPARATELY',
             'ticket_ownership':'REQUIRED_AT_NATIVE_SEND' if operation!='entry' else 'NOT_APPLICABLE',
             'approval':'REQUIRED_SEPARATELY'}
 

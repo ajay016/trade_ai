@@ -42,7 +42,8 @@ def account_data(obj):
 
 @require_GET
 def health(request):
-    return JsonResponse({"service": "product-platform", "status": "ok", "execution_connected": False})
+    return JsonResponse({"service": "product-platform", "status": "ok", "execution_connected": None,
+        "execution_scope":"Not checked by web health; inspect the account activity endpoint"})
 
 
 @require_GET
@@ -149,7 +150,7 @@ def accounts(request):
         except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
     else:rows=query[:100]
     return JsonResponse({"accounts": [account_data(obj) for obj in rows],"paging":paging,"headers":headers,
-                         "execution_connected": False})
+                         "execution_connected": None,"execution_scope":"per_account","activity_url":"/accounts/activity/"})
 
 
 @require_GET
@@ -158,7 +159,8 @@ def account(request, account_id):
     obj = TradingAccount.visible_to(request.user).filter(pk=account_id).first()
     if obj is None:
         return JsonResponse({"error": "not_found"}, status=404)
-    return JsonResponse({"account": account_data(obj)})
+    from operations.account_activity import activities
+    return JsonResponse({"account": account_data(obj),"activity":activities([obj])[str(obj.pk)]})
 
 
 @require_GET
@@ -166,5 +168,6 @@ def account(request, account_id):
 def root_status(request):
     if not request.user.is_superuser:
         return JsonResponse({"error": "root_required"}, status=403)
-    return JsonResponse({"execution_connected": False, "controls_enabled": False,
-                         "account_count": TradingAccount.objects.count(), "phase": "8.5"})
+    return JsonResponse({"execution_connected": None, "controls_enabled": False,
+                         "endpoint_capability":"read_only_summary","runtime_controls_url":"/controllers/",
+                         "execution_scope":"per_account","account_count": TradingAccount.objects.count(), "phase": "8.6"})

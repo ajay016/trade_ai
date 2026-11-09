@@ -26,6 +26,20 @@ def observation(at=None, **changes):
 @override_settings(REQUIRE_ROOT_MFA=False)
 @override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ReportingTests(TestCase):
+    def test_accounting_kind_filter_and_export_coverage_do_not_claim_completed_trades(self):
+        from .models import CollectionProgress
+        record_deal(self.account,deal(source_id='trade-kind'))
+        record_deal(self.account,deal(source_id='cash-kind',kind='cashflow',origin='unknown',symbol='',side='',entry='',volume='0',profit='0',cashflow='200'))
+        CollectionProgress.objects.create(account=self.account,covered_from=self.at,covered_until=timezone.now(),succeeded_at=timezone.now())
+        result=self.client.get('/api/v1/reports/',{'kind':'cashflow','page':1}).json()
+        self.assertEqual(result['count'],1)
+        self.assertEqual(result['rows'][0]['kind'],'cashflow')
+        self.assertIsNone(result['completed_trade_count'])
+        self.assertEqual(result['record_type'],'broker_accounting_rows')
+        text=self.client.get('/api/v1/reports/export/',{'kind':'trade'}).content.decode()
+        self.assertIn('collected_until_utc',text);self.assertIn('broker_accounting_row',text)
+        self.assertEqual(self.client.get('/api/v1/reports/',{'kind':'secret'}).status_code,400)
+
     def setUp(self):
         User=get_user_model()
         self.a=User.objects.create_user("alice","a@example.test")

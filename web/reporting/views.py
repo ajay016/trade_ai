@@ -41,6 +41,9 @@ def deal_query(request, accounts):
         raise ValueError
     query = Deal.objects.filter(account__in=accounts, occurred_at__gte=datetime.combine(start, time(), tz.utc),
                                 occurred_at__lt=datetime.combine(end, time(), tz.utc))
+    kind=request.GET.get('kind','all')
+    if kind not in ('all','trade','cashflow'):raise ValueError
+    if kind!='all':query=query.filter(kind=kind)
     from django.db.models import Q
     search=request.GET.get('search','').strip()
     if len(search)>100:raise ValueError
@@ -99,8 +102,10 @@ def reports(request):
         rows=page.object_list;offset=(page.number-1)*paging['size']
     else:rows=query.select_related('account','attribution')[offset:offset+100]
     return JsonResponse({"rows": [deal_data(o) for o in rows],"paging":paging,"headers":headers,
+                         "record_type":"broker_accounting_rows","completed_trade_count":None,
+                         "kind":request.GET.get('kind','all'),
                          "totals": sorted(sums, key=lambda x: x["currency"]), "count": query.count(), "offset": offset,
-                         "start": str(start), "end_exclusive": str(end), "execution_connected": False,
+                         "start": str(start), "end_exclusive": str(end), "execution_connected": None,"endpoint_capability":"historical_reporting",
                          "reconciled": False})
 
 
@@ -111,17 +116,25 @@ def export(request):
     if accounts is None:
         return JsonResponse({"error": "not_found"}, status=404)
     try:
-        query, _, _, _ = deal_query(request, accounts)
+        query, start, end, _ = deal_query(request, accounts)
     except (ValueError, OverflowError):
         return JsonResponse({"error": "invalid_window"}, status=400)
     if query.count() > 10000:
         return JsonResponse({"error": "narrow_export_window"}, status=400)
     stream = io.StringIO(newline="")
-    fields = ["account_label", "occurred_at", "kind", "origin", "currency", "symbol", "side", "entry", "volume", "net", "cashflow", "signal_key", "allocation"]
+    from .models import CollectionProgress
+    coverage={str(p.account_id):p for p in CollectionProgress.objects.filter(account__in=accounts)}
+    fields = ["account_label", "occurred_at", "kind", "origin", "currency", "symbol", "side", "entry", "volume", "net", "cashflow", "signal_key", "allocation",
+              "record_type","requested_start_utc","requested_end_exclusive_utc","collected_from_utc","collected_until_utc","last_collection_utc"]
     writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     for obj in query.select_related("account","attribution").iterator():
         row = deal_data(obj)
+        progress=coverage.get(str(obj.account_id))
+        row.update(record_type='broker_accounting_row',requested_start_utc=str(start),requested_end_exclusive_utc=str(end),
+            collected_from_utc=progress.covered_from.isoformat() if progress and progress.covered_from else '',
+            collected_until_utc=progress.covered_until.isoformat() if progress and progress.covered_until else '',
+            last_collection_utc=progress.succeeded_at.isoformat() if progress and progress.succeeded_at else '')
         # Labels/symbols can come from users/providers; keep them literal in spreadsheets.
         for key in ("account_label", "symbol", "signal_key"):
             if row[key] and (row[key].lstrip().startswith(("=", "+", "-", "@")) or row[key].startswith(("\t", "\r", "\n"))):
@@ -144,7 +157,15 @@ def observations(request):
     latest=Observation.objects.filter(account_id=OuterRef('pk')).order_by('-occurred_at','-id')
     state_accounts=accounts.annotate(latest_at=Subquery(latest.values('occurred_at')[:1]),
                                     latest_state=Subquery(latest.values('status')[:1]))
-    for account in state_accounts[:100]:
+    from portal.tables import paginate
+    from django.db.models import Q
+    try:
+        state_search=request.GET.get('states_search','').strip()
+        if len(state_search)>100:raise ValueError
+        if state_search:state_accounts=state_accounts.filter(Q(label__icontains=state_search)|Q(broker__icontains=state_search))
+        state_page,state_paging,_=paginate(request,state_accounts,{'name':'label'},'name',prefix='states_')
+    except (ValueError,OverflowError):return JsonResponse({'error':'invalid_state_query'},status=400)
+    for account in state_page:
         age = max(0, int((now-account.latest_at).total_seconds())) if account.latest_at else None
         states.append({"account": str(account.id), "label": account.label,
                        "status": account.latest_state if age is not None and age <= 120 else "unknown",
@@ -170,7 +191,7 @@ def observations(request):
                      "received_at": obj.received_at.isoformat(), "status": obj.status, "code": obj.code,
                      "operation": obj.operation, "retryable": obj.retryable, "attempt": obj.attempt,
                      "broker_retcode": obj.broker_retcode, "correlation_id": str(obj.correlation_id) if obj.correlation_id else None})
-    return JsonResponse({"states": states, "observations": rows,"paging":paging,"headers":headers,"execution_connected": False, "controls_enabled": False})
+    return JsonResponse({"states": states,"states_paging":state_paging,"observations": rows,"paging":paging,"headers":headers,"execution_connected": None, "controls_enabled": False,"endpoint_capability":"historical_observations"})
 
 
 @require_GET

@@ -13,6 +13,21 @@ from .models import CollectionProgress
 
 
 class FleetCollectionTests(PreparationFixtures,TestCase):
+    @patch('reporting.collection._collect',return_value={'orders_sent':0})
+    def test_real_account_report_is_due_and_uses_same_bound_collector(self,collect):
+        self.a.environment='live';self.a.save()
+        result=tick(self.root,self.h.pk)
+        self.assertEqual(result['account'],str(self.a.pk))
+        collect.assert_called_once()
+        self.assertFalse(collect.call_args.kwargs['legacy'])
+        self.assertEqual(collect.call_args.args[0].environment,'live')
+
+    def test_missing_verified_identity_cannot_use_an_empty_slot_binding(self):
+        self.a.identity_fingerprint=None;self.a.save()
+        with patch('reporting.collection._collect') as collect:
+            with self.assertRaises(ValidationError):collect_worker_tick(self.a,self.root)
+            collect.assert_not_called()
+
     def test_status_database_outage_returns_instead_of_looping(self):
         from django.db import OperationalError
         from django.core.management import CommandError

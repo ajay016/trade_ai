@@ -23,9 +23,9 @@ def readiness_report():
         {"name":"Root MFA", "status":"configured" if root_mfa_ready else "blocked", "detail":"Encrypted TOTP and replay/throttle guards implemented; all active owners must enroll and verify"},
         {"name":"Verified customer identity", "status":"configured" if settings.IDENTITY_EMAIL_ENABLED and settings.REQUIRE_VERIFIED_EMAIL else "blocked", "detail":"Verification and password-recovery flows implemented; real email service and delivery acceptance required"},
         {"name":"Payment provider", "status":"blocked", "detail":"Manual Binance/USDT receipt flow implemented; real receiving details and payment acceptance pending; automated provider remains deferred"},
-        {"name":"Execution workers", "status":"blocked", "detail":"HMAC-authenticated FastAPI simulation boundary implemented; real broker bridge and production security acceptance pending"},
+        {"name":"Execution workers", "status":"configured" if settings.NATIVE_GRANTS_ENABLED and settings.LIVE_SIGNALS_ENABLED else "blocked", "detail":"Shared Demo/Real account adapter implemented. Configuration is not broker readiness; inspect each account heartbeat, lease and signal route. Production acceptance remains separate."},
         {"name":"Production recovery and alerts", "status":"blocked", "detail":"Local logical restore drill only; encrypted off-site backups, retention, secrets recovery and alerts pending"},
-        {"name":"Native acceptance", "status":"blocked", "detail":"Android/iOS device and native authentication checks pending"},
+        {"name":"Native apps", "status":"deferred", "detail":"Native Android is separate from web-product acceptance; no Capacitor requirement."},
         {"name":"Operational trading acceptance", "status":"blocked", "detail":"Existing demo evidence is separate and has not been certified by these product tests"},
     ])
-    return {"checked_at":timezone.now().isoformat(), "release_ready":False, "execution_connected":False, "checks":checks}
+    return {"checked_at":timezone.now().isoformat(), "release_ready":False, "execution_connected":None, "execution_scope":"per_account", "checks":checks}

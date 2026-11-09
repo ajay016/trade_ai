@@ -1,6 +1,6 @@
 # Product audit and repair plan — 9 November 2026
 
-**Audit snapshot. No application fixes were implemented during the audit.** Subsequent authorized repairs and current status are recorded in [broker onboarding and workspace repairs](product_broker_onboarding_20261109.md). L1c, L1a and A03 now have implementation; A08 and L2–L6 remain open. The findings below retain the audit-time evidence.
+**Historical audit snapshot.** Subsequent authorized implementation is recorded in [broker onboarding](product_broker_onboarding_20261109.md) and [November 9 continuation](product_local_repairs_20261109.md). Use the [current checklist](product_remaining_work.md) for completed/open repairs. The findings and original test counts below retain audit-time evidence; they are not a second current status list.
 
 This review followed the requested order: engineering review, QA review of owner/customer/public/maintenance pages and reports, then an engineering repair plan. Existing colours, risk policies, lot overrides and ML were not changed. No operational account, subscription, terminal or controller was created, stopped, resumed, restarted or reconfigured. No orders were sent by this audit.
 

@@ -1,3 +1,11 @@
+November 9 MFA/local repairs:
+- `web/accounts/recovery.py`, `accounts/migrations/0004_mfarecoverycode.py`: hashed single-use codes, replacement enrollment, session version revocation, audited notifications; `accounts/management/commands/product_mfa_codes.py`: optional same-service CLI; `accounts/test_recovery.py`: concurrency/security tests.
+- `web/portal/security.py`, `templates/portal/security.html`, `templates/portal/recovery.html`, `static/portal/security.css`, `test_mfa_recovery_browser.py`: owner/customer recovery screens and responsive browser coverage.
+- `web/trading/identity_claims.py`, migration `0007_account_identity_claim.py`, `test_identity_claims.py`: expiring global server/login reservation and verified proof arbitration.
+- `web/operations/account_activity.py`, `account_supervisor.py`: evidence-based status and bounded background reconciliation with launch-gate rechecks. `test_account_supervisor.py` tests pending jobs, peer progress, stop/revocation and unknown outcomes.
+- `web/reporting/collection.py`, `fleet_collection.py`, `attribution.py`: mode-bound Demo/Real reporting parity. `views.py`, `test_fleet_state_pages.py`, `web/portal/test_repair_pages_browser.py`: state pagination, kind filters, export coverage and browser tests. `web/billing/admin.py`, `test_admin_lists.py`: searchable maintenance accounting lists.
+- `docs/product_local_repairs_20261109.md`: test evidence and limits. `docs/product_remaining_work.md`: current categorized checklist.
+
 # Project file map
 
 <!-- live-message-transport-20261103-start -->

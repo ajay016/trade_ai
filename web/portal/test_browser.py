@@ -1188,7 +1188,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('button',name='Resume observer',exact=True).click()
         expect(self.page.get_by_role('status')).to_contain_text('OBSERVER_WAITING_CAPACITY')
         self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).enabled))
-        expect(self.page.get_by_role('heading', name='Trading controls — integration pending')).to_be_visible()
+        expect(self.page.get_by_role('heading', name='Trading controls',exact=True)).to_be_visible()
         self.go('/controllers/'); self.logout(); self.login('alice')
         response=self.go(f'/controllers/accounts/{self.account.pk}/')
         self.assertEqual(response.status,403)

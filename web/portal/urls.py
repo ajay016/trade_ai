@@ -5,6 +5,8 @@ from .options import options
 from .telegram_login import connection as telegram_connection
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
+from .security import security, recovery
+urlpatterns += [path('profile/security/', security, name='profile-security'), path('login/recover/', recovery, name='mfa-recovery')]
 urlpatterns += [path('workspace/options/<slug:kind>/',options,name='workspace-options')]
 urlpatterns += [path('login/verify/',views.verify_login,name='verify-login')]
 urlpatterns += [path('login/verify/qr/',views.login_qr,name='login-qr')]

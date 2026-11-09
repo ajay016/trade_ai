@@ -1,3 +1,9 @@
+## November 9 continuation — MFA and local repair batches
+
+Current record: [product_local_repairs_20261109.md](product_local_repairs_20261109.md); current remaining list: [product_remaining_work.md](product_remaining_work.md). L1b.2 MFA backup-code recovery, L2a global draft identity reservations, L2b Demo/Real report parity, L3a account status, L3b bounded background recovery, L4a fleet pagination and partial L4b report/maintenance cleanup are implemented. Full product regression697 passed before the final scheduler change; native regression137 passed. Final scheduler/browser counts are in the continuation record. Two additive migrations are applied; no new env variables. Existing risk settings, activation, trading processes and ML were not changed. The running host was not restarted to load scheduler changes. Next implementation: L4b completed-position/allocation and channel outcome evidence; L5 real broker acceptance and L6 operational/load audit remain separate. New MFA normal UI: Profile → Security and backup codes; lost-device link follows email/password, requires one saved code and replacement authenticator verification. Without authenticator or saved codes, self-service recovery is unavailable. No private audit evidence was published.
+
+Older handoff entries below retain historical checkpoints, not the current next-step order.
+
 # Current project handoff
 
 <!-- live-message-transport-20261103-start -->

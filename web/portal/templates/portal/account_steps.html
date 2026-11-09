@@ -59,7 +59,7 @@
   </div>
   {% if connection.capabilities %}<section class="panel"><h2>Verified broker capabilities</h2>
     <p>{{ connection.capabilities.currency }} · {{ connection.capabilities.hedging|yesno:"Hedging,Netting or other account mode" }}</p><p>Tradeable gold contracts: {{ connection.capabilities.tradable_gold_symbols|join:", "|default:"None identified" }}</p></section>{% endif %}
-  {% if connection.code == 'DEMO_LOGIN_VERIFIED' %}
+  {% if connection.code == 'DEMO_LOGIN_VERIFIED' or connection.code == 'LIVE_LOGIN_VERIFIED' %}
     <a href="#section-entry-checks" class="text-link">Review entry checks ↓</a>
     {% include 'portal/account_readiness.html' %}
   {% endif %}

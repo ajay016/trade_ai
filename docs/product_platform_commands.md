@@ -1,3 +1,11 @@
+## November 9 — MFA recovery and isolated repair tests
+
+Normal flow: `/profile/` → **Security and backup codes**. Generate codes using password + a fresh authenticator code. Lost device: `/login/` → email/password → **Use a backup code** → replacement authenticator setup. Password reset does not bypass MFA. Codes are displayed once.
+
+Optional operator equivalent: `.\web\.venv\Scripts\python.exe web/manage.py product_mfa_codes --username platformowner`. It prompts privately; never put passwords/codes in command arguments.
+
+Run product verification sequentially: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py`. It uses the isolated PostgreSQL test database, not the operational DB. See [repair record](product_local_repairs_20261109.md) for focused commands and results. No new environment variables.
+
 November 9 current instructions: [broker onboarding, personal/customer workspaces, server equivalents and tests](product_broker_onboarding_20261109.md). Admins add broker names on Accounts; users type their account server/login/password. Prior dated setup restrictions below are historical. No new .env variables or trading start required for these UI repairs.
 
 Account credentials, without displaying secrets: `.\web\.venv\Scripts\python.exe web/manage.py product_account_credential create --owner platformowner --account ACCOUNT_UUID` (repeat safely reuses a dedicated active key); replace create with list for read-only status. Same button: account configuration → Create or reuse account credential.

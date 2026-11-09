@@ -5,7 +5,7 @@ from operations.account_supervisor import Supervisor,host_lock
 
 
 class Command(BaseCommand):
-    help='Explicit host execution supervisor; may start approved DEMO account workers. Not the legacy controller.'
+    help='Explicit host execution supervisor; may start approved account workers in their verified Demo/Real mode. Not the legacy controller.'
 
     def add_arguments(self,parser):
         parser.add_argument('--host',required=True,type=str)

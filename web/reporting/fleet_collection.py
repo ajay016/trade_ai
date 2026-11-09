@@ -37,7 +37,7 @@ def tick(actor, host_id, *, collector=None):
         now=timezone.now()
         candidates=AccountWorker.objects.select_related('account__owner','slot').filter(
             enabled=True,mode='mt5_readonly',slot__host=host,slot__enabled=True,
-            account__owner__is_active=True,account__environment='demo').filter(
+            account__owner__is_active=True,account__environment__in=('demo','live')).filter(
             Q(account__collectionprogress__next_due_at__isnull=True)|Q(account__collectionprogress__next_due_at__lte=now)
         ).order_by(F('account__collectionprogress__attempted_at').asc(nulls_first=True),'created_at')
         worker=candidates.first()

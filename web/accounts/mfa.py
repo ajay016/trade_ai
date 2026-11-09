@@ -42,10 +42,12 @@ def enroll_user(user, *, reset=False, reason="", secret=None):
 
 
 @transaction.atomic
-def verify_root_code(user, code, *, at=None):
+def verify_root_code(user, code, *, at=None, expected_version=None):
     now = at or timezone.now()
     device = RootAuthenticator.objects.select_for_update().filter(user=user).first()
     if not device or not user.is_active:
+        return None
+    if expected_version is not None and str(device.version) != str(expected_version):
         return None
     if device.locked_until and device.locked_until > now:
         return None
@@ -71,9 +73,17 @@ def verify_root_code(user, code, *, at=None):
         AuthenticationAudit.objects.create(user=user, action="mfa_rejected")
         return None
     # Persist the accepted time step under a row lock, preventing concurrent replay.
+    was_unconfirmed = not device.confirmed
     device.last_step, device.confirmed, device.failures, device.locked_until = accepted, True, 0, None
     device.save(update_fields=["last_step", "confirmed", "failures", "locked_until"])
     AuthenticationAudit.objects.create(user=user, action="mfa_verified")
+    if was_unconfirmed:
+        from .models import MfaRecoveryCode
+        if MfaRecoveryCode.objects.filter(user=user,device_version=device.version).exists():
+            # Apply on every verification entry point, including the JSON login
+            # API, not only the replacement-enrollment HTML form.
+            from .recovery import finish
+            finish(user,str(device.version))
     return str(device.version)
 
 

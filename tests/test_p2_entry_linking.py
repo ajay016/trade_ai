@@ -288,12 +288,15 @@ class EntryLinkingTests(TestCase):
         f.c=f.f.make_controller();f.c.persist([extra])
         self.assertEqual(len(f.n.sends),1)
 
-    def test_lost_details_ack_does_not_retarget_or_retry_after_restart(self):
+    def test_broker_confirmed_lost_details_ack_does_not_retarget_or_retry_after_restart(self):
         f=self.f
         f.emit('OPEN GOLD SELLS',1);f.emit('OPEN EXTRA GOLD SELLS',2)
         parent_protection={p.identifier:(p.sl,p.tp) for p in f.n.positions[:2]}
         f.behavior='lost';details=self.details(3)
-        self.assertTrue(f.c.engine.read()['halted'])
+        calls=len(f.calls)
+        self.assertFalse(f.c.engine.read()['halted'])
+        from trading_app.p2.demo.management_execution import read as management_read
+        self.assertTrue(all(a['status']=='CONFIRMED' for a in management_read(f.b)['actions'].values()))
         f.c=f.f.make_controller();f.c.persist([details])
-        self.assertEqual(len(f.calls),1)
+        self.assertEqual(len(f.calls),calls)
         self.assertEqual({k:v for k,v in self.protection().items() if k in parent_protection},parent_protection)

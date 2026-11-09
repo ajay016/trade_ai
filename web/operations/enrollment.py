@@ -214,9 +214,11 @@ def finish(job, result):
             # Losing a concurrent claim must leave this worker's slot disabled.
             try:
                 with transaction.atomic():
+                    from trading.identity_claims import verify as verify_identity_claim
+                    verify_identity_claim(worker.account)
                     TradingAccount.objects.filter(pk=row.pk,identity_fingerprint__isnull=True).update(
                         identity_fingerprint=job['fingerprint'],pending_fingerprint=None)
-            except IntegrityError:
+            except (IntegrityError, ValidationError):
                 code='IDENTITY_ALREADY_VERIFIED'
         if code==verified_code:
             slot = TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)

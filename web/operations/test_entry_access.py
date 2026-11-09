@@ -54,7 +54,7 @@ class EntryAccessTests(EntryAccessFixtures,TestCase):
         value=self.check()
         self.assertTrue(value['prerequisites_passed']);self.assertFalse(value['orders_enabled'])
         self.assertEqual(value['risk_checks'],'REQUIRED_SEPARATELY')
-        self.assertEqual(value['execution_adapter'],'NOT_CONNECTED')
+        self.assertEqual(value['execution_adapter'],'CHECK_ACCOUNT_RUNTIME')
 
     def test_expiry_rechecked_at_each_entry_not_only_queue_time(self):
         self.sub.trial_end=self.now+timedelta(seconds=1);self.sub.save()

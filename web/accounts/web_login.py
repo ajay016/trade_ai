@@ -36,11 +36,17 @@ def begin(request, email, password, *, owner_only=False):
         # authenticator secret is stored; password changes invalidate the hash.
         request.session.cycle_key()
         request.session[PENDING]=dict(user=user.pk,hash=user.get_session_auth_hash(),
-            expires=timezone.now().timestamp()+300,owner_only=owner_only)
+            expires=timezone.now().timestamp()+300,owner_only=owner_only,
+            mfa_version=device_version(user))
         return False
     login(request,user,backend=BACKEND)
     clear_attempts(request,email,namespace='web_login')
     return True
+
+
+def device_version(user):
+    version=RootAuthenticator.objects.filter(user=user).values_list('version',flat=True).first()
+    return str(version) if version else ''
 
 
 def pending_user(request):
@@ -49,7 +55,7 @@ def pending_user(request):
         request.session.pop(PENDING,None)
         return None
     user=User.objects.filter(pk=challenge.get('user'),is_active=True).first()
-    if not user or (challenge.get('owner_only') and not user.is_superuser) or not constant_time_compare(user.get_session_auth_hash(),challenge.get('hash','')):
+    if not user or (challenge.get('owner_only') and not user.is_superuser) or not constant_time_compare(user.get_session_auth_hash(),challenge.get('hash','')) or challenge.get('mfa_version') != device_version(user):
         request.session.pop(PENDING,None)
         return None
     return user
@@ -58,8 +64,16 @@ def pending_user(request):
 @sensitive_variables('secret')
 def setup_secret(request):
     user=pending_user(request)
-    if not user or RootAuthenticator.objects.filter(user=user).exists():return None
+    if not user:return None
     challenge=request.session[PENDING]
+    device=RootAuthenticator.objects.filter(user=user).first()
+    if device:
+        if not device.confirmed and challenge.get('recovery_version') == str(device.version):
+            try:return cipher().decrypt(device.encrypted_secret.encode()).decode()
+            except InvalidToken:
+                request.session.pop(PENDING,None)
+                raise ImproperlyConfigured('Recovery setup expired after a configuration change.') from None
+        return None
     if not challenge.get('setup_secret'):
         challenge['setup_secret']=cipher().encrypt(pyotp.random_base32().encode()).decode()
         request.session[PENDING]=challenge
@@ -86,7 +100,13 @@ def complete(request, code):
                 enroll_user(user,secret=secret)
                 version=verify_root_code(user,code)
                 if not version:raise ValidationError('The code changed. Please try again.')
-        else:version=verify_root_code(user,code)
+        else:
+            with transaction.atomic():
+                locked=User.objects.select_for_update().get(pk=user.pk)
+                challenge=request.session[PENDING]
+                if locked.get_session_auth_hash() != challenge['hash']:
+                    raise ValidationError('Your sign-in session expired. Please sign in again.')
+                version=verify_root_code(locked,code,expected_version=challenge['mfa_version'])
     except ImproperlyConfigured:
         raise ValidationError('Verification is temporarily unavailable. Please contact the administrator.') from None
     if not version:raise ValidationError('Enter a valid authenticator code.')

@@ -1,3 +1,4 @@
+{% load presentation %}
 <div class="dashboard-grid billing-grid {% if package_form %}catalogue-editor{% else %}access-invoices{% endif %}" data-card-row>
   {% if package_form %}
     <section class="panel"><h2>Package versions</h2>{% include 'portal/package_list.html' %}</section>
@@ -8,7 +9,7 @@
         <span class="badge">{{ subscription.state }}</span>
         <dl class="details"><dt>Package</dt><dd>{{ subscription.package.name }}</dd>
           <dt>Accounts allowed</dt><dd>{{ subscription.slots }}</dd>
-          <dt>Access until</dt><dd>{{ subscription.access_until|default:'Not active' }}</dd></dl>
+          <dt>Access until</dt><dd>{{ subscription.access_until|utcstamp|default:'Not active' }}</dd></dl>
         {% include 'portal/form.html' with form=extension_form %}
       {% else %}<p>No subscription yet. Ask the owner for an invoice and payment instructions.</p>{% endif %}
     </section>
