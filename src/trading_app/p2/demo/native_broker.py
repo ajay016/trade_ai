@@ -647,9 +647,17 @@ class NativeBroker(NativeChecks):
             attempt['cancel_attempted_at']=self.clock().isoformat()
             atomic_json(self.path,state)
             self.authorized()
-            result=self.source.module.order_send({'action':self.source.module.TRADE_ACTION_REMOVE,
-                                                   'order':int(attempt['order_ticket'])})
-            attempt['cancel_retcode']=getattr(result,'retcode',None)
+            lost_response=False
+            try:
+                result=self.source.module.order_send({'action':self.source.module.TRADE_ACTION_REMOVE,
+                                                       'order':int(attempt['order_ticket'])})
+                attempt['cancel_retcode']=getattr(result,'retcode',None)
+            except Exception:
+                # REMOVE may have succeeded before the transport failed. Never
+                # send it twice: exact history (or a verified racing fill) is the
+                # only evidence that permits the sequence to continue.
+                lost_response=True
+                attempt['cancel_response_lost']=True
             atomic_json(self.path,state)
             evidence=self.evidence(request)
             for delay in (0.1,0.2,0.4):
@@ -660,6 +668,8 @@ class NativeBroker(NativeChecks):
             attempt['evidence']=evidence; attempt['status']=evidence['status']
             attempt['position_id']=evidence.get('position_id')
             atomic_json(self.path,state)
+            if lost_response and not (terminal_confirmed(request,evidence) or confirmed(request,evidence)):
+                raise ValueError('P2_DEMO_CANCEL_UNCONFIRMED')
             return evidence
 
     def reconcile(self):

@@ -1,3 +1,13 @@
+November 10 / pending recovery continuation:
+- `src/trading_app/p2/demo/native_broker.py`: lost cancellation responses reconcile exact broker evidence; no repeated REMOVE.
+- `tests/test_p2_pending_native.py`: confirmed cancellation, uncertain response and racing fill outcomes.
+- `tests/test_p2_product_pending_sequences.py`: full product receipt/session pending sequences including reconstructed sessions and lost response.
+- `web/scripts/demo_pending_acceptance.py`: bounded isolated pending/cancel/recovery and conditional break-even broker acceptance.
+- `web/scripts/demo_pair_acceptance.py`: opt-in --pending-sequence plumbing and terminal-state evidence.
+- `web/scripts/demo_acceptance_probe.py`: optional exact exposure and executable quote inspection, retaining nonflat status.
+- `tests/test_demo_pending_acceptance.py`, `tests/test_demo_acceptance_probe.py`, `web/operations/test_demo_pending_acceptance.py`: predicate, no-send and orchestration/cleanup verification.
+- `docs/product_pending_acceptance_20261110.md`: tests, actual runtime/resource observations, commands and remaining evidence.
+
 November 10 / shared trading integration:
 - `src/trading_app/p2/demo/manual_exposure.py`: verified product-account manual coexistence and exposure accounting.
 - `src/trading_app/p2/demo/provisional.py`: rejected explicit entries cannot alias parent trade targets.

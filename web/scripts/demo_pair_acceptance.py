@@ -45,7 +45,7 @@ def isolated_gateway():
                 ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False):
     import django
     django.setup()
     import psycopg
@@ -91,7 +91,7 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -188,17 +188,17 @@ def clean_login(items, base):
                            env=env,timeout=20,check=True,creationflags=subprocess.CREATE_NO_WINDOW)
 
 
-def read_demo(manifest):
+def read_demo(manifest, *, inspect_exposure=False):
     from django.conf import settings
     from operations.account_supervisor import private_env
     child=subprocess.run([str(ROOT/'venv/Scripts/python.exe'),str(ROOT/'web/scripts/demo_acceptance_probe.py')],
-        input=json.dumps(dict(manifest=manifest,identity=settings.ACCOUNT_FINGERPRINT_KEY)),
+        input=json.dumps(dict(manifest=manifest,identity=settings.ACCOUNT_FINGERPRINT_KEY,inspect_exposure=inspect_exposure)),
         capture_output=True,text=True,timeout=20,env=private_env(),creationflags=subprocess.CREATE_NO_WINDOW)
     if child.returncode:raise RuntimeError('Read-only acceptance probe failed; no broker readiness claimed.')
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -212,7 +212,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
     from operations.fleet import register_host
     from operations.fleet_runtime import tick
     from operations.live_signals import ingest
-    from operations.models import BrokerAutomationPreset,AccountRuntimeControl,AccountProcess,AccountLease,RuntimeControlEvent
+    from operations.models import AccountConfiguration,BrokerAutomationPreset,AccountRuntimeControl,AccountProcess,AccountLease,RuntimeControlEvent
     from operations.models import LiveSignalDelivery,LiveSignalRoute,NativeGrantEvent
     from operations.windows_secrets import unseal
     from trading.services import create_draft_account
@@ -355,8 +355,17 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             attempts=json.loads((runtime/'workspaces'/str(account.pk)/'native.json').read_text())['attempts']
             return [v for k,v in attempts.items() if k not in before[account.pk]]
         mid=int(time.time())
-        send(mid,'OPEN NEW GOLD SELLS\nTRIPLE LOTSIZE JUST DO IT')
         expected={a.pk:2 for a in accounts}
+        terminal_states={'CLOSED'}
+        if pending_sequence:
+            from demo_pending_acceptance import exercise_pending
+            expected=exercise_pending(accounts=accounts,send=send,attempts=current_attempts,record=record,
+                pump=pump,wait_for=wait_for,supervisor=supervisor,mid=mid,
+                snapshot=lambda a:read_demo(AccountConfiguration.objects.get(account=a,state='APPROVED').manifest,
+                                           inspect_exposure=True))
+            terminal_states={'CLOSED','CANCELED','EXPIRED'}
+        else:
+            send(mid,'OPEN NEW GOLD SELLS\nTRIPLE LOTSIZE JUST DO IT')
         if full_sequence:
             from decimal import Decimal
             if any(len(current_attempts(a))!=2 or any(v['status']!='FILLED' for v in current_attempts(a)) for a in accounts):
@@ -378,7 +387,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             send(mid+8,'Close this here',mid)
             send(mid+9,'OPEN NEW GOLD BUYS')
             send(mid+10,'Close this here',mid+9)
-        else:
+        elif not pending_sequence:
             send(mid+1,'Close TP1 here and move SL to entry',mid)
             send(mid+2,'Close TP2 here',mid)
         # A delivery acknowledgement records interpretation, not a broker close.
@@ -386,7 +395,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         def both_closed():
             for a in accounts:
                 recent=current_attempts(a)
-                if len(recent)!=expected[a.pk] or any(v['status']!='CLOSED' for v in recent):return False
+                if len(recent)!=expected[a.pk] or any(v['status'] not in terminal_states for v in recent):return False
             return True
         end=time.monotonic()+15
         while not both_closed() and time.monotonic()<end:pump()
@@ -406,7 +415,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             record('broker evidence',broker=account.broker,attempts=result,recovery=checked,
                    grants=NativeGrantEvent.objects.filter(account=account).count())
         for account in accounts:
-            if len(results['broker'][account.broker])!=expected[account.pk] or any(r['state']!='CLOSED' for r in results['broker'][account.broker]):
+            if len(results['broker'][account.broker])!=expected[account.pk] or any(r['state'] not in terminal_states for r in results['broker'][account.broker]):
                 raise RuntimeError('At least one broker did not confirm all admitted test trades closed.')
     finally:
         from operations.runtime_controls import control
@@ -463,7 +472,10 @@ if __name__=='__main__':
     parser.add_argument('--setup-only',action='store_true',help='Register, connect and verify two workers without publishing a signal.')
     parser.add_argument('--test-recovery',action='store_true',help='While flat, interrupt each isolated worker and verify its peer continues before any order sequence.')
     parser.add_argument('--full-sequence',action='store_true',help='Opt-in OPEN/EXTRA/details/SL/TP/wrong-target/close/consecutive-entry demo sequence.')
+    parser.add_argument('--pending-sequence',action='store_true',help='Pending placement, wrong-target cancellation, worker recovery, cancellation and bounded break-even acceptance.')
     options=parser.parse_args()
+    if options.pending_sequence and (options.full_sequence or options.test_recovery or options.setup_only or options.clean_login):
+        parser.error('Pending sequence is a separate order-enabled acceptance scenario.')
     if options.isolated_gateway:
         isolated_gateway();raise SystemExit(0)
     if options.clean_login:
@@ -476,5 +488,5 @@ if __name__=='__main__':
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence))
+                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence))

@@ -38,6 +38,18 @@ class AcceptanceProbeTests(TestCase):
         self.assertEqual(self.result()['status'],'FRESH_DEMO_QUOTE')
         self.mt5.shutdown.assert_called_once()
 
+    def test_inspection_keeps_nonflat_status_and_never_sends(self):
+        self.mt5.positions_get.return_value=[NS(identifier=42,ticket=42,type=0,symbol='XAUUSDm',
+            volume=.02,price_open=3999.,sl=3990.,tp=4010.)]
+        self.mt5.symbol_info.return_value=NS(trade_tick_size=.001,trade_stops_level=10,
+                                           trade_freeze_level=5,point=.001)
+        result=module.probe(self.mt5,self.manifest,self.key,now=self.now,running=lambda _:True,inspect_exposure=True)
+        self.assertEqual(result['status'],'ACCOUNT_NOT_FLAT')
+        self.assertEqual(result['quote_status'],'FRESH_DEMO_QUOTE')
+        self.assertEqual(result['position_details'][0]['identifier'],42)
+        self.assertAlmostEqual(result['stops_distance'],.01)
+        self.mt5.order_send.assert_not_called();self.mt5.order_check.assert_not_called()
+
     def test_missing_terminal_is_not_started_by_read_only_probe(self):
         result=module.probe(self.mt5,self.manifest,self.key,now=self.now,running=lambda _:False)
         self.assertEqual(result['status'],'TERMINAL_UNAVAILABLE')

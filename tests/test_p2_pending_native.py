@@ -33,8 +33,11 @@ class PendingNativeTests(TestCase):
         self.calls.append(request)
         if request['action']==self.m.TRADE_ACTION_REMOVE:
             o=next(o for o in self.pending if o.ticket==request['order'])
-            if self.mode=='race':
-                self.fill(o); return Bag(retcode=10009,order=o.ticket)
+            if self.mode=='cancel_ack_lost_unconfirmed':raise TimeoutError('synthetic before cancellation')
+            if self.mode in ('race','race_lost_ack'):
+                self.fill(o)
+                if self.mode=='race_lost_ack':raise TimeoutError('synthetic fill raced cancellation')
+                return Bag(retcode=10009,order=o.ticket)
             self.pending.remove(o); o.state=self.m.ORDER_STATE_CANCELED; self.history.append(o)
             if self.mode=='cancel_ack_lost': raise TimeoutError('synthetic')
             return Bag(retcode=10009,order=o.ticket)
@@ -233,12 +236,29 @@ class PendingNativeTests(TestCase):
         self.assertEqual(len(self.calls),3); self.assertEqual(len(self.f.positions),1)
         self.assertEqual(self.f.positions[0].sl,2990)
 
-    def test_lost_cancel_ack_halts_and_restart_never_resends(self):
-        self.execute(); self.mode='cancel_ack_lost'
-        with self.assertRaises(TimeoutError): self.execute(self.next_row())
+    def test_unconfirmed_cancel_halts_and_restart_never_resends(self):
+        self.execute(); self.mode='cancel_ack_lost_unconfirmed'
+        with self.assertRaisesRegex(ValueError,'CANCEL_UNCONFIRMED'): self.execute(self.next_row())
         self.assertEqual(len(self.calls),3)
         self.assertTrue(self.f.engine.read()['halted'])
         with self.assertRaisesRegex(ValueError,'HALTED'): self.execute(self.next_row())
+
+    def test_lost_cancel_response_with_verified_history_continues_without_resend(self):
+        self.execute();self.mode='cancel_ack_lost'
+        self.f.engine.cancel_pending(self.row['key'],self.f.broker,self.f.settings.digest)
+        self.assertFalse(self.pending);self.assertFalse(self.f.engine.read()['halted'])
+        self.assertEqual(len(self.calls),4)
+        self.f.engine.cancel_pending(self.row['key'],self.f.broker,self.f.settings.digest)
+        self.assertEqual(len(self.calls),4)
+        self.assertTrue(all(a.get('cancel_response_lost') for a in self.f.broker.read()['attempts'].values()))
+
+    def test_lost_cancel_response_with_verified_racing_fill_preserves_position(self):
+        self.execute();self.mode='race_lost_ack'
+        self.f.engine.cancel_pending(self.row['key'],self.f.broker,self.f.settings.digest)
+        self.assertFalse(self.f.engine.read()['halted'])
+        self.assertEqual(len(self.pending),1);self.assertEqual(len(self.f.positions),1)
+        self.assertEqual(len(self.calls),3)
+        self.assertEqual(next(iter(self.f.engine.read()['signals'].values()))['state'],'OPEN_PAIR')
 
     def test_expired_new_signal_does_not_cancel(self):
         self.execute()

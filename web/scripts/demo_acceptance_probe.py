@@ -8,7 +8,7 @@ import sys
 from types import SimpleNamespace
 
 
-def probe(mt5, manifest, identity, *, now=None, running=None):
+def probe(mt5, manifest, identity, *, now=None, running=None, inspect_exposure=False):
     from trading_app.p2.demo.account_adapter import identity_fingerprint
     from trading_app.p2.demo.account_history import utc_fill_time
     now = now or datetime.now(timezone.utc)
@@ -37,8 +37,17 @@ def probe(mt5, manifest, identity, *, now=None, running=None):
         if positions is None or pending is None:
             return dict(result, status='EXPOSURE_UNAVAILABLE')
         result.update(positions=len(positions), pending=len(pending))
-        if positions or pending:
+        if (positions or pending) and not inspect_exposure:
             return dict(result, status='ACCOUNT_NOT_FLAT')
+        if inspect_exposure:
+            result['position_details']=[{k:getattr(p,k) for k in
+                ('identifier','ticket','type','symbol','volume','price_open','sl','tp')} for p in positions]
+            result['pending_tickets']=[o.ticket for o in pending]
+            spec=mt5.symbol_info(policy.broker_symbol)
+            if not spec:return dict(result,status='SYMBOL_UNAVAILABLE')
+            result.update(tick_size=spec.trade_tick_size,
+                          stops_distance=spec.trade_stops_level*spec.point,
+                          freeze_distance=spec.trade_freeze_level*spec.point)
         if not terminal.connected or not terminal.trade_allowed or not account.trade_allowed or not account.trade_expert:
             return dict(result, status='TRADING_PERMISSION_UNAVAILABLE')
         if not mt5.symbol_select(policy.broker_symbol, True):
@@ -54,7 +63,8 @@ def probe(mt5, manifest, identity, *, now=None, running=None):
         if not 0 <= age <= float(policy.max_quote_age_seconds):
             return dict(result, status='STALE_QUOTE')
         # This proves a fresh quote, not that a later order will be accepted.
-        return dict(result, status='FRESH_DEMO_QUOTE')
+        return dict(result, status='ACCOUNT_NOT_FLAT' if positions or pending else 'FRESH_DEMO_QUOTE',
+                    quote_status='FRESH_DEMO_QUOTE')
     finally:
         mt5.shutdown()
 
@@ -62,4 +72,5 @@ def probe(mt5, manifest, identity, *, now=None, running=None):
 if __name__ == '__main__':
     import MetaTrader5
     data = json.load(sys.stdin)
-    print(json.dumps(probe(MetaTrader5, data['manifest'], data['identity'])))
+    print(json.dumps(probe(MetaTrader5, data['manifest'], data['identity'],
+                          inspect_exposure=data.get('inspect_exposure') is True)))
