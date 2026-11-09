@@ -1,5 +1,7 @@
 ## November 9 — audit-based repair sequence, no fixes authorized in this audit
 
+**Latest owner decision / next implementation:** Local PC **L1c / 8.2 / 8.4f / 8.6c.3b**, finding A11: only admins add/manage brokers and exact Demo/Real MT5 server entries from the Accounts page. Add account selects those saved brokers and matching servers; customers cannot add either via UI or API. Remove Listed server / Enter my server and customer custom entry. Implement/test admin catalogue controls first, then the unified connection form, then full automatic preparation/connection/activation acceptance. This supersedes the earlier optional-suggestions proposal and next-step ordering below. FP Markets connection is unverified; catalogue presence alone is not compatibility. Documentation only, no application repair yet.
+
 The [full audit and phased repair plan](product_full_audit_20261109.md) is the current remaining-work authority. It supersedes the statement below that local work is only acceptance. Shared execution exists, but automatic reporting/attribution still excludes real accounts. Personal/customer scoping and maintenance email creation also need code repairs. Follow L1a–L6 mapped to existing 8.1/8.2/8.4f/8.5e/8.6/8.8c and 2.1–2.2; retain separate Live server and Payment + email categories. The next implementation, when requested, is explicit personal versus customer account workspaces. The audit changed no application code, trading process, risk setting or ML work.
 
 ## November 7 — shared execution and automatic key handover
