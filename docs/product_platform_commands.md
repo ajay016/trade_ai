@@ -1,3 +1,5 @@
+November 9 reporting: **Trades & reports → TP1 / TP2 outcomes / Signal outcomes**. View/export from the panel; no trading commands are needed. [Outcome meanings, migration and isolated test commands](product_execution_outcomes_20261109.md). No new environment variables.
+
 ## November 9 — MFA recovery and isolated repair tests
 
 Normal flow: `/profile/` → **Security and backup codes**. Generate codes using password + a fresh authenticator code. Lost device: `/login/` → email/password → **Use a backup code** → replacement authenticator setup. Password reset does not bypass MFA. Codes are displayed once.

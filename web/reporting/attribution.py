@@ -76,6 +76,12 @@ def attribute_verified_ledger(account,capture,ledger,payloads):
     attempts=ledger.get('attempts')
     if not isinstance(attempts,dict) or len(attempts)>100000:
         raise ValidationError('Invalid execution ledger')
+    from trading.models import TradingAccount
+    TradingAccount.objects.select_for_update().get(pk=account.pk)
+    if any(not isinstance(k,str) or not isinstance(v,dict) or
+           not isinstance(v.get('request',{}),dict) or not isinstance(v.get('evidence') or {},dict)
+           for k,v in attempts.items()):
+        raise ValidationError('Invalid execution attempt')
     digest=hashlib.sha256(json.dumps(ledger,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     tickets={}
     for attempt in attempts.values():
@@ -128,5 +134,7 @@ def attribute_verified_ledger(account,capture,ledger,payloads):
                 raise ValidationError('Existing attribution conflicts with execution evidence')
         else:
             DealAttribution.objects.create(deal=existing,ledger_digest=digest,**values);new+=1
-    return {'status':'ATTRIBUTION_VERIFIED','new_bot_links':new,'unmatched_trade_rows':unknown,
+    from .outcomes import project_verified_ledger
+    outcomes=project_verified_ledger(account,capture,ledger,digest)
+    return {'status':'ATTRIBUTION_VERIFIED','new_bot_links':new,'unmatched_trade_rows':unknown,'outcomes':outcomes,
             'manual_inference':False,'orders_sent':0}

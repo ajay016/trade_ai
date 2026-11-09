@@ -1,3 +1,11 @@
+November 9–10 / 8.5e report outcomes:
+- `web/reporting/outcomes.py`: account-bound allocation/paired-signal projections; full volume/cost/closed-position evidence, incomplete history, no broker calls.
+- `web/reporting/models.py`, `migrations/0007_allocationoutcome_signaloutcome.py`: separate report projections, leaving broker accounting rows immutable.
+- `web/reporting/outcome_views.py`: scoped database pagination, filters and CSV export; `attribution.py` invokes projection only after ledger verification.
+- `web/portal/templates/portal/report_tabs.html`, `outcomes.html`: accounting/allocation/signal navigation and evidence explanations in existing panel styling.
+- `web/reporting/test_outcomes.py`, `web/portal/test_outcomes_browser.py`: sequence/evidence/isolation regressions and owner/customer responsive browser tests.
+- `docs/product_execution_outcomes_20261109.md`: implementation, command reference, test and private saved-data audit results. Current original-phase status remains `docs/product_remaining_work.md`.
+
 November 9 MFA/local repairs:
 - `web/accounts/recovery.py`, `accounts/migrations/0004_mfarecoverycode.py`: hashed single-use codes, replacement enrollment, session version revocation, audited notifications; `accounts/management/commands/product_mfa_codes.py`: optional same-service CLI; `accounts/test_recovery.py`: concurrency/security tests.
 - `web/portal/security.py`, `templates/portal/security.html`, `templates/portal/recovery.html`, `static/portal/security.css`, `test_mfa_recovery_browser.py`: owner/customer recovery screens and responsive browser coverage.

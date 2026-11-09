@@ -1,3 +1,5 @@
+Current continuation: [Phase 8.5e execution outcomes](product_execution_outcomes_20261109.md) implements the reporting contract below. See [the current checklist](product_remaining_work.md) for completed/remaining work under the original phase numbers. Earlier repair labels in this dated record are historical defect-group labels, not extra product phases.
+
 # Local repairs — November 9 continuation
 
 ## Boundaries

@@ -1,0 +1,181 @@
+"""Build reporting projections only after account-bound ledger verification.
+
+No broker calls, account settings, trading authorization or execution writes.
+Partial/missing history is useful evidence, but is never a completed result.
+"""
+import hashlib
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import ValidationError
+from .models import AllocationOutcome, SignalOutcome, Deal
+
+COSTS = ('profit', 'commission', 'swap', 'fee')
+FINAL = {'CLOSED', 'NO_TRADE'}
+
+
+def number(value):
+    try:
+        result = Decimal(str(value))
+        if not result.is_finite() or abs(result) >= Decimal('1e12'):
+            raise ValueError
+        return result.quantize(Decimal('.00000001'))
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValidationError('Invalid outcome amount') from None
+
+
+def stamp(value):
+    try:
+        result = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        return result if result.tzinfo else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def projection(attempt, capture, deals):
+    req = attempt.get('request') or {}
+    proof = attempt.get('evidence') or {}
+    signal = req.get('signal_key')
+    if (not isinstance(signal, str) or not 1 <= len(signal) <= 160 or any(ord(c) < 32 for c in signal)
+        or type(req.get('allocation')) is not int or req['allocation'] not in (1, 2)
+        or req.get('side') not in ('BUY', 'SELL') or not isinstance(req.get('symbol'), str)
+        or not 1 <= len(req['symbol']) <= 32):
+        raise ValidationError('Invalid outcome request')
+    requested = number(req.get('volume'))
+    if requested <= 0 or requested >= Decimal('1e10'):
+        raise ValidationError('Invalid outcome volume')
+    at = stamp(capture['observed_at'])
+    activity = stamp(attempt.get('attempted_at'))
+    activity = activity if activity and activity <= at else at
+    status = attempt.get('status')
+    status = status if status in ('CLOSED','FILLED','PENDING','CANCELED','EXPIRED','REJECTED','UNKNOWN','UNCERTAIN') else 'UNKNOWN'
+    position = proof.get('position_id')
+    position = position if type(position) is int and 0 < position < 2**63 else None
+    row = dict(signal_key=signal, allocation=req['allocation'], symbol=req['symbol'], side=req['side'],
+        currency=capture['account']['currency'], requested_volume=requested, entry_volume=Decimal(0),
+        exit_volume=Decimal(0), net=None, costs={}, deal_sources=[], opened_at=None, closed_at=None,
+        activity_at=activity, observed_at=at, broker_status=status, position_id=position,
+        state='INCOMPLETE', reason='BROKER_HISTORY_NOT_VERIFIED')
+    if proof.get('history_verified') is not True or proof.get('status') != status:
+        return row
+    if status in ('CANCELED', 'EXPIRED', 'REJECTED'):
+        # These terminal pending-order proofs are produced only after the native
+        # adapter verifies unchanged resting volume and no order-linked deals.
+        try:
+            zero = number(proof.get('net_realized_usd')) == 0 and all(number(proof.get('broker_amounts_signed', {}).get(k)) == 0 for k in COSTS)
+        except (ValidationError, AttributeError):zero = False
+        if (type(attempt.get('order_ticket')) is int and attempt['order_ticket'] > 0
+            and not proof.get('deal_tickets') and position is None and zero):
+            row.update(state='NO_TRADE', reason='BROKER_CONFIRMED_'+status, net=Decimal(0), costs=dict.fromkeys(COSTS,'0'))
+        return row
+    ids = proof.get('deal_tickets')
+    if not position or not isinstance(ids, list) or not ids or len(ids) > 100:
+        row['reason'] = 'DEAL_HISTORY_MISSING'
+        return row
+    if any(type(i) is not int or i <= 0 for i in ids) or len(set(ids)) != len(ids):
+        row['reason'] = 'DEAL_HISTORY_CONFLICT'
+        return row
+    selected = [deals.get('mt5:'+str(i)) for i in ids]
+    if any(d is None for d in selected):
+        row['reason'] = 'STORED_DEALS_MISSING'
+        return row
+    for deal in selected:
+        link = getattr(deal, 'attribution', None)
+        expected = req['side'] if deal.entry == 'in' else ('SELL' if req['side'] == 'BUY' else 'BUY')
+        if (not link or link.signal_key != signal or link.allocation != req['allocation']
+            or link.position_id != position or deal.kind != 'trade' or deal.entry not in ('in', 'out')
+            or deal.symbol != req['symbol'] or deal.side != expected or deal.volume <= 0
+            or deal.currency != row['currency'] or deal.occurred_at > at):
+            row['reason'] = 'DEAL_OWNERSHIP_OR_CHRONOLOGY_CONFLICT'
+            return row
+    entries = [d for d in selected if d.entry == 'in']
+    exits = [d for d in selected if d.entry == 'out']
+    row.update(entry_volume=sum((d.volume for d in entries), Decimal(0)),
+        exit_volume=sum((d.volume for d in exits), Decimal(0)), deal_sources=sorted(d.source_id for d in selected),
+        opened_at=min((d.occurred_at for d in entries), default=None),
+        activity_at=max(d.occurred_at for d in selected))
+    if row['entry_volume'] != requested or row['exit_volume'] > requested:
+        row['reason'] = 'ENTRY_OR_EXIT_VOLUME_INCOMPLETE'
+        return row
+    if exits and min(d.occurred_at for d in exits) < max(d.occurred_at for d in entries):
+        row['reason'] = 'DEAL_CHRONOLOGY_CONFLICT'
+        return row
+    costs = {k:sum((getattr(d,k) for d in selected), Decimal(0)) for k in COSTS}
+    net = sum(costs.values(), Decimal(0))
+    try:
+        matched = all(number(proof.get('broker_amounts_signed', {}).get(k)) == number(costs[k]) for k in COSTS) and number(proof.get('net_realized_usd')) == number(net)
+    except (ValidationError, AttributeError):matched = False
+    if not matched:
+        row['reason'] = 'BROKER_COST_TOTAL_MISMATCH'
+        return row
+    row['costs'] = {k:str(v) for k,v in costs.items()}
+    present = [p for p in capture['positions'] if p['identifier'] == position]
+    if status == 'CLOSED' and row['exit_volume'] == requested and not present:
+        row.update(state='CLOSED', reason='ENTRY_EXIT_AND_COSTS_VERIFIED', net=net,
+            closed_at=max(d.occurred_at for d in exits))
+    elif (status == 'FILLED' and row['exit_volume'] == 0 and len(present) == 1
+          and number(present[0]['volume']) == requested and present[0]['symbol'] == req['symbol']
+          and present[0]['type'] == (0 if req['side'] == 'BUY' else 1)):
+        row.update(state='OPEN', reason='POSITION_OPEN_AT_CAPTURE')
+    else:
+        row['reason'] = 'PARTIAL_EXIT_OR_POSITION_MISMATCH'
+    return row
+
+
+def project_verified_ledger(account, capture, ledger, digest):
+    """Caller has verified provenance inside a transaction and locks account."""
+    at = stamp(capture['observed_at'])
+    previous = {o.attempt_key:o for o in AllocationOutcome.objects.filter(account=account)}
+    # One bounded account query supplies cross-page history. A missing opening
+    # deal is not invented from a later closing deal or an account balance.
+    sources = set()
+    for attempt in ledger['attempts'].values():
+        ids = (attempt.get('evidence') or {}).get('deal_tickets') or []
+        if not isinstance(ids, list) or len(ids) > 100:
+            raise ValidationError('Invalid outcome history bound')
+        sources.update('mt5:'+str(i) for i in ids if type(i) is int and i > 0)
+    if len(sources) > 100000:
+        raise ValidationError('Outcome history exceeds bound')
+    deals = {}
+    sources = sorted(sources)
+    for offset in range(0, len(sources), 2000):
+        deals.update((d.source_id,d) for d in Deal.objects.filter(account=account,source_id__in=sources[offset:offset+2000]).select_related('attribution'))
+    changed = 0
+    for key,attempt in ledger['attempts'].items():
+        hashed = hashlib.sha256(key.encode()).hexdigest()
+        old = previous.get(hashed)
+        if old and old.observed_at > at:
+            continue
+        values = projection(attempt, capture, deals)
+        values['ledger_digest'] = digest
+        if old and (old.signal_key != values['signal_key'] or old.allocation != values['allocation']
+                    or old.requested_volume != values['requested_volume'] or old.symbol != values['symbol']
+                    or old.side != values['side']):
+            raise ValidationError('Execution attempt identity changed')
+        if old and all(getattr(old,k) == v for k,v in values.items()):
+            continue
+        AllocationOutcome.objects.update_or_create(account=account,attempt_key=hashed,defaults=values)
+        changed += 1
+    groups = defaultdict(list)
+    for row in AllocationOutcome.objects.filter(account=account).order_by('pk'):
+        groups[row.signal_key].append(row)
+    old_signals = {s.signal_key:s for s in SignalOutcome.objects.filter(account=account)}
+    for signal,rows in groups.items():
+        targets = {str(n):[r.state for r in rows if r.allocation == n] for n in (1,2)}
+        complete = all(targets.values()) and all(r.state in FINAL for r in rows)
+        state = 'COMPLETED' if complete and any(r.state == 'CLOSED' for r in rows) else 'NO_TRADE' if complete else 'INCOMPLETE'
+        if not complete and all(targets.values()) and all(r.state in FINAL | {'OPEN'} for r in rows):
+            state = 'OPEN'
+        totals = defaultdict(Decimal)
+        if complete:
+            for row in rows:
+                totals[row.currency] += row.net
+        values = dict(state=state,
+            reason='BOTH_TARGETS_RESOLVED' if complete else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
+            totals={k:str(v) for k,v in totals.items()}, activity_at=max(r.activity_at for r in rows),
+            observed_at=max(r.observed_at for r in rows))
+        old = old_signals.get(signal)
+        if not old or any(getattr(old,k) != v for k,v in values.items()):
+            SignalOutcome.objects.update_or_create(account=account,signal_key=signal,defaults=values)
+    return {'updated_allocations':changed, 'known_signals':len(groups)}

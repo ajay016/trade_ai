@@ -809,10 +809,18 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             for row in c['accounts']:
                 row['connection_code'] = states.get(row['id'])
         if page=='trades':
-            c['report']=read(request,reporting.reports);c['query']=request.GET.urlencode()
+            from reporting import outcome_views
+            from .tables import link
+            mode=request.GET.get('view','accounting')
+            if mode not in ('accounting','allocations','signals'):raise Http404('Unknown report')
+            c['report_mode']=mode
+            c['report_tabs']=[dict(label=label,active=mode==key,url=link(request,view=key,page=1,sort=None,state=None))
+                for key,label in [('accounting','Broker accounting'),('allocations','TP1 / TP2 outcomes'),('signals','Signal outcomes')]]
+            c['report']=read(request,reporting.reports if mode=='accounting' else outcome_views.outcomes)
+            c['query']=request.GET.urlencode()
             selected_scope=reporting.scope(request)
             c['selected_accounts']=list(selected_scope.values('id','label')[:100]) if request.GET.getlist('account') and selected_scope is not None else []
-            c['next_offset']=c['report']['offset']+100;c['previous_offset']=max(0,c['report']['offset']-100)
+            c['next_offset']=c['report'].get('offset',0)+100;c['previous_offset']=max(0,c['report'].get('offset',0)-100)
         if page in ('notifications','controllers','incidents'):c['observations']=read(request,reporting.observations)
         if root and page in ('controllers','incidents'):c['controller_data']=read(request,reporting.controller_workspace)
         if page=='controllers':

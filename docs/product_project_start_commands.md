@@ -1,3 +1,5 @@
+November 9 reporting: **Trades & reports → TP1 / TP2 outcomes / Signal outcomes**. View/export from the panel; no trading commands are needed. [Outcome meanings, migration and isolated test commands](product_execution_outcomes_20261109.md). No new environment variables.
+
 # Open and operate the Django product
 
 Run these in the VS Code terminal or PowerShell. No npm command is required.

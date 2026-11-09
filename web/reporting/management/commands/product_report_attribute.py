@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 class Command(BaseCommand):
-    help='Verify owner-demo broker deals against the saved native ledger; no orders or controller calls.'
+    help='Verify account-bound deal links and rebuild TP1/TP2 and signal outcomes; no orders or controller calls.'
     def add_arguments(self, parser):
         parser.add_argument('--account',required=True)
         parser.add_argument('--owner',required=True)

@@ -107,6 +107,52 @@ class CollectionProgress(models.Model):
     failure_count = models.PositiveIntegerField(default=0)
 
 
+class AllocationOutcome(models.Model):
+    """Read-only reporting projection, never an execution/recovery authority."""
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    attempt_key = models.CharField(max_length=64)
+    signal_key = models.CharField(max_length=160)
+    allocation = models.PositiveSmallIntegerField()
+    symbol = models.CharField(max_length=32)
+    side = models.CharField(max_length=4)
+    currency = models.CharField(max_length=3)
+    state = models.CharField(max_length=20)
+    reason = models.CharField(max_length=80)
+    broker_status = models.CharField(max_length=20)
+    position_id = models.PositiveBigIntegerField(null=True)
+    requested_volume = models.DecimalField(max_digits=18, decimal_places=8)
+    entry_volume = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+    exit_volume = models.DecimalField(max_digits=20, decimal_places=8, default=0)
+    net = models.DecimalField(max_digits=20, decimal_places=8, null=True)
+    costs = models.JSONField(default=dict)
+    deal_sources = models.JSONField(default=list)
+    opened_at = models.DateTimeField(null=True)
+    closed_at = models.DateTimeField(null=True)
+    activity_at = models.DateTimeField()
+    observed_at = models.DateTimeField()
+    ledger_digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account','attempt_key'], name='outcome_attempt_once')]
+        indexes = [models.Index(fields=['account','activity_at']), models.Index(fields=['account','signal_key'])]
+
+
+class SignalOutcome(models.Model):
+    """Known execution attempts for one signal/account; not all channel messages."""
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.PROTECT)
+    signal_key = models.CharField(max_length=160)
+    state = models.CharField(max_length=20)
+    reason = models.CharField(max_length=80)
+    allocations = models.JSONField(default=dict)
+    totals = models.JSONField(default=dict)
+    activity_at = models.DateTimeField()
+    observed_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account','signal_key'], name='outcome_signal_once')]
+        indexes = [models.Index(fields=['account','activity_at'])]
+
+
 class ControllerEvidence(models.Model):
     """Owner workspace evidence: legacy logs cannot establish customer ownership."""
     owner = models.ForeignKey('accounts.User', on_delete=models.PROTECT)

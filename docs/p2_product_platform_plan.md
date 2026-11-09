@@ -1,6 +1,6 @@
 ## Current repair status — November 9 continuation
 
-Use the [current checklist](product_remaining_work.md) and [implementation/test record](product_local_repairs_20261109.md) for the current phased status. L1a–c, L2a–b, L3a, L3b and L4a have local implementations. L4b reporting is partial; L5 broker acceptance and L6 operational/load evidence remain. See the continuation record for exact tests and limitations, not the older checkpoints below.
+Use the [current checklist](product_remaining_work.md), [repair record](product_local_repairs_20261109.md) and [8.5e outcome-report implementation](product_execution_outcomes_20261109.md). The original phase numbers remain authoritative. Local MFA, identity, scoping, recovery and reporting repairs are implemented; private historical reconciliation, controlled broker acceptance and operational/load evidence remain. No new product phase is being introduced. Earlier dated checkpoints below are historical.
 
 Broker names are admin-managed. The account holder enters the exact MT5 server, login and password. There is no Listed server / Enter my server mode. Risk settings, trading processes and ML are unchanged.
 

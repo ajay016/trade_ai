@@ -3,6 +3,7 @@ from django.urls import path, include
 from accounts import views
 from billing import views as billing_views
 from reporting import views as reporting_views
+from reporting import outcome_views
 from operations import views as operations_views
 from accounts import identity
 from billing import payment_views
@@ -26,6 +27,8 @@ urlpatterns = [
     path("api/v1/root/commands/", operations_views.commands),
     path("api/v1/root/fleet/", operations_views.fleet_status),
     path("api/v1/reports/", reporting_views.reports),
+    path("api/v1/outcomes/", outcome_views.outcomes),
+    path("api/v1/outcomes/export/", outcome_views.export),
     path("api/v1/broker-snapshots/", reporting_views.broker_snapshots),
     path("api/v1/root/controller-evidence/", reporting_views.controller_workspace),
     path("api/v1/reports/export/", reporting_views.export),

@@ -1,0 +1,28 @@
+{% load presentation %}
+<section class="panel">
+  <h2>{% if report_mode == 'signals' %}Signal outcomes{% else %}TP1 / TP2 outcomes{% endif %}</h2>
+  <p>Results from account-linked execution evidence. A final result requires confirmed entries, exits and all recorded costs. Missing history stays incomplete. These reports cover known execution attempts; use an account’s <strong>Signal history</strong> for messages rejected before an order attempt.</p>
+  {% if root %}<p><a href="/trades/?view={{ report_mode }}">My outcomes</a> · <a href="/trades/?view={{ report_mode }}&amp;scope=fleet">All-account outcomes</a> · <a href="/users/">Customers</a></p>{% endif %}
+  <form method="get" class="table-filters">
+    {% include 'portal/account_scope_fields.html' %}<input type="hidden" name="view" value="{{ report_mode }}">
+    <label>Find outcome<input name="search" maxlength="100" value="{{ request.GET.search }}" placeholder="Account or signal reference"></label>
+    <label>Account filter<select multiple name="account" data-placeholder="All accounts" data-options-url="/workspace/options/accounts/" aria-label="Account filter">{% for a in selected_accounts %}<option selected value="{{ a.id }}">{{ a.label }}</option>{% endfor %}</select></label>
+    <label>Outcome state<select name="state"><option value="">All states</option>{% for state in report.states %}<option value="{{ state }}" {% if request.GET.state == state %}selected{% endif %}>{{ state|title }}</option>{% endfor %}</select></label>
+    <label>Start date (UTC)<input type="date" name="start" required value="{{ report.start }}"></label>
+    <label>End date, exclusive (UTC)<input type="date" name="end" required value="{{ report.end_exclusive }}"></label>
+    {% include 'portal/page_size.html' %}<button>Apply filters</button><a class="button" href="/api/v1/outcomes/export/?{{ query }}">Export CSV</a>
+  </form>
+  <p class="muted">Date filters use the last linked deal (or attempt date). Results include the linked opening costs even when entry predates this window. “Open” describes the saved capture, not live account status.</p>
+  <div class="table-scroll"><table class="data-table">
+    <thead><tr><th scope="col">#</th><th aria-sort="{{ report.headers.account.direction }}"><a href="{{ report.headers.account.url }}">Account ↕</a></th><th>Signal / target</th><th aria-sort="{{ report.headers.time.direction }}"><a href="{{ report.headers.time.url }}">Activity UTC ↕</a></th><th aria-sort="{{ report.headers.state.direction }}"><a href="{{ report.headers.state.url }}">State ↕</a></th><th>Verified final net</th><th>Evidence</th></tr></thead>
+    <tbody>{% for row in report.rows %}<tr>
+      <td class="serial-cell">{% row_number report.paging forloop.counter0 %}</td>
+      <td>{{ row.account_label }}<small><a href="/accounts/{{ row.account }}/signals/">Signal history →</a></small></td>
+      <td><small class="muted">{{ row.signal_key }}</small>{% if report_mode == 'allocations' %}<strong>TP{{ row.allocation }} · {{ row.symbol }} {{ row.side }}</strong>{% else %}{% for target,states in row.allocations.items %}<small>TP{{ target }}: {% for state in states %}{{ state|title }}{% if not forloop.last %}, {% endif %}{% empty %}Missing{% endfor %}</small>{% endfor %}{% endif %}</td>
+      <td>{{ row.activity_at|utcstamp }}</td><td><span class="badge">{{ row.state|title }}</span></td>
+      <td>{% if report_mode == 'allocations' %}{% if row.net != None %}{{ row.currency }} {{ row.net|money }}{% else %}Not final{% endif %}{% else %}{% for currency,net in row.totals.items %}<div>{{ currency }} {{ net|money }}</div>{% empty %}Not final{% endfor %}{% endif %}</td>
+      <td><details><summary>View evidence</summary><p>{{ row.explanation }}</p><p>Captured {{ row.observed_at|utcstamp }}</p>{% if report_mode == 'allocations' %}<p>Requested {{ row.requested_volume|money }} lots · Entered {{ row.entry_volume|money }} · Exited {{ row.exit_volume|money }}</p><p>{{ row.deal_count }} linked deals · Position {{ row.position_id|default:'—' }}</p>{% for cost,value in row.costs.items %}<small>{{ cost|title }}: {{ row.currency }} {{ value|money }}</small>{% endfor %}{% endif %}</details></td>
+    </tr>{% empty %}<tr><td colspan="7">No verified execution outcomes in this period. Broker accounting rows remain available; collection and ledger attribution must supply the evidence first.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% include 'portal/pagination.html' with paging=report.paging %}
+</section>
