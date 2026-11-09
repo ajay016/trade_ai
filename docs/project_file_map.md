@@ -1,3 +1,15 @@
+November 10 / shared trading integration:
+- `src/trading_app/p2/demo/manual_exposure.py`: verified product-account manual coexistence and exposure accounting.
+- `src/trading_app/p2/demo/provisional.py`: rejected explicit entries cannot alias parent trade targets.
+- `src/trading_app/p2/demo/entry_dependencies.py`: standalone unresolved closes release only after broker-verified flatness/history.
+- `web/worker_gateway/models.py`, `security.py`, `migrations/0004_requestbudget.py`: transaction-serialized per-scope request budgets.
+- `web/operations/account_activity.py`: actual integer publisher route readiness.
+- `web/scripts/demo_pair_acceptance.py`: isolated gateway and full two-broker signal sequence with recorded decisions.
+- `web/scripts/demo_acceptance_probe.py`, `close_demo_acceptance_positions.py`: no implicit terminal startup; exact test-account cleanup scope.
+- `tests/test_p2_product_fix_parity.py`: product receipt/controller/native replay of historical fix families and wrong-target cases.
+- `tests/test_p2_demo_cleanup_scope.py`, `tests/test_demo_acceptance_probe.py`, `web/operations/test_demo_acceptance_isolation.py`, `test_activity_clock.py`, `web/worker_gateway/tests.py`: helper isolation, readiness and concurrent budget regression.
+- `docs/product_integration_fixes_20261110.md`: actual successes/failures, cleanup, limitations, unchanged settings and commands.
+
 November 10 / 8.6g timed observation:
 - `web/operations/resource_observation.py`: bounded persisted windows, per-slot idempotence/locks, probe retry and coverage summaries.
 - `web/operations/models.py` / `migrations/0026_terminalresourcesample_observation_slot_and_more.py`: observation records and nullable links to OS samples.

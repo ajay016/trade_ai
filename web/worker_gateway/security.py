@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError, ImproperlyConfigured
 from django.db import transaction, IntegrityError
 from django.utils import timezone
-from .models import Worker, Credential, Nonce, SecurityEvent
+from .models import Worker, Credential, Nonce, SecurityEvent, RequestBudget
 
 SCOPES={'commands.read','simulation.execute','native.authorize','signals.publish','signals.consume','runtime.lease'}
 WINDOW=60
@@ -74,8 +74,14 @@ def verify(headers,method,target,body,account_id,scope,now=None):
         if not failure and (scope not in key.scopes or not resources.filter(pk=account_id).exists()):failure=Rejected('SCOPE_DENIED',403)
         if not failure:
             if key.window_started is None or now-key.window_started>=timedelta(minutes=1):key.window_started=now;key.requests=0
-            if key.requests>=120:failure=Rejected('RATE_LIMITED',429)
+            # Heartbeats and message polling must not exhaust the allowance for
+            # protective operations. Each authenticated scope remains bounded;
+            # the locked credential serializes creation/increment across processes.
+            budget,_=RequestBudget.objects.get_or_create(credential=key,scope=scope,defaults={'window_started':now})
+            if now-budget.window_started>=timedelta(minutes=1):budget.window_started=now;budget.requests=0
+            if budget.requests>=120:failure=Rejected('RATE_LIMITED',429)
             else:
+                budget.requests+=1;budget.save(update_fields=['requests','window_started'])
                 key.requests+=1;key.save(update_fields=['requests','window_started'])
                 try:
                     with transaction.atomic():Nonce.objects.create(credential=key,value=nonce,expires_at=now+timedelta(seconds=WINDOW*2))

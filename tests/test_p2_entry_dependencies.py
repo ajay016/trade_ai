@@ -58,9 +58,15 @@ class DependencyTests(TestCase):
         self.assertEqual(len(self.native.positions),1)
 
     def test_lost_close_response_never_opens_or_resends(self):
-        self.f.f.behavior='lost';self.close();self.entry()
+        self.f.f.behavior='lost_unconfirmed';self.close();self.entry()
         self.assertEqual(len(self.native.sends),2)
         self.assertTrue(self.c.engine.read()['halted'])
+
+    def test_lost_close_ack_with_verified_history_allows_next_entry(self):
+        self.f.f.behavior='lost';self.close();self.entry()
+        self.assertEqual(len(self.native.sends),4)
+        self.assertEqual(len(self.f.f.calls),2)  # Each old allocation closed once.
+        self.assertFalse(self.c.engine.read()['halted'])
 
     def test_unresolved_reference_blocks_replacement(self):
         self.close(reply=999);self.entry()

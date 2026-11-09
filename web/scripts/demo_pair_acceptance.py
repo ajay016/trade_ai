@@ -10,6 +10,7 @@ import base64
 from datetime import datetime, timezone
 import json
 import os
+import socket
 from pathlib import Path
 import subprocess
 import sys
@@ -21,7 +22,30 @@ sys.path.insert(0,str(ROOT/'web'))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings')
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False):
+def source_workers_idle(account_ids):
+    """Fence only the source demo identities, never unrelated customer accounts."""
+    from operations.models import AccountRuntimeControl,AccountLease
+    from django.utils import timezone
+    return not (AccountRuntimeControl.objects.filter(account_id__in=account_ids).exclude(desired='stopped').exists()
+                or AccountLease.objects.filter(account_id__in=account_ids,expires_at__gt=timezone.now()).exists())
+
+
+def isolated_gateway():
+    if not os.environ.get('WEB_DB_NAME','').startswith('acceptance_demo_') or os.environ.get('WEB_DB_PORT')!='55438':
+        raise RuntimeError('Isolated acceptance database required for test gateway')
+    import django;django.setup()
+    from django.conf import settings
+    from operations.gateway_tls import directory,status
+    import uvicorn
+    folder=directory();status(folder)
+    port=int(os.environ['SIGNALDESK_ACCEPTANCE_GATEWAY_PORT'])
+    if not 1024<=port<=65535:raise RuntimeError('Invalid test gateway port')
+    uvicorn.run('worker_gateway.api:app',host='127.0.0.1',port=port,
+                ssl_certfile=str(folder/'server.pem'),ssl_keyfile=str(folder/'server-key.pem'),
+                ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
+
+
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False):
     import django
     django.setup()
     import psycopg
@@ -33,8 +57,8 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
                  account__owner__username='platformowner').select_related('account__owner'))
     if len(accounts)!=2 or {c.account.broker for c in accounts}!={'Exness','IC Markets'}:
         raise RuntimeError('Expected one approved Exness and one approved IC Markets owner demo.')
-    if AccountRuntimeControl.objects.exclude(desired='stopped').exists() or AccountLease.objects.filter(expires_at__gt=clock.now()).exists():
-        raise RuntimeError('Stop the product workers before isolated acceptance.')
+    if not source_workers_idle([c.account_id for c in accounts]):
+        raise RuntimeError('Stop only the selected source demo workers before isolated acceptance.')
     items=[]
     for cfg in accounts:
         proof={} if clean_base else reconcile(cfg.account.owner,cfg.account_id,cfg.pk).recovery_result
@@ -59,10 +83,15 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     env=dict(os.environ, WEB_DB_HOST='127.0.0.1',WEB_DB_PORT='55438',WEB_DB_NAME=name,
              WEB_DB_USER='platform_bootstrap',WEB_DB_PASSWORD=secret,WEB_ACCOUNT_RUNTIME_ROOT=str(work/'runtime'),
              WEB_WORKER_GATEWAY_ENABLED='1',WEB_LIVE_SIGNALS_ENABLED='1',WEB_NATIVE_GRANTS_ENABLED='1')
+    # A separate loopback port prevents the fixture gateway from colliding with
+    # or sending acceptance traffic into the running operational gateway.
+    with socket.socket() as port_probe:
+        port_probe.bind(('127.0.0.1',0))
+        env['SIGNALDESK_ACCEPTANCE_GATEWAY_PORT']=str(port_probe.getsockname()[1])
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -169,7 +198,7 @@ def read_demo(manifest):
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -206,7 +235,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None):
     preflights={}
     from operations.account_supervisor import launch
     supervisor=Supervisor(str(host.pk),runtime/'configs',launcher=lambda path,secret:launch(path,secret,profile=runtime/(path.stem+'.prof')))
-    gateway=subprocess.Popen([sys.executable,str(ROOT/'web/manage.py'),'product_gateway_tls','serve'],
+    gateway=subprocess.Popen([sys.executable,__file__,'--isolated-gateway'],
             cwd=ROOT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     next_tick=0
     def pump():
@@ -230,6 +259,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None):
             template=provisioning.import_template(root,host.pk,provisioning.SHARED_BASE if base else item['broker'],
                                                   base or src['binding']['terminal_path'])
             policy={k:src[k] for k in automation.PRESET_FIELDS}
+            policy['origin']='https://localhost:'+os.environ['SIGNALDESK_ACCEPTANCE_GATEWAY_PORT']
             # The isolated fixture stream cannot be confused with a production Telegram chat.
             policy['providers']={'-1000000000999':next(iter(policy['providers'].values()))}
             preset,_=BrokerAutomationPreset.objects.update_or_create(template=template,server=item['server'].casefold(),defaults={'actor':root,'policy':policy})
@@ -318,18 +348,45 @@ def exercise(items,setup_only=False, recovery_test=False,base=None):
                  reply_to_chat_id=None,text=text,published_at=at,observed_at=at,edited_at=None,capture_mode='LIVE_CAPTURE')
             ack=ingest(stream.pk,publisher,payload)
             wait_for(lambda:LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key'],state='done').count()==2,30)
-            record('test instruction',message=mid,text=text,deliveries=ack['deliveries'])
+            decisions=list(LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key']).values('account__broker','state','outcome','decision'))
+            record('test instruction',message=mid,text=text,deliveries=ack['deliveries'],decisions=decisions)
+            return decisions
+        def current_attempts(account):
+            attempts=json.loads((runtime/'workspaces'/str(account.pk)/'native.json').read_text())['attempts']
+            return [v for k,v in attempts.items() if k not in before[account.pk]]
         mid=int(time.time())
         send(mid,'OPEN NEW GOLD SELLS\nTRIPLE LOTSIZE JUST DO IT')
-        send(mid+1,'Close TP1 here and move SL to entry',mid)
-        send(mid+2,'Close TP2 here',mid)
+        expected={a.pk:2 for a in accounts}
+        if full_sequence:
+            from decimal import Decimal
+            if any(len(current_attempts(a))!=2 or any(v['status']!='FILLED' for v in current_attempts(a)) for a in accounts):
+                raise RuntimeError('Both initial pairs must fill before overlap acceptance.')
+            entry=Decimal(current_attempts(accounts[0])[0]['request']['price']).quantize(Decimal('.01'))
+            decisions=send(mid+1,'OPEN EXTRA GOLD SELLS',mid)
+            for account in accounts:
+                decision=next(d['decision'] for d in decisions if d['account__broker']==account.broker)
+                if decision['outcome'] not in ('PROVISIONAL_OPEN_PAIR','P2_GROUP_MARGIN_LIMIT'):
+                    raise RuntimeError('Unexpected EXTRA outcome: '+decision['outcome'])
+                expected[account.pk]=6 if decision['outcome']=='PROVISIONAL_OPEN_PAIR' else 4
+            record('overlap admission',expected_closed_allocations={a.broker:expected[a.pk] for a in accounts})
+            send(mid+2,f'NEW TRADE IDEA\nSELL GOLD @ {entry}\nTP1: {entry-5}\nTP2: {entry-10}\nSL: {entry+20}\nTrade accordingly and only trade with money you can afford to LOSE',mid+1)
+            send(mid+3,f'Move TP2 to {entry-12}',mid+2)
+            send(mid+4,f'Move SL to {entry+19}',mid+2)
+            send(mid+5,'Close this here',mid+999999)
+            send(mid+6,'Close TP1 here and move SL to entry',mid+2)
+            send(mid+7,'Close TP2 here',mid+2)
+            send(mid+8,'Close this here',mid)
+            send(mid+9,'OPEN NEW GOLD BUYS')
+            send(mid+10,'Close this here',mid+9)
+        else:
+            send(mid+1,'Close TP1 here and move SL to entry',mid)
+            send(mid+2,'Close TP2 here',mid)
         # A delivery acknowledgement records interpretation, not a broker close.
         # Leave workers running for accepted retries through the original deadline.
         def both_closed():
             for a in accounts:
-                attempts=json.loads((runtime/'workspaces'/str(a.pk)/'native.json').read_text())['attempts']
-                recent=[v for k,v in attempts.items() if k not in before[a.pk]]
-                if len(recent)!=2 or any(v['status']!='CLOSED' for v in recent):return False
+                recent=current_attempts(a)
+                if len(recent)!=expected[a.pk] or any(v['status']!='CLOSED' for v in recent):return False
             return True
         end=time.monotonic()+15
         while not both_closed() and time.monotonic()<end:pump()
@@ -349,8 +406,8 @@ def exercise(items,setup_only=False, recovery_test=False,base=None):
             record('broker evidence',broker=account.broker,attempts=result,recovery=checked,
                    grants=NativeGrantEvent.objects.filter(account=account).count())
         for account in accounts:
-            if len(results['broker'][account.broker])!=2 or any(r['state']!='CLOSED' for r in results['broker'][account.broker]):
-                raise RuntimeError('At least one broker did not confirm both test trades closed.')
+            if len(results['broker'][account.broker])!=expected[account.pk] or any(r['state']!='CLOSED' for r in results['broker'][account.broker]):
+                raise RuntimeError('At least one broker did not confirm all admitted test trades closed.')
     finally:
         from operations.runtime_controls import control
         for account in accounts:
@@ -400,11 +457,15 @@ if __name__=='__main__':
     parser.add_argument('--base-terminal',type=Path)
     parser.add_argument('--execution',action='store_true',help=argparse.SUPPRESS)
     group.add_argument('--isolated',action='store_true')
+    group.add_argument('--isolated-gateway',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--existing-terminals',action='store_true')
     parser.add_argument('--retry-run')
     parser.add_argument('--setup-only',action='store_true',help='Register, connect and verify two workers without publishing a signal.')
     parser.add_argument('--test-recovery',action='store_true',help='While flat, interrupt each isolated worker and verify its peer continues before any order sequence.')
+    parser.add_argument('--full-sequence',action='store_true',help='Opt-in OPEN/EXTRA/details/SL/TP/wrong-target/close/consecutive-entry demo sequence.')
     options=parser.parse_args()
+    if options.isolated_gateway:
+        isolated_gateway();raise SystemExit(0)
     if options.clean_login:
         if not options.base_terminal or options.retry_run or options.existing_terminals:
             parser.error('Use --clean-login with --base-terminal and fresh account folders.')
@@ -415,5 +476,5 @@ if __name__=='__main__':
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal))
+                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence))

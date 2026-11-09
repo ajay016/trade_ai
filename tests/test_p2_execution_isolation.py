@@ -147,7 +147,7 @@ class ExecutionIsolationStreamTests(TestCase):
 
     def test_lost_close_ack_records_next_signals_without_duplicate_close(self):
         h=self.h;f=self.f
-        def lose():f.behavior='lost'
+        def lose():f.behavior='lost_unconfirmed'
         source=h.run_stream([h.message(1,'OPEN GOLD SELLS'),
             h.message(2,'Close TP1 here',1,lose),
             h.message(3,'OPEN EXTRA GOLD SELLS'),h.message(4,'Close TP2 here',1)],complete=False)
@@ -167,7 +167,7 @@ class ExecutionIsolationStreamTests(TestCase):
     def test_lost_ack_in_burst_records_every_remaining_message_and_duplicates(self):
         h=self.h;f=self.f;saved=[]
         def burst():
-            f.behavior='lost'
+            f.behavior='lost_unconfirmed'
             saved.extend([f.event('Close TP1 here',2,reply_to_message_id=1),
                 f.event('OPEN EXTRA GOLD SELLS',3),f.event('Close TP2 here',4,reply_to_message_id=1)])
             return saved

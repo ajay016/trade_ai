@@ -170,7 +170,7 @@ class EntryExitTests(TestCase):
         self.assertFalse(self.f.calls)
 
     def test_lost_close_reply_does_not_duplicate_or_continue_blindly(self):
-        self.update();self.quote(3001.2);self.f.behavior='lost'
+        self.update();self.quote(3001.2);self.f.behavior='lost_unconfirmed'
         with self.assertRaises(Exception):poll_conditions(self.c)
         self.assertEqual(len(self.f.calls),1)
         self.f.behavior=None;self.c.status('CONNECTED_IDLE')

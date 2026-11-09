@@ -32,6 +32,7 @@ class ProvisionalTests(TestCase):
                 return result
             self.calls.append(dict(request))
             if self.behavior == 'reject': return Bag(retcode=10016)
+            if self.behavior == 'lost_unconfirmed': raise TimeoutError('No broker result available')
             index = next(i for i,p in enumerate(self.n.positions) if p.ticket == request['position'])
             if request['action'] == 6:
                 self.n.positions[index].sl = request['sl']; self.n.positions[index].tp = request['tp']
@@ -378,11 +379,19 @@ class ProvisionalTests(TestCase):
 
     def test_lost_amend_ack_preserves_binding_and_no_resend(self):
         self.emit('OPEN GOLD BUY',1)
-        self.behavior='lost';self.detail()
+        self.behavior='lost_unconfirmed';self.detail()
         self.assertEqual(len(self.calls),1)
         self.assertEqual(next(iter(read(self.c)['details'].values()))['status'],'PARTIAL_OR_BLOCKED')
         self.c=self.f.make_controller();self.detail()
         self.assertEqual(len(self.calls),1)
+
+    def test_lost_amend_ack_with_exact_readback_continues_without_resend(self):
+        self.emit('OPEN GOLD BUY',1)
+        self.behavior='lost';self.detail()
+        self.assertEqual(len(self.calls),2)
+        self.assertEqual(len({c['position'] for c in self.calls}),2)
+        self.c=self.f.make_controller();self.detail()
+        self.assertEqual(len(self.calls),2)
 
     def test_failed_broker_preview_does_not_certify_startup(self):
         with patch.object(self.b,'check_pair',return_value={'blockers':['P2_TEST_REJECT']}):

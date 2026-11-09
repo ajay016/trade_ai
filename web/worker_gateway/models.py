@@ -32,6 +32,16 @@ class Nonce(models.Model):
         constraints=[models.UniqueConstraint(fields=['credential','value'],name='worker_nonce_once')]
 
 
+class RequestBudget(models.Model):
+    """Separate authenticated control, receipt and send-grant traffic budgets."""
+    credential=models.ForeignKey(Credential,on_delete=models.CASCADE)
+    scope=models.CharField(max_length=32)
+    window_started=models.DateTimeField()
+    requests=models.PositiveIntegerField(default=0)
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['credential','scope'],name='worker_request_budget_scope')]
+
+
 class SecurityEvent(models.Model):
     credential=models.ForeignKey(Credential,null=True,on_delete=models.PROTECT)
     code=models.CharField(max_length=40)

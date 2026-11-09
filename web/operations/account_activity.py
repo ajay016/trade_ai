@@ -32,7 +32,9 @@ def activities(accounts):
              and publisher.get('state')=='COLLECTING' and isinstance(publisher.get('routes'),dict))
     try:_,routes,_,_=reviewed_routes(keys)
     except ValidationError:routes={}
-    published={value for value in publisher['routes'].values() if isinstance(value,str)} if healthy else set()
+    # Collector routes and reviewed DB routes both use positive integer stream
+    # IDs. Do not treat arbitrary strings or booleans as a subscribed stream.
+    published={value for value in publisher['routes'].values() if type(value) is int and value>0} if healthy else set()
     return {str(a.pk):activity(a,now,desired.get(a.pk)=='running',a.pk in leases,processes.get(a.pk),deliveries.get(a.pk,0),
             routes.get(a.pk,set()),published,desired_state=desired.get(a.pk,'stopped'),expected_epoch=leases.get(a.pk)) for a in accounts}
 

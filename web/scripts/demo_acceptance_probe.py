@@ -8,13 +8,21 @@ import sys
 from types import SimpleNamespace
 
 
-def probe(mt5, manifest, identity, *, now=None):
+def probe(mt5, manifest, identity, *, now=None, running=None):
     from trading_app.p2.demo.account_adapter import identity_fingerprint
     from trading_app.p2.demo.account_history import utc_fill_time
     now = now or datetime.now(timezone.utc)
     binding = manifest['binding']
     policy = SimpleNamespace(**manifest['settings'])
     result = dict(status='TERMINAL_UNAVAILABLE', orders_sent=0)
+    if running is None:
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+        from reporting.mt5_source import running_terminal
+        running=running_terminal
+    # initialize() can launch a missing terminal without its protected login
+    # configuration. A read-only diagnostic must never create that broken session.
+    if not running(Path(binding['terminal_path']).resolve()):
+        return result
     if not mt5.initialize(binding['terminal_path'], timeout=5000):
         return result
     try:

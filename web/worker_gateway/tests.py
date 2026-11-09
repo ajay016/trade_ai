@@ -129,8 +129,28 @@ class GatewayTests(TransactionTestCase):
         self.assertEqual(self.send(self.execute,'POST',body,h).status_code,409)
 
     def test_persistent_rate_limit(self):
-        Credential.objects.filter(pk=self.key.pk).update(requests=120,window_started=timezone.now())
+        from .models import RequestBudget
+        RequestBudget.objects.create(credential=self.key,scope='commands.read',requests=120,window_started=timezone.now())
         self.assertEqual(self.send().status_code,429)
+
+    def test_other_scope_traffic_cannot_starve_commands(self):
+        from .models import RequestBudget
+        Credential.objects.filter(pk=self.key.pk).update(requests=360,window_started=timezone.now())
+        for scope in ('runtime.lease','signals.consume','native.authorize'):
+            RequestBudget.objects.create(credential=self.key,scope=scope,requests=120,window_started=timezone.now())
+        self.assertEqual(self.send().status_code,200)
+        self.assertEqual(RequestBudget.objects.get(credential=self.key,scope='commands.read').requests,1)
+
+    def test_scope_window_resets_and_concurrent_last_slot_is_bounded(self):
+        from .models import RequestBudget
+        budget=RequestBudget.objects.create(credential=self.key,scope='commands.read',requests=120,
+                    window_started=timezone.now()-timedelta(seconds=61))
+        self.assertEqual(self.send().status_code,200)
+        budget.refresh_from_db();self.assertEqual(budget.requests,1)
+        budget.requests=119;budget.save(update_fields=['requests'])
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results=list(pool.map(lambda _:self.send().status_code,range(2)))
+        self.assertEqual(sorted(results),[200,429])
 
     def test_concurrent_nonce_replay_has_one_winner(self):
         headers=self.headers()

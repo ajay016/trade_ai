@@ -6,6 +6,17 @@ POLICY = 'OBSERVE_MANUAL_TRADES_V1'
 
 
 def enabled(broker):
+    binding=getattr(broker,'product_binding',None)
+    if binding is not None:
+        # Product workers use account-bound identity and policy, not the legacy
+        # owner's approval file. Preserve manual coexistence without adopting
+        # manual tickets: observe() still reserves their risk/margin and rejects
+        # unknown stops, foreign EAs and bot-looking or ledger-owned positions.
+        broker.verify_policy()
+        broker._verify_identity()
+        if broker.read()['scope']!='product_demo:'+binding.account_id:
+            raise ValueError('P2_MANUAL_POLICY_BINDING_CHANGED')
+        return True
     from trading_app.p2.demo.controller import unseal
     path = broker.path.with_suffix('.manual.json')
     if not path.exists():return False

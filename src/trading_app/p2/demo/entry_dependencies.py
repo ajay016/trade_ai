@@ -49,6 +49,19 @@ def check(controller, row):
     management = read(controller.broker)
     saved = management['events']
     native = controller.broker.read()['attempts']
+    flat_verified = None
+    def closed_account():
+        nonlocal flat_verified
+        if flat_verified is None:
+            # Missing positions alone are not proof. Every prior attempted order
+            # must have verified closed history, and the broker must also be flat.
+            flat_verified = bool(native) and all(
+                (e := controller.broker.evidence(a['request'])).get('status') == 'CLOSED'
+                and e.get('history_verified') is True for a in native.values())
+            if flat_verified:
+                snapshot = controller.broker.snapshot()
+                flat_verified = not snapshot['positions'] and not snapshot['pending_orders']
+        return flat_verified
     events=workflow.state['events']
     events=events[:events.index(record)+1]
     causal_sources = {row['key'].rsplit(':',1)[0]+':'+str(e['message_id']) for e in events}
@@ -82,6 +95,12 @@ def check(controller, row):
             raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
         operations = [op for op in matches[0].get('plan', {}).get('operations', [])
                       if op['operation']['action'] == 'CLOSE' and (sequence or op['operation']['allocation'] == 'OPEN')]
+        if (not sequence and operations and all(not op['targets'] for op in operations)
+                and closed_account()):
+            # An unresolved, unsent standalone close cannot require closing a
+            # position after all account exposure has independently been reconciled.
+            # Compound close-then-entry and uncertain sends retain their checks.
+            continue
         if len(operations) != len(closes) or any(
                 not op['targets'] and op['reason']!='NO_OWNED_OPEN_ALLOCATION'
                 and not later_close_confirmed(controller, workflow, event, op, saved, causal_sources, native)

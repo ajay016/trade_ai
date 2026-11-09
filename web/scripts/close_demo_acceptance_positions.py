@@ -7,13 +7,14 @@ from types import SimpleNamespace
 import json
 from pathlib import Path
 import re
+import sys
 import time
 import MetaTrader5 as mt5
 
 ROOT=Path(__file__).resolve().parents[2]
 
 
-def close_test_positions(run):
+def close_test_positions(run, account_id=None, *, running=None):
     if not re.fullmatch(r'acceptance_demo_\d{8}_\d{6}_[a-f0-9]{6}',run):
         raise ValueError('Named acceptance run required')
     from trading_app.config import _read_dotenv
@@ -21,12 +22,24 @@ def close_test_positions(run):
     key=os.environ.get('WEB_ACCOUNT_FINGERPRINT_KEY') or _read_dotenv(ROOT/'web/.env').get('WEB_ACCOUNT_FINGERPRINT_KEY','')
     if len(key)<32:raise ValueError('Product identity key unavailable')
     base=ROOT/'data/product_platform/acceptance'/run/'runtime'
+    if account_id is not None:
+        from uuid import UUID
+        account_id=str(UUID(account_id))
+        if not (base/'workspaces'/account_id/'native.json').is_file():
+            raise ValueError('Account is not in this acceptance run')
     for ledger in (base/'workspaces').glob('*/native.json'):
         account=ledger.parent.name
+        if account_id is not None and account!=account_id:continue
         binding=json.loads((ledger.parent/'binding.json').read_text())
         cfg=json.loads((base/'configs'/(account+'.json')).read_text())
         if cfg['binding']['account_id']!=account or cfg['binding']['identity_fingerprint']!=binding['identity_fingerprint']:
             raise ValueError('Test binding mismatch')
+        if running is None:
+            sys.path.insert(0,str(ROOT/'web'))
+            from reporting.mt5_source import running_terminal
+            running=running_terminal
+        if not running(Path(binding['terminal_path']).resolve()):
+            raise ValueError('Test terminal unavailable; use protected terminal recovery first')
         if not mt5.initialize(binding['terminal_path'],timeout=5000):raise ValueError('Test terminal unavailable')
         try:
             info=mt5.account_info()
@@ -76,4 +89,6 @@ def close_test_positions(run):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run',required=True)
-    close_test_positions(parser.parse_args().run)
+    parser.add_argument('--account',help='Restrict cleanup to one account UUID inside this acceptance run')
+    args=parser.parse_args()
+    close_test_positions(args.run,args.account)

@@ -29,7 +29,7 @@ class AcceptanceProbeTests(TestCase):
         self.mt5.symbol_info_tick.return_value=NS(bid=4000,ask=4000.2,time_msc=int(self.now.timestamp()*1000))
 
     def result(self):
-        result=module.probe(self.mt5,self.manifest,self.key,now=self.now)
+        result=module.probe(self.mt5,self.manifest,self.key,now=self.now,running=lambda _:True)
         self.mt5.order_send.assert_not_called()
         self.mt5.order_check.assert_not_called()
         return result
@@ -37,6 +37,11 @@ class AcceptanceProbeTests(TestCase):
     def test_fresh_quote_is_not_a_fill(self):
         self.assertEqual(self.result()['status'],'FRESH_DEMO_QUOTE')
         self.mt5.shutdown.assert_called_once()
+
+    def test_missing_terminal_is_not_started_by_read_only_probe(self):
+        result=module.probe(self.mt5,self.manifest,self.key,now=self.now,running=lambda _:False)
+        self.assertEqual(result['status'],'TERMINAL_UNAVAILABLE')
+        self.mt5.initialize.assert_not_called()
 
     def test_weekend_future_and_missing_quotes(self):
         for age in (6,3600,-1):

@@ -75,9 +75,9 @@ class ReviewedLanguageTests(TestCase):
         f.emit('CLOSE GOLD SELLS HERE AROUND ENTRY',9,reply_to_message_id=2)
         self.assertFalse(f.n.positions,f.decision(9))
         f.emit('OPEN NEW GOLD ZELLS',10)
-        self.assertEqual(f.decision(10)['outcome'],'P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
+        self.assertEqual(len(f.n.positions),2,f.decision(10))
         f.emit('OPEN AGAIN NEW GOLD SELLS',11)
-        self.assertEqual(len(f.n.positions),2,f.decision(11))
+        self.assertEqual(len(f.n.positions),4,f.decision(11))
         self.assertFalse(f.c.engine.read()['halted'])
 
     def test_hedge_with_additional_phrase_retains_original_then_targeted_exit(self):

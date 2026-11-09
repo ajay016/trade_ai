@@ -4,10 +4,41 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
-from .account_activity import activity
+from .account_activity import activity, activities
 
 
 class ActivityClockTests(SimpleTestCase):
+    def test_collector_integer_routes_match_reviewed_streams_only_when_fresh(self):
+        now=datetime(2026,11,8,16,tzinfo=timezone.utc)
+        account=SimpleNamespace(pk='fixture')
+        cases=[(1,0,'COLLECTING','Listening for signals'),
+               (2,0,'COLLECTING','Waiting for Telegram publisher'),
+               ('1',0,'COLLECTING','Waiting for Telegram publisher'),
+               (True,0,'COLLECTING','Waiting for Telegram publisher'),
+               (1,46,'COLLECTING','Waiting for Telegram publisher'),
+               (1,-1,'COLLECTING','Waiting for Telegram publisher'),
+               (1,0,'FAILED','Waiting for Telegram publisher')]
+        for stream,age,state,expected in cases:
+            with self.subTest(stream=stream,age=age,state=state), \
+                 patch('operations.account_activity.AccountRuntimeControl.objects') as controls, \
+                 patch('operations.account_activity.AccountLease.objects') as leases, \
+                 patch('operations.account_activity.AccountProcess.objects') as processes, \
+                 patch('operations.account_activity.LiveSignalDelivery.objects') as deliveries, \
+                 patch('operations.publisher_setup.reviewed_routes',return_value=({}, {'fixture':{1}},set(),[])), \
+                 patch('operations.account_activity.timezone.now',return_value=now), \
+                 patch('operations.account_activity.runtime_root',return_value=Path('fixture')), \
+                 patch('operations.account_activity.read_private',side_effect=[
+                     {'heartbeat_at':(now-timedelta(seconds=age)).isoformat(),'state':state,'routes':{'-123':stream}},
+                     {'heartbeat_at':now.isoformat(),'state':'RUNNING','account_id':'fixture','epoch':2},
+                     {'execution_paused':False}]):
+                controls.filter.return_value.values_list.return_value=[('fixture','running')]
+                leases.filter.return_value.values_list.return_value=[('fixture',2)]
+                processes.filter.return_value=[]
+                deliveries.filter.return_value.values_list.return_value.annotate.return_value=[]
+                result=activities([account])['fixture']
+                self.assertEqual(result['state'],expected)
+                self.assertEqual(result['execution_connected'],expected=='Listening for signals')
+
     def status(self, heartbeat, *, paused=False, lease=True):
         started=datetime(2026,11,8,16,tzinfo=timezone.utc)
         finished=started+timedelta(milliseconds=200)

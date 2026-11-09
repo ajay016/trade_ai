@@ -133,6 +133,14 @@ def restore_context(controller, workflow, event_record, *, records=None, details
     if details is None:
         details = read(controller)['details']
     record = records.get(fingerprint(source_key), {})
+    if not record.get('provisional_entry') and any(
+            o['action'] in ('PRECURSOR', 'ADD', 'HEDGE') and o.get('side') in ('BUY', 'SELL')
+            for o in event_record['intent']['operations']):
+        # An unsent EXTRA is a new entry boundary, not an alias for its parent.
+        # Otherwise replies to its details can silently amend/close the older pair.
+        node = workflow.state['nodes'].get(mid)
+        if node:
+            node.update(targets=[], reply=None)
     if record.get('provisional_entry') or record.get('context_entry'):
         if record.get('context_entry'):
             from trading_app.p2.demo.context_entry import verify as verify_reentry

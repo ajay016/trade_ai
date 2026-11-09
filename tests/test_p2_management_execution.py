@@ -29,6 +29,7 @@ class ManagementExecutionTests(TestCase):
                 return result
             self.calls.append(dict(request))
             if self.behavior=='reject':return Bag(retcode=10016)
+            if self.behavior=='lost_unconfirmed':raise TimeoutError('No broker result available')
             index=next(i for i,p in enumerate(f.f.positions) if p.ticket==request['position'])
             if request['action']==6:
                 f.f.positions[index].sl=request['sl'];f.f.positions[index].tp=request['tp']
