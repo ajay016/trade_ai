@@ -1,3 +1,7 @@
+## November 10 continuation - existing Phase 8.6g
+
+Timed OS-only resource observation is implemented. [Results and limits](product_resource_observation_20261110.md); [single current checklist](product_remaining_work.md). Capacity and broker acceptance remain evidence requirements within the same phases. No risk, trading-process or ML changes.
+
 ## Current repair status — November 9 continuation
 
 Use the [current checklist](product_remaining_work.md), [repair record](product_local_repairs_20261109.md) and [8.5e outcome-report implementation](product_execution_outcomes_20261109.md). The original phase numbers remain authoritative. Local MFA, identity, scoping, recovery and reporting repairs are implemented; private historical reconciliation, controlled broker acceptance and operational/load evidence remain. No new product phase is being introduced. Earlier dated checkpoints below are historical.

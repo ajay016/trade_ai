@@ -56,8 +56,10 @@ def terminal_resources(request):
         except (ValidationError,ValueError,TypeError) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'RESOURCE_REQUEST_INVALID'
     samples=list(service.history(request.user))
+    from operations.models import ResourceObservation
+    observation=ResourceObservation.objects.filter(actor=request.user).order_by('-started_at').first()
     return render(request,'portal/terminal_resources.html',dict(samples=samples,baselines=service.baselines(samples),dispatch=service.dispatch_summary(request.user),
-        request_id=uuid.uuid4(),error=error))
+        request_id=uuid.uuid4(),error=error,resource_observation=observation))
 
 
 def invoke(request, view, payload=None, **kwargs):

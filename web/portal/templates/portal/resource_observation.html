@@ -1,0 +1,17 @@
+{% load static %}
+<section class="panel" id="resource-observation" data-run="{{ resource_observation.pk|default:'' }}">
+  <p class="eyebrow">TIMED OBSERVATION · NO TRADING ACTIONS</p><h2>Observe CPU and memory over time</h2>
+  <p>Keep this page open to collect periodic samples. Closing it pauses sampling; missing intervals remain visible. This does not start terminals or trading, and does not automatically approve more accounts.</p>
+  <form class="table-filters" id="resource-observation-form">{% csrf_token %}
+    <input type="hidden" name="request_id" value="{{ request_id }}">
+    <label>Observation duration<select name="seconds" aria-label="Observation duration"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="300" selected>5 minutes</option><option value="900">15 minutes</option></select></label>
+    <label>Sample every<select name="interval" aria-label="Sample every"><option value="10">10 seconds</option><option value="15" selected>15 seconds</option><option value="30">30 seconds</option></select></label>
+    <button class="primary" type="submit" id="observation-start">Start observation</button>
+    <button type="button" id="observation-stop" hidden>Stop observation</button>
+  </form>
+  <p id="observation-status" aria-live="polite">No observation selected.</p>
+  <progress id="observation-progress" max="100" value="0" aria-label="Observation progress"></progress>
+  <dl class="details" id="observation-results"></dl>
+  <p class="muted">CPU is the terminals’ share of the whole machine. Samples cover short intervals, not every instant. Empty terminal samples, gaps and process changes do not establish loaded-server capacity. Signal dispatch timing is reported separately below.</p>
+</section>
+<script src="{% static 'portal/resource_observation.js' %}" defer></script>

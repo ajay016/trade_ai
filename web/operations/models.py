@@ -487,14 +487,37 @@ class AccountRecoveryEvent(models.Model):
     recorded_at = models.DateTimeField(auto_now_add=True)
 
 
+class ResourceObservation(models.Model):
+    """Bounded OS-only observation; independent of trading lifecycle."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    request_id = models.UUIDField()
+    machine = models.CharField(max_length=255)
+    started_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    stopped_at = models.DateTimeField(null=True)
+    interval_seconds = models.PositiveSmallIntegerField(default=15)
+    state = models.CharField(max_length=12,default='ACTIVE')
+    last_attempt_slot = models.IntegerField(default=-1)
+    failures = models.PositiveSmallIntegerField(default=0)
+    last_error = models.CharField(max_length=64,blank=True)
+
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['actor','request_id'],name='resource_observation_request_once'),
+            models.UniqueConstraint(fields=['actor'],condition=models.Q(state='ACTIVE'),name='one_active_resource_observation')]
+
+
 class TerminalResourceSample(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
     request_id = models.UUIDField()
     report = models.JSONField()
     recorded_at = models.DateTimeField(auto_now_add=True)
+    observation = models.ForeignKey(ResourceObservation,null=True,on_delete=models.PROTECT,related_name='samples')
+    observation_slot = models.PositiveSmallIntegerField(null=True)
 
     class Meta:
-        constraints=[models.UniqueConstraint(fields=['actor','request_id'],name='terminal_resource_request_once')]
+        constraints=[models.UniqueConstraint(fields=['actor','request_id'],name='terminal_resource_request_once'),
+            models.UniqueConstraint(fields=['observation','observation_slot'],name='resource_observation_slot_once')]
 
 
 class AccountConfiguration(models.Model):

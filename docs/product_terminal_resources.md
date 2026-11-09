@@ -1,3 +1,5 @@
+November 10 / existing Phase 8.6g: **Operations -> Local resource measurements -> Start observation** now records bounded CPU/RAM windows with progress, coverage, gaps and stop controls, without trading actions. [Panel steps, equivalent commands and test results](product_resource_observation_20261110.md). No new environment variables.
+
 # Local terminal resources — Phase 8.6g measurement component
 
 Implemented November4: owner-only resource screen and matching CLI, bounded

@@ -1,3 +1,5 @@
+November 10 / existing Phase 8.6g: **Operations -> Local resource measurements -> Start observation** now records bounded CPU/RAM windows with progress, coverage, gaps and stop controls, without trading actions. [Panel steps, equivalent commands and test results](product_resource_observation_20261110.md). No new environment variables.
+
 November 9 reporting: **Trades & reports → TP1 / TP2 outcomes / Signal outcomes**. View/export from the panel; no trading commands are needed. [Outcome meanings, migration and isolated test commands](product_execution_outcomes_20261109.md). No new environment variables.
 
 # Open and operate the Django product

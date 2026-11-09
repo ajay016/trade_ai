@@ -1,3 +1,12 @@
+November 10 / 8.6g timed observation:
+- `web/operations/resource_observation.py`: bounded persisted windows, per-slot idempotence/locks, probe retry and coverage summaries.
+- `web/operations/models.py` / `migrations/0026_terminalresourcesample_observation_slot_and_more.py`: observation records and nullable links to OS samples.
+- `web/operations/management/commands/product_resource_observation.py`: matching start/tick/status/stop and bounded observe CLI.
+- `web/portal/resource_observation.py`: owner-only CSRF-protected JSON endpoint.
+- `web/portal/templates/portal/resource_observation.html`, `static/portal/resource_observation.js` and `.css`: no-navigation progress/stop/results in existing colours.
+- `web/operations/test_resource_observation.py`, `web/portal/test_resource_observation_browser.py`: isolated database concurrency/failure and responsive navigation tests.
+- `docs/product_resource_observation_20261110.md`: panel instructions, results, operator equivalents and acceptance limits.
+
 November 9–10 / 8.5e report outcomes:
 - `web/reporting/outcomes.py`: account-bound allocation/paired-signal projections; full volume/cost/closed-position evidence, incomplete history, no broker calls.
 - `web/reporting/models.py`, `migrations/0007_allocationoutcome_signaloutcome.py`: separate report projections, leaving broker accounting rows immutable.

@@ -15,6 +15,8 @@ urlpatterns += [path('controllers/setup/', views.setup_status, name='setup-statu
 urlpatterns += [path('controllers/report-collection/', views.fleet_reports, name='fleet-report-collection')]
 urlpatterns += [path('controllers/close-all/', views.close_all, name='owner-close-all')]
 urlpatterns += [path('controllers/resources/', views.terminal_resources, name='terminal-resources')]
+from . import resource_observation
+urlpatterns += [path('controllers/resources/observation/',resource_observation.observation,name='resource-observation')]
 urlpatterns += [path('controllers/message-inbox/', views.signal_inbox, name='signal-inbox')]
 urlpatterns += [path('controllers/telegram/', telegram_connection, name='telegram-connection')]
 urlpatterns += [path('controllers/email-check/', views.email_check, name='email-check')]

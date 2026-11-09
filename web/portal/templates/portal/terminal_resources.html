@@ -1,8 +1,9 @@
-{% extends 'portal/panel_base.html' %}{% block title %}MT5 resource measurements{% endblock %}{% block panel_body %}
+{% extends 'portal/panel_base.html' %}{% load static %}{% block title %}MT5 resource measurements{% endblock %}{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/resource_observation.css' %}">{% endblock %}{% block panel_body %}
 <div class="workspace account-operations"><header class="contextbar"><a href="/controllers/">← Controllers</a><strong>Local resource measurements</strong></header><main id="content">
 <section class="panel"><p class="eyebrow">OWNER · READ ONLY</p><h1>MT5 resource measurements</h1><p>Measure terminal CPU and memory on the computer running Django. This does not log into accounts, send orders or change host capacity. A short resource sample does not prove trading latency or how many customers a server can support.</p><form method="post">{% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}"><button>Measure local terminals</button></form><p>The bounded check takes a few seconds. It does not install a background task.</p></section>
 {% for message in messages %}<section class="panel" role="status">{{ message }}</section>{% endfor %}
 {% if error %}<section class="panel" role="alert">{{ error }}</section>{% endif %}
+{% include 'portal/resource_observation.html' %}
 <section class="panel"><h2>Signal dispatch time</h2>
 <p>Latest 1,000 account deliveries, restricted to the past 24 hours. Time runs from receipt at SignalDesk to the account worker’s first recorded entry attempt.</p>
 {% if dispatch.samples %}<p>Median <strong>{{ dispatch.p50_ms }} ms</strong> · 95th percentile <strong>{{ dispatch.p95_ms }} ms</strong> · {{ dispatch.samples }} measured deliveries</p>{% else %}<p>No timed entry attempts in this window.</p>{% endif %}
@@ -13,5 +14,8 @@
 <div class="resource-grid" data-card-row>{% for terminal in sample.report.terminals %}<article><strong>Terminal process {{ terminal.pid }}</strong><p>Working memory {{ terminal.rss_bytes|filesizeformat }} · Private memory {{ terminal.private_bytes|filesizeformat }} · {{ terminal.handles }} handles</p><p>Share of whole-machine CPU: {% if terminal.machine_cpu_percent is not None %}{{ terminal.machine_cpu_percent }}%{% else %}Not measured — new/restarted process or invalid counter{% endif %}</p>{% for slot in terminal.matching_slots %}<p>Registered path match: {{ slot.host }} / {{ slot.slot }}</p>{% empty %}<p>No registered terminal path match. Account identity was not checked.</p>{% endfor %}</article>{% empty %}<p>No MT5 terminal process was found. No terminal was started.</p>{% endfor %}</div><p>Capacity acceptance: pending. Signal-to-order latency: not measured.</p></section>{% empty %}<section class="panel"><p>No resource samples yet.</p></section>{% endfor %}
 <section class="panel"><h2>Equivalent server commands</h2><pre><code>.\web\.venv\Scripts\python.exe web/manage.py product_terminal_resources sample --owner platformowner --request-id REQUEST_UUID
 .\web\.venv\Scripts\python.exe web/manage.py product_terminal_resources baseline --owner {{ request.user.username }}
-.\web\.venv\Scripts\python.exe web/manage.py product_terminal_resources status --owner platformowner</code></pre><p>Generate a fresh request UUID for each sample. Reusing the same UUID returns the saved sample.</p></section>
+.\web\.venv\Scripts\python.exe web/manage.py product_terminal_resources status --owner platformowner
+.\web\.venv\Scripts\python.exe web/manage.py product_resource_observation observe --owner {{ request.user.username }} --seconds 300 --interval 15
+.\web\.venv\Scripts\python.exe web/manage.py product_resource_observation status --owner {{ request.user.username }} --run RUN_UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_resource_observation stop --owner {{ request.user.username }} --run RUN_UUID</code></pre><p>Generate a fresh request UUID for each sample. Reusing the same UUID returns the saved sample. The timed observe command performs periodic OS reads until its window ends; it does not require this page to stay open.</p></section>
 </main></div>{% endblock %}
