@@ -27,13 +27,21 @@ class Command(BaseCommand):
                 from operations.account_configuration import runtime_root
                 folder=runtime_root()/'workspaces'/str(account.pk)
                 paths=[folder/'binding.json',folder/'native.json']
+                engine_path=folder/'engine.json'
+                if engine_path.exists():paths.append(engine_path)
                 if any(path.resolve()!=path.absolute() for path in paths):raise ValidationError('Redirected evidence')
-                binding,ledger=[json.loads(read_stable(path),object_pairs_hook=unique_object) for path in paths]
-                result=attribute_product_capture(account,owner,capture,ledger,binding,settings.ACCOUNT_FINGERPRINT_KEY.encode())
+                evidence=[json.loads(read_stable(path),object_pairs_hook=unique_object) for path in paths]
+                binding,ledger=evidence[:2];engine=evidence[2] if len(evidence)==3 else None
+                test_path=folder/'native.external-test.json'
+                if test_path.exists() and test_path.resolve()!=test_path.absolute():raise ValidationError('Redirected test evidence')
+                test_proof=json.loads(read_stable(test_path),object_pairs_hook=unique_object) if test_path.exists() else None
+                result=attribute_product_capture(account,owner,capture,ledger,binding,settings.ACCOUNT_FINGERPRINT_KEY.encode(),engine=engine,test_proof=test_proof)
             else:
                 ledger=json.loads(read_stable(root/'data/p2/demo/owner_demo/native.json'),object_pairs_hook=unique_object)
                 secret=(root/'.secrets/p2/owner_demo.key').read_bytes()
-                result=attribute_capture(account,owner,capture,ledger,secret)
+                engine_path=root/'data/p2/demo/owner_demo/engine.json'
+                engine=json.loads(read_stable(engine_path),object_pairs_hook=unique_object) if engine_path.exists() else None
+                result=attribute_capture(account,owner,capture,ledger,secret,engine=engine)
         except (OSError,ValueError,TypeError,KeyError,AttributeError,ValidationError,
                 get_user_model().DoesNotExist,TradingAccount.DoesNotExist):
             raise CommandError('ATTRIBUTION_NOT_APPLIED: verify owner/account, stable capture and bound ledger; no trading changes') from None

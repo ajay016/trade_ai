@@ -335,7 +335,7 @@ def amend_details(controller, row, parsed, target):
         return
     if parsed['entry_kind'] != 'PROVIDER_PRICE':
         raise ValueError('P2_PROVISIONAL_DETAILS_MARKET_REQUIRED')
-    controller.guard()
+    controller.guard(require_entry_proof=False)
     controller.reconcile()
     record = controller.engine.read()['signals'][target]
     original = verify(controller, record)
@@ -372,7 +372,7 @@ def amend_details(controller, row, parsed, target):
     # remaining operations again; native reconciliation resolves uncertain sends.
     state['details'][row['key']] = saved
     atomic_json(path(controller), state)
-    controller.arm()
+    controller.arm(require_entry_proof=False)
     try:
         from trading_app.p2.demo.management_execution import ManagementPreflightRejected
         # An unsent timing failure belongs to its allocation, not the whole
@@ -387,7 +387,7 @@ def amend_details(controller, row, parsed, target):
                 if str(error)=='P2_MANAGEMENT_EXPIRED':saved['outcomes'][item['key']]=str(error)
         for item in operations:
             if item['key'] in saved['outcomes']:continue
-            controller.guard()
+            controller.guard(require_entry_proof=False)
             try:
                 outcome = controller.broker.manage(requests[item['client_key']], item['operation'], item['key'], deadline)
             except ManagementPreflightRejected as error:
@@ -435,7 +435,7 @@ def handle(controller, row):
         if preceding_stop(row):
             from trading_app.p2.demo.workflow_execution import process, SUCCESS
             from trading_app.p2.demo.management_execution import read as read_management
-            controller.guard(); controller.reconcile(); controller.arm()
+            controller.guard(require_entry_proof=False); controller.reconcile(); controller.arm(require_entry_proof=False)
             process(controller, row)
             events = [e for e in read_management(broker)['events'].values() if e['revision'] == row['revision']]
             amendments = [key for e in events for item in e['plan']['operations']

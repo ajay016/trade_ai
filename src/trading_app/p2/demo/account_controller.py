@@ -46,10 +46,14 @@ class AccountController(DemoController):
         self.guard()
         self.broker._fresh_authorization()
 
-    def arm(self):
+    def management_native_guard(self):
+        self.guard(require_entry_proof=False)
+        self.broker._fresh_authorization()
+
+    def arm(self, *, require_entry_proof=True):
         # A controller cannot manufacture a 30-second product send permit.
         # Each native allocation obtains its own request-bound service grant.
-        self.guard()
+        self.guard(require_entry_proof=require_entry_proof)
         self.broker.permit=None
 
     def preview_management(self,request,operation,key,deadline):

@@ -38,6 +38,30 @@ def values(value):
     return value.values() if isinstance(value,dict) else value
 
 
+def instant(value):
+    """Compare explicit instants, never ISO strings with different UTC offsets."""
+    parsed = datetime.fromisoformat(value)
+    if parsed.utcoffset() is None:
+        raise ValueError('AUDIT_TIMESTAMP_REQUIRES_OFFSET')
+    return parsed.astimezone(UTC)
+
+
+def utc_day(value):
+    return instant(value).date().isoformat() if value else None
+
+
+def blocked_outcome(value):
+    # Execution wrappers preserve their underlying rejection; do not misreport
+    # known skips as lost decisions merely because the prefix differs.
+    for prefix in ('PROVISIONAL_', 'CONTEXT_ENTRY_', 'CORRECTED_ENTRY_'):
+        if value.startswith(prefix):
+            value = value[len(prefix):]
+            break
+    return value.startswith(('P2_', 'REHEARSAL_')) or value in {
+        'EDIT_PREDATES_SESSION', 'NOT_FRESH_LIVE_MESSAGE',
+    }
+
+
 def build(rows,native,management,provisional,dates,*,before=(),review_notes=None):
     # Private per-message review notes are supplied locally, never built into
     # runtime routing or committed with the generic audit implementation.
@@ -46,7 +70,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
     for row in values(rows):
         obs=row['observation'];stamp=obs.get('published_at')
         if (row['provider_id']=='fxtradingvision_vip' and stamp and
-                datetime.fromisoformat(stamp).astimezone(UTC).date().isoformat() in dates):
+                utc_day(stamp) in dates):
             groups[row['key']].append(row)
     attempts=defaultdict(list)
     for key,a in native.get('attempts',{}).items():
@@ -59,8 +83,8 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
     for event in values(management.get('events',{})):
         events[event['source']].append(event)
     old={x['key']:x for x in before};result=[]
-    for key,revisions in sorted(groups.items(),key=lambda kv:(kv[1][0]['observation']['published_at'],kv[0])):
-        revisions.sort(key=lambda r:r['observation']['observed_at'])
+    for key,revisions in sorted(groups.items(),key=lambda kv:(instant(kv[1][0]['observation']['published_at']),kv[0])):
+        revisions.sort(key=lambda r:instant(r['observation']['observed_at']))
         first=next((r for r in revisions if r['observation']['capture_mode']=='LIVE_CAPTURE'),revisions[0])
         obs=first['observation'];mid=obs['message_id'];versions=[];actions=[]
         for row in revisions:
@@ -97,13 +121,13 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
         elif detail:verdict='DETAIL_LINK_EVIDENCE'
         elif not actionable:verdict='CONTEXT_MEDIA_OR_UNREVIEWED_TEXT'
         elif not live:verdict='NO_LIVE_RECEIPT_IN_RETAINED_JOURNAL'
-        elif any(x.startswith('P2_') or x.startswith('REHEARSAL_') for x in outcomes):verdict='RECEIVED_BLOCKED_SEE_REASON'
+        elif any(blocked_outcome(x) for x in outcomes):verdict='RECEIVED_BLOCKED_SEE_REASON'
         elif outcomes==['SESSION_NOT_ACCEPTING_ORDERS']:verdict='RECEIVED_WHILE_SESSION_NOT_ACCEPTING'
         elif 'NOT_PARSED_INITIAL_SIGNAL' in outcomes:verdict='RECEIVED_NOT_UNDERSTOOD'
         else:verdict='NO_CONFIRMED_ACTION_EVIDENCE'
         fixed_language=old.get(key,{}).get('intent')=='UNSUPPORTED' and any(v['intent'] in ('INTERPRETED','ENTRY') or
                      any(o['action']=='CANCEL' for o in v['operations']) for v in versions)
-        result.append(dict(key=key,message_id=mid,date=obs['published_at'][:10],published_at=obs['published_at'],
+        result.append(dict(key=key,message_id=mid,date=utc_day(obs['published_at']),published_at=obs['published_at'],
             text=obs.get('text') or obs.get('caption') or '',reply=obs.get('reply_to_message_id'),
             actionable=actionable,actions=sorted(set(actions)),live_receipt=live,verdict=verdict,outcomes=outcomes,
             revisions=versions,entry_evidence=direct,detail_evidence=detail,management_evidence=management_events,
@@ -120,7 +144,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
             if alias:
                 target=alias.get('target_message_id');continue
             if direct:linked=direct;break
-            candidates=[v for v in groups.get(key,[]) if v['observation']['observed_at']<=r['revisions'][0]['received_at']]
+            candidates=[v for v in groups.get(key,[]) if instant(v['observation']['observed_at'])<=instant(r['revisions'][0]['received_at'])]
             if not candidates:break
             # A changing reply cannot be resolved by a later revision.
             replies={v['observation'].get('reply_to_message_id') for v in candidates}
@@ -131,16 +155,16 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
     for date in dates:
         selected=[r for r in result if r['date']==date]
         # Fill-day count is independent of publication-day source retention.
-        filled=[a for aa in attempts.values() for a in aa if a['evidence'].get('fill',{}).get('at','')[:10]==date]
+        filled=[a for aa in attempts.values() for a in aa if utc_day(a['evidence'].get('fill',{}).get('at'))==date]
         days.append(dict(date=date,messages=len(selected),revisions=sum(len(r['revisions']) for r in selected),
             actionable=sum(r['actionable'] for r in selected),live_actionable=sum(r['actionable'] and r['live_receipt'] for r in selected),
             no_live_actionable=sum(r['actionable'] and not r['live_receipt'] for r in selected),
             allocations_filled=len(filled),
             verdicts=dict(Counter(r['verdict'] for r in selected if r['actionable']))))
-        days[-1]['groups_filled']=len({signal for signal,aa in attempts.items() if any(a['evidence'].get('fill',{}).get('at','')[:10]==date for a in aa)})
+        days[-1]['groups_filled']=len({signal for signal,aa in attempts.items() if any(utc_day(a['evidence'].get('fill',{}).get('at'))==date for a in aa)})
     represented={fingerprint(key) for key in groups}
     orphans=[dict(signal_key=k,allocations=aa) for k,aa in attempts.items() if k not in represented and
-             any(a['evidence'].get('fill',{}).get('at','')[:10] in dates for a in aa)]
+             any(utc_day(a['evidence'].get('fill',{}).get('at')) in dates for a in aa)]
     return dict(grammar=GRAMMAR_VERSION,days=days,messages=result,source_unavailable_groups=orphans,
         verdicts=dict(Counter(r['verdict'] for r in result if r['actionable'])),
         limitations=[
@@ -154,6 +178,69 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
             'No model training, account changes, order submissions or controller control commands were performed.'])
 
 
+def build_account(rows, native, management, provisional, dates, *, account_id, receipts, deliveries):
+    """Join publisher receipts to one account without claiming dispatch means fill.
+
+    Missing account journals remain visible. A publisher receipt proves arrival
+    at the service, not execution or even delivery to every eligible account.
+    """
+    from trading_app.p2.schemas import MessageObservation, MessageEventKind, CaptureMode
+    from trading_app.p2.storage.journal import Journal
+    combined = dict(rows)
+    links = defaultdict(list)
+    journal_revisions = set(rows)
+    account_deliveries = defaultdict(list)
+    for delivery in deliveries:
+        if str(delivery['account_id']) == str(account_id):
+            account_deliveries[delivery['receipt_id']].append(delivery)
+    for receipt in receipts:
+        p = receipt['payload']
+        if not p.get('published_at') or utc_day(p['published_at']) not in dates:
+            continue
+        event = MessageObservation(transport='telegram-mtproto', chat_id=receipt['chat_id'],
+            message_id=p['message_id'], kind=MessageEventKind(p['kind'].upper()),
+            capture_mode=CaptureMode(p['capture_mode']), observed_at=instant(p['observed_at']),
+            published_at=instant(p['published_at']), edited_at=instant(p['edited_at']) if p.get('edited_at') else None,
+            reply_to_message_id=p.get('reply_to'), reply_to_chat_id=p.get('reply_to_chat_id'),
+            text=p['text'], delivery_context='HISTORY_RETRIEVAL' if p['capture_mode']=='HISTORICAL_BACKFILL' else 'TIMELINESS_UNVERIFIED',
+            adapter_version='product-receipt-v1')
+        obs, revision = Journal.revision(event)
+        key = Journal.key(event)
+        if revision not in combined:
+            combined[revision] = dict(key=key, revision=revision, provider_id=receipt['provider'], observation=obs)
+        for delivery in account_deliveries.get(receipt['id'], []):
+            decision = delivery.get('decision') or {}
+            # Only the exact persisted revision can supply a decision. A newer
+            # edit or another account's acknowledgement cannot fill an evidence gap.
+            if (revision not in journal_revisions and decision.get('revision') == revision
+                    and decision.get('outcome') not in (None, 'NO_DECISION_RECORDED', 'DECISION_EVIDENCE_UNAVAILABLE')):
+                combined[revision]['demo_decision'] = dict(outcome=decision['outcome'])
+        links[key].append(dict(receipt_id=receipt['id'], revision=revision, received_at=receipt['received_at'],
+            deliveries=[{k:d.get(k) for k in ('state','outcome','decision','attempts','completed_at')}
+                        for d in account_deliveries.get(receipt['id'], [])]))
+    deleted = {key for key, items in links.items() if any(
+        combined[item['revision']]['observation']['kind'] == 'DELETE' for item in items)}
+    report = build(combined, native, management, provisional, dates)
+    for message in report['messages']:
+        evidence = links.get(message['key'], [])
+        message['publisher_receipts'] = evidence
+        message['source_deleted'] = message['key'] in deleted
+        if message['source_deleted']:
+            message['explanations'].append('A retained source-deletion event can explain journal redaction; it does not prove whether an earlier order was sent.')
+        message['account_journal_receipt'] = any(r['revision'] in journal_revisions for r in message['revisions'])
+        sent = [d for item in evidence for d in item['deliveries']]
+        message['delivery_states'] = dict(Counter(d['state'] for d in sent))
+        if message['actionable'] and not message['account_journal_receipt'] and message['verdict']=='NO_CONFIRMED_ACTION_EVIDENCE':
+            message['verdict'] = ('ACCOUNT_DELIVERY_WITHOUT_JOURNAL_EVIDENCE' if sent
+                                  else 'NO_ACCOUNT_DELIVERY_IN_RETAINED_EVIDENCE')
+    report['account_id'] = str(account_id)
+    report['verdicts'] = dict(Counter(m['verdict'] for m in report['messages'] if m['actionable']))
+    for day in report['days']:
+        day['verdicts'] = dict(Counter(m['verdict'] for m in report['messages'] if m['actionable'] and m['date']==day['date']))
+    report['limitations'].append('Publisher receipts and account delivery acknowledgements are separate evidence; an acknowledgement is not a broker fill. Missing delivery does not establish account eligibility at publication.')
+    return report
+
+
 def render(report):
     esc=lambda v:html.escape(str(v))
     unresolved=''.join('<li>'+esc(str(r['message_id'])+': '+r['remaining'])+'</li>' for r in report['messages'] if r['remaining'])
@@ -164,8 +251,10 @@ def render(report):
     lines=[]
     for r in report['messages']:
         evidence={k:r[k] for k in ('revisions','entry_evidence','detail_evidence','management_evidence','explicit_reply_native_evidence','explanations')}
-        fix=('Wording supported by new code; deployment pending' if r['wording_recognized_after_fix'] else '')
-        if r['remaining']:fix='REMAINS: '+r['remaining']
+        if 'publisher_receipts' in r:
+            evidence.update(publisher_receipts=r['publisher_receipts'], account_journal_receipt=r['account_journal_receipt'])
+        fix=('Current offline parser recognizes wording; historical execution unchanged' if r['wording_recognized_after_fix'] else '')
+        if r['remaining']:fix='SAVED REVIEW NOTE: '+r['remaining']
         cells=[r['published_at'],r['message_id'],r['text'],', '.join(r['actions']),r['verdict'],', '.join(r['outcomes']),fix]
         lines.append('<tr data-action="'+str(int(r['actionable']))+'">'+''.join('<td>'+esc(x)+'</td>' for x in cells)+
             '<td><details><summary>Every revision / broker evidence</summary><pre>'+esc(json.dumps(evidence,indent=2,ensure_ascii=False))+'</pre></details></td></tr>')
@@ -174,7 +263,7 @@ def render(report):
 <h1>Telegram signal audit</h1><p>Saved evidence compared with current offline interpretation. No trading or policy changes. Private: keep this report local.</p>
 <ul>'''+''.join('<li>'+esc(x)+'</li>' for x in report['limitations'])+'''</ul>
 <h2>Current recognition of retained wording</h2><p>'''+str(fixed)+''' actionable/review message wordings newly recognized compared with the saved review. This offline report does not establish which code version a running worker has loaded. Recognition is not broker execution or recovery of missed trades. Existing risk settings remain unchanged.</p>
-<h2>Still unresolved / requires safe interpretation</h2><ul>'''+unresolved+'''</ul>
+<h2>Saved review notes</h2><p>These notes are retained from the earlier audit. Compare current intent and verification before treating an old implementation note as a current blocker.</p><ul>'''+unresolved+'''</ul>
 <h2>Verification</h2><pre>'''+verification+'''</pre><p>Daily controller stress below uses synthetic quotes, not historical profitability. Negative fake equity deliberately blocks further orders; later messages are still recorded.</p><pre>'''+stress+'''</pre>
 <table><tr><th>UTC date</th><th>Messages</th><th>Actionable/requires review</th><th>Live receipt</th><th>History only</th><th>Filled allocations</th><th>Filled groups</th></tr>'''+dayrows+'''</table>
 <p>“Actionable/requires review” includes HOLD and explicit unresolved instructions. It is not a count of trades.</p>

@@ -84,13 +84,15 @@ class NativeBroker(NativeChecks):
         state = self.read()
         return fingerprint([state['binding'], state['epoch']])
 
-    def authorized(self):
+    def authorized(self, *, management=False):
         if self.max_active_groups>1:
             if not hasattr(self,'concurrency_guard'):
                 raise ValueError('P2_GROUP_CONCURRENCY_NOT_APPROVED')
             self.concurrency_guard()
-        if hasattr(self, 'authorization_guard'):
-            self.authorization_guard()
+        guard = (getattr(self, 'management_authorization_guard', None) if management else None)
+        guard = guard or getattr(self, 'authorization_guard', None)
+        if guard:
+            guard()
         if hasattr(self,'stop_cap_guard'):
             self.stop_cap_guard()
         if hasattr(self,'pending_guard'):
@@ -678,7 +680,7 @@ class NativeBroker(NativeChecks):
 
     def cancel(self,request):
         with WriterLock(self.path.with_suffix('.lock')):
-            self.authorized()
+            self.authorized(management=True)
             if not self.pending_enabled or request.get('pending_policy')!=POLICY:
                 raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')
             state=self.read(); attempt=state['attempts'].get(request['client_key'])
@@ -702,7 +704,7 @@ class NativeBroker(NativeChecks):
             # The intent survives a lost response. Never resend REMOVE on restart.
             attempt['cancel_attempted_at']=self.clock().isoformat()
             atomic_json(self.path,state)
-            self.authorized()
+            self.authorized(management=True)
             lost_response=False
             try:
                 result=self.source.module.order_send({'action':self.source.module.TRADE_ACTION_REMOVE,
@@ -809,7 +811,7 @@ class NativeBroker(NativeChecks):
         try:
             # Recheck revocation after durable intent storage, immediately before
             # submission. Any interruption remains conservatively reconcilable.
-            self.authorized();self.management_guard()
+            self.authorized(management=True);self.management_guard()
             check_send_time(self,deadline,action['quote_at'])
             send_started=True
             response_missing=False

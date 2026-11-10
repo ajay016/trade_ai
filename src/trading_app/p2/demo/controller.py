@@ -91,6 +91,7 @@ class DemoController(ShadowRecorder):
         self.broker.permit = None
         # Authorization is checked again immediately before EACH native send.
         self.broker.authorization_guard = self.native_guard
+        self.broker.management_authorization_guard = self.management_native_guard
         self.bind_approval()
 
     def bind_approval(self):
@@ -98,6 +99,9 @@ class DemoController(ShadowRecorder):
 
     def native_guard(self):
         self.guard()
+
+    def management_native_guard(self):
+        self.guard(require_entry_proof=False)
 
     def preview_management(self,request,operation,key,deadline):
         from trading_app.p2.demo.management_execution import prepare
@@ -171,7 +175,7 @@ class DemoController(ShadowRecorder):
                     and evidence.get('history_verified') is True and evidence.get('client_key')==request['client_key']):return True
         return False
 
-    def guard(self):
+    def guard(self, *, require_entry_proof=True):
         if self.broker_error:
             raise AccountInfoUnavailable()
         self.bind_approval()
@@ -181,7 +185,7 @@ class DemoController(ShadowRecorder):
             raise ValueError('P2_DEMO_STOP_REQUESTED')
         if self.expired():
             raise ValueError('P2_DEMO_SESSION_EXPIRED')
-        if not self.proof_valid():
+        if require_entry_proof and not self.proof_valid():
             raise ValueError('P2_DEMO_FRESH_SHADOW_REQUIRED')
 
     def reconcile(self):
@@ -260,7 +264,7 @@ class DemoController(ShadowRecorder):
             except Exception as error:
                 self.fail(error)
                 if state not in ('FAILED','STOPPED'):state='EXECUTION_PAUSED'
-        if (getattr(self.broker,'management_enabled',False) and verified and not self.execution_error and
+        if (getattr(self.broker,'management_enabled',False) and not self.execution_error and
                 not self.broker_error and not self.stopping() and state in ('CONNECTED_IDLE','RECORDING')):
             try:
                 from trading_app.p2.demo.management_execution import protect_runner
@@ -426,24 +430,6 @@ class DemoController(ShadowRecorder):
             from trading_app.p2.demo.provisional import handle
             if handle(self, row):
                 continue
-            if not self.proof_valid():
-                # Validate this receipt in sequence, then execute the SAME row
-                # through the ordinary gates. Persist the entire batch first so
-                # a later conflicting edit cannot authorize its earlier version.
-                self.check_rows([row])
-                row = self.journal.rows[row['revision']]
-                check = row.get('demo_shadow')
-                if not check or check['status'] != 'PASSED_REQUEST_CHECKS':
-                    if check:
-                        self.record_decision(row, 'REHEARSAL_' + check['status'])
-                    continue
-                # demo_shadow retains validation evidence. The immutable final
-                # decision must describe execution/rejection, not intermediate PASS.
-                proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
-                         'revision': row['revision'], 'source_key':row['key'], 'checked_at': check['checked_at']}
-                atomic_json(self.proof_path, seal(proof, self.secret))
-                # execute_entry counts this signal; validation is not a second signal.
-                self.evaluated -= 1
             blocker = delivery_blocker(self.journal, row, self.started_at)
             if blocker:
                 if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
@@ -472,7 +458,7 @@ class DemoController(ShadowRecorder):
                     if (timestamp(row['observation']['observed_at'])<self.started_at or
                             conflicting_management_revision(self.journal,row)):
                         raise ValueError('P2_MANAGEMENT_PRE_SESSION_OR_REVISED')
-                    self.guard();self.reconcile();self.arm()
+                    self.guard(require_entry_proof=False);self.reconcile();self.arm(require_entry_proof=False)
                     from trading_app.p2.demo.management_execution import protect_runner
                     from trading_app.p2.demo.workflow_execution import process
                     outcome=process(self,row)
@@ -498,7 +484,7 @@ class DemoController(ShadowRecorder):
                                 for k,limit in [('published_at',self.settings.max_signal_age_seconds),
                                                 ('observed_at',self.settings.max_processing_age_seconds)])):
                         raise ValueError('P2_DEMO_FRESH_LINKED_CANCEL_REQUIRED')
-                    self.guard(); self.reconcile(); self.arm()
+                    self.guard(require_entry_proof=False); self.reconcile(); self.arm(require_entry_proof=False)
                     outcome=self.engine.cancel_pending(parsed['reply_target_key'],self.broker,self.settings.digest,
                                                        expected_side=parsed.get('side'))
                     self.record_decision(row,outcome)
@@ -515,6 +501,27 @@ class DemoController(ShadowRecorder):
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
                 self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL', parse_reason=parsed['reason'])
                 continue
+            # Entry rehearsal proof belongs to new entries. Existing positions
+            # must remain manageable after proof expiry/removal; management and
+            # cancellation above retain their own authorization/freshness checks.
+            if not self.proof_valid():
+                # Validate this receipt in sequence, then execute the SAME row
+                # through the ordinary gates. Persist the entire batch first so
+                # a later conflicting edit cannot authorize its earlier version.
+                self.check_rows([row])
+                row = self.journal.rows[row['revision']]
+                check = row.get('demo_shadow')
+                if not check or check['status'] != 'PASSED_REQUEST_CHECKS':
+                    if check:
+                        self.record_decision(row, 'REHEARSAL_' + check['status'])
+                    continue
+                # demo_shadow retains validation evidence. The immutable final
+                # decision must describe execution/rejection, not intermediate PASS.
+                proof = {'account_key': self.broker.account_key(), 'settings_digest': self.settings.digest,
+                         'revision': row['revision'], 'source_key':row['key'], 'checked_at': check['checked_at']}
+                atomic_json(self.proof_path, seal(proof, self.secret))
+                # execute_entry counts this signal; validation is not a second signal.
+                self.evaluated -= 1
             self.execute_entry(row)
 
     def execute_entry(self, row, corrected=None, *, provisional_lineage=None):
@@ -561,7 +568,8 @@ class DemoController(ShadowRecorder):
         finally:
             self.broker.permit = None
 
-    def arm(self):
+    def arm(self, *, require_entry_proof=True):
+        self.guard(require_entry_proof=require_entry_proof)
         deadline=self.clock()+timedelta(seconds=30)
         if self.expires_at:
             deadline=min(deadline,timestamp(self.expires_at))

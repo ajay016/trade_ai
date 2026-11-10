@@ -125,7 +125,30 @@ def projection(attempt, capture, deals):
     return row
 
 
-def project_verified_ledger(account, capture, ledger, digest):
+def verified_unsent_targets(signal, ledger, engine):
+    """Missing is not unsent: require an explicit settled, account-bound record."""
+    if not engine:
+        return []
+    record=engine['signals'].get(signal,{})
+    unsent=record.get('unsent_allocations')
+    if (record.get('state')!='SETTLED' or record.get('completion') not in ('PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED')
+        or not isinstance(unsent,list) or not unsent or any(type(n) is not int or n not in (1,2) for n in unsent)
+        or len(set(unsent))!=len(unsent)):
+        return []
+    attempts=[a for a in ledger['attempts'].values() if a['request'].get('signal_key')==signal]
+    legs=record.get('legs',[])
+    # Every actual attempt must match the engine's durable requests. Never hide
+    # an uncertain or conflicting native submission behind an unsent label.
+    if (not legs or len(legs)!=len(attempts)
+        or any(sum(a['request']==leg.get('request') for a in attempts)!=1 for leg in legs)):
+        return []
+    submitted={a['request']['allocation'] for a in attempts}
+    if submitted & set(unsent) or submitted | set(unsent)!={1,2}:
+        return []
+    return unsent
+
+
+def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
     """Caller has verified provenance inside a transaction and locks account."""
     at = stamp(capture['observed_at'])
     previous = {o.attempt_key:o for o in AllocationOutcome.objects.filter(account=account)}
@@ -160,21 +183,29 @@ def project_verified_ledger(account, capture, ledger, digest):
         AllocationOutcome.objects.update_or_create(account=account,attempt_key=hashed,defaults=values)
         changed += 1
     groups = defaultdict(list)
-    for row in AllocationOutcome.objects.filter(account=account).order_by('pk'):
+    # A legacy import and a product import cover different signal sets. Do not
+    # downgrade another ledger's verified summary while rebuilding this ledger.
+    signals={a['request']['signal_key'] for a in ledger['attempts'].values()}
+    for row in AllocationOutcome.objects.filter(account=account,signal_key__in=signals).order_by('pk'):
         groups[row.signal_key].append(row)
     old_signals = {s.signal_key:s for s in SignalOutcome.objects.filter(account=account)}
     for signal,rows in groups.items():
         targets = {str(n):[r.state for r in rows if r.allocation == n] for n in (1,2)}
-        complete = all(targets.values()) and all(r.state in FINAL for r in rows)
+        unsent=verified_unsent_targets(signal,ledger,engine)
+        partial=bool(unsent) and all(r.state in FINAL for r in rows)
+        if partial:
+            for n in unsent:targets[str(n)]=['NOT_SENT']
+        complete = not partial and all(targets.values()) and all(r.state in FINAL for r in rows)
         state = 'COMPLETED' if complete and any(r.state == 'CLOSED' for r in rows) else 'NO_TRADE' if complete else 'INCOMPLETE'
-        if not complete and all(targets.values()) and all(r.state in FINAL | {'OPEN'} for r in rows):
+        if partial:state='PARTIAL'
+        if not partial and not complete and all(targets.values()) and all(r.state in FINAL | {'OPEN'} for r in rows):
             state = 'OPEN'
         totals = defaultdict(Decimal)
-        if complete:
+        if complete or partial:
             for row in rows:
                 totals[row.currency] += row.net
         values = dict(state=state,
-            reason='BOTH_TARGETS_RESOLVED' if complete else 'POSITIONS_OPEN_AT_CAPTURE' if state=='OPEN' else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
+            reason='PARTIAL_PAIR_CLOSED_OTHER_TARGET_NOT_SENT' if partial else 'BOTH_TARGETS_RESOLVED' if complete else 'POSITIONS_OPEN_AT_CAPTURE' if state=='OPEN' else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
             totals={k:str(v) for k,v in totals.items()}, activity_at=max(r.activity_at for r in rows),
             observed_at=max(r.observed_at for r in rows))
         old = old_signals.get(signal)

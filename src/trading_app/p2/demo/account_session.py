@@ -51,6 +51,7 @@ class AccountSession:
             self.controller=controller;self.stack=stack;self.active=True
             controller.session_active=lambda:self.active
             controller.broker.authorization_guard=self.native_guard
+            controller.broker.management_authorization_guard=self.management_native_guard
             return self
         except BaseException:
             stack.close()
@@ -59,6 +60,10 @@ class AccountSession:
     def native_guard(self):
         if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
         self.controller.native_guard()
+
+    def management_native_guard(self):
+        if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
+        self.controller.management_native_guard()
 
     def deliver(self,events,cursors=None):
         if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')

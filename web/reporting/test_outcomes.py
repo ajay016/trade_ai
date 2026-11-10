@@ -263,3 +263,50 @@ class OutcomeTests(TestCase):
         project_verified_ledger(self.account,newer,self.ledger,'b'*64)
         totals=SignalOutcome.objects.get().totals
         self.assertEqual(set(totals),{'USD','EUR'});self.assertEqual(Decimal(totals['EUR']),Decimal('8.5'))
+
+
+@override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
+class UnsentTargetOutcomeTests(TestCase):
+    def setUp(self):
+        from .attribution import engine_binding
+        self.owner=get_user_model().objects.create_superuser('partialowner','partial@example.test')
+        self.account,self.capture,self.ledger,self.binding=outcome_fixture(self.owner)
+        self.ledger['epoch']='fixture-epoch'
+        self.ledger['attempts'].pop('target-2')
+        self.capture['deals']=self.capture['deals'][:2]
+        request=self.ledger['attempts']['target-1']['request']
+        self.engine=dict(version=1,account_key=engine_binding(self.ledger),
+            settings_digest=self.ledger['settings_digest'],signals={'channel-001':dict(state='SETTLED',
+                completion='PARTIAL_PAIR_CLOSED',unsent_allocations=[2],legs=[dict(request=copy.deepcopy(request),status='CLOSED')])})
+        import_capture(self.account,self.capture)
+
+    def apply(self):
+        return attribute_product_capture(self.account,self.owner,self.capture,self.ledger,self.binding,b'f'*40,engine=self.engine)
+
+    def test_bound_explicit_unsent_target_is_partial_not_complete_or_missing(self):
+        self.apply();row=SignalOutcome.objects.get()
+        self.assertEqual(row.state,'PARTIAL');self.assertEqual(row.allocations,{'1':['CLOSED'],'2':['NOT_SENT']})
+        self.assertEqual(Decimal(row.totals['USD']),Decimal('8.5'))
+        self.assertEqual(AllocationOutcome.objects.count(),1)  # No invented trade.
+        self.client.force_login(self.owner)
+        # Query path is verified by the existing report view tests; directly test
+        # the public wording independently of route aliases.
+        from .outcome_views import row_data
+        self.assertIn('not sent',row_data(row)['explanation'])
+
+    def test_missing_marker_or_conflicting_request_remains_incomplete(self):
+        record=self.engine['signals']['channel-001'];record.pop('unsent_allocations');self.apply()
+        self.assertEqual(SignalOutcome.objects.get().state,'INCOMPLETE')
+        record['unsent_allocations']=[2];record['legs'][0]['request']['volume']='.05';self.apply()
+        self.assertEqual(SignalOutcome.objects.get().state,'INCOMPLETE')
+
+    def test_wrong_account_epoch_rejected_without_projecting(self):
+        self.engine['account_key']='wrong'
+        with self.assertRaises(ValidationError):self.apply()
+        self.assertFalse(SignalOutcome.objects.exists())
+
+    def test_unrelated_ledger_does_not_downgrade_verified_partial(self):
+        self.apply()
+        other=copy.deepcopy(self.ledger);other['attempts']={}
+        attribute_product_capture(self.account,self.owner,self.capture,other,self.binding,b'f'*40)
+        self.assertEqual(SignalOutcome.objects.get().state,'PARTIAL')

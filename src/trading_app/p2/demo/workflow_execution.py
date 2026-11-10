@@ -204,7 +204,7 @@ def execute_plan(controller,event_key,*,only_waiting=False):
         for target,key in zip(item['targets'],item['action_keys']):
             if only_waiting and saved['target_outcomes'].get(key) not in WAITING_CODES:continue
             try:
-                controller.guard()
+                controller.guard(require_entry_proof=False)
                 if controller.clock()>=timestamp(deadline):raise ValueError('P2_MANAGEMENT_EXPIRED')
                 request=broker.read()['attempts'][target['client_key']]['request']
                 if fingerprint(request)!=target['request_digest']:raise ValueError('P2_BINDING_REQUEST_CHANGED')
@@ -273,7 +273,7 @@ def poll_conditions(controller):
             for key,value in state['events'][event_key]['target_outcomes'].items():
                 if value in WAITING_CODES:state['events'][event_key]['target_outcomes'][key]=reason
             reconcile_events(state);atomic_json(path(broker),state);continue
-        controller.guard();controller.arm()
+        controller.guard(require_entry_proof=False);controller.arm(require_entry_proof=False)
         try:execute_plan(controller,event_key,only_waiting=True)
         finally:broker.permit=None
 

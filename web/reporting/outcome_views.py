@@ -26,6 +26,7 @@ REASONS = {
     'PARTIAL_EXIT_OR_POSITION_MISMATCH':'The exit history and remaining position do not match; more evidence is needed.',
     'PARTIAL_EXIT_POSITION_OPEN':'Part of this trade closed; the verified remaining volume is still open. Final profit is not yet available.',
     'BOTH_TARGETS_RESOLVED':'Both target allocations have a confirmed outcome.',
+    'PARTIAL_PAIR_CLOSED_OTHER_TARGET_NOT_SENT':'The submitted target is resolved; the other target was not sent. This was a partial signal, not a complete two-trade entry.',
     'TARGET_MISSING_OR_UNRESOLVED':'At least one target is open, missing or awaiting confirmation.',
     **{'BROKER_CONFIRMED_'+s:'The broker confirmed the pending order was '+s.lower()+', without a fill.' for s in ('CANCELED','EXPIRED','REJECTED')},
 }
@@ -51,7 +52,7 @@ def query_for(request, accounts):
         if mode == 'allocations':match |= Q(symbol__icontains=search)
         query = query.filter(match)
     state = request.GET.get('state','')
-    states = ('CLOSED','OPEN','INCOMPLETE','NO_TRADE') if mode == 'allocations' else ('COMPLETED','OPEN','INCOMPLETE','NO_TRADE')
+    states = ('CLOSED','OPEN','INCOMPLETE','NO_TRADE') if mode == 'allocations' else ('COMPLETED','PARTIAL','OPEN','INCOMPLETE','NO_TRADE')
     if state and state not in states:
         raise ValueError
     if state:query=query.filter(state=state)

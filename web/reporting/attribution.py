@@ -13,6 +13,13 @@ from .execution_proof import verified_history
 from .deal_clock import record_captured_deal
 
 
+def engine_binding(ledger):
+    # Match the execution ledger's canonical digest without importing the broker
+    # package into the web process or constructing an execution adapter.
+    raw=(json.dumps([ledger['binding'],ledger['epoch']],ensure_ascii=True,sort_keys=True,separators=(',',':'))+'\n').encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
 def read_stable(path, limit=20*1024*1024):
     before=path.stat()
     if before.st_size>limit:
@@ -25,7 +32,7 @@ def read_stable(path, limit=20*1024*1024):
 
 
 @transaction.atomic
-def attribute_capture(account, owner, capture, ledger, secret):
+def attribute_capture(account, owner, capture, ledger, secret, *, engine=None):
     if not owner.is_superuser or not owner.is_active or account.owner_id!=owner.pk or account.environment!='demo':
         raise ValidationError('Legacy attribution is restricted to the owner demo account')
     _,_,_,_,_,_,payloads=validate(capture)
@@ -40,11 +47,11 @@ def attribute_capture(account, owner, capture, ledger, secret):
     binding=hmac.new(secret,str([identity['login'],identity['server']]).encode(),hashlib.sha256).hexdigest()
     if ledger.get('version')!=1 or ledger.get('scope')!='owner_demo' or not hmac.compare_digest(str(ledger.get('binding','')),binding):
         raise ValidationError('Ledger belongs to another account')
-    return attribute_verified_ledger(account,capture,ledger,payloads)
+    return attribute_verified_ledger(account,capture,ledger,payloads,engine=engine)
 
 
 @transaction.atomic
-def attribute_product_capture(account,actor,capture,ledger,workspace_binding,identity_secret):
+def attribute_product_capture(account,actor,capture,ledger,workspace_binding,identity_secret, *, engine=None, test_proof=None):
     """Product-account provenance, independent of subscription or live trading."""
     if not actor.is_active or not actor.is_superuser or account.environment not in ('demo','live'):
         raise ValidationError('Active owner and supported account required')
@@ -69,11 +76,50 @@ def attribute_product_capture(account,actor,capture,ledger,workspace_binding,ide
         or ledger.get('settings_digest')!=workspace_binding['settings_digest']
         or not hmac.compare_digest(str(ledger.get('binding','')),binding)):
         raise ValidationError('Product ledger binding mismatch')
-    return attribute_verified_ledger(account,capture,ledger,payloads)
+    result=attribute_verified_ledger(account,capture,ledger,payloads,engine=engine)
+    if test_proof is not None:
+        result['verified_test_rows']=attribute_test_deals(account,capture,ledger,test_proof,secret)
+    return result
 
 
-def attribute_verified_ledger(account,capture,ledger,payloads):
+def attribute_test_deals(account,capture,ledger,proof,secret):
+    from uuid import UUID
+    from .models import DealTestEvidence
+    try:
+        value=proof['value']
+        raw=json.dumps(value,sort_keys=True,separators=(',',':')).encode()
+        signature=hmac.new(secret,raw,hashlib.sha256).hexdigest()
+        if (account.environment!='demo' or not hmac.compare_digest(signature,proof['signature'])
+            or value['binding']!=engine_binding(ledger) or not isinstance(value['deals'],dict)
+            or len(value['deals'])>100000):
+            raise ValueError
+        digest=hashlib.sha256(raw).hexdigest();count=0
+        for row in capture['deals']:
+            item=value['deals'].get(str(row['ticket']))
+            if item is None:continue
+            source=UUID(item['source_account'])
+            if (str(source)==str(account.pk) or item['position']!=row['position_id']
+                or item['symbol']!=row['symbol'] or row['entry'] not in (0,1)):
+                raise ValueError
+            deal=Deal.objects.get(account=account,source_id='mt5:'+str(row['ticket']),kind='trade')
+            if DealAttribution.objects.filter(deal=deal).exists():raise ValueError
+            previous=DealTestEvidence.objects.filter(deal=deal).first()
+            if previous and (previous.source_account!=source or previous.position_id!=item['position']):raise ValueError
+            if not previous:
+                DealTestEvidence.objects.create(deal=deal,source_account=source,position_id=item['position'],proof_digest=digest)
+            count+=1
+        return count
+    except (KeyError,TypeError,ValueError,AttributeError,Deal.DoesNotExist):
+        raise ValidationError('Test evidence signature or account/deal identity mismatch') from None
+
+
+def attribute_verified_ledger(account,capture,ledger,payloads,*,engine=None):
     """Caller holds a transaction and has validated account/ledger provenance."""
+    if engine is not None:
+        if (engine.get('version')!=1 or engine.get('settings_digest')!=ledger.get('settings_digest')
+            or not ledger.get('epoch') or engine.get('account_key')!=engine_binding(ledger)
+            or not isinstance(engine.get('signals'),dict)):
+            raise ValidationError('Engine belongs to another account or ledger epoch')
     attempts=ledger.get('attempts')
     if not isinstance(attempts,dict) or len(attempts)>100000:
         raise ValidationError('Invalid execution ledger')
@@ -131,12 +177,15 @@ def attribute_verified_ledger(account,capture,ledger,payloads):
             raise ValidationError('Broker deal conflicts with execution ownership')
         values=dict(signal_key=req['signal_key'],allocation=req['allocation'],position_id=position)
         attributed=DealAttribution.objects.filter(deal=existing).first()
+        from .models import DealTestEvidence
+        if DealTestEvidence.objects.filter(deal=existing).exists():
+            raise ValidationError('Channel attribution conflicts with verified test provenance')
         if attributed:
             if any(getattr(attributed,k)!=v for k,v in values.items()):
                 raise ValidationError('Existing attribution conflicts with execution evidence')
         else:
             DealAttribution.objects.create(deal=existing,ledger_digest=digest,**values);new+=1
     from .outcomes import project_verified_ledger
-    outcomes=project_verified_ledger(account,capture,ledger,digest)
+    outcomes=project_verified_ledger(account,capture,ledger,digest,engine=engine)
     return {'status':'ATTRIBUTION_VERIFIED','new_bot_links':new,'unmatched_trade_rows':unknown,'outcomes':outcomes,
             'manual_inference':False,'orders_sent':0}

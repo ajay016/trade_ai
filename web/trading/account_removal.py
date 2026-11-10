@@ -53,7 +53,7 @@ def _remove(actor,account_id,confirmed):
         (op.BrokerEnrollment,'account'),(op.PreparationEvent,'preparation__account'),(op.TerminalPreparation,'account'),
         (op.WorkerEvent,'worker__account'),(op.WorkerControlRequest,'worker__account'),(op.AccountWorker,'account'),
         (reports.AllocationOutcome,'account'),(reports.SignalOutcome,'account'),
-        (reports.DealAttribution,'deal__account'),(reports.Deal,'account'),(reports.Observation,'account'),
+        (reports.DealTestEvidence,'deal__account'),(reports.DealAttribution,'deal__account'),(reports.Deal,'account'),(reports.Observation,'account'),
         (reports.BrokerSnapshot,'account'),(reports.CollectionProgress,'account')]:
         model.objects.filter(**{lookup:account}).delete()
     for worker in gw.Worker.objects.filter(accounts=account):

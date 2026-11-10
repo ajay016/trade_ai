@@ -59,3 +59,67 @@ class EvidenceAuditTests(TestCase):
         self.assertIn('&lt;script&gt;',page)
         self.assertIn('does not establish which code version',page)
         self.assertNotIn('not deployed to the running process',page)
+
+    def test_offset_publication_and_fill_use_the_same_utc_day(self):
+        row=self.row(1,'OPEN GOLD SELLS')
+        row['observation']['published_at']='2026-10-21T01:00:00+06:00'
+        row['observation']['observed_at']='2026-10-21T01:00:01+06:00'
+        req=dict(signal_key=fingerprint(row['key']),allocation=1,side='SELL',volume='.02',sl='3020',tp='2995')
+        native=dict(attempts={'client':dict(request=req,status='CLOSED',evidence=dict(fill=dict(at='2026-10-21T01:00:02+06:00')))})
+        result=self.audit([row],native)
+        self.assertEqual(result['messages'][0]['date'],'2026-10-20')
+        self.assertEqual(result['days'][0]['messages'],1)
+        self.assertEqual(result['days'][0]['allocations_filled'],1)
+        self.assertEqual(result['days'][0]['groups_filled'],1)
+
+    def test_revisions_order_by_instant_not_offset_text(self):
+        a=self.row(1,'OPEN GOLD SELLS');b=self.row(1,'OPEN GOLD SELLS NOW')
+        a['observation']['observed_at']='2026-10-20T14:00:01+06:00'
+        b['observation']['observed_at']='2026-10-20T09:00:00+00:00'
+        result=self.audit([b,a])
+        self.assertEqual(result['messages'][0]['revisions'][0]['revision'],a['revision'])
+
+    def test_known_wrapped_rejections_are_not_missing_evidence(self):
+        for code in ('PROVISIONAL_P2_DEMO_STALE_SIGNAL','CONTEXT_ENTRY_P2_DEMO_ENTRY_DISTANCE',
+                     'CORRECTED_ENTRY_P2_DEMO_STALE_QUOTE','EDIT_PREDATES_SESSION'):
+            with self.subTest(code=code):
+                row=self.row(1,'OPEN GOLD SELLS');row['demo_decision']={'outcome':code}
+                self.assertEqual(self.audit([row])['messages'][0]['verdict'],'RECEIVED_BLOCKED_SEE_REASON')
+        row=self.row(1,'OPEN GOLD SELLS');row['demo_decision']={'outcome':'NO_DECISION_RECORDED'}
+        self.assertEqual(self.audit([row])['messages'][0]['verdict'],'NO_CONFIRMED_ACTION_EVIDENCE')
+
+    def test_publisher_account_delivery_is_not_a_fill_or_another_accounts_decision(self):
+        from trading_app.p2.signals.evidence_audit import build_account
+        from trading_app.p2.storage.journal import Journal
+        from trading_app.p2.schemas import MessageEventKind
+        from dataclasses import replace
+        e=observation(message_id=1,text='OPEN GOLD SELLS',published_at=datetime(2026,10,20,12,tzinfo=UTC),
+                      observed_at=datetime(2026,10,20,12,0,1,tzinfo=UTC),capture_mode=CaptureMode.LIVE)
+        payload=dict(message_id=1,text=e.text,kind='new',published_at=e.published_at.isoformat(),
+            observed_at=e.observed_at.isoformat(),edited_at=None,reply_to=None,reply_to_chat_id=None,capture_mode='LIVE_CAPTURE')
+        receipts=[dict(id=1,chat_id=e.chat_id,provider='fxtradingvision_vip',payload=payload,received_at=e.observed_at.isoformat())]
+        revision=Journal.revision(e)[1]
+        deliveries=[dict(receipt_id=1,account_id='other',state='done',decision=dict(revision=revision,outcome='P2_DEMO_STALE_SIGNAL'))]
+        report=build_account({}, {}, {}, {}, ['2026-10-20'],account_id='mine',receipts=receipts,deliveries=deliveries)
+        m=report['messages'][0]
+        self.assertEqual(m['verdict'],'NO_ACCOUNT_DELIVERY_IN_RETAINED_EVIDENCE')
+        self.assertFalse(m['account_journal_receipt']);self.assertEqual(m['outcomes'],[])
+        deliveries[0]['account_id']='mine'
+        report=build_account({}, {}, {}, {}, ['2026-10-20'],account_id='mine',receipts=receipts,deliveries=deliveries)
+        self.assertEqual(report['messages'][0]['verdict'],'RECEIVED_BLOCKED_SEE_REASON')
+        self.assertEqual(report['days'][0]['allocations_filled'],0)
+        deliveries[0]['decision']['revision']='different-edit'
+        report=build_account({}, {}, {}, {}, ['2026-10-20'],account_id='mine',receipts=receipts,deliveries=deliveries)
+        self.assertEqual(report['messages'][0]['verdict'],'ACCOUNT_DELIVERY_WITHOUT_JOURNAL_EVIDENCE')
+
+    def test_source_deletion_is_visible_without_inventing_execution(self):
+        from trading_app.p2.signals.evidence_audit import build_account
+        receipts=[]
+        for number,kind,text in ((1,'new','OPEN GOLD SELLS'),(2,'delete',None)):
+            receipts.append(dict(id=number,chat_id=123,provider='fxtradingvision_vip',received_at='2026-10-20T12:00:01+00:00',
+                payload=dict(message_id=1,kind=kind,text=text,published_at='2026-10-20T12:00:00+00:00',
+                    observed_at=f'2026-10-20T12:00:0{number}+00:00',capture_mode='LIVE_CAPTURE')))
+        report=build_account({}, {}, {}, {}, ['2026-10-20'],account_id='mine',receipts=receipts,deliveries=[])
+        self.assertTrue(report['messages'][0]['source_deleted'])
+        self.assertEqual(report['days'][0]['allocations_filled'],0)
+        self.assertEqual(report['messages'][0]['verdict'],'NO_ACCOUNT_DELIVERY_IN_RETAINED_EVIDENCE')

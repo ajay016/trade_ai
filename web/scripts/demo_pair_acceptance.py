@@ -535,6 +535,15 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             send(mid+3,'Close TP1 here',mid)
             send(mid+4,'Close TP2 here',mid)
         elif not (pending_sequence or pending_replacement or natural_pending or entry_stop_only or lost_pending_responses or partial_reduction or network_outage):
+            # Only isolated acceptance state is touched. Existing positions must
+            # remain manageable without a proof authorizing the next entry.
+            if not os.environ.get('WEB_DB_NAME','').startswith('acceptance_demo_'):
+                raise RuntimeError('Entry-proof recovery test requires isolated acceptance database.')
+            for account in accounts:
+                proof=runtime/'workspaces'/str(account.pk)/'proof.json'
+                if proof.resolve()!=proof.absolute():raise RuntimeError('Redirected test proof refused.')
+                proof.replace(proof.with_name('entry-proof-before-management.json'))
+            record('entry validation proof withheld',orders_sent=0,scope='isolated acceptance workspaces')
             send(mid+1,'Close TP1 here and move SL to entry',mid)
             send(mid+2,'Close TP2 here',mid)
         # A delivery acknowledgement records interpretation, not a broker close.

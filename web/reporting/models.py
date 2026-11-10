@@ -109,6 +109,15 @@ class DealAttribution(models.Model):
     verified_at = models.DateTimeField(auto_now_add=True)
 
 
+class DealTestEvidence(models.Model):
+    """Signed, account-bound test provenance; never a channel signal outcome."""
+    deal = models.OneToOneField(Deal, on_delete=models.PROTECT, related_name='test_evidence')
+    source_account = models.UUIDField()
+    position_id = models.PositiveBigIntegerField()
+    proof_digest = models.CharField(max_length=64)
+    verified_at = models.DateTimeField(auto_now_add=True)
+
+
 class CollectionProgress(models.Model):
     """Reporting-only cursor: it never grants trading entitlement or readiness."""
     account = models.OneToOneField('trading.TradingAccount', on_delete=models.PROTECT)

@@ -53,15 +53,17 @@ def deal_query(request, accounts):
     if side not in ('','BUY','SELL'):raise ValueError
     if side:query=query.filter(side=side)
     origin = request.GET.get("origin", "all")
-    if origin not in ("all", "bot", "manual", "unknown"):
+    if origin not in ("all", "bot", "manual", "unknown", "test"):
         raise ValueError
     if origin == 'bot':
         from django.db.models import Q
-        query = query.filter(Q(origin='bot') | Q(attribution__isnull=False))
+        query = query.filter(Q(origin='bot') | Q(attribution__isnull=False),test_evidence__isnull=True)
     elif origin == 'unknown':
-        query = query.filter(origin='unknown',attribution__isnull=True)
+        query = query.filter(origin='unknown',attribution__isnull=True,test_evidence__isnull=True)
     elif origin == 'manual':
-        query = query.filter(origin='manual',attribution__isnull=True)
+        query = query.filter(origin='manual',attribution__isnull=True,test_evidence__isnull=True)
+    elif origin == 'test':
+        query = query.filter(test_evidence__isnull=False)
     offset = int(request.GET.get("offset", "0"))
     if not 0 <= offset <= 100000:
         raise ValueError
@@ -71,7 +73,7 @@ def deal_query(request, accounts):
 def deal_data(obj):
     attributed = getattr(obj,'attribution',None)
     return {"id": str(obj.id), "account": str(obj.account_id), "account_label": obj.account.label,
-            "occurred_at": report_at(obj).isoformat(), "kind": obj.kind, "origin": 'bot' if attributed else obj.origin,
+            "occurred_at": report_at(obj).isoformat(), "kind": obj.kind, "origin": 'test' if getattr(obj,'test_evidence',None) else 'bot' if attributed else obj.origin,
             "signal_key": attributed.signal_key if attributed else None,
             "allocation": attributed.allocation if attributed else None,
             "currency": obj.currency, "symbol": obj.symbol, "side": obj.side, "entry": obj.entry,
@@ -97,11 +99,11 @@ def reports(request):
     if request.GET.get('page') or request.GET.get('page_size') or request.GET.get('sort'):
         from portal.tables import paginate
         try:
-            page,paging,headers=paginate(request,query.select_related('account','attribution'),
+            page,paging,headers=paginate(request,query.select_related('account','attribution','test_evidence'),
                 {'time':'report_at','account':'account__label','symbol':'symbol','volume':'volume','profit':'profit'},'-time')
         except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
         rows=page.object_list;offset=(page.number-1)*paging['size']
-    else:rows=query.select_related('account','attribution')[offset:offset+100]
+    else:rows=query.select_related('account','attribution','test_evidence')[offset:offset+100]
     return JsonResponse({"rows": [deal_data(o) for o in rows],"paging":paging,"headers":headers,
                          "record_type":"broker_accounting_rows","completed_trade_count":None,
                          "kind":request.GET.get('kind','all'),
@@ -129,7 +131,7 @@ def export(request):
               "record_type","requested_start_utc","requested_end_exclusive_utc","collected_from_utc","collected_until_utc","last_collection_utc"]
     writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
-    for obj in query.select_related("account","attribution").iterator():
+    for obj in query.select_related("account","attribution","test_evidence").iterator():
         row = deal_data(obj)
         progress=coverage.get(str(obj.account_id))
         row.update(record_type='broker_accounting_row',requested_start_utc=str(start),requested_end_exclusive_utc=str(end),

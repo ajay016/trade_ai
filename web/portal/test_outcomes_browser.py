@@ -65,3 +65,36 @@ class OutcomeBrowserTests(StaticLiveServerTestCase):
                         page.screenshot(path=str(output/f'{user.username}-{mode}-{width}.png'),full_page=True)
                 page.get_by_role('button',name='Sign out',exact=True).click()
             self.assertEqual(errors,[]);browser.close()
+
+    def test_verified_demo_test_filter_and_export_on_phone_tablet_desktop(self):
+        import hashlib,hmac,json,uuid
+        from reporting.attribution import engine_binding
+        user=get_user_model().objects.create_user('customer','customer@example.test','fixture-password')
+        account,capture,ledger,binding=outcome_fixture(user)
+        ledger.update(epoch='test-epoch',attempts={})
+        value=dict(binding=engine_binding(ledger),deals={str(d['ticket']):dict(source_account=str(uuid.uuid4()),
+            position=d['position_id'],symbol=d['symbol']) for d in capture['deals']})
+        secret=hmac.new(b'f'*40,str(account.pk).encode(),hashlib.sha256).digest()
+        proof=dict(value=value,signature=hmac.new(secret,json.dumps(value,sort_keys=True,separators=(',',':')).encode(),hashlib.sha256).hexdigest())
+        owner=get_user_model().objects.create_superuser('owner','owner@example.test','fixture-password')
+        import_capture(account,capture)
+        attribute_product_capture(account,owner,capture,ledger,binding,b'f'*40,test_proof=proof)
+        with sync_playwright() as p:
+            browser=p.chromium.launch();page=browser.new_page(accept_downloads=True);errors=[]
+            page.on('pageerror',lambda e:errors.append(str(e)))
+            page.goto(self.live_server_url+'/login/')
+            page.get_by_label('Email',exact=True).fill(user.email)
+            page.get_by_label('Password',exact=True).fill('fixture-password')
+            page.get_by_role('button',name='Sign in',exact=True).click()
+            for width in (390,768,1440):
+                page.set_viewport_size({'width':width,'height':900})
+                page.goto(self.live_server_url+'/trades/?origin=test')
+                expect(page.locator('tbody tr')).to_have_count(4)
+                expect(page.locator('tbody')).to_contain_text('test')
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                with page.expect_download() as downloaded:
+                    page.get_by_role('link',name='Export CSV',exact=True).click()
+                self.assertIn(',test,',Path(downloaded.value.path()).read_text())
+            page.goto(self.live_server_url+'/trades/?origin=unknown')
+            self.assertNotIn('XAUUSD',page.locator('tbody').inner_text())
+            self.assertEqual(errors,[]);browser.close()

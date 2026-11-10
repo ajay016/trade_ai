@@ -103,7 +103,7 @@ def refresh(broker):
 
 def prepare(broker,request,operation,key,deadline):
     from trading_app.p2.demo.engine import confirmed
-    broker.authorized()
+    broker.authorized(management=True)
     if not getattr(broker,'management_enabled',False):raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
     broker.management_guard()
     state=read(broker)
@@ -220,7 +220,7 @@ def prepare(broker,request,operation,key,deadline):
         if previous and targets!=previous['protection']:
             raise ValueError('P2_MANAGEMENT_RETRY_TARGET_CHANGED')
     if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_MANAGEMENT_CHECK_REJECTED')
-    broker.authorized();broker.management_guard()
+    broker.authorized(management=True);broker.management_guard()
     check_send_time(broker,deadline,snapshot['quote_at'])
     # Recheck exact live contract after a potentially slow native preflight.
     current=owned_position(broker,request,broker.evidence(request))
@@ -341,7 +341,7 @@ def protect_runner(controller):
         key=fingerprint(['TP1_TO_ENTRY',legs[2]['client_key']])
         if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE','P2_MANAGEMENT_WAITING_GRANT'):continue
         try:
-            controller.arm()
+            controller.arm(require_entry_proof=False)
             outcome=broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,
                           (controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat())
             if outcome=='RETRY_PENDING':controller.execution_reasons['P2_MANAGEMENT_RETRY_PENDING']+=1
