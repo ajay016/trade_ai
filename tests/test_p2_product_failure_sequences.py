@@ -56,12 +56,18 @@ class ProductFailureSequences(TestCase):
         self.assertTrue(self.c.engine.read()['halted'])
 
     def test_three_minute_broker_read_outage_manual_close_and_fresh_management(self):
+        self.outage_sequence(36)
+
+    def test_fifteen_minute_outage_manual_close_and_fresh_signal_no_duplicate(self):
+        self.outage_sequence(180)
+
+    def outage_sequence(self, iterations):
         self.p.send('OPEN GOLD BUYS',20)
         original_ids={p.identifier for p in self.f.n.positions}
         sends=len(self.f.n.sends)
         with patch.object(self.f.b.source,'check_identity',side_effect=AccountInfoUnavailable()):
             self.c.last_reconciled=None
-            for index in range(36):
+            for index in range(iterations):
                 self.f.clock.sleep(5.1);self.c.status('CONNECTED_IDLE')
                 self.assertIsNone(self.c.execution_error)
                 self.assertIsNotNone(self.c.broker_error)

@@ -450,11 +450,22 @@ class NativeBroker(NativeChecks):
             attempt = {'request': request, 'attempted_at': self.clock().isoformat(), 'status': 'UNCERTAIN',
                        'order_ticket': None, 'position_id': None,
                        'submitted_price': str(native['price']), 'submitted_quote_at': snapshot['quote_at']}
+            if request.get('entry_kind') != 'LIMIT':
+                attempt['send_contract'] = dict(comment=native['comment'], magic=native['magic'],
+                    symbol=native['symbol'], type=native['type'], volume_initial=request['volume'],
+                    sl=request['sl'], tp=request['tp'])
             state['attempts'][request['client_key']] = attempt
             # The second journal protects even direct adapter calls and a crash
             # after the native side effect but before its response is persisted.
             atomic_json(self.path, state)
-            result = self.source.module.order_send(native)
+            send_error = None
+            try:
+                result = self.source.module.order_send(native)
+            except Exception as error:
+                # A timeout can follow a real fill. Never resend; use independent
+                # history proof below, retaining the original error if unresolved.
+                send_error = error
+                result = None
             attempt['retcode'] = getattr(result, 'retcode', None)
             attempt['order_ticket'] = getattr(result, 'order', 0) or None
             attempt['deal_ticket'] = getattr(result, 'deal', 0) or None
@@ -469,6 +480,11 @@ class NativeBroker(NativeChecks):
                     break
                 time.sleep(delay)
                 evidence = self.evidence(request)
+            if send_error is not None and not confirmed(request, evidence):
+                raise send_error
+            if evidence.get('recovered_order_ticket'):
+                attempt['order_ticket'] = evidence['recovered_order_ticket']
+                attempt['response_recovered'] = True
             attempt['position_id'] = evidence.get('position_id')
             attempt['evidence'] = evidence
             attempt['initial_confirmation'] = {k: evidence.get(k) for k in
@@ -491,8 +507,15 @@ class NativeBroker(NativeChecks):
             return dict(status='REJECTED',client_key=request['client_key'],rejection_verified=True,
                         reason='P2_DEMO_INVALID_EXPIRATION',net_realized_usd='0',
                         broker_amounts_signed=dict.fromkeys(('profit','commission','swap','fee'),'0'))
-        if not attempt or attempt['request'] != request or not attempt.get('order_ticket'):
+        if not attempt or attempt['request'] != request:
             return unknown
+        recovered_ticket = None
+        if not attempt.get('order_ticket'):
+            from .lost_entry import recover_ticket
+            recovered_ticket = recover_ticket(self, request, attempt, state)
+            if not recovered_ticket:
+                return unknown
+            attempt['order_ticket'] = recovered_ticket
         m = self.source.module
         if request.get('entry_kind')=='LIMIT':
             order_evidence=self.limit_evidence(request,attempt)
@@ -555,6 +578,8 @@ class NativeBroker(NativeChecks):
                 'net_realized_usd': net, 'broker_amounts_signed': costs,
                 'deal_tickets': sorted(d.ticket for d in deals),
                 'history_lookup': lookup, 'history_error_code': lookup_error}
+        if recovered_ticket:
+            base['recovered_order_ticket'] = recovered_ticket
         from trading_app.p2.demo.exit_comparison import deal_chronology
         chronology=deal_chronology(entry, closing)
         from .account_history import utc_fill_time
@@ -705,6 +730,10 @@ class NativeBroker(NativeChecks):
             for attempt in state['attempts'].values():
                 evidence = self.evidence(attempt['request'])
                 attempt['evidence'] = evidence
+                if evidence.get('recovered_order_ticket') and (confirmed(attempt['request'], evidence)
+                        or (evidence['status']=='CLOSED' and evidence.get('history_verified'))):
+                    attempt['order_ticket'] = evidence['recovered_order_ticket']
+                    attempt['response_recovered'] = True
                 if confirmed(attempt['request'],evidence):attempt['protection_verified']=True
                 attempt['position_id'] = evidence.get('position_id')
                 attempt['status'] = evidence['status']

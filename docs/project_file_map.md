@@ -1,3 +1,12 @@
+November 11 recovery continuation:
+- `src/trading_app/p2/demo/lost_entry.py`: exact, read-only market-entry correlation after a lost native reply.
+- `src/trading_app/p2/demo/native_broker.py`: persists the contract before sending, reconciles lost responses without resend.
+- `web/scripts/demo_response_fault_worker.py`: isolated demo-only reply/read loss; never used by normal workers.
+- `web/scripts/demo_pair_acceptance.py`: three-minute read-outage and complete lost-reply coverage scenarios.
+- `web/scripts/demo_history_check.py`: independent broker-history order/deal count and cost audit.
+- `tests/test_p2_lost_entry.py`, `tests/test_p2_product_failure_sequences.py`, `web/operations/test_account_supervisor.py`, `tests/test_demo_history_check.py`: recovery, long-outage and duplicate-proof regression cases.
+- `docs/product_lost_response_recovery_20261110.md`: actual results, costs, commands and limits.
+
 Final check November 10, 23:44:31 Dhaka: all three demo workers are Listening for signals with the tested fixes loaded; publisher alive. Broker check at 23:43 showed all accounts flat with zero pending orders. Risk-policy hashes and per-account lot overrides/revisions match the pre-test snapshot. Entry-attempt counts stayed 24 Exness, 16 IC Markets, 32 customer: no duplicate entries. No new environment variables or migrations. ML unchanged.
 
 November 10 partial-reduction repair: `src/trading_app/p2/demo/partial_reduction.py` validates a history-proven remainder and final broker-TP completion. Native evidence, workflow binding, management retries/execution and group reservations consume it without changing the original request. `tests/test_p2_partial_manual.py` exercises the complete demo/simulated-real sequence. `web/scripts/demo_manual_reduction.py` is an explicit demo-only, one-send external partial-close acceptance helper; `tests/test_demo_manual_reduction.py` validates broker-sized remainders. Reporting outcomes/views/tests recognize a verified partial/open allocation. Details: [repair and actual results](product_partial_manual_reduction_20261110.md). No ML files changed.

@@ -330,6 +330,27 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.supervisor.step()
         self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
 
+    def test_fifteen_offline_rechecks_preserve_budget_then_recover_once(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.step();self.child.result=1
+        self.child.signaldesk_diagnostic=BytesIO(b'PRODUCT_BROKER_UNAVAILABLE\n')
+        self.supervisor.step()
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE'))
+        for _ in range(15):
+            AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+            self.supervisor.step()
+            row=AccountProcess.objects.get()
+            self.assertEqual(row.code,'WAITING_FOR_BROKER_RECOVERY')
+            self.assertEqual(row.recovery_attempts,0)
+            self.assertGreater(row.next_recovery_at,timezone.now())
+            self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery=Mock()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.child.result=None;self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),2)
+        self.supervisor.recovery.assert_called_once()
+
     def test_recovery_failure_or_operator_stop_during_check_never_launches(self):
         self.supervisor.step();self.child.result=1
         with patch('operations.account_auto_recovery.recoverable_exit',return_value=True):self.supervisor.step()
