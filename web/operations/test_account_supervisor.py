@@ -287,6 +287,40 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.request('stop');self.supervisor.step()
         self.assertEqual(len(self.launched),1)
 
+    def test_broker_connection_failure_requires_readonly_terminal_recovery(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.recovery=Mock()
+        self.supervisor.step()
+        for reason in ('P2_MT5_CONNECTION_FAILED','P2_MT5_ACCOUNT_INFO_UNAVAILABLE','PRODUCT_BROKER_UNAVAILABLE'):
+            self.child.result=1
+            self.child.signaldesk_diagnostic=BytesIO((reason+'\n').encode())
+            self.supervisor.step()
+            row=AccountProcess.objects.get()
+            self.assertEqual(row.code,'WAITING_FOR_BROKER_RECOVERY')
+            self.assertEqual(row.recovery_attempts,0)
+            AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+            self.child.result=None;self.supervisor.step()
+        self.assertEqual(len(self.launched),4)
+        self.assertEqual(self.supervisor.recovery.call_count,3)
+
+    def test_offline_terminal_recheck_is_paced_without_launching(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.step();self.child.result=1
+        self.child.signaldesk_diagnostic=BytesIO(b'PRODUCT_BROKER_UNAVAILABLE\n')
+        self.supervisor.step()
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE'))
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step()
+        row=AccountProcess.objects.get()
+        self.assertEqual(row.state,'RECOVER_WAIT')
+        self.assertEqual(row.code,'WAITING_FOR_BROKER_RECOVERY')
+        self.assertGreater(row.next_recovery_at,timezone.now())
+        self.assertEqual(len(self.launched),1)
+        self.request('stop');self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+
     def test_kill_before_first_report_schedules_proof_but_unknown_effect_blocks_restart(self):
         from unittest.mock import Mock
         self.supervisor.step();self.child.result=1;self.supervisor.step()

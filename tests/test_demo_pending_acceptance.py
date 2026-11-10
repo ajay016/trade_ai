@@ -43,3 +43,38 @@ class PendingAcceptanceTests(TestCase):
         for changed in (rows[:1],[rows[0],dict(rows[1],status='FILLED')],
                         [rows[0],dict(rows[1],order_ticket=None)]):
             with self.assertRaises(RuntimeError):module.pending_signature(changed)
+
+
+    def test_bounded_entry_stop_sequence_requires_broker_proof_and_always_cleans_up(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock,patch
+        account=SimpleNamespace(pk='a',broker='fixture')
+        for favorable in (True,False):
+            for side in ('BUY','SELL'):
+                state={'stage':'flat'};messages=[]
+                initial=self.snapshot();initial['positions']=2
+                if side=='SELL':
+                    for p in initial['position_details']:p.update(type=1,price_open=4102)
+                def snapshot(a):
+                    s=deepcopy(initial)
+                    if state['stage']=='flat':s.update(positions=0,position_details=[])
+                    if state['stage']=='runner':
+                        s['position_details']=s['position_details'][1:]
+                        if favorable:s['position_details'][0]['sl']=s['position_details'][0]['price_open']
+                    return s
+                def send(mid,text,reply=None):
+                    messages.append(text)
+                    state['stage']='pair' if text.startswith('OPEN') else 'runner' if text.startswith('Close TP1') else 'flat'
+                record=Mock()
+                with patch.object(module,'favorable_entry_stop',return_value=favorable),patch.object(module.time,'monotonic',side_effect=[0,181]):
+                    result=module.exercise_entry_stop(accounts=[account],send=send,attempts=lambda a:[{'status':'CLOSED'}]*2,
+                        record=record,pump=Mock(),wait_for=lambda fn,seconds:self.assertTrue(fn()),mid=1,snapshot=snapshot,side=side)
+                self.assertEqual(result,{'a':2})
+                self.assertEqual('move SL to entry' in messages[1],favorable)
+                self.assertEqual(messages[-1],'Close TP2 here')
+                self.assertEqual(record.call_args_list[0].kwargs['brokers']['fixture'],'CONFIRMED' if favorable else 'NOT_CONFIRMED')
+        send=Mock()
+        with self.assertRaisesRegex(RuntimeError,'Expected one filled pair'):
+            module.exercise_entry_stop(accounts=[account],send=send,attempts=Mock(),record=Mock(),pump=Mock(),wait_for=Mock(),
+                mid=1,snapshot=lambda a:dict(positions=0,pending=0,position_details=[]),side='SELL')
+        self.assertEqual(send.call_args.args,(101,'Close this here',1))

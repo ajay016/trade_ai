@@ -57,6 +57,17 @@ class AccountAdapterTests(TestCase):
         return SendGrant(binding.account_id,key,digest,operation,fingerprint(request),
                          (self.clock.now()+timedelta(seconds=3)).isoformat())
 
+    def test_product_disconnected_terminal_rejects_cached_account_and_preserves_identity(self):
+        from trading_app.p2.demo.product_source import ProductMT5Source
+        from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable,CaptureError
+        source=ProductMT5Source(self.source.settings,module=self.source.module,clock=self.clock.now)
+        source.check_identity()
+        self.source.module.terminal_info().connected=False
+        with self.assertRaises(AccountInfoUnavailable):source.check_identity()
+        self.source.module.terminal_info().connected=True
+        self.source.module.account_info().login+=1
+        with self.assertRaisesRegex(CaptureError,'IDENTITY_CHANGED'):source.check_identity()
+
     def make(self,binding=None):
         return AccountNativeBroker(self.source,self.settings,binding or self.binding,self.root,self.secret,self.grant,clock=self.clock.now)
 

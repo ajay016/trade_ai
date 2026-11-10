@@ -150,6 +150,12 @@ class Supervisor:
             from .account_configuration import failure_code
             row.state='BLOCKED';row.code=('RECOVERY_INTENT_CHANGED' if isinstance(error,ValidationError)
                 and error.messages==['RECOVERY_INTENT_CHANGED'] else failure_code(error,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED'))
+            # IPC can remain offline longer than a single probe. Retry only
+            # connection establishment; failed identity/proof/credentials stay
+            # blocked and no worker is launched until reconciliation succeeds.
+            if row.code in {'ACCOUNT_TERMINAL_IPC_UNAVAILABLE','P2_MT5_CONNECTION_FAILED','P2_MT5_ACCOUNT_INFO_UNAVAILABLE'}:
+                row.state='RECOVER_WAIT';row.code='WAITING_FOR_BROKER_RECOVERY'
+                row.next_recovery_at=timezone.now()+timedelta(seconds=60)
             row.save();account_auto_recovery.event(row,row.code)
             return False
 
@@ -224,14 +230,17 @@ class Supervisor:
                 # cannot authorize a send: reconciliation and a new lease are
                 # still required, and unknown broker effects still block.
                 startup_transport=bool(result and failure=='PRODUCT_GRANT_UNAVAILABLE')
+                broker_transport=bool(result and failure in {
+                    'P2_MT5_CONNECTION_FAILED','P2_MT5_ACCOUNT_INFO_UNAVAILABLE','PRODUCT_BROKER_UNAVAILABLE'})
                 # An owned child killed before its first report has no receipt.
                 # Like host loss, permit only reconciliation after lease expiry;
                 # unresolved effects still block the replacement process.
                 interrupted_child=(result and failure is None and row.recovery_attempts<3)
-                if startup_transport or interrupted_child or account_auto_recovery.recoverable_exit(row,now):
+                if startup_transport or broker_transport or interrupted_child or account_auto_recovery.recoverable_exit(row,now):
                     row.state='RECOVER_WAIT'
-                    row.code='WAITING_FOR_GATEWAY_RECOVERY' if startup_transport else 'WAITING_FOR_READ_ONLY_RECOVERY'
-                    row.next_recovery_at=now+timedelta(seconds=60 if startup_transport else 15*(2**row.recovery_attempts))
+                    row.code=('WAITING_FOR_GATEWAY_RECOVERY' if startup_transport else
+                              'WAITING_FOR_BROKER_RECOVERY' if broker_transport else 'WAITING_FOR_READ_ONLY_RECOVERY')
+                    row.next_recovery_at=now+timedelta(seconds=60 if startup_transport or broker_transport else 15*(2**row.recovery_attempts))
                     account_auto_recovery.event(row,row.code)
             row.save()
         if not host.enabled:
@@ -282,7 +291,7 @@ class Supervisor:
                     if row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
                         row.state='BLOCKED';account_auto_recovery.event(row,row.code)
                     row.save();continue
-                transport_wait=row.code=='WAITING_FOR_GATEWAY_RECOVERY'
+                transport_wait=row.code in {'WAITING_FOR_GATEWAY_RECOVERY','WAITING_FOR_BROKER_RECOVERY'}
                 row.state='RECOVERING'
                 if not transport_wait:row.recovery_attempts+=1
                 row.code='READ_ONLY_RECOVERY_STARTED';row.save()

@@ -80,6 +80,7 @@ class ActivityClockTests(SimpleTestCase):
                ({},True,True,SimpleNamespace(state='RECOVERING',code='READ_ONLY_RECOVERY_STARTED'),{}, {'channel'},{'channel'},'Recovering connection'),
                ({},True,True,SimpleNamespace(state='RECOVER_WAIT',code='WAITING_FOR_READ_ONLY_RECOVERY'),{}, {'channel'},{'channel'},'Waiting for recovery'),
                ({},True,True,SimpleNamespace(state='RECOVER_WAIT',code='WAITING_FOR_GATEWAY_RECOVERY'),{}, {'channel'},{'channel'},'Waiting for gateway'),
+               ({},True,True,SimpleNamespace(state='RECOVER_WAIT',code='WAITING_FOR_BROKER_RECOVERY'),{}, {'channel'},{'channel'},'Waiting for MT5'),
                ({},True,True,SimpleNamespace(state='BLOCKED',code='ACCOUNT_UNCERTAIN'),{}, {'channel'},{'channel'},'Needs attention')]
         for changes,desired,lease,proc,report,routes,published,expected in cases:
             with self.subTest(expected=expected,changes=changes),patch('operations.account_activity.runtime_root',return_value=Path('fixture')),patch('operations.account_activity.read_private',side_effect=[{**base,**changes},report]),patch('operations.account_activity.timezone.now',return_value=now):

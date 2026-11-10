@@ -89,7 +89,7 @@ def exercise_pending(*,accounts,send,attempts,record,pump,wait_for,supervisor,mi
         initial={a.pk:snapshot(a) for a in accounts}
         if any(len(s.get('position_details',[]))!=2 for s in initial.values()):
             raise RuntimeError('Expected next market pair after cancellation')
-        ready=initial;deadline=time.monotonic()+60
+        ready=initial;deadline=time.monotonic()+180
         while not all(favorable_entry_stop(s) for s in ready.values()) and time.monotonic()<deadline:
             for _ in range(4):pump()
             ready={a.pk:snapshot(a) for a in accounts}
@@ -113,3 +113,34 @@ def exercise_pending(*,accounts,send,attempts,record,pump,wait_for,supervisor,mi
             send(mid+100,'CANCEL',mid)
             send(mid+101,'Close this here',mid)
         if market_started:send(mid+102,'Close this here',mid+3)
+
+
+def exercise_entry_stop(*,accounts,send,attempts,record,pump,wait_for,mid,snapshot,side):
+    """One bounded pair per broker; no pending setup or extra trial entries."""
+    if side not in ('BUY','SELL'):raise ValueError('Invalid entry-stop test side')
+    if any(snapshot(a)['positions'] or snapshot(a)['pending'] for a in accounts):
+        raise RuntimeError('Entry-stop acceptance requires flat accounts')
+    started=False
+    try:
+        started=True
+        send(mid,'OPEN NEW GOLD '+('BUYS' if side=='BUY' else 'SELLS'))
+        initial={a.pk:snapshot(a) for a in accounts}
+        if any(len(s.get('position_details',[]))!=2 for s in initial.values()):
+            raise RuntimeError('Expected one filled pair per broker')
+        ready=initial;deadline=time.monotonic()+180
+        while not all(favorable_entry_stop(s) for s in ready.values()) and time.monotonic()<deadline:
+            for _ in range(4):pump()
+            ready={a.pk:snapshot(a) for a in accounts}
+        favorable=all(favorable_entry_stop(s) for s in ready.values())
+        send(mid+1,'Close TP1 here and move SL to entry' if favorable else 'Close TP1 here',mid)
+        observed={a.pk:snapshot(a) for a in accounts}
+        record('broker break-even evidence',side=side,favorable_quote_before_instruction=favorable,
+               brokers={a.broker:('CONFIRMED' if entry_stop_confirmed(observed[a.pk],initial[a.pk]) else 'NOT_CONFIRMED') for a in accounts},
+               observed_positions={a.broker:observed[a.pk].get('position_details',[]) for a in accounts})
+        send(mid+2,'Close TP2 here',mid)
+        wait_for(lambda:all(len(attempts(a))==2 and all(r['status']=='CLOSED' for r in attempts(a)) for a in accounts),30)
+        started=False
+        record('entry-stop pair closed',side=side)
+        return {a.pk:2 for a in accounts}
+    finally:
+        if started:send(mid+100,'Close this here',mid)

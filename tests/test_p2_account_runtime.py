@@ -73,6 +73,29 @@ class RuntimeTests(TestCase):
         self.assertEqual(self.client.claim.call_count,1)
         self.assertFalse(self.c.engine.read()['halted'])
 
+    def test_sustained_broker_outage_releases_session_for_readonly_host_recovery(self):
+        from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
+        self.f.send('OPEN GOLD BUYS',70)
+        before=len(self.f.f.n.sends)
+        self.client.claim.return_value={'status':'EMPTY'}
+        self.runtime.sleep=lambda seconds:self.f.f.clock.sleep(5.1)
+        self.c.last_reconciled=None
+        with patch.object(self.c.broker.source,'check_identity',side_effect=AccountInfoUnavailable()):
+            with self.assertRaisesRegex(ValueError,'PRODUCT_BROKER_UNAVAILABLE'):
+                self.runtime.run(max_steps=12)
+        self.assertIsNone(self.c.execution_error)
+        self.assertFalse(self.c.engine.read()['halted'])
+        self.assertEqual(len(self.f.f.n.sends),before)
+        self.assertEqual(len(self.f.f.n.positions),2)
+        self.assertEqual(json.loads(self.runtime.status_path.read_text())['state'],'FAILED')
+
+    def test_short_broker_outage_does_not_force_restart(self):
+        self.c.broker_error='ACCOUNT_INFO_UNAVAILABLE'
+        self.c.broker_unavailable_since=self.c.clock().isoformat()
+        with patch.object(self.c,'status'):
+            self.runtime.run(max_steps=1)
+        self.assertFalse(self.c.engine.read()['halted'])
+
     def test_wrong_epoch_expires_session_without_claim_or_broker_send(self):
         value=self.client.lease.side_effect();value['epoch']=4
         self.client.lease.side_effect=None;self.client.lease.return_value=value

@@ -106,6 +106,12 @@ class AccountRuntime:
         controller.last_roundtrip=controller.clock().isoformat()
         result=process_once(self.session,self.client)
         controller.status('CONNECTED_IDLE')
+        if controller.broker_error and not controller.execution_error and controller.broker_unavailable_since:
+            from trading_app.p2.shadow.inputs import timestamp
+            if (controller.clock()-timestamp(controller.broker_unavailable_since)).total_seconds()>=30:
+                # Release the exact terminal/session locks before the host tries
+                # its credential-bound, read-only reconnect. Never resend here.
+                raise ValueError('PRODUCT_BROKER_UNAVAILABLE')
         self.report('EXECUTION_PAUSED' if controller.execution_error else 'RUNNING',
                     last_delivery=result['status'],last_error=controller.execution_error,
                     orders_enabled=False,interpretation='READ_CONTROLLER_REPORT_FOR_EXECUTION_READINESS')

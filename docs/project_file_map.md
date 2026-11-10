@@ -1,3 +1,13 @@
+November 10 — broker-disconnect recovery and actual entry-stop acceptance:
+- `src/trading_app/p2/demo/product_source.py`: reject cached account identity when terminal disconnected.
+- `src/trading_app/p2/demo/account_runtime.py`: sustained broker-read failure releases the session for read-only host recovery.
+- `web/operations/account_supervisor.py`: paced retry for known terminal/IPC/account-info failures; unchanged identity, authorization and uncertain-effect gates.
+- `web/operations/account_activity.py`: show Waiting for MT5 during broker recovery.
+- `web/scripts/demo_pair_acceptance.py`: isolated terminal shutdown/reconnect and bounded entry-stop-only scenarios.
+- `web/scripts/demo_pending_acceptance.py`: bounded market-pair evidence and exact-reference cleanup; optional BUY/SELL test direction.
+- `tests/test_p2_account_runtime.py`, `tests/test_p2_account_adapter.py`, `tests/test_demo_pending_acceptance.py`, `web/operations/test_account_supervisor.py`, `web/operations/test_activity_clock.py`: runtime, recovery, status and acceptance regressions.
+- `docs/product_broker_disconnect_entry_stop_20261110.md`: actual broker outcomes, costs, commands and remaining work.
+
 ## November 10 — extended recovery files
 
 - `web/operations/account_supervisor.py`: paced read-only recovery for known gateway outages, separate from the bounded unknown-crash budget.

@@ -17,6 +17,10 @@ class ProductMT5Source(LocalMT5Source):
         self._account_token=None
 
     def check_identity(self):
+        terminal=self.module.terminal_info()
+        if terminal is None or not getattr(terminal,'connected',False):
+            # Cached account data does not prove the broker connection is alive.
+            raise AccountInfoUnavailable()
         account=self.module.account_info()
         if account is None:raise AccountInfoUnavailable()
         if (account.server!=self.settings.broker_server or account.trade_mode!=(2 if self.environment=='live' else 0) or account.currency!='USD'
