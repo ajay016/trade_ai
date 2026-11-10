@@ -34,3 +34,12 @@ class HistoryAuditTests(TestCase):
         for rows in ([],orders*2,[Bag(ticket=99,magic=26091801)]):
             with self.assertRaises(ValueError):audit_pending(rows,[],self.attempts)
         with self.assertRaisesRegex(ValueError,'unexpectedly filled'):audit_pending(orders,self.deals,self.attempts)
+
+    def test_partial_exit_history_has_multiple_closes_and_no_single_close_object(self):
+        partial=deepcopy(self.deals[1]);partial.ticket=3;partial.profit=.5
+        self.attempts[0]['evidence'].update(close=None,deal_tickets=[1,2,3])
+        result=audit(self.deals+[partial],self.attempts)
+        self.assertEqual(result['broker_deals'],3)
+        self.assertEqual(result['duplicate_entries'],0)
+        with self.assertRaisesRegex(ValueError,'deal history'):
+            audit(self.deals,self.attempts)

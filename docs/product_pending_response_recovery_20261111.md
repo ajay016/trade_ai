@@ -87,7 +87,7 @@ The bounded sequence requires four placements per participating broker: recovere
 
 ## Remaining work in existing phases
 
-- **Local PC — 8.6e–f / 8.8c:** Lost pending-response acceptance is complete on both brokers. A physical extended broker/network outage still needs acceptance with suitable Windows permissions; prior native-read fault injection is not a physical network test. IC Markets partial-reduction acceptance remains; the top-up now selects 0.02 under the unchanged equity tiers, so a bounded test can retain a 0.01 remainder without a policy override. Missing or ambiguous broker evidence still needs reconciliation rather than duplicate-risk resending.
+- **Local PC — 8.6e–f / 8.8c:** Lost pending-response acceptance is complete on both brokers. A physical extended broker/network outage still needs acceptance with suitable Windows permissions; prior native-read fault injection is not a physical network test. IC Markets partial-reduction acceptance subsequently passed: see [actual partial-reduction results](product_icmarkets_partial_reduction_20261111.md). Missing or ambiguous broker evidence still needs reconciliation rather than duplicate-risk resending.
 - **Local PC — 8.5e / 2.1–2.2 / 8.6g:** remaining historical attribution and Telegram message/day audit; sustained representative capacity measurement. These are not completed by this pending-order test.
 - **Live server — 8.7c–f / 8.8d–e:** hosting-specific deployment, service permissions, security, backup/restore, reboot recovery and deployed capacity acceptance.
 - **Payment + email — 8.4d/g / 8.3g:** production Whop/crypto, domain/hosting-dependent scheduling and email acceptance.

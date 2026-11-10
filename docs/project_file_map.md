@@ -1,3 +1,5 @@
+November 11 — `web/scripts/demo_partial_acceptance.py` tests a real demo manual reduction, durable duplicate-request rejection, worker restart preserving remainder, wrong-target closes and a subsequent pair. `demo_pair_acceptance.py` exposes its single-broker opt-in mode. `demo_history_check.py` handles several closing deals without assuming one aggregate close timestamp. `tests/test_demo_manual_reduction.py` and `test_demo_history_check.py` verify remainder integrity and partial-history audit predicates. Results/commands: `docs/product_icmarkets_partial_reduction_20261111.md`. Runtime risk/lot/ML code unchanged.
+
 November 11 — lost pending response recovery (8.6e–f / 8.8c):
 - `src/trading_app/p2/demo/lost_pending.py`: uniquely correlates the saved pending contract with current/history orders; never resends.
 - `native_broker.py`, `engine.py`: persist pending send proof and reconcile accepted/terminal results; settle fill/expiry/cancellation races without false halts.

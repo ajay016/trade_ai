@@ -64,7 +64,10 @@ def main():
             raise ValueError('Demo identity changed')
         start=min(timestamp(a['attempted_at']) for a in attempts)-timedelta(seconds=1)
         pending=all(a['request'].get('entry_kind')=='LIMIT' and a['status'] in ('CANCELED','EXPIRED') for a in attempts)
-        end=(datetime.now(timezone.utc) if pending else max(timestamp(a['evidence']['close']['at']) for a in attempts))+timedelta(seconds=1)
+        # Partial/manual exits have several closing deals and no single close
+        # object. Read through the audit instant while the source worker is
+        # stopped/flat; this also catches extra entries after the last known exit.
+        end=datetime.now(timezone.utc)+timedelta(seconds=1)
         source=SimpleNamespace(module=mt5,source_clock=manifest['source_clock'])
         deals=history_window(source,'history_deals_get',start,end)
         if deals is None or len(deals)>10000: raise ValueError('History unavailable')
