@@ -38,7 +38,15 @@ def connect(mt5, job, credentials, start, process_check):
                         if job.get('discover_server'):
                             from operations.mt5_directory import discover
                             discover(process,terminal,job['server'])
-                        return attach(mt5,terminal,job,credentials,existing,fresh)
+                        result=attach(mt5,terminal,job,credentials,existing,fresh)
+                        if result['status']=='MT5_CONNECTION_FAILED' and process_check(terminal):
+                            # The first IPC timeout can precede broker directory
+                            # synchronization. Retry the same running executable
+                            # once, without blind startup credentials. attach()
+                            # rechecks path, identity and account mode first.
+                            mt5.shutdown()
+                            result=attach(mt5,terminal,job,credentials,existing,False)
+                        return result
         start(terminal,job)
         result=attach(mt5,terminal,job,credentials,existing,fresh)
     else:

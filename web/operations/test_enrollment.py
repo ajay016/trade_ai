@@ -288,6 +288,45 @@ class ConnectionProbeTests(SimpleTestCase):
         self.assertEqual(self.check()['status'],'MT5_CONNECTION_FAILED')
         self.mt5.login.assert_not_called()
 
+    def fresh_start(self):
+        from contextlib import nullcontext
+        from . import enrollment_probe as probe
+        with patch.object(probe,'start_terminal',return_value=Mock()) as starter, \
+                patch('operations.terminal_start_file.login_config',return_value=nullcontext(Path('fixture.ini'))), \
+                patch.object(probe,'deferred_startup_update',return_value=nullcontext()), \
+                patch.object(probe,'wait_config'):
+            return probe.connect(self.mt5,self.job,{'login':'123','password':'fixture'},starter,self.running)
+
+    def test_first_ipc_timeout_retries_same_running_terminal_without_blind_login(self):
+        self.running.side_effect=[False,True]
+        self.mt5.initialize.side_effect=[False,True]
+        self.mt5.last_error.return_value=(-10005,'timeout')
+        self.assertEqual(self.fresh_start()['status'],'DEMO_LOGIN_VERIFIED')
+        self.assertEqual(self.mt5.initialize.call_count,2)
+        self.assertEqual(self.mt5.initialize.call_args.kwargs,dict(timeout=10000,portable=True))
+        self.assertEqual(self.mt5.shutdown.call_count,2)
+
+    def test_fresh_retry_is_bounded_and_does_not_retry_bad_credentials_or_dead_process(self):
+        self.mt5.initialize.return_value=False
+        self.mt5.last_error.return_value=(-6,'rejected')
+        self.assertEqual(self.fresh_start()['status'],'BROKER_LOGIN_REJECTED')
+        self.assertEqual(self.mt5.initialize.call_count,1)
+        self.mt5.initialize.reset_mock();self.mt5.last_error.return_value=(-10005,'timeout')
+        self.running.side_effect=[False,True]
+        self.assertEqual(self.fresh_start()['status'],'MT5_CONNECTION_FAILED')
+        self.assertEqual(self.mt5.initialize.call_count,2)
+        self.mt5.initialize.reset_mock();self.running.side_effect=[False,False]
+        self.assertEqual(self.fresh_start()['status'],'MT5_CONNECTION_FAILED')
+        self.assertEqual(self.mt5.initialize.call_count,1)
+
+    def test_retry_never_switches_wrong_account(self):
+        self.running.side_effect=[False,True]
+        self.mt5.initialize.side_effect=[False,True]
+        self.mt5.last_error.return_value=(-10005,'timeout')
+        self.mt5.account_info.side_effect=[SimpleNamespace(login=999,server='Demo',trade_mode=0)]
+        self.assertEqual(self.fresh_start()['status'],'IDENTITY_MISMATCH')
+        self.mt5.login.assert_not_called()
+
     def test_first_login_uses_only_named_portable_terminal(self):
         result=self.check()
         self.assertEqual(result.pop('capabilities')['currency'],'USD')

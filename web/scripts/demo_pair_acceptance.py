@@ -45,7 +45,7 @@ def isolated_gateway():
                 ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL"):
     import django
     django.setup()
     import psycopg
@@ -91,7 +91,7 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--pending-replacement'] if pending_replacement else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -198,7 +198,7 @@ def read_demo(manifest, *, inspect_exposure=False):
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL"):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -251,6 +251,30 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             pump()
             if fn():return
         raise RuntimeError('Acceptance stage timed out.')
+    def disconnect(seconds):
+        nonlocal gateway
+        # Only this disposable gateway is interrupted. Preserve broker-side
+        # stops, all terminals, and the unrelated operational customer worker.
+        gateway.terminate();gateway.wait(timeout=10)
+        end=time.monotonic()+seconds
+        while time.monotonic()<end:
+            tick(host.pk);supervisor.step();time.sleep(.5)
+        gateway=subprocess.Popen([sys.executable,__file__,'--isolated-gateway'],
+            cwd=ROOT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        restored=clock.now()
+        def renewed():
+            for a in accounts:
+                try:state=json.loads((runtime/'workspaces'/str(a.pk)/'runtime.json').read_text())
+                except (OSError,ValueError):return False
+                if (state.get('account_id')!=str(a.pk) or state.get('state')!='RUNNING'
+                        or state.get('last_error') or datetime.fromisoformat(state['heartbeat_at'])<=restored
+                        or not AccountLease.objects.filter(pk=a.pk,epoch=state['epoch'],expires_at__gt=clock.now()).exists()):return False
+            return True
+        # Process-alive alone is not proof. Require a new post-outage successful
+        # iteration, authenticated lease, and later cleanup receipt processing.
+        wait_for(renewed,120)
+        record('gateway authenticated worker recovery',epochs={a.broker:AccountLease.objects.get(pk=a.pk).epoch for a in accounts})
     try:
         for i,item in enumerate(items):
             actor=root if i==0 else customer
@@ -366,12 +390,13 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         mid=int(time.time())
         expected={a.pk:2 for a in accounts}
         terminal_states={'CLOSED'}
-        if pending_sequence or pending_replacement:
+        if pending_sequence or pending_replacement or natural_pending:
             from demo_pending_acceptance import exercise_pending
             from demo_pending_replacement_acceptance import exercise_replacement
-            runner=exercise_replacement if pending_replacement else exercise_pending
+            from demo_natural_pending_acceptance import exercise_natural
+            runner=exercise_natural if natural_pending else exercise_replacement if pending_replacement else exercise_pending
             expected=runner(accounts=accounts,send=send,attempts=current_attempts,record=record,
-                wait_for=wait_for,mid=mid,**({} if pending_replacement else dict(pump=pump,supervisor=supervisor)),
+                wait_for=wait_for,mid=mid,**(dict(pump=pump,disconnect=disconnect,side=natural_side) if natural_pending else {} if pending_replacement else dict(pump=pump,supervisor=supervisor)),
                 snapshot=lambda a:read_demo(AccountConfiguration.objects.get(account=a,state='APPROVED').manifest,
                                            inspect_exposure=True))
             terminal_states={'CLOSED','CANCELED','EXPIRED'}
@@ -398,7 +423,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             send(mid+8,'Close this here',mid)
             send(mid+9,'OPEN NEW GOLD BUYS')
             send(mid+10,'Close this here',mid+9)
-        elif not (pending_sequence or pending_replacement):
+        elif not (pending_sequence or pending_replacement or natural_pending):
             send(mid+1,'Close TP1 here and move SL to entry',mid)
             send(mid+2,'Close TP2 here',mid)
         # A delivery acknowledgement records interpretation, not a broker close.
@@ -485,8 +510,10 @@ if __name__=='__main__':
     parser.add_argument('--full-sequence',action='store_true',help='Opt-in OPEN/EXTRA/details/SL/TP/wrong-target/close/consecutive-entry demo sequence.')
     parser.add_argument('--pending-sequence',action='store_true',help='Pending placement, wrong-target cancellation, worker recovery, cancellation and bounded break-even acceptance.')
     parser.add_argument('--pending-replacement',action='store_true',help='Replace and cancel resting pending pairs on both demo brokers; no planned market entry.')
+    parser.add_argument('--natural-pending',action='store_true',help='One natural pending pair, bounded entry-stop observation and isolated gateway disconnect; sends demo orders.')
+    parser.add_argument('--natural-side',choices=('BUY','SELL'),default='SELL',help='Side of the one bounded natural pending test pair.')
     options=parser.parse_args()
-    if (options.pending_sequence or options.pending_replacement) and (options.full_sequence or options.test_recovery or options.setup_only or options.clean_login or (options.pending_sequence and options.pending_replacement)):
+    if (options.pending_sequence or options.pending_replacement or options.natural_pending) and (options.full_sequence or options.test_recovery or options.setup_only or options.clean_login or sum((options.pending_sequence,options.pending_replacement,options.natural_pending))>1):
         parser.error('Pending sequence is a separate order-enabled acceptance scenario.')
     if options.isolated_gateway:
         isolated_gateway();raise SystemExit(0)
@@ -500,5 +527,5 @@ if __name__=='__main__':
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement))
+                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side))

@@ -1,3 +1,11 @@
+## November 10 — existing local acceptance continuation
+
+November 10, 16:26:42 Dhaka: [manual trading, cashflow and natural-fill recovery](product_cashflow_natural_acceptance_20261110.md). All three account workers are Listening for signals with the tested cashflow fix loaded; final broker checks found no open positions or pending orders. Risk/lot settings unchanged. Actual natural fills and 30-second isolated gateway recovery passed on both brokers; favorable-price SL-to-entry remains unproven. No new environment variables. Earlier runtime observations below are historical.
+
+Existing **8.6e-f / 8.8c**: product workers reconcile verified plain balance cashflows without treating withdrawals as losses or resetting loss anchors; zero-net manual activity still accounts for gross losses. Full manual bot-allocation closes are covered; partial manual reductions still require reconciliation. Bounded initial terminal IPC retry and correct profiled-worker failure exit codes implemented. 227 regression and 81 isolated PostgreSQL product tests passed; final focused 28 tests passed (overlapping). Actual tests lost Exness $28.12 and IC Markets $9.13 in demo balance, all test positions closed and evidence reconciled. The customer account received no test orders. No real orders or actual cash transfers.
+
+**Local PC left:** favorable-price SL-to-entry, fresh attach-retry broker verification, longer broker/network outage and uncertain-result acceptance (8.6e-f/8.8c), historical report/message audit (8.5e/2.1-2.2), representative sustained capacity (8.6g). **Live server:** selected host/domain and deployed recovery/security/load (8.7c-f/8.8d-e). **Payment + email:** Whop/crypto and production billing/sender acceptance (8.4d/g/8.3g). No new phases; ML unchanged.
+
 ## November 10 — first-group targeting and pending replacement passed
 
 November 10, 15:44 Dhaka: [ordinal targeting and actual pending replacement](product_ordinal_replacement_20261110.md). All three workers are Listening for signals with tested code loaded. Exness and IC Markets pending replacement, old-reference isolation and final cancellation passed; no filled trades or realized P&L in this test. Risk/lot settings and ML unchanged. No new environment variables.

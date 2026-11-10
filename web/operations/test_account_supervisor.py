@@ -430,6 +430,16 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.assertEqual(env['PRODUCT_WORKER_CA_FILE'],'C:/private/node-ca.pem')
         self.assertNotIn('SSL_CERT_FILE',env)
 
+    def test_profiled_worker_uses_exit_preserving_entrypoint(self):
+        with patch('operations.account_supervisor.subprocess.Popen') as popen:
+            profile=Path(self.temp.name)/'worker.prof'
+            launch(Path(self.temp.name)/'config.json','private-test-secret',profile=profile)
+            argv=popen.call_args.args[0]
+            self.assertEqual(argv[1:5],['-m','trading_app.services.p2_account_worker_profile','--profile-output',str(profile)])
+            self.assertIn('run',argv);self.assertNotIn('cProfile',argv)
+            self.assertNotIn('private-test-secret',' '.join(argv))
+            popen.return_value.signaldesk_diagnostic.close()
+
 
 class SupervisorConcurrencyTests(TransactionTestCase):
     def test_only_one_connection_owns_host_until_lock_release(self):

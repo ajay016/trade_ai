@@ -55,7 +55,8 @@ def launch(path,secret,*,close_command=None,profile=None):
     args=worker_command('close-all' if close_command else 'run',path)+['--secrets-stdin']
     if close_command:args+=['--close-command',str(close_command)]
     if profile is not None:
-        args[1:1]=['-m','cProfile','-o',str(profile)]
+        args[2]='trading_app.services.p2_account_worker_profile'
+        args[3:3]=['--profile-output',str(profile)]
     diagnostic=TemporaryFile()
     try:
         process=subprocess.Popen(args,

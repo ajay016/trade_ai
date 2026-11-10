@@ -123,3 +123,31 @@ class ProductPendingSequences(TestCase):
         self.assertFalse(self.pending.pending)
         self.send('OPEN NEW GOLD SELLS',21)
         self.assertEqual(len(self.f.n.positions),2)
+
+    def test_filled_pending_restart_old_queued_stop_rejected_fresh_stop_and_close_work(self):
+        self.send(self.idea(),50)
+        self.f.m.raw.bid=2999.7;self.f.m.raw.ask=2999.9
+        self.pending.tick();self.c.status('CONNECTED_IDLE')
+        before={p.identifier for p in self.f.n.positions}
+        old=self.a.job('Move SL to entry',51,50)
+        self.a.session.__exit__(None,None,None)
+        self.f.clock.sleep(30)
+        self.f.m.raw.time_msc=int(self.f.clock.now().timestamp()*1000)
+        self.f.b=self.f.f.make();self.c=self.f.make()
+        self.a.session=AccountSession(self.f.f.binding,self.f.f.root,lambda _:self.c)
+        self.a.session.__enter__();self.addCleanup(self.a.session.__exit__,None,None,None)
+        # A redelivered receipt gets a new queue lease but retains publication
+        # and observation times. It cannot masquerade as a new instruction.
+        old['lease_until']=(self.f.clock.now()+timedelta(seconds=30)).isoformat()
+        self.a.client.claim.return_value=old;process_once(self.a.session,self.a.client)
+        self.assertTrue(all(p.sl==2982 for p in self.f.n.positions))
+        self.f.m.raw.bid=3002;self.f.m.raw.ask=3002.2
+        self.send('Move SL to entry',52,50)
+        self.assertEqual({p.identifier for p in self.f.n.positions},before)
+        self.assertTrue(all(p.sl==p.price_open for p in self.f.n.positions))
+        self.send('Close this here',53,50);self.assertFalse(self.f.n.positions)
+        self.send('OPEN NEW GOLD SELLS',54);self.assertEqual(len(self.f.n.positions),2)
+
+
+class LiveIdentityProductPendingSequences(ProductPendingSequences):
+    environment='live'

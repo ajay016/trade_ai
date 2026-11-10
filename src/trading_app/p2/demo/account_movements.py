@@ -1,4 +1,4 @@
-"""Broker-evidenced account movements, admitted only by explicit read-only resume."""
+"""Reconcile immutable broker history without treating cashflow as trading P&L."""
 from decimal import Decimal
 import json
 
@@ -10,7 +10,8 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
     from trading_app.p2.demo.native_broker import signed
     path = broker.path.with_suffix('.movements.json')
     difference = signed(balance) - signed(state['starting_balance']) - closed_net
-    if not path.exists() and abs(difference) <= Decimal('0.02'):
+    if (getattr(broker,'product_binding',None) is None and not path.exists()
+            and abs(difference) <= Decimal('0.02')):
         return Decimal(0), Decimal(0), Decimal(0)
     with WriterLock(path.with_suffix('.lock')):
         old = json.loads(path.read_text()) if path.exists() else None
@@ -22,7 +23,7 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
         deals = history_window(broker.source,'history_deals_get',start, broker.clock())
         if deals is None or len(deals) > 10000:
             raise ValueError('P2_DEMO_ACCOUNT_HISTORY_UNAVAILABLE')
-        events = {}; manual_events = set(); seen = set(); external = cash = losses = Decimal(0)
+        events = {}; manual_events = set(); cash_events = set(); seen = set(); external = cash = losses = Decimal(0)
         own_positions = {a.get('position_id') for a in state['attempts'].values()} - {None, 0}
         own_orders = {a.get('order_ticket') for a in state['attempts'].values()} - {None, 0}
         from .test_deal_proof import checked_deals
@@ -57,6 +58,12 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
                 raise ValueError('P2_DEMO_UNMAPPED_CONTROLLER_DEAL')
             if kind == 2:  # MT5 balance deposit/withdrawal; not trading profit.
                 cash += net
+                # Only an explicit, unowned balance operation may be admitted
+                # automatically. Missing identity fields are not proof of zero.
+                if (getattr(deal,'magic',None)==0 and getattr(deal,'order',None)==0
+                        and getattr(deal,'position_id',None)==0
+                        and not str(getattr(deal,'comment','')).startswith('p2')):
+                    cash_events.add(str(ticket))
             elif kind in (0, 1):
                 external += net
                 losses += max(Decimal(0), -net)
@@ -81,11 +88,16 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
                      external_realized_usd=str(external), external_loss_usd=str(losses))
         if audit != old:
             from trading_app.p2.demo.manual_exposure import enabled
-            # Only verified new manual trade events may reconcile during a run.
-            # Deposits, unknown EA deals and changed history still require review.
+            # Product accounts can receive deposits/withdrawals while running.
+            # Exact full-history balance matching above is mandatory; original
+            # anchors and accumulated trading losses are never reset here.
             new_events=set(events)-set((old or {}).get('events',{}))
-            manual_only=enabled(broker) and bool(new_events) and new_events<=manual_events
-            if not manual_only and (broker.permit is not None or not getattr(broker, 'review_account_movements', False)):
+            admissible=manual_events | (cash_events if getattr(broker,'product_binding',None) is not None else set())
+            # An empty first audit is harmless only after the same complete
+            # broker-history and identity checks. Net-zero manual activity must
+            # not conceal realized losses simply because balance is unchanged.
+            verified_movement=enabled(broker) and (bool(new_events) or not events and old is None) and new_events<=admissible
+            if not verified_movement and (broker.permit is not None or not getattr(broker, 'review_account_movements', False)):
                 raise ValueError('P2_DEMO_ACCOUNT_MOVEMENTS_REQUIRE_RESUME')
             atomic_json(path, audit)
         return cash, external, losses

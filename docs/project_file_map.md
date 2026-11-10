@@ -1,3 +1,16 @@
+## November 10 — cashflow and natural recovery files
+
+- `src/trading_app/p2/demo/account_movements.py`: verified product balance cashflows and zero-net manual-history loss accounting.
+- `src/trading_app/services/p2_account_worker_profile.py`: optional profiling that preserves worker failure exit codes for recovery.
+- `web/operations/enrollment_probe.py`: one identity-checked retry after initial terminal IPC timeout.
+- `web/operations/account_supervisor.py`: uses the correct profiling launcher; normal worker launch remains the same.
+- `web/scripts/demo_natural_pending_acceptance.py`: bounded real-demo natural-fill, entry-stop observation, gateway outage and exact-target cleanup.
+- `web/scripts/demo_pair_acceptance.py`: opt-in natural-pending orchestration and authenticated post-outage readiness check.
+- `tests/test_p2_product_cashflow.py`: deposits/withdrawals and manual-close lifecycle with both simulated account modes.
+- `tests/test_p2_product_pending_sequences.py`: stale versus fresh management after pending-fill restart in both modes.
+- `tests/test_p2_worker_profile.py`, `tests/test_demo_natural_pending_acceptance.py`: failure exit status, actual-fill stop proof and cleanup invariants.
+- `docs/product_cashflow_natural_acceptance_20261110.md`: actual outcomes, limitations, commands and remaining phases; private broker evidence stays ignored locally.
+
 ## November 10 — ordinal and replacement acceptance files
 
 - `src/trading_app/p2/demo/ordinal_targets.py`: verified overlap/source-order ordinal binding; preserves skipped/closed/deleted reference barriers and exact replies.
