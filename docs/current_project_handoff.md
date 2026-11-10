@@ -1,3 +1,13 @@
+## November 10 — first-group targeting and pending replacement passed
+
+November 10, 15:44 Dhaka: [ordinal targeting and actual pending replacement](product_ordinal_replacement_20261110.md). All three workers are Listening for signals with tested code loaded. Exness and IC Markets pending replacement, old-reference isolation and final cancellation passed; no filled trades or realized P&L in this test. Risk/lot settings and ML unchanged. No new environment variables.
+
+Existing 8.6c.3c: first BUY/SELL group selection uses causal source order and verified overlap history; closed/skipped/deleted or ambiguous originals never promote a survivor. Later details remain aliases. Existing actual-entry-or-better and five-minute deadline are preserved. 249 native/controller tests and seven acceptance predicate tests passed. The retained 2,620-revision corpus contains one recognized ordinal instruction; this is syntax evidence, not retrospective execution proof.
+
+8.8c/8.6e-f actual run acceptance_demo_20261110_093925_555858 used fresh isolated profiles and the isolated DB, with existing Exness0.03/IC0.01 lot rules selected by current equity. All four pending attempts per broker were canceled; no fills. Restored owner workers and reloaded customer worker; all three Listening at15:44Dhaka. Private logs remain under data/product_platform/acceptance/.
+
+[Remaining work](product_remaining_work.md): natural pending fills, favorable-price break-even, longer outage/uncertain-result acceptance (8.6e-f/8.8c), historical report and trading-day evidence (8.5e/2.1-2.2), sustained capacity(8.6g). No additional specific implementation gap is currently listed for the reviewed sequences; acceptance failures can require fixes. Deployment and Whop/crypto/email await host/domain.
+
 ## November 10 — actual pending recovery and compound management
 
 November 10, 15:08 Dhaka: [actual broker results and recovered workers](product_recovery_pending_acceptance_20261110.md). Both Exness halts were reconciled; all three workers are Listening for signals with tested code loaded. Both brokers passed pending placement/cancellation, independent worker recovery and subsequent market-pair TP1/TP2 closes. Break-even was not demonstrated in that run. All accounts were flat; risk/lot rules unchanged. No new environment variables. Earlier dated runtime observations below are historical.

@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-13'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-14'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -76,6 +76,10 @@ def understand(event, provider):
     lines=[clause for line in lines for clause in re.split(
         r'\s+(?:AND THEN|THEN|AND)\s+(?=OPEN(?:ING)?(?: ONE)?(?: NEW)? GOLD (?:BUYS?|SELLS?)\b)',line)]
     joined='\n'.join(lines)
+    first=re.fullmatch(r'CLOSE THE FIRST GOLD (BUYS|SELLS) (?:AROUND|AT) ENTRY',joined)
+    if first:
+        return Intent('INTERPRETED',(Operation('CLOSE',scope='SIDE',
+            side='BUY' if first[1]=='BUYS' else 'SELL',condition='FIRST_ENTRY_AT_OR_BETTER'),),evidence=evidence)
     # Reviewed three-clause instruction: immediate side protection followed by
     # a conditional close. Both stated price conditions survive interpretation.
     compound=re.fullmatch(r'KEEP YOUR GOLD (BUY|SELL) STOPLOSSES AT ('+NUMBER+r')\n'
@@ -293,6 +297,8 @@ class WorkflowLedger:
                                     targets=dict(parsed.targets),mode=mode,invalidated=False,broker_status='UNKNOWN')
                 targets=[key];reason='NEW_IDEA_NOT_ORDER';extra['entry_mode']=mode
                 if mode=='HEDGE_CANDIDATE':extra['retain_opposite_candidates']=[k for k,v in ideas.items() if v['side']!=parsed.side]
+            elif op.condition=='FIRST_ENTRY_AT_OR_BETTER':
+                reason='ORDINAL_BROKER_COHORT_REQUIRED'
             elif op.action in ('PRECURSOR','ADD','SIZE','HEDGE'):
                 reason='CONTEXT_ONLY_NO_ORDER'
             elif op.action in ('CORRECTION','CONTINUE_CLOSE'):

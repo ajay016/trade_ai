@@ -1,3 +1,11 @@
+## November 10 — ordinal and replacement acceptance files
+
+- `src/trading_app/p2/demo/ordinal_targets.py`: verified overlap/source-order ordinal binding; preserves skipped/closed/deleted reference barriers and exact replies.
+- `tests/test_p2_ordinal_targets.py`: complete account-worker sequences, immutable deal chronology, both identity modes, partial closes, wrong replies, details, expiry and flat boundaries.
+- `web/scripts/demo_pending_replacement_acceptance.py`: opt-in isolated two-broker pending replacement, old/new reply isolation and exact cancellation; no planned market entry.
+- `tests/test_demo_pending_replacement_acceptance.py`: rejects wrong-target mutation and unexpected fills instead of reporting successful pending acceptance.
+- `docs/product_ordinal_replacement_20261110.md`: results, controls, test commands and remaining work.
+
 ## November 10 — pending recovery and compound close files
 
 - `tests/test_p2_compound_exit_sequence.py`: side SL then conditional close, exact entry-band/fill checks, expiry, wrong-target and TP1/break-even typo sequences.

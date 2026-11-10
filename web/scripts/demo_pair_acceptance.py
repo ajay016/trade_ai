@@ -45,7 +45,7 @@ def isolated_gateway():
                 ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False):
     import django
     django.setup()
     import psycopg
@@ -91,7 +91,7 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--pending-replacement'] if pending_replacement else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -198,7 +198,7 @@ def read_demo(manifest, *, inspect_exposure=False):
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -366,10 +366,12 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         mid=int(time.time())
         expected={a.pk:2 for a in accounts}
         terminal_states={'CLOSED'}
-        if pending_sequence:
+        if pending_sequence or pending_replacement:
             from demo_pending_acceptance import exercise_pending
-            expected=exercise_pending(accounts=accounts,send=send,attempts=current_attempts,record=record,
-                pump=pump,wait_for=wait_for,supervisor=supervisor,mid=mid,
+            from demo_pending_replacement_acceptance import exercise_replacement
+            runner=exercise_replacement if pending_replacement else exercise_pending
+            expected=runner(accounts=accounts,send=send,attempts=current_attempts,record=record,
+                wait_for=wait_for,mid=mid,**({} if pending_replacement else dict(pump=pump,supervisor=supervisor)),
                 snapshot=lambda a:read_demo(AccountConfiguration.objects.get(account=a,state='APPROVED').manifest,
                                            inspect_exposure=True))
             terminal_states={'CLOSED','CANCELED','EXPIRED'}
@@ -396,7 +398,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             send(mid+8,'Close this here',mid)
             send(mid+9,'OPEN NEW GOLD BUYS')
             send(mid+10,'Close this here',mid+9)
-        elif not pending_sequence:
+        elif not (pending_sequence or pending_replacement):
             send(mid+1,'Close TP1 here and move SL to entry',mid)
             send(mid+2,'Close TP2 here',mid)
         # A delivery acknowledgement records interpretation, not a broker close.
@@ -482,8 +484,9 @@ if __name__=='__main__':
     parser.add_argument('--test-recovery',action='store_true',help='While flat, interrupt each isolated worker and verify its peer continues before any order sequence.')
     parser.add_argument('--full-sequence',action='store_true',help='Opt-in OPEN/EXTRA/details/SL/TP/wrong-target/close/consecutive-entry demo sequence.')
     parser.add_argument('--pending-sequence',action='store_true',help='Pending placement, wrong-target cancellation, worker recovery, cancellation and bounded break-even acceptance.')
+    parser.add_argument('--pending-replacement',action='store_true',help='Replace and cancel resting pending pairs on both demo brokers; no planned market entry.')
     options=parser.parse_args()
-    if options.pending_sequence and (options.full_sequence or options.test_recovery or options.setup_only or options.clean_login):
+    if (options.pending_sequence or options.pending_replacement) and (options.full_sequence or options.test_recovery or options.setup_only or options.clean_login or (options.pending_sequence and options.pending_replacement)):
         parser.error('Pending sequence is a separate order-enabled acceptance scenario.')
     if options.isolated_gateway:
         isolated_gateway();raise SystemExit(0)
@@ -497,5 +500,5 @@ if __name__=='__main__':
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence))
+                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement))

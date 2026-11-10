@@ -103,6 +103,7 @@ def qualify_deleted(w,record,snapshot,row):
             key=str(node['reply'])
     for link in record['links']:
         op=link['operation']
+        if op.get('condition')=='FIRST_ENTRY_AT_OR_BETTER':continue
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):continue
         if op.get('condition') in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER'):continue  # Removed advertised entry is not recoverable.
         if target and op.get('side') in (None,deleted[target]['side']):
@@ -123,6 +124,8 @@ def process(controller,row):
     w,record=context(controller,row);snapshot=capture(controller,w)
     qualify_unscoped(w,record,snapshot,controller,row)
     qualify_deleted(w,record,snapshot,row)
+    from trading_app.p2.demo.ordinal_targets import qualify
+    qualify(controller,w,record,snapshot,row)
     # A numeric correction may amend only an unambiguous prior SL directive.
     # Its receipt is a new decision time; neither the old price nor old action
     # is rewritten. Missing/multiple references stay non-executable.
