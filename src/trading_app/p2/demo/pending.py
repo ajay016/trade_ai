@@ -42,22 +42,29 @@ def pending_confirmed(request, evidence):
 
 
 def terminal_confirmed(request, evidence):
-    return (evidence.get('status') in TERMINAL and evidence.get('history_verified') is True
+    return (evidence.get('status') in TERMINAL and (evidence.get('history_verified') is True
+            or evidence.get('status')=='REJECTED' and evidence.get('rejection_verified') is True)
             and evidence.get('client_key') == request['client_key'])
 
 
-def native_limit_request(module, request):
+def native_limit_request(module, request, source=None):
+    expiry=timestamp(request['expires_at'])
+    if getattr(source,'source_clock','utc')=='icmarkets-server':
+        from trading_app.mt5_gateway.real import icmarkets_us_dst_history_offset
+        # The durable lifetime remains UTC. Only the native API boundary uses
+        # the approved broker clock, as do its order-history expiry fields.
+        expiry+=icmarkets_us_dst_history_offset(expiry)
     return {'action': module.TRADE_ACTION_PENDING, 'symbol': request['symbol'],
             'volume': float(request['volume']), 'price': float(request['price']),
             'type': module.ORDER_TYPE_BUY_LIMIT if request['side'] == 'BUY' else module.ORDER_TYPE_SELL_LIMIT,
             'sl': float(request['sl']), 'tp': float(request['tp']),
             'type_filling': module.ORDER_FILLING_RETURN, 'type_time': module.ORDER_TIME_SPECIFIED,
-            'expiration': int(timestamp(request['expires_at']).timestamp()),
+            'expiration': int(expiry.timestamp()),
             'magic': 26091801, 'comment': 'p2:' + request['client_key'][:24]}
 
 
-def verify_limit_order(module, order, request):
-    native = native_limit_request(module, request)
+def verify_limit_order(module, order, request, source=None):
+    native = native_limit_request(module, request, source)
     # Observed broker history floors specified expiry to the start of its minute.
     # Accept only exact seconds or that earlier minute boundary, never an
     # extension or arbitrary tolerance. Ticket identity is checked by the caller;
@@ -70,9 +77,9 @@ def verify_limit_order(module, order, request):
                     [('volume_initial', 'volume'), ('price_open', 'price'), ('sl', 'sl'), ('tp', 'tp')]))
 
 
-def verify_filled_limit_order(module, order, request):
+def verify_filled_limit_order(module, order, request, source=None):
     """Filled history header only; exact deals and live protection must follow."""
-    native = native_limit_request(module, request)
+    native = native_limit_request(module, request, source)
     # Observed Exness filled-order history clears pending-only metadata. Never
     # extend this allowance to resting/canceled orders, or use it as fill proof.
     # The caller still verifies the exact opening deal's strategy tag, side,
@@ -108,7 +115,7 @@ def check_limit_pair(broker, requests, snapshot, settings, *, reserved=()):
         # only unsent legs again; keep the full pair's stop risk in the guard.
         if request['client_key'] not in reserved:
             margin += number(needed)
-        result = m.order_check(native_limit_request(m, request))
+        result = m.order_check(native_limit_request(m, request, broker.source))
         checks.append({'allocation': request['allocation'], 'check_passed': getattr(result, 'retcode', None) == 0,
                        'retcode': getattr(result, 'retcode', None)})
     blockers = []

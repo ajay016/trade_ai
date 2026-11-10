@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-12'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-13'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -76,6 +76,17 @@ def understand(event, provider):
     lines=[clause for line in lines for clause in re.split(
         r'\s+(?:AND THEN|THEN|AND)\s+(?=OPEN(?:ING)?(?: ONE)?(?: NEW)? GOLD (?:BUYS?|SELLS?)\b)',line)]
     joined='\n'.join(lines)
+    # Reviewed three-clause instruction: immediate side protection followed by
+    # a conditional close. Both stated price conditions survive interpretation.
+    compound=re.fullmatch(r'KEEP YOUR GOLD (BUY|SELL) STOPLOSSES AT ('+NUMBER+r')\n'
+        r'IF IT COMES CLOSE TO ENTRY ('+NUMBER+r')[-\u2013]('+NUMBER+r')\nCLOSE AROUND ENTRY',joined)
+    if compound:
+        if Decimal(compound[3])>Decimal(compound[4]):
+            return Intent('UNSUPPORTED',reason='INVALID_EXIT_RANGE',evidence=evidence)
+        return Intent('INTERPRETED',(
+            Operation('AMEND_SL',scope='SIDE',side=compound[1],price=compound[2]),
+            Operation('CLOSE',scope='SIDE',side=compound[1],price=compound[3],
+                      condition='ENTRY_EXIT_RANGE:'+compound[4],evidence_line=2)),evidence=evidence)
     if lines and lines[0] == 'ENTER AGAIN' and all(x in ('DOUBLE LOTSIZE','DOUBLE LOT') for x in lines[1:]):
         return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',condition='REENTER_RECENT_CONTRACT'),),evidence=evidence)
     precursor=re.fullmatch(r'OPEN GOLD (BUYS|SELLS) DOUBLE LOTSIZE\n('+NUMBER+r')',joined)

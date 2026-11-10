@@ -337,6 +337,15 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         if setup_only:
             record('setup verified without publishing an order instruction')
             return 0
+        # Registration/worker startup may take minutes. Re-read each identity
+        # rather than deciding order admission from the old setup quote.
+        for account in accounts:
+            manifest=AccountConfiguration.objects.get(account=account,state='APPROVED').manifest
+            end=time.monotonic()+10
+            while True:
+                preflights[account.pk]=read_demo(manifest)
+                if preflights[account.pk]['status']!='STALE_QUOTE' or time.monotonic()>=end:break
+                pump()
         if any(p['status']!='FRESH_DEMO_QUOTE' for p in preflights.values()):
             record('order sequence blocked',reason='Fresh executable quotes required on both brokers',orders_sent=0)
             return 2

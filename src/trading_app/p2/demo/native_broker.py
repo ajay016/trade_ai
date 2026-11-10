@@ -352,7 +352,7 @@ class NativeBroker(NativeChecks):
     def native_request(self, request, snapshot):
         m = self.source.module
         if request.get('entry_kind')=='LIMIT':
-            return native_limit_request(m,request)
+            return native_limit_request(m,request,self.source)
         return {'action': m.TRADE_ACTION_DEAL, 'symbol': self.settings.broker_symbol,
                 'volume': float(request['volume']),
                 'price': float(snapshot['ask' if request['side']=='BUY' else 'bid']
@@ -482,6 +482,15 @@ class NativeBroker(NativeChecks):
         self.source.check_identity()
         state = self.read(); attempt = state['attempts'].get(request['client_key'])
         unknown = {'status': 'UNKNOWN', 'client_key': request['client_key']}
+        # INVALID_EXPIRATION is a definitive server rejection. Require its
+        # persisted response and no returned order/deal; absence alone is never
+        # proof. This does not classify timeouts or lost replies as rejections.
+        if (attempt and attempt['request']==request and request.get('entry_kind')=='LIMIT'
+                and attempt.get('retcode')==10022 and not attempt.get('order_ticket')
+                and not attempt.get('deal_ticket')):
+            return dict(status='REJECTED',client_key=request['client_key'],rejection_verified=True,
+                        reason='P2_DEMO_INVALID_EXPIRATION',net_realized_usd='0',
+                        broker_amounts_signed=dict.fromkeys(('profit','commission','swap','fee'),'0'))
         if not attempt or attempt['request'] != request or not attempt.get('order_ticket'):
             return unknown
         m = self.source.module
@@ -584,7 +593,7 @@ class NativeBroker(NativeChecks):
             return unknown
         matching=[o for o in live if o.ticket==attempt['order_ticket']]
         if matching:
-            if len(matching)!=1 or not verify_limit_order(m,matching[0],request):
+            if len(matching)!=1 or not verify_limit_order(m,matching[0],request,self.source):
                 return unknown
             o=matching[0]
             if o.state!=m.ORDER_STATE_PLACED or number(o.volume_current)!=number(request['volume']):
@@ -602,12 +611,12 @@ class NativeBroker(NativeChecks):
         o=history[0]
         if o.state==m.ORDER_STATE_FILLED:
             from trading_app.p2.demo.pending import verify_filled_limit_order
-            if not verify_filled_limit_order(m,o,request):
+            if not verify_filled_limit_order(m,o,request,self.source):
                 return unknown | {'reason':'P2_DEMO_FILLED_LIMIT_CONTRACT_MISMATCH'}
             # Fill may be hours after placement. Main deal lookup uses the entire
             # bounded resting lifetime, then exact order and position identity.
             return None
-        if not verify_limit_order(m,o,request):
+        if not verify_limit_order(m,o,request,self.source):
             return unknown | {'reason':'P2_DEMO_PENDING_CONTRACT_MISMATCH'}
         statuses={m.ORDER_STATE_CANCELED:'CANCELED',m.ORDER_STATE_EXPIRED:'EXPIRED',m.ORDER_STATE_REJECTED:'REJECTED'}
         if o.state not in statuses or getattr(o,'position_id',0)!=0 or number(o.volume_current)!=number(request['volume']):

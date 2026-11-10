@@ -1,3 +1,7 @@
+## Current November 10 recovery acceptance
+
+November 10, 15:08 Dhaka: [actual broker results and recovered workers](product_recovery_pending_acceptance_20261110.md). Both Exness halts were reconciled; all three workers are Listening for signals with tested code loaded. Both brokers passed pending placement/cancellation, independent worker recovery and subsequent market-pair TP1/TP2 closes. Break-even was not demonstrated in that run. All accounts were flat; risk/lot rules unchanged. No new environment variables. Earlier dated runtime observations below are historical.
+
 ## Current November 7 — shared Demo/Real pipeline
 
 The product now supports both registered modes through one execution path, with automatic scoped worker-key rollover. [Current implementation, test results and remaining acceptance](product_shared_execution_20261107.md) supersede older demo-only/missing-rollover descriptions below. Risk settings and ML are unchanged; no real-money trade or regular controller restart was performed.

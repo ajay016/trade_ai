@@ -1,3 +1,11 @@
+## November 10 — actual pending recovery and compound management
+
+November 10, 15:08 Dhaka: [actual broker results and recovered workers](product_recovery_pending_acceptance_20261110.md). Both Exness halts were reconciled; all three workers are Listening for signals with tested code loaded. Both brokers passed pending placement/cancellation, independent worker recovery and subsequent market-pair TP1/TP2 closes. Break-even was not demonstrated in that run. All accounts were flat; risk/lot rules unchanged. No new environment variables. Earlier dated runtime observations below are historical.
+
+Existing phases 8.6c.3c / 8.6e-f / 8.8c: added side SL plus entry-band/actual-fill conditional close, reviewed break-even typo, native pending-expiry clock conversion, definitive 10022 rejection handling, surviving-allocation cancellation and mixed test-deal proof import. Demo test market losses: Exness $64.54, IC Markets $50.04, using unchanged 0.03/0.02 lots per allocation. This is execution evidence, not profit validation.
+
+302 combined native/controller tests and 64 isolated product tests passed; exact commands are in the linked report. Private evidence stays under data/product_platform/acceptance/. [Remaining work by original phase and category](product_remaining_work.md): ordinal target implementation, actual pending fill/replacement and favorable break-even, long outage acceptance, historical evidence/report audit and sustained capacity. Deployment and Whop/crypto/email remain external. ML unchanged.
+
 ## November 10 — pending replacement, message targeting and monitoring recovery
 
 Existing phases **8.6c.3c / 8.6e–f / 8.8c**: implemented exact pending replacement after confirmed cancellation, fill-race/duplicate protection, explicit price-targeted closes and break-even, priced EXTRA and SL-before-entry sequencing. Account-read outages during runner protection and group reconciliation now use bounded retry; uncertain sends remain blocked.

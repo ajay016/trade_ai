@@ -135,10 +135,10 @@ def prepare(broker,request,operation,key,deadline):
         raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
     entry_exit=operation.get('exit_at_entry',False)
     if entry_exit:
-        if entry_exit is not True or operation['action']!='CLOSE' or not frozen or band:
+        if entry_exit is not True or operation['action']!='CLOSE' or not frozen:
             raise ValueError('P2_MANAGEMENT_ENTRY_REFERENCE_REQUIRED')
         from trading_app.p2.demo.exit_conditions import check_entry_quote
-        snapshot,_=check_entry_quote(broker,request,frozen['entry'])
+        snapshot,_=check_entry_quote(broker,request,frozen['entry'],band)
     m=broker.source.module;raw=m.symbol_info(request['symbol'])
     point=number(snapshot['point'],positive=True)
     quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
@@ -242,7 +242,7 @@ def prepare(broker,request,operation,key,deadline):
     if entry_exit:
         if number(current.price_open)!=number(frozen['entry']):
             raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
-        snapshot,quote=check_entry_quote(broker,request,frozen['entry'])
+        snapshot,quote=check_entry_quote(broker,request,frozen['entry'],band)
         native['price']=float(quote);action['quote_at']=snapshot['quote_at']
     state['actions'][key]=action
     return state,native,action

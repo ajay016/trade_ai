@@ -12,7 +12,7 @@ WAITING_CODES = {WAITING, ENTRY_WAITING, 'RETRY_PENDING', 'P2_MANAGEMENT_WAITING
 
 def bounds(operation):
     condition=operation.get('condition') or ''
-    match=re.fullmatch(r'EXIT_RANGE:('+NUMBER+r')',condition)
+    match=re.fullmatch(r'(?:ENTRY_)?EXIT_RANGE:('+NUMBER+r')',condition)
     if operation.get('action')!='CLOSE' or not match:
         return None
     low=number(operation['price'],positive=True);high=number(match[1],positive=True)
@@ -30,7 +30,7 @@ def check_quote(broker, request, band):
     return snapshot,quote
 
 
-def check_entry_quote(broker, request, entry):
+def check_entry_quote(broker, request, entry, band=None):
     """A favorable crossing is executable; exact floating-point equality is not required.
 
     Entry is the frozen native fill, not the advertised signal price. This is a
@@ -42,6 +42,9 @@ def check_entry_quote(broker, request, entry):
         raise ValueError('P2_MANAGEMENT_STALE_EXIT_QUOTE')
     if request['side'] not in ('BUY','SELL'):raise ValueError('P2_MANAGEMENT_SIDE_INVALID')
     quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'],positive=True)
+    # The band and entry threshold must hold on the SAME fresh executable quote.
+    if band and not Decimal(band[0])<=quote<=Decimal(band[1]):
+        raise ValueError(WAITING)
     if (request['side']=='BUY' and quote<entry) or (request['side']=='SELL' and quote>entry):
         raise ValueError(ENTRY_WAITING)
     return snapshot,quote

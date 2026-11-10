@@ -4,7 +4,7 @@ import importlib.util
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from trading_app.p2.demo.account_adapter import identity_fingerprint
 
 spec=importlib.util.spec_from_file_location('demo_acceptance_probe',Path(__file__).resolve().parents[1]/'web/scripts/demo_acceptance_probe.py')
@@ -37,6 +37,17 @@ class AcceptanceProbeTests(TestCase):
     def test_fresh_quote_is_not_a_fill(self):
         self.assertEqual(self.result()['status'],'FRESH_DEMO_QUOTE')
         self.mt5.shutdown.assert_called_once()
+
+    def test_clock_sampled_after_tick_ipc(self):
+        order=[]
+        quote=self.mt5.symbol_info_tick.return_value
+        self.mt5.symbol_info_tick.side_effect=lambda _: (order.append('tick') or quote)
+        with patch.object(module,'datetime',wraps=datetime) as clock:
+            clock.now.side_effect=lambda _: (order.append('clock') or self.now)
+            result=module.probe(self.mt5,self.manifest,self.key,running=lambda _:True)
+        self.assertEqual(result['status'],'FRESH_DEMO_QUOTE')
+        self.assertEqual(order,['tick','clock'])
+        self.mt5.order_send.assert_not_called()
 
     def test_inspection_keeps_nonflat_status_and_never_sends(self):
         self.mt5.positions_get.return_value=[NS(identifier=42,ticket=42,type=0,symbol='XAUUSDm',

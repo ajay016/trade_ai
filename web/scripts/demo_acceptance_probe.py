@@ -11,7 +11,6 @@ from types import SimpleNamespace
 def probe(mt5, manifest, identity, *, now=None, running=None, inspect_exposure=False):
     from trading_app.p2.demo.account_adapter import identity_fingerprint
     from trading_app.p2.demo.account_history import utc_fill_time
-    now = now or datetime.now(timezone.utc)
     binding = manifest['binding']
     policy = SimpleNamespace(**manifest['settings'])
     result = dict(status='TERMINAL_UNAVAILABLE', orders_sent=0)
@@ -58,7 +57,9 @@ def probe(mt5, manifest, identity, *, now=None, running=None, inspect_exposure=F
             return dict(result, status='QUOTE_UNAVAILABLE')
         stamp = utc_fill_time(SimpleNamespace(source_clock=manifest['source_clock']),
                               datetime.fromtimestamp(quote.time_msc / 1000, timezone.utc))
-        age = (now - stamp).total_seconds()
+        # Sample after IPC returns. A tick arriving during initialize/read must
+        # not be compared with the earlier start-of-probe timestamp.
+        age = ((now or datetime.now(timezone.utc)) - stamp).total_seconds()
         result.update(quote_age_seconds=round(age, 3), bid=quote.bid, ask=quote.ask)
         if not 0 <= age <= float(policy.max_quote_age_seconds):
             return dict(result, status='STALE_QUOTE')

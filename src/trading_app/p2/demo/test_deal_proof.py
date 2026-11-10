@@ -27,6 +27,18 @@ def register(source_folder,target_folder,target_secret):
         if data['binding']!=binding:raise ValueError('ACCOUNT_PROOF_SCOPE_CHANGED')
         for attempt in source['attempts'].values():
             evidence=attempt['evidence']
+            # A mixed pending/market acceptance run also contains verified
+            # unfilled cancellations. They have no cashflow deals to register;
+            # unknown/filled/partial pending outcomes must still block import.
+            from .pending import terminal_confirmed
+            from trading_app.p2.shadow.inputs import number
+            request=attempt['request']
+            if (request.get('entry_kind')=='LIMIT' and attempt['status'] in ('CANCELED','EXPIRED')
+                    and evidence.get('status')==attempt['status'] and terminal_confirmed(request,evidence)
+                    and not attempt.get('position_id') and not attempt.get('deal_ticket')
+                    and not evidence.get('deal_tickets') and not evidence.get('position_id')
+                    and number(evidence.get('net_realized_usd','NaN'))==0):
+                continue
             if (attempt['status']!='CLOSED' or not evidence.get('history_verified')
                     or not attempt['position_id'] or attempt['position_id']!=evidence['position_id']
                     or not attempt.get('order_ticket') or len(evidence.get('deal_tickets',[]))<2):

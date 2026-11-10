@@ -1,3 +1,10 @@
+## November 10 — pending recovery and compound close files
+
+- `tests/test_p2_compound_exit_sequence.py`: side SL then conditional close, exact entry-band/fill checks, expiry, wrong-target and TP1/break-even typo sequences.
+- `tests/test_p2_test_deal_proof.py`: mixed canceled-pending/closed-market proof import and rejection of uncertain or conflicting evidence.
+- `tests/test_p2_pending_native.py` and `test_p2_product_pending_sequences.py`: native expiry clock, definitive rejection and surviving-allocation cancellation through account-worker message processing.
+- `docs/product_recovery_pending_acceptance_20261110.md`: actual broker outcomes, limitations, recovery steps, commands and remaining original phases.
+
 ## November 10 — pending/targeting and recovery files
 
 - `src/trading_app/p2/demo/pending_replacement.py`: routes explicit pending replacement to one exact owned pending pair, preserves revision/target barriers and records outcomes.

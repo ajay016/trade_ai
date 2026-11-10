@@ -456,6 +456,13 @@ class Engine:
                             continue
                         break
                     if not accepted(request,evidence):
+                        from trading_app.p2.demo.pending import terminal_confirmed
+                        if evidence.get('status')=='REJECTED' and terminal_confirmed(request,evidence):
+                            leg['status']='REJECTED'
+                            record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
+                                completion='BROKER_REJECTED',unsent_allocations=[] if index else [2])
+                            atomic_json(self.path,state)
+                            return record
                         raise ValueError('P2_DEMO_FILL_UNCONFIRMED')
                     leg['status']=evidence['status']
                     if confirmed(request,evidence) and adverse_slippage(request,evidence)>number(request['slippage_buffer']):
@@ -585,12 +592,25 @@ class Engine:
     def _cancel_record(self,state,record,broker):
         from trading_app.p2.demo.pending import pending_confirmed, terminal_confirmed
         requests=[leg['request'] for leg in record['legs']]
-        if len(requests)!=2 or not all(pending_confirmed(r,broker.evidence(r)) for r in requests):
+        def retired(request, evidence):
+            return (request.get('entry_kind')=='LIMIT'
+                    and evidence.get('status') in {'CANCELED','EXPIRED','REJECTED'}
+                    and terminal_confirmed(request,evidence))
+        evidence=[broker.evidence(r) for r in requests]
+        # A definitively rejected allocation must not orphan its resting sibling.
+        # Filled/unknown evidence still forbids treating the pair as unfilled.
+        if (len(requests)!=2
+                or not any(pending_confirmed(r,e) for r,e in zip(requests,evidence))
+                or not all(pending_confirmed(r,e) or retired(r,e) for r,e in zip(requests,evidence))):
             raise ValueError('P2_DEMO_PENDING_ACTIVATED')
         record['state']='CANCELING'
         atomic_json(self.path,state)
         try:
             for leg in record['legs']:
+                evidence=broker.evidence(leg['request'])
+                if retired(leg['request'],evidence):
+                    leg['status']=evidence['status']
+                    continue
                 # A fill can win after the first cancellation. Never open a replacement
                 # or close that filled position to manufacture an atomic pair.
                 evidence=broker.cancel(leg['request'])
@@ -615,7 +635,7 @@ class Engine:
             if not self.pending_enabled or approved_digest!=self.settings.digest or state['halted']:
                 raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')
             record=state['signals'].get(fingerprint(key))
-            if not record or record['state']!='PENDING_PAIR':
+            if not record or record['state'] not in {'PENDING_PAIR','OPEN_PAIR','OPEN_PARTIAL'}:
                 return 'P2_DEMO_NO_UNFILLED_LINKED_PAIR'
             # A reply establishes identity but cannot override a contradictory
             # explicit direction in the cancellation instruction.
@@ -660,7 +680,7 @@ class Engine:
                 # Explicit skip proof or checked recovery can retire a partial
                 # pair. An uncertain one-leg record still cannot clear itself.
                 recovered_partial = (len(statuses)==1 and
-                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED'})
+                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED','BROKER_REJECTED'})
                 if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED','NOT_SENT'} for s in statuses):
                     record['state']='SETTLED'
                 elif (len(statuses)==1 and statuses[0] in ('FILLED','PENDING') and

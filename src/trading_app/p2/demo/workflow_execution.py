@@ -158,9 +158,18 @@ def process(controller,row):
             link['operation']=corrected
     binding_path=broker.path.with_name(broker.path.stem+'.workflow-'+fingerprint([w.provider,w.chat_id])[:16]+'.json')
     plan=freeze(binding_path,w,record,snapshot,controller.settings,controller.clock())
-    clients=[t['client_key'] for op in plan['operations'] if op['operation']['action']!='HOLD' for t in op['targets']]
-    if len(clients)!=len(set(clients)):
-        raise ValueError('P2_WORKFLOW_CONFLICTING_TARGET_ACTIONS')
+    by_client={}
+    for item in plan['operations']:
+        if item['operation']['action']=='HOLD':continue
+        for target in item['targets']:by_client.setdefault(target['client_key'],[]).append(item['operation'])
+    for operations in by_client.values():
+        # Only the reviewed protect-now/close-in-entry-band pair may share a
+        # target. Arbitrary conflicting immediate amendments still reject.
+        compound=(len(operations)==2 and operations[0]['action']=='AMEND_SL'
+            and operations[1]['action']=='CLOSE'
+            and (operations[1].get('condition') or '').startswith('ENTRY_EXIT_RANGE:'))
+        if len(operations)>1 and not compound:
+            raise ValueError('P2_WORKFLOW_CONFLICTING_TARGET_ACTIONS')
     targets={t['idea_id'] for op in plan['operations'] for t in op['targets']}
     state['events'][event_key]=dict(source=row['key'],revision=row['revision'],workflow_version=VERSION,
         linked_source=next((a['source_key'] for a in snapshot['allocations'] if a['idea_id'] in targets),None) if len(targets)==1 else None,
@@ -210,7 +219,9 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                         if op.get('price') is not None:operation['price']=op['price']
                         band=bounds(op)
                         if band:operation['exit_range']=list(band)
-                        if op.get('condition') in ('ENTRY_AT_OR_BETTER','ENTRY_REFERENCE_AT_OR_BETTER'):operation['exit_at_entry']=True
+                        if (op.get('condition') in ('ENTRY_AT_OR_BETTER','ENTRY_REFERENCE_AT_OR_BETTER')
+                                or (op.get('condition') or '').startswith('ENTRY_EXIT_RANGE:')):
+                            operation['exit_at_entry']=True
                         outcome=broker.manage(request,operation,key,deadline)
                 record_outcome(broker,event_key,key,outcome)
             except Exception as error:

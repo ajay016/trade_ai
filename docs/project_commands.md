@@ -1,3 +1,5 @@
+November 10, 15:08 Dhaka: [actual broker results and recovered workers](product_recovery_pending_acceptance_20261110.md). Both Exness halts were reconciled; all three workers are Listening for signals with tested code loaded. Both brokers passed pending placement/cancellation, independent worker recovery and subsequent market-pair TP1/TP2 closes. Break-even was not demonstrated in that run. All accounts were flat; risk/lot rules unchanged. No new environment variables. Earlier dated runtime observations below are historical.
+
 ## November 10 — pending/targeting and recovery verification
 
 Use the panel for normal operation. [Exact test commands and account-scoped recovery equivalents](product_pending_target_recovery_20261110.md#panel-operation-and-optional-commands). Existing saved halts require a passed reconciliation before a separate Start; restarting alone does not clear them. The tested code has not been loaded into existing workers. No new environment variables.

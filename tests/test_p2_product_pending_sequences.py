@@ -1,5 +1,6 @@
 """Pending signals through product receipt/session/controller and native grants."""
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 import test_p2_account_messages as fixtures
@@ -48,6 +49,24 @@ class ProductPendingSequences(TestCase):
         self.send('Close this here',5,4)
         self.assertFalse(self.f.n.positions)
         self.assertIn('cancel',[op for op,_ in self.f.f.calls])
+
+    def test_rejected_second_pending_allocation_can_cancel_survivor_then_trade(self):
+        original=self.f.m.order_send
+        def reject_second(request):
+            if request['action']==5 and self.pending.pending:
+                return SimpleNamespace(retcode=10022,order=0,deal=0)
+            return original(request)
+        with patch.object(self.f.m,'order_send',side_effect=reject_second):
+            self.send(self.idea(),40)
+        self.assertEqual(len(self.pending.pending),1)
+        self.send('CANCEL',41,999)
+        self.assertEqual(len(self.pending.pending),1)
+        self.send('CANCEL',42,40)
+        self.assertFalse(self.pending.pending)
+        self.send('OPEN NEW GOLD SELLS',43)
+        self.assertEqual(len(self.f.n.positions),2)
+        self.send('Close this here',44,43)
+        self.assertFalse(self.f.n.positions)
 
     def test_pending_fill_overlap_tp1_entry_stop_tp2_targets_only_filled_group(self):
         self.send(self.idea(),10)

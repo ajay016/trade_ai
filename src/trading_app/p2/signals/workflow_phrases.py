@@ -90,7 +90,7 @@ def reviewed_clause(line, lines):
         return [dict(action='CLOSE', side=close[1])]
     if line == 'TP HIT':
         return [dict(action='CLAIM', condition='TP_UNSPECIFIED')]
-    if line == 'MMOVE SL TO ENTRY':
+    if line in ('MMOVE SL TO ENTRY', 'MOVE SL TO ENTEY'):
         return [dict(action='MOVE_SL_TO_ENTRY')]
     if line == 'CLOSE HERE':
         return [dict(action='CONDITION', condition='ALLOCATION_UNSPECIFIED')]

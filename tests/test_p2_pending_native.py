@@ -83,6 +83,47 @@ class PendingNativeTests(TestCase):
         with self.assertRaisesRegex(ValueError,'FRESH_INITIAL'): self.execute()
         self.assertFalse(self.calls)
 
+    def test_approved_server_clock_applies_to_send_and_evidence_without_extending_utc_lifetime(self):
+        self.f.broker.source.source_clock='icmarkets-server'
+        from trading_app.mt5_gateway.real import icmarkets_us_dst_history_offset
+        from trading_app.p2.shadow.inputs import timestamp
+        offset=icmarkets_us_dst_history_offset(self.f.clock.now()).total_seconds()
+        self.m.raw.time_msc+=int(offset*1000)
+        self.m.raw.time+=int(offset)
+        started=self.f.clock.now()
+        result=self.execute()
+        self.assertEqual(result['state'],'PENDING_PAIR')
+        request=result['legs'][0]['request'];expiry=timestamp(request['expires_at'])
+        self.assertEqual(self.calls[0]['expiration'],int((expiry+icmarkets_us_dst_history_offset(expiry)).timestamp()))
+        self.assertEqual(int(expiry.timestamp()),int((started+timedelta(hours=1)).timestamp()))
+        self.assertFalse(self.f.engine.reconcile(self.f.broker)['halted'])
+
+    def test_definite_invalid_expiration_does_not_halt_or_repeat(self):
+        self.m.order_send=lambda r: (self.calls.append(r) or Bag(retcode=10022,order=0,deal=0))
+        result=self.execute();self.assertEqual(result['state'],'SETTLED')
+        self.assertEqual(result['legs'][0]['status'],'REJECTED')
+        self.assertFalse(self.f.engine.reconcile(self.f.broker)['halted'])
+        self.execute();self.assertEqual(len(self.calls),1)
+
+    def test_invalid_expiration_with_returned_ticket_stays_uncertain(self):
+        self.m.order_send=lambda r: Bag(retcode=10022,order=777,deal=0)
+        with self.assertRaisesRegex(ValueError,'FILL_UNCONFIRMED'):self.execute()
+        self.assertTrue(self.f.engine.read()['halted'])
+
+    def test_second_expiry_rejection_preserves_first_pending_and_allows_cancel(self):
+        original=self.send
+        def second_reject(request):
+            if request['action']==self.m.TRADE_ACTION_PENDING and self.pending:
+                self.calls.append(request);return Bag(retcode=10022,order=0,deal=0)
+            return original(request)
+        self.m.order_send=second_reject
+        self.assertEqual(self.execute()['state'],'OPEN_PARTIAL')
+        self.assertEqual(len(self.pending),1)
+        self.assertFalse(self.f.engine.reconcile(self.f.broker)['halted'])
+        self.assertEqual(self.f.engine.cancel_pending(self.row['key'],self.f.broker,self.f.settings.digest),'SETTLED')
+        self.assertEqual(len(self.pending),0)
+        self.assertFalse(self.f.engine.read()['halted'])
+
     def test_sell_near_endpoint_and_no_two_dollar_market_distance_gate(self):
         self.row['signal_parse'].update(side='SELL',entry_low='3010',entry_high='3011',stop_loss='3020',targets=[[1,'3005'],[2,'3004']])
         self.execute(); self.assertTrue(all(r['price']==3010 and r['type']==3 for r in self.calls))

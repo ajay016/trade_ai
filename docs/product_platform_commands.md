@@ -1,3 +1,5 @@
+November 10, 15:08 Dhaka: [actual broker results and recovered workers](product_recovery_pending_acceptance_20261110.md). Both Exness halts were reconciled; all three workers are Listening for signals with tested code loaded. Both brokers passed pending placement/cancellation, independent worker recovery and subsequent market-pair TP1/TP2 closes. Break-even was not demonstrated in that run. All accounts were flat; risk/lot rules unchanged. No new environment variables. Earlier dated runtime observations below are historical.
+
 November 10, 13:10 Dhaka: [new pending/targeting/recovery fixes and verification commands](product_pending_target_recovery_20261110.md). Code tested but not loaded into existing workers. IC Markets was Listening; both Exness workers needed reconciliation. No orders sent or services restarted in this continuation. No new environment variables. Earlier reload notes below describe earlier checks.
 
 November 10: [loaded fix, corrected reports, migrations and exact verification commands](product_reload_reporting_20261110.md). Reporting migrations0008/0009 applied locally; workers already reloaded. No new .env variables.
