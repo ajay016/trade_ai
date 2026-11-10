@@ -1,3 +1,14 @@
+## November 10 — extended recovery files
+
+- `web/operations/account_supervisor.py`: paced read-only recovery for known gateway outages, separate from the bounded unknown-crash budget.
+- `web/operations/account_activity.py`: honest gateway/MT5 waiting states instead of false listening readiness.
+- `web/operations/test_account_supervisor.py`, `web/operations/test_activity_clock.py`: long outage, stop precedence, uncertain effects and account-status regressions.
+- `web/scripts/demo_gateway_recovery.py`: exact-account/epoch/freshness and no-order acceptance evidence predicates.
+- `web/scripts/demo_pair_acceptance.py`: explicit 90/180-second no-order isolated gateway acceptance option.
+- `tests/test_demo_gateway_recovery.py`: invalid recovery proofs and forbidden order-test combinations.
+- `tests/test_p2_product_failure_sequences.py`: full product lost-response, long read-outage and manual-close sequences in both simulated account modes.
+- `docs/product_extended_recovery_20261110.md`: actual failed reproduction, repaired acceptance, limitations, commands and remaining phases.
+
 ## November 10 — cashflow and natural recovery files
 
 - `src/trading_app/p2/demo/account_movements.py`: verified product balance cashflows and zero-net manual-history loss accounting.

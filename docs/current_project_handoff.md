@@ -1,3 +1,13 @@
+Final November 10 check, 18:02:13 Dhaka: the tested fix is loaded into a new managed host; all three original workers are Listening for signals, publisher alive, all accounts flat. Saved risk hashes and lot overrides/revisions are unchanged.
+
+## November 10 — extended gateway recovery repaired
+
+November 10 continuation: [extended outage repair and test results](product_extended_recovery_20261110.md). The three-minute isolated gateway test reproduced a restart-budget defect, then passed on both Exness and IC Markets after repair. Known gateway outages now wait 60 seconds between read-only recovery attempts without consuming the crash budget; uncertain broker effects still block. No test orders were sent. Risk/lot rules and ML unchanged; no new environment variables.
+
+Existing **8.6e-f / 8.8c**: 91 controller/native/runtime regressions and 54 isolated PostgreSQL supervisor/recovery/status tests passed, plus three final acceptance-proof predicates (overlap). The Accounts status now distinguishes Waiting for gateway and Waiting for MT5 from Listening. The latter fixes a live worker being incorrectly shown as ready during a broker-read outage. Tested lost SL/TP/close replies are reconciled without duplicate sends; unproven effects remain blocked.
+
+**Local PC left:** actual favorable-price SL-to-entry, actual broker/network outage and uncertain native response evidence, fresh-terminal retry (8.6e-f/8.8c), historical attribution/message audit (8.5e/2.1-2.2), sustained representative capacity (8.6g). Partial manual volume reductions still require reconciliation. The owner plans clean manual account onboarding tonight; no accounts or terminals were deleted in this continuation. **Live server:** deployment/security/recovery/load (8.7c-f/8.8d-e). **Payment + email:** production Whop/crypto/billing/sender acceptance (8.4d/g/8.3g). No new product phases.
+
 ## November 10 — natural fills, gateway recovery and manual cashflow
 
 November 10, 16:26:42 Dhaka: [manual trading, cashflow and natural-fill recovery](product_cashflow_natural_acceptance_20261110.md). All three account workers are Listening for signals with the tested cashflow fix loaded; final broker checks found no open positions or pending orders. Risk/lot settings unchanged. Actual natural fills and 30-second isolated gateway recovery passed on both brokers; favorable-price SL-to-entry remains unproven. No new environment variables. Earlier runtime observations below are historical.

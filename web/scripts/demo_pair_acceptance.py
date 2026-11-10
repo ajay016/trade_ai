@@ -45,7 +45,9 @@ def isolated_gateway():
                 ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL"):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0):
+    from demo_gateway_recovery import validate_outage
+    validate_outage(gateway_outage_seconds,setup_only)
     import django
     django.setup()
     import psycopg
@@ -91,7 +93,7 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--gateway-outage-seconds',str(gateway_outage_seconds)] if gateway_outage_seconds else [])+(['--test-recovery'] if recovery_test else [])+(['--full-sequence'] if full_sequence else [])+(['--pending-sequence'] if pending_sequence else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -198,7 +200,7 @@ def read_demo(manifest, *, inspect_exposure=False):
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL"):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -267,9 +269,10 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             for a in accounts:
                 try:state=json.loads((runtime/'workspaces'/str(a.pk)/'runtime.json').read_text())
                 except (OSError,ValueError):return False
-                if (state.get('account_id')!=str(a.pk) or state.get('state')!='RUNNING'
-                        or state.get('last_error') or datetime.fromisoformat(state['heartbeat_at'])<=restored
-                        or not AccountLease.objects.filter(pk=a.pk,epoch=state['epoch'],expires_at__gt=clock.now()).exists()):return False
+                from demo_gateway_recovery import ready_report
+                now=clock.now()
+                lease=AccountLease.objects.filter(pk=a.pk,expires_at__gt=now).first()
+                if not lease or not ready_report(state,a.pk,restored,now,lease.epoch):return False
             return True
         # Process-alive alone is not proof. Require a new post-outage successful
         # iteration, authenticated lease, and later cleanup receipt processing.
@@ -326,6 +329,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             with patch('operations.automation.ensure_host',return_value=None):
                 automation.set_automation(actor,account.pk,True)
         before={a.pk:set(json.loads((runtime/'workspaces'/str(a.pk)/'native.json').read_text())['attempts']) for a in accounts}
+        counts_before=(NativeGrantEvent.objects.count(),LiveSignalDelivery.objects.count())
         def online():
             return AccountLease.objects.filter(expires_at__gt=clock.now()).count()==2
         wait_for(online,60)
@@ -358,6 +362,14 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             if supervisor.children[accounts[0].pk] is not peer or peer.poll() is not None:
                 raise RuntimeError('Customer stop/start interrupted the owner account')
             record('customer disable and activate passed',peer_worker_continued=True,trade_instructions=0)
+        if gateway_outage_seconds:
+            disconnect(gateway_outage_seconds)
+            from demo_gateway_recovery import no_order_proof
+            after={a.pk:set(json.loads((runtime/'workspaces'/str(a.pk)/'native.json').read_text())['attempts']) for a in accounts}
+            proof=no_order_proof(before,after,counts_before,
+                (NativeGrantEvent.objects.count(),LiveSignalDelivery.objects.count()),
+                [read_demo(AccountConfiguration.objects.get(account=a,state='APPROVED').manifest) for a in accounts])
+            record('extended gateway outage verified',seconds=gateway_outage_seconds,**proof)
         if setup_only:
             record('setup verified without publishing an order instruction')
             return 0
@@ -512,7 +524,11 @@ if __name__=='__main__':
     parser.add_argument('--pending-replacement',action='store_true',help='Replace and cancel resting pending pairs on both demo brokers; no planned market entry.')
     parser.add_argument('--natural-pending',action='store_true',help='One natural pending pair, bounded entry-stop observation and isolated gateway disconnect; sends demo orders.')
     parser.add_argument('--natural-side',choices=('BUY','SELL'),default='SELL',help='Side of the one bounded natural pending test pair.')
+    parser.add_argument('--gateway-outage-seconds',type=int,choices=(0,90,180),default=0,help='Flat --setup-only isolated gateway outage; no signal orders.')
     options=parser.parse_args()
+    from demo_gateway_recovery import validate_outage
+    try:validate_outage(options.gateway_outage_seconds,options.setup_only)
+    except ValueError as error:parser.error(str(error))
     if (options.pending_sequence or options.pending_replacement or options.natural_pending) and (options.full_sequence or options.test_recovery or options.setup_only or options.clean_login or sum((options.pending_sequence,options.pending_replacement,options.natural_pending))>1):
         parser.error('Pending sequence is a separate order-enabled acceptance scenario.')
     if options.isolated_gateway:
@@ -527,5 +543,5 @@ if __name__=='__main__':
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side))
+                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds))

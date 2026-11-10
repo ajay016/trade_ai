@@ -239,6 +239,54 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
             self.assertEqual(child_failure(self.child),expected);self.assertTrue(stream.closed)
             self.assertIsNone(child_failure(self.child))
 
+    def test_long_known_gateway_outage_waits_without_exhausting_crash_budget(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.recovery=Mock()
+        self.supervisor.step()
+        AccountProcess.objects.update(recovery_attempts=3)
+        for attempt in range(5):
+            self.child.result=1
+            self.child.signaldesk_diagnostic=BytesIO(b'PRODUCT_GRANT_UNAVAILABLE\n')
+            self.supervisor.step()
+            row=AccountProcess.objects.get()
+            self.assertEqual(row.code,'WAITING_FOR_GATEWAY_RECOVERY')
+            self.assertEqual(row.state,'RECOVER_WAIT')
+            self.assertEqual(row.recovery_attempts,3)
+            self.assertGreater((row.next_recovery_at-timezone.now()).total_seconds(),55)
+            self.supervisor.step();self.assertEqual(len(self.launched),attempt+1)
+            AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+            self.child.result=None;self.supervisor.step()
+            self.assertEqual(len(self.launched),attempt+2)
+            self.assertEqual(self.supervisor.recovery.call_count,attempt+1)
+            self.assertEqual(AccountProcess.objects.get().recovery_attempts,3)
+
+    def test_gateway_wait_never_bypasses_unknown_effects_or_operator_stop(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.step();self.child.result=1
+        self.child.signaldesk_diagnostic=BytesIO(b'PRODUCT_GRANT_UNAVAILABLE\n')
+        self.supervisor.step()
+        self.supervisor.recovery=Mock(side_effect=ValidationError('P2_MANAGEMENT_UNCONFIRMED'))
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED')
+        self.assertEqual(len(self.launched),1)
+
+    def test_stop_during_gateway_wait_cancels_automatic_relaunch(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.step();self.child.result=1
+        self.child.signaldesk_diagnostic=BytesIO(b'PRODUCT_GRANT_UNAVAILABLE\n')
+        self.supervisor.step();self.request('stop')
+        self.supervisor.recovery=Mock()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery.assert_not_called()
+        self.request('stop');self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+
     def test_kill_before_first_report_schedules_proof_but_unknown_effect_blocks_restart(self):
         from unittest.mock import Mock
         self.supervisor.step();self.child.result=1;self.supervisor.step()

@@ -59,7 +59,9 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
     elif report.get('execution_paused') and fresh:state='Execution paused'
     elif proc and proc.state in ('BLOCKED','ORPHANED','EXITED'):state='Needs attention'
     elif proc and proc.state=='RECOVERING':state='Recovering connection'
-    elif proc and proc.state=='RECOVER_WAIT':state='Waiting for recovery'
+    elif proc and proc.state=='RECOVER_WAIT':
+        state='Waiting for gateway' if proc.code=='WAITING_FOR_GATEWAY_RECOVERY' else 'Waiting for recovery'
+    elif fresh and report.get('mode')=='WAITING_FOR_MT5':state='Waiting for MT5'
     elif fresh and lease and runtime.get('state')=='RUNNING':
         state=('No signal route' if not routes else 'Listening for signals' if routes<=published
                else 'Waiting for Telegram publisher')
@@ -71,7 +73,8 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
             'order_eligibility':'CHECKED_SEPARATELY_PER_SIGNAL',
             'observation_state':runtime.get('state') if fresh else 'unknown',
             'next_action':('Review signal history' if state=='Listening for signals' else
-                'Wait for the automatic read-only recovery result' if state in ('Recovering connection','Waiting for recovery') else
+                'Wait for the automatic read-only recovery result' if state in ('Recovering connection','Waiting for recovery','Waiting for gateway') else
+                'Check the terminal connection; the worker will retry automatically' if state=='Waiting for MT5' else
                 'Activate trading when ready' if state=='Disabled' else 'Review account status and recorded reason'),
             'worker_reason':proc.code if proc else None,'last_decision':report.get('last_message_decision') or {},
             'reasons':reasons,'deliveries':deliveries,

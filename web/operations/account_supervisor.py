@@ -2,7 +2,8 @@
 
 One foreground supervisor owns children by Popen handle, never by an arbitrary
 saved PID. Unknown children after supervisor loss require reconciliation rather
-than a second account launch. Bounded transport retries live inside each worker.
+than a second account launch. Workers retry briefly; confirmed gateway outages
+retain a paced read-only recovery path without spending the crash retry budget.
 """
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
@@ -217,14 +218,20 @@ class Supervisor:
                 row.code=(failure or account_auto_recovery.exit_reason(row,now)) if result else 'PROCESS_ENDED_CHECK_ACCOUNT_STATUS'
                 if result:account_auto_recovery.event(row,row.code)
                 del self.children[account_id]
-                startup_transport=(result and failure=='PRODUCT_GRANT_UNAVAILABLE' and row.recovery_attempts<3)
+                # A confirmed control-plane outage is not a crashed trading
+                # process budget. Keep a paced read-only recovery path alive
+                # until connectivity returns, even after a long outage. This
+                # cannot authorize a send: reconciliation and a new lease are
+                # still required, and unknown broker effects still block.
+                startup_transport=bool(result and failure=='PRODUCT_GRANT_UNAVAILABLE')
                 # An owned child killed before its first report has no receipt.
                 # Like host loss, permit only reconciliation after lease expiry;
                 # unresolved effects still block the replacement process.
                 interrupted_child=(result and failure is None and row.recovery_attempts<3)
                 if startup_transport or interrupted_child or account_auto_recovery.recoverable_exit(row,now):
-                    row.state='RECOVER_WAIT';row.code='WAITING_FOR_READ_ONLY_RECOVERY'
-                    row.next_recovery_at=now+timedelta(seconds=15*(2**row.recovery_attempts))
+                    row.state='RECOVER_WAIT'
+                    row.code='WAITING_FOR_GATEWAY_RECOVERY' if startup_transport else 'WAITING_FOR_READ_ONLY_RECOVERY'
+                    row.next_recovery_at=now+timedelta(seconds=60 if startup_transport else 15*(2**row.recovery_attempts))
                     account_auto_recovery.event(row,row.code)
             row.save()
         if not host.enabled:
@@ -275,7 +282,10 @@ class Supervisor:
                     if row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
                         row.state='BLOCKED';account_auto_recovery.event(row,row.code)
                     row.save();continue
-                row.state='RECOVERING';row.recovery_attempts+=1;row.code='READ_ONLY_RECOVERY_STARTED';row.save()
+                transport_wait=row.code=='WAITING_FOR_GATEWAY_RECOVERY'
+                row.state='RECOVERING'
+                if not transport_wait:row.recovery_attempts+=1
+                row.code='READ_ONLY_RECOVERY_STARTED';row.save()
                 account_auto_recovery.event(row,row.code)
                 try:self._submit_recovery(host,row,path,secret)
                 except RuntimeError:

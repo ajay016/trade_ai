@@ -74,10 +74,12 @@ class ActivityClockTests(SimpleTestCase):
                ({'account_id':'other'},True,True,None,{}, {'channel'},{'channel'},'Waiting for worker'),
                ({'heartbeat_at':'broken'},True,True,None,{}, {'channel'},{'channel'},'Waiting for worker'),
                ({},True,True,None,{'execution_paused':True},{'channel'},{'channel'},'Execution paused'),
+               ({},True,True,None,{'mode':'WAITING_FOR_MT5','last_error':'ACCOUNT_INFO_UNAVAILABLE'},{'channel'},{'channel'},'Waiting for MT5'),
                ({},True,True,None,{},set(),set(),'No signal route'),
                ({},True,True,None,{}, {'channel'},set(),'Waiting for Telegram publisher'),
                ({},True,True,SimpleNamespace(state='RECOVERING',code='READ_ONLY_RECOVERY_STARTED'),{}, {'channel'},{'channel'},'Recovering connection'),
                ({},True,True,SimpleNamespace(state='RECOVER_WAIT',code='WAITING_FOR_READ_ONLY_RECOVERY'),{}, {'channel'},{'channel'},'Waiting for recovery'),
+               ({},True,True,SimpleNamespace(state='RECOVER_WAIT',code='WAITING_FOR_GATEWAY_RECOVERY'),{}, {'channel'},{'channel'},'Waiting for gateway'),
                ({},True,True,SimpleNamespace(state='BLOCKED',code='ACCOUNT_UNCERTAIN'),{}, {'channel'},{'channel'},'Needs attention')]
         for changes,desired,lease,proc,report,routes,published,expected in cases:
             with self.subTest(expected=expected,changes=changes),patch('operations.account_activity.runtime_root',return_value=Path('fixture')),patch('operations.account_activity.read_private',side_effect=[{**base,**changes},report]),patch('operations.account_activity.timezone.now',return_value=now):
