@@ -11,6 +11,22 @@ from trading_app.p2.signals.parser import NUMBER
 
 def reviewed_clause(line, lines):
     """Return operation kwargs, [] for a reviewed annotation, or None if unknown."""
+    close_entry = re.fullmatch(r'CLOSE NOW ('+NUMBER+r') AT ENTRY', line)
+    if close_entry:
+        return [dict(action='CLOSE', price=close_entry[1], condition='ENTRY_REFERENCE_AT_OR_BETTER')]
+    protect_entries = re.fullmatch(r'KEEP THE ('+NUMBER+r') AND ('+NUMBER+r') RUNNING WITH SL AT ENTRY', line)
+    if protect_entries:
+        return [dict(action='MOVE_SL_TO_ENTRY', price=price, condition='ENTRY_REFERENCE')
+                for price in dict.fromkeys(protect_entries.groups())]
+    priced = re.fullmatch(r'(?:& )?(OPEN NEW|OPENING ADDITIONAL) GOLD (BUYS?|SELLS?)'
+                         r'(?: POSITIONS)? HERE AT ('+NUMBER+r')', line)
+    if priced:
+        return [dict(action='ADD' if priced[1]=='OPENING ADDITIONAL' else 'PRECURSOR',
+                     scope='NONE', side='BUY' if priced[2].startswith('BUY') else 'SELL',
+                     price=priced[3], condition='MISSING_COMPLETE_CONTRACT')]
+    if line in ('I AM GONNA DO SOMETHING CRAZY', 'I AM GONNA DO SOMETHING CRAZY…') and any(
+            re.fullmatch(r'OPENING ADDITIONAL GOLD (?:BUYS?|SELLS?) POSITIONS HERE AT '+NUMBER, x) for x in lines):
+        return []
     # Reviewed burst wording. Match complete clauses; never strip a condition or
     # negation to salvage an order. Basket scope still resolves only owned gold.
     if line in ('TRIPLE LOTSIZE', 'TRIPLE LOTSIZE JUST DO IT'):

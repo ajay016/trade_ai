@@ -1,3 +1,13 @@
+## November 10 — pending replacement, message targeting and monitoring recovery
+
+Existing phases **8.6c.3c / 8.6e–f / 8.8c**: implemented exact pending replacement after confirmed cancellation, fill-race/duplicate protection, explicit price-targeted closes and break-even, priced EXTRA and SL-before-entry sequencing. Account-read outages during runner protection and group reconciliation now use bounded retry; uncertain sends remain blocked.
+
+Validation: **386 broad native tests, 95 focused follow-up tests (overlapping coverage), 64 isolated product tests passed**. Retained language check: 2,264 revisions, five additional messages recognized. No broker orders or trading-service changes. At 13:10 Dhaka, IC Markets was listening; both Exness workers needed reconciliation after saved overnight stops. All three accounts were flat. New code is not yet loaded into existing workers. Risk/lot settings match the preceding verified snapshot; ML unchanged.
+
+[Detailed results, limitations, panel recovery steps and test commands](product_pending_target_recovery_20261110.md). [Current checklist by Local PC / Live server / Payment + email](product_remaining_work.md).
+
+Next implementation: remaining ordinal and compound conditional targets. Next operational acceptance: controlled code load, saved Exness halt reconciliation, actual pending/recovery sequences. Historical report audit and sustained capacity tests remain; deployment and payment/email remain external. No new environment variables or migrations.
+
 ## November 10 — loaded repair and remaining evidence
 
 [Current recovery/reporting continuation](product_reload_reporting_20261110.md). Approved three-worker reload preserved six open positions, exact protection and policy hashes. Actual later Exness signal: overlapping pair filled, TP1 closed, runner SL-to-entry confirmed; IC/customer kept existing margin rejection and wrong-target protection. No synthetic order tests while accounts occupied. 94 native/sequence/audit tests and175 isolated reporting/browser tests passed. Reporting corrections recovered missing history; ML unchanged.

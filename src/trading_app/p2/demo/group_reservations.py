@@ -91,7 +91,7 @@ class GroupReservations:
                                 if l['state'] in ('RESERVED', 'UNKNOWN')), money(manual.get('pending_margin','0'))),
             unknown=any(l['state'] == 'UNKNOWN' for l in legs))
 
-    def reserve(self, group_id, *, role, parent, side, legs, snapshot, now, persist=True):
+    def reserve(self, group_id, *, role, parent, side, legs, snapshot, now, persist=True, replacing_pending=None):
         """Persist BOTH allocations before any possible submission. No send here."""
         if role not in ('ORIGINAL', 'HEDGE', 'ADDON') or side not in ('BUY', 'SELL'):
             raise ValueError('P2_GROUP_INVALID_ROLE')
@@ -125,6 +125,17 @@ class GroupReservations:
                 raise ValueError('P2_GROUP_CLIENT_REUSED')
             active = {k:g for k,g in state['groups'].items()
                       if any(l['state'] not in TERMINAL for l in g['legs'].values())}
+            if replacing_pending is not None:
+                old_pending = active.get(replacing_pending)
+                if (persist or not old_pending or old_pending['contract']['side'] != side
+                        or any(l['state'] != 'PENDING' for l in old_pending['legs'].values())):
+                    raise ValueError('P2_PENDING_REPLACEMENT_RESERVATION_INVALID')
+                # Preview only, on this private read: model the post-cancel risk
+                # and slot count without releasing the persisted reservation.
+                # Free margin is NOT increased. Actual admission runs again only
+                # after exact terminal cancellation evidence for both orders.
+                active.pop(replacing_pending)
+                state['groups'].pop(replacing_pending)
             current = self.exposure(state)
             if current['unknown']:
                 raise ValueError('P2_GROUP_UNRESOLVED_FILL')

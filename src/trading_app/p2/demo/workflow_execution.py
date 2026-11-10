@@ -104,7 +104,7 @@ def qualify_deleted(w,record,snapshot,row):
     for link in record['links']:
         op=link['operation']
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):continue
-        if op.get('condition')=='ENTRY_REFERENCE':continue  # Removed advertised entry is not recoverable.
+        if op.get('condition') in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER'):continue  # Removed advertised entry is not recoverable.
         if target and op.get('side') in (None,deleted[target]['side']):
             link.update(targets=[target],reason='EXACT_OWNED_DELETED_REFERENCE')
         elif reply is None and op['scope'] in ('BASKET','SIDE'):
@@ -210,7 +210,7 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                         if op.get('price') is not None:operation['price']=op['price']
                         band=bounds(op)
                         if band:operation['exit_range']=list(band)
-                        if op.get('condition')=='ENTRY_AT_OR_BETTER':operation['exit_at_entry']=True
+                        if op.get('condition') in ('ENTRY_AT_OR_BETTER','ENTRY_REFERENCE_AT_OR_BETTER'):operation['exit_at_entry']=True
                         outcome=broker.manage(request,operation,key,deadline)
                 record_outcome(broker,event_key,key,outcome)
             except Exception as error:

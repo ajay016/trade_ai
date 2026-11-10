@@ -19,11 +19,23 @@ from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, management_st
 VERSION = 'PROVISIONAL_ENTRY_1'
 
 
+def preceding_stop(row):
+    """Only the reviewed immediate SL + new directional entry combination."""
+    intent = understand(observation_from_row(row), row['provider_id'])
+    ops = [o for o in intent.operations if o.action != 'SIZE']
+    return (intent.status == 'INTERPRETED' and len(ops) == 2
+            and ops[0].action == 'AMEND_SL' and ops[0].condition is None
+            and ops[1].action == 'PRECURSOR' and ops[1].price is not None
+            and ops[1].side in ('BUY', 'SELL'))
+
+
 def short_call(row):
     intent = understand(observation_from_row(row), row['provider_id'])
     ops = [o for o in intent.operations if o.action != 'SIZE']
     if intent.status != 'INTERPRETED':
         return None
+    if preceding_stop(row):
+        return ops[1]
     # A hedge is an explicit new direction plus retained opposite exposure.
     # Do not strip closes, conditions or arbitrary management clauses to enter.
     entries = [o for o in ops if o.action in ('PRECURSOR','ADD') and o.side in ('BUY', 'SELL')]
@@ -88,7 +100,7 @@ def envelope(row, snapshot, settings, max_groups):
     parsed = dict(parser_version=PARSER_VERSION, provider_id=row['provider_id'],
         source_key=row['key'], source_revision=row['revision'], status='PARSED',
         action='NEW_SIGNAL', symbol='XAUUSD', side=op.side, entry_kind='PROVIDER_PRICE',
-        entry_low=str(entry), entry_high=str(entry), stop_loss=str(sl), targets=targets,
+        entry_low=op.price or str(entry), entry_high=op.price or str(entry), stop_loss=str(sl), targets=targets,
         expires_at=None, reason=VERSION)
     provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
                       budget=None if budget is None else str(budget), parsed=parsed)
@@ -229,6 +241,10 @@ def entry_lineage(controller, row, op, derived):
 
 def detail_target(controller, row, parsed):
     """Explicit replies win; otherwise details belong to the latest short call."""
+    # A resting LIMIT is a new pending contract. It cannot be the protective
+    # details of a market OPEN, or silently turn that position into a limit.
+    if parsed.get('entry_kind') == 'LIMIT':
+        return None
     state = read(controller)
     if row['key'] in state['details']:
         return state['details'][row['key']]['target_key']
@@ -416,6 +432,17 @@ def handle(controller, row):
             controller.record_decision(row, 'PROVISIONAL_DUPLICATE')
             return True
         broker = controller.broker
+        if preceding_stop(row):
+            from trading_app.p2.demo.workflow_execution import process, SUCCESS
+            from trading_app.p2.demo.management_execution import read as read_management
+            controller.guard(); controller.reconcile(); controller.arm()
+            process(controller, row)
+            events = [e for e in read_management(broker)['events'].values() if e['revision'] == row['revision']]
+            amendments = [key for e in events for item in e['plan']['operations']
+                          if item['operation']['action'] == 'AMEND_SL' for key in item['action_keys']]
+            if (len(events) != 1 or not amendments
+                    or any(events[0]['target_outcomes'].get(key) not in SUCCESS for key in amendments)):
+                raise ValueError('P2_PROVISIONAL_PRECEDING_SL_NOT_CONFIRMED')
         from trading_app.p2.demo.quote_guard import retry_unsent_check, require_fresh_snapshot
         rejections = broker.last_preflight_quote_rejections = []
         def validate():

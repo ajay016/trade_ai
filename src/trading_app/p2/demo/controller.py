@@ -194,6 +194,10 @@ class DemoController(ShadowRecorder):
         from trading_app.p2.demo.native_groups import NativeGroups
         try:
             self.group_reservations = NativeGroups(self.broker).sync()
+        except AccountInfoUnavailable:
+            # A temporary identity-read outage belongs to the bounded broker
+            # retry path. Do not continue into runner management on cached facts.
+            raise
         except Exception as error:
             # Entry accounting failure must not disable a valid risk-reducing
             # channel close. Native entry admission independently fails closed.
@@ -263,6 +267,14 @@ class DemoController(ShadowRecorder):
                 from trading_app.p2.demo.workflow_execution import poll_conditions
                 poll_conditions(self)
                 protect_runner(self)
+            except AccountInfoUnavailable as error:
+                # Monitoring can lose MT5 between reconciliation and a runner
+                # read. No-send outages must not create a permanent stop file.
+                # Preserve an existing uncertain-send stop from the native layer.
+                if self.engine.read()['halted']:
+                    self.fail(error);state='EXECUTION_PAUSED'
+                else:
+                    self.pause_broker(error);verified=False
             except Exception as error:
                 self.fail(error);state='EXECUTION_PAUSED'
         self.observe_exits(native)
@@ -405,6 +417,9 @@ class DemoController(ShadowRecorder):
                 continue
             self.broker.last_quote_diagnostics={}
             self.broker.last_preflight_quote_rejections=[]
+            from trading_app.p2.demo.pending_replacement import handle as replace_pending
+            if replace_pending(self, row):
+                continue
             from trading_app.p2.demo.context_entry import handle as handle_reentry
             if handle_reentry(self,row):
                 continue

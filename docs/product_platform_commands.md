@@ -1,3 +1,5 @@
+November 10, 13:10 Dhaka: [new pending/targeting/recovery fixes and verification commands](product_pending_target_recovery_20261110.md). Code tested but not loaded into existing workers. IC Markets was Listening; both Exness workers needed reconciliation. No orders sent or services restarted in this continuation. No new environment variables. Earlier reload notes below describe earlier checks.
+
 November 10: [loaded fix, corrected reports, migrations and exact verification commands](product_reload_reporting_20261110.md). Reporting migrations0008/0009 applied locally; workers already reloaded. No new .env variables.
 
 November 10 / existing Phase 8.6g: **Operations -> Local resource measurements -> Start observation** now records bounded CPU/RAM windows with progress, coverage, gaps and stop controls, without trading actions. [Panel steps, equivalent commands and test results](product_resource_observation_20261110.md). No new environment variables.

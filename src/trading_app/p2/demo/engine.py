@@ -252,13 +252,18 @@ class Engine:
         # allocation while a first request is in flight. It cannot undo a fill.
         atomic_json(self.path.with_suffix('.stop'),{'stopped':True})
 
-    def execute(self,row,broker,approved_digest,*,entry_lineage=None):
+    def execute(self,row,broker,approved_digest,*,entry_lineage=None,pending_target=None):
         with WriterLock(self.path.with_suffix('.lock')):
             state=self.read()
             if approved_digest!=self.settings.digest:
                 raise ValueError('P2_DEMO_SETTINGS_NOT_APPROVED')
             if state['halted']:
                 raise ValueError('P2_DEMO_HALTED')
+            replacing = row['signal_parse']['action'] == 'REPLACE_PENDING'
+            if replacing != (pending_target is not None) or replacing and entry_lineage:
+                raise ValueError('P2_PENDING_REPLACEMENT_TARGET_REQUIRED')
+            if replacing:
+                row = dict(row, signal_parse=dict(row['signal_parse'], action='NEW_SIGNAL'))
             signal=candidate(row,self.clock(),self.settings,pending_enabled=self.pending_enabled)
             key=signal['key']
             if self.stop_cap_enabled and self.settings.max_combined_risk_usd not in PRICE_POLICIES:
@@ -278,6 +283,9 @@ class Engine:
                 if any(r['state'] not in ('OPEN_PAIR','PENDING_PAIR')
                        and not verified_unsent_partial(r,broker) for r in active):
                     raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')
+            if replacing:
+                self._retire_pending(state, pending_target, signal, row, broker, concurrent)
+                active = [r for r in state['signals'].values() if r['state'] != 'SETTLED']
             if not concurrent and (self.replacement_enabled or self.replacement_shadow) and len(active)==1 and active[0]['state']=='OPEN_PAIR':
                 self._replace_record(state,active[0],signal,row,broker)
                 active=[]
@@ -346,6 +354,9 @@ class Engine:
                 # Persist the exact two-source lineage before any external send.
                 record['entry_correction']=row['entry_correction']
             state['signals'][key]=record
+            if replacing:
+                record['pending_replacement_target'] = pending_target
+                state['pending_replacements'][key]['state'] = 'ENTRY_ATTEMPTED'
             if key in state.get('replacements',{}):
                 state['replacements'][key]['state']='ENTRY_ATTEMPTED'
             atomic_json(self.path,state)
@@ -463,6 +474,61 @@ class Engine:
                 raise
             atomic_json(self.path,state)
             return record
+
+    def _retire_pending(self, state, target, signal, row, broker, concurrent):
+        from trading_app.p2.demo.native_groups import NativeGroups
+        from trading_app.p2.demo.pending import terminal_confirmed
+        key = signal['key']
+        record = state['signals'].get(target)
+        transactions = state.setdefault('pending_replacements', {})
+        old = transactions.get(key)
+        if old:
+            if (old['target'] != target or old['revision'] != row['revision']
+                    or old['state'] != 'CANCEL_CONFIRMED'):
+                raise ValueError('P2_PENDING_REPLACEMENT_RECONCILIATION_REQUIRED')
+        if (not record or len(record.get('legs', [])) != 2 or signal['entry_kind'] != 'LIMIT'
+                or any(l['request'].get('entry_kind') != 'LIMIT'
+                       or l['request']['side'] != signal['side'] for l in record['legs'])):
+            raise ValueError('P2_PENDING_REPLACEMENT_CONTRACT_CONFLICT')
+        def canceled():
+            return all((e := broker.evidence(l['request'])).get('status') in ('CANCELED', 'EXPIRED')
+                       and terminal_confirmed(l['request'], e) for l in record['legs'])
+        if old:
+            if record['state'] != 'SETTLED' or not canceled():
+                raise ValueError('P2_PENDING_REPLACEMENT_RECONCILIATION_REQUIRED')
+            return
+        if record['state'] != 'PENDING_PAIR':
+            raise ValueError('P2_DEMO_NO_UNFILLED_LINKED_PAIR')
+        snapshot = broker.snapshot()
+        if snapshot['account_key'] != state['account_key']:
+            raise ValueError('P2_DEMO_ACCOUNT_CHANGED')
+        if concurrent:
+            snapshot = NativeGroups(broker).project(snapshot, key)
+        else:
+            if snapshot['positions'] or any(p.get('signal_key') != target for p in snapshot['pending_orders']):
+                raise ValueError('P2_DEMO_EXPOSURE_LIMIT')
+            snapshot = dict(snapshot, pending_orders=[])
+        requests = plans(signal, snapshot, self.settings, self.clock())
+        require_fresh_snapshot(snapshot, self.settings, self.clock())
+        if concurrent:
+            NativeGroups(broker).preview(requests, replacing_pending=target)
+        if broker.check_pair(requests, snapshot, self.settings)['blockers']:
+            raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
+        candidate(row, self.clock(), self.settings, pending_enabled=self.pending_enabled)
+        if self.path.with_suffix('.stop').exists():
+            raise ValueError('P2_DEMO_HALTED')
+        # Freeze the target before any cancellation. A replay cannot select a
+        # different surviving pair after cancellation, expiry or a fill race.
+        transactions[key] = dict(target=target, revision=row['revision'], state='CANCEL_STARTED')
+        atomic_json(self.path, state)
+        self._cancel_record(state, record, broker)
+        if record['state'] != 'SETTLED' or not canceled():
+            transactions[key]['state'] = 'FILL_RACE_NO_REPLACEMENT'
+            atomic_json(self.path, state)
+            raise ValueError('P2_DEMO_PENDING_ACTIVATED')
+        transactions[key]['state'] = 'CANCEL_CONFIRMED'
+        record['replaced_by'] = key
+        atomic_json(self.path, state)
 
     def _replace_record(self,state,record,signal,row,broker):
         from trading_app.p2.demo.replacement import preview, POLICY

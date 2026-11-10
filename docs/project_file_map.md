@@ -1,3 +1,11 @@
+## November 10 — pending/targeting and recovery files
+
+- `src/trading_app/p2/demo/pending_replacement.py`: routes explicit pending replacement to one exact owned pending pair, preserves revision/target barriers and records outcomes.
+- `tests/test_p2_pending_replacement.py`: cancellation/replacement, fill races, ambiguity, overlap and restart tests in injected demo/real modes.
+- `tests/test_p2_price_target_sequences.py`: named-price management and compound/priced OPEN/EXTRA sequences, including wrong-target and rejected-amendment cases.
+- `tests/test_p2_monitor_transient_recovery.py`: read-outage retry versus uncertain-send halt, preserving positions and skipping stale outage messages.
+- `docs/product_pending_target_recovery_20261110.md`: implementation, test evidence, observed runtime blockers and panel/CLI recovery guidance.
+
 ## November 10 — broker reporting and loaded native recovery
 
 - `web/reporting/execution_proof.py`: validates existing native open-history evidence separately from closed-history evidence; not execution authority.

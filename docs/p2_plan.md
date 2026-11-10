@@ -1,3 +1,13 @@
+## November 10 — pending replacement, message targeting and monitoring recovery
+
+Existing phases **8.6c.3c / 8.6e–f / 8.8c**: implemented exact pending replacement after confirmed cancellation, fill-race/duplicate protection, explicit price-targeted closes and break-even, priced EXTRA and SL-before-entry sequencing. Account-read outages during runner protection and group reconciliation now use bounded retry; uncertain sends remain blocked.
+
+Validation: **386 broad native tests, 95 focused follow-up tests (overlapping coverage), 64 isolated product tests passed**. Retained language check: 2,264 revisions, five additional messages recognized. No broker orders or trading-service changes. At 13:10 Dhaka, IC Markets was listening; both Exness workers needed reconciliation after saved overnight stops. All three accounts were flat. New code is not yet loaded into existing workers. Risk/lot settings match the preceding verified snapshot; ML unchanged.
+
+[Detailed results, limitations, panel recovery steps and test commands](product_pending_target_recovery_20261110.md). [Current checklist by Local PC / Live server / Payment + email](product_remaining_work.md).
+
+Next implementation: remaining ordinal and compound conditional targets. Next operational acceptance: controlled code load, saved Exness halt reconciliation, actual pending/recovery sequences. Historical report audit and sustained capacity tests remain; deployment and payment/email remain external. No new environment variables or migrations.
+
 ## November 10 — existing-phase update (no new phases)
 
 8.6e–f / 8.8c: tested pending-cancel repair loaded into all three workers with positions preserved. Actual post-reload Exness TP1 close and runner break-even confirmed; no blind resend on repeat. 8.5e report evidence repaired and historical allocations resolved;15 legacy signal pairs and unknown origins remain. 2.1–2.2 retained audit rebuilt; it exposes remaining pending-replacement/compound-target implementation, not just market-open tests. [Detailed status, tests and remaining categories](product_reload_reporting_20261110.md). Risk and ML unchanged.

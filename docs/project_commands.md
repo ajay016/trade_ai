@@ -1,3 +1,7 @@
+## November 10 — pending/targeting and recovery verification
+
+Use the panel for normal operation. [Exact test commands and account-scoped recovery equivalents](product_pending_target_recovery_20261110.md#panel-operation-and-optional-commands). Existing saved halts require a passed reconciliation before a separate Start; restarting alone does not clear them. The tested code has not been loaded into existing workers. No new environment variables.
+
 ## November 10 — loaded recovery and reporting corrections
 
 [Current panel steps, reporting-only commands, migration and exact test commands](product_reload_reporting_20261110.md#tests-and-normal-use). All three workers reloaded and listening; do not restart merely to view corrected reports. Reporting migrations0008/0009 are applied locally. Tests: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting portal.test_outcomes_browser --keepdb`. The existing account-scoped `product_report_collect` inherits the approved broker clock; no new .env values. [Normal project start reference](product_project_start_commands.md).

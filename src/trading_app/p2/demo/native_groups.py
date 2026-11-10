@@ -57,7 +57,7 @@ class NativeGroups:
         return dict(snapshot,positions=[p for p in snapshot['positions'] if p['signal_key']==signal_key],
                     pending_orders=[p for p in snapshot['pending_orders'] if p['signal_key']==signal_key])
 
-    def preview(self, pair):
+    def preview(self, pair, *, replacing_pending=None):
         """Reject normal capacity/risk limits BEFORE an engine send intent exists."""
         if getattr(self.broker,'max_active_groups',1)==1:return
         store,evidence,snapshot=self.capture(pair)
@@ -67,7 +67,8 @@ class NativeGroups:
                    **self.amounts(r)) for r in pair]
         lineage=self.lineage(pair)
         store.reserve(pair[0]['signal_key'],**lineage,side=pair[0]['side'],
-                      legs=legs,snapshot=snapshot,now=self.broker.clock(),persist=False)
+                      legs=legs,snapshot=snapshot,now=self.broker.clock(),persist=False,
+                      replacing_pending=replacing_pending)
 
     def lineage(self,pair):
         values=[r.get('entry_lineage') for r in pair]

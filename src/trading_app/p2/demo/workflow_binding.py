@@ -171,7 +171,7 @@ def bind(workflow, record, snapshot, settings, now):
         # executable commands. The future executor must explicitly support them.
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
             reason='CONTEXT_OR_DEPENDENCY_ONLY'
-        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE','ENTRY_AT_OR_BETTER') and exit_band is None:
+        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None:
             # Recognizing a conditional exit is not permission to drop its
             # trigger/tolerance. No new price or risk policy is inferred here.
             reason='PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY'
@@ -190,7 +190,7 @@ def bind(workflow, record, snapshot, settings, now):
         # Acceptance still uses the short processing deadline above. Only an
         # accepted price-triggered close may wait until publication + signal age;
         # immediate amendments in the same message retain the short deadline.
-        conditional_close=op['action']=='CLOSE' and (exit_band is not None or op.get('condition')=='ENTRY_AT_OR_BETTER')
+        conditional_close=op['action']=='CLOSE' and (exit_band is not None or op.get('condition') in ('ENTRY_AT_OR_BETTER','ENTRY_REFERENCE_AT_OR_BETTER'))
         operation_deadline=(timestamp(record['source_at'])+timedelta(seconds=float(settings.max_signal_age_seconds))
                             if conditional_close else deadline)
         result['operations'].append(dict(index=index,operation=op,reason=reason,source_reason=link['reason'],targets=targets,

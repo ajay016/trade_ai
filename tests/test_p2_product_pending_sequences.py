@@ -16,7 +16,9 @@ class ProductPendingSequences(TestCase):
                              ('test_p2_demo.DemoTests.signal_age_seconds','300')]:
             p=patch(target,value,create=True);p.start();self.addCleanup(p.stop)
         with patch('test_p2_account_controller.AccountFeatures',side_effect=lambda **kw:AccountFeatures(**kw,pending_enabled=True)):
-            self.a=fixtures.AccountMessageTests();self.a.setUp()
+            self.a=fixtures.AccountMessageTests()
+            self.a.environment=getattr(self,'environment','demo')
+            self.a.setUp()
         self.addCleanup(self.a.doCleanups)
         self.f=self.a.f;self.c=self.a.session.controller;self.pending=PendingAPI(self.f)
         self.digest=self.f.b.settings.digest

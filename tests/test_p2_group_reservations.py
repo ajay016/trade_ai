@@ -84,6 +84,21 @@ class GroupTests(TestCase):
         self.reserve();self.reconcile(self.evidence(status='PENDING'))
         with self.assertRaisesRegex(ValueError,'EXTRA_NOT_ELIGIBLE'):self.reserve('b','HEDGE','SELL','a')
 
+    def test_pending_replacement_preview_never_releases_persisted_exposure(self):
+        self.reserve();self.reconcile(self.evidence(status='PENDING'))
+        before=self.path.read_bytes()
+        self.reserve('b',persist=False,replacing_pending='a')
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertEqual(self.store.exposure(self.store.read())['risk'],20)
+        with self.assertRaisesRegex(ValueError,'REPLACEMENT_RESERVATION_INVALID'):
+            self.reserve('b',replacing_pending='a')
+        self.assertEqual(self.path.read_bytes(),before)
+
+    def test_pending_replacement_preview_cannot_discard_open_or_unknown_risk(self):
+        self.reserve();self.reconcile(self.evidence())
+        with self.assertRaisesRegex(ValueError,'REPLACEMENT_RESERVATION_INVALID'):
+            self.reserve('b',persist=False,replacing_pending='a')
+
     def test_sl_amendment_never_recycles_budget(self):
         self.reserve();e=self.evidence()
         for v in e.values():v['risk']='0'

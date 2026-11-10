@@ -16,7 +16,7 @@ def conflicting_revision(journal, row):
               'stop_loss','targets','expires_at','operations')
     def contract(r):
         parsed = parse_observation(observation_from_row(r), r['provider_id'], r['revision']).to_dict()
-        if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
+        if parsed['status'] != 'PARSED' or parsed['action'] not in ('NEW_SIGNAL','REPLACE_PENDING'):
             return None
         return [parsed[k] for k in fields]
     initial = contract(row)

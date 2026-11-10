@@ -13,7 +13,7 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.4.4"
+PARSER_VERSION = "gold-explicit-1.4.5"
 PROFILES = {"fxtradingvision": "gold-explicit-v1",
             "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
@@ -112,6 +112,18 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
         return result("UNPARSED", "LINE_LIMIT")
     if not lines:
         return result("IRRELEVANT", "EMPTY_TEXT")
+
+    # A replacement is an instruction about existing pending orders, never a
+    # free-standing new entry. Preserve that distinction through execution.
+    replacement = re.fullmatch(r"CHANGE (BUY|SELL) LIMIT TO THIS[.:]?", lines[0])
+    if replacement:
+        from dataclasses import replace
+        body = replace(event, text="\n".join(lines[1:]), caption=None)
+        parsed = parse_observation(body, provider_id, source_revision)
+        if (parsed.status != 'PARSED' or parsed.action != 'NEW_SIGNAL'
+                or parsed.entry_kind != 'LIMIT' or parsed.side != replacement[1]):
+            return result('UNPARSED', 'INVALID_PENDING_REPLACEMENT_CONTRACT')
+        return replace(parsed, action='REPLACE_PENDING', reason='EXPLICIT_PENDING_REPLACEMENT')
 
     fields = provider_update(lines, NUMBER)
     if fields is not None:

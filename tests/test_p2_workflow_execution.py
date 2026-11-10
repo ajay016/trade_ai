@@ -120,7 +120,10 @@ class WorkflowExecutionTests(TestCase):
             return send(request)
         with patch.object(self.m,'order_send',side_effect=wrapped):self.update('Close this here')
         self.assertEqual(len(self.f.calls),2)
-        self.assertTrue(self.b.engine_path.with_suffix('.stop').exists())
+        # Exact closed-deal readback already proves both closes after the lost
+        # reply. A transport failure alone must not demand a global halt.
+        self.assertFalse(self.b.engine_path.with_suffix('.stop').exists())
+        self.assertIsNone(self.c.execution_error)
         refresh(self.b)
         self.assertEqual(self.event_state()['status'],'PROCESSED')
         self.assertFalse(self.f.f.f.positions)

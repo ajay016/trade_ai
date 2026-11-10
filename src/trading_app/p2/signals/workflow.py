@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-11'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-12'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -59,7 +59,7 @@ def understand(event, provider):
     if any(unicodedata.category(c).startswith('C') and c not in '\r\n\t' for c in body):
         return Intent('UNSUPPORTED',reason='CONTROL_CHARACTER')
     parsed=parse_observation(event,provider,digest(asdict(event)))
-    if parsed.status=='PARSED' and parsed.action=='NEW_SIGNAL':
+    if parsed.status=='PARSED' and parsed.action in ('NEW_SIGNAL','REPLACE_PENDING'):
         if parsed.reason=='EXPLICIT_CLOSE_THEN_ENTRY':
             from trading_app.p2.signals.compound import parts
             prefix,_=parts(event,provider)
@@ -324,11 +324,11 @@ class WorkflowLedger:
                     targets=candidates if len(candidates)==1 else []
                     reason='UNIQUE_SOURCE_CONTEXT' if targets else 'AMBIGUOUS_SOURCE_CONTEXT' if candidates else 'NO_MATCHING_IDEAS'
                     extra['candidates']=candidates
-                if op.condition=='ENTRY_REFERENCE':
+                if op.condition in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER'):
                     targets=[k for k in targets if ideas[k].get('entry_low') is not None and
                              Decimal(ideas[k]['entry_low'])<=Decimal(op.price)<=Decimal(ideas[k]['entry_high'])]
                     if not event.reply_to_message_id:
-                        targets=[k for k,v in ideas.items() if v['side']==op.side and v.get('entry_low') is not None and
+                        targets=[k for k,v in ideas.items() if (op.side is None or v['side']==op.side) and v.get('entry_low') is not None and
                                  Decimal(v['entry_low'])<=Decimal(op.price)<=Decimal(v['entry_high'])]
                     if len(targets)!=1:targets=[];reason='AMBIGUOUS_ENTRY_REFERENCE'
                     else:reason='EXPLICIT_ENTRY_REFERENCE'

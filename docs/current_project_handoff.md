@@ -1,3 +1,13 @@
+## November 10 — pending replacement, message targeting and monitoring recovery
+
+Existing phases **8.6c.3c / 8.6e–f / 8.8c**: implemented exact pending replacement after confirmed cancellation, fill-race/duplicate protection, explicit price-targeted closes and break-even, priced EXTRA and SL-before-entry sequencing. Account-read outages during runner protection and group reconciliation now use bounded retry; uncertain sends remain blocked.
+
+Validation: **386 broad native tests, 95 focused follow-up tests (overlapping coverage), 64 isolated product tests passed**. Retained language check: 2,264 revisions, five additional messages recognized. No broker orders or trading-service changes. At 13:10 Dhaka, IC Markets was listening; both Exness workers needed reconciliation after saved overnight stops. All three accounts were flat. New code is not yet loaded into existing workers. Risk/lot settings match the preceding verified snapshot; ML unchanged.
+
+[Detailed results, limitations, panel recovery steps and test commands](product_pending_target_recovery_20261110.md). [Current checklist by Local PC / Live server / Payment + email](product_remaining_work.md).
+
+Next implementation: remaining ordinal and compound conditional targets. Next operational acceptance: controlled code load, saved Exness halt reconciliation, actual pending/recovery sequences. Historical report audit and sustained capacity tests remain; deployment and payment/email remain external. No new environment variables or migrations.
+
 ## November 10 — recovery fix loaded, report gaps repaired, retained audit refreshed
 
 [Exact work, results, commands and blockers](product_reload_reporting_20261110.md). Sequential approved reload returned all three demo workers to Listening; six existing positions and their protection unchanged across reload, risk/lot hashes unchanged. Native pending-cancel lost-response fix is loaded. A later real channel entry filled both owner Exness legs; TP1 closed and automatic runner SL-to-entry succeeded with one native amendment. IC/customer entries retained margin rejections and did not retarget older positions. All workers remained healthy.
