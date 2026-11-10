@@ -1,3 +1,11 @@
+November 11 — lost pending response recovery (8.6e–f / 8.8c):
+- `src/trading_app/p2/demo/lost_pending.py`: uniquely correlates the saved pending contract with current/history orders; never resends.
+- `native_broker.py`, `engine.py`: persist pending send proof and reconcile accepted/terminal results; settle fill/expiry/cancellation races without false halts.
+- `tests/test_p2_lost_pending.py`, `tests/test_p2_product_lost_pending.py`: native and full product recovery, targeting, restart, demo/real identity regressions.
+- `web/scripts/demo_pending_reply_acceptance.py`, `demo_response_fault_worker.py`, `demo_pair_acceptance.py`: isolated opt-in demo reply suppression and exact-ticket restart/consecutive-pair acceptance.
+- `web/scripts/demo_history_check.py`, `tests/test_demo_history_check.py`, `tests/test_demo_pending_acceptance.py`: independent broker-history duplicate/fill audit and acceptance validation.
+- `docs/product_pending_response_recovery_20261111.md`: results, limitations, operator commands and remaining work.
+
 November 11 recovery continuation:
 - `src/trading_app/p2/demo/lost_entry.py`: exact, read-only market-entry correlation after a lost native reply.
 - `src/trading_app/p2/demo/native_broker.py`: persists the contract before sending, reconciles lost responses without resend.

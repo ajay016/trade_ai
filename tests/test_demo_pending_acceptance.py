@@ -78,3 +78,15 @@ class PendingAcceptanceTests(TestCase):
             module.exercise_entry_stop(accounts=[account],send=send,attempts=Mock(),record=Mock(),pump=Mock(),wait_for=Mock(),
                 mid=1,snapshot=lambda a:dict(positions=0,pending=0,position_details=[]),side='SELL')
         self.assertEqual(send.call_args.args,(101,'Close this here',1))
+
+    def test_pending_reply_coverage_accepts_done_and_placed_but_not_rejections_or_duplicates(self):
+        from demo_pending_reply_acceptance import verify_reply_loss
+        for code in (10008,10009):
+            f={'pending_'+str(i):dict(retcode=code,order=i,deal=0) for i in range(1,5)}
+            f['cancel']=dict(retcode=10009,order=1)
+            verify_reply_loss([f],1)
+            for key,change in [('pending_1',{'retcode':10013}),('pending_1',{'deal':12}),
+                               ('pending_2',{'order':1}),('cancel',{'order':9})]:
+                bad=deepcopy(f);bad[key].update(change)
+                with self.assertRaises(ValueError):verify_reply_loss([bad],1)
+            with self.assertRaises(ValueError):verify_reply_loss([f],2)

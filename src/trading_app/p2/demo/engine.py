@@ -421,7 +421,14 @@ class Engine:
                             # preserve any accepted first leg, never chase the price.
                             invalid_unsent_limit = (signal.get('entry_kind')=='LIMIT'
                                 and str(error)=='P2_DEMO_LIMIT_NOT_RESTING')
-                            if leg is None and not stale_unsent and (invalid_unsent_limit or str(error) in retry_rejections):
+                            # A just-placed limit can fill before allocation two.
+                            # Preserve that proven protected fill when the existing
+                            # exposure rule rejects leg two; never resend or relax it.
+                            filled_limit_first = (signal.get('entry_kind')=='LIMIT' and index==1
+                                and leg is None and str(error)=='P2_DEMO_EXPOSURE_LIMIT'
+                                and len(record['legs'])==1
+                                and confirmed(record['legs'][0]['request'],broker.evidence(record['legs'][0]['request'])))
+                            if leg is None and not stale_unsent and (invalid_unsent_limit or filled_limit_first or str(error) in retry_rejections):
                                 record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
                                     completion='PARTIAL_PAIR_QUOTE_MOVED' if index else 'UNSENT_QUOTE_MOVED',
                                     unsent_allocations=[2] if index else [1,2],
@@ -458,10 +465,11 @@ class Engine:
                         break
                     if not accepted(request,evidence):
                         from trading_app.p2.demo.pending import terminal_confirmed
-                        if evidence.get('status')=='REJECTED' and terminal_confirmed(request,evidence):
-                            leg['status']='REJECTED'
+                        if (evidence.get('status')=='REJECTED' or request.get('entry_kind')=='LIMIT') and terminal_confirmed(request,evidence):
+                            leg['status']=evidence['status']
                             record.update(state='OPEN_PARTIAL' if index else 'SETTLED',
-                                completion='BROKER_REJECTED',unsent_allocations=[] if index else [2])
+                                completion='BROKER_REJECTED' if evidence['status']=='REJECTED' else 'PENDING_TERMINATED_BEFORE_CONFIRMATION',
+                                unsent_allocations=[] if index else [2])
                             atomic_json(self.path,state)
                             return record
                         raise ValueError('P2_DEMO_FILL_UNCONFIRMED')
@@ -681,7 +689,7 @@ class Engine:
                 # Explicit skip proof or checked recovery can retire a partial
                 # pair. An uncertain one-leg record still cannot clear itself.
                 recovered_partial = (len(statuses)==1 and
-                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED','BROKER_REJECTED'})
+                                     record.get('completion') in {'PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED','PAIR_WITH_UNSENT_ALLOCATIONS','PARTIAL_PAIR_SLIPPAGE','PARTIAL_PAIR_QUOTE_MOVED','BROKER_REJECTED','PENDING_TERMINATED_BEFORE_CONFIRMATION'})
                 if (len(statuses)==2 or recovered_partial) and all(s in {'CLOSED','CANCELED','EXPIRED','REJECTED','NOT_SENT'} for s in statuses):
                     record['state']='SETTLED'
                 elif (len(statuses)==1 and statuses[0] in ('FILLED','PENDING') and

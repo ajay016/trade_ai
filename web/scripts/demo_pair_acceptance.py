@@ -45,7 +45,7 @@ def isolated_gateway():
                 ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0,lost_pending_responses=False,acceptance_broker=None):
     from demo_gateway_recovery import validate_outage
     validate_outage(gateway_outage_seconds,setup_only)
     import django
@@ -59,6 +59,10 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
                  account__owner__username='platformowner').select_related('account__owner'))
     if len(accounts)!=2 or {c.account.broker for c in accounts}!={'Exness','IC Markets'}:
         raise RuntimeError('Expected one approved Exness and one approved IC Markets owner demo.')
+    if acceptance_broker:
+        if not lost_pending_responses or acceptance_broker not in ('Exness','IC Markets'):
+            raise ValueError('Single broker scope is only supported for pending response acceptance')
+        accounts=[c for c in accounts if c.account.broker==acceptance_broker]
     if not source_workers_idle([c.account_id for c in accounts]):
         raise RuntimeError('Stop only the selected source demo workers before isolated acceptance.')
     items=[]
@@ -93,7 +97,7 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--gateway-outage-seconds',str(gateway_outage_seconds)] if gateway_outage_seconds else [])+(['--test-recovery'] if recovery_test else [])+(['--terminal-recovery'] if terminal_recovery else [])+(['--full-sequence'] if full_sequence else [])+(['--lost-responses'] if lost_responses else [])+(['--broker-read-outage-seconds',str(broker_read_outage_seconds)] if broker_read_outage_seconds else [])+(['--pending-sequence'] if pending_sequence else [])+(['--entry-stop-only','--entry-stop-side',entry_stop_side] if entry_stop_only else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--gateway-outage-seconds',str(gateway_outage_seconds)] if gateway_outage_seconds else [])+(['--test-recovery'] if recovery_test else [])+(['--terminal-recovery'] if terminal_recovery else [])+(['--full-sequence'] if full_sequence else [])+(['--lost-responses'] if lost_responses else [])+(['--lost-pending-responses'] if lost_pending_responses else [])+(['--broker-read-outage-seconds',str(broker_read_outage_seconds)] if broker_read_outage_seconds else [])+(['--pending-sequence'] if pending_sequence else [])+(['--entry-stop-only','--entry-stop-side',entry_stop_side] if entry_stop_only else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
     return result.returncode
 
@@ -200,7 +204,7 @@ def read_demo(manifest, *, inspect_exposure=False):
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0,lost_pending_responses=False):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -237,11 +241,11 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
     preflights={}
     from operations.account_supervisor import launch
     def test_launch(path,secret):
-        if not (lost_responses or broker_read_outage_seconds):return launch(path,secret,profile=runtime/(path.stem+'.prof'))
+        if not (lost_responses or broker_read_outage_seconds or lost_pending_responses):return launch(path,secret,profile=runtime/(path.stem+'.prof'))
         from operations.account_supervisor import worker_command
         def command(action,config):
             args=worker_command(action,config)
-            return [args[0],str(ROOT/'web/scripts/demo_response_fault_worker.py')]+(['--lose-replies'] if lost_responses else [])+args[3:]
+            return [args[0],str(ROOT/'web/scripts/demo_response_fault_worker.py')]+(['--lose-replies'] if lost_responses else [])+(['--lose-pending-replies'] if lost_pending_responses else [])+args[3:]
         with patch('operations.account_supervisor.worker_command',side_effect=command):
             return launch(path,secret)
     supervisor=Supervisor(str(host.pk),runtime/'configs',launcher=test_launch)
@@ -339,9 +343,9 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         before={a.pk:set(json.loads((runtime/'workspaces'/str(a.pk)/'native.json').read_text())['attempts']) for a in accounts}
         counts_before=(NativeGrantEvent.objects.count(),LiveSignalDelivery.objects.count())
         def online():
-            return AccountLease.objects.filter(expires_at__gt=clock.now()).count()==2
+            return AccountLease.objects.filter(expires_at__gt=clock.now()).count()==len(accounts)
         wait_for(online,60)
-        record('two account leases active')
+        record('account leases active',count=len(accounts))
         if recovery_test:
             def running(a):
                 report=runtime/'workspaces'/str(a)/'runtime.json'
@@ -455,7 +459,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             payload=dict(event_key=str(uuid4()),message_id=mid,kind='new',reply_to=reply,
                  reply_to_chat_id=None,text=text,published_at=at,observed_at=at,edited_at=None,capture_mode='LIVE_CAPTURE')
             ack=ingest(stream.pk,publisher,payload)
-            wait_for(lambda:LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key'],state='done').count()==2,30)
+            wait_for(lambda:LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key'],state='done').count()==len(accounts),30)
             decisions=list(LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key']).values('account__broker','state','outcome','decision'))
             record('test instruction',message=mid,text=text,deliveries=ack['deliveries'],decisions=decisions)
             return decisions
@@ -465,7 +469,13 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         mid=int(time.time())
         expected={a.pk:2 for a in accounts}
         terminal_states={'CLOSED'}
-        if entry_stop_only:
+        if lost_pending_responses:
+            from demo_pending_reply_acceptance import exercise as pending_reply
+            expected=pending_reply(accounts=accounts,send=send,attempts=current_attempts,record=record,
+                wait_for=wait_for,supervisor=supervisor,mid=mid,
+                snapshot=lambda a:read_demo(AccountConfiguration.objects.get(account=a,state='APPROVED').manifest,inspect_exposure=True))
+            terminal_states={'CANCELED'}
+        elif entry_stop_only:
             from demo_pending_acceptance import exercise_entry_stop
             expected=exercise_entry_stop(accounts=accounts,send=send,attempts=current_attempts,record=record,
                 pump=pump,wait_for=wait_for,mid=mid,side=entry_stop_side,
@@ -510,7 +520,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             send(mid+2,f'Move TP2 to {entry-11}',mid)
             send(mid+3,'Close TP1 here',mid)
             send(mid+4,'Close TP2 here',mid)
-        elif not (pending_sequence or pending_replacement or natural_pending or entry_stop_only):
+        elif not (pending_sequence or pending_replacement or natural_pending or entry_stop_only or lost_pending_responses):
             send(mid+1,'Close TP1 here and move SL to entry',mid)
             send(mid+2,'Close TP2 here',mid)
         # A delivery acknowledgement records interpretation, not a broker close.
@@ -540,6 +550,11 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
         for account in accounts:
             if len(results['broker'][account.broker])!=expected[account.pk] or any(r['state'] not in terminal_states for r in results['broker'][account.broker]):
                 raise RuntimeError('At least one broker did not confirm all admitted test trades closed.')
+        if lost_pending_responses:
+            faults=[json.loads(p.read_text()) for p in (runtime/'configs').glob('*.reply-loss.json')]
+            from demo_pending_reply_acceptance import verify_reply_loss
+            verify_reply_loss(faults,len(accounts))
+            record('lost pending replies verified',brokers=len(accounts),placements_per_broker=4,cancel_reply_hidden_per_broker=1)
         if lost_responses:
             faults=[json.loads(p.read_text()) for p in (runtime/'configs').glob('*.reply-loss.json')]
             coverage={kind:sum(kind in f and f[kind].get('retcode')==10009 for f in faults)
@@ -605,6 +620,8 @@ if __name__=='__main__':
     parser.add_argument('--terminal-recovery',action='store_true',help='Flat isolated demo-terminal disconnect and automatic reconnect; cannot use existing terminals.')
     parser.add_argument('--test-recovery',action='store_true',help='While flat, interrupt each isolated worker and verify its peer continues before any order sequence.')
     parser.add_argument('--broker-read-outage-seconds',type=int,choices=(0,180),default=0,help='Withhold native account reads for 180 seconds per isolated demo worker; not a network outage.')
+    parser.add_argument('--acceptance-broker',choices=('Exness','IC Markets'),help='Optional single enrolled owner demo broker for pending reply acceptance.')
+    parser.add_argument('--lost-pending-responses',action='store_true',help='Two consecutive pending pairs per demo broker with placement/cancel replies withheld and worker restart.')
     parser.add_argument('--lost-responses',action='store_true',help='Isolated demo only: withhold first entry, amendment and close replies after native execution.')
     parser.add_argument('--full-sequence',action='store_true',help='Opt-in OPEN/EXTRA/details/SL/TP/wrong-target/close/consecutive-entry demo sequence.')
     parser.add_argument('--entry-stop-only',action='store_true',help='One bounded market pair per broker to verify TP1 close, entry SL and TP2 close.')
@@ -622,10 +639,14 @@ if __name__=='__main__':
         parser.error('Pending sequence is a separate order-enabled acceptance scenario.')
     if options.entry_stop_only and any((options.pending_sequence,options.pending_replacement,options.natural_pending,options.full_sequence,options.test_recovery,options.setup_only,options.clean_login)):
         parser.error('Entry-stop acceptance is a separate bounded order sequence.')
+    if options.lost_pending_responses and any((options.full_sequence,options.test_recovery,options.setup_only,options.clean_login,options.lost_responses,options.pending_sequence,options.pending_replacement,options.natural_pending,options.entry_stop_only,options.terminal_recovery,options.broker_read_outage_seconds)):
+        parser.error('Pending reply loss is a separate bounded scenario.')
     if options.terminal_recovery and (options.existing_terminals or options.clean_login):
         parser.error('Terminal disconnect test requires isolated fresh demo terminals.')
     if options.lost_responses and any((options.setup_only,options.pending_sequence,options.pending_replacement,options.natural_pending,options.entry_stop_only,options.clean_login)):
         parser.error('Lost-response test requires its standalone pair or --full-sequence.')
+    if options.acceptance_broker and (not options.run_demo or not options.lost_pending_responses or options.retry_run):
+        parser.error('Broker selection requires a fresh --run-demo --lost-pending-responses run.')
     if options.isolated_gateway:
         isolated_gateway();raise SystemExit(0)
     if options.clean_login:
@@ -638,5 +659,5 @@ if __name__=='__main__':
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
     raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds))
+                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds,lost_pending_responses=options.lost_pending_responses,acceptance_broker=options.acceptance_broker) if options.run_demo else
+                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds,lost_pending_responses=options.lost_pending_responses))

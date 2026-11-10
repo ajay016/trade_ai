@@ -1,7 +1,7 @@
 from copy import deepcopy
 from types import SimpleNamespace as Bag
 from unittest import TestCase
-from demo_history_check import audit
+from demo_history_check import audit, audit_pending
 
 
 class HistoryAuditTests(TestCase):
@@ -26,3 +26,11 @@ class HistoryAuditTests(TestCase):
         with self.assertRaisesRegex(ValueError,'Duplicate journal'):audit(self.deals,self.attempts*2)
         self.attempts[0]['status']='FILLED'
         with self.assertRaisesRegex(ValueError,'Closed acceptance'):audit(self.deals,self.attempts)
+
+    def test_pending_history_exact_and_unfilled(self):
+        self.attempts[0].update(status='CANCELED',evidence={'history_verified':True})
+        orders=[Bag(ticket=10,magic=26091801)]
+        self.assertEqual(audit_pending(orders,[],self.attempts)['duplicate_orders'],0)
+        for rows in ([],orders*2,[Bag(ticket=99,magic=26091801)]):
+            with self.assertRaises(ValueError):audit_pending(rows,[],self.attempts)
+        with self.assertRaisesRegex(ValueError,'unexpectedly filled'):audit_pending(orders,self.deals,self.attempts)

@@ -7,6 +7,8 @@ import sys
 def main():
     lose_replies = '--lose-replies' in sys.argv
     if lose_replies: sys.argv.remove('--lose-replies')
+    lose_pending = '--lose-pending-replies' in sys.argv
+    if lose_pending: sys.argv.remove('--lose-pending-replies')
     from trading_app.p2.demo.account_launcher import load_config
     path = Path(sys.argv[sys.argv.index('--config')+1]).resolve()
     root = Path(__file__).resolve().parents[2] / 'data/product_platform/acceptance'
@@ -32,6 +34,12 @@ def main():
                 else 'close' if request['action'] == mt5.TRADE_ACTION_DEAL
                 else 'protection' if request['action'] == mt5.TRADE_ACTION_SLTP else None)
         inject = lose_replies and kind is not None and kind not in state
+        if lose_pending:
+            if request['action']==mt5.TRADE_ACTION_PENDING:
+                count=sum(k.startswith('pending_') for k in state)
+                kind='pending_'+str(count+1);inject=count<4
+            elif request['action']==mt5.TRADE_ACTION_REMOVE:
+                kind='cancel';inject=kind not in state
         if inject:
             state[kind] = {'attempted': True}
             faults.write_text(json.dumps(state), encoding='utf8')

@@ -454,6 +454,8 @@ class NativeBroker(NativeChecks):
                 attempt['send_contract'] = dict(comment=native['comment'], magic=native['magic'],
                     symbol=native['symbol'], type=native['type'], volume_initial=request['volume'],
                     sl=request['sl'], tp=request['tp'])
+            else:
+                attempt['pending_send_contract'] = dict(native)
             state['attempts'][request['client_key']] = attempt
             # The second journal protects even direct adapter calls and a crash
             # after the native side effect but before its response is persisted.
@@ -480,7 +482,8 @@ class NativeBroker(NativeChecks):
                     break
                 time.sleep(delay)
                 evidence = self.evidence(request)
-            if send_error is not None and not confirmed(request, evidence):
+            if send_error is not None and not (accepted(request, evidence)
+                    or request.get('entry_kind')=='LIMIT' and terminal_confirmed(request,evidence)):
                 raise send_error
             if evidence.get('recovered_order_ticket'):
                 attempt['order_ticket'] = evidence['recovered_order_ticket']
@@ -511,7 +514,10 @@ class NativeBroker(NativeChecks):
             return unknown
         recovered_ticket = None
         if not attempt.get('order_ticket'):
-            from .lost_entry import recover_ticket
+            if request.get('entry_kind')=='LIMIT':
+                from .lost_pending import recover_ticket
+            else:
+                from .lost_entry import recover_ticket
             recovered_ticket = recover_ticket(self, request, attempt, state)
             if not recovered_ticket:
                 return unknown
@@ -520,6 +526,8 @@ class NativeBroker(NativeChecks):
         if request.get('entry_kind')=='LIMIT':
             order_evidence=self.limit_evidence(request,attempt)
             if order_evidence is not None:
+                if recovered_ticket and (pending_confirmed(request,order_evidence) or terminal_confirmed(request,order_evidence)):
+                    order_evidence['recovered_order_ticket']=recovered_ticket
                 return order_evidence
         lookup, lookup_error = 'ORDER_TICKET', None
         cached_deals = None
@@ -730,8 +738,8 @@ class NativeBroker(NativeChecks):
             for attempt in state['attempts'].values():
                 evidence = self.evidence(attempt['request'])
                 attempt['evidence'] = evidence
-                if evidence.get('recovered_order_ticket') and (confirmed(attempt['request'], evidence)
-                        or (evidence['status']=='CLOSED' and evidence.get('history_verified'))):
+                if evidence.get('recovered_order_ticket') and (accepted(attempt['request'], evidence)
+                        or terminal_confirmed(attempt['request'],evidence)):
                     attempt['order_ticket'] = evidence['recovered_order_ticket']
                     attempt['response_recovered'] = True
                 if confirmed(attempt['request'],evidence):attempt['protection_verified']=True
