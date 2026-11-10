@@ -89,7 +89,7 @@ class NativeGroups:
         start=number(evidence['price']) if evidence and evidence.get('status')=='FILLED' else (
             number(request['price'])+direction*number(request['slippage_buffer']))
         sl=number(evidence['sl']) if evidence and evidence.get('status')=='FILLED' else number(request['sl'])
-        volume=float(number(request['volume'],positive=True))
+        volume=float(number(evidence['volume'] if evidence and evidence.get('status')=='FILLED' else request['volume'],positive=True))
         loss=m.order_calc_profit(side,request['symbol'],volume,float(start),float(sl))
         margin=m.order_calc_margin(side,request['symbol'],volume,float(start))
         if loss is None or margin is None:raise ValueError('P2_GROUP_BROKER_CALCULATION_UNAVAILABLE')

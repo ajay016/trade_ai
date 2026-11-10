@@ -178,11 +178,12 @@ def confirmed(request, evidence):
     tp_matches=(evidence.get('tp') is not None and number(evidence['tp'])==number(expected['tp']))
     if not tp_matches and evidence.get('tp_drift'):
         tp_matches=valid_tp_drift(request,evidence,expected)
+    from .partial_reduction import volume_confirmed
     return (evidence.get('status')=='FILLED' and evidence.get('client_key')==request['client_key'] and
             evidence.get('price') is not None and
             direction*(number(evidence['price'],positive=True)-number(request['sl']))>0 and
             direction*(number(request['tp'])-number(evidence['price'],positive=True))>0 and
-            all(evidence.get(k)==request[k] for k in ('side','symbol','volume')) and
+            all(evidence.get(k)==request[k] for k in ('side','symbol')) and volume_confirmed(request,evidence) and
             evidence.get('sl') is not None and number(evidence['sl'])==number(expected['sl']) and tp_matches)
 
 

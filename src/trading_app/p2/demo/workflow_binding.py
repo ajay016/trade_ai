@@ -106,7 +106,7 @@ def capture(controller, workflow):
                 raw=broker.source.module.symbol_info(request['symbol'])
                 step=getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
                 if (p['side']!=request['side'] or p['symbol']!=request['symbol'] or
-                    number(p['volume'])!=number(request['volume']) or
+                    number(p['volume'])!=number(evidence['volume']) or
                     any(broker_price(p[k],step)!=number(evidence[k]) for k in ('sl','tp')) or
                     number(p['entry'])!=number(evidence['price'])):
                     raise ValueError('P2_BINDING_POSITION_CHANGED')

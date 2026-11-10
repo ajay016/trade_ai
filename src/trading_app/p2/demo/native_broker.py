@@ -544,6 +544,7 @@ class NativeBroker(NativeChecks):
         opening = [d for d in deals if d.entry == 0]; closing = [d for d in deals if d.entry == 1]
         if len(opening) != 1 or opening[0].ticket != entry.ticket or any(d.type != 1-expected_side for d in closing):
             return unknown
+        if any(number(d.volume)<=0 for d in closing):return unknown
         exit_volume = sum(number(d.volume) for d in closing)
         costs = {k: str(sum(signed(getattr(d, k, None)) for d in deals)) for k in ('profit', 'commission', 'swap', 'fee')}
         net = str(sum(signed(value) for value in costs.values()))
@@ -560,12 +561,25 @@ class NativeBroker(NativeChecks):
         for effect in chronology.values():
             if effect:effect['at']=utc_fill_time(self.source,timestamp(effect['at'])).isoformat()
         base.update(chronology)
-        base['closed_by_tp']=bool(len(closing)==1 and getattr(closing[0],'reason',None)==getattr(m,'DEAL_REASON_TP',5))
+        from .partial_reduction import final_exit_by_tp
+        base['closed_by_tp']=final_exit_by_tp(closing,getattr(m,'DEAL_REASON_TP',5))
         if not present and exit_volume == number(request['volume']):
             return base | {'status': 'CLOSED', 'history_verified': True}
-        if len(present) != 1 or exit_volume != 0:
+        if len(present) != 1:
             return unknown
         p = present[0]
+        # A manual partial close is not an opening partial fill. Keep the full
+        # immutable opening request, prove every exit against its position ID,
+        # then manage only the exact positive remainder observed at the broker.
+        if exit_volume:
+            remaining=number(p.volume)
+            if (remaining<=0 or remaining+exit_volume!=number(entry.volume)
+                    or p.symbol!=entry.symbol or p.type!=expected_side
+                    or number(p.price_open)!=number(entry.price)):
+                return unknown
+            base.update(history_verified=True,close=None,partial_reduction=dict(
+                request_digest=fingerprint(request),position_id=int(entry.position_id),
+                original_volume=request['volume'],closed_volume=str(exit_volume),remaining_volume=str(remaining)))
         raw=m.symbol_info(request['symbol'])
         step=getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
         def canonical(name, value):
@@ -848,7 +862,7 @@ class NativeBroker(NativeChecks):
                 raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')
             from trading_app.p2.demo.management_execution import protection
             targets=protection(self,request)
-            if (p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(request['volume']) or
+            if (p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(evidence['volume']) or
                 p.type!=(m.ORDER_TYPE_BUY if request['side']=='BUY' else m.ORDER_TYPE_SELL) or
                 number(p.sl)!=number(targets['sl']) or number(p.tp)!=number(targets['tp'])):
                 raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')

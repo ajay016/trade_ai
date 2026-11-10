@@ -61,6 +61,32 @@ class OutcomeTests(TestCase):
         self.assertEqual(list(AllocationOutcome.objects.values_list('net',flat=True)),[Decimal('8.5')]*2)
         summary=SignalOutcome.objects.get();self.assertEqual(summary.state,'COMPLETED');self.assertEqual(Decimal(summary.totals['USD']),17)
 
+    def test_verified_partial_exit_is_open_until_all_volume_closes(self):
+        closing=self.capture['deals'][1];closing['volume']=.01
+        self.capture['positions']=[dict(ticket=901,identifier=101,symbol='XAUUSD',type=0,volume=.01,
+            price_open=4000,price_current=4002,sl=3980,tp=4010,profit=2,swap=0,
+            time_msc=self.capture['deals'][0]['time_msc'])]
+        attempt=self.ledger['attempts']['target-1'];attempt['status']='FILLED';attempt['evidence']['status']='FILLED'
+        self.apply();row=AllocationOutcome.objects.get(allocation=1)
+        self.assertEqual(row.state,'OPEN');self.assertEqual(row.reason,'PARTIAL_EXIT_POSITION_OPEN')
+        self.assertEqual(row.exit_volume,Decimal('.01'));self.assertIsNone(row.net)
+        self.assertEqual(self.apply()['outcomes']['updated_allocations'],0)
+        last=copy.deepcopy(closing);last.update(ticket=12,profit=3,time_msc=closing['time_msc']+1000)
+        self.capture['deals'].append(last);self.capture['positions']=[]
+        self.capture.update(collection_id=str(uuid.uuid4()),observed_at=timezone.now().isoformat())
+        attempt['status']='CLOSED';attempt['evidence'].update(status='CLOSED',deal_tickets=[10,11,12],
+            net_realized_usd='10.5',broker_amounts_signed=dict(profit='13',commission='-1.5',swap='-.5',fee='-.5'))
+        self.apply();row.refresh_from_db()
+        self.assertEqual(row.state,'CLOSED');self.assertEqual(row.net,Decimal('10.5'))
+
+    def test_partial_history_without_matching_remainder_stays_incomplete(self):
+        self.capture['deals'][1]['volume']=.01
+        attempt=self.ledger['attempts']['target-1'];attempt['status']='FILLED';attempt['evidence']['status']='FILLED'
+        self.capture['positions']=[dict(ticket=901,identifier=101,symbol='XAUUSD',type=0,volume=.02,
+            price_open=4000,price_current=4002,sl=3980,tp=4010,profit=2,swap=0,
+            time_msc=self.capture['deals'][0]['time_msc'])]
+        self.apply();self.assertEqual(AllocationOutcome.objects.get(allocation=1).state,'INCOMPLETE')
+
     def test_tp1_closed_tp2_open_then_closed_and_older_capture(self):
         final=copy.deepcopy(self.capture);finalledger=copy.deepcopy(self.ledger)
         self.capture['deals']=[d for d in self.capture['deals'] if d['ticket']!=21]

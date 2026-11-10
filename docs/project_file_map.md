@@ -1,3 +1,7 @@
+Final check November 10, 23:44:31 Dhaka: all three demo workers are Listening for signals with the tested fixes loaded; publisher alive. Broker check at 23:43 showed all accounts flat with zero pending orders. Risk-policy hashes and per-account lot overrides/revisions match the pre-test snapshot. Entry-attempt counts stayed 24 Exness, 16 IC Markets, 32 customer: no duplicate entries. No new environment variables or migrations. ML unchanged.
+
+November 10 partial-reduction repair: `src/trading_app/p2/demo/partial_reduction.py` validates a history-proven remainder and final broker-TP completion. Native evidence, workflow binding, management retries/execution and group reservations consume it without changing the original request. `tests/test_p2_partial_manual.py` exercises the complete demo/simulated-real sequence. `web/scripts/demo_manual_reduction.py` is an explicit demo-only, one-send external partial-close acceptance helper; `tests/test_demo_manual_reduction.py` validates broker-sized remainders. Reporting outcomes/views/tests recognize a verified partial/open allocation. Details: [repair and actual results](product_partial_manual_reduction_20261110.md). No ML files changed.
+
 November 10 — broker-disconnect recovery and actual entry-stop acceptance:
 - `src/trading_app/p2/demo/product_source.py`: reject cached account identity when terminal disconnected.
 - `src/trading_app/p2/demo/account_runtime.py`: sustained broker-read failure releases the session for read-only host recovery.

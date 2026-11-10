@@ -21,7 +21,12 @@ def unchanged(broker, request, action):
     if evidence.get('status') != 'FILLED':
         return False
     position = owned_position(broker, request, evidence)
-    return contract(position) == action.get('before_position')
+    current=contract(position);before=action.get('before_position') or {}
+    if current==before:return True
+    from .partial_reduction import reduced_since
+    return (current.keys()==before.keys()
+            and all(current[k]==before[k] for k in current if k!='volume')
+            and reduced_since(request,evidence,before.get('volume')))
 
 
 def defer_rejection(broker, request, key):

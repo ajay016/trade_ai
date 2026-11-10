@@ -116,10 +116,10 @@ def projection(attempt, capture, deals):
     if status == 'CLOSED' and row['exit_volume'] == requested and not present:
         row.update(state='CLOSED', reason='ENTRY_EXIT_AND_COSTS_VERIFIED', net=net,
             closed_at=max(report_at(d) for d in exits))
-    elif (status == 'FILLED' and row['exit_volume'] == 0 and len(present) == 1
-          and number(present[0]['volume']) == requested and present[0]['symbol'] == req['symbol']
+    elif (status == 'FILLED' and len(present) == 1 and number(present[0]['volume']) > 0
+          and number(present[0]['volume']) + row['exit_volume'] == requested and present[0]['symbol'] == req['symbol']
           and present[0]['type'] == (0 if req['side'] == 'BUY' else 1)):
-        row.update(state='OPEN', reason='POSITION_OPEN_AT_CAPTURE')
+        row.update(state='OPEN', reason='PARTIAL_EXIT_POSITION_OPEN' if row['exit_volume'] else 'POSITION_OPEN_AT_CAPTURE')
     else:
         row['reason'] = 'PARTIAL_EXIT_OR_POSITION_MISMATCH'
     return row

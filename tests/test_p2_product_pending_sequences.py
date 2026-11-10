@@ -129,6 +129,7 @@ class ProductPendingSequences(TestCase):
         self.f.m.raw.bid=2999.7;self.f.m.raw.ask=2999.9
         self.pending.tick();self.c.status('CONNECTED_IDLE')
         before={p.identifier for p in self.f.n.positions}
+        before_stops={p.identifier:p.sl for p in self.f.n.positions}
         old=self.a.job('Move SL to entry',51,50)
         self.a.session.__exit__(None,None,None)
         self.f.clock.sleep(30)
@@ -140,7 +141,9 @@ class ProductPendingSequences(TestCase):
         # and observation times. It cannot masquerade as a new instruction.
         old['lease_until']=(self.f.clock.now()+timedelta(seconds=30)).isoformat()
         self.a.client.claim.return_value=old;process_once(self.a.session,self.a.client)
-        self.assertTrue(all(p.sl==2982 for p in self.f.n.positions))
+        # Subclasses use a different initial stop. An expired receipt must
+        # preserve whichever protection was actually installed, not a literal.
+        self.assertEqual({p.identifier:p.sl for p in self.f.n.positions},before_stops)
         self.f.m.raw.bid=3002;self.f.m.raw.ask=3002.2
         self.send('Move SL to entry',52,50)
         self.assertEqual({p.identifier for p in self.f.n.positions},before)

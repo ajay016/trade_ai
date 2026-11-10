@@ -70,7 +70,8 @@ def owned_position(broker,request,evidence):
     found=[p for p in positions if p.identifier==evidence.get('position_id')]
     if len(found)!=1:raise ValueError('P2_MANAGEMENT_POSITION_NOT_OPEN')
     p=found[0];m=broker.source.module
-    if (p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(request['volume']) or
+    from .partial_reduction import volume_confirmed
+    if (not volume_confirmed(request,evidence) or p.ticket<=0 or p.symbol!=request['symbol'] or number(p.volume)!=number(evidence['volume']) or
             p.type!=(m.ORDER_TYPE_BUY if request['side']=='BUY' else m.ORDER_TYPE_SELL)):
         raise ValueError('P2_MANAGEMENT_POSITION_MISMATCH')
     return p
@@ -130,8 +131,10 @@ def prepare(broker,request,operation,key,deadline):
             raise ValueError('P2_MANAGEMENT_INVALID_EXIT_RANGE')
         snapshot,_=check_quote(broker,request,band)
     frozen=operation.get('expected_position')
+    from .partial_reduction import reduced_since
     if frozen and (p.identifier!=frozen['position_id'] or p.ticket!=frozen['ticket'] or
-                   number(p.volume)!=number(frozen['volume']) or number(p.price_open)!=number(frozen['entry'])):
+                   (number(p.volume)!=number(frozen['volume']) and not reduced_since(request,evidence,frozen['volume']))
+                   or number(p.price_open)!=number(frozen['entry'])):
         raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
     entry_exit=operation.get('exit_at_entry',False)
     if entry_exit:
