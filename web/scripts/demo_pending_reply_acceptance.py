@@ -1,4 +1,5 @@
 """Pending-reply loss through isolated product workers, preserving risk policy."""
+from datetime import datetime
 from decimal import Decimal, ROUND_CEILING
 import json
 from pathlib import Path
@@ -19,7 +20,7 @@ def verify_reply_loss(faults, broker_count):
             raise ValueError('Pending/cancel response-loss coverage incomplete')
 
 
-def exercise(*,accounts,send,attempts,record,wait_for,supervisor,mid,snapshot):
+def exercise(*,accounts,send,attempts,record,wait_for,supervisor,mid,snapshot,network=None):
     from operations.models import AccountLease
     from django.conf import settings
     from django.utils import timezone
@@ -34,18 +35,22 @@ def exercise(*,accounts,send,attempts,record,wait_for,supervisor,mid,snapshot):
     try:
         started=True;send(mid,idea(entry))
         signatures={a.pk:pending_signature(attempts(a)) for a in accounts}
-        if any(not all(r.get('response_recovered') for r in attempts(a)) for a in accounts):
+        if network is None and any(not all(r.get('response_recovered') for r in attempts(a)) for a in accounts):
             raise RuntimeError('Every pending allocation must have recovered its withheld reply')
         send(mid+1,'CANCEL',mid+999999)
         for index,a in enumerate(accounts):
             if pending_signature(attempts(a))!=signatures[a.pk]:raise RuntimeError('Wrong target altered orders')
             peer=supervisor.children[accounts[1-index].pk] if len(accounts)==2 else None
             old=AccountLease.objects.get(pk=a.pk).epoch
-            child=supervisor.children[a.pk];child.terminate();child.wait(timeout=10)
+            restored_at=None
+            if network is not None:
+                network.disconnect(a);restored_at=timezone.now()
+            else:
+                child=supervisor.children[a.pk];child.terminate();child.wait(timeout=10)
             def recovered():
                 try:r=json.loads((Path(settings.ACCOUNT_RUNTIME_ROOT)/'workspaces'/str(a.pk)/'runtime.json').read_text())
                 except (OSError,ValueError):return False
-                return (r.get('state')=='RUNNING' and not r.get('last_error') and r.get('epoch',0)>old
+                return (r.get('state')=='RUNNING' and not r.get('last_error') and (r.get('epoch',0)>old if restored_at is None else datetime.fromisoformat(r['heartbeat_at'])>=restored_at)
                     and AccountLease.objects.filter(pk=a.pk,epoch=r['epoch'],expires_at__gt=timezone.now()).exists())
             wait_for(recovered,150)
             if (peer is not None and peer.poll() is not None) or pending_signature(attempts(a))!=signatures[a.pk]:
@@ -53,7 +58,7 @@ def exercise(*,accounts,send,attempts,record,wait_for,supervisor,mid,snapshot):
             proof=snapshot(a)
             if proof['positions'] or set(proof['pending_tickets'])!={v[0] for v in signatures[a.pk]}:
                 raise RuntimeError('Broker pending tickets changed or unexpectedly filled')
-            record('lost-pending worker restart verified',broker=a.broker,same_two_orders=True,peer_continued=True if peer is not None else None)
+            record('network recovery retained pending orders' if network is not None else 'lost-pending worker restart verified',broker=a.broker,same_two_orders=True,peer_continued=True if peer is not None else None)
         send(mid+2,'CANCEL',mid)
         wait_for(lambda:all(all(r['status']=='CANCELED' for r in attempts(a)) for a in accounts),30)
         send(mid+3,idea(entry+5))
@@ -71,6 +76,7 @@ def exercise(*,accounts,send,attempts,record,wait_for,supervisor,mid,snapshot):
         finished=True
         return {a.pk:4 for a in accounts}
     finally:
+        if network is not None:network.close()
         if started and not finished:
             for offset,target in ((100,mid),(102,mid+3)):
                 send(mid+offset,'CANCEL',target)

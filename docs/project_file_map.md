@@ -1,3 +1,13 @@
+November 11, 02:11:35 Dhaka — **8.6e–f / 8.8c actual network-outage acceptance verified.** [Results, limitations and commands](product_network_outage_20261111.md). Real per-terminal four-minute Windows Firewall blocks: Exness 242.3 seconds observed offline, original pending tickets retained after automatic recovery, subsequent pair and exact cancellations passed. Independent history across both attempts: 6 expected = 6 actual pending orders, zero duplicates/fills. IC Markets 242.2 seconds observed offline; installed worker recovered automatically without restart commands; read-only follow-up confirmed zero new attempts/deals and unchanged flat exposure. Initial test-monitor failures are documented; persistent IPC observation and stable post-recovery quote checks were repaired. 18 focused tests passed. All three workers Listening; customer positions/protection and process preserved; risk/lot rules and ML unchanged; all temporary firewall rules/tasks removed. No new environment variables or migrations. Historical audit and sustained capacity remain; no new phases.
+
+Network acceptance files:
+- `web/scripts/demo_network_block.ps1`: single-program four-minute firewall block, independent timed/startup cleanup and scoped removal.
+- `web/scripts/demo_network_outage.py`: persistent read-only connection observer and minimum offline-evidence requirement.
+- `web/scripts/demo_network_existing.py`: no-order test of an already-running owner demo worker, stable fresh-quote recovery and independent history check.
+- `web/scripts/demo_pair_acceptance.py` / `demo_pending_reply_acceptance.py`: opt-in actual-network scenario with exact pending-ticket and subsequent-signal verification.
+- `tests/test_demo_network_outage.py`: disconnect continuity, unchanged exposure and stable recovery predicates.
+- `docs/product_network_outage_20261111.md`: actual results, initial failures, final verification, commands and remaining work.
+
 November 11 — `web/scripts/demo_partial_acceptance.py` tests a real demo manual reduction, durable duplicate-request rejection, worker restart preserving remainder, wrong-target closes and a subsequent pair. `demo_pair_acceptance.py` exposes its single-broker opt-in mode. `demo_history_check.py` handles several closing deals without assuming one aggregate close timestamp. `tests/test_demo_manual_reduction.py` and `test_demo_history_check.py` verify remainder integrity and partial-history audit predicates. Results/commands: `docs/product_icmarkets_partial_reduction_20261111.md`. Runtime risk/lot/ML code unchanged.
 
 November 11 — lost pending response recovery (8.6e–f / 8.8c):
