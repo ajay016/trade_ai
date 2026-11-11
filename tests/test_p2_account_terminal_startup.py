@@ -14,6 +14,20 @@ from operations.enrollment_probe import deferred_startup_update
 
 
 class TerminalStartupTests(TestCase):
+    def test_held_os_lock_is_retryable_without_any_terminal_call(self):
+        from trading_app.p2.demo.account_session import terminal_session_lock
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/'terminal64.exe'
+            job=dict(terminal_path=str(path),existing_observer=False,sha256='fixture',workspace=folder)
+            native=Mock();running=Mock();start=Mock()
+            with terminal_session_lock(folder,path), patch.object(probe,'verify_launch_file'):
+                with self.assertRaises(RuntimeError) as caught:
+                    probe.prepare_terminal(job,native,running,start=start)
+                self.assertEqual(probe.failure_code(caught.exception),'ACCOUNT_TERMINAL_SESSION_BUSY')
+                native.assert_not_called();running.assert_not_called();start.assert_not_called()
+            with terminal_session_lock(folder,path):pass
+        self.assertEqual(probe.failure_code(RuntimeError('unrelated failure')),'ACCOUNT_TRADING_TERMINAL_UNAVAILABLE')
+
     def test_startup_errors_are_specific_without_exposing_exception_details(self):
         self.assertEqual(probe.failure_code(ValueError('PORTABLE_START_EXITED')),'ACCOUNT_PORTABLE_START_EXITED')
         self.assertEqual(probe.failure_code(OSError('private path or credential')),'ACCOUNT_TRADING_TERMINAL_UNAVAILABLE')

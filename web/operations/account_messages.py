@@ -1,6 +1,7 @@
 """Customer-facing account health copy; diagnostic codes remain in owner evidence."""
 
 MESSAGES = {
+    'ACCOUNT_TERMINAL_SESSION_BUSY': 'The previous account process is still releasing MT5. Recovery will check again automatically.',
     'PRODUCT_GRANT_UNAVAILABLE': 'The trading service is unavailable. Recovery is required before trading can continue.',
     'ACCOUNT_PORTABLE_START_NOT_CONFIRMED': 'MT5 startup has not been confirmed. The connection needs recovery.',
     'ACCOUNT_TERMINAL_START_UNCONFIRMED': 'MT5 is taking longer than expected to start.',

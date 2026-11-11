@@ -371,6 +371,24 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.supervisor.step();self.supervisor.recovery.assert_not_called()
         self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
 
+    def test_terminal_lock_waits_then_reconciles_before_one_launch(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        AccountProcess.objects.update(state='BLOCKED',code='ACCOUNT_TERMINAL_SESSION_BUSY')
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_TERMINAL_SESSION_BUSY'))
+        self.supervisor.step()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'RECOVER_WAIT')
+        for _ in range(3):self.supervisor.step()
+        self.assertEqual(self.supervisor.recovery.call_count,1)
+        self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery.side_effect=None
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(self.supervisor.recovery.call_count,2)
+        self.assertEqual(len(self.launched),2)
+
     def test_kill_before_first_report_schedules_proof_but_unknown_effect_blocks_restart(self):
         from unittest.mock import Mock
         self.supervisor.step();self.child.result=1;self.supervisor.step()

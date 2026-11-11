@@ -1,6 +1,8 @@
 """Host-side permission setup for an exact, approved demo account."""
 import base64
 import json
+import logging
+import re
 from pathlib import Path
 import subprocess
 
@@ -11,6 +13,27 @@ from django.utils import timezone
 from .account_supervisor import private_env
 from .models import AccountConfiguration, AccountExecutionApproval, TerminalPreparation
 from .provisioning import safe_path
+
+
+def probe_outcome(result, account_id):
+    """Retain bounded diagnostic metadata, never subprocess text or secrets."""
+    fallback='ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED'
+    try:
+        outcome=json.loads(result.stdout)
+        if not isinstance(outcome,dict):raise ValueError
+        code=outcome.get('code')
+        if not isinstance(code,str) or not re.fullmatch(r'ACCOUNT_[A-Z0-9_]{1,56}',code):raise ValueError
+        if result.returncode or code!='ACCOUNT_TERMINAL_TRADING_READY' or type(outcome.get('orders_sent')) is not int or outcome['orders_sent']!=0:
+            def bounded(key, pattern):
+                value=outcome.get(key)
+                return value if isinstance(value,str) and re.fullmatch(pattern,value) else 'unavailable'
+            logging.getLogger(__name__).warning('Terminal preparation failed account=%s code=%s type=%s location=%s',
+                account_id,code,bounded('failure_type',r'[A-Za-z]{1,50}'),
+                bounded('failure_location',r'[a-z_]{1,60}\.py:[0-9]{1,6}'))
+            raise ValidationError(code if code!='ACCOUNT_TERMINAL_TRADING_READY' else fallback)
+        return code
+    except (ValueError,TypeError):
+        raise ValidationError(fallback) from None
 
 
 def prepare_terminal(account_id, manifest, *, recovery=False):
@@ -50,11 +73,6 @@ def prepare_terminal(account_id, manifest, *, recovery=False):
                                  'operations.trading_terminal_probe'], cwd=settings.BASE_DIR, env=private_env(),
                                 input=json.dumps(payload), text=True, capture_output=True, timeout=95,
                                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
-        outcome=json.loads(result.stdout)
     except (subprocess.SubprocessError,OSError,ValueError):
         raise ValidationError('ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED') from None
-    code=outcome['code']
-    if result.returncode or code!='ACCOUNT_TERMINAL_TRADING_READY' or outcome.get('orders_sent')!=0:
-        raise ValidationError(code if code.startswith('ACCOUNT_') and code.replace('_','').isalnum() else
-                              'ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED')
-    return code
+    return probe_outcome(result,account_id)

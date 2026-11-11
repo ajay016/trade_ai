@@ -198,6 +198,10 @@ def await_start(process,path,running):
 
 def failure_code(error):
     code=str(error)
+    # A still-exiting worker owns the terminal lock. No MT5 call/order happened;
+    # keep the lock intact and let the supervisor retry reconciliation later.
+    if isinstance(error, RuntimeError) and code == 'P2_ALREADY_RUNNING: stop the other P2 command first':
+        return 'ACCOUNT_TERMINAL_SESSION_BUSY'
     # Preserve our finite startup diagnostics without exposing raw OS/broker
     # exceptions or credentials. The host API accepts ACCOUNT_ codes only.
     if code in {'PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED',

@@ -4,6 +4,9 @@ from django import template
 from django.utils.dateparse import parse_datetime
 
 register=template.Library()
+from portal.activity_copy import activity_label, activity_guidance
+register.filter('activity_label', activity_label)
+register.filter('activity_guidance', activity_guidance)
 
 ACCOUNT_ISSUES = {
     'BROKER_LOGIN_REJECTED': 'MT5 rejected the login. Check your MT5 login, MT5 password and MT5 server',

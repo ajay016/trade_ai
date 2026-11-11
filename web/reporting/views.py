@@ -190,7 +190,7 @@ def observations(request):
     else:query=query[:100]
     rows = []
     for obj in query:
-        rows.append({"id": str(obj.id), "account_label": obj.account.label, "occurred_at": obj.occurred_at.isoformat(),
+        rows.append({"id": str(obj.id), "account": str(obj.account_id), "account_label": obj.account.label, "occurred_at": obj.occurred_at.isoformat(),
                      "received_at": obj.received_at.isoformat(), "status": obj.status, "code": obj.code,
                      "operation": obj.operation, "retryable": obj.retryable, "attempt": obj.attempt,
                      "broker_retcode": obj.broker_retcode, "correlation_id": str(obj.correlation_id) if obj.correlation_id else None})

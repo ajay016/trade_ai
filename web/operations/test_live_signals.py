@@ -60,7 +60,7 @@ class LiveSignalTests(LiveFixtures,TestCase):
         acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED')
         self.client.force_login(self.a.owner)
         page=self.client.get(f'/accounts/{self.a.pk}/signals/?message=19')
-        self.assertContains(page,'PROVISIONAL_OPEN_PAIR')
+        self.assertContains(page,'Entry pair recorded with temporary SL and targets')
         self.assertContains(page,'order 717')
         self.assertNotContains(self.client.get(f'/accounts/{self.a.pk}/signals/?message=9'),'order 717')
         from django.contrib.auth import get_user_model

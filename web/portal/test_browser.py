@@ -22,6 +22,51 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_readable_activity_and_signal_history_for_customer_and_owner(self):
+        from operations.models import SignalStream, LiveSignalReceipt, LiveSignalDelivery
+        def seed():
+            stream=SignalStream.objects.create(name='copy-fixture')
+            for n in range(12):
+                receipt=LiveSignalReceipt.objects.create(stream=stream,sequence=n+1,event_key=uuid.uuid4(),
+                    publisher=uuid.uuid4(),payload={'message_id':n+1,'kind':'new'},digest='a'*64)
+                LiveSignalDelivery.objects.create(account=self.account,receipt=receipt,state='done',decision={
+                    'outcome':'MANAGEMENT_PARTIAL_OR_BLOCKED','reason':'', 'legs':[],
+                    'management':['UNRESOLVED_SOURCE_REFERENCE']})
+        self.db(seed)
+        self.page.emulate_media(reduced_motion='reduce')
+        self.login('alice');self.go(f'/accounts/{self.account.pk}/signals/')
+        expect(self.page.locator('tbody tr')).to_have_count(10)
+        expect(self.page.locator('tbody tr').first).to_contain_text('Could not identify which signal')
+        self.assertNotIn('UNRESOLVED_SOURCE_REFERENCE',self.page.content())
+        self.assertNotIn('MANAGEMENT_PARTIAL_OR_BLOCKED',self.page.content())
+        self.page.get_by_label('Telegram message number').fill('12')
+        self.page.get_by_role('button',name='Apply filters').click()
+        expect(self.page.locator('tbody tr')).to_have_count(1)
+        self.assertEqual(self.go(f'/accounts/{self.other.pk}/signals/').status,404)
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/activity-copy'
+        folder.mkdir(parents=True,exist_ok=True)
+        for path,label in [(f'/accounts/{self.account.pk}/signals/','signals'),('/notifications/','notifications')]:
+            self.go(path)
+            if label=='notifications':
+                self.page.get_by_text('Alice account · The broker result needs verification',exact=True).click()
+                expect(self.page.get_by_role('link',name='Open account',exact=False)).to_be_visible()
+                self.assertNotIn('BROKER_UNCONFIRMED',self.page.content())
+                self.assertNotIn('Technical details',self.page.content())
+            for width in (1440,768,390):
+                self.page.set_viewport_size({'width':width,'height':960})
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+                self.page.evaluate('window.scrollTo(0,0); document.activeElement.blur()')
+                self.page.screenshot(path=str(folder/f'{label}-{width}.png'),full_page=True,animations='disabled')
+        self.logout();self.login('owner');self.go('/incidents/')
+        self.page.get_by_text('Alice account · The broker result needs verification',exact=True).click()
+        self.page.get_by_text('Technical details',exact=True).first.click()
+        expect(self.page.get_by_text('BROKER_UNCONFIRMED',exact=True)).to_be_visible()
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':960})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+            self.page.evaluate('window.scrollTo(0,0); document.activeElement.blur()')
+            self.page.screenshot(path=str(folder/f'owner-incidents-{width}.png'),full_page=True,animations='disabled')
+
     def test_maintenance_add_user_has_required_email_and_visible_duplicate_error(self):
         self.login('owner');self.go('/admin/accounts/user/add/')
         email=self.page.locator('#id_email')

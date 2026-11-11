@@ -1,4 +1,5 @@
+{% load presentation %}
 <article class="ops-state">
-  <h3>{{ state.label }}</h3><span class="badge">{{ state.status }}</span>
-  <small>{% if state.stale %}No fresh heartbeat · Last reported: {{ state.last_reported_status|default:'none' }}{% else %}Reported {{ state.age_seconds }} seconds ago{% endif %}</small>
+  <h3>{{ state.label }}</h3><span class="badge">{{ state.status|activity_label }}</span>
+  <small>{% if state.stale %}No fresh heartbeat · Last reported: {{ state.last_reported_status|activity_label }}{% else %}Reported {{ state.age_seconds }} seconds ago{% endif %}</small>
 </article>
