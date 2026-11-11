@@ -129,6 +129,7 @@
 .app .connection-actions .refresh-link { margin:0; }
 
 .account-automation{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin:.7rem 0}.account-automation form{margin:0}.account-automation .account-delete{color:#893737}.account-automation a{font-weight:600}
+.account-automation [data-account-heartbeat]{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.5;text-align:left}
 
 .automation-feedback{flex-basis:100%;margin:0;color:var(--text-muted,currentColor)}.automation-feedback:empty{display:none}
 

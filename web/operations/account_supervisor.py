@@ -26,6 +26,11 @@ from .models import AccountProcess, AccountRuntimeControl, AccountExecutionAppro
 from .entry_access import operational_issues
 from . import account_auto_recovery
 
+TERMINAL_RETRY_CODES = frozenset({
+    'ACCOUNT_TERMINAL_IPC_UNAVAILABLE', 'P2_MT5_CONNECTION_FAILED', 'P2_MT5_ACCOUNT_INFO_UNAVAILABLE',
+    'ACCOUNT_PORTABLE_START_NOT_CONFIRMED', 'ACCOUNT_TERMINAL_START_UNCONFIRMED',
+})
+
 
 def private_env():
     allowed={'SYSTEMROOT','WINDIR','PATH','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA'}
@@ -153,7 +158,7 @@ class Supervisor:
             # IPC can remain offline longer than a single probe. Retry only
             # connection establishment; failed identity/proof/credentials stay
             # blocked and no worker is launched until reconciliation succeeds.
-            if row.code in {'ACCOUNT_TERMINAL_IPC_UNAVAILABLE','P2_MT5_CONNECTION_FAILED','P2_MT5_ACCOUNT_INFO_UNAVAILABLE'}:
+            if row.code in TERMINAL_RETRY_CODES:
                 row.state='RECOVER_WAIT';row.code='WAITING_FOR_BROKER_RECOVERY'
                 row.next_recovery_at=timezone.now()+timedelta(seconds=60)
             row.save();account_auto_recovery.event(row,row.code)
@@ -251,6 +256,16 @@ class Supervisor:
         for desired in query:
             account_id=desired.account_id
             row=AccountProcess.objects.filter(pk=account_id).first()
+            # Older supervisors permanently blocked a timed-out terminal update.
+            # Requeue only known connection/startup failures for unchanged active
+            # intent. This proves identity, OS locks and broker effects again;
+            # it does not adopt the old PID or clear an execution halt blindly.
+            if (row and row.state=='BLOCKED' and row.code in TERMINAL_RETRY_CODES
+                    and row.revision==desired.revision
+                    and desired.desired==('close_only' if row.mode=='close_all' else 'running')):
+                row.state='RECOVER_WAIT';row.code='WAITING_FOR_BROKER_RECOVERY'
+                row.next_recovery_at=now+timedelta(seconds=60)
+                row.save();account_auto_recovery.event(row,row.code)
             if account_id in self.recovery_jobs:
                 if not self.recovery_jobs[account_id].done():continue
                 if not self._finish_recovery(row,desired,host):continue

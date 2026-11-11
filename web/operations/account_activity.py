@@ -5,6 +5,7 @@ from .account_configuration import runtime_root
 from .models import AccountLease, AccountProcess, AccountRuntimeControl, LiveSignalDelivery
 from django.core.exceptions import ValidationError
 from django.utils.dateparse import parse_datetime
+from .account_messages import health_message
 
 
 def timestamp(value):
@@ -68,7 +69,9 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
                else 'Waiting for Telegram publisher')
     else:state='Waiting for worker'
     reasons=report.get('reasons',{})
-    return {'state':state,'activated':desired,'heartbeat':heartbeat,'last_error':runtime.get('last_error') or report.get('last_error'),
+    last_error=runtime.get('last_error') or report.get('last_error')
+    return {'state':state,'activated':desired,'heartbeat':heartbeat,'last_error':last_error,
+            'message':health_message(state,proc.code if proc else None,last_error,bool(fresh)),
             'account_id':str(account.pk),'observed_at':read_at,'requested_state':desired_state or ('running' if desired else 'stopped'),
             'heartbeat_fresh':bool(fresh),'lease_active':lease,'execution_connected':state=='Listening for signals',
             'order_eligibility':'CHECKED_SEPARATELY_PER_SIGNAL',

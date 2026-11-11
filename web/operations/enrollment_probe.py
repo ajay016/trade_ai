@@ -109,7 +109,8 @@ def defer_startup_update(process):
 
 def wait_config(terminal,process,cfg,log_root=None):
     """Do not allow initialize() to spawn a competing unconfigured terminal."""
-    end=time.monotonic()+22
+    started=time.monotonic()
+    end=started+22
     marker=cfg.name.casefold()
     handed_over=False
     while time.monotonic()<end:
@@ -125,6 +126,10 @@ def wait_config(terminal,process,cfg,log_root=None):
                 rows=tail.splitlines()
                 handed_over=handed_over or any(marker in row and 'liveupdate' in row and '/update' in row
                     and str(terminal.parent).casefold() in row for row in rows)
+                # A verified update handoff can outlive the original process.
+                # Keep its encrypted config available for the successor, within
+                # the outer probe timeout. Config parsing alone is not readiness.
+                if handed_over:end=started+45
                 if any(marker in row and 'launched with' in row for row in rows):
                     # Parsing config happens BEFORE LiveUpdate may hand off to a
                     # replacement process. Wait for the actual terminal launch;

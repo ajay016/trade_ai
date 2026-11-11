@@ -1491,3 +1491,22 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.context.clear_cookies()
         self.page.get_by_role('button',name='Check recovery — no orders',exact=True).click()
         expect(self.page.locator('[data-recovery-result]')).to_contain_text('Your session may have expired.')
+
+    def test_account_card_readable_recovery_status_desktop_tablet_mobile(self):
+        import json
+        self.login('alice')
+        state={'state':'Needs attention','activated':True,'last_error':'PRODUCT_GRANT_UNAVAILABLE',
+               'worker_reason':'ACCOUNT_PORTABLE_START_NOT_CONFIRMED',
+               'message':'MT5 startup has not been confirmed. The connection needs recovery.'}
+        self.page.route('**/accounts/activity/?*',lambda route:route.fulfill(content_type='application/json',body=json.dumps({str(self.account.pk):state})))
+        self.go('/accounts/')
+        badge=self.page.locator('[data-account-heartbeat]')
+        expect(badge).to_contain_text('MT5 startup has not been confirmed.')
+        expect(badge).not_to_contain_text('PRODUCT_GRANT_UNAVAILABLE')
+        expect(badge).not_to_contain_text('ACCOUNT_PORTABLE')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/recovery-status'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+            self.page.screenshot(path=str(folder/f'account-status-{width}.png'),animations='disabled',full_page=True)

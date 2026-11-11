@@ -321,6 +321,36 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.request('stop');self.supervisor.step()
         self.assertEqual(len(self.launched),1)
 
+    def test_update_timeout_requeues_old_block_then_recovers_without_duplicate_launch(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        AccountProcess.objects.update(state='BLOCKED',code='ACCOUNT_PORTABLE_START_NOT_CONFIRMED')
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_PORTABLE_START_NOT_CONFIRMED'))
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().code,'WAITING_FOR_BROKER_RECOVERY')
+        for _ in range(4):
+            AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+            self.supervisor.step()
+            row=AccountProcess.objects.get()
+            self.assertEqual(row.state,'RECOVER_WAIT');self.assertEqual(row.recovery_attempts,0)
+            self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery=Mock()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),2);self.supervisor.recovery.assert_called_once()
+
+    def test_old_startup_block_cannot_override_stop_or_identity_failure(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear();self.supervisor.recovery=Mock()
+        AccountProcess.objects.update(state='BLOCKED',code='ACCOUNT_PORTABLE_START_NOT_CONFIRMED')
+        self.request('stop');self.supervisor.step();self.supervisor.recovery.assert_not_called()
+        self.assertEqual(len(self.launched),1)
+        desired=AccountRuntimeControl.objects.get(account=self.a)
+        desired.desired='running';desired.save()
+        AccountProcess.objects.update(revision=desired.revision,code='ACCOUNT_TERMINAL_IDENTITY_MISMATCH')
+        self.supervisor.step();self.supervisor.recovery.assert_not_called()
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
+
     def test_kill_before_first_report_schedules_proof_but_unknown_effect_blocks_restart(self):
         from unittest.mock import Mock
         self.supervisor.step();self.child.result=1;self.supervisor.step()

@@ -226,7 +226,7 @@ async function refreshAutomationCards() {
     for (const card of cards) {
       const data=states[card.dataset.accountHeartbeat];
       if (!data) {card.textContent='Unavailable';continue;}
-      card.textContent=[data.state,data.last_error || (data.state==='Needs attention'?data.worker_reason:null)].filter(Boolean).join(' · ');
+      card.textContent=[data.state,data.message].filter(Boolean).join(' · ');
       const button=card.closest('.account-automation').querySelector('form button');
       if (button && !button.disabled) {
         button.classList.toggle('primary',!data.activated);

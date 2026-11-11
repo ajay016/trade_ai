@@ -1,3 +1,5 @@
+November 12 — **Recovery after MT5 update:** exact-config update startup now waits longer and known connection timeouts retry automatically. All three demo accounts verified Listening. Use Accounts (or Customers → View accounts) to confirm status. [Results, panel steps and optional operator commands](product_startup_recovery_20261112.md). A host check can resume activated accounts; it is not a read-only account diagnostic.
+
 November 11 — **Recovery from the panel:** open the account’s Trading controls → Check recovery → Check recovery — no orders. The result appears in place. Use Back to trading controls afterward; recovery does not start trading. Refresh once with Ctrl+F5 after this UI update. [Steps, test command and limitations](product_recovery_ui_20261111.md).
 
 Final November 10 check, 18:02:13 Dhaka: the tested fix is loaded into a new managed host; all three original workers are Listening for signals, publisher alive, all accounts flat. Saved risk hashes and lot overrides/revisions are unchanged.
