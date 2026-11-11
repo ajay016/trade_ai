@@ -270,6 +270,15 @@ class CaptureTests(SimpleTestCase):
             capture(self.mt,'terminal64.exe',self.start,self.end,lambda p:False)
         self.mt.initialize.assert_not_called()
 
+    def test_portable_capture_rejects_wrong_data_directory(self):
+        terminal=Path('fixture-terminal/terminal64.exe').resolve()
+        self.mt.terminal_info.return_value=NS(connected=True,path=str(terminal.parent),data_path=str(terminal.parent))
+        capture(self.mt,terminal,self.start,self.end,lambda p:True,portable=True)
+        self.mt.initialize.assert_called_with(str(terminal),timeout=10000,portable=True)
+        self.mt.terminal_info.return_value.data_path=str(terminal.parent/'other')
+        with self.assertRaisesMessage(CaptureError,'TERMINAL_PATH_MISMATCH'):
+            capture(self.mt,terminal,self.start,self.end,lambda p:True,portable=True)
+
     def test_failed_read_is_not_an_empty_success(self):
         for method in ('positions_get','history_deals_get'):
             self.setUp();getattr(self.mt,method).return_value=None

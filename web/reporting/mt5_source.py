@@ -44,20 +44,25 @@ def selected(row, fields):
     return {field: getattr(row, field) for field in fields}
 
 
-def capture(mt5, terminal, start, end, process_check=running_terminal, *, source_clock='utc'):
+def capture(mt5, terminal, start, end, process_check=running_terminal, *, source_clock='utc', portable=False):
     now = datetime.now(timezone.utc)
     if start.tzinfo is None or end.tzinfo is None or not timedelta(0) < end-start <= timedelta(days=31) or end > now:
         raise CaptureError('INVALID_CAPTURE_WINDOW')
     terminal = Path(terminal).resolve()
     if not process_check(terminal):
         raise CaptureError('WAITING_FOR_MT5')
-    if not mt5.initialize(str(terminal), timeout=10000):
+    options={'timeout':10000}
+    if portable:options['portable']=True
+    if not mt5.initialize(str(terminal), **options):
         raise CaptureError('MT5_CONNECTION_FAILED')
     try:
         info = mt5.terminal_info()
         before = mt5.account_info()
         if info is None or not info.connected or before is None:
             raise CaptureError('MT5_DISCONNECTED')
+        if portable and (Path(getattr(info,'path','')).resolve()!=Path(terminal).resolve().parent
+                or Path(getattr(info,'data_path','')).resolve()!=Path(terminal).resolve().parent):
+            raise CaptureError('TERMINAL_PATH_MISMATCH')
         positions = mt5.positions_get()
         query_start, query_end = query_window(start, end, source_clock)
         deals = mt5.history_deals_get(query_start, query_end)
@@ -97,6 +102,7 @@ def main():
     parser.add_argument('--start')
     parser.add_argument('--end')
     parser.add_argument('--source-clock', choices=CLOCKS, default='utc')
+    parser.add_argument('--portable', action='store_true')
     args = parser.parse_args()
     if not 1 <= args.days <= 31:
         parser.error('--days must be 1–31')
@@ -106,7 +112,7 @@ def main():
             raise CaptureError('INVALID_CAPTURE_WINDOW')
         end = datetime.fromisoformat(args.end) if args.end else datetime.now(timezone.utc)
         start = datetime.fromisoformat(args.start) if args.start else end-timedelta(days=args.days)
-        data = capture(mt5, args.terminal_path, start, end, source_clock=args.source_clock)
+        data = capture(mt5, args.terminal_path, start, end, source_clock=args.source_clock,portable=args.portable)
         folder = Path(__file__).resolve().parents[2] / 'data/product_platform/broker_reports'
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / ('mt5_' + data['collection_id'] + '.json')

@@ -1,7 +1,7 @@
 from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Event
@@ -54,6 +54,44 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
 
     def request(self,action):
         return control(self.root,self.a.pk,action,uuid4(),'Synthetic process test',source='cli')
+
+    def test_configuration_timeout_retries_without_launch_or_retry_budget_consumption(self):
+        from unittest.mock import Mock
+        self.supervisor.inspector=Mock(side_effect=ValidationError('ACCOUNT_CONFIG_CHECK_TIMEOUT'))
+        self.supervisor.step()
+        row=AccountProcess.objects.get(pk=self.a.pk)
+        self.assertEqual(row.state,'RECOVER_WAIT');self.assertGreater(row.next_recovery_at,timezone.now())
+        self.assertEqual(len(self.launched),0)
+        for _ in range(3):self.supervisor.step()
+        self.assertEqual(self.supervisor.inspector.call_count,1)
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).recovery_attempts,0)
+        self.supervisor.inspector.side_effect=None;self.supervisor.inspector.return_value=self.config
+        self.supervisor.recovery=Mock()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),1)
+
+    def test_inspector_distinguishes_timeout_from_invalid_configuration(self):
+        import subprocess
+        from .account_supervisor import inspect_config
+        with patch('operations.account_supervisor.subprocess.run',side_effect=subprocess.TimeoutExpired('fixture',15)):
+            with self.assertRaisesRegex(ValidationError,'ACCOUNT_CONFIG_CHECK_TIMEOUT'):inspect_config(Path('fixture'))
+        with patch('operations.account_supervisor.subprocess.run',return_value=Mock(returncode=1)):
+            with self.assertRaisesRegex(ValidationError,'ACCOUNT_CONFIG_UNAVAILABLE'):inspect_config(Path('fixture'))
+
+    def test_timeout_in_post_reconciliation_check_also_remains_retryable(self):
+        self.supervisor.step()
+        row=AccountProcess.objects.get(pk=self.a.pk)
+        desired=AccountRuntimeControl.objects.get(pk=self.a.pk)
+        future=Future();future.set_result(None)
+        self.supervisor.recovery_jobs[self.a.pk]=future
+        with patch.object(self.supervisor,'prepared',side_effect=ValidationError('ACCOUNT_CONFIG_CHECK_TIMEOUT')):
+            self.assertFalse(self.supervisor._finish_recovery(row,desired,self.host))
+        row.refresh_from_db()
+        self.assertEqual((row.state,row.code),('RECOVER_WAIT','WAITING_FOR_BROKER_RECOVERY'))
+        self.assertGreater(row.next_recovery_at,timezone.now())
 
     def recovering_with_peer(self):
         self.supervisor.step();self.supervisor.children.pop(self.a.pk)

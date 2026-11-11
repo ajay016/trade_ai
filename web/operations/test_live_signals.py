@@ -155,7 +155,30 @@ class LiveSignalTests(LiveFixtures,TestCase):
         report=dispatch_summary(self.root,now=timezone.now()+timedelta(seconds=3))
         self.assertEqual((report['samples'],report['p50_ms'],report['p95_ms']),(2,100,900))
         self.assertEqual((report['deliveries'],report['unfinished'],report['clock_exclusions']),(5,1,1))
+        self.assertEqual((report['scanned_deliveries'],report['missing_timing'],report['scan_capped']),(5,1,False))
         with self.assertRaises(PermissionDenied):dispatch_summary(self.auser)
+
+    def test_capped_dispatch_sample_discloses_coverage_without_counting_whole_queue(self):
+        from .terminal_resources import dispatch_summary
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        now=timezone.now()
+        receipts=[LiveSignalReceipt(stream=self.stream,sequence=i,event_key=uuid.uuid4(),publisher=self.publisher,
+            payload={},digest=str(i).zfill(64),provider='fxtradingvision_vip',chat_id=-100123)
+            for i in range(1,1002)]
+        LiveSignalReceipt.objects.bulk_create(receipts)
+        LiveSignalDelivery.objects.bulk_create([LiveSignalDelivery(receipt=r,account=self.a,state='done',
+            completed_at=now+timedelta(seconds=2)) for r in receipts])
+        with CaptureQueriesContext(connection) as queries:
+            report=dispatch_summary(self.root,now=now+timedelta(seconds=3))
+        self.assertTrue(report['scan_capped'])
+        self.assertEqual((report['scanned_deliveries'],report['deliveries'],report['missing_timing']),(1000,1000,1000))
+        self.assertEqual(report['samples'],0);self.assertIsNone(report['p95_ms'])
+        self.assertFalse(any('COUNT(' in q['sql'].upper() for q in queries))
+        self.client.force_login(self.root)
+        page=self.client.get('/controllers/resources/')
+        self.assertContains(page,'Sample limit reached')
+        self.assertContains(page,'not the whole day')
 
     def test_three_hundred_account_fanout_is_exactly_once(self):
         from .test_fleet import account
@@ -172,6 +195,53 @@ class LiveSignalTests(LiveFixtures,TestCase):
         self.assertEqual(LiveSignalDelivery.objects.count(),900)
         self.assertEqual(list(LiveSignalDelivery.objects.filter(account=self.a).order_by('receipt__sequence')
             .values_list('receipt__payload__message_id',flat=True)),[1,2,3])
+
+    def test_300_account_sequence_stalled_worker_recovery_and_isolation(self):
+        from django.contrib.auth import get_user_model
+        from .test_fleet import account
+        from .models import AccountRuntimeControl,LiveSignalRoute
+        # 150 customers, two accounts each. Queue processing only: no broker,
+        # gateway launcher, subscriber credentials or operational DB is used.
+        accounts=[self.a,account(self.auser,1000)]
+        for i in range(149):
+            user=get_user_model().objects.create_user(username=f'fleet-{i}',email=f'fleet-{i}@example.test')
+            accounts.extend([account(user,1001+i*2),account(user,1002+i*2)])
+        AccountRuntimeControl.objects.bulk_create([AccountRuntimeControl(account=a,desired='running') for a in accounts[1:]])
+        LiveSignalRoute.objects.bulk_create([LiveSignalRoute(stream=self.stream,account=a,actor=self.root,enabled=True) for a in accounts[1:]])
+        rows=[payload(i,text=text,reply_to=1 if i>1 else None) for i,text in enumerate((
+            'OPEN GOLD SELLS','OPEN EXTRA GOLD SELLS','SELL GOLD @ 4100 TP1 4095 TP2 4090 SL 4120',
+            'Close TP1 and move SL to entry','Move TP2 to 4080','Close TP2'),1)]
+        for row in rows:
+            self.assertEqual(ingest(self.stream.pk,self.publisher,row)['deliveries'],300)
+            self.assertEqual(ingest(self.stream.pk,self.publisher,row)['status'],'ALREADY_RECORDED')
+        now=timezone.now();old=self.get(at=now)
+        workers={}
+        for a in accounts[1:]:
+            worker=uuid.uuid4();lease=acquire_lease(a,worker,at=now,seconds=120)
+            workers[a.pk]=(worker,lease.epoch)
+        for index in range(6):
+            for a in accounts[1:]:
+                worker,epoch=workers[a.pk]
+                job=claim(a.pk,worker,epoch,at=now)
+                self.assertEqual((job['sequence'],job['payload']['event_key']),(index+1,rows[index]['event_key']))
+                self.assertEqual(job['account_id'],str(a.pk))
+                acknowledge(a.pk,worker,epoch,job['delivery'],job['token'],'RECORDED',at=now)
+                self.assertEqual(acknowledge(a.pk,worker,epoch,job['delivery'],job['token'],'RECORDED',at=now)['status'],'ALREADY_ACKNOWLEDGED')
+        self.assertEqual(self.get(at=now)['status'],'BUSY')
+        recovery_at=now+timedelta(seconds=31)
+        recovered=self.get(at=recovery_at)
+        self.assertEqual(recovered['sequence'],1);self.assertNotEqual(old['token'],recovered['token'])
+        with self.assertRaises(ValidationError):self.ack(old,at=recovery_at)
+        self.ack(recovered,at=recovery_at)
+        for expected in range(2,7):
+            job=self.get(at=recovery_at);self.assertEqual(job['sequence'],expected);self.ack(job,at=recovery_at)
+        self.assertEqual(LiveSignalDelivery.objects.count(),1800)
+        self.assertEqual(LiveSignalDelivery.objects.filter(state='done').count(),1800)
+        self.assertEqual(self.get(at=recovery_at)['status'],'EMPTY')
+        # A second customer cannot acknowledge the first customer's delivery.
+        other=accounts[2];worker,epoch=workers[other.pk]
+        with self.assertRaises(ValidationError):
+            acknowledge(other.pk,worker,epoch,recovered['delivery'],recovered['token'],'RECORDED',at=recovery_at)
 
     def test_monitoring_survives_malformed_historical_timestamps(self):
         from .terminal_resources import dispatch_summary

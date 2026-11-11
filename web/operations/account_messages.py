@@ -1,6 +1,10 @@
 """Customer-facing account health copy; diagnostic codes remain in owner evidence."""
 
 MESSAGES = {
+    'ACCOUNT_CONFIG_CHECK_TIMEOUT': 'The account setup check took too long. The system will retry automatically.',
+    'ACCOUNT_TERMINAL_PROBE_TIMEOUT': 'MT5 did not finish its connection check. Recovery will retry automatically.',
+    'ACCOUNT_TERMINAL_UPDATE_RECOVERY_UNCONFIRMED': 'MT5 update recovery could not be confirmed. Review the account before resuming.',
+    'TERMINAL_PATH_MISMATCH': 'The MT5 connection used the wrong account installation. Review its terminal assignment.',
     'ACCOUNT_TERMINAL_SESSION_BUSY': 'The previous account process is still releasing MT5. Recovery will check again automatically.',
     'PRODUCT_GRANT_UNAVAILABLE': 'The trading service is unavailable. Recovery is required before trading can continue.',
     'ACCOUNT_PORTABLE_START_NOT_CONFIRMED': 'MT5 startup has not been confirmed. The connection needs recovery.',

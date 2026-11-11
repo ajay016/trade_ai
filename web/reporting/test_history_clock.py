@@ -110,6 +110,26 @@ class ClockImportTests(broker_tests.BrokerImportTests):
             with self.assertRaises(CommandError):call_command('product_report_collect',account=str(self.account.pk),terminal_path='fixture')
             argv=run.call_args.args[0];self.assertEqual(argv[argv.index('--source-clock')+1],'icmarkets-server')
 
+    def test_collect_portable_flag_comes_from_bound_terminal_preparation(self):
+        from django.core.management import call_command,CommandError
+        for portable in (True,False):
+            with patch('operations.models.TerminalPreparation.objects') as prep, \
+                 patch('reporting.management.commands.product_report_collect.subprocess.run') as run:
+                prep.filter.return_value.values_list.return_value.first.return_value=('fixture','PREPARED' if portable else 'EXISTING_OBSERVER_PREPARED')
+                run.return_value=SimpleNamespace(returncode=2,stdout=json.dumps({'status':'WAITING_FOR_MT5'}))
+                with self.assertRaises(CommandError):call_command('product_report_collect',account=str(self.account.pk),terminal_path='./fixture')
+                self.assertEqual('--portable' in run.call_args.args[0],portable)
+                prep.filter.assert_called_once_with(account_id=str(self.account.pk))
+
+    def test_collect_refuses_different_managed_terminal_before_launch(self):
+        from django.core.management import call_command,CommandError
+        with patch('operations.models.TerminalPreparation.objects') as prep, \
+             patch('reporting.management.commands.product_report_collect.subprocess.run') as run:
+            prep.filter.return_value.values_list.return_value.first.return_value=('bound-terminal','PREPARED')
+            with self.assertRaisesMessage(CommandError,'TERMINAL_PATH_MISMATCH'):
+                call_command('product_report_collect',account=str(self.account.pk),terminal_path='different-terminal')
+            run.assert_not_called()
+
 
 class ClockOutcomeTests(outcome_tests.OutcomeTests):
     def test_open_and_closed_projection_accepts_normalized_server_history(self):

@@ -40,8 +40,16 @@ class Command(BaseCommand):
                 raise CommandError('Use an existing product account UUID') from None
         root=settings.BASE_DIR.parent
         source_clock='utc'
+        terminal_options=[]
         if options['account']:
-            from operations.models import AccountConfiguration
+            from operations.models import AccountConfiguration,TerminalPreparation
+            prepared=TerminalPreparation.objects.filter(account_id=options['account']).values_list('slot__terminal_path','code').first()
+            if prepared and prepared[0]:
+                # Compare normalized paths. A caller's alternate path spelling
+                # must not silently turn a managed account into a default-profile read.
+                if Path(prepared[0]).resolve()!=Path(options['terminal_path']).resolve():
+                    raise CommandError('TERMINAL_PATH_MISMATCH; no capture or orders; controller unchanged')
+                if prepared[1]!='EXISTING_OBSERVER_PREPARED':terminal_options=['--portable']
             configuration=AccountConfiguration.objects.filter(account_id=options['account'],state='APPROVED').order_by('-created_at').first()
             if configuration:
                 source_clock=configuration.manifest.get('source_clock','utc')
@@ -53,7 +61,7 @@ class Command(BaseCommand):
         try:
             window = ['--start',options['start'],'--end',options['end']] if options['start'] else ['--days',str(options['days'])]
             result=subprocess.run([str(python),str(settings.BASE_DIR/'reporting/mt5_source.py'),
-                '--terminal-path',options['terminal_path'],'--source-clock',source_clock,*window],
+                '--terminal-path',options['terminal_path'],'--source-clock',source_clock,*terminal_options,*window],
                 capture_output=True,text=True,timeout=60,cwd=root,
                 env={k:v for k,v in os.environ.items() if not k.startswith('WEB_')},
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -66,7 +74,7 @@ class Command(BaseCommand):
             code=payload.get('status')
             allowed={'WAITING_FOR_MT5','MT5_DISCONNECTED','MT5_READ_FAILED','MT5_CONNECTION_FAILED',
                      'ACCOUNT_CHANGED_DURING_CAPTURE','CAPTURE_TOO_LARGE_USE_SHORTER_WINDOW','CAPTURE_UNAVAILABLE',
-                     'TERMINAL_CHECK_FAILED','UNSUPPORTED_ACCOUNT_MODE','INVALID_CAPTURE_WINDOW','ACCOUNT_HISTORY_CLOCK_AMBIGUOUS'}
+                     'TERMINAL_CHECK_FAILED','UNSUPPORTED_ACCOUNT_MODE','INVALID_CAPTURE_WINDOW','ACCOUNT_HISTORY_CLOCK_AMBIGUOUS','TERMINAL_PATH_MISMATCH'}
             raise CommandError((code if code in allowed else 'CAPTURE_UNAVAILABLE')+'; no import or orders; controller unchanged')
         if not isinstance(payload.get('file'),str):
             raise CommandError('Unexpected capture destination; import refused')

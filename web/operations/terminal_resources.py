@@ -126,9 +126,17 @@ def dispatch_summary(actor, *, now=None):
     _root(actor)
     now=now or timezone.now()
     samples=[]
-    summary=dict(deliveries=0,unfinished=0,clock_exclusions=0,samples=0,p50_ms=None,p95_ms=None)
+    summary=dict(deliveries=0,unfinished=0,clock_exclusions=0,missing_timing=0,
+                 samples=0,p50_ms=None,p95_ms=None,scan_limit=1000,
+                 window_start=(now-timedelta(days=1)).isoformat(),window_end=now.isoformat())
     # Index-backed primary-key scan bounds dashboard work independently of retained history.
-    rows=LiveSignalDelivery.objects.order_by('-pk').values_list('receipt__received_at','completed_at','decision')[:1000]
+    # Fetch one sentinel row, never an unbounded count. At larger fleets a
+    # capped sample must not look like the complete day's backlog/latency.
+    rows=list(LiveSignalDelivery.objects.order_by('-pk').values_list(
+        'receipt__received_at','completed_at','decision')[:summary['scan_limit']+1])
+    summary['scan_capped']=len(rows)>summary['scan_limit']
+    rows=rows[:summary['scan_limit']]
+    summary['scanned_deliveries']=len(rows)
     for received,completed,decision in rows:
         if not now-timedelta(days=1)<=received<=now:continue
         summary['deliveries']+=1
@@ -150,6 +158,7 @@ def dispatch_summary(actor, *, now=None):
             if received<=first<=completed:
                 samples.append((first-received).total_seconds()*1000)
             else:summary['clock_exclusions']+=1
+        else:summary['missing_timing']+=1
     if samples:
         samples.sort()
         summary.update(samples=len(samples),p50_ms=round(samples[math.ceil(len(samples)*.50)-1],1),

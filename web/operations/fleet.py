@@ -7,12 +7,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
-from .models import WorkerHost, TerminalSlot, AccountWorker, WorkerEvent
+from .models import WorkerHost, TerminalSlot, AccountWorker, WorkerEvent, TerminalPreparation
 
 MODES = {'simulation', 'mt5_readonly'}
 RETRY = {'WAITING_FOR_MT5', 'TERMINAL_CHECK_FAILED', 'MT5_DISCONNECTED',
          'MT5_CONNECTION_FAILED', 'MT5_READ_FAILED', 'WORKER_TIMEOUT', 'WORKER_CRASH'}
-BLOCK = {'IDENTITY_MISMATCH', 'ACCOUNT_CHANGED', 'NOT_DEMO', 'ACCOUNT_MODE_MISMATCH', 'INVALID_RESULT'}
+BLOCK = {'IDENTITY_MISMATCH', 'ACCOUNT_CHANGED', 'NOT_DEMO', 'ACCOUNT_MODE_MISMATCH', 'INVALID_RESULT','TERMINAL_PATH_MISMATCH'}
 
 
 def clock(at=None):
@@ -120,6 +120,7 @@ def claim(account_id, host_id, *, at=None):
     WorkerEvent.objects.create(worker=worker, code=worker.code, generation=worker.generation)
     return dict(account=str(worker.pk), token=str(worker.token), generation=worker.generation,
                 mode=worker.mode, terminal_path=slot.terminal_path, broker=worker.account.broker,
+                portable=TerminalPreparation.objects.filter(account_id=worker.pk,slot=slot).exclude(code='EXISTING_OBSERVER_PREPARED').exists(),
                 server=worker.account.server, fingerprint=worker.account.identity_fingerprint, environment=worker.account.environment)
 
 

@@ -11,12 +11,17 @@ def probe(mt5, job, key, process_check):
     terminal = Path(job['terminal_path']).resolve()
     if not process_check(terminal):
         return {'status':'WAITING_FOR_MT5', 'orders_sent':0}
-    if not mt5.initialize(str(terminal), timeout=10000):
+    options={'timeout':10000}
+    if job.get('portable'):options['portable']=True
+    if not mt5.initialize(str(terminal), **options):
         return {'status':'MT5_CONNECTION_FAILED', 'orders_sent':0}
     try:
         info, before = mt5.terminal_info(), mt5.account_info()
         if info is None or not info.connected or before is None:
             return {'status':'MT5_DISCONNECTED', 'orders_sent':0}
+        if job.get('portable') and (Path(getattr(info,'path','')).resolve()!=terminal.parent
+                or Path(getattr(info,'data_path','')).resolve()!=terminal.parent):
+            return {'status':'TERMINAL_PATH_MISMATCH','orders_sent':0}
         if job.get('environment','demo') not in ('demo','live') or before.trade_mode != (2 if job.get('environment','demo')=='live' else 0):
             return {'status':'ACCOUNT_MODE_MISMATCH', 'orders_sent':0}
         identity = json.dumps([job['broker'].strip().casefold(), before.server.strip().casefold(), str(int(before.login))])

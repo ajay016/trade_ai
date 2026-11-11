@@ -122,7 +122,18 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
         config = Path(folder)/'start.ini'
         from operations.terminal_start_file import login_config
         # A cold terminal first opens in observation mode to establish the bound account identity.
-        if not running(path):
+        active = running(path)
+        if active:
+            try:
+                info, has_exposure = inspect(mt5,path,job,portable=portable)
+            except ValueError as error:
+                if not (portable and job.get('recovery') and str(error)=='ACCOUNT_TERMINAL_IPC_UNAVAILABLE'):
+                    raise
+                from operations.terminal_update_recovery import recover_expired_update_launch
+                if not recover_expired_update_launch(path,job['workspace']):
+                    raise
+                active = False
+        if not active:
             # Passwords are deliberately not retained by MT5. A restart must use
             # the approved account's temporary encrypted login config again.
             credentials=unseal(base64.b64decode(job['protected_secret']),job['account'],job['host'],job['version'])
@@ -144,8 +155,6 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
                         wait_config(path,process,secured)
                     verify_launch_file(path, job['sha256'])
                     info, has_exposure = inspect(mt5,path,job,portable=portable,startup_credentials=credentials)
-        else:
-            info, has_exposure = inspect(mt5,path,job,portable=portable)
         if info.trade_allowed and not info.tradeapi_disabled:
             return 'ACCOUNT_TERMINAL_TRADING_READY'
         if has_exposure:
@@ -197,6 +206,8 @@ def await_start(process,path,running):
 
 
 def failure_code(error):
+    if isinstance(error,subprocess.TimeoutExpired):
+        return 'ACCOUNT_TERMINAL_PROBE_TIMEOUT'
     code=str(error)
     # A still-exiting worker owns the terminal lock. No MT5 call/order happened;
     # keep the lock intact and let the supervisor retry reconciliation later.

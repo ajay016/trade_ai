@@ -14,6 +14,42 @@ from operations.enrollment_probe import deferred_startup_update
 
 
 class TerminalStartupTests(TestCase):
+    def test_update_recycle_never_handles_identity_errors_observers_or_normal_activation(self):
+        cases=[(False,False,'ACCOUNT_TERMINAL_IPC_UNAVAILABLE'),
+               (True,True,'ACCOUNT_TERMINAL_IPC_UNAVAILABLE'),
+               (True,False,'ACCOUNT_TERMINAL_IDENTITY_MISMATCH')]
+        for recovery,observer,code in cases:
+            with self.subTest(recovery=recovery,observer=observer,code=code), TemporaryDirectory() as folder:
+                path=Path(folder)/'terminal64.exe'
+                job=dict(terminal_path=str(path),existing_observer=observer,sha256='fixture',workspace=folder,recovery=recovery)
+                with patch.object(probe,'verify_launch_file'),patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                     patch.object(probe,'inspect',side_effect=ValueError(code)), \
+                     patch('operations.terminal_update_recovery.recover_expired_update_launch') as recycle:
+                    with self.assertRaisesRegex(ValueError,code):probe.prepare_terminal(job,Mock(),lambda p:True)
+                    recycle.assert_not_called()
+
+    def test_failed_update_recovery_cold_launch_preserves_exposure_and_checks_identity(self):
+        for mode in ('demo','live'):
+            with self.subTest(mode=mode), TemporaryDirectory() as folder:
+                path=Path(folder)/'terminal64.exe'
+                job=dict(terminal_path=str(path),existing_observer=False,sha256='fixture',workspace=folder,
+                    protected_secret='',account='a',host='h',version='v',server='Fixture',environment=mode,recovery=True)
+                start=Mock();mt5=Mock();close=Mock()
+                @contextmanager
+                def secured(*args):yield Path(folder)/'encrypted.ini'
+                with patch.object(probe,'verify_launch_file'),patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                     patch.object(probe,'unseal',return_value={'login':'123','password':'synthetic'}), \
+                     patch('operations.terminal_start_file.login_config',side_effect=secured), \
+                     patch.object(probe,'deferred_startup_update',return_value=nullcontext()), \
+                     patch.object(probe,'await_start'),patch.object(probe,'wait_config'), \
+                     patch('operations.terminal_update_recovery.recover_expired_update_launch',return_value=True) as recycle, \
+                     patch.object(probe,'inspect',side_effect=[ValueError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE'),
+                         (Bag(trade_allowed=True,tradeapi_disabled=False),True)]) as inspect:
+                    self.assertEqual(probe.prepare_terminal(job,mt5,lambda p:True,close=close,start=start),'ACCOUNT_TERMINAL_TRADING_READY')
+                recycle.assert_called_once_with(path,folder);start.assert_called_once();close.assert_not_called()
+                self.assertEqual(inspect.call_args.kwargs['startup_credentials'],{'login':'123','password':'synthetic'})
+                mt5.order_send.assert_not_called()
+
     def test_held_os_lock_is_retryable_without_any_terminal_call(self):
         from trading_app.p2.demo.account_session import terminal_session_lock
         with TemporaryDirectory() as folder:
@@ -29,6 +65,8 @@ class TerminalStartupTests(TestCase):
         self.assertEqual(probe.failure_code(RuntimeError('unrelated failure')),'ACCOUNT_TRADING_TERMINAL_UNAVAILABLE')
 
     def test_startup_errors_are_specific_without_exposing_exception_details(self):
+        import subprocess
+        self.assertEqual(probe.failure_code(subprocess.TimeoutExpired(['private-path'],15)),'ACCOUNT_TERMINAL_PROBE_TIMEOUT')
         self.assertEqual(probe.failure_code(ValueError('PORTABLE_START_EXITED')),'ACCOUNT_PORTABLE_START_EXITED')
         self.assertEqual(probe.failure_code(OSError('private path or credential')),'ACCOUNT_TRADING_TERMINAL_UNAVAILABLE')
 

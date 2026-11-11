@@ -5,9 +5,12 @@
 {% if error %}<section class="panel" role="alert">{{ error }}</section>{% endif %}
 {% include 'portal/resource_observation.html' %}
 <section class="panel"><h2>Signal dispatch time</h2>
-<p>Latest 1,000 account deliveries, restricted to the past 24 hours. Time runs from receipt at SignalDesk to the account worker’s first recorded entry attempt.</p>
+<p>Checks up to the latest {{ dispatch.scan_limit }} account deliveries and uses those received in the past 24 hours. Time runs from receipt at SignalDesk to the account worker’s first recorded entry attempt, not the broker fill.</p>
+{% if dispatch.scan_capped %}<p role="status" class="notice">Sample limit reached. These figures cover the newest records only; they are not the whole day’s totals or the complete queue backlog.</p>{% endif %}
 {% if dispatch.samples %}<p>Median <strong>{{ dispatch.p50_ms }} ms</strong> · 95th percentile <strong>{{ dispatch.p95_ms }} ms</strong> · {{ dispatch.samples }} measured deliveries</p>{% else %}<p>No timed entry attempts in this window.</p>{% endif %}
-<p>{{ dispatch.deliveries }} deliveries · {{ dispatch.unfinished }} unfinished · {{ dispatch.clock_exclusions }} excluded for inconsistent clocks</p></section>
+<p>{{ dispatch.scanned_deliveries }} records checked · {{ dispatch.deliveries }} within 24 hours · {{ dispatch.unfinished }} unfinished in this sample</p>
+<p>{{ dispatch.missing_timing }} processed without an entry timestamp · {{ dispatch.clock_exclusions }} excluded for invalid timing</p>
+<p>Messages that do not open a trade may have no entry timestamp. Missing timing is not zero latency, a missed trade, or evidence of a broker fill. This sample does not establish server account capacity.</p></section>
 {% if baselines %}<section class="panel"><h2>Recent process baselines</h2><p>Same host, process IDs and registered slots across the most recent 20 samples. These point samples do not establish sustained trading capacity.</p>
 {% for band in baselines %}<p>{{ band.machine }} · {{ band.terminals }} terminals · {{ band.samples }} samples · {{ band.first|date:'Y-m-d H:i:s' }} – {{ band.last|date:'Y-m-d H:i:s' }} UTC<br>Combined working memory {{ band.min_rss|filesizeformat }} – {{ band.max_rss|filesizeformat }} · Peak sampled machine CPU {{ band.peak_cpu|default_if_none:'Unknown' }}%</p>{% endfor %}</section>{% endif %}
 {% for sample in samples %}<section class="panel"><h2>{{ sample.report.machine }} · {{ sample.recorded_at }}</h2><p>{{ sample.report.terminal_count }} terminals · {{ sample.report.logical_processors }} logical processors · {{ sample.report.elapsed_seconds }} seconds</p><p>Available memory: {{ sample.report.available_bytes|filesizeformat }} / {{ sample.report.physical_bytes|filesizeformat }}</p>

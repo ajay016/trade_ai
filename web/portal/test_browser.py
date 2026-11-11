@@ -706,12 +706,20 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.get_by_role('status')).to_contain_text('Resource sample saved')
         expect(self.page.get_by_text('Terminal process 321',exact=True)).to_be_visible()
         expect(self.page.get_by_text('Capacity acceptance: pending.',exact=False)).to_be_visible()
+        with patch('operations.terminal_resources.dispatch_summary',return_value=dict(
+                scan_limit=1000,scan_capped=True,scanned_deliveries=1000,deliveries=990,
+                samples=20,p50_ms=125,p95_ms=350,unfinished=10,missing_timing=958,clock_exclusions=2)):
+            self.go('/controllers/resources/')
+        expect(self.page.get_by_text('Sample limit reached.',exact=False)).to_be_visible()
+        expect(self.page.get_by_text('958 processed without an entry timestamp',exact=False)).to_be_visible()
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
+            if width<768:
+                self.page.wait_for_function("document.querySelector('.sidebar').getBoundingClientRect().right <= 0")
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
             folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
             folder.mkdir(parents=True,exist_ok=True)
-            self.page.screenshot(path=str(folder/f'terminal_resources_{width}.png'),full_page=True)
+            self.page.screenshot(path=str(folder/f'terminal_resources_{width}.png'),full_page=True,animations='disabled')
         self.go('/overview/');self.logout();self.login('alice')
         self.assertEqual(self.go('/controllers/resources/').status,403)
 

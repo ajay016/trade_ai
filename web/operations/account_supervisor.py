@@ -27,6 +27,8 @@ from .entry_access import operational_issues
 from . import account_auto_recovery
 
 TERMINAL_RETRY_CODES = frozenset({
+    'ACCOUNT_CONFIG_CHECK_TIMEOUT',
+    'ACCOUNT_TERMINAL_PROBE_TIMEOUT',
     'ACCOUNT_TERMINAL_SESSION_BUSY',
     'ACCOUNT_TERMINAL_IPC_UNAVAILABLE', 'P2_MT5_CONNECTION_FAILED', 'P2_MT5_ACCOUNT_INFO_UNAVAILABLE',
     'ACCOUNT_PORTABLE_START_NOT_CONFIRMED', 'ACCOUNT_TERMINAL_START_UNCONFIRMED',
@@ -54,7 +56,9 @@ def inspect_config(path):
         value=json.loads(result.stdout)
         if value.get('status')!='CONFIG_VALID':raise ValueError
         return value
-    except (OSError,ValueError,subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        raise ValidationError('ACCOUNT_CONFIG_CHECK_TIMEOUT') from None
+    except (OSError,ValueError):
         raise ValidationError('ACCOUNT_CONFIG_UNAVAILABLE') from None
 
 
@@ -312,10 +316,12 @@ class Supervisor:
                     path,secret=self.prepared(account_id,host,now,close_only=close_only,for_recovery=True)
                 except ValidationError as error:
                     row.code=error.messages[0][:64]
-                    if row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
+                    if row.code=='ACCOUNT_CONFIG_CHECK_TIMEOUT':
+                        row.next_recovery_at=now+timedelta(seconds=60)
+                    elif row.code not in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE','BROKER_OBSERVATION_STALE'}:
                         row.state='BLOCKED';account_auto_recovery.event(row,row.code)
                     row.save();continue
-                transport_wait=row.code in {'WAITING_FOR_GATEWAY_RECOVERY','WAITING_FOR_BROKER_RECOVERY'}
+                transport_wait=row.code in {'WAITING_FOR_GATEWAY_RECOVERY','WAITING_FOR_BROKER_RECOVERY','ACCOUNT_CONFIG_CHECK_TIMEOUT'}
                 row.state='RECOVERING'
                 if not transport_wait:row.recovery_attempts+=1
                 row.code='READ_ONLY_RECOVERY_STARTED';row.save()
@@ -353,6 +359,8 @@ class Supervisor:
                 # order. Unknown process exits and binding changes never use it.
                 row.state='WAITING' if row.code in {'ACCOUNT_LEASE_BUSY','HOST_HEARTBEAT_STALE',
                     'BROKER_OBSERVATION_STALE'} else 'BLOCKED'
+                if row.code=='ACCOUNT_CONFIG_CHECK_TIMEOUT':
+                    row.state='RECOVER_WAIT';row.next_recovery_at=now+timedelta(seconds=60)
             except Exception:
                 row.state='BLOCKED';row.code='ACCOUNT_PROCESS_LAUNCH_FAILED'
             row.save()

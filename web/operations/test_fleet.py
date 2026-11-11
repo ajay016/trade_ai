@@ -281,6 +281,16 @@ class NativeProbeTests(SimpleTestCase):
         self.mt.order_send.assert_not_called();self.mt.login.assert_not_called()
         self.mt.shutdown.assert_called_once()
 
+    def test_managed_probe_pins_portable_mode_and_rejects_another_data_directory(self):
+        from pathlib import Path
+        job=dict(self.job,portable=True);folder=Path(job['terminal_path']).resolve().parent
+        self.mt.terminal_info.return_value=SimpleNamespace(connected=True,path=str(folder),data_path=str(folder))
+        self.assertEqual(probe(self.mt,job,KEY,lambda p:True),READY)
+        self.mt.initialize.assert_called_with(str(folder/'terminal64.exe'),timeout=10000,portable=True)
+        self.mt.terminal_info.return_value.data_path=str(folder/'other')
+        self.assertEqual(probe(self.mt,job,KEY,lambda p:True)['status'],'TERMINAL_PATH_MISMATCH')
+        self.mt.order_send.assert_not_called();self.mt.login.assert_not_called()
+
     def test_absent_terminal_never_initializes_or_launches(self):
         self.assertEqual(probe(self.mt,self.job,KEY,lambda p:False)['status'],'WAITING_FOR_MT5')
         self.mt.initialize.assert_not_called()
