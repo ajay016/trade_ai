@@ -106,6 +106,37 @@ class AccountControllerTests(TestCase):
         self.assertEqual({p.identifier for p in self.n.positions},set(parent),self.decision(14))
         self.assertIsNone(self.c.execution_error)
 
+    def test_stale_detail_preview_retries_with_fresh_product_grant_and_no_duplicate(self):
+        from trading_app.p2.demo import management_execution
+        original=management_execution.prepare
+        failed=set()
+        def prepare(broker,request,operation,key,deadline):
+            if operation['action']=='AMEND_PROTECTION' and key not in failed:
+                failed.add(key)
+                raise ValueError('P2_DEMO_STALE_QUOTE')
+            return original(broker,request,operation,key,deadline)
+        with patch.object(management_execution,'prepare',side_effect=prepare):
+            self.test_extra_later_details_and_reply_close_only_target_child()
+        amendments=[a for a in management_execution.read(self.b)['actions'].values()
+                    if a['operation']['action']=='AMEND_PROTECTION']
+        self.assertEqual(len(amendments),2)
+        self.assertTrue(all(a['send_count']==1 for a in amendments))
+        self.assertIsNone(self.b.permit)
+
+    def test_detail_preview_margin_rejection_is_not_retried_or_bypassed(self):
+        self.emit('OPEN GOLD BUYS',1)
+        before=[(p.identifier,p.sl,p.tp) for p in self.n.positions]
+        with patch.object(self.c,'preview_management',side_effect=ValueError(
+                'P2_MANAGEMENT_AGGREGATE_MARGIN_LIMIT')) as preview:
+            self.detail(2,1)
+        self.assertEqual(preview.call_count,1)
+        self.assertEqual(self.calls,[])
+        self.assertEqual(before,[(p.identifier,p.sl,p.tp) for p in self.n.positions])
+        self.assertEqual(self.decision(2)['outcome'],'P2_MANAGEMENT_AGGREGATE_MARGIN_LIMIT')
+        self.emit('OPEN EXTRA GOLD BUYS',3,reply_to_message_id=2)
+        self.assertEqual(len(self.n.positions),4,self.decision(3))
+        self.assertIsNone(self.c.execution_error)
+
     def test_restart_and_duplicate_receipt_do_not_repeat_entry_or_management(self):
         opened=self.emit('OPEN GOLD BUY',20);details=self.detail(21,20)
         counts=len(self.n.sends),len(self.calls)

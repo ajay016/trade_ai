@@ -60,6 +60,20 @@ class EvidenceAuditTests(TestCase):
         self.assertIn('does not establish which code version',page)
         self.assertNotIn('not deployed to the running process',page)
 
+    def test_detail_alias_does_not_hide_blocked_or_missing_allocation_outcomes(self):
+        row=self.row(1,'SELL GOLD @ 3000\nTP1: 2995\nTP2: 2990\nSL: 3020')
+        for status,outcomes in [('PARTIAL_OR_BLOCKED',{}),('PREPARED',{}),
+                                ('UPDATED',{'one':'CONFIRMED'}),
+                                ('UPDATED',{'one':'CONFIRMED','two':'SUPERSEDED_CLOSED'})]:
+            with self.subTest(status=status,outcomes=outcomes):
+                detail=dict(status=status,operations=[{'key':'one'},{'key':'two'}],outcomes=outcomes)
+                result=self.audit([row],provisional={'details':{row['key']:detail}})
+                self.assertEqual(result['messages'][0]['verdict'],'DETAIL_LINKED_UPDATES_UNCONFIRMED')
+        detail=dict(status='UPDATED',operations=[{'key':'one'},{'key':'two'}],
+                    outcomes={'one':'CONFIRMED','two':'ALREADY_PROTECTED'})
+        result=self.audit([row],provisional={'details':{row['key']:detail}})
+        self.assertEqual(result['messages'][0]['verdict'],'DETAIL_UPDATES_CONFIRMED')
+
     def test_offset_publication_and_fill_use_the_same_utc_day(self):
         row=self.row(1,'OPEN GOLD SELLS')
         row['observation']['published_at']='2026-10-21T01:00:00+06:00'

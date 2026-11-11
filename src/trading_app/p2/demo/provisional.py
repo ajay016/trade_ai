@@ -348,9 +348,24 @@ def amend_details(controller, row, parsed, target):
         seconds=float(controller.settings.max_processing_age_seconds)),
         timestamp(row['observation']['published_at']) + timedelta(
         seconds=float(controller.settings.max_signal_age_seconds))).isoformat()
+    from trading_app.p2.demo.management_execution import check_send_time
+    from trading_app.p2.demo.quote_guard import retry_unsent_check
+    quote_rejections = []
+
+    def validate_preview():
+        check_send_time(controller.broker, deadline)
+        fresh(controller, row)
+        controller.guard(require_entry_proof=False)
+
+    def checked_preview(check, stage):
+        # Only read-only preparation enters this loop. Never wrap manage/send:
+        # those paths own their durable intent and uncertain-result recovery.
+        return retry_unsent_check(check, validate_preview, controller.engine.retry_sleep,
+                                  controller.clock, quote_rejections, stage)
+
     requests = {leg['request']['client_key']: leg['request'] for leg in record['legs']}
     operations = []
-    snapshot = controller.broker.snapshot()
+    snapshot = checked_preview(controller.broker.snapshot, 'DETAILS_SNAPSHOT')
     for a in owned:
         sl, audit = parsed['stop_loss'], None
         if controller.settings.max_combined_risk_usd == EQUITY_STOP:
@@ -367,7 +382,7 @@ def amend_details(controller, row, parsed, target):
         operations.append(dict(key=key, client_key=a['client_key'], operation=op))
     saved = dict(target_key=target, target_message_id=original['observation']['message_id'],
                  revision=row['revision'], status='PREPARED', operations=operations, outcomes={},
-                 deadline=deadline, at=controller.clock().isoformat())
+                 deadline=deadline, at=controller.clock().isoformat(), quote_rejections=quote_rejections)
     # Freeze ownership before any send. A crash or duplicate never runs the
     # remaining operations again; native reconciliation resolves uncertain sends.
     state['details'][row['key']] = saved
@@ -380,7 +395,9 @@ def amend_details(controller, row, parsed, target):
         # still address the right pair; never replay an expired detail batch.
         for item in operations:
             try:
-                controller.preview_management(requests[item['client_key']], item['operation'], item['key'], deadline)
+                checked_preview(lambda: controller.preview_management(
+                    requests[item['client_key']], item['operation'], item['key'], deadline),
+                    'DETAILS_PREVIEW_' + str(item['operation']['allocation']))
             except ManagementPreflightRejected as error:
                 if str(error) not in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE'):raise
                 # A stale dry-run snapshot is rebuilt by manage's bounded retry.

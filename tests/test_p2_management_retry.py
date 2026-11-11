@@ -45,11 +45,11 @@ class ManagementRetryTests(TestCase):
                 deadline=(self.clock.now()+timedelta(seconds=10)).isoformat()
                 self.c.arm()
                 original=self.b.authorized
-                def denied():
+                def denied(*, management=False):
                     state=read(self.b)['actions'].get(key,{})
                     if not final_check or state.get('status')=='ATTEMPTED':
                         raise ValueError('PRODUCT_GRANT_UNAVAILABLE')
-                    return original()
+                    return original(management=management)
                 before=len(self.f.calls)
                 with patch.object(self.b,'authorized',side_effect=denied):
                     self.assertEqual(self.b.manage(req,op,key,deadline),'P2_MANAGEMENT_WAITING_GRANT')

@@ -125,3 +125,30 @@ class UnsentStreamTests(TestCase):
     def test_sell_first_confirmed_second_expired_allows_following_signals(self):
         p,q=self.inject({2},11)
         with p,q:self.sequence(['CONFIRMED','P2_MANAGEMENT_EXPIRED'],side='SELL')
+
+    def test_raw_stale_preview_retries_both_targets_then_full_sell_sequence(self):
+        original=self.f.c.preview_management
+        seen={}
+        def preview(request,operation,key,deadline):
+            seen[key]=seen.get(key,0)+1
+            if seen[key]==1:raise ValueError('P2_DEMO_STALE_QUOTE')
+            return original(request,operation,key,deadline)
+        with patch.object(self.f.c,'preview_management',side_effect=preview):
+            self.sequence(['CONFIRMED','CONFIRMED'],side='SELL')
+        batch=next(iter(details(self.f.c)['details'].values()))
+        self.assertEqual(len(batch['quote_rejections']),2)
+        self.assertTrue(all(not r['native_send_attempted'] for r in batch['quote_rejections']))
+        actions=[a for a in management(self.f.b)['actions'].values()
+                 if a['operation']['action']=='AMEND_PROTECTION']
+        self.assertEqual(len(actions),2)
+        self.assertTrue(all(a['send_count']==1 for a in actions))
+
+    def test_raw_stale_preview_expires_without_send_and_next_signals_work(self):
+        def preview(*args):
+            self.f.n.clock.sleep(1)
+            self.f.m.raw.time_msc=int(self.f.n.clock.now().timestamp()*1000)
+            raise ValueError('P2_DEMO_STALE_QUOTE')
+        with patch.object(self.f.c,'preview_management',side_effect=preview):
+            self.sequence(['P2_MANAGEMENT_EXPIRED']*2,side='SELL')
+        self.assertFalse(any(a['operation']['action']=='AMEND_PROTECTION'
+                             for a in management(self.f.b)['actions'].values()))

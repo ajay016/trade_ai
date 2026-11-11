@@ -118,7 +118,14 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
         actionable=bool(actions or remaining)
         if direct:verdict='NATIVE_ENTRY_EVIDENCE'
         elif management_events:verdict='MANAGEMENT_EVIDENCE_REVIEW_TARGET_RESULTS'
-        elif detail:verdict='DETAIL_LINK_EVIDENCE'
+        elif detail:
+            # An alias proves targeting, not that either protection update sent.
+            # Keep blocked/unfinished batches visible even when the alias exists.
+            ops=detail.get('operations',[]);saved=detail.get('outcomes',{})
+            applied=(detail.get('status')=='UPDATED' and bool(ops)
+                     and all(saved.get(op['key']) in ('CONFIRMED','ALREADY_PROTECTED') for op in ops))
+            verdict=('DETAIL_UPDATES_CONFIRMED' if applied else
+                     'DETAIL_LINKED_UPDATES_UNCONFIRMED')
         elif not actionable:verdict='CONTEXT_MEDIA_OR_UNREVIEWED_TEXT'
         elif not live:verdict='NO_LIVE_RECEIPT_IN_RETAINED_JOURNAL'
         elif any(blocked_outcome(x) for x in outcomes):verdict='RECEIVED_BLOCKED_SEE_REASON'
@@ -173,6 +180,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
             'Current grammar results are an offline interpretation, not a replay of historical orders or proof of successful deployment.',
             'Native saved evidence proves recorded fills/closes; provider profit/TP claims are not broker evidence.',
             'Management PARTIAL_OR_BLOCKED is not automatically failure: inspect per-operation results and context-only clauses.',
+            'A saved detail alias proves which signal was targeted, not that its SL/TP updates succeeded; inspect every allocation outcome.',
             'Automatic TP1 runner protection is not attributed to a channel message without an event/action-key link.',
             'A date with recorded activity counts toward coverage. Accepting it requires reviewing the session and its exceptions.',
             'No model training, account changes, order submissions or controller control commands were performed.'])

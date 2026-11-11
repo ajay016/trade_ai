@@ -29,7 +29,7 @@ def require_fresh_snapshot(snapshot, settings, now):
 def retry_unsent_check(check, validate, sleep, clock, rejections, stage):
     """Retry a read-only check, never a callback that submits or manages orders.
 
-    Each caller is strictly before its entry send intent. Keep the original
+    Each callback is read-only entry or management preparation. Keep the original
     message deadline and a hard bound even if the clock stalls. Non-quote
     failures propagate unchanged; stale quotes do not grant risk exceptions.
     """
