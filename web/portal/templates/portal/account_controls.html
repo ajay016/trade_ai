@@ -1,6 +1,8 @@
+{% load presentation %}
 <div class="account-automation" aria-label="Automation for {{ account.label }}">
 <form method="post" action="{% url 'account-automation' account.id %}" data-account-automation>{% csrf_token %}
 <button class="{% if account.activated %}button{% else %}button primary{% endif %}" name="action" value="{% if account.activated %}disable{% else %}activate{% endif %}">{% if account.activated %}Disable automation{% else %}Activate trading{% endif %}</button></form>
+<form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume">Resume trading</button></form>
 <a href="{% url 'account-lots' account.id %}">Lot rules</a>
 <a href="{% url 'account-signals' account.id %}">Signal history</a>
 <a class="account-delete" href="{% url 'account-removal' account.id %}">Delete account</a>

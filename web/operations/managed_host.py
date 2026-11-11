@@ -189,7 +189,7 @@ def _serve_locked(host,actor,supervisor):
             tick(host.pk)
             supervisor.step()
             save_status(host.pk,'SERVING',publisher_alive=bool(source and source.poll() is None),
-                        worker_count=len(supervisor.children),publisher_issue=publisher_issue)
+                        worker_count=len(supervisor.children),publisher_issue=publisher_issue,account_resume_supported=True)
             if active or supervisor.children:
                 idle_since=None
             elif idle_since is None:

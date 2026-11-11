@@ -3,6 +3,7 @@ from uuid import uuid4
 from io import StringIO
 import json
 from django.test import TestCase,override_settings
+from django.utils import timezone
 from django.core.exceptions import ValidationError,PermissionDenied
 from django.core.management import call_command
 from .test_native_authorization import NativeAuthorizationFixtures
@@ -56,3 +57,31 @@ class RuntimeControlTests(NativeAuthorizationFixtures,TestCase):
         self.assertEqual(response.status_code,302)
         self.assertEqual(RuntimeControlEvent.objects.get().source,'web')
         self.assertContains(self.client.get(path),'stopped')
+
+    def test_customer_resume_is_own_account_only_and_idempotent(self):
+        rid=uuid4()
+        first=self.command('resume',actor=self.user,own_account=True,request_id=rid)
+        again=self.command('resume',actor=self.user,own_account=True,request_id=rid)
+        self.assertEqual(first.pk,again.pk)
+        self.assertEqual(RuntimeControlEvent.objects.count(),1)
+        self.assertFalse(AccountLease.objects.filter(account=self.a,expires_at__gt=timezone.now()).exists())
+        self.b.owner=self.root;self.b.save()
+        with self.assertRaises(PermissionDenied):
+            self.command('resume',actor=self.user,own_account=True,account_id=self.b.pk)
+
+    def test_card_service_queues_recovery_without_synchronous_broker_calls(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from .automation import resume_automation
+        from .models import AccountProcess
+        AccountProcess.objects.create(account=self.a,host=self.approval.slot.host,supervisor=uuid4(),state='BLOCKED',revision=0)
+        preset=SimpleNamespace(template=SimpleNamespace(host=self.approval.slot.host),actor=self.root)
+        with override_settings(WORKER_GATEWAY_ENABLED=True),patch('operations.automation.preset_for',return_value=preset),patch('operations.automation.ensure_host') as host,patch('operations.managed_host.observed',return_value={'account_resume_supported':True}),patch('operations.account_activity.activities',return_value={str(self.a.pk):{'state':'Needs attention'}}),patch('operations.automation.config.reconcile') as broker:
+            message=resume_automation(self.user,self.a.pk,uuid4())
+            self.assertIn('Resume requested',message);host.assert_called_once();broker.assert_not_called()
+        self.assertEqual(RuntimeControlEvent.objects.get().action,'resume')
+
+    def test_customer_resume_still_requires_subscription(self):
+        self.sub.trial_end=self.now;self.sub.save()
+        with self.assertRaisesMessage(ValidationError,'SUBSCRIPTION_REQUIRED'):
+            self.command('resume',actor=self.user,own_account=True)

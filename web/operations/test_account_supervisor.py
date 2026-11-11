@@ -321,6 +321,26 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.request('stop');self.supervisor.step()
         self.assertEqual(len(self.launched),1)
 
+    def test_card_resume_waits_for_child_then_proves_recovery_before_one_replacement(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.recovery=Mock()
+        self.request('resume');self.supervisor.step()
+        self.assertEqual(len(self.launched),1);self.supervisor.recovery.assert_not_called()
+        self.child.result=0;self.supervisor.step()
+        self.assertEqual(len(self.launched),2);self.supervisor.recovery.assert_called_once()
+        self.child.result=None;self.supervisor.step()
+        self.assertEqual(len(self.launched),2)
+
+    def test_card_resume_unknown_effect_blocks_and_stop_cancels_requested_recovery(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        AccountProcess.objects.update(state='BLOCKED',code='UNKNOWN')
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_OWNER_CLOSE_UNRESOLVED'))
+        self.request('resume');self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery.reset_mock();self.request('resume');self.request('stop')
+        self.supervisor.step();self.supervisor.recovery.assert_not_called()
+
     def test_update_timeout_requeues_old_block_then_recovers_without_duplicate_launch(self):
         from unittest.mock import Mock
         self.supervisor.step();self.supervisor.children.clear()

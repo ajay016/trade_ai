@@ -22,7 +22,7 @@ from django.db import connection, connections, close_old_connections
 from django.utils import timezone
 from worker_gateway.models import Credential
 from worker_gateway.security import cipher
-from .models import AccountProcess, AccountRuntimeControl, AccountExecutionApproval, AccountLease, WorkerHost, AccountConfiguration
+from .models import AccountProcess, AccountRuntimeControl, AccountExecutionApproval, AccountLease, WorkerHost, AccountConfiguration, RuntimeControlEvent
 from .entry_access import operational_issues
 from . import account_auto_recovery
 
@@ -274,6 +274,14 @@ class Supervisor:
                     AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
                     row.state='STOPPING';row.code='WAITING_FOR_WORKER_EXIT';row.save()
                 continue
+            if (row and desired.desired=='running' and desired.revision>row.revision
+                    and RuntimeControlEvent.objects.filter(account_id=account_id,revision=desired.revision,action='resume').exists()):
+                # A card resume is a request for proof, never a direct relaunch.
+                # Owned children have exited above; foreign/unknown writers are
+                # excluded by the account and terminal locks in reconciliation.
+                row.state='RECOVER_WAIT';row.code='WAITING_FOR_READ_ONLY_RECOVERY'
+                row.revision=desired.revision;row.mode='runtime';row.recovery_attempts=0
+                row.next_recovery_at=now;row.save();account_auto_recovery.event(row,row.code)
             if row and row.state in ('STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED','RECOVERING'):
                 # Never adopt or kill a saved PID. After host/supervisor loss,
                 # only a separate read-only process taking both OS locks can

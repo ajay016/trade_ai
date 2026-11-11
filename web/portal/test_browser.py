@@ -1510,3 +1510,25 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
             self.page.screenshot(path=str(folder/f'account-status-{width}.png'),animations='disabled',full_page=True)
+
+    def test_customer_resumes_from_card_without_configuration_or_reload(self):
+        import json
+        from unittest.mock import patch
+        self.login('alice')
+        state={'state':'Needs attention','activated':True,'message':'The connection needs recovery.'}
+        self.page.route('**/accounts/activity/?*',lambda route:route.fulfill(content_type='application/json',body=json.dumps({str(self.account.pk):state})))
+        self.go('/accounts/')
+        self.page.evaluate('window.resumeMarker=42')
+        with patch('operations.automation.resume_automation',return_value='Resume requested. Checking existing trades.') as resume:
+            self.page.get_by_role('button',name='Resume trading',exact=True).click()
+            expect(self.page.locator('.automation-feedback')).to_contain_text('Resume requested')
+            self.assertEqual(resume.call_count,1)
+            self.assertEqual(resume.call_args.args[1],self.account.pk)
+        self.assertEqual(self.page.evaluate('window.resumeMarker'),42)
+        self.assertNotIn('Equivalent server commands',self.page.content())
+        response=self.context.request.get(f'{self.live_server_url}/controllers/accounts/{self.account.pk}/configuration/')
+        self.assertEqual(response.status,403)
+        state.update(state='Listening for signals',message='')
+        self.page.evaluate('refreshAutomationCards()')
+        expect(self.page.locator('.automation-feedback')).to_contain_text('Recovery complete.')
+        expect(self.page.locator('[data-account-resume] button')).to_be_disabled()

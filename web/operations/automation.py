@@ -184,6 +184,37 @@ def set_automation(actor,account_id,enable):
         return _set_automation(actor,account_id,enable)
 
 
+def resume_automation(actor,account_id,request_id,*,source='web'):
+    """One account-card action; the host performs reconciliation before restart."""
+    from trading.account_lock import account_change
+    from .account_activity import activities
+    from .models import AccountProcess
+    from uuid import UUID
+    try:request_id=UUID(str(request_id))
+    except (ValueError,TypeError):raise ValidationError('Refresh the account page before requesting recovery.') from None
+    with account_change(account_id):
+        account=enrollment.account_access(actor,account_id)
+        if not subscription_access(account)['eligible']:
+            raise ValidationError('An eligible subscription or trial is required for this account.')
+        if not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+            raise ValidationError('Choose Activate trading first. This account is currently disabled.')
+        if not AccountProcess.objects.filter(account=account).exists():
+            raise ValidationError('Initial activation is still pending. Wait for the first worker status.')
+        require_execution_services()
+        preset=preset_for(account)
+        ensure_host(preset.template.host,preset.actor)
+        from .managed_host import observed
+        if observed(preset.template.host.pk).get('account_resume_supported') is not True:
+            raise ValidationError('The trading service has not loaded the new recovery controls yet. The administrator must complete the service update.')
+        state=activities([account])[str(account.pk)]['state']
+        if state=='Listening for signals':return 'This account is already listening for signals.'
+        if state in ('Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'):
+            return 'Recovery is already in progress. The status below will update automatically.'
+        control(actor,account.pk,'resume',request_id,'Resume requested from account card',source=source,
+                own_account=actor.pk==account.owner_id)
+        return 'Resume requested. Checking existing trades before restarting; watch the status below.'
+
+
 def _set_automation(actor,account_id,enable):
     account=enrollment.account_access(actor,account_id)
     if not enable:

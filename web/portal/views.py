@@ -1,6 +1,7 @@
 """Server-rendered product pages; existing services remain authoritative."""
 import copy
 import json
+import re
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
@@ -932,19 +933,27 @@ def account_automation(request,account_id):
     if not allowed(request):
         return redirect('/login/')
     from django.core.exceptions import ObjectDoesNotExist
-    from operations.automation import set_automation
+    from operations.automation import set_automation, resume_automation
     action=request.POST.get('action')
-    if action not in ('activate','disable'):
+    if action not in ('activate','disable','resume'):
         return HttpResponse('Unknown account action',status=400)
     try:
-        set_automation(request.user,account_id,action=='activate')
-        message = ('Activation requested. Waiting for the account worker heartbeat.' if action=='activate'
-                   else 'Automation disabled. Existing broker positions and pending orders stay open.')
+        if action=='resume':
+            try:request_id=uuid.UUID(request.POST.get('request_id',''))
+            except ValueError:return JsonResponse({'error':'Refresh this page before requesting recovery.'},status=400)
+            message=resume_automation(request.user,account_id,request_id)
+        else:
+            set_automation(request.user,account_id,action=='activate')
+            message = ('Activation requested. Waiting for the account worker heartbeat.' if action=='activate'
+                       else 'Automation disabled. Existing broker positions and pending orders stay open.')
         if request.headers.get('X-Requested-With')=='XMLHttpRequest':
-            return JsonResponse({'message':message,'activated':action=='activate'})
+            return JsonResponse({'message':message,'activated':action!='disable'})
         messages.success(request,message)
     except (ValidationError,ObjectDoesNotExist) as exc:
         message=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Account configuration unavailable.'
+        if action=='resume' and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
+            from operations.account_messages import health_message
+            message=health_message('Needs attention',message,None,False)
         if request.headers.get('X-Requested-With')=='XMLHttpRequest':
             return JsonResponse({'error':message},status=409)
         messages.error(request,message)

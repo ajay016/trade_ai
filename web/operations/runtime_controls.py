@@ -12,10 +12,10 @@ from .services import _root
 
 @transaction.atomic
 def control(actor,account_id,action,request_id,reason,*,source,own_account=False):
-    self_service = own_account and action in ('start','stop') and actor.is_active
+    self_service = own_account and action in ('start','stop','resume') and actor.is_active
     if not self_service:
         _root(actor)
-    if (action not in ('start','stop','restart','close_only') or source not in ('web','cli')
+    if (action not in ('start','stop','restart','resume','close_only') or source not in ('web','cli')
         or not isinstance(reason,str) or not 1<=len(reason.strip())<=300):
         raise ValidationError('RUNTIME_CONTROL_INVALID')
     request_id=UUID(str(request_id));now=timezone.now()
@@ -30,7 +30,7 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         from django.core.exceptions import PermissionDenied
         if not locked_actor.is_active or account.owner_id!=locked_actor.pk:
             raise PermissionDenied('Account access denied')
-        if action=='start' and not subscription_access(account)['eligible']:
+        if action in ('start','resume') and not subscription_access(account)['eligible']:
             raise ValidationError('SUBSCRIPTION_REQUIRED')
     old=RuntimeControlEvent.objects.filter(actor=actor,request_id=request_id).first()
     if old:
@@ -64,7 +64,7 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
     row.close_command=command
     if not already_running:row.revision+=1
     row.save()
-    if action in ('stop','restart'):
+    if action in ('stop','restart','resume'):
         # Fence old processes immediately. Restart is not permission to resend
         # uncertain requests; the new process must respect its saved ledger/halt.
         AccountLease.objects.filter(account=account).update(expires_at=now)

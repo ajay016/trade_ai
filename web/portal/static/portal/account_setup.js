@@ -184,7 +184,7 @@
 })();
 
 document.addEventListener('submit', async event => {
-  const form=event.target.closest('form[data-account-automation]');
+  const form=event.target.closest('form[data-account-automation], form[data-account-resume]');
   if (!form) return;
   event.preventDefault();
   const button=form.querySelector('button');
@@ -193,17 +193,20 @@ document.addEventListener('submit', async event => {
   const action=button.value;
   const data=new FormData(form);
   data.set('action',action);
+  if(action==='resume'){form.dataset.requestId ||= crypto.randomUUID();data.set('request_id',form.dataset.requestId);}
   button.disabled=true;
-  feedback.textContent=action==='activate'?'Verifying the terminal and starting this account…':'Disabling automation…';
+  feedback.textContent=action==='resume'?'Requesting account recovery…':action==='activate'?'Verifying the terminal and starting this account…':'Disabling automation…';
   try {
     const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
       headers:{'X-Requested-With':'XMLHttpRequest'}});
     if (response.redirected) throw new Error('Sign in again to manage this account.');
     const result=await response.json();
     if (!response.ok) throw new Error(result.error || 'Account action failed.');
-    button.classList.toggle('primary',!result.activated);
-    button.value=result.activated?'disable':'activate';
-    button.textContent=result.activated?'Disable automation':'Activate trading';
+    if(action!=='resume') {
+      button.classList.toggle('primary',!result.activated);
+      button.value=result.activated?'disable':'activate';
+      button.textContent=result.activated?'Disable automation':'Activate trading';
+    } else {delete form.dataset.requestId;form.dataset.followRecovery='true';}
     feedback.textContent=result.message;
   } catch(error) {
     feedback.textContent=error.message || 'Check account status before retrying.';
@@ -227,7 +230,20 @@ async function refreshAutomationCards() {
       const data=states[card.dataset.accountHeartbeat];
       if (!data) {card.textContent='Unavailable';continue;}
       card.textContent=[data.state,data.message].filter(Boolean).join(' · ');
-      const button=card.closest('.account-automation').querySelector('form button');
+      const scope=card.closest('.account-automation');
+      const resume=scope.querySelector('[data-account-resume]');
+      if(resume){
+        resume.hidden=!data.activated;
+        const pending=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
+        const ready=data.state==='Listening for signals';
+        resume.querySelector('button').disabled=pending || ready;
+        resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':'Resume trading';
+        if(resume.dataset.followRecovery==='true') {
+          scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':data.message || data.state;
+          if(ready || data.state==='Disabled')delete resume.dataset.followRecovery;
+        }
+      }
+      const button=scope.querySelector('form[data-account-automation] button');
       if (button && !button.disabled) {
         button.classList.toggle('primary',!data.activated);
         button.value=data.activated?'disable':'activate';

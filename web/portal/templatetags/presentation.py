@@ -81,3 +81,9 @@ def row_number(paging, index):
 @register.simple_tag
 def admin_row_number(changelist,index):
     return (changelist.page_num-1)*changelist.list_per_page+int(index)+1
+
+
+@register.simple_tag
+def request_uuid():
+    from uuid import uuid4
+    return str(uuid4())
