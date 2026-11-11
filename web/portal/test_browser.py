@@ -744,10 +744,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('alert')).to_contain_text('ACCOUNT_CONFIG_INVALID')
         from operations.models import AccountConfiguration
         row=self.db(lambda:AccountConfiguration.objects.create(account=self.account,actor=self.owner,manifest={'settings':{'lot':'0.02'}},
-            digest='a'*64,enrollment_version=uuid.uuid4()))
+            digest='a'*64,enrollment_version=uuid.uuid4(),state='APPROVED'))
         self.page.reload()
-        self.page.get_by_role('button',name='Reconcile / resume check - no orders',exact=True).click()
-        expect(self.page.get_by_role('alert')).to_contain_text('CONFIGURATION_CHANGED')
+        self.page.get_by_role('button',name='Check recovery — no orders',exact=True).click()
+        expect(self.page.locator('[data-recovery-result]')).to_contain_text('The saved account configuration could not be verified.')
         self.page.get_by_role('button',name='Revoke configuration',exact=True).click()
         expect(self.page.get_by_role('status')).to_contain_text('CONFIGURATION_REVOKED')
         self.db(row.refresh_from_db);self.assertEqual(row.state,'REVOKED')
@@ -1457,3 +1457,37 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.logout();self.login('alice');self.go('/notifications/')
         self.assertNotIn('Saved controller evidence',self.page.content())
         self.assertNotIn('P2_MANAGEMENT_EXPIRED',self.page.content())
+
+    def test_recovery_inline_feedback_navigation_and_responsive_layout(self):
+        from operations.models import AccountConfiguration
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import time
+        self.db(lambda:AccountConfiguration.objects.create(account=self.account,actor=self.owner,manifest={'settings':{}},
+            digest='b'*64,enrollment_version=uuid.uuid4(),state='APPROVED'))
+        self.login('owner');self.go(f'/controllers/accounts/{self.account.pk}/runtime/')
+        self.page.get_by_role('link',name='Check recovery',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Check recovery',exact=True)).to_be_visible()
+        self.page.evaluate('window.recoveryMarker = 123')
+        button=self.page.get_by_role('button',name='Check recovery — no orders',exact=True)
+        def failure(*args,**kwargs):
+            time.sleep(.8)
+            return SimpleNamespace(code='PRODUCT_GRANT_UNAVAILABLE',recovery_result={})
+        with patch('operations.account_configuration.reconcile',side_effect=failure) as check:
+            button.click();expect(self.page.get_by_role('button',name='Checking account…',exact=True)).to_be_disabled()
+            expect(self.page.locator('[data-recovery-result]')).to_contain_text('The trading service could not be reached.')
+            self.assertEqual(check.call_count,1)
+        self.assertEqual(self.page.evaluate('window.recoveryMarker'),123)
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+            expect(self.page.get_by_role('link',name='Back to trading controls',exact=True)).to_be_visible()
+        with patch('operations.account_configuration.reconcile',return_value=SimpleNamespace(code='ACCOUNT_RECONCILED_START_SEPARATELY',recovery_result={})):
+            button.click();expect(self.page.locator('[data-recovery-result]')).to_contain_text('Recovery check passed.')
+        self.assertEqual(self.page.evaluate('window.recoveryMarker'),123)
+        self.page.get_by_role('link',name='Back to trading controls',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Account trading worker',exact=True)).to_be_visible()
+        self.page.get_by_role('link',name='Check recovery',exact=True).click()
+        self.page.context.clear_cookies()
+        self.page.get_by_role('button',name='Check recovery — no orders',exact=True).click()
+        expect(self.page.locator('[data-recovery-result]')).to_contain_text('Your session may have expired.')

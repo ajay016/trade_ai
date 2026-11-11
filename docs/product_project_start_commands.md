@@ -1,3 +1,5 @@
+November 11 — **Recovery from the panel:** open the account’s Trading controls → Check recovery → Check recovery — no orders. The result appears in place. Use Back to trading controls afterward; recovery does not start trading. Refresh once with Ctrl+F5 after this UI update. [Steps, test command and limitations](product_recovery_ui_20261111.md).
+
 Final November 10 check, 18:02:13 Dhaka: the tested fix is loaded into a new managed host; all three original workers are Listening for signals, publisher alive, all accounts flat. Saved risk hashes and lot overrides/revisions are unchanged.
 
 November 10 continuation: [extended outage repair and test results](product_extended_recovery_20261110.md). The three-minute isolated gateway test reproduced a restart-budget defect, then passed on both Exness and IC Markets after repair. Known gateway outages now wait 60 seconds between read-only recovery attempts without consuming the crash budget; uncertain broker effects still block. No test orders were sent. Risk/lot rules and ML unchanged; no new environment variables.

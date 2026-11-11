@@ -352,9 +352,18 @@ def account_configuration(request,account_id):
     from django.core.exceptions import ImproperlyConfigured
     from operations.models import AccountConfiguration
     account=get_object_or_404(TradingAccount,pk=account_id);error=None
+    from .recovery_feedback import recovery_feedback
+    inline=request.headers.get('X-Requested-With')=='XMLHttpRequest'
+    action=None
     if request.method=='POST':
         try:
             action=request.POST.get('action');identifier=request.POST.get('configuration')
+            if action=='reconcile':
+                row=service.reconcile(request.user,account_id,identifier)
+                feedback=recovery_feedback(row.recovery_result.get('failure_code') or row.code)
+                if inline:return JsonResponse(feedback,status=200 if feedback['ok'] else 409)
+                (messages.success if feedback['ok'] else messages.error)(request,feedback['message']+' '+feedback['hint'])
+                return redirect(request.path+'#recovery-result')
             if action=='download-policy':
                 from operations.automation import PRESET_FIELDS
                 row=AccountConfiguration.objects.get(pk=identifier,account=account,state='APPROVED')
@@ -386,6 +395,10 @@ def account_configuration(request,account_id):
             messages.success(request,message);return redirect(request.path)
         except (ValidationError,ObjectDoesNotExist,ValueError,TypeError,OSError,ImproperlyConfigured) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'ACCOUNT_CONFIGURATION_REQUEST_INVALID'
+            if action=='reconcile':
+                feedback=recovery_feedback(error)
+                if inline:return JsonResponse(feedback,status=400)
+                error=feedback['message']+' '+feedback['hint']
     from .tables import paginate
     try:rows,paging,_=paginate(request,AccountConfiguration.objects.filter(account=account).prefetch_related('events'),{'time':'created_at','state':'state'},'-time')
     except ValueError:return HttpResponse('Invalid table query',status=400)
