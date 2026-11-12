@@ -107,6 +107,30 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
             with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture')
         read.assert_not_called();refresh.assert_not_called()
 
+    def test_outer_terminal_timeout_remains_retryable_without_reconciliation_or_secret_output(self):
+        import subprocess
+        from .models import AccountLease,BrokerEnrollment
+        from .terminal_activation import prepare_terminal
+        manifest={'settings_digest':self.approval.settings_digest}
+        self.approval.manifest_digest=digest(manifest);self.approval.save()
+        slot=self.approval.slot;slot.terminal_path=str(self.folder/'terminal64.exe');slot.save()
+        enrollment=BrokerEnrollment.objects.get(pk=self.a.pk)
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=self.now)
+        for error,expected in ((subprocess.TimeoutExpired('private-command',95,output='secret'),
+                                'ACCOUNT_TERMINAL_PROBE_TIMEOUT'),
+                               (OSError('private-path'),'ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED')):
+            with self.subTest(error=type(error).__name__),override_settings(MT5_INSTALL_ROOT=self.folder), \
+                 patch('operations.account_configuration.binding',return_value=(enrollment,slot,None,None)), \
+                 patch('operations.terminal_activation.AccountConfiguration.objects') as configs, \
+                 patch('operations.terminal_activation.subprocess.run',side_effect=error) as run:
+                configs.filter.return_value.exists.return_value=True
+                with self.assertRaisesMessage(ValidationError,expected) as raised:
+                    prepare_terminal(self.a.pk,manifest,recovery=True)
+                self.assertNotIn('private',str(raised.exception));self.assertNotIn('secret',str(raised.exception))
+                payload=json.loads(run.call_args.kwargs['input'])
+                self.assertTrue(payload['recovery']);self.assertEqual(payload['account'],str(self.a.pk))
+                self.assertEqual(run.call_args.kwargs['timeout'],95)
+
     def test_inflight_observer_lease_is_preserved_when_recovery_requests_freshness(self):
         from .models import AccountWorker
         from .fleet import request_recheck

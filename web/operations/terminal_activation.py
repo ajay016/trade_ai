@@ -73,6 +73,10 @@ def prepare_terminal(account_id, manifest, *, recovery=False):
                                  'operations.trading_terminal_probe'], cwd=settings.BASE_DIR, env=private_env(),
                                 input=json.dumps(payload), text=True, capture_output=True, timeout=95,
                                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    except subprocess.TimeoutExpired:
+        # The bounded read-only probe can time out after MT5 has started.
+        # Reconcile on the next paced attempt; never infer an invalid setup or send.
+        raise ValidationError('ACCOUNT_TERMINAL_PROBE_TIMEOUT') from None
     except (subprocess.SubprocessError,OSError,ValueError):
         raise ValidationError('ACCOUNT_TERMINAL_PREPARATION_UNCONFIRMED') from None
     return probe_outcome(result,account_id)
