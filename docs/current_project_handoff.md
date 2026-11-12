@@ -1,3 +1,9 @@
+## November 12 — Gmail verification delivery recovered
+
+After the owner replaced the Gmail App Password in web/.env, product_email_check returned SMTP_AUTHENTICATION_PASSED. The owner resend service sent the single pending customer a verification email; SMTP accepted it and identity_email_sent was recorded at 07:31:37 UTC (13:31:37 Dhaka). This confirms server acceptance, not inbox receipt or customer verification. The customer remains pending until they confirm the email themselves.
+
+Reloaded only the four identified Django runserver parent/child processes to load the new sender configuration. Started the same website at 127.0.0.1:8000 hidden, with local web-email-reload stdout/stderr logs under data/product_platform; /login/ returned HTTP 200. Trading workers, MT5, risk and ML were not changed. Customers -> Email verification now shows Sent / last sent and retains the previous failed-attempt timestamp. No new environment variables.
+
 ## November 12 — customer verification repair (Phase 8.1)
 
 Implemented owner Customers email-verification state/timestamps and Send/Resend with asynchronous feedback, owner/MFA/CSRF authorization, one-minute send reservation and customer-row locking. Successful SMTP acceptance and failed attempts are audited separately; acceptance does not prove inbox delivery. Pending signup login now explains verification only after the correct password. Signup/verification success flashes use the returned message. No entitlements, trading processes, risk settings or ML changes; no schema migration or new environment variables.

@@ -57,10 +57,7 @@ instructions in `web/.env.example` remain applicable; broker examples unchanged.
 
 ## Payment + email
 
-Gmail rejects the configured sender credentials with SMTP 535 on both TLS ports.
-Owner must replace the sender App Password in web/.env; never put it in chat.
-Actual delivery acceptance must be distinguished from inbox delivery and from the
-isolated browser tests. No verification bypass or customer password reset.
+Resolved at 07:31:37 UTC on November 12 after the owner replaced the sender App Password in web/.env. SMTP authentication passed and Gmail accepted the pending customer verification email. The send timestamp is saved; inbox receipt and the customer completing verification remain unconfirmed. Reloaded only the Django website to load the new credentials; /login/ returned HTTP 200. No verification bypass or customer password reset. The earlier SMTP 535 rejection is retained as historical diagnostic evidence.
 
 ## Live server
 
