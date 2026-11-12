@@ -1,17 +1,19 @@
-## Current remaining work — November 12, 08:17 Dhaka
+## Current remaining work — November 12, 09:34 Dhaka
 
-**Completed original work (8.6e–f / 8.8c):** actual terminal-loss recovery on all three demo accounts, without controller commands or duplicate trades. **Newly discovered bug, fixed:** outer probe timeout classification. 67 tests passed; all three Listening; risk/lot settings and ML unchanged. [Evidence and commands](product_automatic_terminal_recovery_20261112.md). No new numbered phase or subphase.
+**Completed tasks within existing phases:** recovery journal repairs (8.6e–f), fresh natural three-account OPEN/EXTRA/details/management verification (8.8c), and current-window broker/message comparison (8.5e / 2.1–2.2). This does not label entire phases complete. 71 product + 16 native tests passed; 22 expected = 22 actual entries. All three Listening. [Full evidence and limitations](product_midnight_recovery_followthrough_20261112.md).
 
 | Category | Existing phase | What remains |
 |---|---|---|
-| Local PC | 8.6e–f | Implementation/tested terminal-loss recovery complete for these cases; future vendor-update interruption still needs verification. |
-| Local PC | 8.8c / 2.1–2.2 | Fresh natural OPEN → later-details sequence and continued channel acceptance. Missing source evidence is not a successful action. |
-| Local PC | 8.5e | Evidence gaps: 21 older unknown rows/four incomplete pairs. No invented attribution. |
-| Local PC | 8.6g | Representative sustained terminal-fleet capacity; 300-account queue tests do not prove 300 MT5 terminals. |
+| Local PC | 8.6e–f | Code fixes and terminal-loss tests done. Actual vendor software-update interruption remains externally unverified. |
+| Local PC | 8.8c | Fresh natural sequence case now verified on all three accounts. Do not list that case as still unperformed; updater/fleet evidence below limits overall acceptance. |
+| Local PC | 8.5e / 2.1–2.2 | Older evidence gaps: 21 unknown-origin rows/four incomplete pairs and unavailable source references. Current audit cannot invent missing history. |
+| Local PC | 8.6g | Sustained representative larger-terminal-fleet capacity; queue tests are not terminal benchmarks. |
 | Live server | 8.7c–f / 8.8d–e | Hosting, production security/alerts/recovery and deployment/load acceptance. |
-| Payment + email | 8.4d/g / 8.3g | Production Whop/crypto and email integration/acceptance after domain/hosting selection. |
+| Payment + email | 8.4d/g / 8.3g | Production Whop/crypto and email acceptance after domain/hosting selection. |
 
-**Next:** existing recovery/channel verification, not a new feature. No additional specific reproduced code defect remains from this turn. Older dated notes below are history.
+**Next:** existing updater/capacity verification when representative evidence is available. No additional reproduced code defect remains from this turn. No new phase/subphase or environment variable. Risk settings and ML unchanged.
+
+## Historical checkpoints (not the current checklist)
 
 November 12, 02:25:47 Dhaka — **8.6g / 8.6e–f / 8.8c completed in this continuation:** bounded dispatch coverage display; 150-customer/300-account/1,800-delivery queue regression; recovery of a proved failed MT5 updater restart; paced setup-timeout retries; portable observer/report attachment and readable recovery messages. **238 tests passed** across four final suites; responsive resource page checked at 390/768/1440px. All three demo workers Listening after approved graceful host reload. Six positions and their SL/TP, zero pending orders, entry-attempt keys and risk/lot settings preserved. Actual portable report capture/import passed on all three accounts. [Full results, exact test commands and evidence limits](product_fleet_update_recovery_20261112.md). No new .env variables or migrations; ML untouched. **Local left:** 8.6e–f unattended vendor-update follow-through; 8.8c / 2.1–2.2 continued natural-channel acceptance; 8.5e historical missing evidence (21 rows/four pairs); 8.6g representative terminal-fleet capacity. **Live server:** 8.7c–f / 8.8d–e. **Payment + email:** 8.4d/g / 8.3g after domain/hosting. No new phases; older dated observations below are historical.
 

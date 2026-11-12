@@ -14,6 +14,41 @@ from operations.enrollment_probe import deferred_startup_update
 
 
 class TerminalStartupTests(TestCase):
+    def test_midnight_journal_recovery_uses_bound_cold_start_once_without_orders(self):
+        from datetime import datetime
+        from operations.terminal_update_recovery import recover_expired_update_launch
+        for mode in ('demo','live'):
+            with self.subTest(mode=mode), TemporaryDirectory() as folder:
+                path=Path(folder)/'terminal64.exe';logs=path.parent/'logs';logs.mkdir()
+                cfg=path.parent/('signaldesk-'+'a'*32+'.ini')
+                (logs/'20261111.log').write_text(
+                    f'X\t0\t23:59:50.000\tLiveUpdate\tstart /update /path:"{path.parent}" /config:"{cfg.name}"',encoding='utf-16')
+                (logs/'20261112.log').write_text(
+                    f'X\t2\t00:00:10.000\tTerminal\tcannot load config "{cfg}" at start',encoding='utf-16')
+                job=dict(terminal_path=str(path),existing_observer=False,sha256='fixture',workspace=folder,
+                    protected_secret='',account='a',host='h',version='v',server='Fixture',environment=mode,recovery=True)
+                start=Mock();mt5=Mock();close=Mock();recycle=Mock()
+                def recover(terminal,workspace):
+                    return recover_expired_update_launch(terminal,workspace,
+                        now=datetime(2026,11,12,0,1),recycle=recycle)
+                @contextmanager
+                def secured(*args):yield path.parent/'encrypted.ini'
+                with patch.object(probe,'verify_launch_file'),patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                     patch.object(probe,'unseal',return_value={'login':'123','password':'synthetic'}), \
+                     patch('operations.terminal_start_file.login_config',side_effect=secured), \
+                     patch.object(probe,'deferred_startup_update',return_value=nullcontext()), \
+                     patch.object(probe,'await_start'),patch.object(probe,'wait_config'), \
+                     patch('operations.terminal_update_recovery.recover_expired_update_launch',side_effect=recover), \
+                     patch.object(probe,'inspect',side_effect=[ValueError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE'),
+                         (Bag(trade_allowed=True,tradeapi_disabled=False),True),ValueError('ACCOUNT_TERMINAL_IPC_UNAVAILABLE')]):
+                    self.assertEqual(probe.prepare_terminal(job,mt5,lambda p:True,close=close,start=start),
+                        'ACCOUNT_TERMINAL_TRADING_READY')
+                    with self.assertRaisesRegex(ValueError,'ACCOUNT_TERMINAL_IPC_UNAVAILABLE'):
+                        probe.prepare_terminal(job,mt5,lambda p:True,close=close,start=start)
+                recycle.assert_called_once_with(path);start.assert_called_once();close.assert_not_called()
+                mt5.order_send.assert_not_called()
+                self.assertEqual(list((path.parent/'MQL5/Profiles/Charts'/start.call_args.args[3]).iterdir()),[])
+
     def test_update_recycle_never_handles_identity_errors_observers_or_normal_activation(self):
         cases=[(False,False,'ACCOUNT_TERMINAL_IPC_UNAVAILABLE'),
                (True,True,'ACCOUNT_TERMINAL_IPC_UNAVAILABLE'),

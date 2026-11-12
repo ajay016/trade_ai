@@ -8,35 +8,51 @@ import re
 import subprocess
 
 
+def journal_time(day, row):
+    stamp=re.search(r'\b(\d{2}:\d{2}:\d{2}\.\d+)\b',row)
+    if not stamp:return None
+    try:
+        return datetime.combine(day.date(),datetime.strptime(stamp[1],'%H:%M:%S.%f').time())
+    except ValueError:
+        # A partially written/corrupt journal is not permission to recycle MT5.
+        return None
+
+
 def expired_update_marker(path, *, now=None):
     now=now or datetime.now()
-    files=sorted((path.parent/'logs').glob('????????.log'),reverse=True)
-    if not files:return None
-    file=files[0]
-    try:
-        day=datetime.strptime(file.stem,'%Y%m%d')
-        with file.open('rb') as stream:
-            stream.seek(max(0,file.stat().st_size-65536)//2*2)
-            rows=stream.read().decode('utf-16-le',errors='replace').splitlines()
-    except (OSError,ValueError):return None
+    rows=[]
+    # The update and failed restart can straddle midnight. Read only bounded
+    # tails of these two local-date journals, preserving chronology and later
+    # successful logins across the date boundary.
+    for day in (now-timedelta(days=1),now):
+        file=path.parent/'logs'/day.strftime('%Y%m%d.log')
+        try:
+            with file.open('rb') as stream:
+                stream.seek(0,2)
+                offset=max(0,stream.tell()-65536)//2*2
+                stream.seek(offset)
+                lines=stream.read(65536).decode('utf-16-le',errors='replace').splitlines()
+                if offset:lines=lines[1:]  # Never interpret a truncated first row.
+            rows.extend((file.name,row,journal_time(day,row)) for row in lines)
+        except FileNotFoundError:continue
+        except OSError:return None
     for index in range(len(rows)-1,-1,-1):
-        row=rows[index]
+        filename,row,at=rows[index]
         match=re.search(r'cannot load config "([^"]+)" at start',row,re.I)
         if not match:continue
         cfg=Path(match[1])
         if (cfg.parent!=path.parent or not re.fullmatch(r'signaldesk-[a-f0-9]{32}\.ini',cfg.name)
                 or cfg.exists()):return None
-        stamp=re.search(r'\b(\d{2}:\d{2}:\d{2}\.\d+)\b',row)
-        if not stamp:return None
-        at=datetime.combine(day.date(),datetime.strptime(stamp[1],'%H:%M:%S.%f').time())
+        if at is None:return None
         if not timedelta(0)<=now-at<=timedelta(hours=1):return None
         # A later authenticated session is not an abandoned updater launch.
         if any('authorized on ' in item.lower() or 'trading has been enabled' in item.lower()
-               for item in rows[index+1:]):return None
+               for _,item,_ in rows[index+1:]):return None
         if not any('liveupdate' in item.lower() and '/update' in item.lower()
                    and cfg.name.lower() in item.lower() and str(path.parent).lower() in item.lower()
-                   for item in rows[:index]):return None
-        return hashlib.sha256((str(path).casefold()+file.name+row).encode()).hexdigest()
+                   and update_at is not None and timedelta(0)<=at-update_at<=timedelta(hours=1)
+                   for _,item,update_at in rows[:index]):return None
+        return hashlib.sha256((str(path).casefold()+filename+row).encode()).hexdigest()
     return None
 
 
