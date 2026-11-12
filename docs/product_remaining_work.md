@@ -1,3 +1,9 @@
+### Implementation versus acceptance — checked November 12, 10:00 Dhaka
+
+**No specific local implementation task is currently queued in this checklist.** The remaining Local PC rows below are acceptance/evidence limitations, not promised code that has not been written. A newly reproduced defect would need a repair under its existing phase, but no such defect was found in this status check. All three accounts were Listening with zero recovery attempts; running processes were unchanged.
+
+There is no productive next local code change to claim from this checkpoint. Continue the vendor-update check when an actual update occurs; revisit historical attribution if missing source records become available; perform larger-fleet measurements when representative accounts/hardware are available. The next deployment work is 8.7c–f / 8.8d–e after the Windows hosting target is available. Production payment/email work remains tied to domain/hosting. No new feature, numbered phase, test result, environment variable or startup command was added in this check.
+
 ## Current remaining work — November 12, 09:57 Dhaka
 
 **Completed tasks, not entire phases:** audit closed-target explanations and UTC rendering (8.5e / 2.1–2.2), plus a five-minute three-terminal measurement (8.6g). 85 automated tests and three private report browser checks passed. [Results and commands](product_audit_capacity_followthrough_20261112.md). The fresh OPEN/EXTRA/details/management sequence under 8.8c was verified in the preceding turn and remains completed for that observed window.
