@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from datetime import datetime, UTC
+from decimal import Decimal, InvalidOperation
 import html
 import json
 import re
@@ -48,6 +49,34 @@ def instant(value):
 
 def utc_day(value):
     return instant(value).date().isoformat() if value else None
+
+
+def closed_detail_targets(detail, attempts, source_key, published_at):
+    """Explain an obsolete amendment only from both exact, fully closed legs."""
+    if detail.get('status')!='NO_OPEN_ALLOCATIONS':return []
+    try:
+        target=detail['target_message_id']
+        if type(target) is not int or target<=0:return []
+        target_key=fingerprint(source_key.rsplit(':',1)[0]+':'+str(target))
+        if detail['target_key']!=target_key:return []
+        legs=attempts.get(target_key,[])
+        if (len(legs)!=2 or any(type(leg['allocation']) is not int for leg in legs)
+                or {leg['allocation'] for leg in legs}!={1,2}):return []
+        positions=set();publication=instant(published_at)
+        for leg in legs:
+            ev=leg['evidence'];fill=ev['fill'];close=ev['close']
+            if leg['status']!='CLOSED' or ev['status']!='CLOSED' or ev['history_verified'] is not True:return []
+            volume=Decimal(leg['volume'])
+            if not volume.is_finite() or volume<=0:return []
+            if not volume==Decimal(fill['volume'])==Decimal(close['volume']):return []
+            if not instant(fill['at'])<=instant(close['at'])<publication:return []
+            position=str(ev['position_id'])
+            if not position.isdecimal() or int(position)<=0 or int(position) in positions:return []
+            positions.add(int(position))
+        return legs
+    except (KeyError,TypeError,ValueError,InvalidOperation,AttributeError):
+        # Missing, malformed or partial history must remain unconfirmed.
+        return []
 
 
 def blocked_outcome(value):
@@ -101,6 +130,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
         live=any(v['capture']=='LIVE_CAPTURE' for v in versions)
         direct=attempts.get(fingerprint(key),[])
         detail=provisional.get('details',{}).get(key)
+        closed_targets=closed_detail_targets(detail,attempts,key,obs['published_at']) if detail else []
         management_events=[]
         for event in events.get(key,[]):
             items=[]
@@ -124,7 +154,8 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
             ops=detail.get('operations',[]);saved=detail.get('outcomes',{})
             applied=(detail.get('status')=='UPDATED' and bool(ops)
                      and all(saved.get(op['key']) in ('CONFIRMED','ALREADY_PROTECTED') for op in ops))
-            verdict=('DETAIL_UPDATES_CONFIRMED' if applied else
+            verdict=('DETAIL_TARGETS_ALREADY_CLOSED' if closed_targets else
+                     'DETAIL_UPDATES_CONFIRMED' if applied else
                      'DETAIL_LINKED_UPDATES_UNCONFIRMED')
         elif not actionable:verdict='CONTEXT_MEDIA_OR_UNREVIEWED_TEXT'
         elif not live:verdict='NO_LIVE_RECEIPT_IN_RETAINED_JOURNAL'
@@ -137,9 +168,11 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
         result.append(dict(key=key,message_id=mid,date=utc_day(obs['published_at']),published_at=obs['published_at'],
             text=obs.get('text') or obs.get('caption') or '',reply=obs.get('reply_to_message_id'),
             actionable=actionable,actions=sorted(set(actions)),live_receipt=live,verdict=verdict,outcomes=outcomes,
-            revisions=versions,entry_evidence=direct,detail_evidence=detail,management_evidence=management_events,
+            revisions=versions,entry_evidence=direct,detail_evidence=detail,detail_closed_targets=closed_targets,management_evidence=management_events,
             wording_recognized_after_fix=fixed_language,remaining=remaining,
-            explanations=[CAUSES[x] for x in reasons if x in CAUSES]))
+            explanations=[CAUSES[x] for x in reasons if x in CAUSES]+(
+                ['Both exact target allocations have verified full closes before this message was published; no open trade remained to amend. No amendment is claimed.']
+                if closed_targets else [])))
     # Only explicit native replies and saved detail aliases connect a missed
     # command to a filled group here. Never pick the last surviving position.
     for r in result:
@@ -259,11 +292,12 @@ def render(report):
     lines=[]
     for r in report['messages']:
         evidence={k:r[k] for k in ('revisions','entry_evidence','detail_evidence','management_evidence','explicit_reply_native_evidence','explanations')}
+        evidence['detail_closed_targets']=r.get('detail_closed_targets',[])
         if 'publisher_receipts' in r:
             evidence.update(publisher_receipts=r['publisher_receipts'], account_journal_receipt=r['account_journal_receipt'])
         fix=('Current offline parser recognizes wording; historical execution unchanged' if r['wording_recognized_after_fix'] else '')
         if r['remaining']:fix='SAVED REVIEW NOTE: '+r['remaining']
-        cells=[r['published_at'],r['message_id'],r['text'],', '.join(r['actions']),r['verdict'],', '.join(r['outcomes']),fix]
+        cells=[instant(r['published_at']).isoformat(),r['message_id'],r['text'],', '.join(r['actions']),r['verdict'],', '.join(r['outcomes']),fix]
         lines.append('<tr data-action="'+str(int(r['actionable']))+'">'+''.join('<td>'+esc(x)+'</td>' for x in cells)+
             '<td><details><summary>Every revision / broker evidence</summary><pre>'+esc(json.dumps(evidence,indent=2,ensure_ascii=False))+'</pre></details></td></tr>')
     return '''<!doctype html><meta charset="utf-8"><title>Telegram execution audit</title>

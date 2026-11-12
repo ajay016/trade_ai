@@ -85,6 +85,59 @@ class EvidenceAuditTests(TestCase):
         self.assertEqual(result['days'][0]['messages'],1)
         self.assertEqual(result['days'][0]['allocations_filled'],1)
         self.assertEqual(result['days'][0]['groups_filled'],1)
+        self.assertIn('<td>2026-10-20T19:00:00+00:00</td>',render(result))
+
+    def closed_detail_fixture(self):
+        source=self.row(1,'OPEN GOLD SELLS')
+        details=self.row(10,'SELL GOLD @ 3000\nTP1: 2995\nTP2: 2990\nSL: 3020')
+        signal=fingerprint(source['key'])
+        native={'attempts':{}}
+        for leg in (1,2):
+            native['attempts'][str(leg)]=dict(status='CLOSED',request=dict(signal_key=signal,
+                allocation=leg,side='SELL',volume='.02',sl='3020',tp='2995'),evidence=dict(
+                    status='CLOSED',history_verified=True,position_id=100+leg,
+                    fill=dict(at='2026-10-20T12:00:02+00:00',volume='.02'),
+                    close=dict(at='2026-10-20T18:00:09+06:00',volume='.02')))
+        provisional={'details':{details['key']:dict(status='NO_OPEN_ALLOCATIONS',target_key=signal,
+            target_message_id=1,operations=[],outcomes={})}}
+        return source,details,native,provisional
+
+    def test_closed_targets_before_publication_are_explained_not_claimed_amended(self):
+        source,details,native,provisional=self.closed_detail_fixture()
+        report=self.audit([source,details],native,provisional=provisional)
+        row=report['messages'][1]
+        self.assertEqual(row['verdict'],'DETAIL_TARGETS_ALREADY_CLOSED')
+        self.assertEqual(len(row['detail_closed_targets']),2)
+        self.assertIn('before this message was published',row['explanations'][-1])
+        self.assertEqual(report['days'][0]['allocations_filled'],2)
+        self.assertIn('detail_closed_targets',render(report))
+
+    def test_closed_detail_verdict_requires_both_exact_verified_targets(self):
+        changes=[
+            lambda n,d:n['attempts'].pop('2'),
+            lambda n,d:n['attempts']['2'].update(status='OPEN'),
+            lambda n,d:n['attempts']['2']['evidence'].update(history_verified=False),
+            lambda n,d:n['attempts']['2']['evidence'].update(status='OPEN'),
+            lambda n,d:n['attempts']['2']['evidence']['close'].update(at='2026-10-20T12:00:11+00:00'),
+            lambda n,d:n['attempts']['2']['evidence']['close'].update(volume='.01'),
+            lambda n,d:n['attempts']['2']['evidence']['fill'].update(volume='NaN'),
+            lambda n,d:n['attempts']['2']['evidence']['fill'].update(at='2026-10-20T12:00:10+00:00'),
+            lambda n,d:n['attempts']['2']['evidence']['close'].update(at='bad'),
+            lambda n,d:n['attempts']['2']['evidence'].update(position_id=101),
+            lambda n,d:n['attempts']['2']['evidence'].update(position_id='00101'),
+            lambda n,d:n['attempts']['2']['request'].update(allocation=1),
+            lambda n,d:n['attempts']['1']['request'].update(allocation=True),
+            lambda n,d:d.update(target_key='different-account-or-source'),
+            lambda n,d:d.update(target_message_id=999),
+        ]
+        for change in changes:
+            with self.subTest(case=changes.index(change)):
+                source,details,native,provisional=self.closed_detail_fixture()
+                change(native,provisional['details'][details['key']])
+                result=self.audit([source,details],native,provisional=provisional)
+                row=result['messages'][1]
+                self.assertEqual(row['verdict'],'DETAIL_LINKED_UPDATES_UNCONFIRMED')
+                self.assertEqual(row.get('detail_closed_targets',[]),[])
 
     def test_revisions_order_by_instant_not_offset_text(self):
         a=self.row(1,'OPEN GOLD SELLS');b=self.row(1,'OPEN GOLD SELLS NOW')

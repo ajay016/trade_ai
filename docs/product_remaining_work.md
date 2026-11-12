@@ -1,17 +1,16 @@
-## Current remaining work — November 12, 09:34 Dhaka
+## Current remaining work — November 12, 09:57 Dhaka
 
-**Completed tasks within existing phases:** recovery journal repairs (8.6e–f), fresh natural three-account OPEN/EXTRA/details/management verification (8.8c), and current-window broker/message comparison (8.5e / 2.1–2.2). This does not label entire phases complete. 71 product + 16 native tests passed; 22 expected = 22 actual entries. All three Listening. [Full evidence and limitations](product_midnight_recovery_followthrough_20261112.md).
+**Completed tasks, not entire phases:** audit closed-target explanations and UTC rendering (8.5e / 2.1–2.2), plus a five-minute three-terminal measurement (8.6g). 85 automated tests and three private report browser checks passed. [Results and commands](product_audit_capacity_followthrough_20261112.md). The fresh OPEN/EXTRA/details/management sequence under 8.8c was verified in the preceding turn and remains completed for that observed window.
 
-| Category | Existing phase | What remains |
+| Category | Existing phase | Remaining verification / dependency |
 |---|---|---|
-| Local PC | 8.6e–f | Code fixes and terminal-loss tests done. Actual vendor software-update interruption remains externally unverified. |
-| Local PC | 8.8c | Fresh natural sequence case now verified on all three accounts. Do not list that case as still unperformed; updater/fleet evidence below limits overall acceptance. |
-| Local PC | 8.5e / 2.1–2.2 | Older evidence gaps: 21 unknown-origin rows/four incomplete pairs and unavailable source references. Current audit cannot invent missing history. |
-| Local PC | 8.6g | Sustained representative larger-terminal-fleet capacity; queue tests are not terminal benchmarks. |
+| Local PC | 8.6e–f | Actual future MT5 software-update interruption. Recovery code and simulated/terminal-loss cases already passed. |
+| Local PC | 8.5e / 2.1–2.2 | Older missing proof: 21 unknown-origin rows/four incomplete pairs and unavailable source references. Current reporting repairs do not create old evidence. |
+| Local PC | 8.6g | Sustained representative larger-terminal-fleet capacity. 20/20 samples of three terminals is not large-fleet acceptance. |
 | Live server | 8.7c–f / 8.8d–e | Hosting, production security/alerts/recovery and deployment/load acceptance. |
 | Payment + email | 8.4d/g / 8.3g | Production Whop/crypto and email acceptance after domain/hosting selection. |
 
-**Next:** existing updater/capacity verification when representative evidence is available. No additional reproduced code defect remains from this turn. No new phase/subphase or environment variable. Risk settings and ML unchanged.
+**Next:** existing external updater/fleet verification or historical review if new evidence becomes available. No additional specific reproduced implementation defect is left from this turn. All three accounts Listening at the final check; no process/risk/ML changes. No new phases or .env variables.
 
 ## Historical checkpoints (not the current checklist)
 
