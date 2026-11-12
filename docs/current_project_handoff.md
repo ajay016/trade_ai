@@ -1,3 +1,7 @@
+## November 12 — requested owner authenticator-only reset
+
+Owner explicitly reported deleting the Authy entry and having no backup codes. Per that request, locked the exact active superuser, removed only its RootAuthenticator record and revoked any unused MFA backup codes (0). Created an mfa_reset audit with the reason. Verified the user ID, password hash, email, active/staff/superuser flags and every other user’s authenticator version/confirmation remained unchanged. No account, trading, risk or ML change; no process restart. Existing version-bound owner panel sessions no longer pass MFA. The next fresh email/password sign-in presents the existing QR setup flow; the owner must add it to Authy and confirm the six-digit code, then generate new backup codes. No secret was printed, exported or placed in chat.
+
 ## November 12 — Gmail verification delivery recovered
 
 After the owner replaced the Gmail App Password in web/.env, product_email_check returned SMTP_AUTHENTICATION_PASSED. The owner resend service sent the single pending customer a verification email; SMTP accepted it and identity_email_sent was recorded at 07:31:37 UTC (13:31:37 Dhaka). This confirms server acceptance, not inbox receipt or customer verification. The customer remains pending until they confirm the email themselves.
