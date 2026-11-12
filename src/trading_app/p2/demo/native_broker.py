@@ -231,7 +231,10 @@ class NativeBroker(NativeChecks):
         if requests[0].get('equity_sizing') != requests[1].get('equity_sizing'):
             raise ValueError('P2_EQUITY_SIZING_PAIR_MISMATCH')
         from trading_app.p2.demo.equity_sizing import request_lots
-        if any(number(r['volume']) != request_lots(self.settings,{},r) for r in requests):
+        sizing_policy = dict(lot_overrides=getattr(self,'lot_overrides',()),
+                             channel_lot_increases=getattr(self,'channel_lot_increases',False),
+                             account_key=self.account_key())
+        if any(number(r['volume']) != request_lots(self.settings,sizing_policy,r) for r in requests):
             raise ValueError('P2_DEMO_VOLUME_INVALID')
         from trading_app.p2.demo.native_groups import NativeGroups
         NativeGroups(self).refresh_unsent(requests)

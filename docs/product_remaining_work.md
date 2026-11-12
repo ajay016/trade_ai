@@ -1,3 +1,27 @@
+## Conditional channel lot increases — November 12 implementation result
+
+This is the new owner-requested option under existing **8.4f / 8.6c / 8.8c**, not a new numbered phase or previously missing local feature.
+
+| Existing phase | Completed in this turn | Still left for this feature |
+|---|---|---|
+| Local PC / 8.4f | Per-account default-off checkbox, ? help, confirmation, revision protection, owner/customer isolation, reset disables option, operator CLI. Migration 0008 applied locally; all three accounts remain off. | No further setting/UI implementation identified. |
+| Local PC / 8.6c | Account-scoped eligibility, frozen 2x/3x sizing for market/OPEN/EXTRA/pending entries, fresh lease option, preserved existing guards and re-entry compatibility. | Load the tested code into the shared gateway and account workers before enabling the option. Existing running processes were NOT restarted this turn. |
+| Local PC / 8.8c | Automated controller, adapter, history, isolation and responsive browser tests; actual read-only evidence checks on all three demo accounts. | Actual multiplied-order broker acceptance remains separate: no new broker orders were sent for this feature. |
+
+**Behavior:** off means existing lots. When enabled, an explicit double/triple instruction on a new entry qualifies if an account position is adverse by >=5 price units, or any of its last three fully closed positions has negative net realized P&L and an SL-caused final exit. Manual positions count without being managed. Partial reductions are not completed positions. TP1/TP2 count individually. Closed history uses all available broker history, with full histories verified for the latest three closed positions; unavailable/incomplete evidence cannot authorize a boost. Open-loss evidence uses fresh executable bid/ask and the actual fill price. No broker-dependent pip conversion is assumed.
+
+Double requests use 2x the account's base tier. Triple requests use 2x at equity <=$2200 and 3x above $2200. Both allocations/retries retain the frozen base, multiplier, reason and account binding. Normal signals, standalone size notes and later details never resize existing trades. Re-entry evaluates its new instruction, without inheriting an earlier contract's size request or rewriting historic contract digests. Broker volume, margin and existing risk/protection rules remain unchanged.
+
+**Tests:** 579 affected trading regressions passed. The final focused channel-sizing/re-entry suite passed 28 checks, including pending fills, native adapter paths in simulated demo/real modes, full OPEN/EXTRA/details/SL-to-entry/TP1/TP2 sequence, lost acknowledgement/no duplicate, custom tiers and exact thresholds. Product tests passed: 15 account/lease/browser checks, then 6 lifecycle/CLI checks (overlap), and final browser repeat after layout corrections. Screenshots reviewed at 1440, 768 and 390 pixels. The desktop form grid and squeezed tablet Remove buttons were fixed. `makemigrations --check --dry-run`: no changes.
+
+**Actual demo evidence, read-only:** all three existing accounts returned OBSERVED, one open position and three recent closed positions each. IC Markets had two qualifying SL-loss positions; both Exness accounts had none and did not qualify on open loss at the check. The hypothetical multiplier for IC Markets was 2x, for Exness 1x. All account options remained off. Before/after open/pending exposure was unchanged. These are eligibility checks, not proof of actual doubled/tripled order execution.
+
+**Panel:** Accounts -> select account -> Lot rules. The new checkbox appears above the editable sizing fields; open ? for rules. Existing protection requires automation disabled and its worker exited before saving sizing changes. Confirm and Save rules; Reset defaults restores recommended tiers and turns this option off. Do not enable it on operational accounts until the gateway/worker reload has loaded this code.
+
+**Remaining categories:** Local PC: load/controlled broker acceptance for this new feature (8.6c/8.8c); prior acceptance limits remain vendor MT5 update interruption (8.6e-f), missing historical proof (8.5e / 2.1-2.2), and representative larger-fleet capacity (8.6g). Live server: 8.7c-f / 8.8d-e. Payment + email: 8.4d/g / 8.3g after domain/hosting. No ML work or existing risk values changed. No new .env variables; both broker examples remain unchanged.
+
+**Next:** controlled service reload followed by isolated broker-demo execution of this opt-in feature. No additional unimplemented code is being claimed complete by the read-only checks.
+
 ### Implementation versus acceptance — checked November 12, 10:00 Dhaka
 
 **No specific local implementation task is currently queued in this checklist.** The remaining Local PC rows below are acceptance/evidence limitations, not promised code that has not been written. A newly reproduced defect would need a repair under its existing phase, but no such defect was found in this status check. All three accounts were Listening with zero recovery attempts; running processes were unchanged.

@@ -29,8 +29,8 @@ def reviewed_clause(line, lines):
         return []
     # Reviewed burst wording. Match complete clauses; never strip a condition or
     # negation to salvage an order. Basket scope still resolves only owned gold.
-    if line in ('TRIPLE LOTSIZE', 'TRIPLE LOTSIZE JUST DO IT'):
-        return [dict(action='SIZE',scope='NONE',condition='PROVIDER_SIZE_REQUEST_ONLY')]
+    if line in ('TRIPLE LOTSIZE', 'TRIPLE LOT', 'TRIPLE LOTS', 'TRIPLE LOTSIZE JUST DO IT'):
+        return [dict(action='SIZE',scope='NONE',condition='TRIPLE_REQUEST_ONLY')]
     extra = re.fullmatch(r'OPEN EXTRA GOLD (BUYS{1,3}|SELLS{1,3})', line)
     if extra:
         return [dict(action='ADD', scope='NONE',

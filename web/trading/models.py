@@ -70,6 +70,7 @@ class TradingAccount(models.Model):
     creation_request_id = models.UUIDField(null=True,editable=False)
     lot_overrides = models.JSONField(default=list, blank=True)
     lot_revision = models.PositiveIntegerField(default=0)
+    channel_lot_increases = models.BooleanField(default=False)
     creation_digest = models.CharField(max_length=64,blank=True,editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

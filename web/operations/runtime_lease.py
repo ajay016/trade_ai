@@ -77,4 +77,5 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
             approval.refresh_from_db()
 
     return dict(**({'credential_rollover':replacement} if replacement else {}),policy_expires_at=approval.expires_at.isoformat(),status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
-                expires_at=lease.expires_at.isoformat(),lot_overrides=account.lot_overrides,orders_sent=0)
+                expires_at=lease.expires_at.isoformat(),lot_overrides=account.lot_overrides,
+                channel_lot_increases=account.channel_lot_increases,orders_sent=0)

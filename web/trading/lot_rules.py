@@ -21,14 +21,14 @@ def rows(account):
             for floor,lot in sorted((recommended | overrides).items())]
 
 
-def save(actor, account_id, floors, lots, revision, confirmed, *, reset=False):
+def save(actor, account_id, floors, lots, revision, confirmed, *, reset=False, channel_lot_increases=None):
     from .account_lock import account_change
     with account_change(account_id):
-        return _save(actor,account_id,floors,lots,revision,confirmed,reset)
+        return _save(actor,account_id,floors,lots,revision,confirmed,reset,channel_lot_increases)
 
 
 @transaction.atomic
-def _save(actor, account_id, floors, lots, revision, confirmed, reset):
+def _save(actor, account_id, floors, lots, revision, confirmed, reset, channel_lot_increases):
     account = TradingAccount.visible_to(actor).select_for_update().get(pk=account_id)
     if str(account.lot_revision)!=str(revision):
         raise ValidationError('These rules changed in another session. Reload before editing.')
@@ -56,10 +56,14 @@ def _save(actor, account_id, floors, lots, revision, confirmed, reset):
         if recommended.get(f)!=l:
             overrides[f]=l
     saved=[[format(f,'f'),format(l,'f')] for f,l in sorted(overrides.items())]
-    if account.lot_overrides!=saved:
+    enabled = False if reset else (account.channel_lot_increases if channel_lot_increases is None else channel_lot_increases)
+    if type(enabled) is not bool:
+        raise ValidationError('Choose whether channel lot increases are enabled.')
+    if account.lot_overrides!=saved or account.channel_lot_increases!=enabled:
         if not confirmed:
             raise ValidationError('Confirm the change to this account’s lot rules.')
         account.lot_overrides=saved
+        account.channel_lot_increases=enabled
         account.lot_revision+=1
-        account.save(update_fields=['lot_overrides','lot_revision'])
+        account.save(update_fields=['lot_overrides','lot_revision','channel_lot_increases'])
     return account

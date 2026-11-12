@@ -14,7 +14,7 @@ from trading_app.p2.demo.delivery import live_snapshot
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.parser import PARSER_VERSION, PROFILES
 from trading_app.p2.storage.journal import WriterLock, atomic_json
-from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PRICE_POLICIES, freeze, lots, exceeds_cap
+from trading_app.p2.demo.equity_sizing import POLICY as EQUITY_POLICY, PRICE_POLICIES, lots, exceeds_cap
 from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
 from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, entry_stop
 
@@ -88,7 +88,9 @@ def candidate(row, now, settings, *, pending_enabled=False):
                    timestamp(obs['observed_at']) + timedelta(seconds=float(settings.max_processing_age_seconds)))
     if parsed.get('expires_at'):
         deadline = min(deadline, timestamp(parsed['expires_at']))
+    from .channel_sizing import requested
     return {'key':fingerprint(row['key']), 'side':parsed['side'], 'entry_low':parsed['entry_low'],
+            'channel_size_request':requested(row),
             'valid_until':deadline.isoformat(), 'entry_kind':parsed['entry_kind'],
             'provider_expires_at':parsed.get('expires_at'),
             'entry_high':parsed['entry_high'], 'sl':parsed['stop_loss'], 'targets':dict(parsed['targets'])}
@@ -120,7 +122,8 @@ def plans(signal, snapshot, settings, now):
         raise ValueError('P2_DEMO_SPREAD_LIMIT')
     sizing = signal.get('equity_sizing')
     if settings.lots_per_allocation == EQUITY_POLICY and sizing is None:
-        sizing = freeze(snapshot['equity_usd'], snapshot.get('lot_overrides', ()))
+        from .equity_sizing import freeze_entry
+        sizing = freeze_entry(snapshot, signal.get('channel_size_request',1))
     lot=lots(settings,snapshot,sizing)
     if not number(snapshot['volume_min'],positive=True)<=lot<=number(snapshot['volume_max'],positive=True) or lot%number(snapshot['volume_step'],positive=True):
         raise ValueError('P2_DEMO_VOLUME_INVALID')

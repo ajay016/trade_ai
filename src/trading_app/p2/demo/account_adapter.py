@@ -170,8 +170,18 @@ class AccountNativeBroker(NativeBroker):
         self._verify_identity()
         if result['broker']!=execution_profile(self.settings.broker_name):
             raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
+        enabled = getattr(self, 'channel_lot_increases', False) is True
+        evidence = {}
+        if enabled:
+            from .channel_sizing import observe
+            try:
+                evidence = observe(self)
+            except (ValueError, TypeError, AttributeError, ArithmeticError):
+                evidence = {'status':'UNAVAILABLE'}
+            self._verify_identity()
         return dict(result,broker=self.settings.broker_name,execution_environment=self.product_binding.environment,
-                    lot_overrides=getattr(self, 'lot_overrides', ()))
+                    lot_overrides=getattr(self, 'lot_overrides', ()), channel_lot_increases=enabled,
+                    channel_loss_evidence=evidence)
 
     def _fresh_authorization(self):
         self.permit=None

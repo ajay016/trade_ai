@@ -19,5 +19,5 @@ rules.addEventListener('click', event => {
   }
 });
 rules.addEventListener('submit', event => {
-  if (event.submitter?.value === 'reset' && !confirm('Restore the recommended lot rules for this account?')) event.preventDefault();
+  if (event.submitter?.value === 'reset' && !confirm('Restore the recommended lot rules and switch off channel lot increases for this account?')) event.preventDefault();
 });

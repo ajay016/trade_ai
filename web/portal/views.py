@@ -920,7 +920,8 @@ def account_lots(request, account_id):
     if request.method=='POST':
         try:
             lot_rules.save(request.user,account_id,request.POST.getlist('floor'),request.POST.getlist('lot'),
-                           request.POST.get('revision'), request.POST.get('confirm')=='on', reset=request.POST.get('action')=='reset')
+                           request.POST.get('revision'), request.POST.get('confirm')=='on', reset=request.POST.get('action')=='reset',
+                           channel_lot_increases=request.POST.get('channel_lot_increases')=='on')
             messages.success(request,'Lot rules saved for '+account.label+'.')
             return redirect(request.path)
         except ValidationError as exc:

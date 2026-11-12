@@ -92,7 +92,10 @@ def understand(event, provider):
             Operation('CLOSE',scope='SIDE',side=compound[1],price=compound[3],
                       condition='ENTRY_EXIT_RANGE:'+compound[4],evidence_line=2)),evidence=evidence)
     if lines and lines[0] == 'ENTER AGAIN' and all(x in ('DOUBLE LOTSIZE','DOUBLE LOT') for x in lines[1:]):
-        return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',condition='REENTER_RECENT_CONTRACT'),),evidence=evidence)
+        operations = (Operation('PRECURSOR',scope='NONE',condition='REENTER_RECENT_CONTRACT'),)
+        if len(lines) == 2:
+            operations += (Operation('SIZE',scope='NONE',condition='DOUBLE_REQUEST_ONLY'),)
+        return Intent('INTERPRETED',operations,evidence=evidence)
     precursor=re.fullmatch(r'OPEN GOLD (BUYS|SELLS) DOUBLE LOTSIZE\n('+NUMBER+r')',joined)
     if precursor:
         return Intent('INTERPRETED',(Operation('PRECURSOR',scope='NONE',side='BUY' if precursor[1]=='BUYS' else 'SELL',

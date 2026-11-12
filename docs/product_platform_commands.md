@@ -1,3 +1,35 @@
+## Conditional channel sizing — November 12
+
+Normal use: **Accounts -> account -> Lot rules**, checkbox above the sizing fields, **? How this works**, confirmation then **Save rules**. Disable automation and wait for its worker to exit before changing lots. Reset defaults also disables the option. This turn did not restart the shared gateway/account workers: load the tested code before enabling it operationally. No new environment variables.
+
+From the repository root in PowerShell:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_channel_sizing.py -v
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_context_entry.py -v
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py trading.test_account_lifecycle operations.test_credential_rollover portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete --keepdb
+.\web\.venv\Scripts\python.exe web/scripts/check_channel_sizing_evidence.py
+```
+
+First two commands use fake brokers. Product tests use disposable PostgreSQL on 55438 and test Chromium. Evidence check reads already-running **demo** terminals only, never starts them, changes settings or sends orders; a hypothetical multiplier is not a trade. It may be scoped with `--account PRODUCT-ACCOUNT-UUID`.
+
+Deployment migration (already applied locally):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate trading --noinput
+```
+
+Owner-only optional CLI equivalent; use the account UUID from its panel URL and the current revision returned by status. `channel-on` / `channel-off` preserve the existing equity rows; `reset-defaults` also resets those rows. Changes require stopped automation and explicit confirmation. These commands do not restart workers:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_account_lots status --owner platformowner --account ACCOUNT-UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_account_lots channel-on --owner platformowner --account ACCOUNT-UUID --revision CURRENT-REVISION --confirm
+.\web\.venv\Scripts\python.exe web/manage.py product_account_lots channel-off --owner platformowner --account ACCOUNT-UUID --revision CURRENT-REVISION --confirm
+.\web\.venv\Scripts\python.exe web/manage.py product_account_lots reset-defaults --owner platformowner --account ACCOUNT-UUID --revision CURRENT-REVISION --confirm
+```
+
+Current runtime reload / actual multiplied-order acceptance remains to be done. Existing startup/status commands below remain unchanged. No live-money orders were sent.
+
 November 12 audit/capacity follow-through — [Full results and exact commands](product_audit_capacity_followthrough_20261112.md). Normal UI: Accounts → status / Signal history / Reports; Operations → Local resource measurements. Regressions: `.\venv\Scripts\python.exe -m unittest discover -s tests -p 'test_p2_*audit.py'` (53 / OK), `.\venv\Scripts\python.exe -m unittest tests.test_p2_day_report` (11 / OK), `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_resources operations.test_resource_observation` (21 / OK). Existing bounded measurement: `product_resource_observation observe --owner platformowner --seconds 300 --interval 15` through web/manage.py. No new startup command, env variable or service reload.
 
 November 12 journal/sequence follow-through — [Results and exact regression commands](product_midnight_recovery_followthrough_20261112.md). Normal UI: Accounts → status / Signal history / Reports. No new operator setup or restart required. Product regression: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_account_auto_recovery operations.test_account_supervisor operations.test_terminal_activation operations.test_terminal_update_recovery` (71 / OK, isolated PostgreSQL 55438). Native regression: `.\venv\Scripts\python.exe -m unittest tests.test_p2_account_terminal_startup tests.test_p2_account_terminal_mode` (16 / OK, synthetic broker actions for demo/live modes). No new .env variables.

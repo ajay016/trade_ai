@@ -26,7 +26,7 @@ def lines_for_workflow(lines):
         line=re.sub(r'^(OPEN GOLD (?:BUYS?|SELLS?)) AGAIN NOW$',r'\1 NOW',line)
         line=re.sub(r'^FUCK IT (OPEN GOLD (?:BUYS?|SELLS?) AGAIN)$',r'\1',line)
         line=re.sub(r'^(OPEN GOLD (?:BUYS?|SELLS?)) AGAIN$',r'\1',line)
-        sized=re.fullmatch(r'(OPEN (?:NEW )?GOLD (?:BUYS?|SELLS?)) (DOUBLE LOT(?:SIZE)?)',line)
+        sized=re.fullmatch(r'(OPEN (?:NEW |EXTRA )?GOLD (?:BUYS?|SELLS?)) ((?:DOUBLE|TRIPLE) LOT(?:SIZE|S)?)',line)
         if sized:
             result.extend(sized.groups());continue
         hedge=re.fullmatch(r"(OPEN (?:ADDITIONAL )?GOLD (?:BUYS?|SELLS?)) LET'?S HEDGE(?:, (KEEP (?:THE )?GOLD (?:BUYS?|SELLS?) OPEN))?",line)
@@ -60,7 +60,9 @@ def lines_for_workflow(lines):
 
 def extra_clause(line,lines,number):
     """Return explicit operation dictionaries, annotation [], or None."""
-    if line in ('HIGH LOTSIZE','USE DOUBLE LOTSIZE'):
+    if line in ('DOUBLE LOTS','USE DOUBLE LOTSIZE'):
+        return [dict(action='SIZE',scope='NONE',condition='DOUBLE_REQUEST_ONLY')]
+    if line in ('HIGH LOTSIZE',):
         return [dict(action='SIZE',scope='NONE',condition='UNSPECIFIED_SIZE')]
     entry=any(re.fullmatch(r'OPEN (?:NEW |EXTRA )?GOLD (?:BUYS?|SELLS?)(?: NOW)?',x) for x in lines)
     if line in ('NOW','EXPECTING A PUSH','AGRESSIVE TODAY','WE GONNA PUMP',

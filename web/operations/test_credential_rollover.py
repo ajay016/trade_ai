@@ -110,6 +110,13 @@ class RolloverTests(EntryAccessFixtures,TestCase):
         result=self.renew()
         self.assertIn('credential_rollover',result)
         self.assertEqual(result['lot_overrides'],self.a.lot_overrides)
+        self.assertFalse(result['channel_lot_increases'])
+
+    def test_lease_supplies_only_this_accounts_opt_in(self):
+        self.assertFalse(self.renew()['channel_lot_increases'])
+        self.a.channel_lot_increases=True
+        self.a.save(update_fields=['channel_lot_increases'])
+        self.assertTrue(self.renew()['channel_lot_increases'])
 
     def test_policy_renewal_uses_successor_without_changing_risk(self):
         from .models import BrokerAutomationPreset

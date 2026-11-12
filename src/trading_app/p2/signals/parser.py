@@ -165,13 +165,14 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
         return result("UNPARSED" if cue else "IRRELEVANT",
                       "MISSING_SIGNAL_ENVELOPE" if cue else "NO_SUPPORTED_INSTRUCTION")
     size_instruction = None
-    # Reviewed provider suffix is recorded, never allowed to override owner lots.
+    # Recorded instruction; only the account's explicit opt-in can change lots.
     # Do not discard arbitrary trailing text or accept a second sizing directive.
     vip = PROFILES[provider_id] == "gold-explicit-vip-v1"
     size_suffixes = {"DOUBLE LOTSIZE", "DOUBLE LOT", "USE DOUBLE LOTSIZE"} if vip else {"DOUBLE LOTSIZE"}
+    size_suffixes |= {"TRIPLE LOTSIZE", "TRIPLE LOT", "TRIPLE LOTS"}
     # Disclaimer punctuation is cosmetic; unknown clauses still fail closed.
     if len(lines) >= 2 and lines[-2] in SIGNAL_FOOTERS and lines[-1] in size_suffixes:
-        size_instruction = "DOUBLE_LOTSIZE_OWNER_SIZE_UNCHANGED"
+        size_instruction = ("TRIPLE" if lines[-1].startswith('TRIPLE') else "DOUBLE") + "_LOTSIZE_OWNER_SIZE_UNCHANGED"
         lines = lines[:-1]
     if len(lines) < 3 or lines[-1] not in SIGNAL_FOOTERS:
         return result("UNPARSED", "UNRECOGNIZED_SIGNAL_FOOTER")

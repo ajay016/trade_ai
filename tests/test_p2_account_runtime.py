@@ -27,6 +27,16 @@ class RuntimeTests(TestCase):
         self.assertEqual(status.call_count,2)
         self.assertFalse(self.f.f.n.sends)
 
+    def test_channel_option_comes_from_account_lease_defaults_off(self):
+        original=self.client.lease.side_effect
+        self.client.lease.side_effect=lambda *args:dict(original(*args),channel_lot_increases=True)
+        self.runtime.run(max_steps=1)
+        self.assertTrue(self.c.broker.channel_lot_increases)
+        self.client.lease.side_effect=original
+        self.runtime.run(max_steps=1)
+        self.assertFalse(self.c.broker.channel_lot_increases)
+        self.assertFalse(self.f.f.n.sends)
+
     def test_rollover_replaces_transport_and_authorizer_without_restarting_controller(self):
         replacement=Mock(epoch=3)
         replacement.lease.side_effect=self.client.lease.side_effect

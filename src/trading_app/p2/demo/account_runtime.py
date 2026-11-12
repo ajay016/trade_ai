@@ -88,6 +88,7 @@ class AccountRuntime:
                 raise ValueError('PRODUCT_POLICY_EXPIRED')
             controller.expires_at=expiry.isoformat()
         controller.broker.lot_overrides = lease.get('lot_overrides', [])
+        controller.broker.channel_lot_increases = lease.get('channel_lot_increases', False) is True
         job=self.client.close_claim(self.session.binding)
         if job.get('status')!='EMPTY':
             if job.get('status')!='OWNER_CLOSE_ALL':raise ValueError('OWNER_CLOSE_CLAIM_INVALID')

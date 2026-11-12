@@ -9,7 +9,8 @@ VERSION = 'CONTEXT_REENTRY_1'
 
 def is_reentry(row):
     intent = understand(observation_from_row(row), row['provider_id'])
-    return len(intent.operations) == 1 and intent.operations[0].condition == 'REENTER_RECENT_CONTRACT'
+    ops = [op for op in intent.operations if op.action != 'SIZE']
+    return len(ops) == 1 and ops[0].condition == 'REENTER_RECENT_CONTRACT'
 
 
 def derive(controller, row):

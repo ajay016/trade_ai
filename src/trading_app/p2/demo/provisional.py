@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.workflow import understand
 from trading_app.p2.storage.journal import atomic_json
-from trading_app.p2.demo.equity_sizing import PRICE_POLICIES, freeze
+from trading_app.p2.demo.equity_sizing import PRICE_POLICIES
 from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as select_stop
 from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, management_stop
 
@@ -105,7 +105,9 @@ def envelope(row, snapshot, settings, max_groups):
     provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
                       budget=None if budget is None else str(budget), parsed=parsed)
     if settings.max_combined_risk_usd in PRICE_POLICIES:
-        provenance['equity_sizing'] = freeze(snapshot['equity_usd'], snapshot.get('lot_overrides', ()))
+        from .equity_sizing import freeze_entry
+        from .channel_sizing import requested
+        provenance['equity_sizing'] = freeze_entry(snapshot, requested(row))
     return dict(row, signal_parse=parsed, provisional_entry=provenance)
 
 
