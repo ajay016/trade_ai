@@ -1,3 +1,5 @@
+November 12 — [Conditional-sizing verification](product_channel_sizing_check_20261112.md) records conditional-sizing tests and account-scoped read-only preview commands. The preview now includes actual balance/equity and current per-allocation lots; it is not a broker-order test. No new startup command or environment variable.
+
 ## Customer verification — Phase 8.1, November 12
 
 Normal UI: owner **Customers → customer row → Send verification email / Resend verification email**. Last sent/failed timestamps and verified state are visible. Sending is asynchronous and never activates the user. The customer opens the email, confirms their password, then signs in and completes MFA.

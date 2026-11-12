@@ -17,6 +17,7 @@ def child():
     import MetaTrader5 as mt5
     from demo_acceptance_probe import probe
     from trading_app.p2.demo.channel_sizing import observe, decision
+    from trading_app.p2.demo.equity_sizing import allocation_lots
     from trading_app.p2.demo.native_broker import NativeBroker
     from trading_app.p2.demo.recovery_inspection import ReadOnlyModule
     value=json.load(sys.stdin);manifest=value['manifest']
@@ -34,13 +35,18 @@ def child():
                    _exposure_version=NativeBroker._exposure_version)
         evidence=observe(broker)
         sizes={str(n):decision(n,str(account.equity),evidence) for n in (2,3)}
+        base=allocation_lots(str(account.equity),value.get('lot_overrides',[]))
+        # These are sizing previews, not order admission or broker fills.
+        sizing=dict(balance_usd=str(account.balance),equity_usd=str(account.equity),
+                    base_lots_per_allocation=str(base),
+                    lots_if_enabled={n:str(base*choice[0]) for n,choice in sizes.items()})
     finally:
         mt5.shutdown()
     after=probe(mt5,manifest,value['identity'],inspect_exposure=True)
     return dict(status=evidence['status'],open_positions_observed=len(evidence.get('open_positions',[])),
                 closed_positions_observed=len(evidence.get('closed_positions',[])),
                 eligible_sl_losses=sum(p['sl_loss'] for p in evidence.get('closed_positions',[])),
-                hypothetical_if_enabled=sizes,orders_sent=0,
+                hypothetical_if_enabled=sizes,**sizing,orders_sent=0,
                 exposure_unchanged=(before.get('position_details')==after.get('position_details')
                                     and before.get('pending_tickets')==after.get('pending_tickets')))
 
@@ -62,7 +68,8 @@ def main():
     results=[]
     for row in rows:
         process=subprocess.run([str(ROOT/'venv/Scripts/python.exe'),str(Path(__file__).resolve()),'--child'],
-            input=json.dumps(dict(manifest=row.manifest,identity=settings.ACCOUNT_FINGERPRINT_KEY)),
+            input=json.dumps(dict(manifest=row.manifest,identity=settings.ACCOUNT_FINGERPRINT_KEY,
+                                  lot_overrides=row.account.lot_overrides)),
             capture_output=True,text=True,env=private_env(),timeout=45,creationflags=subprocess.CREATE_NO_WINDOW)
         result=json.loads(process.stdout) if process.returncode==0 else dict(status='READ_FAILED',orders_sent=0)
         results.append(dict(account=str(row.account_id),broker=row.account.broker,

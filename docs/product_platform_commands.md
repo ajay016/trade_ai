@@ -1,3 +1,5 @@
+November 12 — [Conditional-sizing verification](product_channel_sizing_check_20261112.md): 53 passing checks and 12 exact-equity sizing assertions. Existing read-only `web/scripts/check_channel_sizing_evidence.py --account ACCOUNT_UUID` now shows broker balance/equity and per-allocation sizing using account overrides. It sends no orders. Gateway reloaded and all four active workers recovered; no user restart required. Actual multiplied-order acceptance remains separate. No new environment variables.
+
 ## Conditional channel sizing — November 12
 
 Normal use: **Accounts -> account -> Lot rules**, checkbox above the sizing fields, **? How this works**, confirmation then **Save rules**. Disable automation and wait for its worker to exit before changing lots. Reset defaults also disables the option. This turn did not restart the shared gateway/account workers: load the tested code before enabling it operationally. No new environment variables.

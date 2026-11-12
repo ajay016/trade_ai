@@ -1,3 +1,8 @@
+## November 12 — conditional-sizing verification
+
+- `web/scripts/check_channel_sizing_evidence.py`: read-only demo evidence check; includes broker balance/equity and sizing previews using the account-specific lot overrides. Never sends orders.
+- `docs/product_channel_sizing_check_20261112.md`: automated test results, exact-equity examples, deployed gateway flag verification, recovery evidence and remaining actual-fill limitation.
+
 ## Customer verification repair — November 12
 
 - web/accounts/verification.py: verification summaries and serialized owner send/resend; no activation or trading permissions.

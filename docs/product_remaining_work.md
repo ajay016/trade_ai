@@ -1,3 +1,7 @@
+## November 12 — conditional sizing deployment verified
+
+[Conditional-sizing verification](product_channel_sizing_check_20261112.md). Existing Local PC phases 8.4f / 8.6c: customer opt-in saved and gateway/worker code now loaded; an actual signed lease confirms enabled. All four activated accounts recovered, risk/lot settings unchanged. 8.8c: 53 automated tests and 12 exact-USD-2,220 assertions passed; actual broker 2x/3x order acceptance is still outstanding. The new account has no qualifying losses and should currently use 0.08 lot per allocation. No test orders sent. This supersedes the older load-pending note below; no new phase. Live-server and payment/domain dependencies are unchanged.
+
 ## November 12 — Gmail verification delivery recovered
 
 After the owner replaced the Gmail App Password in web/.env, product_email_check returned SMTP_AUTHENTICATION_PASSED. The owner resend service sent the single pending customer a verification email; SMTP accepted it and identity_email_sent was recorded at 07:31:37 UTC (13:31:37 Dhaka). This confirms server acceptance, not inbox receipt or customer verification. The customer remains pending until they confirm the email themselves.
