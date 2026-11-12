@@ -1,0 +1,14 @@
+.customer-directory [data-verification-cell] { min-width: 210px; max-width: 350px; white-space: normal; }
+.customer-directory [data-verification-cell] form { margin-top: 10px; }
+.customer-directory [data-verification-cell] small { display: block; margin-top: 6px; }
+.customer-directory [data-send-result] { max-width: 32ch; white-space: normal; }
+@media (max-width: 900px) {
+  .customer-directory .table-scroll { overflow: visible; }
+  .customer-directory .data-table { display: block; min-width: 0; width: 100%; }
+  .customer-directory .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .customer-directory .data-table tbody { display: grid; gap: 14px; }
+  .customer-directory .data-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--border, #dce0d5); border-radius: 16px; overflow: hidden; }
+  .customer-directory .data-table tbody td { display: block; min-width: 0; max-width: none; border: 0; border-radius: 0; white-space: normal; overflow-wrap: anywhere; padding: 10px 16px; }
+  .customer-directory .data-table tbody td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; opacity: .7; }
+  .customer-directory [data-send-result] { max-width: none; }
+}

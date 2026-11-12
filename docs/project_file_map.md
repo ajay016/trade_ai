@@ -1,3 +1,16 @@
+## Customer verification repair — November 12
+
+- web/accounts/verification.py: verification summaries and serialized owner send/resend; no activation or trading permissions.
+- web/accounts/identity.py: verification/reset send evidence without tokens or passwords in audit records.
+- web/accounts/backends.py, web_login.py, views.py: explain a pending signup only after the correct password.
+- web/accounts/management/commands/product_customer_verification.py: owner command equivalent to status/send controls.
+- web/portal/customer_verification.py: owner/MFA/CSRF-protected POST, JSON feedback and non-JavaScript fallback.
+- web/portal/templates/portal/customer_verification.html and customers_table.html: customer verification state and action.
+- web/portal/static/portal/customer_verification.js and .css: async feedback and responsive customer cards.
+- web/accounts/test_verification_controls.py: authorization, delivery failure, status, cooldown and concurrent send checks.
+- web/portal/test_customer_verification_browser.py: isolated signup, resend, verification and MFA browser flow.
+- docs/product_customer_verification_20261112.md: repair results, limits and UI instructions.
+
 ## Conditional channel sizing — November 12
 
 - `src/trading_app/p2/demo/channel_sizing.py`: reviewed size request extraction, account-local open-loss and last-three-closed-position evidence, deterministic multiplier decision. Includes manual exposure, excludes unfinished partial closes; submits no orders.

@@ -129,7 +129,7 @@ def _identity_form_post(request,page,view,fields,payload,link_page,flow_key,titl
     data = json.loads(result.content)
     if result.status_code < 400:
         if link_page:request.session.pop(flow_key, None)
-        messages.success(request, data.get("detail") or "Request accepted. Check your email when delivery is configured, or sign in after verification.")
+        messages.success(request, data.get("detail") or data.get("status") or "Request accepted. Check your email, or sign in after verification.")
         return redirect("/login/")
     error = data.get("detail") or data.get("error", "Request failed").replace("_", " ")
     controls=_auth_controls(fields,request,link_page)

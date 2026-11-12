@@ -27,6 +27,10 @@ def begin(request, email, password, *, owner_only=False):
     if not reserve_attempt(request,email,namespace='web_login'):
         raise ValidationError('Too many sign-in attempts. Please wait 15 minutes.')
     user=authenticate(request,email=email,password=password)
+    if not user and not owner_only:
+        from .backends import pending_verification
+        if pending_verification(email,password):
+            raise ValidationError('Your account is waiting for email verification. Check your inbox and spam folder, or use Resend verification below. If no email arrives, contact the administrator.', code='email_verification_required')
     if not user or (owner_only and not user.is_superuser):
         raise ValidationError('Check your email and password, then try again.')
     if settings.REQUIRE_VERIFIED_EMAIL and not user.is_superuser and not user.email_verified_at:

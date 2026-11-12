@@ -1,3 +1,9 @@
+### Customer verification repair — November 12 (existing Phase 8.1)
+
+Local PC: verification status/send/resend on Customers, truthful correct-password pending-signup guidance, and signup/MFA regression coverage implemented. Final validation is tracked in [repair evidence](product_customer_verification_20261112.md). This is a reproduced identity defect under 8.1, not a new phase or a trading/risk change.
+
+Payment + email: actual Gmail delivery remains blocked by rejected SMTP sender credentials; replace the sender App Password in web/.env and verify delivery separately. Live server: production sender/domain acceptance remains unchanged. Trading acceptance and ML are not part of this repair.
+
 ## Conditional channel lot increases — November 12 implementation result
 
 This is the new owner-requested option under existing **8.4f / 8.6c / 8.8c**, not a new numbered phase or previously missing local feature.

@@ -99,6 +99,9 @@ def sign_in(request):
     if user is None:
         if mfa_error:
             return JsonResponse({"error":"root_mfa_required","detail":mfa_error}, status=400)
+        from .backends import pending_verification
+        if pending_verification(email,password):
+            return JsonResponse({'error':'email_verification_required','detail':'Your account is waiting for email verification. Check your inbox and spam folder, or use Resend verification. If no email arrives, contact the administrator.'},status=401)
         return JsonResponse({"error": "invalid_credentials"}, status=401)
     if settings.REQUIRE_VERIFIED_EMAIL and not user.is_superuser and not user.email_verified_at:
         return JsonResponse({"error":"email_verification_required","detail":"Verify your email before signing in. Use Resend verification if needed."}, status=400)

@@ -2,6 +2,16 @@ from django.contrib.auth.backends import ModelBackend
 from .models import User
 
 
+def pending_verification(email, password):
+    """Reveal pending signup only after proving knowledge of its password."""
+    user = User.objects.filter(email__iexact=email, signup_pending=True,
+                               email_verified_at__isnull=True).first()
+    if user is None:
+        User().set_password(password)  # Match the extra password work for missing/disabled users.
+        return False
+    return user.check_password(password)
+
+
 class EmailBackend(ModelBackend):
     """Email-only public authentication; existing IDs/password hashes stay intact."""
     def authenticate(self,request,email=None,password=None,**kwargs):

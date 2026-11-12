@@ -1,3 +1,18 @@
+## Customer verification — Phase 8.1, November 12
+
+Normal UI: owner **Customers → customer row → Send verification email / Resend verification email**. Last sent/failed timestamps and verified state are visible. Sending is asynchronous and never activates the user. The customer opens the email, confirms their password, then signs in and completes MFA.
+
+Optional owner CLI from the project folder (CUSTOMER-UUID is the product customer's public ID):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_customer_verification --owner platformowner --customer CUSTOMER-UUID
+.\web\.venv\Scripts\python.exe web/manage.py product_customer_verification --owner platformowner --customer CUSTOMER-UUID --send
+.\web\.venv\Scripts\python.exe web/manage.py product_email_check
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts portal.test_customer_verification_browser portal.test_auth_design portal.test_mfa_recovery_browser billing
+```
+
+First command reads verification status. --send uses the same guarded service and cooldown as the owner button; it sends only the verification email. Email check sends no email. Tests use isolated PostgreSQL 55438 and in-memory email; they do not place trades. No new environment variables. Google App Password instructions already exist beside WEB_EMAIL_PASSWORD in web/.env.example. Changing web/.env requires a fresh web-server process; do not restart trading services for an email change.
+
 ## Conditional channel sizing — November 12
 
 Normal use: **Accounts -> account -> Lot rules**, checkbox above the sizing fields, **? How this works**, confirmation then **Save rules**. Disable automation and wait for its worker to exit before changing lots. Reset defaults also disables the option. This turn did not restart the shared gateway/account workers: load the tested code before enabling it operationally. No new environment variables.

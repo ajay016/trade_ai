@@ -33,6 +33,8 @@ urlpatterns += [path('accounts/<uuid:account_id>/automation/', views.account_aut
 urlpatterns += [path('accounts/<uuid:account_id>/lots/', views.account_lots, name='account-lots')]
 urlpatterns += [path('accounts/new/', views.account_register, name='account-register')]
 urlpatterns += [path('users/<uuid:customer_id>/accounts/', views.workspace, {'page':'accounts'}, name='customer-accounts')]
+from .customer_verification import send as send_customer_verification
+urlpatterns += [path('users/<uuid:customer_id>/verification/', send_customer_verification, name='customer-verification')]
 urlpatterns += [path('controllers/accounts/<uuid:account_id>/', views.account_operations, name='account-operations')]
 urlpatterns += [path(name+"/", views.auth_page, {"page":name}, name=name) for name in views.AUTH]
 urlpatterns += [path("actions/<slug:action>/",views.action),path("accounts/<uuid:account_id>/",views.workspace,{'page':'accounts'})]

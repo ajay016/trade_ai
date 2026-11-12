@@ -1,0 +1,8 @@
+{% load presentation %}
+<span class="badge">{{ customer.verification.state }}</span>
+{% if customer.verification.verified_at %}<small>Verified: {{ customer.verification.verified_at|utcstamp }} UTC</small>{% endif %}
+{% if customer.verification.sent_at %}<small>Last sent: {{ customer.verification.sent_at|utcstamp }} UTC</small>{% endif %}
+{% if customer.verification.failed_at %}<small>Last failed attempt: {{ customer.verification.failed_at|utcstamp }} UTC</small>{% endif %}
+{% if customer.verification.eligible %}
+<form method="post" action="{% url 'customer-verification' customer.id %}" data-verification-send>{% csrf_token %}<button type="submit" class="button primary">{{ customer.verification.button }}</button></form>
+{% endif %}

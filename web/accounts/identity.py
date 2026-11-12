@@ -28,7 +28,7 @@ class VerificationToken(PasswordResetTokenGenerator):
 
 
 verification_token = VerificationToken()
-GENERIC = {"status":"If the account is eligible, an email will arrive with the next step."}
+GENERIC = {"status":"If this email is eligible, a verification or recovery email has been requested. Check your inbox and spam folder. If it does not arrive, use Resend verification or contact the administrator."}
 
 
 def mail_ready():
@@ -55,7 +55,11 @@ def send_identity(user, purpose):
     except (OSError, smtplib.SMTPException):
         # Preserve the same public response for known/unknown addresses even when
         # SMTP fails; the private audit records delivery failure without tokens.
-        AuthenticationAudit.objects.create(user=user,action="identity_delivery_failed")
+        AuthenticationAudit.objects.create(user=user,action="identity_delivery_failed",reason=purpose)
+        return False
+    # SMTP acceptance is evidence of a send, not proof of inbox delivery.
+    AuthenticationAudit.objects.create(user=user,action="identity_email_sent",reason=purpose)
+    return True
 
 
 def payload(request, fields):

@@ -1,3 +1,9 @@
+## November 12 — customer verification repair (Phase 8.1)
+
+Implemented owner Customers email-verification state/timestamps and Send/Resend with asynchronous feedback, owner/MFA/CSRF authorization, one-minute send reservation and customer-row locking. Successful SMTP acceptance and failed attempts are audited separately; acceptance does not prove inbox delivery. Pending signup login now explains verification only after the correct password. Signup/verification success flashes use the returned message. No entitlements, trading processes, risk settings or ML changes; no schema migration or new environment variables.
+
+Validation: 36 focused checks and 151 broader identity/billing/browser checks passed (overlap). Final 12-check concurrency/responsive rerun passed, including two simultaneous owner requests sending one email. Desktop/tablet/mobile screenshots were reviewed. Isolated Chromium exercised signup, admin send failure/resend without navigation, verification, customer MFA and owner-only controls. Real mail remains blocked: Gmail returned SMTP 535 via TLS on ports 587 and 465 with configured credentials. Owner was asked to replace WEB_EMAIL_PASSWORD in web/.env for WEB_EMAIL_USER; never collect the secret in chat. Do not report actual delivery or the pending customer as verified. See product_customer_verification_20261112.md for final results and operator steps.
+
 ## Conditional channel lot increases — November 12 implementation result
 
 This is the new owner-requested option under existing **8.4f / 8.6c / 8.8c**, not a new numbered phase or previously missing local feature.
