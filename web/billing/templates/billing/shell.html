@@ -1,6 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load static %}
 {% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/billing.css' %}">{% endblock %}
 {% block panel_body %}<main id="content" class="billing-workspace" data-billing-workspace>
-<header class="billing-title"><div><p class="eyebrow">PLANS &amp; PAYMENTS</p><h1>{{ title }}</h1></div><nav aria-label="Billing navigation"><a class="button" href="/billing/">My billing</a>{% if request.user.is_superuser %}<a class="button" href="/packages/">Packages &amp; invoices</a><a class="button" href="/packages/settings/">Billing settings</a><a class="button" href="/users/">Customers</a>{% endif %}</nav></header>
+<header class="billing-title"><div><p class="eyebrow">PLANS &amp; PAYMENTS</p><h1>{{ title }}</h1></div><nav aria-label="Billing navigation"><a class="button" href="/billing/">My billing</a>{% if request.user.is_superuser %}<a class="button" href="/packages/">Packages &amp; invoices</a><a class="button" href="/packages/settings/">Billing settings</a><a class="button" href="/users/">Customers</a><a class="button" href="/billing/processing/">Billing processing</a>{% endif %}</nav></header>
 <div data-billing-feedback aria-live="polite">{% for message in messages %}<p class="notice">{{ message }}</p>{% endfor %}</div>
 {% block billing_body %}{% endblock %}</main><script defer src="{% static 'billing/billing.js' %}"></script>{% endblock %}

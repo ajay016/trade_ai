@@ -1,5 +1,11 @@
 # Trial, monthly, profit-sharing and manual-payment plan
 
+## Current priority — NOWPayments first
+
+November 14 owner direction: implement NOWPayments hosted crypto checkout now; defer Whop/card checkout. Continue existing 8.4b–d / 8.4g payment subphases, then the remaining local billing integration and acceptance work. Keep manual payments available for all invoice types. No trading-process, risk-setting or ML changes belong to this work.
+
+Local acceptance must cover signed notifications, independent provider verification, duplicate/out-of-order events, incomplete payments, checkout timeouts, manual-payment races and tenant isolation. Provider credentials and a public HTTPS callback are required for external acceptance; simulated tests do not count as real provider acceptance. Returning from checkout never confirms payment. Crypto monthly invoices are paid each cycle; this integration does not debit a customer's wallet automatically.
+
 Updated November 14, 2026. **Implementation is in progress; the status below distinguishes completed components from remaining work.** Existing billing features are retained and extended. This amendment supersedes conflicting older billing descriptions, not trading/risk/ML specifications. Phase numbers are existing project phases; numbered steps below are an implementation order, not a new phase series.
 
 ## Confirmed rules
@@ -37,7 +43,7 @@ Illustration only: at a 20% share and USD 10 threshold, a day with +40 and -15 n
 
 ## Planned calculation and access design
 
-These are engineering proposals for implementing the confirmed rules, not claims about current runtime behavior.
+The design below is implemented locally as described in the current status section; external payment and deployment acceptance remain separate.
 
 1. Reconcile broker deals into individual positions. For a fully closed position, total its realized profit and all attributable signed commissions, swaps and fees exactly once, including entry costs. Assign its total to its final-close day. Hold partial-reduction results until final closure, without charging them twice.
 2. Verify position completeness, bot origin, customer ownership, closing time and currency before charging. Keep supporting deal references and coverage checks in the daily report. Existing unknown historical rows do not become guessed invoices.
@@ -47,7 +53,7 @@ These are engineering proposals for implementing the confirmed rules, not claims
 6. Missing evidence produces a visible pending calculation, not a guessed debt or automatic overdue block. Implemented fairness rule: if evidence arrives at or after the normal 06:00 deadline, the bill gets six hours from issuance. Its actual deadline is displayed. On-time processing keeps 06:00 UTC; missing evidence creates no debt. Final commercial terms and rollout acceptance remain in 8.3g.
 7. Payment restoration must not override a customer's deliberate disable, broker restriction, risk check or unrelated halt. Restore only accounts eligible and intended to run; show the exact reason when another condition prevents activation. Admin accounts retain their subscription exemption.
 8. Trial/capacity changes block excess new entries without abandoning existing positions. Let the customer choose the one trial account; if more than one was previously active, show the selection explicitly and record the resulting changes.
-9. Proposed lifetime interpretation: retain proof of the paid joining fee if a customer later returns to the same profit-sharing package. Confirm rejoining/refund terms in existing 8.3g; do not silently charge the lifetime fee again.
+9. Implemented lifetime interpretation: retain proof of the paid joining fee if a customer later returns to the same profit-sharing package. Confirm rejoining/refund terms in existing 8.3g; do not silently charge the lifetime fee again.
 
 ## Implementation order — Local PC
 
@@ -83,7 +89,7 @@ Each step includes its own focused unit/integration tests, documentation and scr
 
 | Existing phase/subphase | Work left |
 |---|---|
-| **8.4b–d / 8.4g.1–g.5** | Use **Whop for cards and NOWPayments for crypto**. Retain manual receipt recording; integrate the providers only after eligibility and actual support for monthly, one-time and daily-payment flows are verified. Do not assume a stored card permits automatic daily collection. Domain/hosting/provider setup remain dependencies. |
+| **8.4b–d / 8.4g.1–g.5** | Use **NOWPayments for crypto now; Whop/cards later**. The NOWPayments application adapter and manual receipts are implemented. Merchant keys, public HTTPS, provider receipt acceptance and domain/hosting setup remain. Crypto customers pay each invoice; there is no automatic wallet debit. |
 | **8.3g / 8.8b** | Final payment/refund/rejoining and delayed-invoice terms; test actual receipts and invoice/reminder/overdue/settled emails. Existing successful signup email delivery does not prove these new billing emails. |
 
 ## Required acceptance examples
@@ -95,22 +101,26 @@ Each step includes its own focused unit/integration tests, documentation and scr
 - Access: deadline boundary, job/web-server downtime, payment recovery without duplicate orders, deliberately disabled account stays disabled, no forced closure solely for unpaid billing, unchanged trading risk rules.
 - Browser: owner/customer signup and billing journeys, narrow/mobile layouts, clear blocked/pending explanations, tenant isolation and no customer command exposure.
 
-## Status — November 14 implementation
+## Status - November 14 local billing completion
 
-These are **component statuses**, not claims that all of the parent phases are complete.
+These statuses cover this billing addition's local implementation, not every deployment task in the parent phases. NOWPayments is first; Whop/cards are deferred.
 
-| Existing phase | Implemented now | Still left for this addition |
+| Existing phase | Completed locally | External acceptance left |
 |---|---|---|
-| 8.3a, 8.3c / 8.4a | Versioned monthly/profit terms, one active profit offer, trial/package choice at signup, email-confirmed trial start, one activated trial account, trial-to-paid invoice, bundle allowance, administrator exemption, customer rate changes effective next UTC day | Integrated simultaneous activation acceptance and final trial/capacity UX review |
-| 8.3b–g / 8.4c | Separate monthly/joining/daily invoices; verified manual partial/full receipts; reference deduplication; actual payment timestamps; audited voids of unpaid partial receipts; cancellation preserving paid monthly access | Package switching with unsettled/final dues, lifetime rejoining, paid-invoice refunds/access adjustments and final commercial terms |
-| 8.5b, 8.5d–e / 8.3f | Customer-wide daily net from reconciled closed bot positions; strict threshold; rate/threshold/evidence snapshots; pending incomplete or mismatched-currency evidence; repeat calculation without duplicate invoices; private position breakdown | Automatic daily scheduling/catch-up, late/corrected evidence adjustments, wider full reporting-pipeline acceptance |
-| 8.4f / 8.6c | Fresh entry entitlement rejects overdue daily invoices; verified payment restores billing eligibility; no worker activation or forced closure on settlement; root recovery remains possible for position management | End-to-end billing/deadline/worker acceptance and explicit payment-and-activate flow without overriding deliberate disable |
-| 8.2b–c / 8.8a,c | Owner settings/customer billing/manual receipt screens, customer selection/invoice/day details; inline form feedback and responsive layouts | Final acceptance of the remaining flows above, not just these implemented screens |
+| 8.3a,c / 8.4a | Versioned monthly/profit terms; trial/package signup; verified-email enrollment; trial account allowance; administrator exemption; prospective customer rate overrides | Final deployed signup/capacity acceptance |
+| 8.3b-g / 8.4c | Manual partial/full receipts; calendar and late-payment rules; cancellation; package switching with final-dues/pending-position checks at preparation and settlement; lifetime rejoining; verified refund records and billing holds | Final published commercial terms and actual payment/refund acceptance |
+| 8.5b,d-e / 8.3f | Closed-position daily profit, strict threshold, frozen evidence/rates, missing evidence pending, automatic catch-up, correction reviews and separate adjustment invoices | Reconciliation against new production broker evidence; unknown historical evidence is not fabricated |
+| 8.4b-d/g | NOWPayments checkout, signed callbacks plus independent receipt lookup, duplicate/concurrent payment protection, partial-manual/crypto balance, sandbox isolation and owner receipt checks | Merchant keys/public HTTPS callback and actual provider acceptance; Whop deferred |
+| 8.4f / 8.6c | Fresh billing eligibility; overdue-entry restriction preserving position management; explicit selected-account activation after payment | This turn used mocked activation, not live workers; deployed billing/worker acceptance remains |
+| 8.2b-c / 8.8a,c | Owner/customer payment, package-change, correction/refund, scheduler and email-status screens; desktop/tablet/mobile browser tests | Provider-hosted checkout and deployed end-to-end journeys |
+| 8.7c (local portion) / 8.8b | Independent windowless Windows billing task installed and successful; catch-up and email outbox with explicit resend; database migrations applied after backup | Always-on live service/logout/restart testing; actual billing email delivery enabled and verified |
 
-**Immediate next implementation:** existing 8.3b–g / 8.4c package transitions and auditable payment corrections, followed by 8.3f daily scheduling/catch-up. Local work remains; no new phase series has been introduced.
+**Local PC:** the requested billing/NOWPayments application code and local tests are complete. Ambiguous receipts, disputed/refunded payments and missing broker evidence require review intentionally. They are not silently treated as paid.
 
-**Live server:** 8.7c–f / 8.8d–e deployment, durable jobs, monitoring, backup/recovery and deployed acceptance remain.
+**Live server - 8.7c-f / 8.8d-e:** deploy HTTPS, always-on jobs, monitoring, backup/recovery and end-to-end acceptance. Local Task Scheduler runs while its Windows user is signed in; it does not prove logged-out service operation.
 
-**Payment + email:** 8.4b–d / 8.4g.1–g.5 Whop/NOWPayments integration and real receipts; 8.8b billing emails and external acceptance remain. Provider onboarding/domain/credentials are external dependencies. They do not block the remaining local services.
+**Payment + email - 8.4b-d/g / 8.8b:** supply NOWPayments environment-specific merchant/IPN keys and public HTTPS origin; verify sandbox notifications, then an explicitly approved production receipt/refund. Billing email sending defaults off pending delivery acceptance. Whop is deferred.
 
-Read [the implementation and operating guide](product_billing_core_20261114.md) for verified results, screen navigation and command equivalents. No new environment variables; these business settings live in the administrator-managed database. No broker orders, worker restarts, operational risk settings or ML changes were made for this implementation.
+**Immediate next step:** configure the external NOWPayments environment and verify its real callback/receipt flow. No new phase series is introduced.
+
+See [the completed implementation and operating guide](product_nowpayments_billing_20261114.md) for final test counts, screens, commands, migrations, scheduler evidence and environment variables. Risk settings, trading processes and ML were unchanged.

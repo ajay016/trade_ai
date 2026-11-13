@@ -134,6 +134,8 @@ def payment_balance(invoice):
     if invoice.paid_at:
         return Decimal(0)
     paid = invoice.manual_payments.filter(voided_at__isnull=True).aggregate(total=Sum('amount'))['total'] or Decimal(0)
+    from .models import CryptoPayment
+    paid += CryptoPayment.objects.filter(checkout__invoice=invoice, credited=True).aggregate(total=Sum('amount'))['total'] or Decimal(0)
     return invoice.amount-paid
 
 
@@ -179,7 +181,7 @@ def record_payment(actor, invoice_id, *, amount, currency, paid_at, method, refe
         if (previous.invoice_id,previous.amount,previous.currency,previous.paid_at,previous.method,previous.note) != (invoice.pk,amount,currency,paid_at,method,note):
             raise ValidationError('That payment reference is already used with different details.')
         return previous
-    if invoice.paid_at or amount>payment_balance(invoice):
+    if invoice.paid_at or invoice.review_required or amount>payment_balance(invoice):
         raise ValidationError('This invoice is paid or the amount exceeds its remaining balance.')
     payment = ManualPayment.objects.create(invoice=invoice,actor=actor,reference=reference,amount=amount,
         currency=currency,paid_at=paid_at,method=method,note=note)
@@ -222,7 +224,7 @@ def cancel_subscription(actor, subscription_id):
 
 
 @transaction.atomic
-def calculate_day(subscription_id, day, *, at=None):
+def calculate_day(subscription_id, day, *, at=None, recheck=False):
     """Reconciled reporting outcomes only; unresolved evidence cannot become debt."""
     from reporting.models import AllocationOutcome, CollectionProgress, Deal
     from trading.models import TradingAccount
@@ -235,14 +237,18 @@ def calculate_day(subscription_id, day, *, at=None):
         raise ValidationError('Choose a finished UTC day after paid profit-sharing enrollment.')
     rate = sub.share_percent_override if sub.share_percent_override is not None else sub.package.share_percent
     from .models import ShareRateChange
-    change=ShareRateChange.objects.filter(subscription=sub,effective_day__lte=day).order_by('-effective_day').first()
+    change=ShareRateChange.objects.filter(subscription=sub,effective_day__lte=day,
+        effective_day__gte=sub.profit_started_at.astimezone(utc.utc).date()).order_by('-effective_day').first()
     if change:rate=change.rate if change.rate is not None else sub.package.share_percent
     row,_ = DailyProfit.objects.get_or_create(subscription=sub,day=day,defaults={
         'rate':rate,'threshold':sub.package.minimum_profit,'currency':sub.package.currency})
-    if row.status=='ready':
+    previously_ready=row.status=='ready'
+    if previously_ready and not recheck:
         return row
     accounts = list(TradingAccount.objects.filter(owner_id=sub.owner_id,created_at__lt=end))
     failures=[]; evidence=[]; total=Decimal(0)
+    if previously_ready and {item['account'] for item in row.evidence}-{str(account.pk) for account in accounts}:
+        failures.append('Previously billed account history is no longer available; review the retained statement evidence.')
     for account in accounts:
         progress = CollectionProgress.objects.filter(account=account).first()
         if (not progress or not progress.covered_from or not progress.covered_until or
@@ -257,7 +263,7 @@ def calculate_day(subscription_id, day, *, at=None):
         if AllocationOutcome.objects.filter(account=account,state='INCOMPLETE',activity_at__gte=sub.profit_started_at,activity_at__lt=end).exists():
             failures.append('Unresolved trade evidence for '+account.label)
         positions=set()
-        for item in outcomes.filter(state='CLOSED',closed_at__gte=start,closed_at__lt=end):
+        for item in outcomes.filter(state='CLOSED',closed_at__gte=start,closed_at__lt=end).order_by('pk'):
             if (item.net is None or item.currency!=row.currency or not item.position_id or
                     not item.deal_sources or not item.ledger_digest or item.reason!='ENTRY_EXIT_AND_COSTS_VERIFIED' or
                     item.position_id in positions):
@@ -268,11 +274,30 @@ def calculate_day(subscription_id, day, *, at=None):
             evidence.append({'account':str(account.pk),'position':str(item.position_id),'outcome':item.pk,
                 'net':str(item.net),'closed_at':item.closed_at.isoformat(),'sources':item.deal_sources,'ledger':item.ledger_digest})
     if failures:
+        if previously_ready:
+            from .models import ProfitReview
+            ProfitReview.objects.update_or_create(day=row,defaults={'proposed_net':None,'proposed_amount':None,
+                'evidence':[],'reason':'; '.join(failures)[:300],'resolved_at':None,'resolved_by':None,'resolution':''})
+            if row.invoice_id:
+                Invoice.objects.filter(pk=row.invoice_id,paid_at__isnull=True).update(review_required=True,
+                    review_reason='Broker evidence changed. This bill is paused for review.')
+            return row
         row.explanation='; '.join(failures)[:300]; row.save(update_fields=['explanation'])
         return row
     # Do not round before the strict threshold comparison.
     amount=(total*row.rate/Decimal(100)).quantize(Decimal('.01'),rounding=ROUND_HALF_UP) if total>row.threshold else Decimal(0)
-    row.net=total; row.evidence=evidence; row.status='ready'; row.calculated_at=now
+    if previously_ready:
+        from .models import ProfitReview
+        if row.net!=total or row.evidence!=evidence or ProfitReview.objects.filter(day=row,resolved_at__isnull=True).exists():
+            from .models import ProfitReview
+            ProfitReview.objects.update_or_create(day=row,defaults={'proposed_net':total,'proposed_amount':amount,
+                'evidence':evidence,'reason':'Verified broker evidence differs from the saved daily statement.',
+                'resolved_at':None,'resolved_by':None,'resolution':''})
+            if row.invoice_id:
+                Invoice.objects.filter(pk=row.invoice_id,paid_at__isnull=True).update(review_required=True,
+                    review_reason='Broker evidence changed. This bill is paused for review.')
+        return row
+    row.net=total; row.evidence=evidence; row.status='ready'; row.calculated_at=now;row.assessed_amount=amount
     row.explanation='Verified closed positions; open positions excluded. No earlier-day loss carry.'
     if amount>0:
         # System-delayed evidence must never create an already-overdue bill.

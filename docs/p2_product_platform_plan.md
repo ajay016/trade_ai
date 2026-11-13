@@ -1,3 +1,9 @@
+## November 14 — NOWPayments and local billing completion
+
+Owner priority: **NOWPayments now; Whop/cards deferred**. Existing phases 8.3b–g / 8.4b–d,f,g / 8.5d–e / 8.2b–c / 8.8a,c. Implemented crypto checkout and independently verified callbacks, duplicate/timeout handling, daily billing catch-up, statement corrections, refund evidence, package changes/lifetime rejoining, billing scheduler and email controls, and explicit paid-account activation. Trading processes, risk settings and ML unchanged. See [implementation, screens, commands and configuration](product_nowpayments_billing_20261114.md).
+
+Final isolated regression: **211 tests passed in 116.653 seconds**, including PostgreSQL concurrency and Chromium desktop/tablet/mobile flows. Django checks and migration consistency passed. Billing migrations 0011-0015 were applied after a database backup. The separate windowless Windows task `SignalDesk-Product-Billing` is installed/enabled and verified with LastTaskResult 0; no orders, payment transfers or emails were sent in actual acceptance. External NOWPayments testing is blocked by missing merchant keys and public HTTPS origin; Whop is deferred. This entry supersedes older billing “planning only” or “Whop first” statuses below, not historical test evidence.
+
 ## November 13 — billing requirements approved for planning, not implemented
 
 [Trial, monthly, profit-sharing and manual-payment plan](product_billing_profit_sharing_plan.md). Owner confirmed the minimum daily profit is a configurable money amount (example USD 10), not a percentage. New scope: one activated trial account, dynamic monthly packages, one profit-sharing package with a lifetime joining fee, global/customer share rates, customer-wide daily net closed-position profit, 06:00 UTC dues and manual payment for every charge. Existing monthly grace/date rules and admin subscription exemptions remain.

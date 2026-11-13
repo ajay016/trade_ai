@@ -46,6 +46,11 @@ REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"
 PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://localhost:8000")
+NOWPAYMENTS_ENABLED = os.environ.get('WEB_NOWPAYMENTS_ENABLED', '0') == '1'
+NOWPAYMENTS_ENVIRONMENT = os.environ.get('WEB_NOWPAYMENTS_ENVIRONMENT', 'sandbox')
+NOWPAYMENTS_API_KEY = os.environ.get('WEB_NOWPAYMENTS_API_KEY', '')
+NOWPAYMENTS_IPN_SECRET = os.environ.get('WEB_NOWPAYMENTS_IPN_SECRET', '')
+BILLING_EMAIL_ENABLED = os.environ.get('WEB_BILLING_EMAIL_ENABLED', '0') == '1'
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ.get("WEB_EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("WEB_EMAIL_PORT", "587"))

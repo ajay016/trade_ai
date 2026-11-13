@@ -7,8 +7,16 @@ from reporting import outcome_views
 from operations import views as operations_views
 from accounts import identity
 from billing import payment_views
+from billing import crypto_views
+from billing import operations_views as billing_operations
 
 urlpatterns = [
+    path('billing/processing/', billing_operations.maintenance),
+    path('billing/invoices/<uuid:invoice_id>/refund/', billing_operations.refund),
+    path('billing/invoices/<uuid:invoice_id>/activate/', billing_operations.activation),
+    path('billing/subscriptions/<uuid:subscription_id>/change/', billing_operations.change),
+    path('payments/nowpayments/ipn/', crypto_views.ipn),
+    path('billing/invoices/<uuid:invoice_id>/crypto/', crypto_views.payment),
     path("", include("portal.urls")),
     path("api/v1/payments/", payment_views.workspace),
     path("api/v1/payments/claims/", payment_views.claims),

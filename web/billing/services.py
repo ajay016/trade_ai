@@ -67,7 +67,7 @@ def issue_invoice(subscription_id, at=None):
         return Invoice.objects.create(subscription=sub, kind='joining', period_start=now,
             period_end=now+timedelta(seconds=1), access_end=now, maximum_access_end=now,
             amount=sub.package.price, currency=sub.package.currency)
-    pending = sub.invoices.filter(kind='monthly',paid_at__isnull=True).first()
+    pending = sub.invoices.filter(kind='monthly',paid_at__isnull=True,review_required=False).first()
     if pending:
         return pending
     now = at or timezone.now()
@@ -121,18 +121,35 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     sub_id = Invoice.objects.values_list("subscription_id",flat=True).get(pk=invoice_id)
     sub = Subscription.objects.select_for_update().select_related("owner").get(pk=sub_id)
     invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
+    if invoice.review_required:
+        raise ValidationError('This invoice is paused for billing review. No payment access can be granted yet.')
     if amount != invoice.amount or currency != invoice.currency or not reference or len(reference)>160 or paid_at.tzinfo is None:
         raise ValidationError("Payment evidence does not match invoice")
     if invoice.paid_at:
         if reference != invoice.payment_reference:
             raise ValidationError("Invoice already allocated to a different payment")
         return invoice
-    if invoice.manual_payments.filter(voided_at__isnull=True).exists() and reference != 'manual:'+str(invoice.pk):
+    crypto_reference = reference.startswith('crypto:')
+    if crypto_reference:
+        from .models import CryptoCheckout, CryptoPayment
+        from .commercial import payment_balance
+        verified = CryptoCheckout.objects.filter(invoice=invoice, pk=reference[7:], environment='production').first()
+        if not verified or not CryptoPayment.objects.filter(checkout=verified,credited=True).exists() or payment_balance(invoice)!=0:
+            raise ValidationError('Verified crypto receipts do not cover this invoice.')
+    if invoice.manual_payments.filter(voided_at__isnull=True).exists() and reference != 'manual:'+str(invoice.pk) and not crypto_reference:
         raise ValidationError('This invoice has partial manual payments. Record only its remaining balance through the payment screen.')
-    if invoice.kind in ('joining','profit'):
-        if sub.package.billing_type != 'profit_share':
+    if invoice.kind=='package_change':
+        from .transitions import settle_change
+        settle_change(invoice,sub,paid_at)
+        invoice.paid_at=paid_at;invoice.payment_reference=reference;invoice.save()
+        get_user_model().objects.filter(pk=sub.owner_id,ever_paid_at__isnull=True).update(ever_paid_at=paid_at)
+        return invoice
+    if invoice.kind in ('joining','profit','profit_adjustment'):
+        if invoice.kind=='joining' and sub.package.billing_type != 'profit_share':
             raise ValidationError('This invoice does not match the current package.')
         if invoice.kind == 'joining':
+            from .models import LifetimeMembership
+            LifetimeMembership.objects.get_or_create(owner_id=sub.owner_id,defaults={'package':sub.package,'paid_at':paid_at,'invoice':invoice})
             sub.profit_started_at = paid_at
             sub.trial_end = None
             sub.slots=sub.package.bundle_size
@@ -178,14 +195,16 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
 
 def entitlement(sub, at=None):
     now = at or timezone.now()
+    if sub.payment_hold:
+        return {'state':'expired','access_until':None,'slots':sub.slots}
     if sub.package.billing_type == 'profit_share' and sub.profit_started_at:
-        overdue = sub.invoices.filter(kind='profit',paid_at__isnull=True,due_at__lte=now).exists()
+        overdue = sub.invoices.filter(kind__in=('profit','profit_adjustment'),paid_at__isnull=True,due_at__lte=now,review_required=False).exists()
         eligible = not overdue and not sub.cancelled_at and sub.profit_started_at <= now
         return {'state':'paid' if eligible else 'expired','access_until':None,'slots':sub.slots}
     if sub.paid_through and now < sub.paid_through:
         return {"state":"paid", "access_until":sub.paid_through.isoformat(), "slots":sub.slots}
     if sub.paid_through and not sub.cancelled_at:
-        invoice = sub.invoices.filter(paid_at__isnull=True,period_start=sub.paid_through).first()
+        invoice = sub.invoices.filter(paid_at__isnull=True,period_start=sub.paid_through,review_required=False).first()
         if invoice and invoice.access_intervals.filter(start__lte=now,end__gt=now).exists():
             return {"state":"grace", "access_until":invoice.access_end.isoformat(), "slots":sub.slots}
     elif sub.trial_end and sub.trial_start <= now < sub.trial_end:

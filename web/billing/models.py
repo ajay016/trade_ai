@@ -64,6 +64,7 @@ class BillingPolicy(models.Model):
 
 
 class Subscription(models.Model):
+    payment_hold = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     package = models.ForeignKey(PackageVersion, on_delete=models.PROTECT)
@@ -85,9 +86,10 @@ class Subscription(models.Model):
 
 
 class Invoice(models.Model):
+    correction_day=models.ForeignKey('DailyProfit',on_delete=models.PROTECT,null=True,related_name='correction_invoices')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     subscription = models.ForeignKey(Subscription, on_delete=models.PROTECT, related_name="invoices")
-    kind = models.CharField(max_length=16, default='monthly', choices=[('monthly','Monthly subscription'),('joining','Lifetime joining fee'),('profit','Daily profit share')])
+    kind = models.CharField(max_length=20, default='monthly', choices=[('monthly','Monthly subscription'),('joining','Lifetime joining fee'),('profit','Daily profit share'),('profit_adjustment','Daily profit correction'),('package_change','Package change')])
     due_at = models.DateTimeField(null=True, blank=True)
     period_start = models.DateTimeField()
     period_end = models.DateTimeField()
@@ -99,6 +101,8 @@ class Invoice(models.Model):
     service_end = models.DateTimeField(null=True, blank=True)
     # Exactly one payment allocation per invoice, independent of duplicate event IDs.
     payment_reference = models.CharField(max_length=160, unique=True, null=True, blank=True)
+    review_required = models.BooleanField(default=False)
+    review_reason = models.CharField(max_length=300, blank=True)
 
     class Meta:
         ordering = ["period_start"]
@@ -141,6 +145,7 @@ class ExtensionRequest(models.Model):
 
 # Keep receipt models separate without introducing a second billing application.
 from .payment_models import PaymentRoute, PaymentQuote, PaymentClaim  # noqa: E402,F401
+from .gateway_models import CryptoCheckout, CryptoPayment, CryptoEvent  # noqa: E402,F401
 
 
 class ManualPayment(models.Model):
@@ -159,6 +164,7 @@ class ManualPayment(models.Model):
 
 
 class DailyProfit(models.Model):
+    assessed_amount = models.DecimalField(max_digits=12,decimal_places=2,null=True)
     subscription = models.ForeignKey(Subscription, on_delete=models.PROTECT, related_name='profit_days')
     day = models.DateField()
     status = models.CharField(max_length=12, default='pending', choices=[('pending','Waiting for trade evidence'),('ready','Calculated')])
@@ -190,3 +196,70 @@ class ShareRateChange(models.Model):
 
     class Meta:
         constraints=[models.UniqueConstraint(fields=['subscription','effective_day'],name='share_rate_day_once')]
+
+
+class BillingProgress(models.Model):
+    subscription=models.OneToOneField(Subscription,on_delete=models.PROTECT,related_name='billing_progress')
+    next_day=models.DateField()
+    checked_at=models.DateTimeField(null=True)
+
+
+class BillingRun(models.Model):
+    started_at=models.DateTimeField(auto_now_add=True)
+    finished_at=models.DateTimeField(null=True)
+    summary=models.JSONField(default=dict)
+
+
+class BillingNotice(models.Model):
+    invoice=models.ForeignKey(Invoice,on_delete=models.PROTECT,related_name='notices')
+    kind=models.CharField(max_length=8)
+    state=models.CharField(max_length=12,default='pending')
+    detail=models.CharField(max_length=200,blank=True)
+    attempted_at=models.DateTimeField(null=True)
+    sent_at=models.DateTimeField(null=True)
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['invoice','kind'],name='invoice_notice_once')]
+
+
+class ProfitReview(models.Model):
+    day=models.OneToOneField(DailyProfit,on_delete=models.PROTECT,related_name='correction_review')
+    proposed_net=models.DecimalField(max_digits=24,decimal_places=8,null=True)
+    proposed_amount=models.DecimalField(max_digits=12,decimal_places=2,null=True)
+    evidence=models.JSONField(default=list)
+    reason=models.CharField(max_length=300)
+    detected_at=models.DateTimeField(auto_now=True)
+    resolved_at=models.DateTimeField(null=True)
+    resolved_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,null=True)
+    resolution=models.CharField(max_length=300,blank=True)
+
+
+class PaymentAdjustment(models.Model):
+    invoice=models.ForeignKey(Invoice,on_delete=models.PROTECT,related_name='adjustments')
+    actor=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    amount=models.DecimalField(max_digits=12,decimal_places=2)
+    reference=models.CharField(max_length=120,unique=True)
+    reason=models.CharField(max_length=300)
+    recorded_at=models.DateTimeField(auto_now_add=True)
+    # Refunds are verified external evidence, never an automatic money transfer.
+    refunded_at=models.DateTimeField()
+    revoke_access=models.BooleanField(default=False)
+
+
+class LifetimeMembership(models.Model):
+    owner=models.OneToOneField(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    package=models.ForeignKey(PackageVersion,on_delete=models.PROTECT)
+    paid_at=models.DateTimeField()
+    invoice=models.OneToOneField(Invoice,on_delete=models.PROTECT)
+
+
+class PackageChange(models.Model):
+    subscription=models.ForeignKey(Subscription,on_delete=models.PROTECT,related_name='package_changes')
+    target=models.ForeignKey(PackageVersion,on_delete=models.PROTECT)
+    slots=models.PositiveIntegerField()
+    requested_at=models.DateTimeField()
+    explanation=models.CharField(max_length=300,blank=True)
+    state=models.CharField(max_length=16,default='waiting')
+    invoice=models.OneToOneField(Invoice,on_delete=models.PROTECT,null=True,related_name='package_change')
+    completed_at=models.DateTimeField(null=True)
+    class Meta:
+        constraints=[models.UniqueConstraint(fields=['subscription'],condition=Q(state__in=['waiting','payment']),name='one_pending_package_change')]

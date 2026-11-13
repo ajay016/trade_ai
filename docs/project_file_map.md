@@ -1,3 +1,11 @@
+## November 14 — NOWPayments and local billing completion
+
+Owner priority: **NOWPayments now; Whop/cards deferred**. Existing phases 8.3b–g / 8.4b–d,f,g / 8.5d–e / 8.2b–c / 8.8a,c. Implemented crypto checkout and independently verified callbacks, duplicate/timeout handling, daily billing catch-up, statement corrections, refund evidence, package changes/lifetime rejoining, billing scheduler and email controls, and explicit paid-account activation. Trading processes, risk settings and ML unchanged. See [implementation, screens, commands and configuration](product_nowpayments_billing_20261114.md).
+
+Final isolated regression: **211 tests passed in 116.653 seconds**, including PostgreSQL concurrency and Chromium desktop/tablet/mobile flows. Django checks and migration consistency passed. Billing migrations 0011-0015 were applied after a database backup. The separate windowless Windows task `SignalDesk-Product-Billing` is installed/enabled and verified with LastTaskResult 0; no orders, payment transfers or emails were sent in actual acceptance. External NOWPayments testing is blocked by missing merchant keys and public HTTPS origin; Whop is deferred. This entry supersedes older billing “planning only” or “Whop first” statuses below, not historical test evidence.
+
+New billing modules: `nowpayments.py`/`gateway_models.py`/`crypto_views.py` (receipt adapter and screens); `jobs.py`/`scheduler.py`/`notifications.py` (independent automation); `transitions.py`/`adjustments.py`/`activation.py`/`operations_views.py` (scoped audited workflows); migrations 0011–0015; `product_billing_task.ps1` and windowless `product_billing_hidden.py`; focused service/concurrency/browser tests.
+
 ## November 14 — billing extension files
 
 - `web/billing/commercial.py`: audited plan selection, signup fulfillment, policy/package publication, scheduled customer rates, receipts/partial voids/cancellation and evidence-backed day calculation. No broker sends or process control.

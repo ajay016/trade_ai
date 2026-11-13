@@ -1,3 +1,11 @@
+## November 14 — NOWPayments and local billing completion
+
+Owner priority: **NOWPayments now; Whop/cards deferred**. Existing phases 8.3b–g / 8.4b–d,f,g / 8.5d–e / 8.2b–c / 8.8a,c. Implemented crypto checkout and independently verified callbacks, duplicate/timeout handling, daily billing catch-up, statement corrections, refund evidence, package changes/lifetime rejoining, billing scheduler and email controls, and explicit paid-account activation. Trading processes, risk settings and ML unchanged. See [implementation, screens, commands and configuration](product_nowpayments_billing_20261114.md).
+
+Final isolated regression: **211 tests passed in 116.653 seconds**, including PostgreSQL concurrency and Chromium desktop/tablet/mobile flows. Django checks and migration consistency passed. Billing migrations 0011-0015 were applied after a database backup. The separate windowless Windows task `SignalDesk-Product-Billing` is installed/enabled and verified with LastTaskResult 0; no orders, payment transfers or emails were sent in actual acceptance. External NOWPayments testing is blocked by missing merchant keys and public HTTPS origin; Whop is deferred. This entry supersedes older billing “planning only” or “Whop first” statuses below, not historical test evidence.
+
+New commands: `billing_tick`, `billing_worker`, and `product_billing_operations --owner platformowner --help`. Full examples and UI equivalents are in the guide above. No trading start command was executed.
+
 ## November 14 — billing screens and optional operator equivalents
 
 Normal UI: `/packages/settings/` for owner trial/profit settings; `/users/` → **Billing & payments** → **Record payment**; `/billing/` for customer invoices and **Prepare payment invoice**; `/subscribe/` to choose a trial/package. Profit billing page → completed UTC day → **Calculate daily profit** → day detail. Receipt history → **Correct this receipt** voids only an unpaid partial receipt. No worker start/order is implied.

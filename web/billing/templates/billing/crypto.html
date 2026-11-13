@@ -1,0 +1,16 @@
+{% extends 'billing/shell.html' %}{% load presentation %}
+{% block billing_body %}
+<section class="panel billing-compact"><a href="/billing/">← Billing</a><h2>Pay with crypto</h2>
+<p>{{ invoice.get_kind_display }} · <strong>{{ invoice.currency }} {{ balance|money }} remaining</strong></p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if invoice.paid_at %}<p class="notice">Payment confirmed. Your billing access has been updated.</p>{% if request.user.is_superuser %}<a class="button primary" href="/billing/invoices/{{ invoice.pk }}/activate/">Review and activate customer accounts</a>{% else %}<a class="button primary" href="/accounts/">View accounts</a>{% endif %}
+{% elif checkout %}<p class="notice" role="status">{{ checkout.explanation|default:'Checkout is being prepared. Check again shortly.' }}</p>
+{% if checkout.environment == 'sandbox' %}<p class="notice">Test checkout — sandbox payments cannot activate a subscription.</p>{% endif %}
+{% if checkout.url and checkout.state == 'ready' or checkout.url and checkout.state == 'pending' %}<a class="button primary" href="{{ checkout.url }}" rel="noreferrer noopener" target="_blank">Open secure crypto checkout ↗</a>{% endif %}
+<form method="post" data-billing-form>{% csrf_token %}<input type="hidden" name="action" value="check">
+{% if request.user.is_superuser %}<label>Provider payment reference (optional)<input name="payment_id" inputmode="numeric" pattern="[0-9]+" maxlength="80"><small>Use the payment ID from your NOWPayments dashboard to recover a missing notification.</small></label>{% endif %}
+<button type="submit" class="primary">Check payment status</button></form>
+{% else %}<p>Choose your coin and network on the secure NOWPayments checkout. Use exactly the network and amount it displays. Access updates only after verified payment.</p>
+<form method="post" data-billing-form>{% csrf_token %}<input type="hidden" name="action" value="create"><button type="submit" class="primary">Continue to crypto payment</button></form>{% endif %}
+<p>Monthly invoices require a payment each cycle. We do not automatically debit your wallet. You can also arrange a manual payment with the administrator.</p></section>
+{% endblock %}

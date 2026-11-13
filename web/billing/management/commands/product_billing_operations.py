@@ -1,0 +1,72 @@
+"""Operator equivalents for payment, correction and scheduler panel controls."""
+import json
+from decimal import Decimal
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError,ObjectDoesNotExist
+from django.core.management.base import BaseCommand,CommandError
+from django.utils.dateparse import parse_datetime
+from billing.services import root_required
+
+
+class Command(BaseCommand):
+    help='Audited owner billing operations; activate requires explicit confirmation'
+
+    def add_arguments(self,parser):
+        parser.add_argument('--owner',required=True)
+        actions=parser.add_subparsers(dest='action',required=True)
+        schedule=actions.add_parser('schedule');schedule.add_argument('--operation',choices=['Install','Status','Disable'],required=True)
+        create=actions.add_parser('crypto-checkout');create.add_argument('--invoice',required=True)
+        check=actions.add_parser('crypto-check');check.add_argument('--checkout',required=True);check.add_argument('--payment-id',required=True)
+        change=actions.add_parser('change-package');change.add_argument('--subscription',required=True);change.add_argument('--package',required=True);change.add_argument('--slots',type=int,default=1)
+        prepare=actions.add_parser('prepare-change');prepare.add_argument('--change',type=int,required=True)
+        review=actions.add_parser('accept-correction');review.add_argument('--review',type=int,required=True);review.add_argument('--reason',required=True)
+        release=actions.add_parser('release-hold');release.add_argument('--subscription',required=True);release.add_argument('--reason',required=True)
+        resend=actions.add_parser('email-retry');resend.add_argument('--notice',type=int,required=True)
+        refund=actions.add_parser('refund')
+        for key in ('invoice','amount','reference','reason','refunded-at'):refund.add_argument('--'+key,required=True)
+        refund.add_argument('--hold-new-entries',action='store_true');refund.add_argument('--confirmed',action='store_true')
+        activate=actions.add_parser('activate-paid-accounts');activate.add_argument('--invoice',required=True)
+        activate.add_argument('--account',action='append',required=True);activate.add_argument('--confirmed',action='store_true')
+
+    def handle(self,**options):
+        try:
+            actor=get_user_model().objects.get(username=options['owner']);root_required(actor)
+            action=options['action']
+            if action=='schedule':
+                from billing.scheduler import configure
+                result=configure(actor,options['operation'])
+            elif action=='crypto-checkout':
+                from billing.nowpayments import checkout
+                item=checkout(actor,options['invoice']);result={'checkout':str(item.pk),'status':item.state,'message':item.explanation}
+            elif action=='crypto-check':
+                from billing.nowpayments import verify_payment
+                item=verify_payment(options['checkout'],options['payment_id']);result={'status':item.state,'message':item.explanation}
+            elif action=='change-package':
+                from billing.transitions import request_change
+                item=request_change(actor,options['subscription'],options['package'],options['slots']);result={'change':item.pk,'status':item.state,'message':item.explanation}
+            elif action=='prepare-change':
+                from billing.transitions import prepare_change
+                item=prepare_change(options['change']);result={'status':item.state,'message':item.explanation}
+            elif action=='accept-correction':
+                from billing.adjustments import accept_review
+                item=accept_review(actor,options['review'],options['reason']);result={'review':item.pk,'resolved':item.resolved_at is not None}
+            elif action=='release-hold':
+                from billing.adjustments import release_hold
+                release_hold(actor,options['subscription'],options['reason']);result={'status':'hold_released'}
+            elif action=='email-retry':
+                from billing.notifications import resend
+                resend(actor,options['notice']);result={'status':'queued'}
+            elif action=='refund':
+                if not options['confirmed']:raise ValidationError('Independently verify the external refund, then use --confirmed.')
+                paid=parse_datetime(options['refunded_at'])
+                if paid is None:raise ValidationError('Use a refund timestamp including timezone.')
+                from billing.adjustments import record_refund
+                item=record_refund(actor,options['invoice'],amount=Decimal(options['amount']),reference=options['reference'],reason=options['reason'],
+                    refunded_at=paid,revoke_access=options['hold_new_entries']);result={'refund':item.pk,'money_transferred':False}
+            else:
+                if not options['confirmed']:raise ValidationError('Activation may trade new signals. Use --confirmed only for the intended accounts.')
+                from billing.activation import activate_selected
+                result={'accounts':activate_selected(actor,options['invoice'],options['account'])}
+        except (ValidationError,ValueError,ObjectDoesNotExist) as exc:
+            raise CommandError('; '.join(exc.messages) if isinstance(exc,ValidationError) else str(exc)) from None
+        self.stdout.write(json.dumps(result,default=str))
