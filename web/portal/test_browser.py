@@ -22,6 +22,93 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_verified_cooldown_feedback_demo_real_owner_customer(self):
+        import tempfile
+        from unittest.mock import patch
+        from operations.fleet import register_host, enqueue
+        from operations.provisioning import import_template, prepare
+        from operations.models import BrokerEnrollment, AccountRuntimeControl
+        with tempfile.TemporaryDirectory() as folder, override_settings(PROVISIONING_ROOT=Path(folder)/'private'):
+            exe=Path(folder)/'terminal64.exe';exe.write_bytes(b'MZ'+b'fixture'*100)
+            def setup():
+                self.account.identity_fingerprint='a'*64;self.account.server='Demo';self.account.save()
+                enqueue(self.account)
+                host=register_host('feedback-node','mt5_readonly',1,1)
+                template=import_template(self.owner,host.pk,'Fixture',exe)
+                prepare(self.owner,self.account.pk,template.pk)
+                BrokerEnrollment.objects.create(account=self.account,host=host,protected_secret=b'never-decrypted-fixture')
+            self.db(setup)
+            screenshots=Path(__file__).resolve().parents[2]/'data/product_platform/browser/verification-feedback'
+            screenshots.mkdir(parents=True,exist_ok=True)
+            for role in ('owner','alice'):
+                self.login(role)
+                for environment,code in (('demo','DEMO_LOGIN_VERIFIED'),('live','LIVE_LOGIN_VERIFIED')):
+                    def verified():
+                        TradingAccount.objects.filter(pk=self.account.pk).update(environment=environment)
+                        BrokerEnrollment.objects.filter(pk=self.account.pk).update(code=code,failures=0,
+                            verified_at=timezone.now(),next_attempt_at=timezone.now()+timedelta(minutes=5))
+                    self.db(verified)
+                    self.go(f'/accounts/{self.account.pk}/connection/')
+                    self.page.evaluate('window.feedbackMarker=41')
+                    with patch('operations.enrollment.run_connection') as probe:
+                        self.page.locator('.connection-actions button[type=submit]').click()
+                        feedback=self.page.locator('[data-setup-feedback]')
+                        expect(feedback).to_contain_text('Already verified successfully')
+                        expect(feedback).to_contain_text('No new verification was run')
+                        expect(feedback.locator('[role=alert]')).to_have_count(0)
+                        probe.assert_not_called()
+                    self.assertEqual(self.page.evaluate('window.feedbackMarker'),41)
+                    for width in (1440,768,390):
+                        self.page.set_viewport_size({'width':width,'height':960})
+                        expect(feedback).to_be_visible()
+                        expect(self.page.locator('[data-account-resume]')).to_be_hidden()
+                        if width==390:
+                            expect(self.page.locator('.sidebar')).to_be_hidden()
+                        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+                        self.page.screenshot(path=str(screenshots/f'{role}-{environment}-{width}.png'),full_page=True,animations='disabled')
+                    # A failed retry must stay an error even if an older success exists.
+                    self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(code='MT5_CONNECTION_FAILED',failures=1))
+                    self.page.reload()
+                    with patch('operations.enrollment.run_connection') as probe:
+                        self.page.get_by_role('button',name='Retry verification').click()
+                        expect(self.page.locator('[data-setup-feedback] [role=alert]')).to_contain_text('Verification did not start')
+                        expect(self.page.locator('[data-setup-feedback]')).not_to_contain_text('Already verified successfully')
+                        probe.assert_not_called()
+                    self.assertFalse(self.db(lambda:AccountRuntimeControl.objects.filter(pk=self.account.pk).exists()))
+                self.logout()
+
+    def test_resume_visibility_tracks_activation_demo_real(self):
+        import json
+        from unittest.mock import patch
+        state={'state':'Disabled','activated':False,'message':''}
+        self.page.route('**/accounts/activity/?*',lambda route:route.fulfill(content_type='application/json',body=json.dumps({str(self.account.pk):state})))
+        for role in ('alice','owner'):
+            self.login(role)
+            for environment in ('demo','live'):
+                self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment=environment))
+                paths=[f'/accounts/{self.account.pk}/',f'/accounts/{self.account.pk}/connection/']
+                if role=='alice':paths.insert(0,'/accounts/')
+                for path in paths:
+                    self.go(path)
+                    resume=self.page.locator('[data-account-resume]')
+                    for width in (1440,768,390):
+                        self.page.set_viewport_size({'width':width,'height':960})
+                        expect(resume).to_be_hidden()
+                        expect(resume.locator('button')).to_be_disabled()
+                        expect(self.page.get_by_role('button',name='Activate trading',exact=True)).to_be_visible()
+                    self.page.evaluate('window.activationMarker=42')
+                    def set_activation(actor,account_id,enabled):
+                        self.assertEqual(account_id,self.account.pk)
+                        state.update(activated=enabled,state='Needs attention' if enabled else 'Disabled')
+                    # Only disposable UI fixtures: no host, worker or broker can be started.
+                    with patch('operations.automation.set_automation',side_effect=set_activation):
+                        self.page.get_by_role('button',name='Activate trading',exact=True).click()
+                        expect(resume).to_be_visible();expect(resume.locator('button')).to_be_enabled()
+                        self.page.get_by_role('button',name='Disable automation',exact=True).click()
+                        expect(resume).to_be_hidden();expect(resume.locator('button')).to_be_disabled()
+                    self.assertEqual(self.page.evaluate('window.activationMarker'),42)
+            self.logout()
+
     def test_readable_activity_and_signal_history_for_customer_and_owner(self):
         from operations.models import SignalStream, LiveSignalReceipt, LiveSignalDelivery
         def seed():
@@ -1069,7 +1156,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 expect(self.page.get_by_text('DEMO_LOGIN_VERIFIED',exact=True).first).to_be_visible()
             self.assertTrue(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.enabled))
             self.page.get_by_role('button',name='Verify again').click()
-            expect(self.page.get_by_role('alert')).to_contain_text('next verification is available after')
+            expect(self.page.locator('[data-setup-feedback]')).to_contain_text('Already verified successfully')
+            expect(self.page.locator('[data-setup-feedback] [role=alert]')).to_have_count(0)
             self.page.get_by_role('link',name='Refresh connection status').click()
             expect(self.page.locator('[data-setup-feedback]')).to_contain_text('status refreshed')
             self.assertEqual(navigations,[])

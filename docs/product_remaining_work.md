@@ -1,3 +1,7 @@
+## November 13 — requested account-screen defects closed
+
+[Verification feedback and controls repair](product_verification_feedback_20261113.md). **Local PC / 8.2 and 8.4f:** verification success/cooldown feedback and pre-activation Resume visibility fixed; 30 focused tests passed. No remaining implementation for these two defects. Prior broker-execution acceptance limits remain separate. **Live server** and **Payment + email:** existing dependencies unchanged. Real account not activated; risk settings and ML untouched.
+
 ## November 12 — conditional sizing deployment verified
 
 [Conditional-sizing verification](product_channel_sizing_check_20261112.md). Existing Local PC phases 8.4f / 8.6c: customer opt-in saved and gateway/worker code now loaded; an actual signed lease confirms enabled. All four activated accounts recovered, risk/lot settings unchanged. 8.8c: 53 automated tests and 12 exact-USD-2,220 assertions passed; actual broker 2x/3x order acceptance is still outstanding. The new account has no qualifying losses and should currently use 0.08 lot per allocation. No test orders sent. This supersedes the older load-pending note below; no new phase. Live-server and payment/domain dependencies are unchanged.

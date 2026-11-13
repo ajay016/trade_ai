@@ -159,6 +159,28 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertFalse(self.b.terminalpreparation.slot.enabled)
         self.assertEqual(connect_once(self.root,self.a.pk,runner=Mock())['status'],'NOT_DUE_OR_BLOCKED')
 
+    def test_recent_success_feedback_does_not_reverify_or_activate_demo_or_real(self):
+        from .models import AccountRuntimeControl, AccountExecutionApproval
+        self.client.force_login(self.root)
+        for environment,code in (('demo','DEMO_LOGIN_VERIFIED'),('live','LIVE_LOGIN_VERIFIED')):
+            with self.subTest(environment=environment):
+                self.a.environment=environment;self.a.save()
+                self.save()
+                connect_once(self.root,self.a.pk,runner=Mock(return_value={**READY,'status':code}))
+                row=BrokerEnrollment.objects.get(pk=self.a.pk)
+                previous=(row.verified_at,row.next_attempt_at,row.failures)
+                url=f'/accounts/{self.a.pk}/connection/'
+                with patch('operations.enrollment.run_connection') as probe:
+                    for headers in ({},{'HTTP_X_REQUESTED_WITH':'XMLHttpRequest'}):
+                        response=self.client.post(url,{'action':'connect'},follow=True,**headers)
+                        self.assertContains(response,'Already verified successfully')
+                        self.assertNotContains(response,'Verification did not start')
+                    probe.assert_not_called()
+                row.refresh_from_db()
+                self.assertEqual((row.verified_at,row.next_attempt_at,row.failures),previous)
+                self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a).exists())
+                self.assertFalse(AccountExecutionApproval.objects.filter(account=self.a,enabled=True).exists())
+
     def test_failed_credentials_block_only_account_and_rotation_recovers(self):
         self.save();self.save(self.b,'124')
         connect_once(self.root,self.a.pk,runner=Mock(return_value={'status':'BROKER_LOGIN_REJECTED','orders_sent':0}))

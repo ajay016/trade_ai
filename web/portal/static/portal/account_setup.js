@@ -206,6 +206,11 @@ document.addEventListener('submit', async event => {
       button.classList.toggle('primary',!result.activated);
       button.value=result.activated?'disable':'activate';
       button.textContent=result.activated?'Disable automation':'Activate trading';
+      const resume=form.closest('.account-automation').querySelector('[data-account-resume]');
+      if(resume){
+        resume.hidden=!result.activated;
+        resume.querySelector('button').disabled=!result.activated;
+      }
     } else {delete form.dataset.requestId;form.dataset.followRecovery='true';}
     feedback.textContent=result.message;
   } catch(error) {
@@ -236,7 +241,7 @@ async function refreshAutomationCards() {
         resume.hidden=!data.activated;
         const pending=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
         const ready=data.state==='Listening for signals';
-        resume.querySelector('button').disabled=pending || ready;
+        resume.querySelector('button').disabled=!data.activated || pending || ready;
         resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':'Resume trading';
         if(resume.dataset.followRecovery==='true') {
           scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':data.message || data.state;

@@ -1,10 +1,10 @@
 {% extends 'portal/panel_base.html' %}{% load static %}
 {% block title %}Add account · SignalDesk{% endblock %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=broker-names1">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=account-controls2">{% endblock %}
 {% block panel_body %}
 <main id="content" class="register-page">
   <a href="/accounts/">← All accounts</a>
   {% include 'portal/account_register_fields.html' %}
 </main>
-<script src="{% static 'portal/account_setup.js' %}?v=resume1" defer></script>
+<script src="{% static 'portal/account_setup.js' %}?v=account-controls2" defer></script>
 {% endblock %}

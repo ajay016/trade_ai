@@ -1,3 +1,10 @@
+## November 13 — account verification feedback and action visibility
+
+- `web/portal/templates/portal/account_steps.html`, `web/portal/views.py`: distinguish recorded successful verification from unsuccessful retry feedback, including non-JavaScript responses.
+- `web/portal/templates/portal/account_controls.html`, `web/portal/static/portal/account_workspace.css`, `web/portal/static/portal/account_setup.js`: keep Resume hidden/disabled before activation and synchronize controls after responses/polling. Account templates carry refreshed asset versions.
+- `web/operations/test_enrollment.py`, `web/portal/test_browser.py`: demo/real, customer/owner, preserved cooldown, no activation, responsive and recovery regressions.
+- `docs/product_verification_feedback_20261113.md`: results, scope and exact test commands.
+
 ## November 12 — conditional-sizing verification
 
 - `web/scripts/check_channel_sizing_evidence.py`: read-only demo evidence check; includes broker balance/equity and sizing previews using the account-specific lot overrides. Never sends orders.

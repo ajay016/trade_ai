@@ -508,7 +508,13 @@ def account_connection(request, account_id):
             else:
                 raise ValidationError('Unknown connection action')
             if not inline:
-                messages.info(request,result['status'])
+                recorded = status(request.user, account_id)
+                if (result['status'] == 'NOT_DUE_OR_BLOCKED' and
+                    recorded['code'] in ('DEMO_LOGIN_VERIFIED', 'LIVE_LOGIN_VERIFIED') and
+                    recorded['verified_at']):
+                    messages.info(request, 'Already verified successfully. No new verification was run. ' + result['reason'])
+                else:
+                    messages.info(request,result['status'])
                 return redirect('account-connection',account_id=account_id)
     except PermissionDenied:
         return HttpResponse('Account access denied',status=403)
