@@ -665,7 +665,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 receipt=LiveSignalReceipt.objects.create(stream=stream,sequence=n,event_key=uuid.uuid4(),
                     publisher=uuid.uuid4(),payload={'message_id':n,'kind':'new'},digest='a'*64)
                 LiveSignalDelivery.objects.create(receipt=receipt,account=self.account,state='done',decision={
-                    'outcome':'ENTRY_BLOCKED','reason':'QUOTE_TOO_OLD','legs':[],'management':[]})
+                    'outcome':'ENTRY_BLOCKED','reason':'QUOTE_STALE','legs':[],'management':[]})
         self.db(populate)
         self.login()
         self.go('/accounts/')
@@ -677,7 +677,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_label('Telegram message number').fill('4')
         self.page.get_by_role('button',name='Apply filters').click()
         expect(self.page.locator('tbody tr')).to_have_count(1)
-        expect(self.page.locator('tbody')).to_contain_text('QUOTE_TOO_OLD')
+        expect(self.page.locator('tbody')).to_contain_text('The latest price was too old')
 
     def test_owner_registers_shared_mt5_base_from_panel(self):
         from tempfile import TemporaryDirectory
@@ -697,6 +697,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertTrue(self.db(lambda:BrokerTerminalTemplate.objects.filter(host__name='shared-browser',broker='*').exists()))
 
     def test_broker_catalogue_owner_edit_and_customer_search(self):
+        self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(slots=2,paid_through=timezone.now()+timedelta(days=7),trial_end=None))
         from unittest.mock import patch
         from trading.models import Broker
         self.login('owner');self.go('/accounts/')
@@ -1041,7 +1042,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from trading.models import Broker
         Broker.objects.create(name='Fixture')
         self.package=PackageVersion.objects.create(name='Starter',mode='per_account',price='25',currency='USDT')
-        self.sub=grant_trial(self.owner,self.a,self.package,2)
+        self.sub=grant_trial(self.owner,self.a,self.package,1)
         self.account=TradingAccount.objects.create(owner=self.a,label='Alice account',broker='Fixture',masked_login='***01')
         self.other=TradingAccount.objects.create(owner=self.b,label='Bob private',broker='Fixture',masked_login='***02')
         record_deal(self.account,dict(source_id='fixture-deal',occurred_at=timezone.now(),kind='trade',origin='bot',currency='USD',symbol='XAUUSD',side='SELL',entry='out',volume='0.02',profit='10',commission='-1'))
@@ -1256,6 +1257,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.go_back();self.page.reload()
 
     def test_customer_register_account_and_capacity_failure(self):
+        self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(slots=2,paid_through=timezone.now()+timedelta(days=7),trial_end=None))
         self.login();self.go('/accounts/')
         for width in (1440,768,390):
             self.page.set_viewport_size({'width':width,'height':900})
@@ -1501,9 +1503,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.logout();self.login('bob');self.go('/subscription/');expect(self.page.get_by_text('Invoice settled. No further payment is required.')).to_be_visible()
 
     def test_incidents_unknown_heartbeat_and_simulated_history(self):
-        self.login('owner');self.go('/incidents/');expect(self.page.locator('section').filter(has=self.page.get_by_role('heading',name='Account status',exact=True)).get_by_text('unknown',exact=True)).to_have_count(2)
-        self.page.get_by_text('Alice account · BROKER_UNCONFIRMED',exact=True).click()
-        expect(self.page.get_by_text('modify',exact=True)).to_be_visible()
+        self.login('owner');self.go('/incidents/');expect(self.page.locator('section').filter(has=self.page.get_by_role('heading',name='Account status',exact=True)).get_by_text('Current status unknown',exact=True)).to_have_count(2)
+        self.page.get_by_text('Alice account · The broker result needs verification',exact=True).click()
+        expect(self.page.get_by_text('Update trade protection',exact=True)).to_be_visible()
         self.go('/controllers/');expect(self.page.get_by_role('heading',name='Operation history',exact=True)).to_be_visible()
         expect(self.page.get_by_text(re.compile('Alice account · close_all'))).to_be_visible()
 
@@ -1616,11 +1618,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             section=self.page.get_by_role('region',name='Saved controller evidence')
             expect(section.get_by_role('heading',name='Saved controller evidence')).to_be_visible()
             expect(section).to_contain_text('Current controller state is unknown')
-            expect(section).to_contain_text('P2_MANAGEMENT_EXPIRED')
+            expect(section).to_contain_text('Trade-update instruction expired')
             expect(section).to_contain_text('Historical evidence only')
             expect(section.get_by_role('heading',name='Automatic report collection')).to_be_visible()
-            expect(section).to_contain_text('WAITING_FOR_MT5')
-            section.locator('details').filter(has_text='diagnostic').locator('summary').click()
+            expect(section).to_contain_text('Waiting for the MT5 connection')
+            diagnostic=section.locator('details.incident').filter(has=self.page.locator('summary',has_text='Diagnostic event'))
+            diagnostic.locator('summary').first.click()
+            diagnostic.get_by_text('Technical details',exact=True).click()
             expect(section.get_by_text('trading_app/p2/demo/controller.py:123',exact=True)).to_be_visible()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width)
             self.go('/incidents/')

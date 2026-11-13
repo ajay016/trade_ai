@@ -1,3 +1,11 @@
+## November 14 — billing screens and optional operator equivalents
+
+Normal UI: `/packages/settings/` for owner trial/profit settings; `/users/` → **Billing & payments** → **Record payment**; `/billing/` for customer invoices and **Prepare payment invoice**; `/subscribe/` to choose a trial/package. Profit billing page → completed UTC day → **Calculate daily profit** → day detail. Receipt history → **Correct this receipt** voids only an unpaid partial receipt. No worker start/order is implied.
+
+[Exact commands and screen guide](product_billing_core_20261114.md). CLI: `web/manage.py product_billing --owner platformowner` followed by `policy`, `publish-package`, `prepare-invoice`, `customer-rate`, `calculate-day`, `payment`, `void-partial-receipt`, or `cancel`; use `--help` for required arguments. Examples are not a batch to execute. Existing project start commands remain unchanged.
+
+Tests: ` .\web\.venv\Scripts\python.exe web/scripts/test_product.py billing accounts.test_identity trading.tests portal.test_workspace operations.test_entry_access operations.test_runtime_controls operations.test_native_authorization --keepdb` uses isolated PostgreSQL and synthetic accounts. The implementation guide includes broader Chromium navigation and schema-check commands. No new .env settings or scheduled billing task installed.
+
 ## November 13 — billing requirements approved for planning, not implemented
 
 [Trial, monthly, profit-sharing and manual-payment plan](product_billing_profit_sharing_plan.md). No new executable command or environment variable in this planning-only update. Future billing operations must be available through admin/customer screens; optional owner CLI equivalents will be documented when implemented. Existing run/trading commands are unchanged.

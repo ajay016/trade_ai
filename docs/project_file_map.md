@@ -1,3 +1,14 @@
+## November 14 — billing extension files
+
+- `web/billing/commercial.py`: audited plan selection, signup fulfillment, policy/package publication, scheduled customer rates, receipts/partial voids/cancellation and evidence-backed day calculation. No broker sends or process control.
+- `web/billing/models.py`, migrations `0007`–`0010`: invoice kinds, daily evidence, manual receipt provenance/voids, signup choice and future rate changes. Existing subscription/calendar service is extended, not replaced.
+- `web/billing/forms.py`, `portal.py`, `templates/billing/`, `static/billing/`: scoped owner/customer billing screens, inline feedback and responsive tables/forms.
+- `web/billing/management/commands/product_billing.py`: owner command equivalents using the same service functions as screens.
+- `web/billing/test_commercial.py`, `test_commercial_browser.py`: accounting/access/privacy assertions and real Chromium journeys using synthetic records.
+- `web/accounts/identity.py`, portal signup/navigation/templates: selected trial/package fulfillment after email verification.
+- `web/operations/entry_access.py`, `runtime_controls.py`: one active trial slot with owner locking; preserve root management recovery when billing expires. Risk formulas/ML untouched.
+- `docs/product_billing_core_20261114.md`: verified results, operating steps, limitations and remaining work; `docs/product_billing_profit_sharing_plan.md`: existing phase IDs and explicit component status.
+
 ## November 13 — billing requirements approved for planning, not implemented
 
 `docs/product_billing_profit_sharing_plan.md`: confirmed trial/monthly/profit-sharing/manual-payment rules, existing-phase implementation order, UI navigation, reconciliation safeguards and acceptance cases. Planning document only; runtime files unchanged.

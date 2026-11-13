@@ -1,0 +1,188 @@
+"""Authenticated billing screens; all writes reuse the audited service layer."""
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
+from django.http import HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods
+
+from .commercial import configure_policy, publish_package, choose_plan, record_payment, payment_balance, cancel_subscription, set_customer_rate, calculate_day, request_paid_access, void_partial_payment
+from .forms import PolicyForm, PackageForm, PaymentForm, SelectionForm, RateForm
+from .models import BillingPolicy, Subscription, Invoice, DailyProfit
+from .services import entitlement
+
+
+def access(request, root=False):
+    from portal.views import allowed
+    if not allowed(request):
+        return redirect('/login/')
+    if root and not request.user.is_superuser:
+        return HttpResponseForbidden('Administrator access required.')
+
+
+def response(request, template, context, result='', status=200):
+    if request.headers.get('X-Requested-With')=='XMLHttpRequest':
+        from django.template.loader import render_to_string
+        return JsonResponse({'html':render_to_string(template,context,request=request),'message':result},status=status)
+    if result:
+        messages.success(request,result)
+    return render(request,template,context,status=status)
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def settings(request):
+    denied=access(request,True)
+    if denied:return denied
+    policy=BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
+    action=request.POST.get('action')
+    policy_form=PolicyForm(request.POST if action=='policy' else None,instance=policy)
+    package_form=PackageForm(request.POST if action=='package' else None)
+    result=''; status=200
+    if request.method=='POST':
+        selected=policy_form if action=='policy' else package_form
+        if action not in ('policy','package') or not selected.is_valid():
+            status=400
+        else:
+            try:
+                if action=='policy':configure_policy(request.user,**selected.cleaned_data)
+                else:publish_package(request.user,**selected.cleaned_data)
+                result='Settings saved.' if action=='policy' else 'Package version published. Existing subscriptions keep their agreed terms.'
+                if action=='package':package_form=PackageForm()
+            except (ValidationError,IntegrityError) as exc:
+                selected.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'A conflicting version already exists. Refresh and try again.')
+                status=400
+    return response(request,'billing/settings.html',{'title':'Billing settings','policy_form':policy_form,'package_form':package_form},result,status)
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def choose(request):
+    denied=access(request)
+    if denied:return denied
+    if Subscription.objects.filter(owner=request.user).exists():return redirect('/billing/')
+    form=SelectionForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        try:
+            choose_plan(request.user,form.cleaned_data['package'].pk,trial=form.cleaned_data['trial'],slots=form.cleaned_data['slots'])
+            messages.success(request,'Trial started.' if form.cleaned_data['trial'] else 'Package selected. Payment must be confirmed before paid access begins.')
+            return redirect('/billing/')
+        except (ValidationError,ValueError) as exc:form.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else str(exc))
+    policy=BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
+    return render(request,'billing/choose.html',{'title':'Choose your package','selection_form':form,'policy':policy,
+        'offers':form.fields['package'].queryset})
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def customer(request, customer_id=None):
+    denied=access(request,customer_id is not None)
+    if denied:return denied
+    owner=get_object_or_404(get_user_model(),public_id=customer_id) if customer_id else request.user
+    sub=Subscription.objects.select_related('package').filter(owner=owner).first()
+    rate_form=RateForm(initial={'rate':sub.share_percent_override if sub else None})
+    error=''; result=''
+    if request.method=='POST':
+        if not sub:return HttpResponseForbidden('No subscription to update.')
+        try:
+            if request.POST.get('action')=='cancel':
+                cancel_subscription(request.user,sub.pk)
+                result='Cancellation recorded. Monthly access lasts through the paid cycle; profit-sharing new entries stop.'
+            elif request.POST.get('action')=='invoice':
+                try:slots=int(request.POST.get('slots','1'))
+                except ValueError:raise ValidationError('Choose a whole account allowance.')
+                request_paid_access(request.user,sub.pk,slots)
+                result='Invoice prepared. Paid access begins only after payment is verified.'
+            elif request.POST.get('action')=='rate' and request.user.is_superuser:
+                rate_form=RateForm(request.POST)
+                if rate_form.is_valid():
+                    set_customer_rate(request.user,sub.pk,rate_form.cleaned_data['rate']);result='Customer rate scheduled for the next UTC day.' if sub.profit_started_at else 'Customer rate saved.'
+                else:error='Enter a percentage from 0 to 100, or leave it blank for the package default.'
+            elif request.POST.get('action')=='calculate' and request.user.is_superuser:
+                from datetime import date
+                try:day=date.fromisoformat(request.POST.get('day',''))
+                except ValueError:raise ValidationError('Choose a valid UTC date.')
+                calculation=calculate_day(sub.pk,day)
+                result='Daily profit calculated.' if calculation.status=='ready' else calculation.explanation
+            else:return HttpResponseForbidden('Action unavailable.')
+        except (ValidationError,ValueError) as exc:error='; '.join(exc.messages) if isinstance(exc,ValidationError) else str(exc)
+        sub.refresh_from_db()
+    from portal.tables import paginate
+    rows=[];paging=None
+    current_rate=None;scheduled_rate=None
+    if sub:
+        from django.utils import timezone
+        from datetime import timezone as utc
+        today=timezone.now().astimezone(utc.utc).date()
+        current_rate=sub.share_percent_override if sub.share_percent_override is not None else sub.package.share_percent
+        change=sub.rate_changes.filter(effective_day__lte=today).order_by('-effective_day').first()
+        if change:current_rate=change.rate if change.rate is not None else sub.package.share_percent
+        scheduled_rate=sub.rate_changes.filter(effective_day__gt=today).order_by('effective_day').first()
+        try:rows,paging,_=paginate(request,sub.invoices.all(),{'time':'period_start','amount':'amount'},'-time')
+        except ValueError:return HttpResponseForbidden('Invalid table filter.')
+        for inv in rows:inv.balance=payment_balance(inv)
+    return response(request,'billing/customer.html',{'title':'Customer billing' if customer_id else 'My billing',
+        'billing_owner':owner,'sub':sub,'access_state':entitlement(sub) if sub else None,'invoices':rows,
+        'paging':paging,'profit_days':sub.profit_days.order_by('-day')[:31] if sub else [],'error':error,'rate_form':rate_form,
+        'current_rate':current_rate,'scheduled_rate':scheduled_rate},result,400 if error else 200)
+
+
+@never_cache
+@require_http_methods(['GET'])
+def daily_report(request, day_id):
+    denied=access(request)
+    if denied:return denied
+    permitted=DailyProfit.objects.select_related('subscription__owner','invoice')
+    if not request.user.is_superuser:permitted=permitted.filter(subscription__owner=request.user)
+    day=get_object_or_404(permitted,pk=day_id)
+    from trading.models import TradingAccount
+    names={str(pk):label for pk,label in TradingAccount.objects.filter(owner=day.subscription.owner).values_list('pk','label')}
+    from django.core.paginator import Paginator
+    # Evidence is immutable billing evidence; show customer labels, never internal
+    # ledger digests, broker passwords or another customer's account details.
+    evidence=[{**item,'label':names.get(item['account'],'Archived account')} for item in day.evidence]
+    evidence=Paginator(evidence,10).get_page(request.GET.get('page',1))
+    from portal.tables import page_window
+    return render(request,'billing/day.html',{'title':'Daily profit details','day':day,'evidence':evidence,
+        'page_numbers':page_window(evidence.number,evidence.paginator.num_pages)})
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def payment(request, invoice_id):
+    denied=access(request,True)
+    if denied:return denied
+    invoice=get_object_or_404(Invoice.objects.select_related('subscription__owner'),pk=invoice_id)
+    correcting=request.POST.get('action')=='void'
+    form=PaymentForm(request.POST if request.method=='POST' and not correcting else None,initial={'amount':payment_balance(invoice),'currency':invoice.currency})
+    result='';status=200;correction_error=''
+    if request.method=='POST':
+        if correcting:
+            try:
+                try:receipt_id=int(request.POST.get('payment_id',''))
+                except ValueError:raise ValidationError('Choose a receipt from this invoice.')
+                receipt=get_object_or_404(invoice.manual_payments,pk=receipt_id)
+                void_partial_payment(request.user,receipt.pk,request.POST.get('reason',''))
+                result='Partial receipt voided. Its history is retained and the remaining balance is updated.'
+                form=PaymentForm(initial={'amount':payment_balance(invoice),'currency':invoice.currency})
+            except ValidationError as exc:
+                correction_error='; '.join(exc.messages);status=400
+        elif form.is_valid():
+            values=dict(form.cleaned_data);values.pop('confirmed')
+            try:
+                record_payment(request.user,invoice.pk,**values)
+                invoice.refresh_from_db()
+                result='Payment recorded. Invoice paid; account eligibility will be checked automatically.' if invoice.paid_at else 'Partial payment recorded. The remaining amount is still due.'
+                form=PaymentForm(initial={'amount':payment_balance(invoice),'currency':invoice.currency})
+            except (ValidationError,IntegrityError) as exc:
+                form.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'This payment reference was already recorded. Refresh before retrying.')
+                status=400
+        else:status=400
+    from portal.tables import paginate
+    try:receipts,receipt_pages,_=paginate(request,invoice.manual_payments.select_related('actor','voided_by'),{'time':'recorded_at'},'-time',prefix='receipts_')
+    except ValueError:return HttpResponseForbidden('Invalid receipt page.')
+    return response(request,'billing/payment.html',{'title':'Record payment','invoice':invoice,'payment_form':form,
+        'remaining':payment_balance(invoice),'correction_error':correction_error,
+        'receipts':receipts,'receipt_pages':receipt_pages},result,status)

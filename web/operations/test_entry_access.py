@@ -78,7 +78,11 @@ class EntryAccessTests(EntryAccessFixtures,TestCase):
         self.assertFalse(subscription_access(self.a,at=self.now+timedelta(days=3))['eligible'])
 
     def test_capacity_mismatch_and_inactive_owner_no_liquidation(self):
+        from .models import AccountRuntimeControl
         self.sub.slots=1;self.sub.save()
+        # Inactive registered accounts do not consume the trial's activation slot.
+        self.assertNotIn('ACCOUNT_CAPACITY_REQUIRES_REVIEW',self.check()['issues'])
+        AccountRuntimeControl.objects.create(account=self.b,desired='running')
         self.assertIn('ACCOUNT_CAPACITY_REQUIRES_REVIEW',self.check()['issues'])
         self.user.is_active=False;self.user.save()
         self.assertIn('CUSTOMER_DISABLED',self.check()['issues'])

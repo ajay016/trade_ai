@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import close_old_connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
-from billing.models import PackageVersion
+from billing.models import PackageVersion, Subscription
 from billing.services import grant_trial
 from .models import TradingAccount
 from .services import create_draft_account
@@ -30,8 +30,10 @@ class CapacityTests(TestCase):
         self.owner=User.objects.create_user("owner","owner@example.test")
         self.other=User.objects.create_user("other","other@example.test")
         self.package=PackageVersion.objects.create(name="Four",mode="bundle",price=Decimal("100"),bundle_size=4)
-        self.sub=grant_trial(self.root,self.owner,self.package,4)
-        grant_trial(self.root,self.other,self.package,4)
+        self.sub=grant_trial(self.root,self.owner,self.package,1)
+        self.sub.slots=4;self.sub.paid_through=self.sub.trial_end;self.sub.save()
+        other_sub=grant_trial(self.root,self.other,self.package,1)
+        other_sub.slots=4;other_sub.paid_through=other_sub.trial_end;other_sub.save()
 
     def test_owner_can_register_without_a_subscription_or_slot_limit(self):
         from billing.models import Subscription
@@ -114,7 +116,7 @@ class CapacityConcurrencyTests(TransactionTestCase):
         root=User.objects.create_superuser("root","root@example.test")
         owner=User.objects.create_user("owner","owner@example.test")
         package=PackageVersion.objects.create(name="Four",mode="bundle",price=Decimal("100"),bundle_size=4)
-        grant_trial(root,owner,package,4)
+        Subscription.objects.create(owner=owner,package=package,slots=4,paid_through=timezone.now()+timedelta(days=7))
         def add(n):
             close_old_connections()
             try:

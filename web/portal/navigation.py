@@ -1,5 +1,9 @@
-"""Shared navigation only; no database queries or operational actions."""
+"""Shared navigation and public signup choices; no operational actions."""
 def panel_navigation(request):
+    if request.path.rstrip('/')=='/register':
+        from billing.models import PackageVersion,BillingPolicy
+        policy=BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
+        return {'signup_packages':PackageVersion.objects.filter(active=True).order_by('name')[:100],'signup_policy':policy}
     if not request.user.is_authenticated:return {}
     owner=request.user.is_superuser
     items=[('overview','Overview','◈'),('accounts','Accounts','▣'),('trades','Trades & reports','↗')]

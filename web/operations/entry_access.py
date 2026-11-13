@@ -11,7 +11,7 @@ from django.utils import timezone
 from billing.models import Subscription
 from billing.services import entitlement, owner_plan_exempt
 from trading.models import TradingAccount
-from .models import AccountWorker, BrokerEnrollment, AccountLease, PlatformControl
+from .models import AccountWorker, BrokerEnrollment, AccountLease, PlatformControl, AccountRuntimeControl
 
 
 def now_checked(at):
@@ -32,8 +32,13 @@ def subscription_access(account, *, at=None):
     access=entitlement(sub,now)
     if access['state'] not in {'paid','trial','grace'}:
         return {'eligible':False,'code':'SUBSCRIPTION_EXPIRED',**access}
+    if access['state']=='trial':
+        others=AccountRuntimeControl.objects.filter(account__owner_id=account.owner_id,desired='running').exclude(account_id=account.pk).count()
+        if others>=1:
+            return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
+        return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
     count=TradingAccount.objects.filter(owner_id=account.owner_id).count()
-    if count>sub.slots:
+    if count>access['slots']:
         # Do not silently choose which customer's accounts survive a capacity
         # mismatch. Existing positions are managed separately, never liquidated.
         return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}

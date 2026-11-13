@@ -129,7 +129,7 @@ class BillingTests(TestCase):
 
     def test_automatic_grace_exact_boundary_and_policy_snapshot(self):
         sub=self.paid_subscription()
-        inv=issue_invoice(sub.id)
+        inv=issue_invoice(sub.id,at=dt(11,12))
         self.assertEqual(inv.access_end,dt(11,13))
         self.assertEqual(entitlement(sub,dt(11,12))["state"],"grace")
         self.assertEqual(entitlement(sub,dt(11,13))["state"],"expired")
@@ -137,7 +137,7 @@ class BillingTests(TestCase):
         inv.refresh_from_db();self.assertEqual(inv.access_end,dt(11,13))
 
     def test_active_grace_renewal_and_maximum_extension(self):
-        sub=self.paid_subscription();inv=issue_invoice(sub.id)
+        sub=self.paid_subscription();inv=issue_invoice(sub.id,at=dt(11,12))
         inv=extend_paid_access(self.root,inv.id,15,"Owner approved",at=dt(11,12))
         self.assertEqual(inv.access_end,dt(11,27))
         with self.assertRaises(ValidationError):extend_paid_access(self.root,inv.id,16,"Too many",at=dt(11,12))
@@ -145,12 +145,12 @@ class BillingTests(TestCase):
         sub.refresh_from_db();self.assertEqual(sub.paid_through,dt(12,12))
 
     def test_late_payment_remaining_time_and_duplicate(self):
-        sub=self.paid_subscription();inv=issue_invoice(sub.id)
+        sub=self.paid_subscription();inv=issue_invoice(sub.id,at=dt(11,12))
         extend_paid_access(self.root,inv.id,15,"Owner approved",at=dt(11,12))
         for _ in range(2):settle_verified_invoice(inv.id,"late",inv.amount,inv.currency,dt(12,1))
         sub.refresh_from_db();self.assertEqual(sub.paid_through,dt(12,16))
         self.assertEqual(sub.anchor_day,16)
-        next_inv=issue_invoice(sub.id)
+        next_inv=issue_invoice(sub.id,at=dt(11,12))
         self.assertEqual(next_inv.period_end,dt(1,16,year=2027))
 
     def test_bad_payment_evidence_does_not_activate(self):
@@ -167,7 +167,7 @@ class BillingTests(TestCase):
         self.assertEqual(a.pk,b.pk);self.assertEqual(a.period_end,dt(3,31))
 
     def test_post_suspension_extension_cannot_charge_offline_days(self):
-        sub=self.paid_subscription();inv=issue_invoice(sub.id)
+        sub=self.paid_subscription();inv=issue_invoice(sub.id,at=dt(11,12))
         extend_paid_access(self.root,inv.id,15,"Late request",at=dt(11,14))
         self.assertEqual(entitlement(sub,dt(11,13))["state"],"expired")
         self.assertEqual(entitlement(sub,dt(11,14))["state"],"grace")
@@ -176,7 +176,7 @@ class BillingTests(TestCase):
         self.assertEqual(sub.paid_through,dt(12,17))
 
     def test_customer_request_never_grants_access(self):
-        sub=self.paid_subscription();inv=issue_invoice(sub.id)
+        sub=self.paid_subscription();inv=issue_invoice(sub.id,at=dt(11,12))
         self.client.force_login(self.owner)
         result=self.client.post("/api/v1/extension-requests/",{"days":15,"reason":"Please extend"},content_type="application/json")
         self.assertEqual(result.status_code,201);self.assertFalse(result.json()["access_changed"])

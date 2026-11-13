@@ -24,7 +24,21 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
     locked_actor=get_user_model().objects.select_for_update().get(pk=actor.pk)
     if not self_service:
         _root(locked_actor)
+    account_owner_id=TradingAccount.objects.values_list('owner_id',flat=True).get(pk=account_id)
+    if account_owner_id!=locked_actor.pk:
+        # Account-wide locks alone cannot prevent two different trial accounts
+        # from being activated concurrently by an administrator.
+        get_user_model().objects.select_for_update().get(pk=account_owner_id)
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    if action in ('start','resume','restart') and not self_service:
+        from .entry_access import subscription_access
+        access=subscription_access(account)
+        already_active=AccountRuntimeControl.objects.filter(account=account,desired='running').exists()
+        # Root recovery of an existing worker must remain available to protect
+        # positions after billing expiry. Only new trial activations consume a
+        # slot here; fresh per-entry checks still enforce all billing deadlines.
+        if not already_active and access['state']=='trial' and not access['eligible']:
+            raise ValidationError('ACCOUNT_CAPACITY_REQUIRES_REVIEW')
     if self_service:
         from .entry_access import subscription_access
         from django.core.exceptions import PermissionDenied

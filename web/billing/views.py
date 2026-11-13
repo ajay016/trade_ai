@@ -12,7 +12,8 @@ from .services import entitlement, grant_trial, decide_extension, extend_trial, 
 
 def package_data(p):
     return {"id":str(p.id),"name":p.name,"version":p.version,"mode":p.mode,
-            "price":str(p.price),"currency":p.currency,"bundle_size":p.bundle_size,"active":p.active}
+            "price":str(p.price),"currency":p.currency,"bundle_size":p.bundle_size,"active":p.active,
+            'billing_type':p.billing_type,'share_percent':str(p.share_percent),'minimum_profit':str(p.minimum_profit)}
 
 
 @require_GET

@@ -17,7 +17,7 @@ class WorkspaceTests(TestCase):
         self.a=U.objects.create_user('alice',email='alice@example.test',password='fixture-password')
         self.b=U.objects.create_user('bob',email='bob@example.test',password='fixture-password')
         self.package=PackageVersion.objects.create(name='Access',mode='per_account',price='25',currency='USDT')
-        grant_trial(self.root,self.a,self.package,2)
+        Subscription.objects.create(owner=self.a,package=self.package,slots=2,paid_through=timezone.now()+timedelta(days=7))
         self.account=TradingAccount.objects.create(owner=self.a,label='Alice account',broker='Fixture')
         self.other=TradingAccount.objects.create(owner=self.b,label='Bob secret account',broker='Fixture')
 

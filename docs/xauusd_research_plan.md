@@ -1,3 +1,9 @@
+## November 14 — product billing status (separate from ML/research)
+
+Existing 8.3a,c / 8.4a package/trial core and parts of 8.3b–g / 8.4c / 8.5b,d–e / 8.3f now implemented with owner/customer screens and 162 passing regressions. [Billing plan/status](product_billing_profit_sharing_plan.md), [implementation/results](product_billing_core_20261114.md). This does not mark all parent phases complete or change any research acceptance.
+
+**Local PC left:** package transitions/lifetime rejoining/paid refund adjustments; automatic daily billing/catch-up and corrected-history adjustments; integrated concurrent activation and billing-to-worker acceptance. **Live server:** 8.7c–f / 8.8d–e deployment/jobs/recovery. **Payment + email:** 8.4b–d / 8.4g / 8.8b Whop cards, NOWPayments crypto and billing notifications. No risk, worker restart, actual payment/order or ML changes; no new environment variables.
+
 ## November 13 — billing requirements approved for planning, not implemented
 
 [Trial, monthly, profit-sharing and manual-payment plan](product_billing_profit_sharing_plan.md). Owner confirmed the minimum daily profit is a configurable money amount (example USD 10), not a percentage. New scope: one activated trial account, dynamic monthly packages, one profit-sharing package with a lifetime joining fee, global/customer share rates, customer-wide daily net closed-position profit, 06:00 UTC dues and manual payment for every charge. Existing monthly grace/date rules and admin subscription exemptions remain.

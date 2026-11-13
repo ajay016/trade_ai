@@ -1,4 +1,5 @@
 {% load presentation %}
+<p><a class="button primary" href="/billing/">Open billing &amp; invoices</a><a class="button" href="/subscribe/">Choose a package or trial</a></p>
 <div class="dashboard-grid billing-grid {% if package_form %}catalogue-editor{% else %}access-invoices{% endif %}" data-card-row>
   {% if package_form %}
     <section class="panel"><h2>Package versions</h2>{% include 'portal/package_list.html' %}</section>

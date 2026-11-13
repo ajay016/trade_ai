@@ -25,7 +25,7 @@ class PackageAdmin(RootAdmin):
     list_display = ["name","version","mode","price","currency","bundle_size","active"]
 
     def get_readonly_fields(self, request, obj=None):
-        return ["name","version","mode","price","currency","bundle_size"] if obj else []
+        return ["name","version","mode","price","currency","bundle_size","billing_type","share_percent","minimum_profit"] if obj else []
 
 
 @admin.register(BillingPolicy)

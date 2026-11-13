@@ -13,7 +13,7 @@ def renewals(*, at=None, limit=100, ahead_hours=24):
         raise ValueError("Use an aware timestamp, limit 1..1000 and ahead-hours 0..168")
     cutoff = now + timedelta(hours=ahead_hours)
     unpaid = Invoice.objects.filter(subscription_id=OuterRef("pk"),paid_at__isnull=True)
-    candidates = list(Subscription.objects.filter(owner__is_active=True,paid_through__lte=cutoff)
+    candidates = list(Subscription.objects.filter(owner__is_active=True,paid_through__lte=cutoff,cancelled_at__isnull=True,package__billing_type='monthly')
         .annotate(has_unpaid=Exists(unpaid)).filter(has_unpaid=False)
         .order_by("paid_through","pk").values_list("pk",flat=True)[:limit])
     issued=skipped=0

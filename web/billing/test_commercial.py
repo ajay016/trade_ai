@@ -1,0 +1,214 @@
+from datetime import datetime, timedelta, timezone as utc
+from decimal import Decimal
+from unittest.mock import patch
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import TestCase, override_settings
+from .commercial import choose_plan, configure_policy, publish_package, record_payment, payment_balance, cancel_subscription, calculate_day, set_customer_rate
+from .models import PackageVersion, BillingPolicy, Subscription, Invoice, ManualPayment, DailyProfit
+from .services import issue_invoice, settle_verified_invoice, entitlement, grant_trial
+from .maintenance import renewals
+
+def at(day,hour=0):return datetime(2026,11,day,hour,tzinfo=utc.utc)
+
+
+@override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class CommercialTests(TestCase):
+    def setUp(self):
+        U=get_user_model()
+        self.root=U.objects.create_superuser('owner','owner@example.test','fixture-pass')
+        self.user=U.objects.create_user('customer','customer@example.test','fixture-pass')
+        self.other=U.objects.create_user('other','other@example.test','fixture-pass')
+        self.monthly=PackageVersion.objects.create(name='Monthly',mode='bundle',bundle_size=4,price=100)
+        self.profit=publish_package(self.root,name='Profit',version=1,mode='bundle',bundle_size=4,price=50,currency='USD',billing_type='profit_share',share_percent=20,minimum_profit=10)
+
+    def joined(self):
+        sub=choose_plan(self.user,self.profit.pk,slots=4,at=at(10))
+        inv=sub.invoices.get()
+        settle_verified_invoice(inv.pk,'joining-proof',inv.amount,'USD',at(10))
+        sub.refresh_from_db()
+        return sub
+
+    def test_trial_one_slot_and_individual_duration(self):
+        configure_policy(self.root,trial_days=9,trial_enabled=True,automatic_grace_days=1,max_extension_days=15)
+        sub=choose_plan(self.user,self.monthly.pk,trial=True,slots=4,at=at(10))
+        self.assertEqual(sub.slots,1);self.assertEqual(sub.trial_end,at(19))
+        with self.assertRaises(ValidationError):grant_trial(self.root,self.other,self.monthly,2)
+        self.assertEqual(entitlement(sub,at(11))['slots'],1)
+
+    def test_paid_customer_cannot_obtain_trial(self):
+        self.user.ever_paid_at=at(1);self.user.save()
+        with self.assertRaises(ValidationError):choose_plan(self.user,self.monthly.pk,trial=True)
+
+    def test_package_replacement_preserves_terms_and_rejects_invalid(self):
+        new=publish_package(self.root,name='Profit',version=2,mode='bundle',bundle_size=5,price=70,currency='USD',billing_type='profit_share')
+        self.profit.refresh_from_db();self.assertFalse(self.profit.active)
+        self.assertEqual(self.profit.price,50)
+        with self.assertRaises(ValidationError):publish_package(self.root,name='Bad',mode='bundle',bundle_size=4,price=-1,billing_type='profit_share')
+        new.refresh_from_db();self.assertTrue(new.active)
+
+    def test_joining_is_once_and_not_monthly_renewed(self):
+        sub=self.joined();self.assertIsNone(sub.paid_through)
+        self.assertEqual(entitlement(sub,at(20))['state'],'paid')
+        self.assertEqual(issue_invoice(sub.pk).kind,'joining')
+        self.assertEqual(renewals(at=at(20))['issued'],0)
+        self.assertEqual(sub.invoices.count(),1)
+
+    def test_customer_cannot_record_payment(self):
+        sub=choose_plan(self.user,self.monthly.pk,at=at(10))
+        with self.assertRaises(PermissionDenied):record_payment(self.user,sub.invoices.get().pk,amount=Decimal(100),currency='USD',paid_at=at(10),method='cash',reference='x',at=at(11))
+
+    def test_partial_payment_duplicate_and_full_payment(self):
+        sub=choose_plan(self.user,self.monthly.pk,at=at(10));inv=sub.invoices.get()
+        args=dict(amount=Decimal(40),currency='USD',paid_at=at(10),method='bank',reference='first',at=at(11))
+        a=record_payment(self.root,inv.pk,**args)
+        self.assertEqual(a.pk,record_payment(self.root,inv.pk,**args).pk)
+        inv.refresh_from_db();self.assertIsNone(inv.paid_at);self.assertEqual(payment_balance(inv),60)
+        record_payment(self.root,inv.pk,amount=Decimal(60),currency='USD',paid_at=at(11),method='cash',reference='second',at=at(12))
+        sub.refresh_from_db();self.assertEqual(sub.paid_through,datetime(2026,12,11,tzinfo=utc.utc))
+        self.assertEqual(ManualPayment.objects.count(),2)
+
+    def test_reference_conflict_and_future_payment(self):
+        sub=self.joined()
+        inv=Invoice.objects.create(subscription=sub,kind='profit',period_start=at(11),period_end=at(12),access_end=at(12),maximum_access_end=at(12),amount=10,currency='USD',due_at=at(12,6))
+        with self.assertRaises(ValidationError):record_payment(self.root,inv.pk,amount=Decimal(10),currency='USD',paid_at=at(13),method='bank',reference='future',at=at(12))
+        self.assertFalse(ManualPayment.objects.exists())
+
+    def test_daily_deadline_and_payment_restore(self):
+        sub=self.joined()
+        inv=Invoice.objects.create(subscription=sub,kind='profit',period_start=at(11),period_end=at(12),access_end=at(12),maximum_access_end=at(12),amount=5,currency='USD',due_at=at(12,6))
+        self.assertEqual(entitlement(sub,at(12,5))['state'],'paid')
+        self.assertEqual(entitlement(sub,at(12,6))['state'],'expired')
+        record_payment(self.root,inv.pk,amount=Decimal(5),currency='USD',paid_at=at(12,7),method='crypto',reference='profit-paid',at=at(12,8))
+        self.assertEqual(entitlement(sub,at(12,8))['state'],'paid')
+        self.assertEqual(sub.profit_started_at,at(10))
+
+    def test_cancellation_keeps_monthly_paid_access(self):
+        sub=choose_plan(self.user,self.monthly.pk,at=at(10));inv=sub.invoices.get()
+        settle_verified_invoice(inv.pk,'month',inv.amount,'USD',at(10))
+        sub=cancel_subscription(self.user,sub.pk)
+        self.assertEqual(entitlement(sub,at(20))['state'],'paid')
+        self.assertEqual(renewals(at=datetime(2026,12,10,tzinfo=utc.utc))['issued'],0)
+        with self.assertRaises(PermissionDenied):cancel_subscription(self.other,sub.pk)
+
+    def test_profit_cancel_stops_new_access(self):
+        sub=cancel_subscription(self.user,self.joined().pk)
+        self.assertEqual(entitlement(sub,at(20))['state'],'expired')
+
+    def outcome(self,sub,net,position=1,closed=at(11,12),state='CLOSED',currency='USD'):
+        from trading.models import TradingAccount
+        from reporting.models import AllocationOutcome, CollectionProgress
+        account,_=TradingAccount.objects.get_or_create(owner=sub.owner,label='Synthetic',defaults={'broker':'Fixture','masked_login':'***1'})
+        TradingAccount.objects.filter(pk=account.pk).update(created_at=at(10))
+        CollectionProgress.objects.update_or_create(account=account,defaults={'covered_from':at(10),'covered_until':at(13),'status':'READY'})
+        return AllocationOutcome.objects.create(account=account,attempt_key=str(position),signal_key='synthetic',allocation=1,
+            symbol='XAUUSD',side='BUY',currency=currency,state=state,reason='ENTRY_EXIT_AND_COSTS_VERIFIED',broker_status='CLOSED',
+            position_id=position,requested_volume='.02',entry_volume='.02',exit_volume='.02',net=net,
+            opened_at=at(10,1),closed_at=closed,activity_at=closed,observed_at=at(12),ledger_digest='a'*64,deal_sources=['entry-'+str(position),'exit-'+str(position)])
+
+    def test_daily_net_and_rerun_no_duplicate(self):
+        sub=self.joined();self.outcome(sub,40);self.outcome(sub,-15,2)
+        day=calculate_day(sub.pk,at(11).date(),at=at(12,1))
+        self.assertEqual(day.net,25);self.assertEqual(day.invoice.amount,5)
+        self.assertEqual(calculate_day(sub.pk,at(11).date(),at=at(12,2)).invoice_id,day.invoice_id)
+        self.assertEqual(sub.invoices.filter(kind='profit').count(),1)
+
+    def test_threshold_exact_and_no_carry(self):
+        sub=self.joined();item=self.outcome(sub,10)
+        day=calculate_day(sub.pk,at(11).date(),at=at(12,1));self.assertIsNone(day.invoice)
+        self.outcome(sub,Decimal('10.01'),2,closed=at(12,1))
+        day2=calculate_day(sub.pk,at(12).date(),at=at(13,1));self.assertEqual(day2.invoice.amount,Decimal('2.00'))
+
+    def test_open_excluded_and_currency_missing_evidence_pending(self):
+        sub=self.joined();self.outcome(sub,100,state='OPEN')
+        day=calculate_day(sub.pk,at(11).date(),at=at(12,1));self.assertEqual(day.net,0)
+        self.outcome(sub,30,2,closed=at(12,1),currency='EUR')
+        day2=calculate_day(sub.pk,at(12).date(),at=at(13,1));self.assertEqual(day2.status,'pending');self.assertIsNone(day2.invoice)
+
+    def test_missing_coverage_never_invoices(self):
+        from reporting.models import CollectionProgress
+        sub=self.joined();self.outcome(sub,50);CollectionProgress.objects.all().delete()
+        day=calculate_day(sub.pk,at(11).date(),at=at(12,1))
+        self.assertEqual(day.status,'pending');self.assertIsNone(day.invoice)
+
+    def test_paid_profit_capacity_and_prospective_rate(self):
+        sub=choose_plan(self.user,self.profit.pk,slots=1,at=at(10))
+        self.assertEqual(sub.slots,4)
+        inv=sub.invoices.get();settle_verified_invoice(inv.pk,'fee',inv.amount,'USD',at(10))
+        sub.refresh_from_db();self.outcome(sub,50)
+        with patch('billing.commercial.timezone.now',return_value=at(11,12)):
+            set_customer_rate(self.root,sub.pk,Decimal(30))
+        first=calculate_day(sub.pk,at(11).date(),at=at(12,1))
+        self.assertEqual(first.rate,20)
+        self.outcome(sub,50,2,closed=at(12,1))
+        second=calculate_day(sub.pk,at(12).date(),at=at(13,1))
+        self.assertEqual(second.rate,30);self.assertEqual(second.invoice.amount,15)
+
+    def test_late_evidence_gets_six_hours_from_issue_not_immediate_suspension(self):
+        sub=self.joined();self.outcome(sub,50)
+        day=calculate_day(sub.pk,at(11).date(),at=at(12,8))
+        self.assertEqual(day.invoice.due_at,at(12,14))
+        self.assertEqual(entitlement(sub,at(12,8))['state'],'paid')
+        self.assertEqual(entitlement(sub,at(12,14))['state'],'expired')
+
+    def test_partial_manual_receipt_cannot_be_double_counted_by_provider(self):
+        sub=choose_plan(self.user,self.monthly.pk,at=at(10));inv=sub.invoices.get()
+        record_payment(self.root,inv.pk,amount=Decimal(40),currency='USD',paid_at=at(10),method='bank',reference='part',at=at(11))
+        with self.assertRaises(ValidationError):settle_verified_invoice(inv.pk,'provider',100,'USD',at(11))
+        inv.refresh_from_db();self.assertIsNone(inv.paid_at)
+
+    def test_partial_receipt_correction_preserves_history_and_balance(self):
+        from .commercial import void_partial_payment
+        sub=choose_plan(self.user,self.monthly.pk,at=at(10));inv=sub.invoices.get()
+        args=dict(amount=Decimal(40),currency='USD',paid_at=at(10),method='bank',reference='wrong-part',at=at(11))
+        receipt=record_payment(self.root,inv.pk,**args)
+        with self.assertRaises(PermissionDenied):void_partial_payment(self.user,receipt.pk,'Not received')
+        void_partial_payment(self.root,receipt.pk,'Amount recorded by mistake')
+        self.assertEqual(payment_balance(inv),100);self.assertEqual(ManualPayment.objects.count(),1)
+        void_partial_payment(self.root,receipt.pk,'Amount recorded by mistake')
+        self.assertEqual(payment_balance(inv),100)
+        with self.assertRaises(ValidationError):record_payment(self.root,inv.pk,**args)
+        paid=record_payment(self.root,inv.pk,amount=Decimal(100),currency='USD',paid_at=at(11),method='bank',reference='actual-payment',at=at(12))
+        with self.assertRaises(ValidationError):void_partial_payment(self.root,paid.pk,'Cannot erase granted service')
+
+    def test_partial_correction_screen_rejects_invalid_id_and_paid_invoice(self):
+        sub=choose_plan(self.user,self.monthly.pk,at=at(10));inv=sub.invoices.get()
+        self.client.force_login(self.root)
+        path='/billing/invoices/'+str(inv.pk)+'/payment/'
+        self.assertEqual(self.client.post(path,{'action':'void','payment_id':'bad','reason':'test'}).status_code,400)
+        paid=record_payment(self.root,inv.pk,amount=Decimal(100),currency='USD',paid_at=at(11),method='bank',reference='paid',at=at(12))
+        response=self.client.post(path,{'action':'void','payment_id':paid.pk,'reason':'test'})
+        self.assertContains(response,'already granted paid access',status_code=400)
+
+    def test_trial_can_prepare_paid_bundle_invoice_without_early_access(self):
+        from .commercial import request_paid_access
+        from django.utils import timezone
+        sub=choose_plan(self.user,self.monthly.pk,trial=True)
+        inv=request_paid_access(self.user,sub.pk,3)
+        sub.refresh_from_db();self.assertEqual(sub.slots,4)
+        self.assertEqual(entitlement(sub)['slots'],1);self.assertEqual(inv.amount,100)
+        self.assertEqual(request_paid_access(self.user,sub.pk,3).pk,inv.pk)
+        settle_verified_invoice(inv.pk,'paid-bundle',100,'USD',timezone.now())
+        sub.refresh_from_db();self.assertEqual(entitlement(sub)['slots'],4)
+
+    def test_daily_details_are_private_and_hide_internal_evidence(self):
+        sub=self.joined();self.outcome(sub,50)
+        day=calculate_day(sub.pk,at(11).date(),at=at(12,1))
+        self.client.force_login(self.user)
+        page=self.client.get('/billing/days/'+str(day.pk)+'/')
+        self.assertContains(page,'Positions included');self.assertContains(page,'Synthetic')
+        self.assertNotContains(page,'a'*64)
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get('/billing/days/'+str(day.pk)+'/').status_code,404)
+
+    def test_customer_cannot_view_others_or_settings(self):
+        self.joined();self.client.force_login(self.other)
+        self.assertEqual(self.client.get('/users/'+str(self.user.public_id)+'/billing/').status_code,403)
+        self.assertEqual(self.client.get('/packages/settings/').status_code,403)
+        self.assertNotContains(self.client.get('/billing/'),'Profit</strong>')
+
+    def test_root_configuration_and_payment_pages(self):
+        sub=self.joined();self.client.force_login(self.root)
+        self.assertContains(self.client.get('/packages/settings/'),'NOWPayments')
+        self.assertContains(self.client.get('/users/'+str(self.user.public_id)+'/billing/'),'customer@example.test')
+        self.assertContains(self.client.get('/billing/invoices/'+str(sub.invoices.get().pk)+'/payment/'),'This invoice is paid')

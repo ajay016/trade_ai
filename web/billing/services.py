@@ -28,6 +28,8 @@ def grant_trial(actor, owner, package, slots=1, days=None, at=None):
     if owner.ever_paid_at or not policy.trial_enabled or type(duration) is not int or duration <= 0 or not package.active:
         raise ValidationError("Trial is not eligible")
     package.cost(slots)
+    if slots != 1:
+        raise ValidationError('A trial allows one activated account.')
     if Subscription.objects.filter(owner=owner).exists():
         raise ValidationError("Subscription already exists; extend its trial instead")
     sub = Subscription.objects.create(owner=owner, package=package, slots=slots,
@@ -55,7 +57,17 @@ def extend_trial(actor, subscription_id, days, reason):
 def issue_invoice(subscription_id, at=None):
     """Internal billing command. Creating an invoice never confirms a payment."""
     sub = Subscription.objects.select_for_update().select_related("package").get(pk=subscription_id)
-    pending = sub.invoices.filter(paid_at__isnull=True).first()
+    if sub.cancelled_at:
+        raise ValidationError('This subscription has been cancelled; no renewal will be issued.')
+    if sub.package.billing_type == 'profit_share':
+        previous = sub.invoices.filter(kind='joining').first()
+        if previous:
+            return previous
+        now = at or timezone.now()
+        return Invoice.objects.create(subscription=sub, kind='joining', period_start=now,
+            period_end=now+timedelta(seconds=1), access_end=now, maximum_access_end=now,
+            amount=sub.package.price, currency=sub.package.currency)
+    pending = sub.invoices.filter(kind='monthly',paid_at__isnull=True).first()
     if pending:
         return pending
     now = at or timezone.now()
@@ -102,8 +114,9 @@ def extend_paid_access(actor, invoice_id, total_days, reason, at=None):
 def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     """Internal adapter boundary only; deliberately no public settlement endpoint.
 
-    A later payment adapter must verify evidence before invoking this function.
-    Runtime trading does not consume these local development entitlements.
+    Payment adapters must verify receipt before invoking this function.
+    Per-entry product access checks consume these entitlements separately from
+    broker/risk checks; settlement does not start workers or send orders.
     """
     sub_id = Invoice.objects.values_list("subscription_id",flat=True).get(pk=invoice_id)
     sub = Subscription.objects.select_for_update().select_related("owner").get(pk=sub_id)
@@ -113,6 +126,20 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     if invoice.paid_at:
         if reference != invoice.payment_reference:
             raise ValidationError("Invoice already allocated to a different payment")
+        return invoice
+    if invoice.manual_payments.filter(voided_at__isnull=True).exists() and reference != 'manual:'+str(invoice.pk):
+        raise ValidationError('This invoice has partial manual payments. Record only its remaining balance through the payment screen.')
+    if invoice.kind in ('joining','profit'):
+        if sub.package.billing_type != 'profit_share':
+            raise ValidationError('This invoice does not match the current package.')
+        if invoice.kind == 'joining':
+            sub.profit_started_at = paid_at
+            sub.trial_end = None
+            sub.slots=sub.package.bundle_size
+            sub.save(update_fields=['profit_started_at','trial_end','slots'])
+        invoice.paid_at, invoice.payment_reference = paid_at, reference
+        invoice.save(update_fields=['paid_at','payment_reference'])
+        get_user_model().objects.filter(pk=sub.owner_id,ever_paid_at__isnull=True).update(ever_paid_at=paid_at)
         return invoice
     if sub.paid_through:
         expiry = resumed_expiry(invoice.period_start,invoice.period_end,invoice.access_end,paid_at)
@@ -140,7 +167,9 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
         sub.anchor_time = expiry.astimezone(ZoneInfo(sub.billing_timezone)).time()
     sub.paid_through = expiry
     sub.trial_end = None
-    sub.save(update_fields=["paid_through","trial_end","anchor_day","anchor_time"])
+    if sub.package.mode=='bundle':
+        sub.slots=((sub.slots+sub.package.bundle_size-1)//sub.package.bundle_size)*sub.package.bundle_size
+    sub.save(update_fields=["paid_through","trial_end","anchor_day","anchor_time","slots"])
     invoice.paid_at, invoice.service_end, invoice.payment_reference = paid_at, expiry, reference
     invoice.save(update_fields=["paid_at","service_end","payment_reference"])
     get_user_model().objects.filter(pk=sub.owner_id,ever_paid_at__isnull=True).update(ever_paid_at=paid_at)
@@ -149,14 +178,18 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
 
 def entitlement(sub, at=None):
     now = at or timezone.now()
+    if sub.package.billing_type == 'profit_share' and sub.profit_started_at:
+        overdue = sub.invoices.filter(kind='profit',paid_at__isnull=True,due_at__lte=now).exists()
+        eligible = not overdue and not sub.cancelled_at and sub.profit_started_at <= now
+        return {'state':'paid' if eligible else 'expired','access_until':None,'slots':sub.slots}
     if sub.paid_through and now < sub.paid_through:
         return {"state":"paid", "access_until":sub.paid_through.isoformat(), "slots":sub.slots}
-    if sub.paid_through:
+    if sub.paid_through and not sub.cancelled_at:
         invoice = sub.invoices.filter(paid_at__isnull=True,period_start=sub.paid_through).first()
         if invoice and invoice.access_intervals.filter(start__lte=now,end__gt=now).exists():
             return {"state":"grace", "access_until":invoice.access_end.isoformat(), "slots":sub.slots}
     elif sub.trial_end and sub.trial_start <= now < sub.trial_end:
-        return {"state":"trial", "access_until":sub.trial_end.isoformat(), "slots":sub.slots}
+        return {"state":"trial", "access_until":sub.trial_end.isoformat(), "slots":1}
     return {"state":"expired", "access_until":None, "slots":sub.slots}
 
 

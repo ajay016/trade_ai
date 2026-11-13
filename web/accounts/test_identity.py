@@ -46,6 +46,26 @@ class IdentityFlowTests(TestCase):
         self.assertIsNone(self.client.get('/api/v1/session/').json()['user'])
         self.assertEqual(self.post('verify-email/confirm/',data).status_code,400)
 
+    def test_selected_trial_begins_only_after_verification(self):
+        from billing.models import PackageVersion, SignupSelection
+        package=PackageVersion.objects.create(name='Signup trial',mode='bundle',bundle_size=4,price=100)
+        self.assertEqual(self.register(billing_selection='trial:'+str(package.pk)).status_code,202)
+        self.assertFalse(Subscription.objects.exists())
+        self.assertEqual(self.post('verify-email/confirm/',dict(self.link(),password=PASSWORD)).status_code,200)
+        sub=Subscription.objects.get();self.assertEqual(sub.slots,1)
+        self.assertIsNotNone(sub.trial_end);self.assertFalse(sub.invoices.exists())
+        self.assertIsNotNone(SignupSelection.objects.get().fulfilled_at)
+
+    def test_paid_signup_is_unpaid_until_verified_receipt(self):
+        from billing.models import PackageVersion
+        from billing.services import entitlement
+        package=PackageVersion.objects.create(name='Signup paid',mode='bundle',bundle_size=4,price=100)
+        self.assertEqual(self.register(billing_selection='paid:'+str(package.pk)).status_code,202)
+        self.assertEqual(self.post('verify-email/confirm/',dict(self.link(),password=PASSWORD)).status_code,200)
+        sub=Subscription.objects.get();self.assertEqual(sub.slots,4)
+        self.assertEqual(entitlement(sub)['state'],'expired')
+        self.assertIsNone(sub.invoices.get().paid_at)
+
     def test_mail_contains_no_password_and_uses_fixed_origin(self):
         response=self.client.post('/api/v1/register/',{'username':'new-user','email':'new@example.test','password':PASSWORD},content_type='application/json',HTTP_HOST='attacker.example')
         self.assertEqual(response.status_code,400)

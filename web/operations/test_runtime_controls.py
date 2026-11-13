@@ -85,3 +85,19 @@ class RuntimeControlTests(NativeAuthorizationFixtures,TestCase):
         self.sub.trial_end=self.now;self.sub.save()
         with self.assertRaisesMessage(ValidationError,'SUBSCRIPTION_REQUIRED'):
             self.command('resume',actor=self.user,own_account=True)
+
+    def test_root_can_recover_expired_customer_worker_for_position_management(self):
+        self.sub.trial_end=self.now;self.sub.save()
+        self.command('restart')
+        self.assertEqual(AccountRuntimeControl.objects.get(account=self.a).desired,'running')
+        from .entry_access import subscription_access
+        self.assertFalse(subscription_access(self.a)['eligible'])
+
+    def test_root_cannot_activate_second_trial_account_but_can_recover_existing(self):
+        AccountRuntimeControl.objects.filter(account=self.a).update(desired='stopped')
+        AccountRuntimeControl.objects.update_or_create(account=self.b,defaults={'desired':'running'})
+        with self.assertRaisesMessage(ValidationError,'ACCOUNT_CAPACITY_REQUIRES_REVIEW'):
+            self.command('start')
+        AccountRuntimeControl.objects.update_or_create(account=self.a,defaults={'desired':'running'})
+        self.command('restart')
+        self.assertEqual(AccountRuntimeControl.objects.get(account=self.a).desired,'running')

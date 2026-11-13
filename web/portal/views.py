@@ -107,6 +107,7 @@ def auth_page(request, page="login", owner_only=False):
     error = None
     if request.method == "POST":
         payload = {k: request.POST.get(k, "") for k in fields}
+        if page == 'register':payload['billing_selection']=request.POST.get('billing_selection','')
         if page == 'login':
             from accounts.web_login import begin
             try:

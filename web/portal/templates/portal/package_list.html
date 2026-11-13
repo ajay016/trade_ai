@@ -2,7 +2,7 @@
   {% for package in packages %}
     <article><h3>{{ package.name }} <small>v{{ package.version }}</small></h3>
       <strong>{{ package.currency }} {{ package.price }}</strong>
-      <p>{% if package.mode == 'bundle' %}{{ package.bundle_size }} accounts{% else %}Per account{% endif %} · Calendar month</p>
+      <p>{% if package.mode == 'bundle' %}{{ package.bundle_size }} accounts{% else %}Per account{% endif %} · {% if package.billing_type == 'profit_share' %}One-time joining fee + {{ package.share_percent }}% daily share{% else %}Calendar month{% endif %}</p>
     </article>
   {% empty %}<p>No packages published yet.</p>{% endfor %}
 </div>

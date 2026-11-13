@@ -5,6 +5,7 @@
 <main id="content" class="billing-desk">
   <h1>Plans &amp; payments</h1>
   <nav class="billing-tabs" aria-label="Billing sections">
+    <a href="/packages/settings/">Trial &amp; profit-sharing settings</a>
     <a href="/packages/" {% if billing_tab == 'plans' %}aria-current="page"{% endif %}>Plans</a>
     <a href="?tab=invoices" {% if billing_tab == 'invoices' %}aria-current="page"{% endif %}>Invoices &amp; quotes</a>
     <a href="?tab=receipts" {% if billing_tab == 'receipts' %}aria-current="page"{% endif %}>Receipt reviews</a>
@@ -28,11 +29,11 @@
       <label>Rows per page<select name="packages_page_size"><option>10</option><option {% if package_pages.size == 25 %}selected{% endif %}>25</option><option {% if package_pages.size == 50 %}selected{% endif %}>50</option><option {% if package_pages.size == 100 %}selected{% endif %}>100</option></select></label>
       <button>Filter</button>{% if request.GET.plan_search or request.GET.plan_state %}<a href="/packages/">Clear filters</a>{% endif %}
     </form>
-    <div class="plan-register"><table aria-label="Subscription plans"><thead><tr class="plan-columns"><th scope="col">#</th><th scope="col" aria-sort="{{ plan_headers.name.direction }}"><a href="{{ plan_headers.name.url }}">Plan ↕</a></th><th scope="col" aria-sort="{{ plan_headers.price.direction }}"><a href="{{ plan_headers.price.url }}">Monthly price ↕</a></th><th scope="col">Account allowance</th><th scope="col">Status</th></tr></thead><tbody>
+    <div class="plan-register"><table aria-label="Subscription plans"><thead><tr class="plan-columns"><th scope="col">#</th><th scope="col" aria-sort="{{ plan_headers.name.direction }}"><a href="{{ plan_headers.name.url }}">Plan ↕</a></th><th scope="col" aria-sort="{{ plan_headers.price.direction }}"><a href="{{ plan_headers.price.url }}">Price ↕</a></th><th scope="col">Account allowance</th><th scope="col">Status</th></tr></thead><tbody>
     {% for plan in packages %}<tr class="plan-record">
       <td class="plan-number">{% row_number package_pages forloop.counter0 %}</td>
       <th scope="row">{{ plan.name }}<small>Version {{ plan.version }}</small></th>
-      <td><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>per month</small></td>
+      <td><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>{% if plan.billing_type == 'profit_share' %}one-time joining fee · {{ plan.share_percent }}% daily share{% else %}per month{% endif %}</small></td>
       <td>{% if plan.mode == 'bundle' %}Blocks of {{ plan.bundle_size }} accounts{% else %}Per account{% endif %}</td>
       <td><span class="plan-badge {% if plan.active %}active{% endif %}">{{ plan.active|yesno:'Active,Inactive' }}</span></td>
     </tr>{% empty %}<tr><td colspan="5" class="billing-empty">{% if request.GET.plan_search or request.GET.plan_state %}No plans match these filters.{% else %}No plans yet. Choose <strong>Create plan</strong> to set your first monthly price.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
