@@ -3,6 +3,7 @@ from dataclasses import replace, asdict
 from datetime import timedelta
 from uuid import uuid4
 from unittest import TestCase
+from unittest.mock import patch
 import test_p2_account_adapter as fixtures
 from trading_app.p2.demo.product_source import ProductMT5Source
 from trading_app.p2.demo.engine import plans, account_mode_allowed
@@ -20,7 +21,37 @@ class RealModeMessageTests(message_fixtures.AccountMessageTests):
     environment='live'
 
 
+import test_p2_account_runtime as runtime_fixtures
+
+
+class RealModeRuntimeTests(runtime_fixtures.RuntimeTests):
+    """Run the activation/reconciliation launcher too, not just order paths."""
+    environment='live'
+
+
 class AccountModeTests(TestCase):
+    def test_recovery_keeps_permission_mode_and_legacy_guards_without_sends(self):
+        from trading_app.p2.demo.run_control import recover_verified_broker
+        for environment in ('demo','live'):
+            f=self.fixture(environment)
+            facts=f.broker.snapshot()
+            for changes,error in (({'terminal_algo_trading':False,'trade_allowed':False},'TERMINAL_ALGO_TRADING_OFF'),
+                                  ({'connected':False},'ACCOUNT_OR_TERMINAL_INVALID'),
+                                  ({'hedging':False},'ACCOUNT_OR_TERMINAL_INVALID'),
+                                  ({'trade_allowed':False},'ACCOUNT_OR_TERMINAL_INVALID'),
+                                  ({'execution_environment':'wrong'},'ACCOUNT_OR_TERMINAL_INVALID')):
+                with self.subTest(environment=environment,changes=changes), \
+                     patch.object(f.broker,'snapshot',return_value=dict(facts,**changes)), \
+                     self.assertRaisesRegex(ValueError,error):
+                    recover_verified_broker(f.broker,f.settings,f.root/'recovery-test.json',f.clock.now)
+            if environment=='live':
+                with self.assertRaisesRegex(ValueError,'ACCOUNT_OR_TERMINAL_INVALID'):
+                    recover_verified_broker(f.broker,f.f.settings,f.root/'recovery-test.json',f.clock.now)
+            f.source.module.account_info().trade_mode=0 if environment=='live' else 2
+            with self.assertRaises((ValueError,CaptureError)):
+                recover_verified_broker(f.broker,f.settings,f.root/'recovery-test.json',f.clock.now)
+            self.assertFalse(f.f.sends)
+
     def test_pending_orders_cancellation_and_restart_for_both_modes(self):
         for environment in ('demo','live'):
             with self.subTest(environment=environment):

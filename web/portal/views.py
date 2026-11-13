@@ -958,6 +958,10 @@ def account_automation(request,account_id):
         messages.success(request,message)
     except (ValidationError,ObjectDoesNotExist) as exc:
         message=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Account configuration unavailable.'
+        if action=='activate' and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
+            from .recovery_feedback import recovery_feedback
+            feedback=recovery_feedback(message)
+            message='Activation did not complete. '+feedback['message']+' '+feedback['hint']
         if action=='resume' and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
             from operations.account_messages import health_message
             message=health_message('Needs attention',message,None,False)

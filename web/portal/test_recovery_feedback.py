@@ -49,3 +49,16 @@ class RecoveryFeedbackTests(TestCase):
     def test_unknown_code_has_safe_message(self):
         result=recovery_feedback('NEW_UNKNOWN_CODE')
         self.assertEqual(result['message'],'Recovery check did not pass.');self.assertFalse(result['ok'])
+
+    @patch('operations.automation.set_automation')
+    def test_activation_readiness_failure_is_readable_in_both_modes(self,activate):
+        from operations.models import AccountRuntimeControl
+        activate.side_effect=ValidationError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
+        for environment in ('demo','live'):
+            self.account.environment=environment;self.account.save()
+            response=self.client.post(f'/accounts/{self.account.pk}/automation/',{'action':'activate'},HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(response.status_code,409)
+            self.assertIn('Activation did not complete.',response.json()['error'])
+            self.assertIn('trading-readiness check',response.json()['error'])
+            self.assertNotIn('P2_DEMO_',response.json()['error'])
+        self.assertFalse(AccountRuntimeControl.objects.exists())

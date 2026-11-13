@@ -50,9 +50,13 @@ def recover_verified_broker(broker, settings, audit_path, clock):
         facts = broker.snapshot(require_fresh_quote=False)
     finally:
         broker.review_account_movements = False
-    if all(facts[k] for k in ('demo', 'hedging', 'connected')) and facts.get('terminal_algo_trading') is False:
+    from .engine import account_mode_allowed
+    # Recovery must use the same bound account mode as entry. A live product
+    # binding is valid here; legacy demo settings must still reject live facts.
+    mode_allowed = account_mode_allowed(facts, settings)
+    if mode_allowed and all(facts[k] for k in ('hedging', 'connected')) and facts.get('terminal_algo_trading') is False:
         raise ValueError('P2_DEMO_TERMINAL_ALGO_TRADING_OFF')
-    if not all(facts[k] for k in ('demo', 'hedging', 'connected', 'trade_allowed')):
+    if not mode_allowed or not all(facts[k] for k in ('hedging', 'connected', 'trade_allowed')):
         raise ValueError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')
     if facts['positions'] or facts['pending_orders']:
         return recover_owned_exposure(broker, settings, native, facts, audit_path, clock)
@@ -160,8 +164,18 @@ def recover_owned_exposure(broker, settings, native, facts, audit_path, clock):
     """
     engine = Engine(broker.engine_path, settings, clock)
     if not engine.path.exists():
-        raise ValueError('P2_DEMO_EXECUTION_STATE_MISSING')
-    state = engine.reconcile(broker, monitoring=True)
+        manual = facts.get('manual_exposure', {})
+        # First product activation has no engine history. Only an empty native
+        # ledger and positively identified manual exposure permit initialization;
+        # missing bot history or foreign EA positions must never be adopted.
+        if (getattr(broker, 'product_binding', None) is None or native['attempts']
+                or not manual.get('policy') or manual.get('unowned')
+                or any(p.get('signal_key') != 'MANUAL_EXPOSURE'
+                       for p in facts['positions'] + facts['pending_orders'])):
+            raise ValueError('P2_DEMO_EXECUTION_STATE_MISSING')
+        state = engine.read() | {'account_key': facts['account_key'], 'halted': True}
+    else:
+        state = engine.reconcile(broker, monitoring=True)
     allowed = {'FILLED','PENDING','CLOSED','CANCELED','EXPIRED','REJECTED'}
     if (any(r['state'] not in {'OPEN_PAIR','OPEN_PARTIAL','PENDING_PAIR','SETTLED'}
             for r in state['signals'].values())

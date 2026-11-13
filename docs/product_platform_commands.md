@@ -1,3 +1,5 @@
+November 13 — [Real-account activation recovery repair](product_real_activation_recovery_20261113.md): same Accounts activation button, readable errors, corrected demo/real recovery and manual-position first start. See the report for exact no-order diagnostic and regression commands. No new environment variables.
+
 November 13 — [Verification feedback and controls repair](product_verification_feedback_20261113.md) contains the exact isolated enrollment/browser test commands (30 passing tests). Normal UI: refresh Accounts → account → Connect account. No command or service restart is needed for these presentation fixes. No new .env variables.
 
 November 12 — [Conditional-sizing verification](product_channel_sizing_check_20261112.md): 53 passing checks and 12 exact-equity sizing assertions. Existing read-only `web/scripts/check_channel_sizing_evidence.py --account ACCOUNT_UUID` now shows broker balance/equity and per-allocation sizing using account overrides. It sends no orders. Gateway reloaded and all four active workers recovered; no user restart required. Actual multiplied-order acceptance remains separate. No new environment variables.

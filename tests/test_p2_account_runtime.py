@@ -11,7 +11,8 @@ import test_p2_account_messages as fixtures
 
 class RuntimeTests(TestCase):
     def setUp(self):
-        self.f=fixtures.AccountMessageTests();self.f.setUp();self.addCleanup(self.f.doCleanups)
+        self.f=fixtures.AccountMessageTests();self.f.environment=getattr(self,'environment','demo')
+        self.f.setUp();self.addCleanup(self.f.doCleanups)
         self.s=self.f.session;self.c=self.s.controller;self.client=self.f.client;self.client.epoch=3
         self.client.claim.return_value={'status':'EMPTY'}
         self.client.close_claim.return_value={'status':'EMPTY'}
@@ -218,6 +219,43 @@ class RuntimeTests(TestCase):
         self.assertEqual(self.f.f.n.sends,before)
         self.assertEqual(len(self.f.f.n.positions),2)
         self.client.lease.assert_not_called()
+
+    def test_first_recovery_preserves_manual_positions_and_pending_without_engine(self):
+        from types import SimpleNamespace as Bag
+        from copy import deepcopy
+        position=Bag(identifier=90001,ticket=90001,magic=0,comment='',symbol='XAUUSDm',
+            type=1,volume=.02,price_open=3000.,sl=3020.,tp=2990.,profit=0.,swap=0.)
+        order=Bag(ticket=90002,magic=0,comment='',symbol='XAUUSDm',type=3,
+            volume_current=.02,price_open=3010.,sl=3030.,tp=2990.)
+        self.f.f.n.positions.append(position)
+        self.f.f.m.orders_get=lambda **kwargs:[order]
+        before=deepcopy([vars(position),vars(order)])
+        self.assertFalse(self.c.engine.path.exists())
+        self.c.stop_path.touch()
+        result=self.recover()
+        self.assertEqual(result['status'],'ACCOUNT_RECONCILED_START_SEPARATELY')
+        self.assertEqual((result['open_position_count'],result['pending_order_count']),(1,1))
+        self.assertEqual([vars(position),vars(order)],before)
+        self.assertEqual(self.c.engine.read()['signals'],{})
+        self.assertTrue(self.c.stop_path.exists())
+        self.client.lease.assert_not_called();self.assertFalse(self.f.f.n.sends)
+
+    def test_missing_engine_cannot_hide_existing_bot_attempts(self):
+        self.f.send('OPEN GOLD BUY',1)
+        before=list(self.f.f.n.sends)
+        self.c.engine.path.unlink()
+        with self.assertRaisesRegex(ValueError,'EXECUTION_STATE_MISSING'):self.recover()
+        self.assertFalse(self.c.engine.path.exists())
+        self.assertEqual(self.f.f.n.sends,before)
+        self.client.lease.assert_not_called()
+
+    def test_first_recovery_rejects_foreign_exposure_without_engine(self):
+        from types import SimpleNamespace as Bag
+        self.f.f.n.positions.append(Bag(identifier=90001,ticket=90001,magic=123,comment='other EA',
+            symbol='XAUUSDm',type=1,volume=.02,price_open=3000.,sl=3020.,tp=2990.,profit=0.,swap=0.))
+        with self.assertRaisesRegex(ValueError,'EXECUTION_STATE_MISSING'):self.recover()
+        self.assertFalse(self.c.engine.path.exists())
+        self.client.lease.assert_not_called();self.assertFalse(self.f.f.n.sends)
 
     def test_uncertain_recovery_preserves_halt_and_never_submits(self):
         from trading_app.p2.storage.journal import atomic_json

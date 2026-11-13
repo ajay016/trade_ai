@@ -1,3 +1,7 @@
+## November 13 — product activation repair; research unchanged
+
+[Real-account activation recovery repair](product_real_activation_recovery_20261113.md). Existing Local PC 8.6c / 8.6e–f / 8.8c: recovery now shares entry-mode validation; first activation with positively identified manual exposure and an empty bot ledger is supported. Missing bot history/foreign exposure still block. Activation errors are readable. Actual real-account read-only recovery passed with one position preserved, zero orders sent, unchanged risk digest and no activation. No ML or worker restart. No new environment variables.
+
 # XAUUSD research plan
 
 <!-- live-message-transport-20261103-start -->

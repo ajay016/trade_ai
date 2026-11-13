@@ -1,3 +1,7 @@
+## November 13 — real-account activation recovery repaired
+
+[Real-account activation recovery repair](product_real_activation_recovery_20261113.md). Existing Local PC 8.6c / 8.6e–f / 8.8c: recovery now shares entry-mode validation; first activation with positively identified manual exposure and an empty bot ledger is supported. Missing bot history/foreign exposure still block. Activation errors are readable. Actual real-account read-only recovery passed with one position preserved, zero orders sent, unchanged risk digest and no activation. No ML or worker restart. No new environment variables.
+
 ## November 13 — verification feedback and inactive Resume controls repaired
 
 [Verification feedback and controls repair](product_verification_feedback_20261113.md). Existing local 8.2 / 8.4f: successful demo/real repeat verification displays a timestamped success notice instead of failure; genuine failures remain errors. Inactive Resume is hidden/disabled despite generic form CSS, updated immediately after Activate/Disable and on heartbeat. Assets cache-busted. 30 distinct isolated PostgreSQL/Chromium tests passed, plus a screenshot recapture rerun; owner/customer, demo/real, 1440/768/390 widths, async and non-JS paths covered. Operational real account remains verified and not activated. No operational broker probes/orders, worker reloads, risk changes or ML edits. No environment variables/migrations.

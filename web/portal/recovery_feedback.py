@@ -12,6 +12,7 @@ def recovery_feedback(code):
         'CONFIGURATION_CHANGED': ('The saved account configuration could not be verified.', 'The account has not recovered. Review its approved configuration before trying again.'),
         'APPROVAL_REQUIRED': ('An approved account configuration is required.', 'The account has not recovered. Review the account setup before trying again.'),
         'P2_DEMO_TERMINAL_ALGO_TRADING_OFF': ('Automated trading is disabled in MT5.', 'Use Prepare MT5 and verify trading access to check the dedicated terminal permissions.'),
+        'P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID': ('The account or MT5 terminal did not pass the trading-readiness check.', 'Review the account connection, account type and MT5 trading permissions before trying again.'),
     }
     message, hint = messages.get(code, ('Recovery check did not pass.', 'The account has not recovered. Review the owner diagnostic details before trying again.'))
     import re

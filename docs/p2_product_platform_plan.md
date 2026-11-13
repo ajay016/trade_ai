@@ -1,3 +1,7 @@
+## November 13 — existing activation/recovery phases repaired
+
+[Real-account activation recovery repair](product_real_activation_recovery_20261113.md). Existing Local PC 8.6c / 8.6e–f / 8.8c: recovery now shares entry-mode validation; first activation with positively identified manual exposure and an empty bot ledger is supported. Missing bot history/foreign exposure still block. Activation errors are readable. Actual real-account read-only recovery passed with one position preserved, zero orders sent, unchanged risk digest and no activation. No ML or worker restart. No new environment variables.
+
 ## Conditional channel lot increases — November 12 implementation result
 
 This is the new owner-requested option under existing **8.4f / 8.6c / 8.8c**, not a new numbered phase or previously missing local feature.

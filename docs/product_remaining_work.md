@@ -1,3 +1,9 @@
+## November 13 — activation recovery defects closed
+
+[Real-account activation recovery repair](product_real_activation_recovery_20261113.md). Existing Local PC 8.6c / 8.6e–f / 8.8c: recovery now shares entry-mode validation; first activation with positively identified manual exposure and an empty bot ledger is supported. Missing bot history/foreign exposure still block. Activation errors are readable. Actual real-account read-only recovery passed with one position preserved, zero orders sent, unchanged risk digest and no activation. No ML or worker restart. No new environment variables.
+
+**Local PC:** no remaining implementation identified for these two reproduced blockers; real-money execution was not tested or activated. **Live server / Payment + email:** unchanged dependencies.
+
 ## November 13 — requested account-screen defects closed
 
 [Verification feedback and controls repair](product_verification_feedback_20261113.md). **Local PC / 8.2 and 8.4f:** verification success/cooldown feedback and pre-activation Resume visibility fixed; 30 focused tests passed. No remaining implementation for these two defects. Prior broker-execution acceptance limits remain separate. **Live server** and **Payment + email:** existing dependencies unchanged. Real account not activated; risk settings and ML untouched.

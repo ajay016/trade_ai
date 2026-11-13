@@ -230,6 +230,23 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('button',name='Activate trading')).to_be_visible()
         self.assertNotIn('manage.py',self.page.content())
 
+    def test_activation_readiness_failure_demo_real(self):
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError
+        self.login('alice')
+        for environment in ('demo','live'):
+            self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment=environment))
+            for path in ('/accounts/',f'/accounts/{self.account.pk}/'):
+                self.go(path)
+                self.page.evaluate('window.activationMarker=42')
+                with patch('operations.automation.set_automation',side_effect=ValidationError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')):
+                    self.page.get_by_role('button',name='Activate trading',exact=True).click()
+                    expect(self.page.get_by_text('Activation did not complete.',exact=False)).to_be_visible()
+                self.assertNotIn('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID',self.page.content())
+                expect(self.page.locator('[data-account-resume]')).to_be_hidden()
+                expect(self.page.get_by_role('button',name='Activate trading',exact=True)).to_be_enabled()
+                self.assertEqual(self.page.evaluate('window.activationMarker'),42)
+
     def test_customer_account_cards_lot_rules_and_delete(self):
         from unittest.mock import patch
         self.login('alice')

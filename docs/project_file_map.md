@@ -1,3 +1,11 @@
+## November 13 — activation recovery mode and first-start handling
+
+- `src/trading_app/p2/demo/run_control.py`: shared account-mode recovery and guarded first initialization with manual exposure.
+- `tests/test_p2_account_runtime.py`, `tests/test_p2_account_modes.py`: launcher recovery in demo/real modes, manual positions/pending orders, missing history and permissions.
+- `web/portal/views.py`, `web/portal/recovery_feedback.py`: human-readable activation failures.
+- `web/portal/test_recovery_feedback.py`, `web/portal/test_browser.py`: isolated demo/real error, retry and screen tests.
+- `docs/product_real_activation_recovery_20261113.md`: root cause, evidence, commands and remaining scope.
+
 ## November 13 — account verification feedback and action visibility
 
 - `web/portal/templates/portal/account_steps.html`, `web/portal/views.py`: distinguish recorded successful verification from unsuccessful retry feedback, including non-JavaScript responses.

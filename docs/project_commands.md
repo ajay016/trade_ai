@@ -1,3 +1,5 @@
+November 13 — [Real-account activation recovery repair](product_real_activation_recovery_20261113.md) documents isolated regression commands and the existing read-only reconciliation equivalent. Normal operation: refresh Accounts, then Activate trading only when intended; no new startup command or .env variable.
+
 November 13 — [Verification feedback and controls repair](product_verification_feedback_20261113.md): isolated test commands for demo/real verification feedback and activation/recovery controls. Refresh the panel to load versioned assets; no new runtime command or environment variable.
 
 November 12 — [Conditional-sizing verification](product_channel_sizing_check_20261112.md) records conditional-sizing tests and account-scoped read-only preview commands. The preview now includes actual balance/equity and current per-allocation lots; it is not a broker-order test. No new startup command or environment variable.
