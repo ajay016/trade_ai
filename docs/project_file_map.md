@@ -1,3 +1,7 @@
+## November 13 — billing requirements approved for planning, not implemented
+
+`docs/product_billing_profit_sharing_plan.md`: confirmed trial/monthly/profit-sharing/manual-payment rules, existing-phase implementation order, UI navigation, reconciliation safeguards and acceptance cases. Planning document only; runtime files unchanged.
+
 ## November 13 — activation recovery mode and first-start handling
 
 - `src/trading_app/p2/demo/run_control.py`: shared account-mode recovery and guarded first initialization with manual exposure.

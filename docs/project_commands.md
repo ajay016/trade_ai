@@ -1,3 +1,7 @@
+## November 13 — billing requirements approved for planning, not implemented
+
+[Trial, monthly, profit-sharing and manual-payment plan](product_billing_profit_sharing_plan.md). No new executable command or environment variable in this planning-only update. Future billing operations must be available through admin/customer screens; optional owner CLI equivalents will be documented when implemented. Existing run/trading commands are unchanged.
+
 November 13 — [Real-account activation recovery repair](product_real_activation_recovery_20261113.md) documents isolated regression commands and the existing read-only reconciliation equivalent. Normal operation: refresh Accounts, then Activate trading only when intended; no new startup command or .env variable.
 
 November 13 — [Verification feedback and controls repair](product_verification_feedback_20261113.md): isolated test commands for demo/real verification feedback and activation/recovery controls. Refresh the panel to load versioned assets; no new runtime command or environment variable.

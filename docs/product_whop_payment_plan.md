@@ -1,3 +1,7 @@
+## November 13 — billing requirements approved for planning, not implemented
+
+[Trial, monthly, profit-sharing and manual-payment plan](product_billing_profit_sharing_plan.md) extends the payment scope to monthly cycles, a one-time lifetime profit-sharing joining fee and daily profit dues, all supporting manual settlement. Whop remains the intended provider, subject to actual approval and supported capabilities for each flow; no automatic daily debit is assumed. Existing phase 8.4g numbering is retained. No provider integration was changed.
+
 # Whop payment integration plan
 
 Decision: November 2, 2026. Owner selected Whop as the preferred provider for

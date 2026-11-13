@@ -1,3 +1,11 @@
+## November 13 — billing requirements approved for planning, not implemented
+
+[Trial, monthly, profit-sharing and manual-payment plan](product_billing_profit_sharing_plan.md). Owner confirmed the minimum daily profit is a configurable money amount (example USD 10), not a percentage. New scope: one activated trial account, dynamic monthly packages, one profit-sharing package with a lifetime joining fee, global/customer share rates, customer-wide daily net closed-position profit, 06:00 UTC dues and manual payment for every charge. Existing monthly grace/date rules and admin subscription exemptions remain.
+
+**Local PC:** planned extensions within 8.3a–g / 8.4a,c,f / 8.5b,d–e, screens in 8.2b–c and acceptance in 8.8a,c. Next: 8.3a / 8.3c / 8.4a package and trial configuration. **Live server:** 8.7c–f / 8.8d–e deployment and scheduled billing acceptance. **Payment + email:** 8.4b–d / 8.4g / 8.8b real payment and billing-email acceptance, with commercial exceptions finalized in 8.3g. These are new requested extensions, not a new phase series or a claim that existing work disappeared.
+
+Planning only: no application implementation, migrations, runtime tests, payment collection, trading/risk/ML changes or new environment variables. This amendment takes precedence over conflicting older billing descriptions below.
+
 ## November 13 — existing activation/recovery phases repaired
 
 [Real-account activation recovery repair](product_real_activation_recovery_20261113.md). Existing Local PC 8.6c / 8.6e–f / 8.8c: recovery now shares entry-mode validation; first activation with positively identified manual exposure and an empty bot ledger is supported. Missing bot history/foreign exposure still block. Activation errors are readable. Actual real-account read-only recovery passed with one position preserved, zero orders sent, unchanged risk digest and no activation. No ML or worker restart. No new environment variables.
