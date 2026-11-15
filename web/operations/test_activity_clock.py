@@ -35,7 +35,7 @@ class ActivityClockTests(SimpleTestCase):
                 leases.filter.return_value.values_list.return_value=[('fixture',2)]
                 processes.filter.return_value=[]
                 deliveries.filter.return_value.values_list.return_value.annotate.return_value=[]
-                result=activities([account])['fixture']
+                result=activities([account],include_access=False)['fixture']
                 self.assertEqual(result['state'],expected)
                 self.assertEqual(result['execution_connected'],expected=='Listening for signals')
 

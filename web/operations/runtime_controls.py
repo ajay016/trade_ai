@@ -57,6 +57,9 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         if not settings.NATIVE_GRANTS_ENABLED or (action!='close_only' and not settings.LIVE_SIGNALS_ENABLED):
             raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
         approval=AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
+        if action=='resume' and AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+            from .approval_renewal import renew_expired_for_resume
+            renew_expired_for_resume(account,approval,actor,now)
         if (account.environment not in ('demo','live') or not approval or not approval.enabled or approval.expires_at<=now
             or not approval.actor.is_active or not approval.actor.is_superuser):
             raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')

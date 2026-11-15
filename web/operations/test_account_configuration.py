@@ -35,6 +35,60 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
         return service.prepare(self.root,self.a.pk,row.pk,runner=kwargs.get('runner',lambda value,secret:result))
     def approve(self,row):return service.approve(self.root,self.a.pk,row.pk,row.digest)
 
+    @override_settings(NATIVE_GRANTS_ENABLED=True,LIVE_SIGNALS_ENABLED=True)
+    def test_resume_renews_expired_exact_policy_once_without_starting_or_sending(self):
+        from uuid import uuid4
+        from .runtime_controls import control
+        from .models import ConfigurationEvent
+        row=self.approve(self.prepare(self.stage()))
+        # Move only the expiry into the past, preserving a valid historical digest.
+        expiry=self.now-timedelta(hours=1)
+        row.manifest['expires_at']=expiry.isoformat();row.digest=service.digest(row.manifest);row.save()
+        AccountExecutionApproval.objects.filter(pk=self.a.pk).update(expires_at=expiry,manifest_digest=row.digest)
+        AccountRuntimeControl.objects.create(account=self.a,desired='running')
+        request=uuid4()
+        before=dict(row.manifest)
+        for _ in range(2):
+            event=control(self.user,self.a.pk,'resume',request,'Renew expired permission',source='web',own_account=True)
+        successor=AccountConfiguration.objects.get(account=self.a,state='APPROVED')
+        self.assertGreater(timezone.datetime.fromisoformat(successor.manifest['expires_at']),self.now)
+        self.assertEqual({k:v for k,v in successor.manifest.items() if k!='expires_at'},
+                         {k:v for k,v in before.items() if k!='expires_at'})
+        self.assertEqual(ConfigurationEvent.objects.filter(action='resume_renew').count(),1)
+        self.assertEqual(event.action,'resume')
+        self.assertFalse(AccountProcess.objects.filter(state__in=['RUNNING','STARTING']).exists())
+        self.assertLessEqual(AccountLease.objects.get(pk=self.a.pk).expires_at,timezone.now())
+
+    @override_settings(NATIVE_GRANTS_ENABLED=True,LIVE_SIGNALS_ENABLED=True)
+    def test_expired_resume_rejects_unpaid_revoked_tampered_or_changed_identity(self):
+        from uuid import uuid4
+        from .runtime_controls import control
+        row=self.approve(self.prepare(self.stage()))
+        expiry=self.now-timedelta(hours=1)
+        row.manifest['expires_at']=expiry.isoformat();row.digest=service.digest(row.manifest);row.save()
+        AccountExecutionApproval.objects.filter(pk=self.a.pk).update(expires_at=expiry,manifest_digest=row.digest)
+        AccountRuntimeControl.objects.create(account=self.a,desired='running')
+        cases=('unpaid','revoked','tampered','identity','key_expired')
+        from django.db import transaction
+        for case in cases:
+            with self.subTest(case=case),transaction.atomic():
+                if case=='unpaid':
+                    self.sub.trial_end=self.now-timedelta(days=1);self.sub.save()
+                elif case=='revoked':AccountExecutionApproval.objects.filter(pk=self.a.pk).update(enabled=False)
+                elif case=='tampered':AccountConfiguration.objects.filter(pk=row.pk).update(manifest={**row.manifest,'settings':{'changed':True}})
+                elif case=='identity':type(self.a).objects.filter(pk=self.a.pk).update(identity_fingerprint='e'*64)
+                else:type(self.key).objects.filter(pk=self.key.pk).update(expires_at=expiry)
+                with self.assertRaises(ValidationError):
+                    control(self.user,self.a.pk,'resume',uuid4(),'Recovery',source='web',own_account=True)
+                self.assertEqual(AccountConfiguration.objects.filter(state='APPROVED').count(),1)
+                transaction.set_rollback(True)
+
+    def test_real_permission_renewal_uses_the_same_exact_policy_path_without_orders(self):
+        self.a.environment='live';self.a.save()
+        self.value['binding']['environment']='live'
+        BrokerEnrollment.objects.filter(account=self.a).update(code='LIVE_LOGIN_VERIFIED')
+        self.test_resume_renews_expired_exact_policy_once_without_starting_or_sending()
+
     def test_opt_in_renewal_keeps_settings_and_pins_existing_worker_and_key(self):
         from .approval_renewal import renew_if_delegated
         from .models import BrokerAutomationPreset

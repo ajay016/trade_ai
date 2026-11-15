@@ -1,10 +1,16 @@
 {% load presentation %}
 <div class="account-automation" aria-label="Automation for {{ account.label }}">
+<section class="account-access-notice" data-account-access data-tone="{{ account.access_notice.tone|default:'neutral' }}" {% if not account.access_notice.title %}hidden{% endif %} aria-label="Trading access">
+<strong data-access-title>{{ account.access_notice.title }}</strong>
+<p data-access-message>{{ account.access_notice.message }}</p>
+<small data-access-deadline {% if not account.access_notice.deadline %}hidden{% endif %}>Deadline: {{ account.access_notice.deadline }}</small>
+<a class="button primary" data-access-action href="{{ account.access_notice.action_url|default:'#' }}" {% if not account.access_notice.action_url %}hidden{% endif %}>{{ account.access_notice.action }}</a>
+</section>
 <form method="post" action="{% url 'account-automation' account.id %}" data-account-automation>{% csrf_token %}
-<button class="{% if account.activated %}button{% else %}button primary{% endif %}" name="action" value="{% if account.activated %}disable{% else %}activate{% endif %}">{% if account.activated %}Disable automation{% else %}Activate trading{% endif %}</button></form>
-<form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume" {% if not account.activated %}disabled{% endif %}>Resume trading</button></form>
+<button class="{% if account.activated %}button{% else %}button primary{% endif %}" name="action" value="{% if account.activated %}disable{% else %}activate{% endif %}" {% if not account.activated and account.access_notice.blocked and not account.access_notice.can_resume %}disabled{% endif %}>{% if account.activated %}Disable automation{% else %}Activate trading{% endif %}</button></form>
+<form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated or account.access_notice.blocked and not account.access_notice.can_resume %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume" {% if not account.activated %}disabled{% endif %}>{{ account.access_notice.resume_label|default:'Resume trading' }}</button></form>
 <a href="{% url 'account-lots' account.id %}">Lot rules</a>
 <a href="{% url 'account-signals' account.id %}">Signal history</a>
 <a class="account-delete" href="{% url 'account-removal' account.id %}">Delete account</a>
-<small class="badge" data-account-heartbeat="{{ account.id }}">{% if account.activated %}Checking worker status…{% else %}Disabled{% endif %}</small>
+<small class="badge" data-account-heartbeat="{{ account.id }}">{% if account.access_notice.blocked %}{{ account.access_notice.title }}{% elif account.activated %}Checking worker status…{% else %}Automation disabled{% endif %}</small>
 <p class="automation-feedback" aria-live="polite"></p></div>

@@ -22,6 +22,75 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_access_expiry_and_payment_cards_desktop_tablet_mobile(self):
+        from operations.models import WorkerHost, TerminalSlot, AccountExecutionApproval, AccountRuntimeControl
+        from billing.models import Invoice
+        def setup_expired():
+            host=WorkerHost.objects.create(name='expiry-fixture',mode='simulation')
+            slot=TerminalSlot.objects.create(host=host,name='fixture',terminal_path='C:/fixture/terminal64.exe')
+            AccountExecutionApproval.objects.create(account=self.account,actor=self.owner,slot=slot,
+                enrollment_version=uuid.uuid4(),enabled=True,expires_at=timezone.now()-timedelta(hours=2))
+            AccountRuntimeControl.objects.create(account=self.account,desired='running')
+        self.db(setup_expired)
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/access-expiry'
+        folder.mkdir(parents=True,exist_ok=True)
+        for role in ('alice','owner'):
+            self.page.set_viewport_size({'width':1440,'height':1000})
+            self.login(role)
+            url='/accounts/' if role=='alice' else f'/users/{self.a.public_id}/accounts/'
+            for environment in ('demo','live'):
+                self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment=environment))
+                for width in (1440,820,390):
+                    self.page.set_viewport_size({'width':width,'height':1000})
+                    self.go(url)
+                    notice=self.page.locator('[data-account-access]')
+                    expect(notice.locator('[data-access-title]')).to_have_text('Trading permission expired')
+                    expect(self.page.get_by_role('button',name='Renew permission & resume',exact=True)).to_be_visible()
+                    expect(notice.locator('[data-access-deadline]')).to_contain_text('UTC')
+                    self.page.evaluate('refreshAutomationCards()')
+                    expect(notice).to_be_visible()
+                    self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width+1)
+                    notice.evaluate("el => el.scrollIntoView({block:'center'})")
+                    self.page.screenshot(path=str(folder/f'{role}-{environment}-{width}.png'),animations='disabled')
+            self.page.set_viewport_size({'width':1440,'height':1000})
+            self.logout()
+        def overdue():
+            self.sub.paid_through=timezone.now()-timedelta(days=2);self.sub.save()
+            now=timezone.now()
+            return Invoice.objects.create(subscription=self.sub,amount=25,currency='USDT',
+                due_at=now-timedelta(days=1),period_start=now-timedelta(days=2),period_end=now+timedelta(days=28),
+                access_end=now-timedelta(hours=1),maximum_access_end=now+timedelta(days=15)).pk
+        invoice=self.db(overdue)
+        for role in ('alice','owner'):
+            self.login(role)
+            url='/accounts/' if role=='alice' else f'/users/{self.a.public_id}/accounts/'
+            self.go(url)
+            notice=self.page.locator('[data-account-access]')
+            expect(notice.locator('[data-access-title]')).to_have_text('Trading paused · Payment overdue')
+            expect(self.page.locator('[data-account-resume]')).to_be_hidden()
+            expect(self.page.get_by_role('button',name='Disable automation',exact=True)).to_be_enabled()
+            link=notice.locator('[data-access-action]')
+            expected=f'/users/{self.a.public_id}/billing/' if role=='owner' else '/billing/'
+            expect(link).to_have_attribute('href',expected)
+            self.page.screenshot(path=str(folder/f'{role}-overdue.png'),full_page=True,animations='disabled')
+            link.click();self.page.wait_for_url('**'+expected)
+            self.assertNotIn('Not Found',self.page.title())
+            self.logout()
+        self.db(lambda:Invoice.objects.filter(pk=invoice).update(paid_at=timezone.now()))
+        self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(paid_through=timezone.now()+timedelta(days=30)))
+        self.login('alice');self.go('/accounts/')
+        expect(self.page.locator('[data-access-title]')).to_have_text('Trading permission expired')
+        self.assertEqual(self.db(lambda:AccountRuntimeControl.objects.get(pk=self.account.pk).desired),'running')
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError
+        self.page.evaluate('window.expiryPageMarker = 17')
+        with patch('operations.automation.resume_automation',side_effect=ValidationError('ACCOUNT_CONFIG_BINDING_INVALID')) as resume:
+            self.page.get_by_role('button',name='Renew permission & resume',exact=True).click()
+            expect(self.page.locator('.automation-feedback')).to_contain_text('The saved connection no longer matches')
+            resume.assert_called_once()
+        self.assertEqual(self.page.evaluate('window.expiryPageMarker'),17)
+        expect(self.page.locator('.automation-feedback')).not_to_contain_text('ACCOUNT_CONFIG_BINDING_INVALID')
+
     def test_verified_cooldown_feedback_demo_real_owner_customer(self):
         import tempfile
         from unittest.mock import patch

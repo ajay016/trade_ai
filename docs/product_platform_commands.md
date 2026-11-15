@@ -1,3 +1,13 @@
+## Account expiry — November 16
+
+Normal UI: **Accounts → card notice → Renew permission & resume**, or the billing action for trial/payment expiry. The admin's customer billing action opens that customer's billing record. No command is necessary. Optional existing CLI equivalent (substitute values and reuse the UUID when retrying an uncertain response):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_account_automation resume --user USERNAME --account ACCOUNT_UUID --request-id REQUEST_UUID
+```
+
+[Tests, limitations and exact environment setup](product_account_expiry_ui_20261116.md). No new `.env` variables. Automatic renewal stays subject to its existing explicit opt-in; this repair does not change risk settings or activate accounts itself.
+
 November 13 — [Real-account activation recovery repair](product_real_activation_recovery_20261113.md): same Accounts activation button, readable errors, corrected demo/real recovery and manual-position first start. See the report for exact no-order diagnostic and regression commands. No new environment variables.
 
 November 13 — [Verification feedback and controls repair](product_verification_feedback_20261113.md) contains the exact isolated enrollment/browser test commands (30 passing tests). Normal UI: refresh Accounts → account → Connect account. No command or service restart is needed for these presentation fixes. No new .env variables.

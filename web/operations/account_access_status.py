@@ -1,0 +1,81 @@
+"""Customer-facing access explanations; never grants permission or starts a worker."""
+from datetime import datetime, timedelta, timezone as utc_timezone
+from django.utils import timezone
+from django.db.models import Q
+from billing.models import Subscription
+from .entry_access import subscription_access
+from .models import AccountExecutionApproval, AccountRuntimeControl
+
+
+def date_label(value):
+    return value.astimezone(utc_timezone.utc).strftime('%d %b %Y at %H:%M UTC') if value else ''
+
+
+def access_status(account, *, at=None, viewer=None):
+    now = at or timezone.now()
+    access = subscription_access(account, at=now)
+    admin = bool(viewer and viewer.is_superuser)
+    billing_url = f'/users/{account.owner.public_id}/billing/' if admin else '/billing/'
+    result = dict(blocked=False, title='', message='', action='', action_url='', tone='neutral',
+                  deadline='', resume_label='Resume trading', can_resume=True)
+
+    def notice(title, message, action='', url='', *, deadline=None, blocked=True, tone='danger'):
+        result.update(title=title, message=message, action=action, action_url=url,
+                      deadline=date_label(deadline), blocked=blocked, tone=tone, can_resume=not blocked)
+        return result
+
+    if access['code'] == 'CUSTOMER_DISABLED':
+        return notice('Customer access disabled', 'New trades are blocked because this customer profile is inactive. '
+                      'An administrator must review and restore customer access.',
+                      'View customers' if admin else '', '/users/' if admin else '')
+    if access['code'] == 'ACCOUNT_CAPACITY_REQUIRES_REVIEW':
+        return notice('Account allowance reached', 'New trades are blocked. Review the package allowance and activated accounts; '
+                      'a trial allows one activated account.', 'Review subscription', billing_url)
+    if not access['eligible']:
+        sub = Subscription.objects.select_related('package').filter(owner_id=account.owner_id).first()
+        if not sub:
+            return notice('Subscription required', 'Choose a trial or pay for a package before activating trading.',
+                          'Manage billing' if admin else 'Choose a package', billing_url if admin else '/subscribe/')
+        if sub.payment_hold:
+            return notice('Payment needs review', 'New trades are blocked while a payment is being reviewed. '
+                          'Contact the administrator or review the payment record.', 'Review billing', billing_url)
+        due = Q(due_at__lte=now)
+        # Monthly renewal invoices use access_end (including granted grace),
+        # while daily profit-share invoices carry an explicit due_at.
+        if sub.paid_through:
+            due |= Q(kind='monthly',due_at__isnull=True,period_start=sub.paid_through,access_end__lte=now)
+        overdue = sub.invoices.filter(due,paid_at__isnull=True, review_required=False).order_by('period_start').first()
+        if overdue:
+            return notice('Trading paused · Payment overdue', 'New trades are blocked until the outstanding payment is confirmed. '
+                          'Pay from Billing, or ask the administrator to record a payment already made. '
+                          'After payment, check this card and resume trading if needed.',
+                          'Review / record payment' if admin else 'View amount due', billing_url,
+                          deadline=overdue.due_at or overdue.access_end)
+        if sub.trial_end and not sub.paid_through and not sub.profit_started_at:
+            return notice('Trial expired', 'The free trial has ended. Pay for a package or ask the administrator for a trial extension.',
+                          'Manage trial / billing' if admin else 'View subscription', billing_url, deadline=sub.trial_end)
+        return notice('Subscription expired', 'Subscription access has ended. Renew or settle the billing cycle to restore new trades. '
+                      'Restarting the worker does not renew a subscription.', 'Review billing', billing_url,
+                      deadline=sub.paid_through)
+    approval = AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
+    if approval and (not approval.enabled or not approval.actor.is_active or not approval.actor.is_superuser):
+        return notice('Trading permission withdrawn', 'An administrator must review the account’s trading permission before it can run.',
+                      'Review trading permission' if admin else '',
+                      f'/controllers/accounts/{account.pk}/configuration/' if admin else '')
+    if approval and approval.expires_at <= now:
+        activated = AccountRuntimeControl.objects.filter(pk=account.pk,desired='running').exists()
+        guidance = ('Choose Renew permission & resume to check existing positions before listening again. Your approved risk settings stay unchanged.'
+                    if activated else 'Automation is disabled. Choose Activate trading when you are ready to verify the account and renew its permission.')
+        notice('Trading permission expired', 'The app’s trading permission has expired; your MT5 account has not expired. '+guidance,
+               deadline=approval.expires_at)
+        result.update(can_resume=True, resume_label='Renew permission & resume')
+        return result
+    if access['state'] == 'grace':
+        return notice('Payment due · Grace period', 'Trading access remains available during the granted extension. '
+                      'Settle the invoice before access ends.', 'Review billing', billing_url,
+                      deadline=datetime.fromisoformat(access['access_until']), blocked=False, tone='warning')
+    if approval and approval.expires_at <= now + timedelta(days=1):
+        return notice('Trading permission expires soon', 'The app’s permission deadline is approaching. '
+                      'If it expires, use Renew permission & resume on this card.', deadline=approval.expires_at,
+                      blocked=False, tone='warning')
+    return result

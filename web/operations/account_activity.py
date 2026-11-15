@@ -13,7 +13,7 @@ def timestamp(value):
     except (ValueError,TypeError,OverflowError):return None
 
 
-def activities(accounts):
+def activities(accounts, *, viewer=None, include_access=True):
     accounts=list(accounts)
     keys=[a.pk for a in accounts]
     now=timezone.now()
@@ -36,8 +36,21 @@ def activities(accounts):
     # Collector routes and reviewed DB routes both use positive integer stream
     # IDs. Do not treat arbitrary strings or booleans as a subscribed stream.
     published={value for value in publisher['routes'].values() if type(value) is int and value>0} if healthy else set()
-    return {str(a.pk):activity(a,now,desired.get(a.pk)=='running',a.pk in leases,processes.get(a.pk),deliveries.get(a.pk,0),
+    results = {str(a.pk):activity(a,now,desired.get(a.pk)=='running',a.pk in leases,processes.get(a.pk),deliveries.get(a.pk,0),
             routes.get(a.pk,set()),published,desired_state=desired.get(a.pk,'stopped'),expected_epoch=leases.get(a.pk)) for a in accounts}
+    if include_access:
+        from .account_access_status import access_status
+        for account in accounts:
+            result = results[str(account.pk)]
+            notice = access_status(account, at=now, viewer=viewer)
+            result['access_notice'] = notice
+            result['worker_state'] = result['state']
+            if notice['blocked']:
+                # Connectivity is not entry eligibility. Keep the worker evidence
+                # separately, but never paint an overdue account as ready to trade.
+                result.update(state=notice['title'], message=notice['message'],
+                              next_action=notice['action'] or notice['resume_label'], execution_connected=False)
+    return results
 
 
 def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desired_state=None,expected_epoch=None):

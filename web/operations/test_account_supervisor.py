@@ -174,6 +174,9 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         from .native_authorization import authorize
         from .provisioning import prepare
         from unittest.mock import Mock
+        # This concurrency scenario uses two accounts; a one-account trial
+        # correctly rejects the entry before it can test peer-worker isolation.
+        self.sub.paid_through=timezone.now()+timedelta(days=30);self.sub.save()
         self.supervisor.step()
         prepare(self.root,self.b.pk,self.template.pk)
         from .models import AccountWorker

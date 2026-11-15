@@ -195,6 +195,7 @@ document.addEventListener('submit', async event => {
   data.set('action',action);
   if(action==='resume'){form.dataset.requestId ||= crypto.randomUUID();data.set('request_id',form.dataset.requestId);}
   button.disabled=true;
+  form.dataset.busy='true';
   feedback.textContent=action==='resume'?'Requesting account recovery…':action==='activate'?'Verifying the terminal and starting this account…':'Disabling automation…';
   try {
     const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
@@ -215,7 +216,7 @@ document.addEventListener('submit', async event => {
     feedback.textContent=result.message;
   } catch(error) {
     feedback.textContent=error.message || 'Check account status before retrying.';
-  } finally { button.disabled=false; }
+  } finally { delete form.dataset.busy; button.disabled=false; refreshAutomationCards(); }
 });
 
 
@@ -234,22 +235,38 @@ async function refreshAutomationCards() {
     for (const card of cards) {
       const data=states[card.dataset.accountHeartbeat];
       if (!data) {card.textContent='Unavailable';continue;}
-      card.textContent=[data.state,data.message].filter(Boolean).join(' · ');
       const scope=card.closest('.account-automation');
+      const notice=data.access_notice || {};
+      card.textContent=notice.title ? data.state : [data.state,data.message].filter(Boolean).join(' · ');
+      const access=scope.querySelector('[data-account-access]');
+      if(access){
+        access.hidden=!notice.title;
+        access.dataset.tone=notice.tone || 'neutral';
+        access.querySelector('[data-access-title]').textContent=notice.title || '';
+        access.querySelector('[data-access-message]').textContent=notice.message || '';
+        const deadline=access.querySelector('[data-access-deadline]');
+        deadline.hidden=!notice.deadline;
+        deadline.textContent=notice.deadline?'Deadline: '+notice.deadline:'';
+        const link=access.querySelector('[data-access-action]');
+        link.hidden=!notice.action_url;
+        link.href=notice.action_url || '#';
+        link.textContent=notice.action || '';
+      }
       const resume=scope.querySelector('[data-account-resume]');
       if(resume){
-        resume.hidden=!data.activated;
+        resume.hidden=!data.activated || notice.can_resume===false;
         const pending=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
         const ready=data.state==='Listening for signals';
-        resume.querySelector('button').disabled=!data.activated || pending || ready;
-        resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':'Resume trading';
+        resume.querySelector('button').disabled=!data.activated || pending || ready || notice.can_resume===false || resume.dataset.busy==='true';
+        resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':notice.resume_label || 'Resume trading';
         if(resume.dataset.followRecovery==='true') {
           scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':data.message || data.state;
           if(ready || data.state==='Disabled')delete resume.dataset.followRecovery;
         }
       }
       const button=scope.querySelector('form[data-account-automation] button');
-      if (button && !button.disabled) {
+      if (button && button.form.dataset.busy!=='true') {
+        button.disabled=!data.activated && notice.blocked && notice.can_resume===false;
         button.classList.toggle('primary',!data.activated);
         button.value=data.activated?'disable':'activate';
         button.textContent=data.activated?'Disable automation':'Activate trading';

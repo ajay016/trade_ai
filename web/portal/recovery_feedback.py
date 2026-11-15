@@ -3,6 +3,8 @@
 def recovery_feedback(code):
     ok = code == 'ACCOUNT_RECONCILED_START_SEPARATELY'
     messages = {
+        'ACCOUNT_EXECUTION_APPROVAL_REQUIRED': ('Trading permission needs review.', 'Open Accounts to see whether permission has expired or been withdrawn. Expired permission can be renewed from an activated account card.'),
+        'ACCOUNT_CONFIG_BINDING_INVALID': ('The saved connection no longer matches this account.', 'Ask the administrator to review the account connection before resuming. No risk settings were changed.'),
         'ACCOUNT_RECONCILED_START_SEPARATELY': ('Recovery check passed.', 'Return to Trading controls and request Start. This check did not start trading or send orders.'),
         'PRODUCT_GRANT_UNAVAILABLE': ('The trading service could not be reached.', 'The account has not recovered. The Windows trading service needs attention before starting this account.'),
         'ACCOUNT_PORTABLE_START_NOT_CONFIRMED': ('MT5 startup could not be confirmed.', 'The account has not recovered. Check the dedicated terminal and Windows host; repeated Start requests will not resolve this connection problem.'),

@@ -532,6 +532,8 @@ def account_connection(request, account_id):
             return redirect('account-connection',account_id=account_id)
     from operations.models import AccountRuntimeControl
     account.activated=AccountRuntimeControl.objects.filter(pk=account_id,desired='running').exists()
+    from operations.account_access_status import access_status
+    account.access_notice=access_status(account,viewer=request.user)
     info = status(request.user,account_id)
     quote=lambda value:"'"+str(value).replace("'","''")+"'"
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
@@ -813,7 +815,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             c['captured_accounts']=BrokerSnapshot.objects.filter(account__in=visible).values('account_id').distinct().count()
             # Overview is a short summary, not a second unbounded account directory.
             c['accounts']=c['accounts'][:6]
-        if page=='accounts':
+        if page in ('accounts','overview'):
             from datetime import timedelta
             from operations.models import AccountRuntimeControl, AccountProcess, AccountLease
             from django.utils import timezone
@@ -825,6 +827,12 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             for row in displayed:
                 row['activated']=str(row['id']) in requested
                 row['worker_online']=str(row['id']) in observed & leased
+            from operations.account_access_status import access_status
+            from trading.models import TradingAccount
+            notices={str(a.pk):access_status(a,viewer=request.user) for a in
+                     TradingAccount.visible_to(request.user).filter(pk__in=keys).select_related('owner')}
+            for row in displayed:
+                row['access_notice']=notices.get(str(row['id']))
         if page=='accounts' and not account_id:
             from operations.models import BrokerEnrollment
             # Limit this lookup to accounts already selected by tenant-scoped pagination.
@@ -959,13 +967,10 @@ def account_automation(request,account_id):
         messages.success(request,message)
     except (ValidationError,ObjectDoesNotExist) as exc:
         message=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Account configuration unavailable.'
-        if action=='activate' and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
+        if action in ('activate','resume') and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
             from .recovery_feedback import recovery_feedback
             feedback=recovery_feedback(message)
-            message='Activation did not complete. '+feedback['message']+' '+feedback['hint']
-        if action=='resume' and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
-            from operations.account_messages import health_message
-            message=health_message('Needs attention',message,None,False)
+            message=('Recovery did not complete. ' if action=='resume' else 'Activation did not complete. ')+feedback['message']+' '+feedback['hint']
         if request.headers.get('X-Requested-With')=='XMLHttpRequest':
             return JsonResponse({'error':message},status=409)
         messages.error(request,message)
@@ -1008,12 +1013,12 @@ def account_activity(request,account_id=None):
     from operations.account_activity import activities
     if account_id is not None:
         account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
-        return JsonResponse(activities([account])[str(account.pk)])
+        return JsonResponse(activities([account],viewer=request.user)[str(account.pk)])
     keys=request.GET.getlist('account')
     if not 0<len(keys)<=100:return HttpResponse('Use 1â€“100 account IDs',status=400)
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
-    return JsonResponse(activities(TradingAccount.visible_to(request.user).filter(pk__in=ids)))
+    return JsonResponse(activities(TradingAccount.visible_to(request.user).filter(pk__in=ids).select_related('owner'),viewer=request.user))
 
 
 @never_cache
