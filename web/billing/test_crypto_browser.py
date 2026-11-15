@@ -39,7 +39,9 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
                     page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True,animations='disabled')
             login(user.email);go('/billing/')
-            page.get_by_role('link',name='Pay with crypto',exact=True).click()
+            page.locator('.billing-summary').get_by_role('link',name='Pay now',exact=True).click()
+            expect(page.get_by_role('heading',name='Monthly subscription bill',exact=True)).to_be_visible()
+            page.get_by_role('link',name='Continue to secure payment',exact=True).click()
             page.evaluate('window.paymentMarker=17')
             with patch('billing.nowpayments.api',return_value={'id':'201','invoice_url':'https://nowpayments.io/payment/?iid=201'}):
                 page.get_by_role('button',name='Continue to crypto payment').click()

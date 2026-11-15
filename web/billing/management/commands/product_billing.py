@@ -36,6 +36,8 @@ class Command(BaseCommand):
         invoice=actions.add_parser('prepare-invoice')
         invoice.add_argument('--subscription',required=True)
         invoice.add_argument('--slots',type=int,default=1)
+        renewal=actions.add_parser('prepare-renewal')
+        renewal.add_argument('--subscription',required=True)
         correction=actions.add_parser('void-partial-receipt')
         correction.add_argument('--receipt',type=int,required=True)
         correction.add_argument('--reason',required=True)
@@ -71,6 +73,9 @@ class Command(BaseCommand):
                 cancel_subscription(actor,options['subscription']);result={'status':'cancelled'}
             elif options['action']=='prepare-invoice':
                 item=request_paid_access(actor,options['subscription'],options['slots']);result={'status':'prepared','invoice':str(item.pk)}
+            elif options['action']=='prepare-renewal':
+                from billing.commercial import request_renewal_invoice
+                item=request_renewal_invoice(actor,options['subscription']);result={'status':'prepared','invoice':str(item.pk)}
             elif options['action']=='void-partial-receipt':
                 item=void_partial_payment(actor,options['receipt'],options['reason']);result={'status':'voided','receipt':item.pk}
             elif options['action']=='publish-package':

@@ -70,7 +70,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.locator('[data-account-resume]')).to_be_hidden()
             expect(self.page.get_by_role('button',name='Disable automation',exact=True)).to_be_enabled()
             link=notice.locator('[data-access-action]')
-            expected=f'/users/{self.a.public_id}/billing/' if role=='owner' else '/billing/'
+            expected=f'/billing/invoices/{invoice}/'
             expect(link).to_have_attribute('href',expected)
             self.page.screenshot(path=str(folder/f'{role}-overdue.png'),full_page=True,animations='disabled')
             link.click();self.page.wait_for_url('**'+expected)

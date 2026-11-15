@@ -1,3 +1,13 @@
+## November 16 — billing navigation/access files
+
+- `web/billing/presentation.py`: read-only subscription notice, currency-separated outstanding totals and invoice states; confirmed manual/provider aggregates avoid multiplied joins.
+- `web/billing/portal.py`, `templates/billing/{summary,notice,invoice,customer,day}.html`, `static/billing/billing.css`: role-scoped bill pages, customer notices, responsive payment navigation and server filters.
+- `web/billing/commercial.py::request_renewal_invoice` and `management/commands/product_billing.py`: idempotent missing monthly bill fallback shared by screen/owner CLI.
+- `web/portal/navigation.py`, header/sidebar templates, panel styles and URL: persistent customer Pay now and Subscription navigation.
+- `web/operations/account_access_status.py`: role-appropriate direct invoice links on overdue account cards.
+- `web/billing/test_billing_navigation.py`, `test_customer_access_cycle.py`, commercial/crypto browser tests: privacy, receipt accounting, renewal fallback, customer-wide authorization and payment restoration.
+- `docs/product_billing_access_plan_20261116.md`, `docs/product_billing_access_completion_20261116.md`: bounded plan and final evidence; responsive screenshots stay in ignored `data/product_platform/browser/billing-access-20261116/`.
+
 ## November 16 — account expiry and payment notices (existing 8.2b–c / 8.4f / 8.6e–f / 8.8c)
 
 Account cards now distinguish expired app permission, expired trial/subscription, overdue payment, payment review and inactive customer access, with readable UTC deadlines and role-appropriate actions. Explicit **Renew permission & resume** preserves the exact approved risk policy and queues reconciliation; it cannot renew revoked permission or bypass billing. Existing automatic-renewal opt-ins remain unchanged (both saved broker presets currently have renewal off). No operational account activation, orders, payment mutation, worker restart, risk or ML changes.

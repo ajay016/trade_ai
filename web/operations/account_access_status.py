@@ -49,7 +49,7 @@ def access_status(account, *, at=None, viewer=None):
             return notice('Trading paused · Payment overdue', 'New trades are blocked until the outstanding payment is confirmed. '
                           'Pay from Billing, or ask the administrator to record a payment already made. '
                           'After payment, check this card and resume trading if needed.',
-                          'Review / record payment' if admin else 'View amount due', billing_url,
+                          'Review / record payment' if admin else 'Pay now', f'/billing/invoices/{overdue.pk}/',
                           deadline=overdue.due_at or overdue.access_end)
         if sub.trial_end and not sub.paid_through and not sub.profit_started_at:
             return notice('Trial expired', 'The free trial has ended. Pay for a package or ask the administrator for a trial extension.',

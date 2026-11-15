@@ -1,3 +1,21 @@
+## November 16 — bill navigation and renewal fallback
+
+Normal UI: Customer **Subscription → Pay now**; notices/header/account cards link to the same bill. Owner **Customers → Billing & payments → Review bill → Record verified payment**. A due monthly subscription without a bill offers **Prepare renewal bill**; no terminal command required.
+
+Optional owner equivalent (creates an unpaid bill only):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_billing --owner platformowner prepare-renewal --subscription SUBSCRIPTION_UUID
+```
+
+Isolated regression (no operational orders/payments):
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing operations.test_entry_access operations.test_native_authorization operations.test_runtime_lease operations.test_account_access_status portal.test_browser.TemplateBrowserTests.test_access_expiry_and_payment_cards_desktop_tablet_mobile --keepdb
+```
+
+[billing-access implementation and test report](product_billing_access_completion_20261116.md). No new environment variables or migrations. Existing startup commands below remain unchanged.
+
 ## Account expiry — November 16
 
 Normal UI: **Accounts → card notice → Renew permission & resume**, or the billing action for trial/payment expiry. The admin's customer billing action opens that customer's billing record. No command is necessary. Optional existing CLI equivalent (substitute values and reuse the UUID when retrying an uncertain response):

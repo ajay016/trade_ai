@@ -194,3 +194,12 @@
 @media(max-width:767px) {
  .data-table.review-table tbody tr td:first-child,.data-table.review-table tbody tr td:last-child { border:0;border-radius:0 }
 }
+
+/* Billing status is separate from worker connectivity and remains visible across the panel. */
+.overview-access:not([hidden]){display:grid;gap:6px;margin:12px 0;padding:12px;border-radius:10px;background:#fff1ef;color:#702b22}
+.overview-access small{color:inherit;line-height:1.5}
+.overview-access[data-tone="warning"]{background:#fff7e8;color:#70501b}
+.billing-access-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0;padding:16px 20px;border:1px solid #e5c77f;background:#fff8e8;color:#644616;border-radius:14px;min-width:0}
+.billing-access-banner[data-tone=danger]{border-color:#e5b4ac;background:#fff1ed;color:#792e24}
+.billing-access-banner strong{font-size:1rem;color:inherit}.billing-access-banner p{margin:5px 0;line-height:1.5;color:inherit}.billing-access-banner small{display:block;color:inherit}.billing-access-banner .button{flex-shrink:0;white-space:normal;text-align:center}
+@media(max-width:600px){.billing-access-banner{align-items:stretch;flex-direction:column;padding:14px}.header-pay{padding:8px!important;font-size:.85rem!important}}

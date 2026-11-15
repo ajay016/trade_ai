@@ -31,7 +31,7 @@ class AccountAccessStatusTests(EntryAccessFixtures, TestCase):
     def test_payment_overdue_links_to_correct_role_without_mutating_billing(self):
         self.sub.paid_through=self.now-timedelta(days=2);self.sub.save()
         invoice=self.invoice()
-        for viewer,url in ((self.user,'/billing/'),(self.root,f'/users/{self.user.public_id}/billing/')):
+        for viewer,url in ((self.user,f'/billing/invoices/{invoice.pk}/'),(self.root,f'/billing/invoices/{invoice.pk}/')):
             result=self.status(viewer=viewer)
             self.assertEqual(result['title'],'Trading paused · Payment overdue')
             self.assertEqual(result['action_url'],url)

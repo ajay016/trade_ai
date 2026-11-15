@@ -15,6 +15,102 @@ from .services import issue_invoice
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class BillingBrowserTests(StaticLiveServerTestCase):
+    def test_customer_prepares_missing_renewal_without_page_reload(self):
+        customer=get_user_model().objects.create_user('renew-member','renew@example.test','fixture-password')
+        package=PackageVersion.objects.create(name='Monthly',mode='bundle',bundle_size=1,price=100,currency='USD')
+        sub=Subscription.objects.create(owner=customer,package=package,slots=1,paid_through=timezone.now()-timedelta(days=2))
+        with sync_playwright() as p:
+            browser=p.chromium.launch();page=browser.new_page(viewport={'width':390,'height':900})
+            page.goto(self.live_server_url+'/login/')
+            page.get_by_label('Email',exact=True).fill(customer.email)
+            page.get_by_label('Password',exact=True).fill('fixture-password')
+            page.get_by_role('button',name='Sign in',exact=True).click()
+            expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+            page.goto(self.live_server_url+'/billing/');page.evaluate('window.renewalMarker=99')
+            page.get_by_role('button',name='Prepare renewal bill',exact=True).click()
+            expect(page.locator('[data-billing-feedback]')).to_contain_text('Renewal bill prepared')
+            self.assertEqual(page.evaluate('window.renewalMarker'),99)
+            expect(page.get_by_role('button',name='Prepare renewal bill',exact=True)).to_have_count(0)
+            self.assertEqual(self.db(lambda:Invoice.objects.filter(subscription=sub).count()),1)
+            page.locator('.billing-summary').get_by_role('link',name='Pay now',exact=True).click()
+            expect(page.get_by_role('heading',name='Monthly subscription bill',exact=True)).to_be_visible()
+            browser.close()
+
+    @override_settings(NOWPAYMENTS_ENABLED=False)
+    def test_gateway_independent_daily_bills_and_payment_restoration(self):
+        from trading.models import TradingAccount
+        from operations.models import AccountRuntimeControl
+        from .presentation import billing_summary
+        U=get_user_model()
+        root=U.objects.create_superuser('bill-admin','admin@example.test','fixture-password')
+        customer=U.objects.create_user('bill-member','member@example.test','fixture-password')
+        package=PackageVersion.objects.create(name='Profit membership',mode='bundle',bundle_size=3,
+            billing_type='profit_share',price=100,currency='USD')
+        now=timezone.now()
+        sub=Subscription.objects.create(owner=customer,package=package,slots=3,profit_started_at=now-timedelta(days=6))
+        for i in range(3):
+            account=TradingAccount.objects.create(owner=customer,label=f'Test account {i+1}',broker='Fixture',masked_login=f'***{i}')
+            AccountRuntimeControl.objects.create(account=account,desired='running' if i<2 else 'stopped')
+        bills=[]
+        for days in (3,2):
+            start=(now-timedelta(days=days)).replace(hour=0,minute=0,second=0,microsecond=0)
+            end=start+timedelta(days=1)
+            bill=Invoice.objects.create(subscription=sub,kind='profit',period_start=start,period_end=end,
+                access_end=end,maximum_access_end=end,due_at=end+timedelta(hours=6),amount=10,currency='USD')
+            bills.append(bill)
+        day=DailyProfit.objects.create(subscription=sub,day=bills[0].period_start.date(),status='ready',net=50,
+            rate=20,threshold=10,currency='USD',invoice=bills[0],explanation='Isolated browser fixture.')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/billing-access-20261116'
+        folder.mkdir(parents=True,exist_ok=True)
+        with sync_playwright() as p:
+            browser=p.chromium.launch();page=browser.new_page();page.emulate_media(reduced_motion='reduce')
+            errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
+            def go(path):page.goto(self.live_server_url+path)
+            def login(user):
+                go('/login/');page.get_by_label('Email',exact=True).fill(user.email)
+                page.get_by_label('Password',exact=True).fill('fixture-password')
+                page.get_by_role('button',name='Sign in',exact=True).click()
+                expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+            login(customer)
+            for path,label in [('/overview/','overview'),('/billing/','bills'),
+                               (f'/billing/invoices/{bills[0].pk}/','invoice'),(f'/billing/days/{day.pk}/','day')]:
+                go(path)
+                for width in (1440,820,390):
+                    page.set_viewport_size({'width':width,'height':1000})
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),width+1)
+                    if label=='overview':
+                        notice=page.locator('.overview-access').first
+                        self.assertEqual(notice.evaluate('el => getComputedStyle(el).display'),'grid')
+                        title=notice.locator('strong').bounding_box();message=notice.locator('small').first.bounding_box()
+                        self.assertGreaterEqual(message['y'],title['y']+title['height'])
+                    page.screenshot(path=str(folder/f'{label}-{width}.png'),full_page=True,animations='disabled')
+            page.set_viewport_size({'width':1440,'height':1000});go('/overview/')
+            expect(page.get_by_role('status').filter(has_text='Daily profit payment overdue')).to_be_visible()
+            page.locator('.header-pay').click();page.wait_for_url(f'**/billing/invoices/{bills[0].pk}/')
+            expect(page.get_by_text('Online payment is not enabled yet',exact=True)).to_be_visible()
+            expect(page.get_by_role('link',name='Record verified payment')).to_have_count(0)
+            page.get_by_role('button',name='Sign out',exact=True).click();login(root)
+            for idx,bill in enumerate(bills):
+                go(f'/billing/invoices/{bill.pk}/')
+                page.get_by_role('link',name='Record verified payment',exact=True).click()
+                page.evaluate('window.paymentPageMarker=77')
+                page.get_by_label('Actual payment time (UTC)').fill((timezone.now()-timedelta(minutes=1)).strftime('%Y-%m-%dT%H:%M'))
+                page.get_by_label('Method',exact=False).select_option('bank')
+                page.get_by_label('Unique payment reference').fill(f'fixture-daily-{idx}')
+                page.get_by_label('I verified that this payment was received.').check()
+                page.get_by_role('button',name='Record verified payment').click()
+                expect(page.locator('[data-billing-feedback]')).to_contain_text('Invoice paid')
+                self.assertEqual(page.evaluate('window.paymentPageMarker'),77)
+                self.assertEqual(self.db(lambda:billing_summary(customer)['blocked']),idx==0)
+            page.get_by_role('button',name='Sign out',exact=True).click();login(customer)
+            expect(page.locator('.billing-access-banner')).to_have_count(0)
+            expect(page.locator('.header-pay')).to_have_count(0)
+            go('/billing/')
+            expect(page.get_by_role('heading',name='Subscription active',exact=True)).to_be_visible()
+            self.assertEqual(self.db(lambda:AccountRuntimeControl.objects.filter(account__owner=customer,desired='stopped').count()),1)
+            self.assertEqual(errors,[])
+            browser.close()
+
     def db(self,fn):
         def run():
             try:return fn()

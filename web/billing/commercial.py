@@ -140,6 +140,22 @@ def payment_balance(invoice):
 
 
 @transaction.atomic
+def request_renewal_invoice(actor, subscription_id, *, at=None):
+    """Manual fallback for a delayed billing job; shares its invoice/grace rules."""
+    from .services import issue_invoice
+    sub=Subscription.objects.select_for_update().select_related('package').get(pk=subscription_id)
+    if not actor.is_active or (actor.pk!=sub.owner_id and not actor.is_superuser):
+        raise PermissionDenied('You cannot update this subscription.')
+    now=at or timezone.now()
+    if (sub.package.billing_type!='monthly' or not sub.paid_through or sub.paid_through>now+timedelta(hours=24)
+            or sub.cancelled_at or sub.payment_hold or sub.invoices.filter(paid_at__isnull=True,review_required=True).exists()):
+        raise ValidationError('A renewal bill is not available yet, or this subscription needs administrator review.')
+    invoice=issue_invoice(sub.pk,at=now)
+    audit(actor,sub,'renewal_bill_requested',invoice=str(invoice.pk))
+    return invoice
+
+
+@transaction.atomic
 def request_paid_access(actor, subscription_id, slots=1):
     from .services import issue_invoice
     sub=Subscription.objects.select_for_update().select_related('package').get(pk=subscription_id)

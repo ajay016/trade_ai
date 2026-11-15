@@ -10,5 +10,8 @@ def panel_navigation(request):
     items += [('users','Customers','◎'),('packages','Plans & payments','◇'),('incidents','Activity & incidents','≋'),('controllers','Operations','⌘')] if owner else [('subscription','Subscription','◇'),('notifications','Activity','≋'),('profile','Profile','◎')]
     items += [('help','Help & readiness','?')]
     section=request.path.strip('/').split('/')[0]
-    return {'panel_nav':[dict(key=k,label=label,icon=icon,active=section==k) for k,label,icon in items],
-            'panel_owner':owner,'panel_section':section}
+    from billing.presentation import billing_summary
+    summary=billing_summary(request.user,viewer=request.user)
+    return {'panel_nav':[dict(key=k,label=label,icon=icon,url='/billing/' if k=='subscription' else f'/{k}/',
+                             active=section==k or (not owner and k=='subscription' and section=='billing')) for k,label,icon in items],
+            'panel_owner':owner,'panel_section':section,'panel_billing':summary}

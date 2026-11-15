@@ -1,3 +1,11 @@
+## November 16 — billing-access implementation result
+
+The UI-first [billing-access implementation and test report](product_billing_access_completion_20261116.md) completes the local scope in the saved billing-access plan: readable notices, provider-independent invoices, manual settlement navigation, renewal-bill fallback and integrated multi-account authorization tests. Gateway selection/activation and real external-payment acceptance remain separate. No new phase numbers, commercial-policy changes or environment variables.
+
+## November 16 — payment-independent billing and access UI
+
+Current owner direction supersedes the prior NOWPayments-first activation priority: gateway choice is unconfirmed. Finish the local subscription/payment/access flow using isolated manual/verified-receipt tests; retain existing provider adapters without enabling them. [Saved phased implementation plan](product_billing_access_plan_20261116.md): existing 8.2b–c, 8.3b–g, 8.4c–f, 8.6c and 8.8a,c. UI first, then provider-independent invoice navigation, customer-wide access/restoration tests, and combined acceptance. Risk, trading-process and ML settings remain unchanged.
+
 ## November 15 - provider portability amendment (existing 8.4b-d/g)
 
 NOWPayments remains the only implemented/active crypto adapter. Cryptomus is a possible later replacement or additional adapter, pending owner confirmation; Whop is deferred. Separate provider API/signature handling from invoice/access rules. Pin each checkout to its original provider/environment, namespace external references, retain old receipt processing when new-checkout routing changes, and reject unsupported providers. Test a second synthetic adapter without claiming Cryptomus integration or contacting it. Keep trading, risk and ML unchanged.

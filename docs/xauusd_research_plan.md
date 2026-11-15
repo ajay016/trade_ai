@@ -1,3 +1,7 @@
+## November 16 — product billing only
+
+The [billing-access implementation and test report](product_billing_access_completion_20261116.md) records customer payment navigation and isolated access-restoration tests under existing product phases. No research phase, ML code/data, trading process or risk rule changed. Payment-provider deployment remains separate from research and broker acceptance.
+
 ## November 16 — account expiry and payment notices (existing 8.2b–c / 8.4f / 8.6e–f / 8.8c)
 
 Account cards now distinguish expired app permission, expired trial/subscription, overdue payment, payment review and inactive customer access, with readable UTC deadlines and role-appropriate actions. Explicit **Renew permission & resume** preserves the exact approved risk policy and queues reconciliation; it cannot renew revoked permission or bypass billing. Existing automatic-renewal opt-ins remain unchanged (both saved broker presets currently have renewal off). No operational account activation, orders, payment mutation, worker restart, risk or ML changes.

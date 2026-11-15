@@ -1,0 +1,6 @@
+{% load presentation %}{% if panel_billing.visible %}
+<aside class="billing-access-banner" data-tone="{{ panel_billing.tone }}" aria-label="Subscription notice" role="status">
+<div><strong>{{ panel_billing.title }}</strong><p>{{ panel_billing.message }}</p>
+{% if panel_billing.deadline %}<small>Deadline: {{ panel_billing.deadline|utcstamp }}</small>{% endif %}</div>
+<a class="button primary" href="{{ panel_billing.pay_url }}">{{ panel_billing.action }}</a>
+</aside>{% endif %}

@@ -1,3 +1,9 @@
+## November 16 — billing-access flow (existing 8.2b–c / 8.3b–g / 8.4c–f / 8.6c / 8.8a,c)
+
+**Local PC:** implemented readable customer-wide subscription/payment notices, prominent Pay now links, provider-independent bills with remaining amounts/deadlines, server-side invoice filters, and an idempotent missing-renewal fallback. Existing manual/verified-provider settlement and per-send subscription enforcement are exercised together. Payment restores billing eligibility after all overdue dues clear; management continues and deliberately disabled accounts stay stopped. See [billing-access implementation and test report](product_billing_access_completion_20261116.md) for exact validation, screen navigation and commands.
+
+**Live server:** deployed scheduler supervision, HTTPS, alerts and production end-to-end acceptance remain. **Payment + email:** actual provider selection/configuration and external receipt acceptance remain; existing NOWPayments adapter retained without activation, Whop/Cryptomus deferred. No actual payments, subscription changes, account recovery, trading-process changes, risk changes or ML work in this implementation. No new .env variables or migrations. This is completion of this bounded billing-access scope, not a new phase or a claim of production readiness.
+
 ## November 16 — account expiry and payment notices (existing 8.2b–c / 8.4f / 8.6e–f / 8.8c)
 
 Account cards now distinguish expired app permission, expired trial/subscription, overdue payment, payment review and inactive customer access, with readable UTC deadlines and role-appropriate actions. Explicit **Renew permission & resume** preserves the exact approved risk policy and queues reconciliation; it cannot renew revoked permission or bypass billing. Existing automatic-renewal opt-ins remain unchanged (both saved broker presets currently have renewal off). No operational account activation, orders, payment mutation, worker restart, risk or ML changes.

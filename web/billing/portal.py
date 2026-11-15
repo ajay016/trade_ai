@@ -95,6 +95,10 @@ def customer(request, customer_id=None):
                 except ValueError:raise ValidationError('Choose a whole account allowance.')
                 request_paid_access(request.user,sub.pk,slots)
                 result='Invoice prepared. Paid access begins only after payment is verified.'
+            elif request.POST.get('action')=='renewal_invoice':
+                from .commercial import request_renewal_invoice
+                request_renewal_invoice(request.user,sub.pk)
+                result='Renewal bill prepared. Open the bill below to arrange payment.'
             elif request.POST.get('action')=='rate' and request.user.is_superuser:
                 rate_form=RateForm(request.POST)
                 if rate_form.is_valid():
@@ -120,13 +124,54 @@ def customer(request, customer_id=None):
         change=sub.rate_changes.filter(effective_day__lte=today).order_by('-effective_day').first()
         if change:current_rate=change.rate if change.rate is not None else sub.package.share_percent
         scheduled_rate=sub.rate_changes.filter(effective_day__gt=today).order_by('effective_day').first()
-        try:rows,paging,_=paginate(request,sub.invoices.all(),{'time':'period_start','amount':'amount'},'-time')
+        from .presentation import invoice_rows, invoice_state
+        query=invoice_rows(sub.invoices.all())
+        state_filter=request.GET.get('payment','all');kind_filter=request.GET.get('charge','all')
+        if state_filter not in ('all','unpaid','paid','review') or kind_filter not in ('all','monthly','profit','joining','package_change'):
+            return HttpResponseForbidden('Choose a valid invoice filter.')
+        if state_filter=='unpaid':query=query.filter(paid_at__isnull=True,review_required=False)
+        elif state_filter=='paid':query=query.filter(paid_at__isnull=False)
+        elif state_filter=='review':query=query.filter(review_required=True)
+        if kind_filter=='profit':query=query.filter(kind__in=('profit','profit_adjustment'))
+        elif kind_filter!='all':query=query.filter(kind=kind_filter)
+        try:rows,paging,_=paginate(request,query,{'time':'period_start','amount':'amount'},'-time')
         except ValueError:return HttpResponseForbidden('Invalid table filter.')
-        for inv in rows:inv.balance=payment_balance(inv)
+        for inv in rows:
+            inv.balance=0 if inv.paid_at else inv.remaining
+            inv.state_key,inv.state_label=invoice_state(inv)
+    from .presentation import billing_summary
     return response(request,'billing/customer.html',{'title':'Customer billing' if customer_id else 'My billing',
+        'billing_summary':billing_summary(owner,viewer=request.user),
         'billing_owner':owner,'sub':sub,'access_state':entitlement(sub) if sub else None,'invoices':rows,
-        'paging':paging,'profit_days':sub.profit_days.order_by('-day')[:31] if sub else [],'error':error,'rate_form':rate_form,
+        'paging':paging,'profit_days':sub.profit_days.select_related('invoice').order_by('-day')[:31] if sub else [],'error':error,'rate_form':rate_form,
         'current_rate':current_rate,'scheduled_rate':scheduled_rate},result,400 if error else 200)
+
+
+@never_cache
+@require_http_methods(['GET'])
+def invoice_detail(request, invoice_id):
+    denied=access(request)
+    if denied:return denied
+    permitted=Invoice.objects.select_related('subscription__owner','subscription__package')
+    if not request.user.is_superuser:permitted=permitted.filter(subscription__owner=request.user)
+    invoice=get_object_or_404(permitted,pk=invoice_id)
+    from .presentation import invoice_state, billing_summary
+    from .payment_providers import get_provider
+    from django.conf import settings
+    invoice.remaining=payment_balance(invoice)
+    state,label=invoice_state(invoice)
+    available=False
+    if not invoice.paid_at and not invoice.review_required:
+        try:
+            get_provider(settings.CRYPTO_PROVIDER).configuration()
+            available=True
+        except ValidationError:pass
+    return render(request,'billing/invoice.html',dict(title='Your bill',invoice=invoice,
+        remaining=invoice.remaining,state_key=state,state_label=label,
+        deadline=invoice.due_at or invoice.access_end,online_payment_available=available,
+        daily=DailyProfit.objects.filter(invoice=invoice).first(),
+        billing_summary=billing_summary(invoice.subscription.owner,viewer=request.user),
+        receipts=invoice.manual_payments.filter(voided_at__isnull=True).order_by('-paid_at')[:10]))
 
 
 @never_cache

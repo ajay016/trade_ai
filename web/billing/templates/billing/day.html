@@ -2,7 +2,7 @@
 {% block billing_body %}
 <section class="panel"><h2>{{ day.day }} · Daily profit</h2><p>{{ day.get_status_display }} · {{ day.explanation }}</p>
 <p><strong>Net: {{ day.currency }} {{ day.net|money }}</strong> · Share: {{ day.rate }}% · Minimum profit: {{ day.currency }} {{ day.threshold|money }}</p>
-{% if day.invoice %}<p>Amount due: {{ day.invoice.currency }} {{ day.invoice.amount|money }} · Due {{ day.invoice.due_at|utcstamp }}</p>{% else %}<p>No payment requested for this calculation.</p>{% endif %}</section>
+{% if day.invoice %}<p>Amount due: {{ day.invoice.currency }} {{ day.invoice.amount|money }} · Due {{ day.invoice.due_at|utcstamp }}</p><a class="button primary" href="/billing/invoices/{{ day.invoice.pk }}/">{% if day.invoice.paid_at %}View paid bill{% elif request.user.is_superuser %}Review bill{% else %}Pay now{% endif %}</a>{% else %}<p>No payment requested for this calculation.</p>{% endif %}</section>
 <section class="panel"><h2>Positions included</h2><p>Each fully closed system position includes its realized profit and attributable costs. Open positions, independent manual trades and cash transfers are excluded.</p>
 <div class="table-scroll"><table><thead><tr><th>#</th><th>Account</th><th>Position</th><th>Closed at (UTC)</th><th>Net</th></tr></thead><tbody>
 {% for item in evidence %}<tr><td>{{ evidence.start_index|add:forloop.counter0 }}</td><td>{{ item.label }}</td><td>{{ item.position }}</td><td>{{ item.closed_at|utcstamp }}</td><td>{{ day.currency }} {{ item.net|money }}</td></tr>{% empty %}<tr><td colspan="5">No verified closed positions included.</td></tr>{% endfor %}

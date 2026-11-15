@@ -1,3 +1,9 @@
+## November 16 — billing-access flow (existing 8.2b–c / 8.3b–g / 8.4c–f / 8.6c / 8.8a,c)
+
+**Local PC:** implemented readable customer-wide subscription/payment notices, prominent Pay now links, provider-independent bills with remaining amounts/deadlines, server-side invoice filters, and an idempotent missing-renewal fallback. Existing manual/verified-provider settlement and per-send subscription enforcement are exercised together. Payment restores billing eligibility after all overdue dues clear; management continues and deliberately disabled accounts stay stopped. See [billing-access implementation and test report](product_billing_access_completion_20261116.md) for exact validation, screen navigation and commands.
+
+**Live server:** deployed scheduler supervision, HTTPS, alerts and production end-to-end acceptance remain. **Payment + email:** actual provider selection/configuration and external receipt acceptance remain; existing NOWPayments adapter retained without activation, Whop/Cryptomus deferred. No actual payments, subscription changes, account recovery, trading-process changes, risk changes or ML work in this implementation. No new .env variables or migrations. This is completion of this bounded billing-access scope, not a new phase or a claim of production readiness.
+
 ## November 15 - crypto provider portability (existing 8.4b-d/g, 8.8a,c)
 
 NOWPayments remains selected; Cryptomus is a future candidate awaiting confirmation; Whop is deferred. Shared crypto checkout/settlement now uses provider adapters. Existing checkouts retain their provider/environment, external IDs are scoped by both, old receipts keep working after new-checkout routing changes, and cross-provider callbacks are rejected. Only NOWPayments is implemented. Optional new `WEB_CRYPTO_PROVIDER=nowpayments` is documented in `web/.env.example`; no actual `.env` change required.
