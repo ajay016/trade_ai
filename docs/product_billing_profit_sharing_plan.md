@@ -1,3 +1,7 @@
+## November 15 - provider portability amendment (existing 8.4b-d/g)
+
+NOWPayments remains the only implemented/active crypto adapter. Cryptomus is a possible later replacement or additional adapter, pending owner confirmation; Whop is deferred. Separate provider API/signature handling from invoice/access rules. Pin each checkout to its original provider/environment, namespace external references, retain old receipt processing when new-checkout routing changes, and reject unsupported providers. Test a second synthetic adapter without claiming Cryptomus integration or contacting it. Keep trading, risk and ML unchanged.
+
 # Trial, monthly, profit-sharing and manual-payment plan
 
 ## Current priority — NOWPayments first

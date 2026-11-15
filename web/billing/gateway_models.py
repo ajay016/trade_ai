@@ -4,12 +4,13 @@ from django.db import models
 
 
 class CryptoCheckout(models.Model):
+    provider = models.CharField(max_length=32, default="nowpayments", editable=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     invoice = models.OneToOneField('billing.Invoice', on_delete=models.PROTECT, related_name='crypto_checkout')
     environment = models.CharField(max_length=12)
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=4)
-    provider_invoice_id = models.CharField(max_length=80, unique=True, null=True)
+    provider_invoice_id = models.CharField(max_length=80, null=True)
     url = models.URLField(max_length=500, blank=True)
     state = models.CharField(max_length=20, default='creating')
     explanation = models.CharField(max_length=300, blank=True)
@@ -17,9 +18,15 @@ class CryptoCheckout(models.Model):
     checked_at = models.DateTimeField(null=True)
 
 
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['provider','environment','provider_invoice_id'],name='crypto_provider_invoice_once')]
+
+
 class CryptoPayment(models.Model):
+    provider = models.CharField(max_length=32, default="nowpayments", editable=False)
+    environment = models.CharField(max_length=12, editable=False)
     checkout = models.ForeignKey(CryptoCheckout, on_delete=models.PROTECT, related_name='payments')
-    payment_id = models.CharField(max_length=80, unique=True)
+    payment_id = models.CharField(max_length=80)
     provider_status = models.CharField(max_length=30)
     amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     credited = models.BooleanField(default=False)
@@ -28,8 +35,17 @@ class CryptoPayment(models.Model):
     evidence = models.JSONField(default=dict)
 
 
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['provider','environment','payment_id'],name='crypto_provider_payment_once')]
+
+
 class CryptoEvent(models.Model):
-    digest = models.CharField(max_length=64, unique=True)
+    provider = models.CharField(max_length=32, default="nowpayments", editable=False)
+    environment = models.CharField(max_length=12, editable=False)
+    digest = models.CharField(max_length=64)
     checkout = models.ForeignKey(CryptoCheckout, on_delete=models.PROTECT)
     payment = models.ForeignKey(CryptoPayment, on_delete=models.PROTECT)
     received_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['provider','environment','digest'],name='crypto_provider_event_once')]

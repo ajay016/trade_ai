@@ -36,10 +36,10 @@ class Command(BaseCommand):
                 from billing.scheduler import configure
                 result=configure(actor,options['operation'])
             elif action=='crypto-checkout':
-                from billing.nowpayments import checkout
+                from billing.crypto import checkout
                 item=checkout(actor,options['invoice']);result={'checkout':str(item.pk),'status':item.state,'message':item.explanation}
             elif action=='crypto-check':
-                from billing.nowpayments import verify_payment
+                from billing.crypto import verify_payment
                 item=verify_payment(options['checkout'],options['payment_id']);result={'status':item.state,'message':item.explanation}
             elif action=='change-package':
                 from billing.transitions import request_change

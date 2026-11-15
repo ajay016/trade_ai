@@ -1,4 +1,3 @@
-import hashlib
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
@@ -8,7 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_http_methods
 from .models import Invoice, CryptoCheckout
 from .portal import access, response
-from . import nowpayments
+from . import crypto
 
 
 @never_cache
@@ -23,7 +22,7 @@ def payment(request, invoice_id):
     if request.method=='POST':
         try:
             if request.POST.get('action')=='create':
-                item=nowpayments.checkout(request.user, invoice.pk)
+                item=crypto.checkout(request.user, invoice.pk)
                 notice=item.explanation or 'Checkout is being prepared. Check again shortly.'
             elif request.POST.get('action')=='check':
                 item=get_object_or_404(CryptoCheckout,invoice=invoice)
@@ -33,7 +32,7 @@ def payment(request, invoice_id):
                 supplied=request.POST.get('payment_id','').strip()
                 if supplied and request.user.is_superuser:refs=[supplied]
                 if not refs:raise ValidationError('No payment notification has arrived yet. Wait for confirmation, or ask the administrator to check the payment reference.')
-                for ref in refs[:20]:item=nowpayments.verify_payment(item.pk,ref)
+                for ref in refs[:20]:item=crypto.verify_payment(item.pk,ref)
                 notice=item.explanation
             else:raise ValidationError('Choose a payment action.')
         except ValidationError as exc:error='; '.join(exc.messages)
@@ -50,9 +49,7 @@ def payment(request, invoice_id):
 def ipn(request):
     try:
         if int(request.META.get('CONTENT_LENGTH') or 0)>65536:return JsonResponse({'accepted':False},status=413)
-        data=nowpayments.decode_signed(request.body,request.headers.get('x-nowpayments-sig',''))
-        item=CryptoCheckout.objects.get(pk=data.get('order_id'))
-        nowpayments.verify_payment(item.pk,data.get('payment_id'),event_digest=hashlib.sha256(request.body).hexdigest())
+        crypto.notification('nowpayments',request.body,request.headers)
     except (ValidationError, ValueError, TypeError, CryptoCheckout.DoesNotExist):
         # A non-2xx response lets the provider retry transient verification failures.
         return JsonResponse({'accepted':False},status=400)

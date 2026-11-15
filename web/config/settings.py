@@ -46,6 +46,7 @@ REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"
 PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://localhost:8000")
+CRYPTO_PROVIDER = os.environ.get('WEB_CRYPTO_PROVIDER', 'nowpayments')
 NOWPAYMENTS_ENABLED = os.environ.get('WEB_NOWPAYMENTS_ENABLED', '0') == '1'
 NOWPAYMENTS_ENVIRONMENT = os.environ.get('WEB_NOWPAYMENTS_ENVIRONMENT', 'sandbox')
 NOWPAYMENTS_API_KEY = os.environ.get('WEB_NOWPAYMENTS_API_KEY', '')
