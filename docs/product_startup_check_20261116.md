@@ -12,3 +12,8 @@ Read-only OS and database check. No trading starts/stops, permission renewals, p
 Normal recovery: owner Accounts → Exness demo / IC Markets demo → Activate trading. Current disabled intent means Resume is hidden correctly. Activation uses connection verification, approval and reconciliation before starting. For Customer Exness demo: Customers → target customer → Grant an extension (days/reason, enough to move the trial end into the future), or Billing & payments → actual paid package/verified payment; then View accounts → Renew permission & resume. Check for Listening for signals and a fresh heartbeat; review the displayed error if recovery fails. Do not mark unreceived money paid.
 
 No broker test or actual recovery performed. This records diagnosis and operator navigation only.
+
+## November 16 — real account activation checked, 08:58:54 Dhaka
+
+Owner activated Ajay Real 1 through the panel. Read-only checks initially found waiting-for-worker/stale broker observation. Its assigned MT5 terminal then appeared without an assistant start/recovery action. At 02:58:47 UTC the observer reported READ_ONLY_READY and failures=0. Final 02:58:54 UTC status: Listening for signals, fresh heartbeat at 02:58:52, active lease, execution_connected=true, process RUNNING, last_error=null, attempts=0/fills=0. Approval enabled through November 20. Confirms current connection/publisher/worker readiness, not future fill acceptance. No assistant orders, account changes, risk changes or ML work.
+

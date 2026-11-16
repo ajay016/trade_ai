@@ -1,3 +1,7 @@
+## November 16 — real account activation checked, 08:58:54 Dhaka
+
+Owner activated Ajay Real 1 through the panel. Read-only checks initially found waiting-for-worker/stale broker observation. Its assigned MT5 terminal then appeared without an assistant start/recovery action. At 02:58:47 UTC the observer reported READ_ONLY_READY and failures=0. Final 02:58:54 UTC status: Listening for signals, fresh heartbeat at 02:58:52, active lease, execution_connected=true, process RUNNING, last_error=null, attempts=0/fills=0. Approval enabled through November 20. Confirms current connection/publisher/worker readiness, not future fill acceptance. No assistant orders, account changes, risk changes or ML work.
+
 ## November 16 — startup read-only recheck, 08:42 Dhaka
 
 [Current startup diagnosis](product_startup_check_20261116.md): host startup service is running, one MT5 terminal (Ajay Dmo 3). Owner Exness/IC Markets are now explicitly disabled by saved web control events at 00:04 Dhaka and also have expired app permissions; customer Exness trial/permission expired; real account deliberately disabled. Both preset automatic-renewal flags remain false. This supersedes the earlier running-intent snapshot, not historical evidence. No actual recovery or trading/risk/ML mutation; exact panel steps are in the report.
