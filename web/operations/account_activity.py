@@ -90,6 +90,7 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
             'order_eligibility':'CHECKED_SEPARATELY_PER_SIGNAL',
             'observation_state':runtime.get('state') if fresh else 'unknown',
             'next_action':('Review signal history' if state=='Listening for signals' else
+                'Choose Resume trading on this account card' if state in ('Needs attention','Execution paused') else
                 'Wait for the automatic read-only recovery result' if state in ('Recovering connection','Waiting for recovery','Waiting for gateway') else
                 'Check the terminal connection; the worker will retry automatically' if state=='Waiting for MT5' else
                 'Activate trading when ready' if state=='Disabled' else 'Review account status and recorded reason'),

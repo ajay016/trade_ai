@@ -13,6 +13,26 @@ class RecoveryMessageTests(SimpleTestCase):
 
 
 class AccountMessagesTests(SimpleTestCase):
+    def test_failed_recovery_explains_stopped_state_action_and_conditional_resume(self):
+        for fresh in (False, True):
+            text=health_message('Needs attention','ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED','PRODUCT_GRANT_UNAVAILABLE',fresh)
+            self.assertIn('Trading is stopped because automatic recovery failed',text)
+            self.assertIn('Choose Resume trading',text)
+            self.assertIn('only after the checks pass',text)
+            self.assertNotIn('ACCOUNT_',text);self.assertNotIn('PRODUCT_',text)
+
+    def test_unknown_failure_has_action_without_exposing_private_error(self):
+        for state in ('Needs attention','Execution paused'):
+            text=health_message(state,'PRIVATE_CODE','private credentials',True)
+            self.assertIn('Choose Resume trading',text)
+            self.assertNotIn('private',text);self.assertNotIn('PRIVATE_CODE',text)
+
+    def test_active_recovery_does_not_request_repeated_manual_resume(self):
+        for state in ('Recovering connection','Waiting for recovery','Waiting for gateway'):
+            text=health_message(state,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED','PRODUCT_GRANT_UNAVAILABLE',True)
+            self.assertNotIn('Choose Resume',text)
+            self.assertTrue('Wait' in text or 'automatically' in text)
+
     def test_stale_runtime_error_does_not_hide_current_startup_problem(self):
         text=health_message('Needs attention','ACCOUNT_PORTABLE_START_NOT_CONFIRMED','PRODUCT_GRANT_UNAVAILABLE',False)
         self.assertIn('MT5 startup',text);self.assertNotIn('PRODUCT_',text)

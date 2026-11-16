@@ -1773,7 +1773,46 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertNotIn('Equivalent server commands',self.page.content())
         response=self.context.request.get(f'{self.live_server_url}/controllers/accounts/{self.account.pk}/configuration/')
         self.assertEqual(response.status,403)
+        state.update(state='Recovering connection',message='Checking existing trades.')
+        self.page.evaluate('refreshAutomationCards()')
+        expect(self.page.locator('.automation-feedback')).to_have_text('Checking existing trades.')
+        expect(self.page.get_by_role('button',name='Recovering…',exact=True)).to_be_disabled()
+        state.update(state='Needs attention',message='Recovery failed. Review the account connection.')
+        self.page.evaluate('refreshAutomationCards()')
+        expect(self.page.locator('.automation-feedback')).to_have_text('Recovery failed. Review the account connection.')
+        expect(self.page.get_by_role('button',name='Resume trading',exact=True)).to_be_enabled()
         state.update(state='Listening for signals',message='')
         self.page.evaluate('refreshAutomationCards()')
         expect(self.page.locator('.automation-feedback')).to_contain_text('Recovery complete.')
         expect(self.page.locator('[data-account-resume] button')).to_be_disabled()
+
+    def test_failed_recovery_card_explains_action_for_owner_and_customer(self):
+        import json
+        from operations.account_messages import health_message
+        state={'state':'Needs attention','activated':True,
+               'message':health_message('Needs attention','ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED',None,False)}
+        self.page.route('**/accounts/activity/?*',lambda route:route.fulfill(
+            content_type='application/json',body=json.dumps({str(self.account.pk):state})))
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/recovery-explanation'
+        folder.mkdir(parents=True,exist_ok=True)
+        for role in ('alice','owner'):
+            self.page.set_viewport_size({'width':1440,'height':1000})
+            self.login(role)
+            url='/accounts/' if role=='alice' else f'/users/{self.a.public_id}/accounts/'
+            for environment in ('demo','live'):
+                self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment=environment))
+                self.go(url)
+                badge=self.page.locator('[data-account-heartbeat]')
+                expect(badge).to_contain_text('Trading is stopped because automatic recovery failed.')
+                expect(badge).to_contain_text('Choose Resume trading')
+                expect(badge).to_contain_text('only after the checks pass')
+                expect(self.page.get_by_role('button',name='Resume trading',exact=True)).to_be_visible()
+                self.assertNotIn('ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED',self.page.content())
+                if role=='alice':self.assertNotIn('Equivalent server commands',self.page.content())
+                for width in (1440,768,390):
+                    self.page.set_viewport_size({'width':width,'height':1000})
+                    self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width+1)
+                    badge.scroll_into_view_if_needed()
+                    self.page.screenshot(path=str(folder/f'{role}-{environment}-{width}.png'),animations='disabled')
+                self.page.set_viewport_size({'width':1440,'height':1000})
+            self.logout()

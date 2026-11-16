@@ -212,7 +212,11 @@ document.addEventListener('submit', async event => {
         resume.hidden=!result.activated;
         resume.querySelector('button').disabled=!result.activated;
       }
-    } else {delete form.dataset.requestId;form.dataset.followRecovery='true';}
+    } else {
+      delete form.dataset.requestId;
+      form.dataset.followRecovery='true';
+      form.dataset.recoveryAcknowledgement=result.message;
+    }
     feedback.textContent=result.message;
   } catch(error) {
     feedback.textContent=error.message || 'Check account status before retrying.';
@@ -260,8 +264,16 @@ async function refreshAutomationCards() {
         resume.querySelector('button').disabled=!data.activated || pending || ready || notice.can_resume===false || resume.dataset.busy==='true';
         resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':notice.resume_label || 'Resume trading';
         if(resume.dataset.followRecovery==='true') {
-          scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':data.message || data.state;
-          if(ready || data.state==='Disabled')delete resume.dataset.followRecovery;
+          // Polling can still return the old blocked state immediately after acceptance.
+          // Keep the acknowledgement visible without hiding the recorded account status.
+          if(pending || ready)delete resume.dataset.recoveryAcknowledgement;
+          const acknowledgement=resume.dataset.recoveryAcknowledgement;
+          scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':
+            acknowledgement?acknowledgement+' Latest recorded status: '+(data.message || data.state):data.message || data.state;
+          if(ready || data.state==='Disabled'){
+            delete resume.dataset.followRecovery;
+            delete resume.dataset.recoveryAcknowledgement;
+          }
         }
       }
       const button=scope.querySelector('form[data-account-automation] button');

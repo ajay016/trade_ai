@@ -1,3 +1,5 @@
+November 17 — Recovery warnings now explain stopped trading, the Resume trading action and conditional success. Resume acknowledgement survives the immediate status poll. 15 isolated tests passed, plus the expanded progress/failure browser regression. No trading reload/resume, orders, risk or ML changes. Owner steps and tests: [recovery UI repair](product_recovery_message_ui_20261117.md). No new environment variables.
+
 ## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
 
 Normal UI remains **Accounts → account → Signal history / Trading controls**. **Resume trading** can start listening for new signals after recovery; it is not a no-orders test action. Trading services were not reloaded for this repair.

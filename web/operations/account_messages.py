@@ -1,6 +1,8 @@
 """Customer-facing account health copy; diagnostic codes remain in owner evidence."""
 
 MESSAGES = {
+    'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED': 'Trading is stopped because automatic recovery failed. Choose Resume trading to check the connection and existing trades again. Trading resumes only after the checks pass.',
+    'ACCOUNT_READ_ONLY_CHECK_TIMEOUT': 'The account recovery check took too long. The system will retry automatically.',
     'ACCOUNT_CONFIG_CHECK_TIMEOUT': 'The account setup check took too long. The system will retry automatically.',
     'ACCOUNT_TERMINAL_PROBE_TIMEOUT': 'MT5 did not finish its connection check. Recovery will retry automatically.',
     'ACCOUNT_TERMINAL_UPDATE_RECOVERY_UNCONFIRMED': 'MT5 update recovery could not be confirmed. Review the account before resuming.',
@@ -25,6 +27,17 @@ def health_message(state, worker_code, last_error, fresh):
     code=(last_error if fresh else None) or worker_code
     if state in ('Listening for signals', 'Disabled'):
         return ''
+    # Current supervisor recovery state outranks a previous worker's failure.
+    if state=='Needs attention' and worker_code=='ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED':
+        return MESSAGES[worker_code]
+    if state=='Waiting for gateway':
+        return MESSAGES['WAITING_FOR_GATEWAY_RECOVERY']
+    if state in ('Recovering connection','Waiting for recovery'):
+        return 'Automatic recovery is checking the connection and existing trades. Wait for the result; new entries are paused.'
     if code in MESSAGES:
         return MESSAGES[code]
-    return 'Review account status for the next recovery step.' if state in ('Needs attention','Execution paused') else ''
+    if state=='Needs attention':
+        return 'Trading is stopped and needs a recovery check. Choose Resume trading. If the check fails, use the displayed reason to get help.'
+    if state=='Execution paused':
+        return 'New entries are paused. Choose Resume trading to check the account and existing trades. An unresolved broker action must be verified before entries resume.'
+    return ''

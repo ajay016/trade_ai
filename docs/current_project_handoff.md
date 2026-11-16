@@ -1,3 +1,5 @@
+November 17 — Recovery warnings now explain stopped trading, the Resume trading action and conditional success. Resume acknowledgement survives the immediate status poll. 15 isolated tests passed, plus the expanded progress/failure browser regression. No trading reload/resume, orders, risk or ML changes. Owner steps and tests: [recovery UI repair](product_recovery_message_ui_20261117.md). No new environment variables.
+
 ## November 17 — latest real signal remained queued (read-only)
 
 [Evidence](product_real_queued_signal_20261117.md): message 21063, OPEN GOLD SELLS NOW at November 16 23:42:13 Dhaka, has zero processing attempts on Ajay Real 1; Ajay Dmo 3 recorded both fills. Real worker remains BLOCKED from 21:27:07 Dhaka, no active lease and no subsequent resume event. The previous read-only reconciliation did not start trading or load services. No new zero-margin rejection on this signal: it was never processed. No orders, replay, reload, recovery, risk or ML changes in this check.
