@@ -74,8 +74,9 @@ class GroupReservations:
             raise ValueError('P2_GROUP_SNAPSHOT_CHANGED')
         if state['snapshot'] and stamp(snapshot['at']) < stamp(state['snapshot']['at']):
             raise ValueError('P2_GROUP_OLD_SNAPSHOT')
+        from .native_broker import signed
         for field in ('equity', 'free_margin'):
-            money(snapshot[field])
+            signed(snapshot[field])
         state.update(sequence=snapshot['sequence'], snapshot=deepcopy(snapshot))
 
     @staticmethod
@@ -103,7 +104,7 @@ class GroupReservations:
             if not isinstance(key, str) or not key or key in contracts or leg['allocation'] not in (1, 2):
                 raise ValueError('P2_GROUP_INVALID_ALLOCATION')
             risk, margin = money(leg['risk']), money(leg['margin'])
-            if not risk or not margin or not leg['request_digest']:
+            if not risk or not leg['request_digest']:
                 raise ValueError('P2_GROUP_INVALID_ALLOCATION')
             contracts[key] = dict(allocation=leg['allocation'], request_digest=leg['request_digest'],
                                   risk=str(risk), margin=str(margin))
@@ -119,6 +120,8 @@ class GroupReservations:
                 # A retry returns the old reservation, NEVER a new submission permit.
                 return dict(status='EXISTING', group=deepcopy(old), execution_eligible=False)
             self._snapshot(state, snapshot, now)
+            from .account_funds import require_entry_funds
+            require_entry_funds(snapshot)
             from trading_app.p2.demo.manual_exposure import require_known
             require_known(snapshot)
             if any(k in g['legs'] for k in contracts for g in state['groups'].values()):
@@ -222,7 +225,7 @@ class GroupReservations:
             atomic_json(self.path, state)
             totals = self.exposure(state)
             breach = (self.binding['risk_limit'] is not None and
-                      totals['risk'] > min(money(self.binding['risk_limit']), money(snapshot['equity']))) or (
+                      totals['risk'] > min(money(self.binding['risk_limit']), max(Decimal(0), Decimal(snapshot['equity'])))) or (
                           self.binding['margin_limit'] is not None and totals['margin'] > money(self.binding['margin_limit']))
             return dict(status='BLOCKED' if totals['unknown'] or breach else 'RECONCILED',
                         risk=str(totals['risk']), margin=str(totals['margin']), execution_eligible=False)

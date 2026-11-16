@@ -108,6 +108,11 @@ def account_mode_allowed(snapshot, settings):
 
 def plans(signal, snapshot, settings, now):
     """Revalidate combined risk and broker geometry before either allocation."""
+    from .account_funds import require_entry_equity
+    # Legacy geometry-only simulations omit account funds. Native admission
+    # always requires them; actual broker snapshots include equity_usd.
+    if 'equity_usd' in snapshot:
+        require_entry_equity(snapshot)
     if signal.get('entry_kind') == 'LIMIT':
         from trading_app.p2.demo.pending import limit_plans
         return limit_plans(dict(signal, entry_kind='LIMIT_GEOMETRY'), snapshot, settings, now)

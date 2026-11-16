@@ -5,6 +5,13 @@ from portal.activity_copy import activity_label, activity_guidance
 
 
 class ActivityCopyTests(SimpleTestCase):
+    def test_unfunded_entry_explains_reason_without_promising_replay(self):
+        for code,word in (('P2_ACCOUNT_EQUITY_NOT_POSITIVE','equity'),
+                          ('P2_ACCOUNT_FREE_MARGIN_NEGATIVE','margin')):
+            self.assertIn(word,activity_label(code))
+            self.assertNotIn('P2_',activity_label(code))
+            self.assertIn('does not add funds or replay missed signals',activity_guidance(code))
+
     def test_unknown_values_are_not_echoed_or_misreported_as_success(self):
         for value in ('NEW_PRIVATE_CODE', '/private/secret', '<script>secret</script>', {'secret': 1}):
             label=activity_label(value)

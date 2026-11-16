@@ -212,9 +212,9 @@ class NativeBroker(NativeChecks):
         current_account = self.source.check_identity()
         if balance != signed(current_account.balance) or exposure != current_exposure:
             raise ValueError('P2_DEMO_SNAPSHOT_CHANGED')
-        equity = number(current_account.equity, positive=True)
+        equity = signed(current_account.equity)
         facts.update(account_key=self.account_key(), balance_usd=str(balance), equity_usd=str(equity),
-                     margin_free=str(number(current_account.margin_free)),
+                     margin_free=str(signed(current_account.margin_free)),
                      loss_used_usd=str(max(spent + external_losses + floating_loss,
                                           number(state['baseline_equity']) + cash - equity, Decimal(0))),
                      loss_basis='PERSISTENT_ANCHOR_AND_RECONCILED_DEAL_LOSSES', realized_net_usd=str(closed_net),

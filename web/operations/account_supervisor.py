@@ -12,6 +12,7 @@ from pathlib import Path, PureWindowsPath
 from uuid import uuid4
 import hashlib
 import json
+import logging
 import os
 import subprocess
 from tempfile import TemporaryFile
@@ -32,7 +33,30 @@ TERMINAL_RETRY_CODES = frozenset({
     'ACCOUNT_TERMINAL_SESSION_BUSY',
     'ACCOUNT_TERMINAL_IPC_UNAVAILABLE', 'P2_MT5_CONNECTION_FAILED', 'P2_MT5_ACCOUNT_INFO_UNAVAILABLE',
     'ACCOUNT_PORTABLE_START_NOT_CONFIRMED', 'ACCOUNT_TERMINAL_START_UNCONFIRMED',
+    'ACCOUNT_READ_ONLY_CHECK_TIMEOUT', 'PRODUCT_WAITING_FOR_FIRST_BROKER_QUOTE',
 })
+
+RECOVERY_WAIT_CODES = TERMINAL_RETRY_CODES | {
+    'ACCOUNT_LEASE_BUSY', 'ACCOUNT_PREPARATION_BUSY',
+    'HOST_HEARTBEAT_STALE', 'BROKER_OBSERVATION_STALE',
+}
+
+
+def recovery_failure_code(error, account_id=None):
+    # Validation errors are explicit service codes, not raw subprocess output.
+    # Preserve non-ACCOUNT prefixes too (e.g. HOST_HEARTBEAT_STALE).
+    if isinstance(error, ValidationError) and len(error.messages) == 1:
+        code = error.messages[0]
+        if re.fullmatch(r'[A-Z][A-Z0-9_]{1,63}', code):
+            return code
+    # Retain useful diagnostics without credentials, exception text or locals.
+    trace = error.__traceback__
+    while trace and trace.tb_next:
+        trace = trace.tb_next
+    location = f'{Path(trace.tb_frame.f_code.co_filename).name}:{trace.tb_lineno}' if trace else 'unavailable'
+    logging.getLogger(__name__).error('Account recovery failed account=%s type=%s location=%s',
+                                     account_id, type(error).__name__, location)
+    return 'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED'
 
 
 def private_env():
@@ -157,13 +181,11 @@ class Supervisor:
             row.save();account_auto_recovery.event(row,row.code)
             return True
         except Exception as error:
-            from .account_configuration import failure_code
-            row.state='BLOCKED';row.code=('RECOVERY_INTENT_CHANGED' if isinstance(error,ValidationError)
-                and error.messages==['RECOVERY_INTENT_CHANGED'] else failure_code(error,'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED'))
+            row.state='BLOCKED';row.code=recovery_failure_code(error, row.account_id)
             # IPC can remain offline longer than a single probe. Retry only
             # connection establishment; failed identity/proof/credentials stay
             # blocked and no worker is launched until reconciliation succeeds.
-            if row.code in TERMINAL_RETRY_CODES:
+            if row.code in RECOVERY_WAIT_CODES:
                 row.state='RECOVER_WAIT';row.code='WAITING_FOR_BROKER_RECOVERY'
                 row.next_recovery_at=timezone.now()+timedelta(seconds=60)
             row.save();account_auto_recovery.event(row,row.code)

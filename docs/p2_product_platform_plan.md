@@ -1,3 +1,9 @@
+## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
+
+**Local PC:** repaired shared demo/live zero-margin calculation and reservation validation, separated signed account observations from new-entry funding gates, and fixed paced read-only recovery retries and specific diagnostics. Risk policy, missed messages, running trading services and ML remain unchanged. Synthetic mode tests and isolated PostgreSQL checks are documented in [the repair report](product_zero_margin_recovery_20261116.md). No real-money trades or service reload was performed. The actual order-disabled real-account reconciliation passed at 16:09:41 UTC with one position preserved, zero sends and USD89.75 equity (balance USD90.00), superseding the earlier zero-balance observation. The worker remains BLOCKED with no active lease; it is not claimed listening. The final historical generic recovery error has no retained underlying exception.
+
+**Live server:** controlled deployment and operational acceptance remain. **Payment + email:** unchanged. No new phase, migration or environment variable. Next step is controlled loading and observation of new activity, subject to the no-real-trades boundary; do not replay missed signals.
+
 ## November 16 — billing-access flow (existing 8.2b–c / 8.3b–g / 8.4c–f / 8.6c / 8.8a,c)
 
 **Local PC:** implemented readable customer-wide subscription/payment notices, prominent Pay now links, provider-independent bills with remaining amounts/deadlines, server-side invoice filters, and an idempotent missing-renewal fallback. Existing manual/verified-provider settlement and per-send subscription enforcement are exercised together. Payment restores billing eligibility after all overdue dues clear; management continues and deliberately disabled accounts stay stopped. See [billing-access implementation and test report](product_billing_access_completion_20261116.md) for exact validation, screen navigation and commands.

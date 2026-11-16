@@ -1,3 +1,13 @@
+## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
+
+- `src/trading_app/p2/demo/account_funds.py`: finite positive equity / nonnegative free-margin gates for new entries; signed observations remain available for monitoring/reconciliation.
+- `native_groups.py`, `group_reservations.py`: accept verified zero required margin, retain stop-risk reservation and all identity/funding checks.
+- `native_checks.py`, `native_broker.py`, `engine.py`, `equity_sizing.py`: observe signed account funds and reject unfunded new entries explicitly.
+- `web/operations/account_supervisor.py`: paced retry after read-only timeouts and temporary postchecks; bounded recovery diagnostics without secrets.
+- `web/portal/activity_copy.py`: readable funding rejection reasons.
+- `tests/test_p2_zero_margin_recovery.py`, `web/operations/test_account_supervisor.py`, `web/portal/test_activity_copy.py`: injected demo/live orders, recovery/peer isolation and presentation checks.
+- [Repair report and commands](product_zero_margin_recovery_20261116.md): evidence, limitations and no-real-order testing.
+
 ## November 16 — billing navigation/access files
 
 - `web/billing/presentation.py`: read-only subscription notice, currency-separated outstanding totals and invoice states; confirmed manual/provider aggregates avoid multiplied joins.

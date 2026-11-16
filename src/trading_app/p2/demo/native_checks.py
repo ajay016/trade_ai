@@ -22,7 +22,8 @@ class NativeChecks:
         positions, orders = module.positions_get(), module.orders_get()
         if positions is None or orders is None:
             raise ValueError('P2_DEMO_EXPOSURE_UNKNOWN')
-        equity = number(getattr(account, 'equity', None), positive=True)
+        from .native_broker import signed
+        equity = signed(getattr(account, 'equity', None))
         if self.initial_equity is None:
             self.initial_equity = equity
         source.check_identity()
@@ -42,7 +43,7 @@ class NativeChecks:
             # Execution retains separate reconciled historical-loss accounting.
             'loss_used_usd': str(max(Decimal(0), self.initial_equity - equity)),
             'loss_basis': 'SHADOW_SESSION_EQUITY_DECLINE_ONLY',
-            'margin_free': str(number(getattr(account, 'margin_free', None))),
+            'margin_free': str(signed(getattr(account, 'margin_free', None))),
             'equity_usd': str(equity),
             **self.quote_snapshot(require_fresh_quote=require_fresh_quote),
             **{k: spec[k] for k in ('volume_min', 'volume_max', 'volume_step',
@@ -66,6 +67,8 @@ class NativeChecks:
             raise
 
     def check_pair(self, requests, snapshot, settings):
+        from .account_funds import require_entry_funds
+        require_entry_funds(snapshot)
         if requests[0].get('entry_kind')=='LIMIT':
             from trading_app.p2.demo.pending import check_limit_pair
             return check_limit_pair(self,requests,snapshot,settings)

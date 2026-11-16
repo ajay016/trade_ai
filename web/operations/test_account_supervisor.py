@@ -93,6 +93,47 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.assertEqual((row.state,row.code),('RECOVER_WAIT','WAITING_FOR_BROKER_RECOVERY'))
         self.assertGreater(row.next_recovery_at,timezone.now())
 
+    def test_readonly_timeout_and_temporary_postcheck_failures_retry_both_modes(self):
+        from .account_supervisor import RECOVERY_WAIT_CODES
+        for environment in ('demo', 'live'):
+            self.a.environment=environment;self.a.save()
+            for code in RECOVERY_WAIT_CODES:
+                with self.subTest(environment=environment,code=code):
+                    self.supervisor.step()
+                    row=AccountProcess.objects.get(pk=self.a.pk)
+                    desired=AccountRuntimeControl.objects.get(pk=self.a.pk)
+                    future=Future();future.set_exception(ValidationError(code))
+                    self.supervisor.recovery_jobs[self.a.pk]=future
+                    before=len(self.launched)
+                    self.assertFalse(self.supervisor._finish_recovery(row,desired,self.host))
+                    row.refresh_from_db()
+                    self.assertEqual((row.state,row.code),('RECOVER_WAIT','WAITING_FOR_BROKER_RECOVERY'))
+                    self.assertGreater(row.next_recovery_at,timezone.now())
+                    self.assertEqual(len(self.launched),before)
+
+    def test_recovery_preserves_specific_blockers_and_sanitizes_unknown_errors(self):
+        from .account_supervisor import recovery_failure_code
+        for code in ('BROKER_IDENTITY_MISMATCH','RECOVERY_INTENT_CHANGED',
+                     'P2_MANAGEMENT_UNCONFIRMED','ACCOUNT_OWNER_CLOSE_UNRESOLVED'):
+            self.assertEqual(recovery_failure_code(ValidationError(code)),code)
+        for error in (ValidationError('private password=value'),RuntimeError('private password=value')):
+            with self.assertLogs('operations.account_supervisor',level='ERROR') as logs:
+                self.assertEqual(recovery_failure_code(error),'ACCOUNT_AUTOMATIC_RECOVERY_BLOCKED')
+            self.assertNotIn('password',' '.join(logs.output))
+
+    def test_readonly_timeout_keeps_peer_running_then_recovers_once(self):
+        self.recovering_with_peer()
+        self.supervisor.recovery=Mock(side_effect=ValidationError('ACCOUNT_READ_ONLY_CHECK_TIMEOUT'))
+        self.supervisor.step()
+        row=AccountProcess.objects.get(pk=self.a.pk)
+        self.assertEqual(row.state,'RECOVER_WAIT')
+        self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
+        self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery=Mock(return_value=None)
+        AccountProcess.objects.filter(pk=self.a.pk).update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),2)
+
     def recovering_with_peer(self):
         self.supervisor.step();self.supervisor.children.pop(self.a.pk)
         AccountProcess.objects.filter(pk=self.a.pk).update(state='RECOVER_WAIT',next_recovery_at=timezone.now()-timedelta(seconds=1))

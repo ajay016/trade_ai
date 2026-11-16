@@ -1,3 +1,7 @@
+## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
+
+Product execution repair only; no research/ML changes. See [implementation, tests and remaining deployment limits](product_zero_margin_recovery_20261116.md). No new research phase or changed risk rules.
+
 ## November 16 — product billing only
 
 The [billing-access implementation and test report](product_billing_access_completion_20261116.md) records customer payment navigation and isolated access-restoration tests under existing product phases. No research phase, ML code/data, trading process or risk rule changed. Payment-provider deployment remains separate from research and broker acceptance.

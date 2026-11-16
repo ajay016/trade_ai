@@ -42,6 +42,8 @@ def freeze(equity, overrides=(), *, channel=None):
 
 
 def freeze_entry(snapshot, request=1):
+    from .account_funds import require_entry_equity
+    require_entry_equity(snapshot)
     channel = None
     if snapshot.get('channel_lot_increases') is True and request in (2, 3):
         channel = dict(requested=request, evidence=snapshot.get('channel_loss_evidence', {}),

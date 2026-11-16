@@ -95,7 +95,9 @@ class NativeGroups:
         if loss is None or margin is None:raise ValueError('P2_GROUP_BROKER_CALCULATION_UNAVAILABLE')
         from trading_app.p2.demo.native_broker import signed
         risk=max(Decimal(0),-signed(loss))+number(b.settings.cost_buffer_usd)/2
-        return dict(risk=str(risk),margin=str(number(margin,positive=True)))
+        # Some broker leverage schedules legitimately require zero margin.
+        # Keep risk/funding checks; only missing, negative or nonfinite margin fails.
+        return dict(risk=str(risk),margin=str(number(margin)))
 
     def capture(self, requests=()):
         b=self.broker;store=self.store();state=store.read();at=b.clock()
@@ -158,10 +160,11 @@ class NativeGroups:
             raise ValueError('P2_GROUP_ACCOUNT_CHANGED')
         if b.engine_path.exists() and json.loads(b.engine_path.read_text())!=engine:
             raise ValueError('P2_GROUP_ENGINE_CHANGED')
+        from .native_broker import signed
         snapshot=dict(account_key=b.account_key(),demo=getattr(account,'trade_mode',None)==0,
             complete=True,unowned_exposure=manual['unowned'],manual_exposure=manual,
-            sequence=state['sequence']+1,at=at.isoformat(),equity=str(number(fresh_account.equity,positive=True)),
-            free_margin=str(number(fresh_account.margin_free)),floating_by_group={})
+            sequence=state['sequence']+1,at=at.isoformat(),equity=str(signed(fresh_account.equity)),
+            free_margin=str(signed(fresh_account.margin_free)),floating_by_group={})
         return store,evidence,snapshot
 
     def sync(self):
@@ -266,6 +269,8 @@ class NativeGroups:
                 or any(r['signal_key']!=request['signal_key'] or r['side']!=request['side'] for r in pair)):
             raise ValueError('P2_GROUP_INVALID_PAIR')
         store,evidence,snapshot=self.capture(pair)
+        from .account_funds import require_entry_funds
+        require_entry_funds(snapshot)
         if store.read()['groups']:
             result=store.reconcile(evidence,snapshot=snapshot,now=b.clock())
             if result['status']!='RECONCILED':raise ValueError('P2_GROUP_RECONCILIATION_REQUIRED')

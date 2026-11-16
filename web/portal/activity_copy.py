@@ -38,6 +38,8 @@ LABELS = {
     'P2_MANAGEMENT_PRE_SESSION_OR_REVISED': 'Update predates this session or conflicts with a revised message',
     'P2_GROUP_MARGIN_LIMIT': 'Entry exceeds the available margin allowance',
     'P2_DEMO_COMBINED_MARGIN_LIMIT': 'Combined entries exceed the available margin allowance',
+    'P2_ACCOUNT_EQUITY_NOT_POSITIVE': 'Account equity is zero or below; new trades cannot be opened',
+    'P2_ACCOUNT_FREE_MARGIN_NEGATIVE': 'Available margin is below zero; new trades cannot be opened',
     'P2_MANAGEMENT_AGGREGATE_MARGIN_LIMIT': 'Update exceeds the combined margin allowance',
     'P2_DEMO_STALE_SIGNAL': 'Signal was too old to execute',
     'PROVISIONAL_P2_DEMO_STALE_SIGNAL': 'Early entry signal was too old to execute',
@@ -68,6 +70,8 @@ def activity_label(value):
 
 
 def activity_guidance(code):
+    if code in ('P2_ACCOUNT_EQUITY_NOT_POSITIVE', 'P2_ACCOUNT_FREE_MARGIN_NEGATIVE'):
+        return 'Check your balance, open positions and available margin with your broker. Recovery does not add funds or replay missed signals.'
     if code in ('HEARTBEAT', 'RECOVERED', 'STOPPED'):
         return 'This is a historical report. Check the account card for its current status.'
     if code in ('QUOTE_STALE', 'MANAGEMENT_EXPIRED', 'P2_MANAGEMENT_EXPIRED'):

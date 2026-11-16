@@ -1,3 +1,16 @@
+## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
+
+Normal UI remains **Accounts → account → Signal history / Trading controls**. **Resume trading** can start listening for new signals after recovery; it is not a no-orders test action. Trading services were not reloaded for this repair.
+
+From `trade_ai`, these verification commands use synthetic brokers / the isolated test database:
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_zero_margin_recovery.py
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_account_supervisor operations.test_account_auto_recovery operations.test_recovery_evidence portal.test_activity_copy --keepdb
+```
+
+[Full results and safe operational limits](product_zero_margin_recovery_20261116.md). No new `.env` variables.
+
 ## November 16 — bill navigation and renewal fallback
 
 Normal UI: Customer **Subscription → Pay now**; notices/header/account cards link to the same bill. Owner **Customers → Billing & payments → Review bill → Record verified payment**. A due monthly subscription without a bill offers **Prepare renewal bill**; no terminal command required.
