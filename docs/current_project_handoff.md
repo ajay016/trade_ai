@@ -1,3 +1,7 @@
+## November 16 — real-account missed signals diagnosed (read-only)
+
+[Signal-by-signal evidence and repair targets](product_real_missed_signals_20261116.md). Received entry messages fail before native submission: broker returns valid zero margin on unlimited leverage, but NativeGroups.amounts demands positive margin; offline reproduction returns the same numeric error. Six distinct entries affected, including 12:04/12:53 Dhaka; later details skip unexecuted calls. Separate 12:09 manual-risk-unknown and 09:21 entry-distance outcomes. Worker now needs attention after later recovery failures; broker currently reports zero balance/equity, distinct from positive equity at entry times. No code fix, orders, replay, recovery, settings or ML changes in this diagnosis. Repair remains under existing execution/recovery phases, not new feature phases.
+
 ## November 16 — real account activation checked, 08:58:54 Dhaka
 
 Owner activated Ajay Real 1 through the panel. Read-only checks initially found waiting-for-worker/stale broker observation. Its assigned MT5 terminal then appeared without an assistant start/recovery action. At 02:58:47 UTC the observer reported READ_ONLY_READY and failures=0. Final 02:58:54 UTC status: Listening for signals, fresh heartbeat at 02:58:52, active lease, execution_connected=true, process RUNNING, last_error=null, attempts=0/fills=0. Approval enabled through November 20. Confirms current connection/publisher/worker readiness, not future fill acceptance. No assistant orders, account changes, risk changes or ML work.
