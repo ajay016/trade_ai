@@ -1,3 +1,7 @@
+## November 16 — startup read-only recheck, 08:42 Dhaka
+
+[Current startup diagnosis](product_startup_check_20261116.md): host startup service is running, one MT5 terminal (Ajay Dmo 3). Owner Exness/IC Markets are now explicitly disabled by saved web control events at 00:04 Dhaka and also have expired app permissions; customer Exness trial/permission expired; real account deliberately disabled. Both preset automatic-renewal flags remain false. This supersedes the earlier running-intent snapshot, not historical evidence. No actual recovery or trading/risk/ML mutation; exact panel steps are in the report.
+
 ## November 16 — billing-access flow (existing 8.2b–c / 8.3b–g / 8.4c–f / 8.6c / 8.8a,c)
 
 **Local PC:** implemented readable customer-wide subscription/payment notices, prominent Pay now links, provider-independent bills with remaining amounts/deadlines, server-side invoice filters, and an idempotent missing-renewal fallback. Existing manual/verified-provider settlement and per-send subscription enforcement are exercised together. Payment restores billing eligibility after all overdue dues clear; management continues and deliberately disabled accounts stay stopped. See [billing-access implementation and test report](product_billing_access_completion_20261116.md) for exact validation, screen navigation and commands.
