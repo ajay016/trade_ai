@@ -1,3 +1,7 @@
+November 17 — Supersedes the PC-restart instruction: owner panel now provides Operations → Reload trading services with scoped Windows task/Python-tree checks, confirmation and inline feedback. Account recovery is a prominent red alert; progress/listening have distinct states. 25 isolated tests and the harmless Windows task reload/preservation test passed. No operational trading reload, orders, risk or ML changes; owner executes next. [Panel steps and results](product_panel_service_reload_20261117.md). No new environment variables.
+
+New host_reload.py and product_host_reload.ps1 provide scoped owner service reload; host_reload.js supplies confirmation/progress; verify_host_reload_windows.py/.ps1 test a dummy Windows task. account_controls.html/account_setup.js/account_workspace.css render prominent account alerts. Unit and browser tests cover both flows.
+
 November 17 — Recovery warnings now explain stopped trading, the Resume trading action and conditional success. Resume acknowledgement survives the immediate status poll. 15 isolated tests passed, plus the expanded progress/failure browser regression. No trading reload/resume, orders, risk or ML changes. Owner steps and tests: [recovery UI repair](product_recovery_message_ui_20261117.md). No new environment variables.
 
 Changed: operations/account_messages.py and account_activity.py provide recovery copy/actions; portal/static/portal/account_setup.js preserves resume feedback; matching unit/browser tests cover state transitions and responsive roles.

@@ -7,7 +7,7 @@ from operations.services import _root
 
 
 class Command(BaseCommand):
-    help = 'Run or recover local workers for explicitly activated demo accounts.'
+    help = 'Run, recover or reload local services for explicitly activated accounts.'
     def add_arguments(self, parser):
         parser.add_argument('--host', required=True)
         owner = parser.add_mutually_exclusive_group(required=True)
@@ -17,13 +17,18 @@ class Command(BaseCommand):
         action.add_argument('--check', action='store_true')
         action.add_argument('--scheduled', action='store_true')
         action.add_argument('--recovery-task', choices=['Install','Disable','Status'])
+        action.add_argument('--reload-services', action='store_true')
+        parser.add_argument('--confirm-interruption', action='store_true')
 
     def handle(self, *args, **options):
         users = get_user_model().objects
         actor = users.get(pk=options['owner_id']) if options['owner_id'] else users.get(username=options['owner'])
         _root(actor)
         host = WorkerHost.objects.get(pk=options['host'])
-        if options['check']:
+        if options['reload_services']:
+            from operations.host_reload import reload_services
+            self.stdout.write(reload_services(host,actor,confirmed=options['confirm_interruption']))
+        elif options['check']:
             self.stdout.write(recover_host(host, actor))
         elif options['recovery_task']:
             self.stdout.write(schedule_recovery(host, actor, options['recovery_task']))

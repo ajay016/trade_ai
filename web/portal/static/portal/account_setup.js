@@ -238,10 +238,10 @@ async function refreshAutomationCards() {
     const states=await response.json();
     for (const card of cards) {
       const data=states[card.dataset.accountHeartbeat];
-      if (!data) {card.textContent='Unavailable';continue;}
+      if (!data) {showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'});continue;}
       const scope=card.closest('.account-automation');
       const notice=data.access_notice || {};
-      card.textContent=notice.title ? data.state : [data.state,data.message].filter(Boolean).join(' · ');
+      showAccountHealth(card,data,!!notice.title);
       const access=scope.querySelector('[data-account-access]');
       if(access){
         access.hidden=!notice.title;
@@ -284,8 +284,25 @@ async function refreshAutomationCards() {
         button.textContent=data.activated?'Disable automation':'Activate trading';
       }
     }
-  } catch {cards.forEach(card=>{card.textContent='Status unavailable';});}
+  } catch {cards.forEach(card=>showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'}));}
   finally {checkingCards=false;}
+}
+function showAccountHealth(card,data,hidden=false) {
+  const panel=card.closest('[data-account-health]');
+  const failed=['Needs attention','Execution paused'].includes(data.state);
+  const ready=data.state==='Listening for signals';
+  const off=data.state==='Disabled';
+  const unavailable=data.state==='Status unavailable';
+  if(panel){
+    panel.hidden=hidden;
+    panel.dataset.tone=failed?'danger':ready?'success':off?'neutral':'warning';
+    const title=failed?'Trading needs attention':ready?'Listening for signals':off?'Automation is off':unavailable?'Status could not be checked':'Recovery in progress';
+    const heading=panel.querySelector('[data-health-title]');
+    if(heading.textContent!==title)heading.textContent=title;
+    panel.querySelector('[data-health-icon]').textContent=failed || unavailable?'!':ready?'✓':off?'i':'↻';
+  }
+  const message=data.message || (ready?'Ready to check new signals against this account’s trading rules.':off?'Activate trading when you are ready.':data.state);
+  if(card.textContent!==message)card.textContent=message;
 }
 refreshAutomationCards();
 setInterval(refreshAutomationCards,15000);

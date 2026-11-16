@@ -33,7 +33,7 @@
         <small>Last heartbeat · {{ host.heartbeat_at|default:'Not started' }}</small>
       </article>
       {% empty %}<p>No Windows hosts registered.</p>{% endfor %}
-      <div class="ops-host-links"><a href="{% url 'broker-catalogue' %}">Manage broker catalogue</a><a href="{% url 'terminal-resources' %}">Measure local MT5 resources</a></div>
+      <div class="ops-host-links"><a href="{% url 'host-setup' %}#reload-services">Reload trading services</a><a href="{% url 'broker-catalogue' %}">Manage broker catalogue</a><a href="{% url 'terminal-resources' %}">Measure local MT5 resources</a></div>
     </section>
   </div>
   {% include 'portal/fleet.html' %}

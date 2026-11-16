@@ -13,8 +13,8 @@ Existing phases 8.2b–c / 8.6e–f / 8.8c; no new phase.
 
 ## Steps for the owner
 
-1. Save work, then use Windows **Start → Power → Restart** to load the previously tested background worker/gateway fixes. Restarting only the website does not reload those processes. This briefly interrupts channel-driven management for every running account; existing broker-side SL/TP remain at the broker. The enabled startup task can recover already-activated accounts after Windows login, so eligible new signals can trade once recovery succeeds.
-2. Sign back into Windows. Allow the existing automatic startup task to begin; do not reinstall MT5 or launch duplicate controllers.
+1. **Updated later on November 17: Windows restart is no longer the instructed path.** Use the owner panel's **Operations → Reload trading services**, confirm the host-wide interruption, then check Accounts. See [current steps and reload tests](product_panel_service_reload_20261117.md).
+2. Existing broker-side SL/TP remain. Already-activated accounts may resume new signals after checks pass. Do not reinstall MT5 or launch duplicate controllers.
 3. If the website is not running, open the project in VS Code, open its terminal and run:
 
 ```powershell

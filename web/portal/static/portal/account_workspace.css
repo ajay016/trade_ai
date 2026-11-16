@@ -142,6 +142,18 @@
 .account-automation .account-access-notice small{color:inherit}
 .account-automation .account-access-notice a{justify-self:start;white-space:normal}
 .account-access-notice,.account-automation form{scroll-margin-block:90px}
+.account-automation .account-health{flex:1 0 100%;display:flex;align-items:flex-start;gap:12px;box-sizing:border-box;min-width:0;padding:16px;border-radius:14px;background:#eef1ef;border:1px solid #ccd7d1;color:#36473f}
+.account-automation .account-health[data-tone="danger"]{background:#fff0eb;border-color:#dc9c88;color:#7d2c18;box-shadow:0 3px 12px rgb(125 44 24 / 6%)}
+.account-automation .account-health[data-tone="warning"]{background:#fff6df;border-color:#dec57f;color:#725116}
+.account-automation .account-health[data-tone="success"]{background:#e7f5ee;border-color:#a8d5bf;color:#185a43}
+.account-health-icon{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:20px}
+.account-health [data-health-icon]{background:#f9d3c5;color:#8b311b;font-size:20px;font-weight:800}
+.account-health[data-tone="warning"] [data-health-icon]{background:#f6e7b8;color:#725116}
+.account-health[data-tone="success"] [data-health-icon]{background:#c8e9da;color:#185a43}
+.account-health[data-tone="neutral"] [data-health-icon]{background:#dce4df;color:#36473f}
+.account-health>div{min-width:0}
+.account-automation .account-health strong{display:block;color:inherit;font-size:1.04rem;line-height:1.4;margin-bottom:5px}
+.account-automation .account-health p{margin:0;color:inherit;font-size:.91rem;line-height:1.55}
 
 
 

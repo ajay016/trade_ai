@@ -658,6 +658,11 @@ def host_setup(request):
     from django.core.exceptions import ImproperlyConfigured
     if request.method=='POST':
         try:
+            if request.POST.get('action')=='reload_services':
+                from operations.host_reload import reload_services
+                host=get_object_or_404(WorkerHost,pk=request.POST.get('host'))
+                result=reload_services(host,request.user,confirmed=request.POST.get('confirm_interruption')=='yes')
+                return JsonResponse({'message':result})
             if request.POST.get('action') in ('Install','Disable','Status'):
                 from operations.managed_host import schedule_recovery
                 host=get_object_or_404(WorkerHost,pk=request.POST.get('host'))
@@ -671,6 +676,8 @@ def host_setup(request):
                 int(request.POST.get('capacity','')),int(request.POST.get('concurrency','')))
             messages.success(request,'Hosting entry saved. No service or trading worker was started.')
         except (ValidationError,ValueError,TypeError,ImproperlyConfigured) as exc:
+            if request.POST.get('action')=='reload_services':
+                return JsonResponse({'error':'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check the selected machine.'},status=400)
             messages.error(request,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check the capacity and concurrency fields')
         return redirect('host-setup')
     try:tls=gateway_tls.status()
@@ -679,6 +686,10 @@ def host_setup(request):
     try:
         hosts,paging,headers=paginate(request,WorkerHost.objects.annotate(used=Count('slots')),{'name':'name'},'name')
     except ValueError:return HttpResponse('Invalid table query',status=400)
+    from django.conf import settings
+    import os
+    for host in hosts:
+        host.can_reload=bool(os.name=='nt' and host.enabled and host.name==settings.LOCAL_MT5_NODE)
     return render(request,'portal/host_setup.html',dict(title='Windows hosting',tls=tls,hosts=hosts,paging=paging,headers=headers))
 
 

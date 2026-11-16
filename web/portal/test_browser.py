@@ -1803,6 +1803,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).update(environment=environment))
                 self.go(url)
                 badge=self.page.locator('[data-account-heartbeat]')
+                alert=self.page.locator('[data-account-health]')
+                expect(alert).to_have_attribute('data-tone','danger')
+                expect(alert.locator('[data-health-title]')).to_have_text('Trading needs attention')
                 expect(badge).to_contain_text('Trading is stopped because automatic recovery failed.')
                 expect(badge).to_contain_text('Choose Resume trading')
                 expect(badge).to_contain_text('only after the checks pass')
@@ -1812,7 +1815,43 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 for width in (1440,768,390):
                     self.page.set_viewport_size({'width':width,'height':1000})
                     self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width+1)
-                    badge.scroll_into_view_if_needed()
+                    alert.evaluate("el => el.scrollIntoView({block:'center',behavior:'instant'})")
                     self.page.screenshot(path=str(folder/f'{role}-{environment}-{width}.png'),animations='disabled')
                 self.page.set_viewport_size({'width':1440,'height':1000})
             self.logout()
+
+    def test_owner_service_reload_confirmation_and_feedback_without_navigation(self):
+        from operations.models import WorkerHost
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError
+        self.db(lambda:WorkerHost.objects.create(name='local-pc',display_name='This computer',mode='simulation'))
+        self.login('owner');self.go('/controllers/hosts/')
+        self.page.evaluate('window.reloadMarker=42')
+        self.page.get_by_role('button',name='Reload trading services · This computer',exact=True).click()
+        dialog=self.page.locator('#host-reload-dialog')
+        expect(dialog).to_be_visible()
+        expect(dialog).to_contain_text('all active accounts on this machine')
+        with patch('operations.host_reload.reload_services') as reload:
+            dialog.get_by_role('button',name='Confirm service reload',exact=True).click()
+            reload.assert_not_called()
+        dialog.get_by_role('checkbox').check()
+        with patch('operations.host_reload.reload_services',side_effect=ValidationError('Fixture reload could not be confirmed.')):
+            dialog.get_by_role('button',name='Confirm service reload',exact=True).click()
+            expect(dialog.locator('[data-reload-feedback]')).to_contain_text('could not be confirmed')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/host-reload'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':1000})
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width+1)
+            expect(dialog.get_by_role('button',name='Confirm service reload',exact=True)).to_be_visible()
+            self.page.screenshot(path=str(folder/f'confirmation-{width}.png'),animations='disabled')
+        with patch('operations.host_reload.reload_services',return_value='Service restart requested. Check Accounts.') as reload:
+            dialog.get_by_role('button',name='Confirm service reload',exact=True).click()
+            expect(dialog).not_to_be_visible()
+            expect(self.page.locator('[data-host-reload-result]')).to_contain_text('Service restart requested')
+            self.assertEqual(reload.call_count,1)
+            self.assertTrue(reload.call_args.kwargs['confirmed'])
+        self.assertEqual(self.page.evaluate('window.reloadMarker'),42)
+        self.page.set_viewport_size({'width':1440,'height':1000})
+        self.logout();self.login('alice')
+        self.assertEqual(self.go('/controllers/hosts/').status,403)
