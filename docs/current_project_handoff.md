@@ -1,3 +1,7 @@
+## November 17 — latest real signal remained queued (read-only)
+
+[Evidence](product_real_queued_signal_20261117.md): message 21063, OPEN GOLD SELLS NOW at November 16 23:42:13 Dhaka, has zero processing attempts on Ajay Real 1; Ajay Dmo 3 recorded both fills. Real worker remains BLOCKED from 21:27:07 Dhaka, no active lease and no subsequent resume event. The previous read-only reconciliation did not start trading or load services. No new zero-margin rejection on this signal: it was never processed. No orders, replay, reload, recovery, risk or ML changes in this check.
+
 ## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
 
 **Local PC:** repaired shared demo/live zero-margin calculation and reservation validation, separated signed account observations from new-entry funding gates, and fixed paced read-only recovery retries and specific diagnostics. Risk policy, missed messages, running trading services and ML remain unchanged. Synthetic mode tests and isolated PostgreSQL checks are documented in [the repair report](product_zero_margin_recovery_20261116.md). No real-money trades or service reload was performed. The actual order-disabled real-account reconciliation passed at 16:09:41 UTC with one position preserved, zero sends and USD89.75 equity (balance USD90.00), superseding the earlier zero-balance observation. The worker remains BLOCKED with no active lease; it is not claimed listening. The final historical generic recovery error has no retained underlying exception.
