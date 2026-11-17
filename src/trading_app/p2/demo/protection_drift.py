@@ -32,6 +32,17 @@ def previously_verified(broker, request, attempt):
 
 def attach(broker, request, attempt, evidence, expected):
     from trading_app.p2.demo.engine import confirmed
+    # Observe a manually tightened stop only after the original fill was
+    # verified. This changes no order or approved contract and cannot excuse
+    # missing protection, wider risk, changed TP, identity or volume.
+    direction = 1 if request['side'] == 'BUY' else -1
+    if (previously_verified(broker, request, attempt)
+            and number(evidence['sl']) > 0 and number(expected['sl']) > 0
+            and direction * (number(evidence['sl']) - number(expected['sl'])) > 0
+            and confirmed(request, dict(evidence, sl=expected['sl']))):
+        evidence['sl_tightening'] = dict(policy='OBSERVE_TIGHTER_SL_V1',
+            client_key=request['client_key'], expected_sl=str(expected['sl']),
+            observed_sl=evidence['sl'], unchanged_tp=evidence['tp'], origin='UNESTABLISHED')
     if (number(evidence['tp']) == number(expected['tp'])
             or not previously_verified(broker, request, attempt)):
         return evidence
@@ -47,6 +58,19 @@ def attach(broker, request, attempt, evidence, expected):
         expected_tp=str(expected['tp']), observed_tp=evidence['tp'],
         unchanged_sl=evidence['sl'], origin='UNESTABLISHED')
     return evidence
+
+
+def valid_tightening(request, evidence, expected):
+    proof = evidence.get('sl_tightening', {})
+    direction = 1 if request['side'] == 'BUY' else -1
+    return (proof.get('policy') == 'OBSERVE_TIGHTER_SL_V1'
+            and proof.get('client_key') == request['client_key']
+            and proof.get('expected_sl') == str(expected['sl'])
+            and proof.get('observed_sl') == evidence.get('sl')
+            and proof.get('unchanged_tp') == evidence.get('tp')
+            and number(evidence['sl']) > 0 and number(expected['sl']) > 0
+            and direction * (number(evidence['sl']) - number(expected['sl'])) > 0
+            and number(evidence['tp']) == number(expected['tp']))
 
 
 def valid(request, evidence, expected):

@@ -186,13 +186,17 @@ def confirmed(request, evidence):
     tp_matches=(evidence.get('tp') is not None and number(evidence['tp'])==number(expected['tp']))
     if not tp_matches and evidence.get('tp_drift'):
         tp_matches=valid_tp_drift(request,evidence,expected)
+    from trading_app.p2.demo.protection_drift import valid_tightening
+    sl_matches=(evidence.get('sl') is not None and number(evidence['sl'])==number(expected['sl']))
+    if not sl_matches and evidence.get('sl_tightening'):
+        sl_matches=valid_tightening(request,evidence,expected)
     from .partial_reduction import volume_confirmed
     return (evidence.get('status')=='FILLED' and evidence.get('client_key')==request['client_key'] and
             evidence.get('price') is not None and
             direction*(number(evidence['price'],positive=True)-number(request['sl']))>0 and
             direction*(number(request['tp'])-number(evidence['price'],positive=True))>0 and
             all(evidence.get(k)==request[k] for k in ('side','symbol')) and volume_confirmed(request,evidence) and
-            evidence.get('sl') is not None and number(evidence['sl'])==number(expected['sl']) and tp_matches)
+            sl_matches and tp_matches)
 
 
 def adverse_slippage(request, evidence):
@@ -686,6 +690,8 @@ class Engine:
                     evidence=broker.evidence(leg['request'])
                     if evidence.get('tp_drift'):leg['protection_warning']=evidence['tp_drift']
                     else:leg.pop('protection_warning',None)
+                    if evidence.get('sl_tightening'):leg['observed_sl_tightening']=evidence['sl_tightening']
+                    else:leg.pop('observed_sl_tightening',None)
                     from trading_app.p2.demo.pending import terminal_confirmed
                     status=(evidence['status'] if terminal_confirmed(leg['request'],evidence) or
                             accepted(leg['request'],evidence) else 'UNKNOWN')

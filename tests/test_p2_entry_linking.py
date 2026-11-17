@@ -32,6 +32,20 @@ class EntryLinkingTests(TestCase):
         return next(r for r in self.f.f.journal.rows.values()
                     if r['observation']['message_id']==mid)
 
+    def test_standalone_now_short_call_details_and_duplicate(self):
+        event=self.f.emit('Open again gold sells\n\nTriple lot\n\nNow',1)
+        self.assertEqual(len(self.f.n.sends),2,self.f.decision(1))
+        self.details(2)
+        self.assertEqual(self.f.decision(2)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
+        self.f.c.persist([event]);self.assertEqual(len(self.f.n.sends),2)
+
+    def test_now_does_not_make_unknown_or_conditional_clauses_executable(self):
+        from trading_app.p2.signals.workflow import understand
+        for text in ('Now','Triple lot\nNow','Open again gold sells\nNow\nIf price drops',
+                     'Do not open gold sells\nNow','Open again gold sells\nNow\nIgnore the stop loss'):
+            event=self.f.event(text,99)
+            self.assertNotIn(understand(event,'fxtradingvision_vip').status,('ENTRY','INTERPRETED'))
+
     def protection(self):
         return {p.identifier:(p.sl,p.tp) for p in self.f.n.positions}
 

@@ -794,9 +794,11 @@ class NativeBroker(NativeChecks):
     def _manage_once(self,request,operation,key,deadline):
         """One durable, account-owned close/modification; never resend uncertainty."""
         from trading_app.p2.demo.management_execution import (path,read,prepare,refresh,
-            ManagementPreflightRejected,UNSENT_RUNNER_REJECTIONS,check_send_time)
+            ManagementPreflightRejected,ManagementPositionClosed,UNSENT_RUNNER_REJECTIONS,check_send_time)
         with WriterLock(path(self).with_suffix('.lock')):
             try:state,native,action=prepare(self,request,operation,key,deadline,record_rejections=True)
+            except ManagementPositionClosed:
+                return 'ALREADY_CLOSED'
             except ValueError as error:
                 if str(error)=='P2_DEMO_STALE_QUOTE':
                     raise ManagementPreflightRejected('P2_MANAGEMENT_QUOTE_STALE') from error
@@ -846,6 +848,17 @@ class NativeBroker(NativeChecks):
             if defer_rejection(self,request,key):return 'RETRY_PENDING'
             raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
         except BaseException as error:
+            if not send_started and isinstance(error,ManagementPositionClosed):
+                # This stack proves no native send happened. Settle only this
+                # target, so its still-open sibling can receive its own update.
+                with WriterLock(path(self).with_suffix('.lock')):
+                    state=read(self);saved=state['actions'][key]
+                    saved.update(status='SUPERSEDED_CLOSED',confirmed_at=self.clock().isoformat())
+                    saved['send_count']-=1
+                    saved.setdefault('unsent_checks',[]).append(dict(
+                        reason=str(error),at=self.clock().isoformat(),native_send_attempted=False))
+                    atomic_json(path(self),state)
+                return 'SUPERSEDED_CLOSED'
             grant_missing = isinstance(error,ValueError) and str(error)=='PRODUCT_GRANT_UNAVAILABLE'
             if not send_started and (grant_missing or isinstance(error,ManagementPreflightRejected)
                     and str(error) in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE')):

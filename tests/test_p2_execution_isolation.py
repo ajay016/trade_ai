@@ -200,7 +200,10 @@ class ExecutionIsolationStreamTests(TestCase):
             edited(2,'OPEN EXTRA GOLD SELLS'),lambda:h.assert_state(4,4),
             edited(3,'NEW TRADE IDEA\nSELL GOLD @ 3000\nTP1: 2996\nTP2: 2990\nSL: 3018\n'
                 'Trade accordingly and only trade with money you can afford to LOSE',2),
-            edited(4,'Move SL to 3015',2),edited(5,'Close TP1 here',2),
+            edited(4,'Move SL to 3015',2),
+            # This test targets edited-message routing. Put SELL in profit so
+            # the approved crossed-entry fallback does not also close TP2.
+            lambda:h.price(2995,2995.2),edited(5,'Close TP1 here',2),
             lambda:h.assert_state(4,3),edited(6,'Close TP2 here',2),
             lambda:h.assert_state(4,2),lambda:saved,
             h.message(7,'Close this here',1),lambda:h.assert_state(4,0),

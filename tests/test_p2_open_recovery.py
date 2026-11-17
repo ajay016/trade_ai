@@ -62,6 +62,46 @@ class OpenRecoveryTests(TestCase):
         self.assertTrue(f.c.engine.path.with_suffix('.stop').exists())
         self.assertEqual(len(f.n.sends),2)
 
+    def test_manual_tighter_stop_recovers_without_amendment_or_duplicate(self):
+        for side in ('SELLS','BUYS'):
+            with self.subTest(side=side):
+                s=fixtures.ControllerStreamTests();s.setUp()
+                try:
+                    f=s.f;f.emit('OPEN GOLD '+side,1)
+                    p=f.n.positions[1];p.sl=p.price_open
+                    f.c.engine.stop();before=deepcopy(f.n.sends),deepcopy(f.calls)
+                    report=recover_halt(f.b,f.c.settings,f.f.approval,f.f.secret,
+                                       f.n.root/'recovery.json',f.n.clock.now)
+                    self.assertEqual(report['open_position_count'],2)
+                    self.assertEqual((f.n.sends,f.calls),before)
+                    self.assertEqual(p.sl,p.price_open)
+                    self.assertFalse(f.c.engine.read()['halted'])
+                    self.assertTrue(any(l.get('observed_sl_tightening') for r in
+                        f.c.engine.read()['signals'].values() for l in r['legs']))
+                finally:s.doCleanups()
+
+    def test_manual_wider_stop_or_changed_tp_still_blocks(self):
+        f=self.f;f.emit('OPEN GOLD SELLS',1);self.stop()
+        p=f.n.positions[1];original=p.sl
+        p.sl=original+1
+        with self.assertRaises(ValueError):self.recover()
+        p.sl=p.price_open;p.tp+=1
+        with self.assertRaises(ValueError):self.recover()
+        self.assertEqual(len(f.n.sends),2)
+
+    def test_manual_tighter_stop_without_verified_initial_fill_still_blocks(self):
+        f=self.f;f.emit('OPEN GOLD SELLS',1);self.stop()
+        for p in f.n.positions:p.sl=p.price_open
+        native=f.b.read()
+        for a in native['attempts'].values():a['protection_verified']=False
+        atomic_json(f.b.path,native)
+        state=f.c.engine.read()
+        for r in state['signals'].values():
+            for l in r['legs']:l['status']='UNKNOWN'
+        atomic_json(f.c.engine.path,state)
+        with self.assertRaises(ValueError):self.recover()
+        self.assertEqual(len(f.n.sends),2)
+
     def test_orphan_native_attempt_keeps_halt(self):
         f=self.f;f.emit('OPEN GOLD SELLS',1);self.stop()
         state=f.c.engine.read();state['signals'].clear();atomic_json(f.c.engine.path,state)

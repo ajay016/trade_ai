@@ -15,6 +15,10 @@ class ManagementPreflightRejected(ValueError):
     native_send_attempted = False
 
 
+class ManagementPositionClosed(ManagementPreflightRejected):
+    """Exact broker history proves the target closed before this send."""
+
+
 UNSENT_RUNNER_REJECTIONS = frozenset((
     'P2_MANAGEMENT_STOP_DISTANCE', 'P2_MANAGEMENT_FROZEN',
     'P2_MANAGEMENT_CHECK_REJECTED', 'P2_MANAGEMENT_PRICE_STEP',
@@ -68,6 +72,9 @@ def owned_position(broker,request,evidence):
     positions=broker.source.module.positions_get()
     if positions is None:raise ValueError('P2_MANAGEMENT_EXPOSURE_UNKNOWN')
     found=[p for p in positions if p.identifier==evidence.get('position_id')]
+    if (not found and evidence.get('status')=='CLOSED' and evidence.get('history_verified') is True
+            and evidence.get('client_key')==request['client_key']):
+        raise ManagementPositionClosed('P2_MANAGEMENT_TARGET_CLOSED_BEFORE_SEND')
     if len(found)!=1:raise ValueError('P2_MANAGEMENT_POSITION_NOT_OPEN')
     p=found[0];m=broker.source.module
     from .partial_reduction import volume_confirmed

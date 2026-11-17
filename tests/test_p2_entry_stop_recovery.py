@@ -104,6 +104,62 @@ class EntryStopRecoveryTests(TestCase):
         self.clock.sleep(5);self.quote(3005)
         self.assertEqual(self.direct(),'CONFIRMED');self.assertEqual(self.f.calls[0]['action'],6)
 
+    def close_native(self,index):
+        self.n.close(index,5);self.n.deals[-1].reason=5
+        self.n.deals[-1].time_msc=int(self.clock.now().timestamp()*1000)
+
+    def test_tp1_closes_after_intent_runner_still_updates_and_duplicate_never_sends(self):
+        self.quote(3005)
+        fired=[];first=self.n.positions[0].identifier;runner=self.n.positions[1].identifier
+        runner_ticket=self.n.positions[1].ticket
+        def write(p,v):
+            atomic_json(p,v)
+            if p==path(self.b) and not fired and any(a.get('status')=='ATTEMPTED' and a.get('position_id')==first for a in v.get('actions',{}).values()):
+                fired.append(True);self.close_native(0)
+        with patch('trading_app.p2.demo.native_broker.atomic_json',side_effect=write):
+            event=self.f.update('TP 1 is hit\nMove sl to entry')
+        actions=list(read(self.b)['actions'].values())
+        first_action=next(a for a in actions if a.get('position_id')==first)
+        self.assertEqual(first_action['status'],'SUPERSEDED_CLOSED')
+        self.assertEqual(first_action['send_count'],0)
+        self.assertFalse(first_action['unsent_checks'][-1]['native_send_attempted'])
+        self.assertEqual(self.n.positions[0].identifier,runner)
+        self.assertEqual(self.n.positions[0].sl,self.n.positions[0].price_open)
+        self.assertFalse(self.b.engine_path.with_suffix('.stop').exists())
+        self.assertTrue(all(r['position']==runner_ticket for r in self.f.calls))
+        count=len(self.f.calls);self.c.persist([event]);self.c.reconcile()
+        self.assertEqual(len(self.f.calls),count)
+
+    def test_closed_between_evidence_and_position_read_is_rechecked(self):
+        from trading_app.p2.demo.management_execution import owned_position
+        fired=[]
+        def position(b,r,e):
+            if not fired and read(b)['actions'].get('x',{}).get('status')=='ATTEMPTED':
+                fired.append(True);self.close_native(1)
+            return owned_position(b,r,e)
+        with patch('trading_app.p2.demo.management_execution.owned_position',side_effect=position):
+            self.assertEqual(self.direct(),'SUPERSEDED_CLOSED')
+        self.assertFalse(self.f.calls)
+        self.assertFalse(self.b.engine_path.with_suffix('.stop').exists())
+
+    def test_closure_during_preflight_never_creates_send_intent(self):
+        original=self.m.order_check
+        def check(r):
+            result=original(r);self.close_native(1);return result
+        with patch.object(self.m,'order_check',side_effect=check):
+            self.assertEqual(self.direct(),'ALREADY_CLOSED')
+        self.assertNotIn('x',read(self.b)['actions']);self.assertFalse(self.f.calls)
+
+    def test_missing_position_without_close_history_never_claims_superseded(self):
+        def write(p,v):
+            atomic_json(p,v)
+            if p==path(self.b) and v.get('actions',{}).get('x',{}).get('status')=='ATTEMPTED':
+                self.n.positions[:]=self.n.positions[:1]
+        with patch('trading_app.p2.demo.native_broker.atomic_json',side_effect=write):
+            with self.assertRaises(ValueError):self.direct()
+        self.assertNotEqual(read(self.b)['actions']['x']['status'],'SUPERSEDED_CLOSED')
+        self.assertFalse(self.f.calls)
+
     def test_preflight_rejection_saved_then_crossed_quote_closes(self):
         original=self.m.order_check;checks=[]
         def check(r):

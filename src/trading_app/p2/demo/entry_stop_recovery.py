@@ -37,7 +37,7 @@ def final_quote(broker, request, action, native):
     """Revalidate direction after preflight/durable write; no stale close conversion."""
     if not enabled(action['operation']):
         return
-    from .management_execution import ManagementPreflightRejected, owned_position, check_send_time
+    from .management_execution import ManagementPreflightRejected, ManagementPositionClosed, owned_position, check_send_time
     from .management_retry import contract
     try:
         snapshot = broker.snapshot()
@@ -46,7 +46,21 @@ def final_quote(broker, request, action, native):
             raise ManagementPreflightRejected('P2_MANAGEMENT_QUOTE_STALE') from error
         raise
     check_send_time(broker, action['deadline'], snapshot['quote_at'])
-    p = owned_position(broker, request, broker.evidence(request))
+    def closed(evidence):
+        return (evidence.get('status')=='CLOSED' and evidence.get('history_verified') is True
+                and evidence.get('client_key')==request['client_key']
+                and evidence.get('position_id')==action['position_id'])
+    evidence=broker.evidence(request)
+    if closed(evidence):
+        raise ManagementPositionClosed('P2_MANAGEMENT_TARGET_CLOSED_BEFORE_SEND')
+    try:
+        p = owned_position(broker, request, evidence)
+    except ValueError as error:
+        # TP/SL may execute between the history read and positions_get. A missing
+        # ticket is not proof: re-read this allocation's broker closing history.
+        if str(error)=='P2_MANAGEMENT_POSITION_NOT_OPEN' and closed(broker.evidence(request)):
+            raise ManagementPositionClosed('P2_MANAGEMENT_TARGET_CLOSED_BEFORE_SEND') from error
+        raise
     if contract(p) != action['before_position']:
         raise ValueError('P2_MANAGEMENT_POSITION_CHANGED')
     is_close = action['kind'] == 'CLOSE'

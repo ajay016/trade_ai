@@ -75,6 +75,10 @@ def understand(event, provider):
     # contract. Execute the close; the later complete signal must verify it.
     lines=[clause for line in lines for clause in re.split(
         r'\s+(?:AND THEN|THEN|AND)\s+(?=OPEN(?:ING)?(?: ONE)?(?: NEW)? GOLD (?:BUYS?|SELLS?)\b)',line)]
+    # Standalone urgency is valid only beside a reviewed directional short call.
+    # Do not turn NOW alone, conditional wording or unknown clauses into entries.
+    if any(re.fullmatch(r'(?:NOW )?(?:OPEN|OPENING)(?: ONE)?(?: NEW| MORE| EXTRA| AGAIN)? GOLD (?:BUYS?|SELLS?)(?: POSITION)?(?: NOW)?',line) for line in lines):
+        lines=[line for line in lines if line!='NOW']
     joined='\n'.join(lines)
     first=re.fullmatch(r'CLOSE THE FIRST GOLD (BUYS|SELLS) (?:AROUND|AT) ENTRY',joined)
     if first:
