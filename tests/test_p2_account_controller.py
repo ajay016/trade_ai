@@ -74,6 +74,22 @@ class AccountControllerTests(TestCase):
     def decision(self,mid):
         return next(r.get('demo_decision',{}) for r in self.journal.rows.values() if r['observation']['message_id']==mid)
 
+    def test_recovery_does_not_execute_queued_open_extra_or_stop_update(self):
+        self.emit('OPEN GOLD BUYS',901)
+        before=[(p.ticket,p.volume,p.sl,p.tp) for p in self.n.positions]
+        backlog=[self.event('OPEN GOLD BUYS',902),self.event('OPEN EXTRA GOLD BUYS',903),
+                 self.event('Move all gold stoplosses to 2900',904)]
+        sends=len(self.n.sends);management=len(self.calls)
+        self.clock.sleep(10);self.c=self.make()
+        self.c.persist(backlog)
+        self.assertEqual(len(self.n.sends),sends)
+        self.assertEqual(len(self.calls),management)
+        self.assertEqual([(p.ticket,p.volume,p.sl,p.tp) for p in self.n.positions],before)
+        for mid in (902,903,904):
+            self.assertTrue(self.decision(mid),mid)
+        self.emit('OPEN EXTRA GOLD BUYS',905)
+        self.assertEqual(len(self.n.sends),sends+2,self.decision(905))
+
     def test_first_open_details_tp1_break_even_tp2_and_next_signal(self):
         self.emit('OPEN GOLD BUYS',1)
         self.assertEqual(len(self.n.sends),2,self.decision(1))

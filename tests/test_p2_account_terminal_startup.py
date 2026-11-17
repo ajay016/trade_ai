@@ -14,6 +14,55 @@ from operations.enrollment_probe import deferred_startup_update
 
 
 class TerminalStartupTests(TestCase):
+    def test_cold_recovery_runs_real_handoff_wait_and_keeps_config_until_inspection(self):
+        # Exercise prepare_terminal AND wait_config: mocking both startup waits
+        # concealed the PID-only precheck that killed actual update recovery.
+        for mode in ('demo', 'live'):
+            for successor in (True, False):
+                with self.subTest(mode=mode, successor=successor), TemporaryDirectory() as folder:
+                    root=Path(folder);path=root/'terminal64.exe';(root/'logs').mkdir()
+                    log=root/'logs'/'20261117.log';cfg=root/('signaldesk-'+'b'*32+'.ini')
+                    clock=[0.0];native=Mock();close=Mock()
+                    job=dict(terminal_path=str(path),existing_observer=False,sha256='fixture',workspace=folder,
+                        protected_secret='',account='a',host='h',version='v',server='Fixture',environment=mode,recovery=True)
+                    @contextmanager
+                    def secured(*args):
+                        cfg.write_text('synthetic encrypted-config substitute')
+                        try:yield cfg
+                        finally:cfg.unlink()
+                    def write():
+                        rows=[f'Startup successfully initialized from start config "{cfg}"',
+                              f'LiveUpdate start /update /path:"{root}" /config:"{cfg.name}"']
+                        if successor and clock[0]>=24:rows.append(f'Terminal launched with {cfg}')
+                        log.write_text('\n'.join(rows),encoding='utf-16')
+                    def sleep(seconds):
+                        self.assertTrue(cfg.exists())
+                        clock[0]+=seconds;write()
+                    def inspect(*args,**kwargs):
+                        self.assertTrue(cfg.exists());self.assertGreaterEqual(clock[0],24)
+                        self.assertEqual(kwargs['startup_credentials']['login'],'123')
+                        return Bag(trade_allowed=True,tradeapi_disabled=False),True
+                    process=Mock();process.poll.return_value=0
+                    start=Mock(return_value=process);write()
+                    with patch.object(probe,'verify_launch_file') as verify, \
+                         patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                         patch.object(probe,'unseal',return_value={'login':'123','password':'synthetic'}), \
+                         patch('operations.terminal_start_file.login_config',side_effect=secured), \
+                         patch.object(probe,'deferred_startup_update',return_value=nullcontext()), \
+                         patch.object(probe,'inspect',side_effect=inspect) as inspection, \
+                         patch('operations.enrollment_probe.time.monotonic',side_effect=lambda:clock[0]), \
+                         patch('operations.enrollment_probe.time.sleep',side_effect=sleep):
+                        if successor:
+                            self.assertEqual(probe.prepare_terminal(job,native,lambda p:False,close=close,start=start),
+                                             'ACCOUNT_TERMINAL_TRADING_READY')
+                            inspection.assert_called_once();self.assertEqual(verify.call_count,2)
+                        else:
+                            with self.assertRaisesRegex(ValueError,'PORTABLE_START_NOT_CONFIRMED'):
+                                probe.prepare_terminal(job,native,lambda p:False,close=close,start=start)
+                            inspection.assert_not_called();self.assertLess(clock[0],46)
+                    self.assertFalse(cfg.exists());start.assert_called_once();close.assert_not_called()
+                    native.order_send.assert_not_called()
+
     def test_midnight_journal_recovery_uses_bound_cold_start_once_without_orders(self):
         from datetime import datetime
         from operations.terminal_update_recovery import recover_expired_update_launch

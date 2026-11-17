@@ -1,3 +1,5 @@
+November 17 — [MT5 update-recovery repair and exact test/status/reload commands](product_mt5_update_recovery_20261117.md). Both affected workers recovered after the authorized reload. Use Accounts → status / Signal history; do not replay missed messages or repeat recovery while Listening. No new environment variables.
+
 ## November 16 — bill navigation and renewal fallback
 
 Normal UI: Customer **Subscription → Pay now**; notices/header/account cards link to the same bill. Owner **Customers → Billing & payments → Review bill → Record verified payment**. A due monthly subscription without a bill offers **Prepare renewal bill**; no terminal command required.

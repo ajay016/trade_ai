@@ -11,6 +11,8 @@ MESSAGES = {
     'PRODUCT_GRANT_UNAVAILABLE': 'The trading service is unavailable. Recovery is required before trading can continue.',
     'ACCOUNT_PORTABLE_START_NOT_CONFIRMED': 'MT5 startup has not been confirmed. The connection needs recovery.',
     'ACCOUNT_TERMINAL_START_UNCONFIRMED': 'MT5 is taking longer than expected to start.',
+    'ACCOUNT_TERMINAL_START_FAILED': 'MT5 closed during startup. The system will retry the connection and check existing trades before resuming.',
+    'ACCOUNT_PORTABLE_START_EXITED': 'MT5 closed before startup finished. The system will retry the connection and check existing trades before resuming.',
     'ACCOUNT_TERMINAL_IPC_UNAVAILABLE': 'The account cannot connect to MT5 yet.',
     'WAITING_FOR_BROKER_RECOVERY': 'Waiting for MT5 to reconnect. The system will check again automatically.',
     'WAITING_FOR_GATEWAY_RECOVERY': 'Waiting for the trading service to reconnect. The system will check again automatically.',

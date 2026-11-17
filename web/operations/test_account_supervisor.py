@@ -453,6 +453,49 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.supervisor.step();self.supervisor.recovery.assert_not_called()
         self.assertEqual(AccountProcess.objects.get().state,'BLOCKED');self.assertEqual(len(self.launched),1)
 
+    def test_start_exit_retries_are_paced_then_reconcile_before_single_launch(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        for code in ('ACCOUNT_TERMINAL_START_FAILED','ACCOUNT_PORTABLE_START_EXITED'):
+            with self.subTest(code=code):
+                AccountProcess.objects.update(state='BLOCKED',code=code)
+                self.supervisor.recovery=Mock(side_effect=ValidationError(code))
+                self.supervisor.step()
+                self.assertEqual(AccountProcess.objects.get().state,'RECOVER_WAIT')
+                self.supervisor.recovery.assert_not_called()
+                AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+                self.supervisor.step()
+                self.assertEqual(AccountProcess.objects.get().state,'RECOVER_WAIT')
+                for _ in range(3):self.supervisor.step()
+                self.supervisor.recovery.assert_called_once()
+                self.assertEqual(len(self.launched),1)
+        self.supervisor.recovery=Mock()
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step();self.supervisor.step()
+        self.assertEqual(len(self.launched),2);self.supervisor.recovery.assert_called_once()
+        self.approval.refresh_from_db();self.assertEqual(self.approval.settings_digest,'b'*64)
+
+    def test_retryable_startup_failure_cannot_override_identity_build_or_unknown_effect(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        for code in ('ACCOUNT_TERMINAL_IDENTITY_MISMATCH','ACCOUNT_TERMINAL_BUILD_CHANGED',
+                     'ACCOUNT_OWNER_CLOSE_UNRESOLVED','ACCOUNT_TERMINAL_LOGIN_FAILED'):
+            AccountProcess.objects.update(state='BLOCKED',code='ACCOUNT_TERMINAL_START_FAILED')
+            self.supervisor.recovery=Mock(side_effect=ValidationError(code))
+            self.supervisor.step()
+            AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+            self.supervisor.step();self.supervisor.step()
+            self.assertEqual(AccountProcess.objects.get().state,'BLOCKED')
+            self.assertEqual(AccountProcess.objects.get().code,code)
+            self.supervisor.recovery.assert_called_once();self.assertEqual(len(self.launched),1)
+
+    def test_stop_prevents_legacy_start_failure_recovery(self):
+        from unittest.mock import Mock
+        self.supervisor.step();self.supervisor.children.clear()
+        AccountProcess.objects.update(state='BLOCKED',code='ACCOUNT_TERMINAL_START_FAILED')
+        self.supervisor.recovery=Mock();self.request('stop');self.supervisor.step()
+        self.supervisor.recovery.assert_not_called();self.assertEqual(len(self.launched),1)
+
     def test_terminal_lock_waits_then_reconciles_before_one_launch(self):
         from unittest.mock import Mock
         self.supervisor.step();self.supervisor.children.clear()

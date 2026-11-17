@@ -150,9 +150,14 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
             with login_config(path,credentials,job['server'],protection) as secured:
                 process = start(path,portable,secured,profile) if profile else start(path,portable,secured)
                 with deferred_startup_update(process):
-                    await_start(process,path,running)
                     if portable:
+                        # A vendor update can exit the original process before
+                        # our first poll. The journal-aware wait owns the whole
+                        # handover; a PID-only precheck would delete the encrypted
+                        # login file before the replacement terminal reads it.
                         wait_config(path,process,secured)
+                    else:
+                        await_start(process,path,running)
                     verify_launch_file(path, job['sha256'])
                     info, has_exposure = inspect(mt5,path,job,portable=portable,startup_credentials=credentials)
         if info.trade_allowed and not info.tradeapi_disabled:
