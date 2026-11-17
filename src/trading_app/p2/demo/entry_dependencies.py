@@ -102,7 +102,7 @@ def check(controller, row):
             # Compound close-then-entry and uncertain sends retain their checks.
             continue
         if len(operations) != len(closes) or any(
-                not op['targets'] and op['reason']!='NO_OWNED_OPEN_ALLOCATION'
+                not op['targets'] and op['reason'] not in ('NO_OWNED_OPEN_ALLOCATION','ALREADY_CLOSED')
                 and not later_close_confirmed(controller, workflow, event, op, saved, causal_sources, native)
                 for op in operations):
             raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')

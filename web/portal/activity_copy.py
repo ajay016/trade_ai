@@ -54,7 +54,7 @@ LABELS = {
     'NO_OWNED_OPEN_ALLOCATION': 'No matching open bot trade was found',
     'UNRESOLVED_SOURCE_REFERENCE': 'Could not identify which signal this instruction refers to',
     'CONFIRMED': 'Broker action confirmed', 'P2_MANAGEMENT_EXPIRED': 'Trade-update instruction expired',
-    'RETRY_PENDING': 'Waiting for another permitted attempt', 'ALREADY_CLOSED': 'Trade was already closed',
+    'RETRY_PENDING': 'Waiting for another permitted attempt', 'ALREADY_CLOSED': 'The intended trades were already closed; no update was needed',
     'P2_MANAGEMENT_CHECK_REJECTED': 'MT5 rejected the trade-update check; no update was sent',
     'P2_MANAGEMENT_STOP_DISTANCE': 'The requested stop is too close to the current price',
     'P2_MANAGEMENT_FROZEN': 'MT5 temporarily prevents changes near this price',

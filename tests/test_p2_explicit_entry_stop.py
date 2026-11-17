@@ -50,6 +50,49 @@ class ExplicitEntryStopTests(TestCase):
         self.assertEqual(self.h.protection(), before)
         self.assertEqual(len(self.f.calls), calls)
 
+    def close_native(self, index):
+        self.f.n.close(index, 0)
+        self.f.n.deals[-1].time_msc = int(self.f.n.clock.now().timestamp()*1000)
+        self.f.n.deals[-1].reason = 4
+
+    def test_late_entry_stop_reports_closed_latest_pair_without_touching_older_pair(self):
+        self.open(); older = self.h.protection()
+        self.open(4)
+        self.close_native(3); self.close_native(2)
+        before = len(self.f.calls), len(self.f.n.sends)
+        event = self.f.emit('TP 1 is hit\n+ 120 pips profit\nMove sl to entry', 6)
+        self.assertEqual(self.f.decision(6)['outcome'], 'MANAGEMENT_PROCESSED')
+        state = read(self.f.b)
+        saved = next(e for e in state['events'].values() if e.get('plan',{}).get('message_id')==6)
+        self.assertIn('ALREADY_CLOSED', saved['outcomes'])
+        self.assertFalse(saved['target_outcomes'])
+        self.assertEqual(self.h.protection(), older)
+        self.assertEqual((len(self.f.calls),len(self.f.n.sends)),before)
+        from trading_app.p2.demo.workflow_execution import reconcile_events
+        reconcile_events(state)
+        self.assertEqual(saved['status'], 'PROCESSED')
+        self.f.c = self.f.f.make_controller(); self.f.c.persist([event])
+        self.assertEqual((len(self.f.calls),len(self.f.n.sends)),before)
+
+    def test_identical_edits_keep_link_to_open_runner_and_actual_fill(self):
+        call = self.f.emit('OPEN NEW GOLD SELLS\nTRIPLE LOT', 1)
+        detail = self.h.details(2)
+        for event in (call, detail):
+            self.f.c.persist([replace(event,kind=MessageEventKind.EDIT,
+                edited_at=self.f.n.clock.now(),observed_at=self.f.n.clock.now())])
+        self.close_native(0); self.favorable()
+        runner = self.f.n.positions[0]
+        self.f.emit('TP 1 is hit\n+ 120 pips profit\nMove sl to entry', 3)
+        self.assertEqual(len(self.f.n.positions),1)
+        self.assertEqual(runner.sl,runner.price_open)
+        self.assertEqual(self.f.decision(3)['outcome'],'MANAGEMENT_PROCESSED')
+
+    def test_missing_broker_history_does_not_report_already_closed(self):
+        self.open(); self.f.n.positions.clear()
+        self.f.emit('TP 1 is hit\nMove sl to entry',3)
+        self.assertNotEqual(self.f.decision(3)['outcome'],'MANAGEMENT_PROCESSED')
+        self.assertFalse(any('ALREADY_CLOSED' in e.get('outcomes',[]) for e in read(self.f.b)['events'].values()))
+
     def test_reply_to_older_details_amends_only_older_group(self):
         self.open(); older = [p.identifier for p in self.f.n.positions]
         self.open(4); newer = self.h.protection()

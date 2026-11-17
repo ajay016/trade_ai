@@ -56,6 +56,7 @@ def qualify_unscoped(w,record,snapshot,controller,row):
     """Resolve the latest causal entry anchor, never the last surviving position."""
     from trading_app.p2.demo.entry_context import latest
     opened={r['idea_id'] for r in snapshot['allocations'] if r['state']=='OPEN'}
+    closed=set(snapshot.get('closed_ideas',[]))
     unscoped=[link for link in record['links'] if link['reason'] in
               ('UNIQUE_SOURCE_CONTEXT','AMBIGUOUS_SOURCE_CONTEXT')]
     try:anchor=latest(controller,row)
@@ -75,9 +76,9 @@ def qualify_unscoped(w,record,snapshot,controller,row):
     # has no owned idea, so source-only resolution could otherwise close the old one.
     for link in unscoped:
         candidates=link.get('candidates',link.get('targets',[]))
-        if (not deleted_barrier and not node.get('invalidated') and len(targets)==1 and targets[0] in opened
+        if (not deleted_barrier and not node.get('invalidated') and len(targets)==1 and targets[0] in opened|closed
                 and targets[0] in candidates):
-            link.update(targets=targets[:],reason='OWNED_LATEST_ENTRY_CONTEXT')
+            link.update(targets=targets[:],reason='OWNED_LATEST_ENTRY_ALREADY_CLOSED' if targets[0] in closed else 'OWNED_LATEST_ENTRY_CONTEXT')
         else:
             link.update(targets=[],reason='LATEST_ENTRY_NOT_OPEN_OR_OWNED')
 
@@ -246,7 +247,8 @@ def execute_plan(controller,event_key,*,only_waiting=False):
     annotations=[op['reason'] for op in plan['operations'] if not op['targets']]
     blocks=blocking_operations(plan)
     saved['outcomes']=outcomes+annotations
-    saved['status']='PROCESSED' if outcomes and all(x in SUCCESS for x in outcomes) and not blocks else 'PARTIAL_OR_BLOCKED'
+    completed=outcomes+[x for x in annotations if x=='ALREADY_CLOSED']
+    saved['status']='PROCESSED' if completed and all(x in SUCCESS for x in completed) and not blocks else 'PARTIAL_OR_BLOCKED'
     if any(x in WAITING_CODES for x in outcomes) and all(x in SUCCESS or x in WAITING_CODES for x in outcomes) and not blocks:
         saved['status']='WAITING_PRICE'
     atomic_json(path(broker),state)
@@ -295,7 +297,7 @@ def blocking_operations(plan):
     Preserve their outcomes for review. Unexecuted entries, conditions, unknown
     targets and real broker rejections remain blocking; this changes reporting only.
     """
-    return [op for op in plan['operations'] if not op['targets'] and not (
+    return [op for op in plan['operations'] if not op['targets'] and op['reason']!='ALREADY_CLOSED' and not (
         op['reason']=='CONTEXT_OR_DEPENDENCY_ONLY' and op['operation']['action'] in ('CLAIM','SIZE'))]
 
 
@@ -331,7 +333,8 @@ def reconcile_events(state):
                     event['target_outcomes'][key]=action['status'];changed=True
         outcomes=event['target_outcomes']
         expected=[key for op in event['plan']['operations'] for key in op['action_keys']]
-        status=('PROCESSED' if expected and all(outcomes.get(k) in SUCCESS for k in expected)
+        closed=any(op['reason']=='ALREADY_CLOSED' for op in event['plan']['operations'])
+        status=('PROCESSED' if (expected or closed) and all(outcomes.get(k) in SUCCESS for k in expected)
                 and not blocking_operations(event['plan']) else 'PARTIAL_OR_BLOCKED')
         from trading_app.p2.demo.exit_conditions import WAITING_CODES
         if (any(outcomes.get(k) in WAITING_CODES for k in expected)

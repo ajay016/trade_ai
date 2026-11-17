@@ -5,6 +5,9 @@ from portal.activity_copy import activity_label, activity_guidance
 
 
 class ActivityCopyTests(SimpleTestCase):
+    def test_closed_trade_message_explains_no_update_needed(self):
+        self.assertIn('already closed; no update was needed',activity_label('ALREADY_CLOSED'))
+
     def test_rejected_stop_check_explains_no_update_without_claiming_halt(self):
         self.assertIn('closed at market',activity_label('ENTRY_STOP_CROSSED_CLOSE_CONFIRMED'))
         self.assertIn('no update was sent',activity_label('P2_MANAGEMENT_CHECK_REJECTED'))

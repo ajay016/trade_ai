@@ -52,7 +52,7 @@ def capture(controller, workflow):
         raise ValueError('P2_BINDING_ACCOUNT_MISMATCH')
     before=broker.source.module.positions_get()
     if before is None:raise ValueError('P2_BINDING_EXPOSURE_UNKNOWN')
-    positions=[position_contract(p) for p in before]; allocations=[]
+    positions=[position_contract(p) for p in before]; allocations=[]; closed_clients=set()
     for record in engine['signals'].values():
         for leg in record.get('legs',[]):
             request=leg['request']; client=request['client_key']
@@ -60,11 +60,14 @@ def capture(controller, workflow):
             if not attempt or attempt['request']!=request:raise ValueError('P2_BINDING_NOT_OWNED')
             if (attempt.get('status') == attempt.get('evidence',{}).get('status')
                     and finished(request, attempt.get('evidence',{}))):
+                if attempt['evidence']['status']=='CLOSED':closed_clients.add(client)
                 continue  # A verified closed allocation cannot become open again.
             evidence=broker.evidence(request)
             # Verified closed history need not keep expired source messages alive
             # or block management of unrelated currently open allocations.
-            if finished(request,evidence):continue
+            if finished(request,evidence):
+                if evidence['status']=='CLOSED':closed_clients.add(client)
+                continue
             originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==request['signal_key']]
             deleted=deleted_reference(controller,workflow,request) if not originals else None
             if not originals and not deleted:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
@@ -123,9 +126,18 @@ def capture(controller, workflow):
     broker.source.check_identity()
     if account!=broker.account_key() or controller.engine.read()!=engine or broker.read()['attempts']!=attempts:
         raise ValueError('P2_BINDING_LEDGER_CHANGED')
+    # Keep positive closure evidence separate from executable allocations. Absence
+    # of a position alone cannot prove closure or turn a rejected entry into one.
+    closed_ideas=[]
+    for mid,idea in workflow.state['ideas'].items():
+        legs=engine['signals'].get(fingerprint(idea['source_key']),{}).get('legs',[])
+        if (not idea.get('invalidated') and len(legs)==2
+                and {l['request']['allocation'] for l in legs}=={1,2}
+                and all(l['request']['client_key'] in closed_clients for l in legs)):
+            closed_ideas.append(mid)
     return dict(account_key=account,settings_digest=controller.settings.digest,
                 provider=workflow.provider,chat_id=workflow.chat_id,captured_at=start.isoformat(),
-                allocations=allocations)
+                allocations=allocations,closed_ideas=sorted(closed_ideas))
 
 
 def bind(workflow, record, snapshot, settings, now):
@@ -177,6 +189,8 @@ def bind(workflow, record, snapshot, settings, now):
             reason='PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY'
         elif not link['targets']:
             reason='UNRESOLVED_SOURCE_REFERENCE'
+        elif set(link['targets']).issubset(snapshot.get('closed_ideas',[])):
+            reason='ALREADY_CLOSED'
         else:
             candidates=[r for r in rows if r['idea_id'] in link['targets'] and
                         (op['allocation']=='OPEN' or r['allocation']==int(op['allocation'])) and
