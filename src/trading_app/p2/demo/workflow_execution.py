@@ -161,6 +161,12 @@ def process(controller,row):
             link['operation']=corrected
     binding_path=broker.path.with_name(broker.path.stem+'.workflow-'+fingerprint([w.provider,w.chat_id])[:16]+'.json')
     plan=freeze(binding_path,w,record,snapshot,controller.settings,controller.clock())
+    # New policy is stamped only on newly accepted messages. Loading an upgrade
+    # must never reinterpret an old persisted instruction as a market close.
+    from .entry_stop_recovery import POLICY as ENTRY_STOP_POLICY
+    for item in plan['operations']:
+        if item['operation']['action']=='MOVE_SL_TO_ENTRY':
+            item['operation']['entry_stop_policy']=ENTRY_STOP_POLICY
     by_client={}
     for item in plan['operations']:
         if item['operation']['action']=='HOLD':continue
@@ -219,6 +225,8 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                     else:
                         operation=dict(action=op['action'],allocation=target['allocation'],
                                        expected_position={k:target[k] for k in ('position_id','ticket','volume','entry')})
+                        if op.get('entry_stop_policy'):
+                            operation['entry_stop_policy']=op['entry_stop_policy']
                         if op.get('price') is not None:operation['price']=op['price']
                         band=bounds(op)
                         if band:operation['exit_range']=list(band)

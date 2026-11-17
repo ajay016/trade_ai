@@ -796,7 +796,7 @@ class NativeBroker(NativeChecks):
         from trading_app.p2.demo.management_execution import (path,read,prepare,refresh,
             ManagementPreflightRejected,UNSENT_RUNNER_REJECTIONS,check_send_time)
         with WriterLock(path(self).with_suffix('.lock')):
-            try:state,native,action=prepare(self,request,operation,key,deadline)
+            try:state,native,action=prepare(self,request,operation,key,deadline,record_rejections=True)
             except ValueError as error:
                 if str(error)=='P2_DEMO_STALE_QUOTE':
                     raise ManagementPreflightRejected('P2_MANAGEMENT_QUOTE_STALE') from error
@@ -816,6 +816,14 @@ class NativeBroker(NativeChecks):
             # submission. Any interruption remains conservatively reconcilable.
             self.authorized(management=True);self.management_guard()
             check_send_time(self,deadline,action['quote_at'])
+            from .entry_stop_recovery import final_quote
+            final_quote(self,request,action,native)
+            # Save the executable quote/decision used by the final no-send gate.
+            if action.get('entry_stop_decision'):
+                with WriterLock(path(self).with_suffix('.lock')):
+                    state=read(self);state['actions'][key].update(
+                        entry_stop_decision=action['entry_stop_decision'],quote_at=action['quote_at'])
+                    atomic_json(path(self),state)
             send_started=True
             response_missing=False
             try:

@@ -205,9 +205,10 @@ class ManagementExecutionTests(TestCase):
         with self.assertRaisesRegex(ValueError,'FROZEN'):self.direct(dict(action='CLOSE'))
         self.assertEqual(self.calls,[])
 
-    def test_unplaceable_entry_stop_can_retry_without_repeat_close(self):
+    def test_crossed_runner_closes_after_tp1_without_repeat_close(self):
         self.m.raw.bid=3000.8;self.m.raw.ask=3001
-        self.update('Close TP1');self.assertEqual(len(self.calls),1)
+        self.update('Close TP1');self.assertEqual(len(self.calls),2)
+        self.assertFalse(self.f.f.positions)
         self.m.raw.bid=3012;self.m.raw.ask=3012.2
         protect_runner(self.c);self.assertEqual(len(self.calls),2)
 

@@ -68,13 +68,14 @@ def summarize(rows,native,engine,management,controller,*,now,retention_days,poli
         corroborated=False
         if a['kind']=='CLOSE':
             corroborated=evidence.get('status')=='CLOSED' and evidence.get('history_verified') is True
-        elif evidence.get('status')=='FILLED':
+        elif evidence.get('status')=='FILLED' and a.get('protection'):
             corroborated=all(evidence.get(k) is not None and number(evidence[k])==number(a['protection'][k]) for k in ('sl','tp'))
         corroborated=bool(corroborated and ownership)
         item=dict(action_id=key,trade=req['signal_key'],allocation=req['allocation'],
             trigger='ACTUAL_TP1_TRANSITION' if automatic else 'CHANNEL_INSTRUCTION',
             instruction_revision=event['revision'] if event else None,
-            operation=a['operation'],intent_created_at=a['created_at'],confirmed_at=a.get('confirmed_at'),
+            operation=a['operation'],entry_stop_decision=a.get('entry_stop_decision'),
+            unsent_checks=a.get('unsent_checks',[]),intent_created_at=a['created_at'],confirmed_at=a.get('confirmed_at'),
             journal_status=a['status'],broker_retcode=a.get('retcode'),
             saved_broker_status=evidence.get('status','UNAVAILABLE'),
             corroborated_in_saved_broker_snapshot=corroborated,

@@ -126,11 +126,11 @@ class AccountControllerTests(TestCase):
         from trading_app.p2.demo import management_execution
         original=management_execution.prepare
         failed=set()
-        def prepare(broker,request,operation,key,deadline):
+        def prepare(broker,request,operation,key,deadline,**kwargs):
             if operation['action']=='AMEND_PROTECTION' and key not in failed:
                 failed.add(key)
                 raise ValueError('P2_DEMO_STALE_QUOTE')
-            return original(broker,request,operation,key,deadline)
+            return original(broker,request,operation,key,deadline,**kwargs)
         with patch.object(management_execution,'prepare',side_effect=prepare):
             self.test_extra_later_details_and_reply_close_only_target_child()
         amendments=[a for a in management_execution.read(self.b)['actions'].values()

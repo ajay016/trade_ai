@@ -5,6 +5,13 @@ from portal.activity_copy import activity_label, activity_guidance
 
 
 class ActivityCopyTests(SimpleTestCase):
+    def test_rejected_stop_check_explains_no_update_without_claiming_halt(self):
+        self.assertIn('closed at market',activity_label('ENTRY_STOP_CROSSED_CLOSE_CONFIRMED'))
+        self.assertIn('no update was sent',activity_label('P2_MANAGEMENT_CHECK_REJECTED'))
+        for code in ('P2_MANAGEMENT_CHECK_REJECTED','P2_MANAGEMENT_STOP_DISTANCE','P2_MANAGEMENT_FROZEN'):
+            self.assertNotIn('P2_',activity_label(code))
+            self.assertIn('do not assume the stop moved',activity_guidance(code))
+
     def test_unfunded_entry_explains_reason_without_promising_replay(self):
         for code,word in (('P2_ACCOUNT_EQUITY_NOT_POSITIVE','equity'),
                           ('P2_ACCOUNT_FREE_MARGIN_NEGATIVE','margin')):

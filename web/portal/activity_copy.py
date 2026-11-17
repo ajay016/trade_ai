@@ -55,6 +55,10 @@ LABELS = {
     'UNRESOLVED_SOURCE_REFERENCE': 'Could not identify which signal this instruction refers to',
     'CONFIRMED': 'Broker action confirmed', 'P2_MANAGEMENT_EXPIRED': 'Trade-update instruction expired',
     'RETRY_PENDING': 'Waiting for another permitted attempt', 'ALREADY_CLOSED': 'Trade was already closed',
+    'P2_MANAGEMENT_CHECK_REJECTED': 'MT5 rejected the trade-update check; no update was sent',
+    'P2_MANAGEMENT_STOP_DISTANCE': 'The requested stop is too close to the current price',
+    'P2_MANAGEMENT_FROZEN': 'MT5 temporarily prevents changes near this price',
+    'ENTRY_STOP_CROSSED_CLOSE_CONFIRMED': 'Trade closed at market because price crossed the requested entry stop',
     'WAITING_CONFIRMED_TP1_CLOSE': 'Waiting for confirmed TP1 closure',
     'P2_DEMO_RESTART_CHECK_PASSED': 'Recovery check passed; starting is a separate step',
     'ACCOUNT_RECONCILED_START_SEPARATELY': 'Recovery check passed; starting is a separate step',
@@ -70,6 +74,8 @@ def activity_label(value):
 
 
 def activity_guidance(code):
+    if code in ('P2_MANAGEMENT_CHECK_REJECTED','P2_MANAGEMENT_STOP_DISTANCE','P2_MANAGEMENT_FROZEN'):
+        return 'This check did not send a trade update. Review the position’s current SL/TP and Signal history; do not assume the stop moved. Temporary failures can retry only while the instruction remains valid.'
     if code in ('P2_ACCOUNT_EQUITY_NOT_POSITIVE', 'P2_ACCOUNT_FREE_MARGIN_NEGATIVE'):
         return 'Check your balance, open positions and available margin with your broker. Recovery does not add funds or replay missed signals.'
     if code in ('HEARTBEAT', 'RECOVERED', 'STOPPED'):

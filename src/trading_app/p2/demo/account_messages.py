@@ -74,9 +74,16 @@ def recorded_decision(controller,event):
             if stamp and stamp.utcoffset() is not None:
                 evidence['attempted_at']=stamp.isoformat()
             result['legs'].append(evidence)
-    for saved in read(broker)['events'].values():
+    management=read(broker)
+    for saved in management['events'].values():
         if saved.get('source')==key and saved.get('revision')==revision:
             result['management'].extend(saved.get('outcomes',[]))
+            for item in saved.get('plan',{}).get('operations',[]):
+                for action_key in item['action_keys']:
+                    action=management['actions'].get(action_key,{})
+                    if (action.get('status')=='CONFIRMED' and action.get('kind')=='CLOSE'
+                            and action.get('entry_stop_decision',{}).get('crossed') is True):
+                        result['management'].append('ENTRY_STOP_CROSSED_CLOSE_CONFIRMED')
     return result
 
 

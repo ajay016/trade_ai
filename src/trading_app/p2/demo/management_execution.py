@@ -89,7 +89,7 @@ def refresh(broker):
             if evidence.get('status')=='CLOSED' and evidence.get('history_verified'):
                 action['status']='CONFIRMED' if action['kind']=='CLOSE' else 'SUPERSEDED_CLOSED'
                 action['confirmed_at']=broker.clock().isoformat();changed=True
-            elif action['kind']=='SLTP' and evidence.get('status')=='FILLED':
+            elif action['kind']=='SLTP' and action.get('protection') and evidence.get('status')=='FILLED':
                 raw=broker.source.module.symbol_info(request['symbol'])
                 step=getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
                 try:matches=all(broker_price(evidence[k],step)==number(action['protection'][k]) for k in ('sl','tp'))
@@ -101,7 +101,7 @@ def refresh(broker):
         if changed:atomic_json(path(broker),state)
 
 
-def prepare(broker,request,operation,key,deadline):
+def prepare(broker,request,operation,key,deadline,*,record_rejections=False):
     from trading_app.p2.demo.engine import confirmed
     broker.authorized(management=True)
     if not getattr(broker,'management_enabled',False):raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
@@ -119,6 +119,10 @@ def prepare(broker,request,operation,key,deadline):
     if any(a['status']=='ATTEMPTED' for a in state['actions'].values()):
         raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
     check_send_time(broker,deadline)
+    if previous and previous['operation'].get('entry_stop_policy'):
+        # A caller/heartbeat cannot renew an accepted instruction's original expiry.
+        deadline=min(timestamp(deadline),timestamp(previous['deadline'])).isoformat()
+        check_send_time(broker,deadline)
     attempt=broker.read()['attempts'].get(request['client_key'])
     if not attempt or attempt['request']!=request:raise ValueError('P2_MANAGEMENT_NOT_OWNED')
     evidence=broker.evidence(request)
@@ -147,8 +151,6 @@ def prepare(broker,request,operation,key,deadline):
     quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
     direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)
     freeze=number(getattr(raw,'trade_freeze_level',0))*point
-    if freeze and any(abs(quote-number(x))<=freeze for x in (p.sl,p.tp)):
-        raise ValueError('P2_MANAGEMENT_FROZEN')
     action=dict(client_key=request['client_key'],operation=operation,deadline=deadline,sequence=len(state['actions']),
                 position_ticket=int(p.ticket),position_id=int(p.identifier),status='PREPARED',
                 created_at=broker.clock().isoformat(),quote_at=snapshot['quote_at'])
@@ -160,7 +162,23 @@ def prepare(broker,request,operation,key,deadline):
         # ownership, quote, stop/freeze and risk preflight still runs below.
         for field in ('sequence','created_at','send_count','rejections','unsent_checks'):
             if field in previous:action[field]=previous[field]
-    if operation['action']=='CLOSE':
+    from .entry_stop_recovery import enabled, crossed, defer_check, final_quote
+    entry_policy=enabled(operation)
+    fallback_close=False
+    if entry_policy:
+        check_send_time(broker,deadline,snapshot['quote_at'])
+        # Already-protected positions remain broker-managed, even if a stale
+        # terminal observation temporarily shows their stop as crossed.
+        if direction*(number(p.sl)-number(p.price_open))>=0 and number(p.sl)>0:
+            action.update(kind='SLTP',protection=dict(sl=str(p.sl),tp=str(p.tp)),status='ALREADY_PROTECTED')
+            state['actions'][key]=action;return state,None,action
+        fallback_close=crossed(request,p,snapshot)
+    if freeze and any(abs(quote-number(x))<=freeze for x in (p.sl,p.tp)):
+        if entry_policy:
+            action['kind']='CLOSE' if fallback_close else 'SLTP'
+            return defer_check(broker,state,key,action,'P2_MANAGEMENT_FROZEN',retry=True,record=record_rejections)
+        raise ValueError('P2_MANAGEMENT_FROZEN')
+    if operation['action']=='CLOSE' or fallback_close:
         from .fill_mode import market_fill
         filling=market_fill(raw,product=hasattr(broker,'product_binding'),reason='P2_MANAGEMENT_FOK_UNAVAILABLE')
         native=dict(action=m.TRADE_ACTION_DEAL,symbol=p.symbol,position=int(p.ticket),volume=float(p.volume),
@@ -206,6 +224,9 @@ def prepare(broker,request,operation,key,deadline):
             state['actions'][key]=action;return state,None,action
         distance=max(freeze,number(getattr(raw,'trade_stops_level',0))*point)
         if direction*(quote-number(targets['sl']))<=distance or direction*(number(targets['tp'])-quote)<=distance:
+            if entry_policy:
+                action.update(kind='SLTP',protection=targets)
+                return defer_check(broker,state,key,action,'P2_MANAGEMENT_STOP_DISTANCE',retry=True,record=record_rejections)
             raise ValueError('P2_MANAGEMENT_STOP_DISTANCE')
         # Explicit amendments cannot widen risk beyond the original approved stop.
         if (operation['action'] not in ('AMEND_PROTECTION','AMEND_TP')
@@ -217,9 +238,25 @@ def prepare(broker,request,operation,key,deadline):
         native=dict(action=m.TRADE_ACTION_SLTP,position=int(p.ticket),symbol=p.symbol,
                     sl=float(targets['sl']),tp=float(targets['tp']))
         action.update(kind='SLTP',protection=targets)
-        if previous and targets!=previous['protection']:
+        if previous and previous.get('protection') and targets!=previous['protection']:
             raise ValueError('P2_MANAGEMENT_RETRY_TARGET_CHANGED')
-    if getattr(m.order_check(native),'retcode',None)!=0:raise ValueError('P2_MANAGEMENT_CHECK_REJECTED')
+    try:
+        result=m.order_check(native)
+    except Exception as error:
+        # A failed preflight is known-unsent, unlike a lost order_send reply.
+        # Store the exception class, not arbitrary potentially sensitive text.
+        return defer_check(broker,state,key,action,'P2_MANAGEMENT_CHECK_REJECTED',
+            retry=False,details=dict(retcode=None,error_type=type(error).__name__),record=record_rejections)
+    retcode=getattr(result,'retcode',None)
+    if retcode!=0:
+        from .management_retry import REJECTIONS
+        # order_check cannot place an order. Preserve its reason separately
+        # from order_send responses and retry only explicitly temporary codes.
+        details=dict(retcode=retcode,comment=str(getattr(result,'comment',''))[:240])
+        if result is None:
+            details['last_error']=list(m.last_error()) if hasattr(m,'last_error') else None
+        return defer_check(broker,state,key,action,'P2_MANAGEMENT_CHECK_REJECTED',
+                           retry=retcode in REJECTIONS|{10012,10028,10031},details=details,record=record_rejections)
     broker.authorized(management=True);broker.management_guard()
     check_send_time(broker,deadline,snapshot['quote_at'])
     # Recheck exact live contract after a potentially slow native preflight.
@@ -247,6 +284,7 @@ def prepare(broker,request,operation,key,deadline):
             raise ValueError('P2_MANAGEMENT_FROZEN_TARGET_CHANGED')
         snapshot,quote=check_entry_quote(broker,request,frozen['entry'],band)
         native['price']=float(quote);action['quote_at']=snapshot['quote_at']
+    final_quote(broker,request,action,native)
     state['actions'][key]=action
     return state,native,action
 
@@ -342,8 +380,31 @@ def protect_runner(controller):
         if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE','P2_MANAGEMENT_WAITING_GRANT'):continue
         try:
             controller.arm(require_entry_proof=False)
-            outcome=broker.manage(legs[2],dict(action='MOVE_SL_TO_ENTRY',allocation=2),key,
-                          (controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat())
+            operation=dict(action='MOVE_SL_TO_ENTRY',allocation=2)
+            deadline=(controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat()
+            previous=state['actions'].get(key)
+            if previous:
+                operation=previous['operation']
+                if operation.get('entry_stop_policy'):deadline=previous['deadline']
+            else:
+                # Only a newly observed TP1 exit can authorize the close fallback.
+                # Old TP1 history after restart retains the legacy SL-only behavior.
+                closed_at=(first.get('close') or {}).get('at')
+                if closed_at:
+                    end=timestamp(closed_at)+timedelta(seconds=float(controller.settings.max_processing_age_seconds))
+                    from .exit_conditions import WAITING_CODES
+                    pending_exit=any(op['operation']['action']=='CLOSE'
+                        and target['client_key']==legs[2]['client_key']
+                        and event.get('target_outcomes',{}).get(action_key) in WAITING_CODES
+                        for event in state['events'].values()
+                        for op in event.get('plan',{}).get('operations',[])
+                        for target,action_key in zip(op['targets'],op['action_keys']))
+                    # A channel instruction to wait for a favorable exit wins
+                    # over the automatic runner fallback derived from TP1.
+                    if not pending_exit and controller.started_at<=timestamp(closed_at)<=controller.clock()<end:
+                        from .entry_stop_recovery import POLICY
+                        operation['entry_stop_policy']=POLICY;deadline=end.isoformat()
+            outcome=broker.manage(legs[2],operation,key,deadline)
             if outcome=='RETRY_PENDING':controller.execution_reasons['P2_MANAGEMENT_RETRY_PENDING']+=1
         except ValueError as error:
             # Only the adapter's pre-send proof permits continuing. An identically

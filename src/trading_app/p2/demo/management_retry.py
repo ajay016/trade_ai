@@ -35,7 +35,10 @@ def defer_rejection(broker, request, key):
     with WriterLock(path(broker).with_suffix('.lock')):
         state = read(broker)
         action = state['actions'][key]
-        if (action['status'] != 'ATTEMPTED' or action['kind'] != 'SLTP'
+        from .entry_stop_recovery import enabled
+        retryable_kind=(action['kind']=='SLTP' or
+                        action['kind']=='CLOSE' and enabled(action['operation']))
+        if (action['status'] != 'ATTEMPTED' or not retryable_kind
                 or action.get('retcode') not in REJECTIONS
                 or not unchanged(broker, request, action)):
             return False
