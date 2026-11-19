@@ -42,6 +42,11 @@ class UnsentStreamTests(TestCase):
                 else 'SELL GOLD @ 3000\nTP1: 2996\nTP2: 2990\nSL: 3018')
         def inspect_details():
             batch=next(iter(details(f.c)['details'].values()))
+            self.assertEqual(set(batch['preparation_ms']), {
+                'guard_and_reconcile', 'resolve_allocations', 'checked_snapshot', 'build_operations'})
+            self.assertTrue(all(value >= 0 for value in batch['preparation_ms'].values()))
+            self.assertTrue(all(batch['preview_ms'][item['key']] >= 0 for item in batch['operations']))
+            self.assertLessEqual(batch['preparation_started_at'], batch['at'])
             self.assertEqual([batch['outcomes'][op['key']] for op in sorted(
                 batch['operations'],key=lambda op:op['operation']['allocation'])],expected)
             self.assertEqual(batch['status'],'UPDATED' if expected==['CONFIRMED','CONFIRMED'] else 'PARTIAL_OR_BLOCKED')

@@ -4710,3 +4710,5 @@ Windows execution hosting is independent of web-server lifetime. Activated accou
 2026-11-19 — Product track · 8.4f Exness referral verification is implemented locally. Next is host deployment and customer onboarding acceptance. [Phase 8.4f runbook](product_exness_partner_verification.md)
 
 2026-11-19 — Product plan 8.4f / 8.7: owner report-access deployment check verified locally. Next is Windows VPS acceptance. Operational 8.6e–f / 8.8c: demo runner amendment expiry confirmed; characterize timing before considering performance changes. [Verification runbook](product_exness_partner_verification.md)
+
+2026-11-19 — Product Local PC 8.6g / 8.8c retained-evidence timing measured. The next step is collecting the new preparation and per-allocation timings on fresh activity. [Amendment timing runbook](product_amendment_latency.md)

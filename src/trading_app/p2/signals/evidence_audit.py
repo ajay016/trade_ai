@@ -102,8 +102,13 @@ def amendment_timing(detail, revisions, native_actions):
         matched = bool(item.get('client_key') and action.get('client_key') == item['client_key']
                        and action.get('operation') == op)
         confirmed = action.get('confirmed_at') if matched and action.get('status') == 'CONFIRMED' else None
+        intent = action.get('created_at') if matched else None
         rows.append(dict(allocation=leg, outcome=detail.get('outcomes', {}).get(key),
+            preview_ms=detail.get('preview_ms', {}).get(key),
             receipt_to_prepared_ms=milliseconds(revision['observation']['observed_at'], detail.get('at')),
+            receipt_to_handler_ms=milliseconds(revision['observation']['observed_at'], detail.get('preparation_started_at')),
+            prepared_to_intent_ms=milliseconds(detail.get('at'), intent),
+            intent_to_confirmation_ms=milliseconds(intent, confirmed),
             native_send_count=action.get('send_count') if matched else None,
             confirmation_to_deadline_ms=milliseconds(confirmed, detail.get('deadline'))))
     return rows

@@ -6371,3 +6371,5 @@ Windows now owns the long-running execution host independently of Django's web p
 2026-11-19 — 8.4f · Use Accounts → View connection → Retry partner check. The runbook includes the equivalent product_enrollment partner-check command, migration and isolated test suite. [Phase 8.4f runbook](product_exness_partner_verification.md)
 
 2026-11-19 — 8.4f / 8.7: from trade_ai run `.\web\.venv\Scripts\python.exe web/manage.py product_readiness --check-exness --owner platformowner`. Panel equivalent: Help & readiness → Check Exness connection. For the offline 8.6e–f sequence run `.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_management_unsent_stream.py`. [Verification runbook](product_exness_partner_verification.md) Run `.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_message_evidence_audit.py` to verify the offline amendment timing report.
+
+2026-11-19 — Local 8.6g / 8.8c read-only amendment timing command and four regression commands are in the runbook below. [Amendment timing runbook](product_amendment_latency.md)

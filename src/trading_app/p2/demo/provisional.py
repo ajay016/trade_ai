@@ -3,6 +3,7 @@ from datetime import timedelta
 from dataclasses import replace
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 import json
+from time import perf_counter_ns
 
 from trading_app.p2.demo.delivery import delivery_blocker
 from trading_app.p2.demo.engine import candidate, plans
@@ -331,6 +332,8 @@ def detail_target(controller, row, parsed):
 def amend_details(controller, row, parsed, target):
     from trading_app.p2.demo.workflow_execution import context, SUCCESS
     from trading_app.p2.demo.workflow_binding import capture
+    started_at = controller.clock().isoformat()
+    started = perf_counter_ns()
     state = read(controller)
     if row['key'] in state['details']:
         controller.record_decision(row, 'PROVISIONAL_DETAILS_ALREADY_PROCESSED')
@@ -339,6 +342,7 @@ def amend_details(controller, row, parsed, target):
         raise ValueError('P2_PROVISIONAL_DETAILS_MARKET_REQUIRED')
     controller.guard(require_entry_proof=False)
     controller.reconcile()
+    reconciled = perf_counter_ns()
     record = controller.engine.read()['signals'][target]
     original = verify(controller, record)
     workflow, _ = context(controller, row)
@@ -367,7 +371,9 @@ def amend_details(controller, row, parsed, target):
 
     requests = {leg['request']['client_key']: leg['request'] for leg in record['legs']}
     operations = []
+    before_snapshot = perf_counter_ns()
     snapshot = checked_preview(controller.broker.snapshot, 'DETAILS_SNAPSHOT')
+    after_snapshot = perf_counter_ns()
     for a in owned:
         sl, audit = parsed['stop_loss'], None
         if controller.settings.max_combined_risk_usd == EQUITY_STOP:
@@ -384,7 +390,13 @@ def amend_details(controller, row, parsed, target):
         operations.append(dict(key=key, client_key=a['client_key'], operation=op))
     saved = dict(target_key=target, target_message_id=original['observation']['message_id'],
                  revision=row['revision'], status='PREPARED', operations=operations, outcomes={},
-                 deadline=deadline, at=controller.clock().isoformat(), quote_rejections=quote_rejections)
+                 deadline=deadline, at=controller.clock().isoformat(), quote_rejections=quote_rejections,
+                 preview_ms={}, preparation_started_at=started_at, preparation_ms={
+                     'guard_and_reconcile': round((reconciled - started) / 1e6, 3),
+                     'resolve_allocations': round((before_snapshot - reconciled) / 1e6, 3),
+                     'checked_snapshot': round((after_snapshot - before_snapshot) / 1e6, 3),
+                     'build_operations': round((perf_counter_ns() - after_snapshot) / 1e6, 3),
+                 })
     # Freeze ownership before any send. A crash or duplicate never runs the
     # remaining operations again; native reconciliation resolves uncertain sends.
     state['details'][row['key']] = saved
@@ -396,6 +408,7 @@ def amend_details(controller, row, parsed, target):
         # account. Keep the alias and per-target result so later instructions
         # still address the right pair; never replay an expired detail batch.
         for item in operations:
+            preview_started = perf_counter_ns()
             try:
                 checked_preview(lambda: controller.preview_management(
                     requests[item['client_key']], item['operation'], item['key'], deadline),
@@ -404,6 +417,9 @@ def amend_details(controller, row, parsed, target):
                 if str(error) not in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE'):raise
                 # A stale dry-run snapshot is rebuilt by manage's bounded retry.
                 if str(error)=='P2_MANAGEMENT_EXPIRED':saved['outcomes'][item['key']]=str(error)
+            finally:
+                # Recovery compares each complete frozen item with its original intent.
+                saved['preview_ms'][item['key']] = round((perf_counter_ns() - preview_started) / 1e6, 3)
         for item in operations:
             if item['key'] in saved['outcomes']:continue
             controller.guard(require_entry_proof=False)
