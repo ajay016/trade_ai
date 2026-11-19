@@ -6,6 +6,9 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Never load the repository .env: it belongs to the running trading process.
 load_dotenv(BASE_DIR / ".env")
+EXN_API_BASE_URL = os.environ.get('EXN_API_BASE_URL', '')
+EXN_API_KEY = os.environ.get('EXN_API_KEY', '')
+EXN_PRIVATE_KEY = os.environ.get('EXN_PRIVATE_KEY', '')
 SECRET_KEY = os.environ.get("WEB_SECRET_KEY", "")
 if len(SECRET_KEY) < 32 or SECRET_KEY.startswith("replace-"):
     raise ImproperlyConfigured("Set WEB_SECRET_KEY (at least 32 random characters) in web/.env")

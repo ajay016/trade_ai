@@ -18,9 +18,16 @@ def save_broker(actor, name, active=True):
     return row
 
 
+REGISTRATION_BROKER = 'Exness'
+
+
+def registration_brokers():
+    return Broker.objects.filter(active=True, name__iexact=REGISTRATION_BROKER)
+
+
 def selected_broker(identifier):
     try:
-        return Broker.objects.get(pk=identifier, active=True)
+        return registration_brokers().get(pk=identifier)
     except (Broker.DoesNotExist, ValueError, TypeError, ValidationError):
         raise ValidationError('Select an available broker added by your administrator') from None
 

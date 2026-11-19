@@ -794,13 +794,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         modal=self.page.get_by_role('dialog',name='Add an MT5 account')
         control=modal.locator('select[name="broker_id"]')
         control.locator('xpath=following-sibling::span').click()
-        self.page.locator('.select2-search__field').last.fill('Browser')
-        self.page.get_by_role('option',name='Browser Broker',exact=True).click()
+        self.page.locator('.select2-search__field').last.fill('Exness')
+        self.page.get_by_role('option',name='Exness',exact=True).click()
         modal.get_by_text('Real',exact=True).click()
-        expect(control).to_have_value(str(self.db(lambda:Broker.objects.get(name='Browser Broker').pk)))
+        expect(control).to_have_value(str(self.db(lambda:Broker.objects.get(name='Exness').pk)))
         modal.get_by_text('Demo',exact=True).click()
         self.assertNotIn('Enter my server',modal.inner_text())
-        modal.get_by_label('MT5 server',exact=True).fill('Broker-UserSuppliedServer')
+        modal.get_by_label('MT5 server',exact=True).fill('Exness-UserSuppliedServer')
         modal.get_by_label('Account label',exact=True).fill('Catalogue account')
         modal.get_by_label('MT5 login',exact=True).fill('123456')
         modal.get_by_label('MT5 password',exact=True).fill('browser-fixture-password')
@@ -810,9 +810,30 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(modal.get_by_role('link',name='View connected account')).to_be_visible()
             self.assertEqual(connect.call_count,1)
         self.assertEqual(self.page.url,url)
-        self.assertEqual(self.db(lambda:TradingAccount.objects.get(label='Catalogue account').server),'Broker-UserSuppliedServer')
+        self.assertEqual(self.db(lambda:TradingAccount.objects.get(label='Catalogue account').server),'Exness-UserSuppliedServer')
         expect(modal.locator('[name=password]')).to_have_value('')
         self.assertEqual(self.go('/controllers/brokers/').status,403)
+
+    def test_customer_partner_check_unlocks_activation_on_same_page(self):
+        from uuid import uuid4
+        from unittest.mock import patch
+        from operations.models import WorkerHost, BrokerEnrollment
+        def prepare():
+            TradingAccount.objects.filter(pk=self.account.pk).update(broker='Exness', server='Exness-Real',
+                environment='live', identity_fingerprint='4'*64, partner_status='pending')
+            host=WorkerHost.objects.create(name='fixture-partner')
+            BrokerEnrollment.objects.create(account=self.account, host=host, code='LIVE_LOGIN_VERIFIED',
+                verified_at=timezone.now(), protected_secret=b'fixture')
+        self.db(prepare)
+        self.login(); self.go('/accounts/')
+        card=self.page.locator('.broker-card').filter(has_text=self.account.label)
+        expect(card.get_by_role('button', name='Activate trading')).to_be_disabled()
+        card.get_by_role('link', name='Review partner verification').click()
+        button=self.page.get_by_role('button', name='Retry partner check')
+        with patch('trading.exness_report.lookup', return_value=uuid4()):
+            button.click()
+            expect(self.page.locator('#partner-check')).to_contain_text('Exness partner verified')
+        expect(self.page.get_by_role('button', name='Activate trading')).to_be_enabled()
 
     def test_windows_host_setup_browser_and_unchanged_limits(self):
         from operations.models import WorkerHost
@@ -1109,7 +1130,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.b=U.objects.create_user('bob','bob@example.test','fixture-password')
         self.owner=U.objects.create_superuser('owner','owner@example.test','fixture-password')
         from trading.models import Broker
-        Broker.objects.create(name='Fixture')
+        Broker.objects.create(name='Exness')
         self.package=PackageVersion.objects.create(name='Starter',mode='per_account',price='25',currency='USDT')
         self.sub=grant_trial(self.owner,self.a,self.package,1)
         self.account=TradingAccount.objects.create(owner=self.a,label='Alice account',broker='Fixture',masked_login='***01')
@@ -1357,8 +1378,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             f=self.form('Connect account')
             control=f.locator('select[name="broker_id"]')
             control.locator('xpath=following-sibling::span').click()
-            self.page.get_by_role('option',name='Fixture',exact=True).click()
-            for name,value in [('Account label',label),('MT5 server','demo'),('MT5 login',login),('MT5 password','fixture-password')]:
+            self.page.get_by_role('option',name='Exness',exact=True).click()
+            for name,value in [('Account label',label),('MT5 server','Exness-Demo'),('MT5 login',login),('MT5 password','fixture-password')]:
                 f.get_by_label(name,exact=True).fill(value)
             return f
         f=fill_registration('Added account','123456')

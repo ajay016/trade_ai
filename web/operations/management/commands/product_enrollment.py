@@ -10,7 +10,7 @@ class Command(BaseCommand):
     help = 'Enroll a managed demo account or verify its connection. Never sends orders.'
 
     def add_arguments(self, parser):
-        parser.add_argument('action', choices=['enroll','connect','status'])
+        parser.add_argument('action', choices=['enroll','connect','status','partner-check'])
         parser.add_argument('--user', required=True)
         parser.add_argument('--account', required=True)
 
@@ -23,6 +23,11 @@ class Command(BaseCommand):
                 login = getpass.getpass('Broker account number (hidden): ')
                 password = getpass.getpass('Broker password (hidden): ')
                 result = enroll(actor,options['account'],login,password)
+            elif options['action']=='partner-check':
+                from operations.enrollment import account_access
+                from trading.partner_verification import check
+                account = account_access(actor, options['account'])
+                result = {'partner_status': check(account.pk) or 'not_required', 'orders_sent': 0}
             elif options['action']=='connect':
                 result = connect_once(actor,options['account'])
             else:

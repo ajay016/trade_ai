@@ -5859,3 +5859,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 - `web/operations/fleet.py`: recovery requests a fresh read without stealing an in-progress observer lease.
 - Recovery tests: `test_account_supervisor.py`, `test_account_auto_recovery.py`, `test_managed_host_recovery.py`, `tests/test_p2_account_terminal_startup.py`, `web/scripts/test_product_task_hidden.py`.
 - `docs/product_recovery_20261108.md`: fault-test outcomes, limitations, panel instructions, commands and remaining phases. Private actual-account evidence stays under ignored `data/product_platform/acceptance/recovery_20261108/`.
+
+2026-11-19 — 8.4f · web/trading/exness_report.py signs read-only report requests. web/trading/partner_verification.py binds full client UUIDs to profiles. Migration 0009 preserves existing worker continuity. web/trading/test_partner_verification.py covers claims, retries, permissions and concurrency. [Phase 8.4f runbook](product_exness_partner_verification.md)

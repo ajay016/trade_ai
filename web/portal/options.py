@@ -16,8 +16,8 @@ def options(request,kind):
         if len(term)>100 or not 1<=page<=4000:raise ValueError
     except ValueError:return JsonResponse({'error':'invalid_search'},status=400)
     if kind=='brokers':
-        from trading.models import Broker
-        query=Broker.objects.filter(active=True,name__icontains=term).order_by('name','pk')
+        from trading.catalogue import registration_brokers
+        query=registration_brokers().filter(name__icontains=term).order_by('name','pk')
         convert=lambda row:dict(id=str(row.pk),text=row.name)
     elif kind=='broker-servers':
         from trading.models import BrokerServer

@@ -13,7 +13,7 @@
 <label>MT5 password<input name="password" aria-label="MT5 password" type="password" maxlength="256" autocomplete="new-password" required><small>Use your trading password, not the read-only investor password.</small></label>
 </div>
 <p class="mode-note demo-note">We'll prepare a separate terminal and verify your login. Trading stays off until you activate the account.</p>
-<p class="mode-note real-note">This is a real-money account. Connecting verifies access; trading stays off until you activate it.</p>
+<p class="mode-note real-note">Use the server and login issued by Exness.{% if not request.user.is_superuser %} We'll verify your MT5 login and check that this account appears in our Exness partner report.{% endif %} You can activate trading after verification.</p>
 <div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers %}disabled{% endif %}>Connect account</button></div>
 </form><div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
 </section>

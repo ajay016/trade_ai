@@ -6367,3 +6367,5 @@ Final results: 11, 63 and 4 passed respectively. These are isolated fixtures, no
 Windows now owns the long-running execution host independently of Django's web process. No manual restart is needed after the tested unexpected process failures. Intentional Disable stays disabled. Use Accounts for readiness and Operations for recovery events; a scheduled-task Running state alone does not prove broker readiness. The updated task has execution limit PT0S, minute/logon triggers and IgnoreNew overlap handling.
 
 [Exact website, task-inspection/reinstall and focused regression commands](product_recovery_20261108.md#operator-commands-and-regression-tests). No new environment variables; existing Exness/IC Markets examples remain unchanged. This local task needs its configured Windows user session; server reboot/logoff acceptance remains separate.
+
+2026-11-19 — 8.4f · Use Accounts → View connection → Retry partner check. The runbook includes the equivalent product_enrollment partner-check command, migration and isolated test suite. [Phase 8.4f runbook](product_exness_partner_verification.md)

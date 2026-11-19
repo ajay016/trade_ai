@@ -1,0 +1,41 @@
+# Phase 8.4f · Exness partner verification
+
+## Local PC
+
+Open **Accounts → Add account**. Select the account type and Exness, then enter the exact Exness server, MT5 login and trading password. New registrations accept Exness directory server names beginning with `Exness-`. Existing IC Markets accounts retain their history and controls.
+
+For a customer's real account, SignalDesk first verifies the MT5 connection. It then checks the referred MT5 account in the signed first-level Exness report. An exact match binds the full Exness client UUID to one SignalDesk profile. Additional logins with that UUID can join the original profile within its existing package allowance. The binding survives deletion of an individual trading account. No email matching is involved. Demo accounts and administrators’ own accounts are exempt from the partner check.
+
+| What appears | What to do |
+| --- | --- |
+| Pending partner verification | Confirm MT5 login verification first. Check whether the referral appears under the partner. Choose **View connection → Retry partner check**. |
+| Verification temporarily unavailable | Retry later. The administrator can check the report host, key permission and availability. |
+| Account recovery required | Use the original SignalDesk profile, recover its password, or contact support. The page does not disclose the other profile's email. |
+| Exness partner verified | Return to the account card and choose **Activate trading** when ready. Existing billing, terminal, approval and risk checks still apply. |
+
+Retries are available after 30 seconds. Requests sign the exact paginated GET path and only go to the two configured Exness hostnames over HTTPS. Report rows are matched in memory against an MT5-proven account fingerprint. Only the ownership claim, account status and check time are persisted. Resume, management and dispatch do not make a partner API request. The migration marks formerly inactive customer real Exness accounts as pending and preserves existing running and close-only workers.
+
+### Configuration and operator commands
+
+Run these from the `trade_ai` directory. Django reads its private `web/.env`. The three variables are `EXN_API_BASE_URL` (locally verified value `https://api.exness-api.com`, other dashboard-listed origin `https://api.exness.com`), `EXN_API_KEY` (Partnership read key) and `EXN_PRIVATE_KEY` (corresponding hex Ed25519 signing key). Keep secrets out of commands and source control.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate trading
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+.\web\.venv\Scripts\python.exe web/manage.py product_enrollment partner-check --user "<authorized username>" --account "<account UUID>"
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py trading tests.test_product_acceptance operations.test_entry_access operations.test_account_auto_recovery operations.test_runtime_controls operations.test_runtime_lease portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure portal.test_browser.TemplateBrowserTests.test_broker_catalogue_owner_edit_and_customer_search portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --keepdb
+```
+
+The CLI is the equivalent of the partner retry button. The test runner uses a separate PostgreSQL cluster, synthetic customers, mocked broker responses and blank API keys. The signed production-reader smoke check was separate and returned two distinct MT5 logins linked to one full client UUID. No order is part of this check.
+
+### Verified locally on November 19
+
+The 83-test PostgreSQL suite passed, including three Chromium panel flows. It covered registration capacity, a second login for the same customer, competing profiles, authenticated retries, report outages, control and lease checks, and resume using saved proof. The local product database applied trading migration 0009. The live Exness smoke check read report data only. No real customer account was activated as part of these tests.
+
+## Live server
+
+Set the three partner variables in the deployed Django environment, apply the migration, and check report reachability from the Windows hosting IP. Complete one live-host customer onboarding acceptance check. Partner attribution only covers records Exness makes visible to this partner. Separate Exness client identities cannot be tied to a single person using this report.
+
+## Payment + email
+
+This onboarding change does not require a payment provider or an email match. Subscription and payment deployment retain their existing scope.

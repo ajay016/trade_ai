@@ -55,8 +55,8 @@ def decode(action, post):
 
 
 def account_form():
-    from trading.models import Broker
-    active = Broker.objects.filter(active=True)
+    from trading.catalogue import registration_brokers
+    active = registration_brokers()
     return {'request_id': str(uuid4()), 'brokers': list(active.order_by('name', 'pk')[:25]),
             'has_brokers': active.exists()}
 

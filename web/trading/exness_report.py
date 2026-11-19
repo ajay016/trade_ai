@@ -1,0 +1,94 @@
+"""Read the first-level Exness partner report. Credentials never leave the configured Exness host."""
+import base64
+import hashlib
+import hmac
+import http.client
+import json
+import time
+from uuid import UUID
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from django.conf import settings
+from django.views.decorators.debug import sensitive_variables
+
+
+class ReportUnavailable(Exception):
+    pass
+
+
+def encode(data):
+    return base64.urlsafe_b64encode(data).rstrip(b'=').decode('ascii')
+
+
+@sensitive_variables()
+def read_page(offset, timeout):
+    hosts = {'https://api.exness.com': 'api.exness.com', 'https://api.exness-api.com': 'api.exness-api.com'}
+    host = hosts.get(settings.EXN_API_BASE_URL)
+    if not host or not settings.EXN_API_KEY:
+        raise ReportUnavailable
+    path = f'/v1/partnership/reports/clients/accounts?limit=100&offset={offset}'
+    timestamp = time.time_ns() // 1_000_000
+    payload = json.dumps(dict(api_key=settings.EXN_API_KEY, idempotency_key='', timestamp=timestamp,
+        sign_version=1, method='GET', path=path, body_hash=encode(hashlib.sha256(b'').digest())),
+        separators=(',', ':')).encode()
+    conn = http.client.HTTPSConnection(host, timeout=timeout)
+    try:
+        secret = bytes.fromhex(settings.EXN_PRIVATE_KEY)
+        if len(secret) not in (32, 64):
+            raise ReportUnavailable
+        signature = Ed25519PrivateKey.from_private_bytes(secret[:32]).sign(payload)
+        conn.request('GET', path, headers={'EXN-API-KEY': settings.EXN_API_KEY, 'EXN-TIMESTAMP': str(timestamp),
+            'EXN-SIGN-VERSION': '1', 'EXN-DATA': encode(payload), 'EXN-SIGN': encode(signature),
+            'Accept': 'application/json'})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ReportUnavailable
+        data = response.read(2_000_001)
+        if len(data) > 2_000_000:
+            raise ReportUnavailable
+        return json.loads(data)
+    except (OSError, http.client.HTTPException, ValueError):
+        raise ReportUnavailable from None
+    finally:
+        conn.close()
+
+
+def lookup(account):
+    # Match against the fingerprint MT5 already proved. No plaintext login or password lookup.
+    secret = settings.ACCOUNT_FINGERPRINT_KEY.encode()
+    prefix = [account.broker.strip().casefold(), account.server.strip().casefold()]
+    offset = 0
+    found = set()
+    deadline = time.monotonic() + 15
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ReportUnavailable
+        page = read_page(offset, min(5, remaining))
+        if not isinstance(page, dict) or not isinstance(page.get('totals'), dict):
+            raise ReportUnavailable
+        rows, count = page.get('data'), page['totals'].get('count')
+        if not isinstance(rows, list) or type(count) is not int or count < 0 or len(rows) > 100:
+            raise ReportUnavailable
+        for row in rows:
+            if not isinstance(row, dict) or 'platform' not in row:
+                raise ReportUnavailable
+            if str(row['platform']).lower() != 'mt5':
+                continue
+            login = str(row.get('client_account', ''))
+            if not login.isascii() or not login.isdigit() or len(login) > 20:
+                raise ReportUnavailable
+            identity = json.dumps([*prefix, str(int(login))]).encode()
+            if hmac.compare_digest(hmac.new(secret, identity, hashlib.sha256).hexdigest(), account.identity_fingerprint):
+                try:
+                    found.add(UUID(str(row['client_uid'])))
+                except (KeyError, ValueError):
+                    raise ReportUnavailable from None
+        offset += len(rows)
+        if offset >= count:
+            break
+        if not rows:
+            raise ReportUnavailable
+    if len(found) > 1:
+        raise ReportUnavailable
+    return next(iter(found), None)

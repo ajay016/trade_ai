@@ -224,6 +224,8 @@ def _set_automation(actor,account_id,enable):
         raise ValidationError('Unsupported account environment.')
     if not subscription_access(account)['eligible']:
         raise ValidationError('An eligible subscription or trial is required for this account.')
+    from trading.partner_verification import require_verified
+    require_verified(account)
     require_execution_services()
     preset=preset_for(account)
     if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():

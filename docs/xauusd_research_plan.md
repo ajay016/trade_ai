@@ -4706,3 +4706,5 @@ Local PC 8.4f/8.6c.3b onboarding/activation passed for owner Exness, owner IC Ma
 ## November 8 — product Phase 8.6f process recovery; ML unchanged
 
 Windows execution hosting is independent of web-server lifetime. Activated accounts restore approved terminals, reconcile and require fresh broker observations before replacing interrupted workers. Three-demo-account fault testing and focused regressions are documented in [recovery acceptance](product_recovery_20261108.md). This closes the earlier local host-lifetime/cold-recovery implementation gap; it does not complete market-open 8.6c.3c/8.8c sequence/open-exposure recovery acceptance, 8.5e attribution, 8.6g capacity or 2.1–2.2 trading-day audit. Live server 8.7–8.8 and Payment + email remain separate. Risk parameters, lot defaults/overrides and ML code/data are unchanged.
+
+2026-11-19 — Product track · 8.4f Exness referral verification is implemented locally. Next is host deployment and customer onboarding acceptance. [Phase 8.4f runbook](product_exness_partner_verification.md)

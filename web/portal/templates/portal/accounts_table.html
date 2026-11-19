@@ -14,6 +14,7 @@
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p><small>MT5 server · {{ account.server }}</small>
   <p class="card-state {% if account.connection_code == 'DEMO_LOGIN_VERIFIED' %}is-verified{% endif %}">{% if account.connection_code == 'LIVE_LOGIN_VERIFIED' %}Real login verified{% elif account.connection_code == 'DEMO_LOGIN_VERIFIED' %}Demo login verified{% elif account.connection_code == 'CREDENTIALS_ENROLLED' %}Credentials saved{% elif account.connection_code %}Review connection{% else %}Setup required{% endif %}</p>
+  {% if account.partner_status == 'verified' %}<p class="card-state is-verified">Exness partner verified</p>{% endif %}
   {% include 'portal/account_controls.html' %}
   <footer><a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>
 </article>

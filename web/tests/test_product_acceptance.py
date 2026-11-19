@@ -27,8 +27,8 @@ class ProductAcceptanceTests(TestCase):
         rival=User.objects.create_user('rival','rival@example.test')
         package=PackageVersion.objects.create(name='Four slots',mode='bundle',price=Decimal('100'),bundle_size=4)
         now=timezone.now()
-        sub=grant_trial(root,customer,package,4,days=2,at=now)
-        payload={'label':'Acceptance account','broker':'Fixture','server':'Fixture-Demo','login':'87654321','environment':'demo','request_id':str(uuid.uuid4())}
+        sub=grant_trial(root,customer,package,1,days=2,at=now)
+        payload={'label':'Acceptance account','broker':'Exness','server':'Exness-Demo','login':'87654321','environment':'demo','request_id':str(uuid.uuid4())}
         account,_=create_draft_account(customer,payload,at=now)
         batch,_=request_simulation(root,uuid.uuid4(),'close_all','Synthetic system acceptance')
         command=batch.commands.get(account=account)

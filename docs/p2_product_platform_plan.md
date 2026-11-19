@@ -1090,3 +1090,5 @@ blindly repeated. The owner timing page excludes malformed historical timestamps
 **Local PC — next implementation:** 8.6f must isolate execution-host lifetime from the development web process and restore protected cold-terminal login plus fresh observation after whole-tree loss. A web execution-session restart exposed this: one account recovered automatically, two needed scoped terminal recovery/reactivation. All three ended listening, with zero sends. Then complete fresh-market 8.6c.3c/8.8c signal/fill/management tests; retain 8.5e attribution, 8.6g loaded capacity and 2.1–2.2 audit gates.
 
 **Live server — left:** 8.7–8.8 Windows service deployment, reboot/logoff recovery, monitoring and production acceptance. **Payment + email — left:** Whop/crypto settlement, production domain/email delivery and external acceptance. This turn makes no ML or real-money execution claim. [Detailed results](product_clean_base_acceptance_20261108.md).
+
+2026-11-19 — 8.4f · Local customer real-account referral checks implemented. Live-host configuration and acceptance remain. [Phase 8.4f runbook](product_exness_partner_verification.md)

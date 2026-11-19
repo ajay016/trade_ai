@@ -18,6 +18,17 @@ class RuntimeControlTests(NativeAuthorizationFixtures,TestCase):
         values=dict(actor=self.root,account_id=self.a.pk,action=action,request_id=uuid4(),reason='Synthetic control',source='cli')
         values.update(kw);return control(**values)
 
+    def test_verified_real_customer_can_resume_while_partner_api_is_down(self):
+        from unittest.mock import patch
+        from trading.exness_report import ReportUnavailable
+        self.a.environment = 'live'
+        self.a.partner_status = 'verified'
+        self.a.save(update_fields=['environment', 'partner_status'])
+        with patch('trading.exness_report.lookup', side_effect=ReportUnavailable) as lookup:
+            self.command('resume', actor=self.user, own_account=True)
+            self.assertEqual(AccountRuntimeControl.objects.get(pk=self.a.pk).desired, 'running')
+            lookup.assert_not_called()
+
     def test_stop_fences_old_worker_without_changing_approval_or_risk(self):
         self.command();self.assertEqual(status(self.root,self.a.pk)['desired'],'stopped')
         with self.assertRaisesMessage(ValidationError,'RUNTIME_STOP_REQUESTED'):self.grant()

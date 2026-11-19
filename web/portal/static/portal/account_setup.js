@@ -112,6 +112,7 @@
     const body = form ? new FormData(form) : null;
     const action = body?.get('action');
     const pending = registration ? 'Saving account, preparing its terminal and verifying the MT5 login. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
+      action === 'partner' ? 'Checking the Exness partner report…' :
       action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
     root.dataset.busy = 'true';
@@ -157,6 +158,7 @@
         message.classList.add('notice');
       }
       message.focus();
+      if (action === 'partner' || action === 'connect') refreshAutomationCards();
     } catch (error) {
       feedback.className = 'setup-feedback error';
       feedback.setAttribute('role','alert');

@@ -196,3 +196,5 @@ Next: evidence-backed operational acceptance and representative load measurement
 **8.4d/g / 8.3g:** Whop + crypto production integration/acceptance and billing scheduling after hosting/domain. Production sender and delivery acceptance remain separate from local SMTP configuration.
 
 No new environment variables for this continuation. Existing IC Markets/Exness examples are preserved. Risk settings and account lot rules match the pre-test snapshot. Authorized demo test orders were sent, closed and reconciled; all three regular workers were restored with tested code. ML remains with the other chat; MetaApi and native Android are deferred.
+
+2026-11-19 — Local PC · 8.4f partner onboarding implementation complete. Live server · 8.4f deploy configuration and migration, verify from the hosting IP. Payment + email · existing deployment scope. [Phase 8.4f runbook](product_exness_partner_verification.md)

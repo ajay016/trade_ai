@@ -51,6 +51,9 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         if (old.account_id,old.action,old.reason)!=(account.pk,action,reason.strip()):
             raise ValidationError('RUNTIME_REQUEST_CHANGED')
         return old
+    if action in ('start','restart','resume'):
+        from trading.partner_verification import require_verified
+        require_verified(account)
     if action!='stop':
         if AccountConfiguration.objects.filter(account=account,check_until__gt=now).exists():
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')

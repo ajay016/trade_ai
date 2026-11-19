@@ -449,6 +449,12 @@ def account_register(request):
                     verified = False
                     code = 'CONNECTION_SETUP_INCOMPLETE'
                     message = 'Account saved; connection incomplete. ' + (' '.join(exc.messages) if isinstance(exc, ValidationError) else 'The connection service is unavailable. Open connection details to retry.')
+                if verified and code == 'LIVE_LOGIN_VERIFIED':
+                    from trading.partner_verification import check, MESSAGES
+                    state = check(account_id)
+                    if state:
+                        message = 'MT5 login verified. ' + ' '.join(MESSAGES[state])
+                        verified = state == 'verified'
                 if inline:
                     return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code})
                 messages.info(request, message)
@@ -500,12 +506,21 @@ def account_connection(request, account_id):
                     if provision['status'] not in READY_PREPARATIONS:raise ValidationError(provision['detail'])
                     prepared=True
                 result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
+            elif action == 'partner':
+                from trading.partner_verification import check
+                check(account.pk)
+                account.refresh_from_db()
+                result = {'status': 'PARTNER_CHECKED'}
             elif action == 'connect':
                 from operations.automation import connection_template
                 # The customer selects only their own account. Its reviewed preset fixes
                 # the host, executable and demo identity for this read-only probe.
                 verifier=request.user if request.user.is_superuser else connection_template(account).actor
                 result = connect_once(verifier,account_id)
+                if result['status'] == 'LIVE_LOGIN_VERIFIED' and account.partner_status:
+                    from trading.partner_verification import check
+                    check(account.pk)
+                    account.refresh_from_db()
             else:
                 raise ValidationError('Unknown connection action')
             if not inline:
@@ -515,7 +530,11 @@ def account_connection(request, account_id):
                     recorded['verified_at']):
                     messages.info(request, 'Already verified successfully. No new verification was run. ' + result['reason'])
                 else:
-                    messages.info(request,result['status'])
+                    if result['status'] == 'PARTNER_CHECKED':
+                        from trading.partner_verification import MESSAGES
+                        messages.info(request, MESSAGES.get(account.partner_status, ('Check complete',))[0])
+                    else:
+                        messages.info(request,result['status'])
                 return redirect('account-connection',account_id=account_id)
     except PermissionDenied:
         return HttpResponse('Account access denied',status=403)

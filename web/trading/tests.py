@@ -16,7 +16,7 @@ from .services import create_draft_account
 KEY="test-only-account-fingerprint-key-not-used-for-real-data"
 
 def payload(login="12345678"):
-    return {"label":"Test account","broker":"Fixture Broker","server":"Fixture-Demo","login":login,
+    return {"label":"Test account","broker":"Exness","server":"Exness-Demo","login":login,
             "environment":"demo","request_id":str(uuid.uuid4())}
 
 
@@ -73,7 +73,7 @@ class CapacityTests(TestCase):
 
     def test_cross_user_identity_duplicate_normalization(self):
         create_draft_account(self.owner,payload())
-        data=payload("0012345678");data["broker"]="fixture broker";data["server"]=" fixture-demo "
+        data=payload("0012345678");data["broker"]="exness";data["server"]=" exness-demo "
         with self.assertRaisesMessage(ValidationError,'already registered or being verified'):
             create_draft_account(self.other,data)
         first=TradingAccount.objects.get(owner=self.owner)
@@ -98,7 +98,7 @@ class CapacityTests(TestCase):
 
     def test_customer_api_creates_only_own_metadata(self):
         from .models import Broker
-        Broker.objects.get_or_create(name='Fixture Broker')
+        Broker.objects.get_or_create(name='Exness')
         self.client.force_login(self.owner);data=payload()
         first=self.client.post("/api/v1/accounts/",data,content_type="application/json")
         self.assertEqual(first.status_code,201);self.assertFalse(first.json()["execution_connected"])

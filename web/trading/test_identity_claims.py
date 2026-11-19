@@ -18,12 +18,12 @@ class IdentityClaimTests(TransactionTestCase):
         self.one=User.objects.create_superuser('one','one@example.test')
         self.two=User.objects.create_superuser('two','two@example.test')
 
-    def test_concurrent_cross_owner_broker_alias_and_mode_have_one_reservation(self):
+    def test_concurrent_cross_owner_modes_have_one_reservation(self):
         def add(owner):
             close_old_connections()
             try:
                 data=payload('0012345678')
-                if owner.pk==self.two.pk:data.update(broker='Other broker label',environment='live',server=' fixture-demo ')
+                if owner.pk==self.two.pk:data.update(broker='EXNESS',environment='live',server=' exness-demo ')
                 create_draft_account(owner,data)
                 return 'created'
             except ValidationError:return 'blocked'
@@ -48,8 +48,13 @@ class IdentityClaimTests(TransactionTestCase):
         first,_=create_draft_account(self.one,payload())
         AccountIdentityClaim.objects.all().delete()
         TradingAccount.objects.filter(pk=first.pk).update(identity_fingerprint=first.pending_fingerprint,pending_fingerprint=None)
-        other=payload();other['broker']='Renamed broker'
-        with self.assertRaises(ValidationError):create_draft_account(self.two,other)
+        # A historical broker label can differ from the one allowed at registration today.
+        import hashlib, hmac, json
+        legacy = json.dumps(['renamed broker', 'exness-demo', '12345678']).encode()
+        TradingAccount.objects.filter(pk=first.pk).update(broker='Renamed broker',
+            identity_fingerprint=hmac.new(KEY.encode(), legacy, hashlib.sha256).hexdigest())
+        with self.assertRaisesMessage(ValidationError, 'already registered'):
+            create_draft_account(self.two, payload())
 
     def test_other_server_allowed_and_idempotent_retry_does_not_extend_claim(self):
         data=payload();first,_=create_draft_account(self.one,data)
@@ -57,6 +62,6 @@ class IdentityClaimTests(TransactionTestCase):
         repeated,created=create_draft_account(self.one,data,at=timezone.now()+timedelta(minutes=5))
         self.assertFalse(created);self.assertEqual(first.pk,repeated.pk)
         self.assertEqual(AccountIdentityClaim.objects.get().expires_at,before)
-        other=payload();other['server']='Another-server'
+        other=payload();other['server']='Exness-AnotherServer'
         second,_=create_draft_account(self.two,other)
         self.assertNotEqual(first.identity_claim_key,second.identity_claim_key)

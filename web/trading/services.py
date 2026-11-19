@@ -43,6 +43,12 @@ def create_draft_account(owner, data, at=None):
         if previous.creation_digest != digest:
             raise ValidationError("Request identifier already used with different details")
         return previous,False
+    from .catalogue import REGISTRATION_BROKER
+    import re
+    if canonical['broker'] != REGISTRATION_BROKER.casefold():
+        raise ValidationError('Only Exness accounts can be added at this time.')
+    if not re.fullmatch(r'exness-[a-z0-9-]+', canonical['server'], re.ASCII):
+        raise ValidationError('Enter the exact Exness MT5 server from your broker account.')
     if not owner_plan_exempt(owner):
         sub=Subscription.objects.select_for_update().filter(owner=owner).first()
         if sub is None or entitlement(sub,at)["state"] not in ("trial","paid","grace"):
@@ -62,6 +68,7 @@ def create_draft_account(owner, data, at=None):
         with transaction.atomic():
             account=TradingAccount.objects.create(owner=owner,label=canonical["label"],broker=data["broker"].strip(),
                 server=data["server"].strip(),masked_login="***"+(canonical["login"][-4:] if len(canonical["login"])>4 else ""),environment=canonical["environment"],
+                partner_status='pending' if data['environment']=='live' and not owner.is_superuser else '',
                 pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest,identity_claim_key=claim_key)
             assign(claim_key,account,now=at)
     except IntegrityError:

@@ -61,7 +61,14 @@ class TradingAccount(models.Model):
     status = models.CharField(max_length=16, default="not_connected", editable=False)
     identity_fingerprint = models.CharField(max_length=64,unique=True,null=True,editable=False)
     pending_fingerprint = models.CharField(max_length=64,null=True,editable=False)
+    partner_status = models.CharField(max_length=16, blank=True, default='', editable=False)
+    partner_checked_at = models.DateTimeField(null=True, editable=False)
     identity_claim_key = models.CharField(max_length=64,null=True,editable=False)
+
+    @property
+    def partner_message(self):
+        from .partner_verification import MESSAGES
+        return ' '.join(MESSAGES.get(self.partner_status, ()))
 
     @property
     def enrollment_fingerprint(self):
@@ -82,6 +89,12 @@ class TradingAccount(models.Model):
     def visible_to(cls, user):
         # Staff membership is not root permission; default scope is the owner.
         return cls.objects.all() if user.is_superuser else cls.objects.filter(owner=user)
+
+
+class ExnessClientClaim(models.Model):
+    # Persists when a trading account is removed so re-registration cannot reset attribution.
+    client_uid = models.UUIDField(primary_key=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
 
 class AccountIdentityClaim(models.Model):
