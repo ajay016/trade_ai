@@ -66,6 +66,29 @@ class BackupGuardTests(SimpleTestCase):
             self.assertEqual(result['checks'][0]['status'],'blocked')
             self.assertNotIn('secret-connection-string',str(result))
 
+    @override_settings(EXN_API_BASE_URL='https://api.exness-api.com', EXN_API_KEY='test-key',
+                       EXN_PRIVATE_KEY='12'*32)
+    @patch('trading.exness_report.http.client.HTTPSConnection')
+    def test_signed_report_check_classifies_transport_errors_and_closes_connection(self, connection):
+        from trading.exness_report import read_page, ReportUnavailable
+        conn = connection.return_value
+        for status, reason in [(401, 'authentication'), (403, 'access'), (429, 'rate_limit'), (503, 'provider')]:
+            conn.getresponse.return_value.status = status
+            with self.assertRaisesMessage(ReportUnavailable, reason):
+                read_page(0, 5, limit=1)
+        self.assertEqual(conn.close.call_count, 4)
+        conn.getresponse.return_value.read.assert_not_called()
+        method, path = conn.request.call_args.args
+        self.assertEqual((method, path), ('GET', '/v1/partnership/reports/clients/accounts?limit=1&offset=0'))
+        self.assertNotIn(settings.EXN_PRIVATE_KEY, str(conn.request.call_args))
+        conn.getresponse.side_effect = OSError('private transport detail')
+        with self.assertRaisesMessage(ReportUnavailable, 'network'):
+            read_page(0, 5, limit=1)
+        with override_settings(EXN_API_BASE_URL='https://example.invalid'):
+            with self.assertRaisesMessage(ReportUnavailable, 'configuration'):
+                read_page(0, 5, limit=1)
+        self.assertEqual(conn.request.call_count, 5)
+
     def test_release_check_fails_until_gates_are_implemented(self):
         with patch('operations.management.commands.product_readiness.readiness_report',return_value={'release_ready':False}):
             with self.assertRaises(CommandError):call_command('product_readiness',require_release=True,stdout=io.StringIO())
@@ -74,6 +97,50 @@ class BackupGuardTests(SimpleTestCase):
 @override_settings(REQUIRE_ROOT_MFA=False)
 @override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ReadinessAccessTests(TestCase):
+    @patch('trading.exness_report.read_page')
+    def test_partner_check_cli_and_panel_are_read_only_and_owner_scoped(self, read):
+        User = get_user_model()
+        root = User.objects.create_superuser('owner', 'owner@example.test')
+        customer = User.objects.create_user('customer', 'customer@example.test')
+        url = '/help/exness/'
+        self.client.force_login(customer)
+        self.assertNotContains(self.client.get('/help/'), 'Check Exness connection')
+        self.assertEqual(self.client.post(url).status_code, 403)
+        with self.assertRaises(CommandError):
+            call_command('product_readiness', check_exness=True, owner=customer.username)
+        self.client.force_login(root)
+        self.assertContains(self.client.get('/help/'), 'Check Exness connection')
+        self.assertEqual(self.client.get(url).status_code, 405)
+        read.assert_not_called()
+        uid = str(uuid.uuid4())
+        read.return_value = {'totals': {'count': 3}, 'data': [
+            {'client_uid': uid, 'client_account': '76543210', 'platform': 'mt5'}]}
+        response = self.client.post(url, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertTrue(response.json()['ok'])
+        self.assertNotContains(response, uid)
+        self.assertNotContains(response, '76543210')
+        read.assert_called_once_with(0, 5, limit=1)
+        output = io.StringIO()
+        call_command('product_readiness', check_exness=True, owner=root.username, stdout=output)
+        self.assertEqual(output.getvalue().strip(), response.json()['detail'])
+
+    @patch('trading.exness_report.read_page')
+    def test_empty_report_malformed_report_and_safe_failure_guidance(self, read):
+        from trading.exness_report import ReportUnavailable
+        from operations.readiness import check_partner_report
+        root = get_user_model().objects.create_superuser('owner', 'owner@example.test')
+        read.return_value = {'totals': {'count': 0}, 'data': []}
+        self.assertIn('has no accounts', check_partner_report(root)['detail'])
+        for reply in ({}, {'totals': {'count': 2}, 'data': []},
+                      {'totals': {'count': 1}, 'data': [{'client_account': '9999', 'platform': 'mt5', 'client_uid': 'abcd'}]}):
+            read.return_value = reply
+            self.assertFalse(check_partner_report(root)['ok'])
+        for reason, expected in [('authentication','key pair'), ('network','connectivity'),
+                                 ('access','permission'), ('rate_limit','Wait'), ('private raw error','unreadable')]:
+            read.side_effect = ReportUnavailable(reason)
+            with self.assertRaisesMessage(CommandError, expected):
+                call_command('product_readiness', check_exness=True, owner=root.username)
+
     def test_root_only_readiness_and_honest_blockers(self):
         User=get_user_model();customer=User.objects.create_user('customer','customer@example.test');root=User.objects.create_superuser('root','root@example.test')
         self.assertEqual(self.client.get('/api/v1/root/readiness/').status_code,401)

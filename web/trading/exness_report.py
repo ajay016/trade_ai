@@ -21,34 +21,40 @@ def encode(data):
 
 
 @sensitive_variables()
-def read_page(offset, timeout):
+def read_page(offset, timeout, *, limit=100):
     hosts = {'https://api.exness.com': 'api.exness.com', 'https://api.exness-api.com': 'api.exness-api.com'}
     host = hosts.get(settings.EXN_API_BASE_URL)
-    if not host or not settings.EXN_API_KEY:
-        raise ReportUnavailable
-    path = f'/v1/partnership/reports/clients/accounts?limit=100&offset={offset}'
+    if not host or not settings.EXN_API_KEY or not settings.EXN_PRIVATE_KEY:
+        raise ReportUnavailable('configuration')
+    path = f'/v1/partnership/reports/clients/accounts?limit={limit}&offset={offset}'
     timestamp = time.time_ns() // 1_000_000
     payload = json.dumps(dict(api_key=settings.EXN_API_KEY, idempotency_key='', timestamp=timestamp,
         sign_version=1, method='GET', path=path, body_hash=encode(hashlib.sha256(b'').digest())),
         separators=(',', ':')).encode()
     conn = http.client.HTTPSConnection(host, timeout=timeout)
     try:
-        secret = bytes.fromhex(settings.EXN_PRIVATE_KEY)
+        try:
+            secret = bytes.fromhex(settings.EXN_PRIVATE_KEY)
+        except ValueError:
+            raise ReportUnavailable('signing_key') from None
         if len(secret) not in (32, 64):
-            raise ReportUnavailable
+            raise ReportUnavailable('signing_key')
         signature = Ed25519PrivateKey.from_private_bytes(secret[:32]).sign(payload)
         conn.request('GET', path, headers={'EXN-API-KEY': settings.EXN_API_KEY, 'EXN-TIMESTAMP': str(timestamp),
             'EXN-SIGN-VERSION': '1', 'EXN-DATA': encode(payload), 'EXN-SIGN': encode(signature),
             'Accept': 'application/json'})
         response = conn.getresponse()
         if response.status != 200:
-            raise ReportUnavailable
+            reason = {401: 'authentication', 403: 'access', 429: 'rate_limit'}.get(response.status, 'provider')
+            raise ReportUnavailable(reason)
         data = response.read(2_000_001)
         if len(data) > 2_000_000:
             raise ReportUnavailable
         return json.loads(data)
-    except (OSError, http.client.HTTPException, ValueError):
-        raise ReportUnavailable from None
+    except (OSError, http.client.HTTPException):
+        raise ReportUnavailable('network') from None
+    except ValueError:
+        raise ReportUnavailable('response') from None
     finally:
         conn.close()
 

@@ -814,6 +814,22 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(modal.locator('[name=password]')).to_have_value('')
         self.assertEqual(self.go('/controllers/brokers/').status,403)
 
+    def test_owner_checks_exness_report_access_inline(self):
+        from unittest.mock import patch
+        from trading.exness_report import ReportUnavailable
+        self.login('owner')
+        self.go('/help/')
+        form = self.page.locator('#exness-access-check')
+        button = form.get_by_role('button', name='Check Exness connection')
+        with patch('trading.exness_report.read_page', side_effect=[ReportUnavailable('access'),
+                   {'totals': {'count': 0}, 'data': []}]) as read:
+            button.click()
+            expect(form.get_by_role('status')).to_contain_text('Check the report permission')
+            button.click()
+            expect(form.get_by_role('status')).to_contain_text('has no accounts')
+            self.assertEqual(read.call_count, 2)
+        self.assertTrue(self.page.url.endswith('/help/'))
+
     def test_customer_partner_check_unlocks_activation_on_same_page(self):
         from uuid import uuid4
         from unittest.mock import patch

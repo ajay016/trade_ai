@@ -7,9 +7,23 @@ class Command(BaseCommand):
     help = "Print product release blockers without touching trading or ML"
 
     def add_arguments(self, parser):
-        parser.add_argument("--require-release", action="store_true")
+        actions = parser.add_mutually_exclusive_group()
+        actions.add_argument("--require-release", action="store_true")
+        actions.add_argument("--check-exness", action="store_true", help="Check signed partner-report access from this host")
+        parser.add_argument("--owner", help="Active owner username for the Exness check")
 
     def handle(self, *args, **options):
+        if options["check_exness"]:
+            from django.contrib.auth import get_user_model
+            from operations.readiness import check_partner_report
+            actor = get_user_model().objects.filter(username=options["owner"], is_active=True, is_superuser=True).first()
+            if actor is None:
+                raise CommandError("Specify an active owner with --owner.")
+            result = check_partner_report(actor)
+            if not result["ok"]:
+                raise CommandError(result["detail"])
+            self.stdout.write(result["detail"])
+            return
         report = readiness_report()
         self.stdout.write(json.dumps(report, indent=2))
         if options["require_release"] and not report["release_ready"]:

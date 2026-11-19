@@ -22,6 +22,28 @@ class EvidenceAuditTests(TestCase):
     def audit(self,rows,native=None,management=None,provisional=None):
         return build({r['revision']:r for r in rows},native or {},management or {},provisional or {},['2026-10-20'])
 
+    def test_partial_amendment_timing_attaches_only_to_the_exact_native_target(self):
+        row = self.row(1, 'SELL GOLD @ 3000\nTP1: 2995\nTP2: 2990\nSL: 3020')
+        legs = [dict(operation=dict(action='AMEND_PROTECTION', allocation=i), key=str(i), client_key='leg'+str(i))
+                for i in (1, 2)]
+        detail = dict(revision=row['revision'], operations=legs, at='2026-10-20T12:00:04+00:00',
+            deadline='2026-10-20T12:00:12+00:00', outcomes={'1':'CONFIRMED','2':'P2_MANAGEMENT_EXPIRED'})
+        action = dict(operation=legs[0]['operation'], client_key='leg1', status='CONFIRMED', send_count=1,
+                      confirmed_at='2026-10-20T12:00:11.250+00:00')
+        def audit():
+            return self.audit([row], management={'actions':{'1':action}}, provisional={'details':{row['key']:detail}})
+        report = audit()
+        first, second = report['messages'][0]['detail_timing']
+        self.assertEqual((first['receipt_to_prepared_ms'], first['confirmation_to_deadline_ms']), (2000, 750))
+        self.assertEqual(first['native_send_count'], 1)
+        self.assertIsNone(second['native_send_count'])
+        self.assertEqual(second['outcome'], 'P2_MANAGEMENT_EXPIRED')
+        self.assertIn('confirmation_to_deadline_ms', render(report))
+        action['client_key']='another leg'
+        self.assertIsNone(audit()['messages'][0]['detail_timing'][0]['confirmation_to_deadline_ms'])
+        detail['revision']='different revision'
+        self.assertEqual(audit()['messages'][0]['detail_timing'], [])
+
     def test_history_only_and_live_missing_evidence_are_distinct(self):
         r=self.audit([self.row(1,'OPEN GOLD SELLS',live=False),self.row(2,'OPEN GOLD BUYS')])
         self.assertEqual([m['verdict'] for m in r['messages']],['NO_LIVE_RECEIPT_IN_RETAINED_JOURNAL','NO_CONFIRMED_ACTION_EVIDENCE'])

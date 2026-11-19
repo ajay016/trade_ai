@@ -79,6 +79,36 @@ def closed_detail_targets(detail, attempts, source_key, published_at):
         return []
 
 
+def amendment_timing(detail, revisions, native_actions):
+    """Only combine a detail revision with its own frozen allocation and native action."""
+    if not detail:
+        return []
+    revision = next((r for r in revisions if r['revision'] == detail.get('revision')), None)
+    if not revision:
+        return []
+    def milliseconds(start, end):
+        try:
+            return round((instant(end) - instant(start)).total_seconds() * 1000, 3)
+        except (ValueError, TypeError, AttributeError):
+            return None
+    rows = []
+    for item in detail.get('operations', []):
+        op = item.get('operation', {})
+        leg = op.get('allocation')
+        if type(leg) is not int or leg not in (1, 2) or op.get('action') != 'AMEND_PROTECTION':
+            continue
+        key = item.get('key')
+        action = native_actions.get(key, {})
+        matched = bool(item.get('client_key') and action.get('client_key') == item['client_key']
+                       and action.get('operation') == op)
+        confirmed = action.get('confirmed_at') if matched and action.get('status') == 'CONFIRMED' else None
+        rows.append(dict(allocation=leg, outcome=detail.get('outcomes', {}).get(key),
+            receipt_to_prepared_ms=milliseconds(revision['observation']['observed_at'], detail.get('at')),
+            native_send_count=action.get('send_count') if matched else None,
+            confirmation_to_deadline_ms=milliseconds(confirmed, detail.get('deadline'))))
+    return rows
+
+
 def blocked_outcome(value):
     # Execution wrappers preserve their underlying rejection; do not misreport
     # known skips as lost decisions merely because the prefix differs.
@@ -169,6 +199,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
             text=obs.get('text') or obs.get('caption') or '',reply=obs.get('reply_to_message_id'),
             actionable=actionable,actions=sorted(set(actions)),live_receipt=live,verdict=verdict,outcomes=outcomes,
             revisions=versions,entry_evidence=direct,detail_evidence=detail,detail_closed_targets=closed_targets,management_evidence=management_events,
+            detail_timing=amendment_timing(detail,revisions,management.get('actions',{})),
             wording_recognized_after_fix=fixed_language,remaining=remaining,
             explanations=[CAUSES[x] for x in reasons if x in CAUSES]+(
                 ['Both exact target allocations have verified full closes before this message was published; no open trade remained to amend. No amendment is claimed.']
@@ -293,6 +324,7 @@ def render(report):
     for r in report['messages']:
         evidence={k:r[k] for k in ('revisions','entry_evidence','detail_evidence','management_evidence','explicit_reply_native_evidence','explanations')}
         evidence['detail_closed_targets']=r.get('detail_closed_targets',[])
+        if r.get('detail_timing'):evidence['detail_timing']=r['detail_timing']
         if 'publisher_receipts' in r:
             evidence.update(publisher_receipts=r['publisher_receipts'], account_journal_receipt=r['account_journal_receipt'])
         fix=('Current offline parser recognizes wording; historical execution unchanged' if r['wording_recognized_after_fix'] else '')

@@ -27,6 +27,14 @@
     <a class="panel directory-link" href="/"><strong>Public website</strong><span aria-hidden="true">↗</span></a>
   </nav>
 {% elif readiness %}
+  {% load static %}
+  <section class="panel"><h2>Exness partner connection</h2>
+    <p>Check whether this Django server can read the partner report used to verify customer MT5 accounts.</p>
+    <form id="exness-access-check" method="post" action="{% url 'partner-readiness' %}">{% csrf_token %}
+      <button type="submit" class="primary">Check Exness connection</button>
+      <p role="status" aria-live="polite" hidden></p>
+    </form>
+  </section><script defer src="{% static 'portal/partner_readiness.js' %}"></script>
   <section class="panel"><header class="list-heading"><h2>Release readiness</h2><span class="badge">Release ready: {{ readiness.release_ready|yesno:'Yes,No' }}</span></header>
     <div class="checks-grid" data-card-row>{% for check in readiness.checks %}<article><h3>{{ check.name }}</h3><span class="badge">{{ check.status }}</span><p>{{ check.detail }}</p></article>{% endfor %}</div>
   </section>

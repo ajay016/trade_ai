@@ -32,6 +32,22 @@ The CLI is the equivalent of the partner retry button. The test runner uses a se
 
 The 83-test PostgreSQL suite passed, including three Chromium panel flows. It covered registration capacity, a second login for the same customer, competing profiles, authenticated retries, report outages, control and lease checks, and resume using saved proof. The local product database applied trading migration 0009. The live Exness smoke check read report data only. No real customer account was activated as part of these tests.
 
+### Owner host check · 8.4f / 8.7
+
+From **Help & readiness → Check Exness connection**, run a signed report request from the Django host. Opening the page does not contact Exness. The result appears inline and omits identifiers and credentials. An empty report confirms access only. The check is independent of billing, referral claims, account activation and order execution. The equivalent server command is:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_readiness --check-exness --owner platformowner
+```
+
+Use the active owner username for that installation. Success prints a confirmation and exits zero. Failures print guidance and exit nonzero. For authentication errors, check the key pair, source IP restrictions and clock. For access errors, check the configured host and Partnership read permission. For rate limiting, wait before retrying. A successful check on a PC does not establish connectivity from the VPS.
+
+November 19 follow-up: the command successfully read mapping fields from the configured Exness API on the local PC. The owner and customer onboarding/readiness suites passed 20 tests, including two Chromium journeys. Reproduce with:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_backup trading.test_partner_verification portal.test_browser.TemplateBrowserTests.test_owner_checks_exness_report_access_inline portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --keepdb
+```
+
 ## Live server
 
 Set the three partner variables in the deployed Django environment, apply the migration, and check report reachability from the Windows hosting IP. Complete one live-host customer onboarding acceptance check. Partner attribution only covers records Exness makes visible to this partner. Separate Exness client identities cannot be tied to a single person using this report.

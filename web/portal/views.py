@@ -200,6 +200,21 @@ def allowed(request):
     return json.loads(invoke(request, accounts.session).content)['user'] is not None
 
 
+@never_cache
+@require_http_methods(['POST'])
+def partner_readiness(request):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponse('Owner only', status=403)
+    from operations.readiness import check_partner_report
+    result = check_partner_report(request.user)
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse(result, status=200 if result['ok'] else 503)
+    (messages.success if result['ok'] else messages.error)(request, result['detail'])
+    return redirect('/help/')
+
+
 def read(request, view, **kwargs):
     result=invoke(request,view,**kwargs)
     if result.status_code>=400:
