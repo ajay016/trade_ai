@@ -1,0 +1,16 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'portal/extension_dialog.css' %}">
+<script src="{% static 'portal/extension_dialog.js' %}" defer></script>
+<dialog id="customer-extension" aria-labelledby="extension-title" aria-describedby="extension-customer">
+  <div class="extension-head">
+    <div><h2 id="extension-title">Grant an extension</h2><p id="extension-customer"></p></div>
+    <button type="button" class="extension-close" aria-label="Close extension dialog" data-dismiss>×</button>
+  </div>
+  <form>{% csrf_token %}
+    <p class="extension-context"></p>
+    <label>Extension days<input name="days" type="number" min="1" max="366" step="1" required autofocus></label>
+    <label>Extension reason<textarea name="reason" rows="2" maxlength="300" required></textarea></label>
+    <p class="extension-feedback" role="alert"></p>
+    <div class="extension-footer"><button type="button" data-dismiss>Cancel</button><button type="submit" class="primary">Grant extension</button></div>
+  </form>
+</dialog>

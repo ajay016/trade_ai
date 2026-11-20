@@ -6288,3 +6288,5 @@ Local PC: this 8.6f process-recovery work is complete; fresh-market 8.6c.3c/8.8c
 
 2026-11-21 — Local PC 8.2 / 8.3: account cards and details have labelled Lot rules, Signal history and Delete account buttons. Owner trial-expiry cards open the customer-specific extension form. Its confirmation gives the new deadline. Operations exposes Reload trading services in the header.
 Validation passed on isolated PostgreSQL: 14 distinct Chromium journeys and 10 account-access tests. The card and trial-extension controls were checked at 1440, 768 and 390 px. The live web server served the new stylesheet. No production account operation was submitted.
+
+2026-11-21 — Local PC · 8.2 / 8.3. Customers → Grant an extension now opens a customer-specific animated dialog. Saving uses the audited direct extension API, updates only the selected row, and preserves directory filters and position. Validation and concurrent-change errors stay in the dialog.

@@ -118,7 +118,8 @@ def root_customers(request):
         sub=getattr(user,'subscription',None)
         data.append({"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),"account_count":user.account_count,
                      "verification":summary(user),
-                     "subscription":({"id":str(sub.id),"revision":subscription_revision(sub),**entitlement(sub)} if sub else None)})
+                     "subscription":({"id":str(sub.id),"revision":subscription_revision(sub),
+                                      "paid_through":sub.paid_through,"trial_end":sub.trial_end,**entitlement(sub)} if sub else None)})
     requests=ExtensionRequest.objects.select_related("subscription__owner").filter(status="pending").order_by("created_at")[:100]
     return JsonResponse({"customers":data,"paging":paging,"headers":headers,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
                          "days":r.days,"reason":r.reason} for r in requests]})
@@ -175,10 +176,10 @@ def root_direct_extension(request, subscription_id):
             return JsonResponse({"error":"deadline_changed","detail":"Refresh before granting another extension."},status=409)
         if sub.paid_through:
             invoice=issue_invoice(sub.id)
-            extend_paid_access(request.user,invoice.id,body["days"],body["reason"])
+            deadline=extend_paid_access(request.user,invoice.id,body["days"],body["reason"]).access_end
         else:
-            extend_trial(request.user,sub.id,body["days"],body["reason"])
+            deadline=extend_trial(request.user,sub.id,body["days"],body["reason"]).trial_end
         sub.refresh_from_db()
     except (ValueError,TypeError,KeyError,ValidationError,Subscription.DoesNotExist):
         return JsonResponse({"error":"invalid_extension","detail":"Check duration, reason and this subscription's extension ceiling."},status=400)
-    return JsonResponse({"subscription":entitlement(sub)})
+    return JsonResponse({"subscription":entitlement(sub),"revision":subscription_revision(sub),"deadline":deadline})

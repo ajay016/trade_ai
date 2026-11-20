@@ -1,0 +1,30 @@
+#customer-extension {
+  box-sizing:border-box; width:min(29rem,calc(100% - 24px)); max-height:calc(100dvh - 32px);
+  margin:auto; padding:0; overflow:auto; overscroll-behavior:contain;
+  color:var(--desk-ink); background:var(--desk-surface); border:1px solid var(--desk-line);
+  border-radius:18px; box-shadow:0 20px 65px rgb(17 35 29 / 22%);
+}
+#customer-extension[open] {animation:extension-in 220ms cubic-bezier(.2,.8,.2,1) both}
+#customer-extension::backdrop {background:rgb(15 32 27 / 48%);animation:extension-fade-in 190ms ease-out both}
+#customer-extension.is-closing {animation:extension-out 145ms ease-in both}
+#customer-extension.is-closing::backdrop {animation:extension-fade-out 145ms ease-in both}
+#customer-extension .extension-head {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:21px 22px;background:var(--desk-sidebar);color:var(--desk-on-sidebar)}
+#customer-extension h2 {margin:0;font-size:1.32rem;color:inherit}
+#extension-customer {margin:5px 0 0;font-size:.94rem;color:var(--desk-sidebar-muted);overflow-wrap:anywhere}
+#customer-extension .extension-close {min-width:40px;min-height:40px;padding:0;background:var(--desk-sidebar-hover);color:var(--desk-on-sidebar);border-color:var(--desk-sidebar-line);font-size:1.35rem}
+#customer-extension form {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:none;margin:0;padding:20px 22px}
+#customer-extension label {display:grid;gap:5px;font-weight:600}
+#customer-extension :is(input,textarea) {box-sizing:border-box;width:100%;max-width:none}
+#customer-extension textarea {resize:vertical}
+#customer-extension .extension-context {margin:0;padding:10px 12px;background:var(--desk-accent-soft);color:var(--desk-accent-ink);border-radius:10px;font-size:.9rem}
+#customer-extension .extension-feedback {margin:0;color:var(--desk-danger)}
+.extension-feedback:empty,.customer-directory [data-extension-result]:empty,.customer-directory [data-grant-extension][hidden] {display:none}
+#customer-extension .extension-footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.customer-directory [data-extension-result] {display:block;color:var(--desk-success);margin-top:6px}
+@keyframes extension-in {from{opacity:0;transform:translateY(12px) scale(.98)} to{opacity:1;transform:none}}
+@keyframes extension-out {to{opacity:0;transform:translateY(6px) scale(.99)}}
+@keyframes extension-fade-in {from{opacity:0} to{opacity:1}}
+@keyframes extension-fade-out {to{opacity:0}}
+@media(prefers-reduced-motion:reduce) {
+  #customer-extension[open],#customer-extension[open]::backdrop {animation:none}
+}

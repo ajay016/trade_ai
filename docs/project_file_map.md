@@ -5867,3 +5867,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 2026-11-19 — Local 8.6g / 8.8c: `src/trading_app/services/p2_amendment_latency.py` summarizes UTC windows, `p2/signals/evidence_audit.py` links native intents, `p2/demo/provisional.py` records preparation and preview durations, and `tests/test_p2_amendment_latency.py` checks coverage and denominators. [Amendment timing runbook](product_amendment_latency.md)
 
 2026-11-21 — `web/portal/static/portal/panel_actions.css` styles labelled panel actions; `account_controls.html` groups per-account actions; the owner trial link in `account_access_status.py` opens the inline extension form in `web/billing/templates/billing/customer.html`, submitted through `web/billing/portal.py` using audited trial extension and revision checks.
+
+2026-11-21 — `web/portal/templates/portal/extension_dialog.html` provides the shared owner dialog. `web/portal/static/portal/extension_dialog.js` handles focus, dismissal, scoped save and feedback. `extension_dialog.css` provides entrance, exit, backdrop and reduced-motion styles.

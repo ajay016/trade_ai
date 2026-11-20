@@ -24,10 +24,6 @@
 .account-automation .account-action-row {width:100%; padding-top:10px; border-top:1px solid var(--desk-line)}
 .account-automation .automation-feedback:empty {margin:0; display:none}
 .app .customer-row-actions {margin-top:8px}
-.app .customer-directory details > summary.panel-action {list-style:none}
-.app .customer-directory details > summary.panel-action::-webkit-details-marker {display:none}
-.customer-directory details > summary.panel-action::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.customer-directory details[open] > summary.panel-action::after {transform:rotate(225deg)}
 @media (max-width:820px) {
   .app .panel-action,.app .trading-action-row button {min-height:44px}
 }

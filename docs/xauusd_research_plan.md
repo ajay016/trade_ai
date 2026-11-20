@@ -4714,3 +4714,5 @@ Windows execution hosting is independent of web-server lifetime. Activated accou
 2026-11-19 — Product Local PC 8.6g / 8.8c retained-evidence timing measured. The next step is collecting the new preparation and per-allocation timings on fresh activity. [Amendment timing runbook](product_amendment_latency.md)
 
 2026-11-21 — Local PC product 8.2 / 8.3: discoverability updates cover the account, customer billing and operations actions. Worker measurement and operational acceptance retain their existing phases.
+
+2026-11-21 — Local product 8.2 / 8.3. Customer-directory extensions now open in a responsive dialog. The existing billing rules and operational acceptance phases continue.
