@@ -1586,13 +1586,36 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.login('owner')
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/billing'
         folder.mkdir(parents=True,exist_ok=True)
-        for width in (1440,768,390):
+        self.db(lambda:PackageVersion.objects.create(name='Local demo acceptance only',mode='bundle',
+            bundle_size=1,price=1,active=False))
+        self.db(lambda:PackageVersion.objects.create(name='Portfolio profit sharing',mode='bundle',
+            billing_type='profit_share',bundle_size=10,price=18))
+        for width in (1472,1440,768,390,320):
             self.page.set_viewport_size({'width':width,'height':900})
             self.go('/packages/')
             expect(self.page.get_by_role('table',name='Subscription plans')).to_be_visible()
             for label in ('Free trial settings','Monthly plans','Profit sharing'):
                 expect(self.page.get_by_role('link',name=label)).to_be_in_viewport()
-            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),
+                (width,self.page.evaluate("Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right > innerWidth+1).slice(0,12).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])")))
+            self.assertAlmostEqual(self.page.locator('.catalogue-filter').bounding_box()['width'],
+                                   self.page.locator('.plan-register').bounding_box()['width'],delta=1)
+            headers=self.page.locator('.plan-columns th')
+            rows=self.page.locator('.plan-record')
+            expect(rows).to_have_count(3)
+            for row in rows.all():
+                buttons=row.locator('[data-plan-action]')
+                expect(buttons).to_have_count(2)
+                first,second=[button.bounding_box() for button in buttons.all()]
+                self.assertAlmostEqual(first['y'],second['y'],delta=1)
+                self.assertLessEqual(first['x']+first['width'],second['x'])
+                if width>=1440:
+                    for head,cell in zip(headers.all(),row.locator(':scope > *').all(),strict=True):
+                        self.assertAlmostEqual(head.bounding_box()['x'],cell.bounding_box()['x'],delta=1)
+                    self.assertLessEqual(row.bounding_box()['height'],90)
+                else:
+                    expect(row.get_by_text('Account allowance',exact=True)).to_be_visible()
+                    self.assertGreater(first['y'],row.locator('.plan-price').bounding_box()['y'])
             self.page.screenshot(path=str(folder/f'plans-{width}.png'),animations='disabled')
             self.page.get_by_role('link',name='Create monthly plan').click()
             dialog=self.page.get_by_role('dialog',name='Create plan version')

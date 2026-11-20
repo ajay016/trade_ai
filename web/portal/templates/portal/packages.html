@@ -1,6 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load static presentation %}
 {% block title %}Plans &amp; payments · SignalDesk{% endblock %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/packages.css' %}">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/packages.css' %}?v=catalogue-6">{% endblock %}
 {% block panel_body %}
 <main id="content" class="billing-desk">
   <h1>Plans &amp; payments</h1>
@@ -25,20 +25,20 @@
     {% elif billing_tab == 'methods' %}<a href="?tab=methods&amp;new=wallet" class="button primary" data-editor="wallet">+ Wallet address</a><a href="?tab=methods&amp;new=binance" class="button" data-editor="binance">Add Binance Pay</a>{% endif %}
   </div></header>
   {% if billing_tab == 'plans' %}
-    <form method="get" class="billing-filter"><label>Find a plan<input type="search" name="plan_search" value="{{ request.GET.plan_search }}" maxlength="100" placeholder="Plan name"></label>
+    <form method="get" class="billing-filter catalogue-filter"><label>Find a plan<input type="search" name="plan_search" value="{{ request.GET.plan_search }}" maxlength="100" placeholder="Plan name"></label>
       <label>Plan type<select name="plan_type"><option value="">All types</option><option value="monthly" {% if request.GET.plan_type == 'monthly' %}selected{% endif %}>Monthly</option><option value="profit_share" {% if request.GET.plan_type == 'profit_share' %}selected{% endif %}>Profit sharing</option></select></label>
       <label>Status<select name="plan_state"><option value="">All statuses</option><option value="active" {% if request.GET.plan_state == 'active' %}selected{% endif %}>Active</option><option value="inactive" {% if request.GET.plan_state == 'inactive' %}selected{% endif %}>Inactive</option></select></label>
       <label>Sort by<select name="packages_sort"><option value="name">Name A–Z</option><option value="-name" {% if package_pages.sort == '-name' %}selected{% endif %}>Name Z–A</option><option value="price" {% if package_pages.sort == 'price' %}selected{% endif %}>Price: low to high</option><option value="-price" {% if package_pages.sort == '-price' %}selected{% endif %}>Price: high to low</option></select></label>
       <label>Rows per page<select name="packages_page_size"><option>10</option><option {% if package_pages.size == 25 %}selected{% endif %}>25</option><option {% if package_pages.size == 50 %}selected{% endif %}>50</option><option {% if package_pages.size == 100 %}selected{% endif %}>100</option></select></label>
-      <button>Filter</button>{% if request.GET.plan_search or request.GET.plan_state or request.GET.plan_type %}<a href="/packages/">Clear filters</a>{% endif %}
+      <div class="catalogue-filter-actions"><button>Filter</button>{% if request.GET.plan_search or request.GET.plan_state or request.GET.plan_type %}<a href="/packages/">Clear filters</a>{% endif %}</div>
     </form>
     <p class="plan-feedback" role="status" aria-live="polite"></p>
     <div data-catalogue-results><div class="plan-register"><table aria-label="Subscription plans"><thead><tr class="plan-columns"><th scope="col">#</th><th scope="col" aria-sort="{{ plan_headers.name.direction }}"><a href="{{ plan_headers.name.url }}">Plan ↕</a></th><th scope="col" aria-sort="{{ plan_headers.price.direction }}"><a href="{{ plan_headers.price.url }}">Price ↕</a></th><th scope="col">Account allowance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
     {% for plan in packages %}<tr class="plan-record">
       <td class="plan-number">{% row_number package_pages forloop.counter0 %}</td>
       <th scope="row">{{ plan.name }}<small>Version {{ plan.version }}</small></th>
-      <td><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>{% if plan.billing_type == 'profit_share' %}one-time joining fee · {{ plan.share_percent }}% daily share{% else %}per month{% endif %}</small></td>
-      <td>{% if plan.billing_type == 'profit_share' %}Up to {{ plan.bundle_size }} accounts{% elif plan.mode == 'bundle' %}Blocks of {{ plan.bundle_size }} accounts{% else %}Per account{% endif %}</td>
+      <td class="plan-price"><span class="plan-label">Price</span><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>{% if plan.billing_type == 'profit_share' %}one-time joining fee · {{ plan.share_percent }}% daily share{% else %}per month{% endif %}</small></td>
+      <td class="plan-allowance"><span class="plan-label">Account allowance</span>{% if plan.billing_type == 'profit_share' %}Up to {{ plan.bundle_size }} account{{ plan.bundle_size|pluralize }}{% elif plan.mode == 'bundle' %}{{ plan.bundle_size }} account{{ plan.bundle_size|pluralize }} per bundle{% else %}Per account{% endif %}</td>
       <td><span class="plan-badge {% if plan.active %}active{% endif %}">{{ plan.active|yesno:'Active,Inactive' }}</span></td>
       <td><div class="plan-actions" data-plan="{{ plan.name }} · v{{ plan.version }}">
         {% if plan.active %}<a class="button" href="{% url 'package-action' plan.id 'deactivate' %}" data-plan-action="Deactivate">Deactivate</a>

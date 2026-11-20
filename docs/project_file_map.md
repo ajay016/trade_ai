@@ -5873,3 +5873,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 2026-11-21 - Owner package actions: `web/billing/commercial.py` validates, serializes and audits catalogue actions; `web/billing/portal.py` and `billing/package_action.html` implement owner-only confirmation. `portal/packages.html`, `portal/packages.js` and `portal/packages.css` expose the controls and update the filtered catalogue. `product_billing.py` provides the equivalent command.
 
 2026-11-21 - `web/billing/forms.py` defines separate trial, monthly grace, and profit-sharing forms. `web/billing/portal.py` scopes each owner settings route. `web/billing/templates/billing/settings.html` and `web/billing/static/billing/plan-settings.css` present each task, current terms, keyboard switch and feedback. `web/billing/commercial.py` merges the submitted policy fields under a database lock.
+
+2026-11-21 - The populated Plans list is rendered by `web/portal/templates/portal/packages.html`; `web/portal/static/portal/packages.css` controls its desktop table, narrow card layout and filters. `web/portal/test_browser.py` verifies actual column and action alignment.

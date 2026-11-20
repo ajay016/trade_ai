@@ -13,13 +13,17 @@
 .billing-filter input { width:clamp(160px,24vw,320px); }
 .billing-filter select { min-width:136px; }
 .billing-filter a { align-self:center; }
-.plan-register { border:1px solid var(--desk-line); border-radius:var(--desk-radius); padding:12px; background:var(--desk-surface); }
-.plan-columns,.plan-record { display:grid; grid-template-columns:2.5ch minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) minmax(68px,.65fr); align-items:center; gap:12px; padding:10px 14px; }
-.plan-columns { background:var(--desk-band); border-radius:9px; color:var(--desk-muted); font-size:12px; font-weight:650; }
-.app .plan-columns a { color:var(--desk-accent-ink); }
-.plan-record { border:1px solid var(--desk-line); border-radius:10px; margin-top:5px; overflow-wrap:anywhere; }
-.app .plan-record h3 { margin:0; font-size:16px; }
-.plan-record small { display:block; color:var(--desk-muted); }
+/* The table owns the desktop columns, including the action column. */
+.plan-register {container-type:inline-size;border:1px solid var(--desk-line);border-radius:var(--desk-radius);padding:10px;background:var(--desk-surface)}
+.app .plan-register table {width:100%;min-width:0;border-spacing:0 4px}
+.app .plan-register :is(th,td) {padding:10px 12px;vertical-align:middle;text-align:start}
+.app .plan-columns th:first-child {width:3rem}
+.app .plan-columns th:last-child {width:12rem}
+.app .plan-record th[scope=row] {background:var(--desk-surface);font-size:1rem;line-height:1.35;letter-spacing:normal;text-transform:none;color:var(--desk-ink);white-space:normal;overflow-wrap:anywhere}
+.app .plan-record small {display:block;margin:2px 0 0;color:var(--desk-muted);font-size:.8rem;font-weight:400;letter-spacing:normal}
+.app .plan-record .plan-number {font-size:.8rem;color:var(--desk-muted)}
+.app .plan-record .plan-actions {flex-wrap:nowrap}
+.plan-label {display:none}
 .plan-badge { justify-self:start; border-radius:6px; background:var(--desk-band); padding:3px 8px; font-weight:600; }
 .plan-badge.active { background:var(--desk-success-bg); color:var(--desk-success); }
 .billing-empty { padding:18px; }
@@ -33,17 +37,11 @@
 .billing-editor .billing-form > p,.billing-editor .billing-form > button,.billing-editor .billing-form label:has(input[type=checkbox]) { grid-column:1/-1; }
 .billing-editor button { justify-self:end; }
 .billing-editor [role=alert] { padding:8px; background:var(--desk-danger-bg); color:var(--desk-danger); }
-@media(max-width:800px) {
- .plan-columns { display:none; }
- .plan-record { grid-template-columns:2ch minmax(0,1fr) minmax(0,1fr); }
- .plan-record > :nth-child(4) { grid-column:2; }
-}
 @media(max-width:599px) {
  .billing-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; }
  .app .billing-tabs a { padding:8px; }
  .billing-head { padding:14px; }
  .app .billing-editor .billing-form { grid-template-columns:minmax(0,1fr); }
- .plan-record { gap:6px; padding:9px; }
 }
 
 .app .billing-head { background:var(--desk-sidebar); color:var(--desk-on-sidebar); }
@@ -51,11 +49,6 @@
 .app .billing-head p { color:var(--desk-sidebar-muted); }
 .app .billing-actions .primary { background:var(--desk-on-dark-accent); color:var(--desk-sidebar); border-color:transparent; }
 .app .billing-tabs a:hover { background:var(--desk-accent-soft); color:var(--desk-accent-ink); }
-.app .plan-register table { width:100%; min-width:0; border-collapse:separate; border-spacing:0; }
-.app .billing-desk .plan-register tr > :is(th,td) { text-align:start; padding:0; border:0; border-radius:0; background:none; min-width:0; }
-.app .plan-record th { font-size:16px; text-transform:none; letter-spacing:normal; color:var(--desk-ink); white-space:normal; }
-.app .plan-record small { font-weight:400; }
-.app .plan-record .plan-number { font-size:12px; color:var(--desk-muted); }
 .app .billing-filter .select2-container { min-width:108px; }
 .app .billing-editor .select2-container { max-width:100%; }
 
@@ -74,6 +67,34 @@
 #plan-action-dialog .plan-actions {justify-content:flex-end}
 @keyframes plan-dialog-in {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#plan-action-dialog[open]{animation:none}}
-@media(min-width:801px){.plan-columns,.plan-record{grid-template-columns:2.5ch minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(68px,.6fr) minmax(108px,1fr)}}
-@media(max-width:800px){.plan-record > td:last-child {grid-column:2/-1}}
+@container (max-width: 47rem) {
+  .plan-register table, .plan-register tbody {display:block}
+  .plan-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .plan-record {display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,1fr) auto;
+    grid-template-areas:"number name name status" "price price allowance allowance" "actions actions actions actions";
+    align-items:start;gap:10px 8px;padding:12px;border:1px solid var(--desk-line);border-radius:12px}
+  .plan-record + .plan-record {margin-top:6px}
+  .app .plan-register .plan-record > :is(td,th) {min-height:0;padding:0;border:0;border-radius:0;background:transparent;min-width:0}
+  .plan-number {grid-area:number}
+  .plan-number::before {content:"#"}
+  .plan-record th {grid-area:name}
+  .plan-price {grid-area:price}
+  .plan-allowance {grid-area:allowance}
+  .plan-label {display:block;font-size:.75rem;color:var(--desk-muted);font-weight:600;margin-bottom:2px}
+  .plan-record > :nth-child(5) {grid-area:status}
+  .plan-record > :last-child {grid-area:actions}
+  .plan-record .plan-actions {border-top:1px solid var(--desk-line);padding-top:9px}
+}
 @media(max-width:599px){.billing-actions {width:100%}.billing-actions .billing-settings {flex-basis:100%}}
+
+.billing-desk {container-type:inline-size}
+.app .billing-desk form.billing-filter.catalogue-filter {width:100%;box-sizing:border-box;display:grid;grid-template-columns:minmax(9rem,1.6fr) repeat(4,minmax(6rem,1fr)) auto;gap:10px;max-width:none;margin:12px 0;padding:12px;border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-surface)}
+.app .catalogue-filter :is(input,select:not(.select2-hidden-accessible),.select2-container) {width:100%!important;min-width:0;max-width:100%}
+.catalogue-filter-actions {display:flex;gap:8px;align-items:center}
+@container (max-width:54rem) {
+  .app .billing-desk form.billing-filter.catalogue-filter {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .billing-head .billing-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+}
+@container (max-width:27rem) {
+  .app .billing-desk form.billing-filter.catalogue-filter {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
