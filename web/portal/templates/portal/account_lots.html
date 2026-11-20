@@ -10,9 +10,9 @@
 <p>Double means 2× the lots per target below. Triple means 2× at equity up to $2,200 and 3× above $2,200. Both targets keep the same frozen size. Without qualifying evidence, normal lots apply. Existing risk, margin and broker limits still apply.</p>
 <p>5 price units means a move from 4100 to 4095 against a buy, not a broker-dependent pip count. Reset defaults switches this option off. Disable automation before editing these settings.</p></details></fieldset>
 <div class="lot-table"><table class="data-table"><thead><tr><th>#</th><th>Equity from (USD)</th><th>Lots per target</th><th>Recommended</th><th></th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ forloop.counter }}</td><td><input aria-label="Equity floor" name="floor" type="number" min="0" step="0.01" value="{{ row.floor }}" required></td><td><input aria-label="Lots per target" name="lot" type="number" min=".01" step=".01" value="{{ row.lot }}" required></td><td>{{ row.recommended|default:'Custom' }}</td><td><button type="button" data-remove>Remove</button></td></tr>{% endfor %}</tbody></table></div>
-<button type="button" data-add>Add row</button>
+<button class="panel-action" type="button" data-add>Add row</button>
 
 <p>Changing the recommended lot size changes the amount traded. Removing a recommended row restores its default.</p>
 <label><input name="confirm" type="checkbox"> I confirm the sizing change for {{ account.label }}.</label>
-<div class="actions"><button class="primary">Save rules</button><button name="action" value="reset" formnovalidate>Reset defaults</button></div></form></section></main>
+<div class="actions"><button class="primary">Save rules</button><button class="panel-action" name="action" value="reset" formnovalidate>Reset defaults</button></div></form></section></main>
 <script defer src="{% static 'portal/account_lots.js' %}"></script>{% endblock %}

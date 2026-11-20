@@ -52,8 +52,10 @@ def access_status(account, *, at=None, viewer=None):
                           'Review / record payment' if admin else 'Pay now', f'/billing/invoices/{overdue.pk}/',
                           deadline=overdue.due_at or overdue.access_end)
         if sub.trial_end and not sub.paid_through and not sub.profit_started_at:
+            can_extend = admin and not account.owner.ever_paid_at
             return notice('Trial expired', 'The free trial has ended. Pay for a package or ask the administrator for a trial extension.',
-                          'Manage trial / billing' if admin else 'View subscription', billing_url, deadline=sub.trial_end)
+                          'Extend trial' if can_extend else 'View subscription',
+                          billing_url+'?extend=trial#trial-extension' if can_extend else billing_url, deadline=sub.trial_end)
         return notice('Subscription expired', 'Subscription access has ended. Renew or settle the billing cycle to restore new trades. '
                       'Restarting the worker does not renew a subscription.', 'Review billing', billing_url,
                       deadline=sub.paid_through)

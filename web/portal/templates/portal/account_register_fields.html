@@ -4,7 +4,7 @@
 <input type="hidden" name="request_id" value="{{ form.request_id }}">
 <fieldset class="account-modes"><legend>Account type</legend><label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label><label><input type="radio" name="environment" value="live"><span>Real</span></label></fieldset>
 {% if request.user.is_superuser %}<p>Admin account · No subscription required.</p>{% endif %}
-{% if not form.has_brokers %}<p role="status" class="notice">No brokers are available yet. {% if request.user.is_superuser %}<a href="{% url 'broker-catalogue' %}">Add a broker</a> before connecting an account.{% else %}Contact your administrator to add your broker.{% endif %}</p>{% endif %}
+{% if not form.has_brokers %}<p role="status" class="notice">No brokers are available yet. {% if request.user.is_superuser %}<a class="panel-action" href="{% url 'broker-catalogue' %}">Add a broker</a> before connecting an account.{% else %}Contact your administrator to add your broker.{% endif %}</p>{% endif %}
 <div class="register-fields">
 <label>Account label<input name="label" maxlength="100" placeholder="Name for your dashboard" required></label>
 <label>Broker<select name="broker_id" aria-label="Broker" data-options-url="/workspace/options/brokers/" data-placeholder="Search brokers" required><option value=""></option>{% for broker in form.brokers %}<option value="{{ broker.pk }}">{{ broker.name }}</option>{% endfor %}</select></label>

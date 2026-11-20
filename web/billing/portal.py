@@ -2,7 +2,7 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
@@ -11,7 +11,7 @@ from django.views.decorators.http import require_http_methods
 from .commercial import configure_policy, publish_package, choose_plan, record_payment, payment_balance, cancel_subscription, set_customer_rate, calculate_day, request_paid_access, void_partial_payment
 from .forms import PolicyForm, PackageForm, PaymentForm, SelectionForm, RateForm
 from .models import BillingPolicy, Subscription, Invoice, DailyProfit
-from .services import entitlement
+from .services import entitlement, extend_trial, subscription_revision
 
 
 def access(request, root=False):
@@ -90,6 +90,19 @@ def customer(request, customer_id=None):
             if request.POST.get('action')=='cancel':
                 cancel_subscription(request.user,sub.pk)
                 result='Cancellation recorded. Monthly access lasts through the paid cycle; profit-sharing new entries stop.'
+            elif request.POST.get('action')=='extend_trial' and request.user.is_superuser:
+                with transaction.atomic():
+                    trial=Subscription.objects.select_for_update().get(pk=sub.pk)
+                    if subscription_revision(trial)!=request.POST.get('expected_revision'):
+                        raise ValidationError('The trial changed. Check its current deadline before submitting again.')
+                    days=request.POST.get('days','')
+                    reason=request.POST.get('reason','').strip()
+                    if not days.isdecimal() or not 1 <= int(days) <= 366 or not 1 <= len(reason) <= 300:
+                        raise ValidationError('Enter 1 to 366 whole days and a reason of up to 300 characters.')
+                    if trial.paid_through or trial.profit_started_at:
+                        raise ValidationError('This subscription already has paid access.')
+                    updated=extend_trial(request.user,trial.pk,int(days),reason)
+                result=updated.trial_end.strftime('Trial extended through %d %b %Y at %H:%M UTC.')
             elif request.POST.get('action')=='invoice':
                 try:slots=int(request.POST.get('slots','1'))
                 except ValueError:raise ValidationError('Choose a whole account allowance.')
@@ -143,6 +156,8 @@ def customer(request, customer_id=None):
     return response(request,'billing/customer.html',{'title':'Customer billing' if customer_id else 'My billing',
         'billing_summary':billing_summary(owner,viewer=request.user),
         'billing_owner':owner,'sub':sub,'access_state':entitlement(sub) if sub else None,'invoices':rows,
+        'trial_revision':subscription_revision(sub) if request.user.is_superuser and sub and sub.trial_end
+                        and not owner.ever_paid_at and not sub.paid_through and not sub.profit_started_at else None,
         'paging':paging,'profit_days':sub.profit_days.select_related('invoice').order_by('-day')[:31] if sub else [],'error':error,'rate_form':rate_form,
         'current_rate':current_rate,'scheduled_rate':scheduled_rate},result,400 if error else 200)
 

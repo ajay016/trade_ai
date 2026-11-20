@@ -367,6 +367,64 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertFalse(self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).exists()))
         self.assertTrue(self.db(lambda:TradingAccount.objects.filter(pk=self.other.pk).exists()))
 
+    def test_account_actions_have_distinct_visible_targets_at_each_width(self):
+        self.login('alice')
+        self.go('/accounts/')
+        card=self.page.locator('.broker-card').filter(has_text='Alice account')
+        actions=card.get_by_role('navigation',name='Manage Alice account')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-actions'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':950})
+            colors=[]
+            for name in ('Lot rules','Signal history','Delete account'):
+                link=actions.get_by_role('link',name=name,exact=True)
+                expect(link).to_be_visible()
+                box=link.bounding_box()
+                self.assertGreaterEqual(box['height'],42)
+                self.assertLessEqual(box['x']+box['width'],width)
+                self.assertTrue(link.evaluate("""e => {
+                    e.scrollIntoView({block:'center'});
+                    const r=e.getBoundingClientRect();
+                    return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                }"""))
+                colors.append(link.evaluate('e => getComputedStyle(e).backgroundColor'))
+            self.assertNotIn('rgba(0, 0, 0, 0)',colors)
+            self.assertNotEqual(colors[0],colors[2])
+            card.screenshot(path=str(folder/f'card-{width}.png'),animations='disabled')
+        actions.get_by_role('link',name='Delete account').click()
+        expect(self.page.get_by_label('Type Alice account to confirm')).to_be_visible()
+
+    def test_billing_trial_extension_inline_is_owner_only_and_retry_safe(self):
+        self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(trial_end=timezone.now()-timedelta(hours=1)))
+        self.login('alice')
+        self.go('/billing/')
+        expect(self.page.get_by_text('Extend trial',exact=True)).to_have_count(0)
+        self.logout()
+        self.login('owner')
+        self.go(f'/users/{self.a.public_id}/accounts/')
+        self.page.get_by_role('link',name='Extend trial',exact=True).click()
+        form=self.form('Grant extension')
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':950})
+            submit=form.get_by_role('button',name='Grant extension')
+            expect(submit).to_be_visible()
+            self.assertLessEqual(submit.bounding_box()['x']+submit.bounding_box()['width'],width)
+        revision=form.locator('[name=expected_revision]').input_value()
+        before=self.db(lambda:Subscription.objects.get(pk=self.sub.pk).trial_end)
+        form.get_by_label('Extension days').fill('3')
+        form.get_by_label('Extension reason').fill('Browser fixture extension')
+        self.page.evaluate('window.billingMarker=1')
+        form.get_by_role('button',name='Grant extension').click()
+        expect(self.page.locator('[data-billing-feedback]')).to_contain_text('Trial extended through')
+        self.assertEqual(self.page.evaluate('window.billingMarker'),1)
+        form.locator('[name=expected_revision]').evaluate('(e, v) => e.value=v', revision)
+        form.get_by_label('Extension days').fill('3')
+        form.get_by_label('Extension reason').fill('Repeat request')
+        form.get_by_role('button',name='Grant extension').click()
+        expect(self.page.locator('[data-billing-workspace] .error')).to_contain_text('trial changed')
+        self.assertEqual(self.db(lambda:Subscription.objects.get(pk=self.sub.pk).trial_end),before+timedelta(days=3))
+
     def test_original_controller_console_owner_browser(self):
         from unittest.mock import patch
         from datetime import UTC, datetime

@@ -9,6 +9,7 @@
       <div><dt>Windows hosts</dt><dd>{{ fleet.hosts|length }}</dd></div>
       <div><dt>Saved events</dt><dd>{{ controller_data.count|default:0 }}</dd></div>
     </dl>
+    <a class="panel-action strong" href="{% url 'host-setup' %}#reload-services">Reload trading services</a>
   </header>
   {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
   <div class="ops-top">
@@ -22,18 +23,18 @@
         {% include 'portal/operations_tool.html' with route='signal-inbox' label='Message delivery rehearsal' icon='incidents' %}
         {% include 'portal/operations_tool.html' with route='email-check' label='Email connection check' icon='profile' %}
       </nav>
-      <div class="ops-emergency"><a href="{% url 'legacy-demo-console' %}">Exness Telegram demo controller <span aria-hidden="true">→</span></a></div>
-      <div class="ops-emergency"><a href="{% url 'owner-close-all' %}">Close all account exposure <span aria-hidden="true">→</span></a></div>
+      <div class="ops-emergency"><a class="panel-action" href="{% url 'legacy-demo-console' %}">Exness Telegram demo controller <span aria-hidden="true">→</span></a></div>
+      <div class="ops-emergency"><a class="panel-action danger" href="{% url 'owner-close-all' %}">Close all account exposure <span aria-hidden="true">→</span></a></div>
     </section>
     <section class="panel ops-hosts" aria-labelledby="ops-host-title">
-      <div class="ops-heading"><h2 id="ops-host-title">Hosting capacity</h2><a href="{% url 'host-setup' %}">Manage Windows hosting</a></div>
+      <div class="ops-heading"><h2 id="ops-host-title">Hosting capacity</h2><a class="panel-action" href="{% url 'host-setup' %}">Manage Windows hosting</a></div>
       {% for host in fleet.hosts %}
       <article><h3>{{ host.label }}</h3>
         <p>{{ host.capacity }} account slot{{ host.capacity|pluralize }} · {{ host.concurrency }} concurrent check{{ host.concurrency|pluralize }} · {{ host.mode }}</p>
         <small>Last heartbeat · {{ host.heartbeat_at|default:'Not started' }}</small>
       </article>
       {% empty %}<p>No Windows hosts registered.</p>{% endfor %}
-      <div class="ops-host-links"><a href="{% url 'host-setup' %}#reload-services">Reload trading services</a><a href="{% url 'broker-catalogue' %}">Manage broker catalogue</a><a href="{% url 'terminal-resources' %}">Measure local MT5 resources</a></div>
+      <div class="ops-host-links"><a class="panel-action" href="{% url 'broker-catalogue' %}">Manage broker catalogue</a><a class="panel-action" href="{% url 'terminal-resources' %}">Measure local MT5 resources</a></div>
     </section>
   </div>
   {% include 'portal/fleet.html' %}

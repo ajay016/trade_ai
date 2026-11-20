@@ -12,7 +12,7 @@
 <strong class="session-state" data-session-state>{{ status.state|default:'Status unavailable' }}</strong>
 <dl><dt>Heartbeat (UTC)</dt><dd data-field="heartbeat">{{ status.heartbeat|default:'No heartbeat' }}</dd><dt>Mode</dt><dd data-field="mode">{{ status.mode|default:'Unknown' }}</dd><dt>Saved halt</dt><dd data-field="halt">{{ status.halt|yesno:'Yes,No,Unknown' }}</dd>
 <dt>Last error</dt><dd data-field="error">{{ status.error|default:'None recorded' }}</dd><dt>Last recovery result</dt><dd data-field="recovery">{{ status.recovery|default:'None recorded' }}</dd><dt>Last panel request</dt><dd data-field="request">{{ status.last_request.result|default:"None recorded" }}</dd><dt>Last decision</dt><dd data-field="decision">{{ status.decision.outcome|default:'None recorded' }}</dd></dl>
-<a href="?tab=control" data-refresh>Refresh status</a></section>
+<a class="panel-action" href="?tab=control" data-refresh>Refresh status</a></section>
 <section class="panel"><h2>Controller actions</h2><p>Start and restart can place demo orders on eligible signals. Stop ends automation and leaves positions and pending orders open.</p>
 <div class="session-actions">{% for action,label,ticket in controls %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="ticket" value="{{ ticket }}"><button {% if action == 'start' %}class="primary"{% endif %}>{{ label }}</button></form>{% endfor %}</div>
 <p>Recovery checks broker records and leaves the controller stopped. After a pass, choose Start separately.</p></section></div>

@@ -1,6 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load presentation %}{% block title %}Submission recovery records{% endblock %}{% block panel_body %}
 <div class="workspace account-operations"><header class="contextbar"><a href="/controllers/message-inbox/">← Message rehearsal</a><strong>{{ account.label }}</strong><a href="/controllers/">Controllers</a></header><main id="content">
-<section class="panel"><p class="eyebrow">REHEARSAL ONLY</p><h1>Submission recovery records</h1><p>These records test recovery before connecting the real account trading adapter. They are not broker orders or proof of fills. No real submit, retry or close control is available on this page.</p><a href="/controllers/accounts/{{ account.pk }}/runtime/">Account trading worker →</a></section>
+<section class="panel"><p class="eyebrow">REHEARSAL ONLY</p><h1>Submission recovery records</h1><p>These records test recovery before connecting the real account trading adapter. They are not broker orders or proof of fills. No real submit, retry or close control is available on this page.</p><a class="panel-action" href="/controllers/accounts/{{ account.pk }}/runtime/">Account trading worker →</a></section>
 <nav class="section-links" aria-label="On this page"><a href="#section-authorization">Authorization</a>
 <a href="#section-delivery">Delivery</a>
 <a href="#section-submission-history">Submission history</a></nav>
