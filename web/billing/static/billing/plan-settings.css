@@ -1,9 +1,9 @@
-.policy-header,.policy-layout {width:min(100%,70rem);box-sizing:border-box}
+.policy-header,.policy-layout,.policy-header + [data-billing-feedback] {width:min(100%,70rem);box-sizing:border-box;margin-inline:auto}
 .policy-back {display:inline-flex;align-items:center;min-height:36px;font-weight:650;color:var(--desk-accent-ink)}
 .app .policy-header h1 {margin:8px 0 4px;font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.15}
 .policy-header p {margin:0;color:var(--desk-muted)}
 .policy-header + [data-billing-feedback]:empty {display:none}
-.policy-header + [data-billing-feedback]:not(:empty) {box-sizing:border-box;width:min(100%,70rem);padding:12px 16px;border-radius:10px;background:var(--desk-success-bg);color:var(--desk-success);font-weight:650}
+.policy-header + [data-billing-feedback]:not(:empty) {padding:12px 16px;border-radius:10px;background:var(--desk-success-bg);color:var(--desk-success);font-weight:650}
 .policy-header + [data-billing-feedback][role=alert] {background:var(--desk-danger-bg);color:var(--desk-danger)}
 .policy-layout {display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.7fr);gap:16px;align-items:stretch}
 .policy-summary,.policy-card {box-sizing:border-box;border-radius:16px;padding:clamp(18px,2.4vw,30px);min-width:0}

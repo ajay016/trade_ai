@@ -1,5 +1,5 @@
 {% extends 'billing/shell.html' %}{% load static presentation %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/plan-settings.css' %}">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/plan-settings.css' %}?v=2">{% endblock %}
 {% block billing_header %}
 <header class="policy-header"><a href="/packages/" class="policy-back">← Plans &amp; payments</a>
 <h1>{{ title }}</h1>

@@ -1663,6 +1663,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_separate_owner_plan_screens_and_keyboard_switch(self):
         self.login('owner')
+        def assert_centered(selector):
+            main = self.page.locator('main.billing-workspace').bounding_box()
+            box = self.page.locator(selector).bounding_box()
+            left = box['x'] - main['x']
+            right = main['width'] - box['width'] - left
+            self.assertAlmostEqual(left, right, delta=2, msg=(width, page, selector))
+
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/billing'
         folder.mkdir(parents=True,exist_ok=True)
         for width in (1440,768,390):
@@ -1671,6 +1678,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.go('/packages/')
                 self.page.get_by_role('link',name=title,exact=True).click()
                 expect(self.page.get_by_role('heading',name=title,exact=True)).to_be_visible()
+                assert_centered('.policy-header')
+                assert_centered('.policy-layout')
                 self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                 self.page.screenshot(path=str(folder/f'{page}-{width}.png'),animations='disabled',full_page=True)
                 if page=='free-trial':
@@ -1681,6 +1690,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     self.assertNotEqual(switch.is_checked(),before)
                     self.page.get_by_role('button',name='Save trial settings').click()
                     expect(self.page.locator('[data-billing-feedback]')).to_have_text('Trial settings saved.')
+                    assert_centered('[data-billing-feedback]')
                     self.page.reload()
                     self.assertNotEqual(switch.is_checked(),before)
                     expect(self.page.get_by_label('One-time joining fee')).to_have_count(0)

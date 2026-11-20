@@ -6296,3 +6296,5 @@ Validation passed on isolated PostgreSQL: 14 distinct Chromium journeys and 10 a
 2026-11-21 - Local PC 8.2 / 8.3: Plans & payments has separate owner destinations for the free trial, monthly plans/grace, and profit sharing. The trial switch is keyboard accessible, and each policy form saves only its own fields. Old settings bookmarks lead to the corresponding screen. Customer-wide upgrade navigation, capped monthly tiers and Contact sales remain on the billing checklist.
 
 2026-11-21 - Local PC 8.2 - The Plans catalogue uses shared native table columns on desktop and labelled package cards in narrower workspaces. The populated-catalogue regression measures alignment, action positions, row height and overflow with active, inactive and profit-sharing fixtures.
+
+2026-11-21 - Plan editor layout: centered the trial, monthly and profit-sharing headers, cards and save feedback within the panel workspace. Three isolated Chromium tests passed, including margin checks at 1440, 768 and 390 pixels.
