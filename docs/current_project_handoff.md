@@ -6290,3 +6290,5 @@ Local PC: this 8.6f process-recovery work is complete; fresh-market 8.6c.3c/8.8c
 Validation passed on isolated PostgreSQL: 14 distinct Chromium journeys and 10 account-access tests. The card and trial-extension controls were checked at 1440, 768 and 390 px. The live web server served the new stylesheet. No production account operation was submitted.
 
 2026-11-21 — Local PC · 8.2 / 8.3. Customers → Grant an extension now opens a customer-specific animated dialog. Saving uses the audited direct extension API, updates only the selected row, and preserves directory filters and position. Validation and concurrent-change errors stay in the dialog.
+
+2026-11-21 - Local PC 8.2 / 8.3. The owner package catalogue now has dedicated trial/settings, monthly and profit-sharing buttons. Activate, Deactivate and Delete use confirmed, audited operations. Deactivation closes new signup while preserving subscriptions and invoicing. Delete rejects packages with customer records or unresolved historical use. Browser checks covered desktop, tablet and phone using an isolated database. No operational packages were modified.

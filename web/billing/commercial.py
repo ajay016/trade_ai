@@ -5,6 +5,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -17,6 +18,7 @@ def audit(actor, sub, action, **data):
                                reason='Billing screen action', after=data)
 
 
+@transaction.atomic
 def reserve_signup(owner, selection):
     from .models import SignupSelection
     if not selection:
@@ -26,7 +28,7 @@ def reserve_signup(owner, selection):
     try:
         mode, package_id = selection.split(':',1)
         if mode not in ('trial','paid'):raise ValueError
-        package = PackageVersion.objects.get(pk=package_id,active=True)
+        package = PackageVersion.objects.select_for_update().get(pk=package_id,active=True)
     except (ValueError,PackageVersion.DoesNotExist):
         raise ValidationError('Choose an available trial or package.') from None
     policy,_=BillingPolicy.objects.get_or_create(pk=1)
@@ -81,6 +83,48 @@ def publish_package(actor, **values):
 
 
 @transaction.atomic
+def manage_package(actor, package_id, operation):
+    root_required(actor)
+    if operation not in ('activate', 'deactivate', 'delete'):
+        raise ValidationError('Choose a package action.')
+    # Use the same lock as publication so two admins cannot publish competing profit offers.
+    BillingPolicy.objects.select_for_update().get_or_create(pk=1)
+    try:
+        package = PackageVersion.objects.select_for_update().get(pk=package_id)
+    except PackageVersion.DoesNotExist:
+        raise ValidationError('This package no longer exists. Refresh the list.') from None
+    identity = {'package':str(package.pk), 'name':package.name, 'version':package.version}
+    label = f'{package.name} (v{package.version})'
+    if operation == 'delete':
+        history = BillingAudit.objects.filter(subscription__isnull=False, after__package=str(package.pk))
+        if history.exists():
+            raise ValidationError('This package has customer history. Deactivate it to close new signups.')
+        # Older owner-issued subscriptions did not record their first package ID.
+        # After a switch, retain any version that could have been that original package.
+        uncertain = Subscription.objects.filter(created_at__gte=package.created_at,
+            package_changes__state='completed').exclude(pk__in=BillingAudit.objects.filter(
+                subscription__isnull=False, action__in=('plan_selected','trial_granted','package_assigned'),
+                after__has_key='package').values('subscription_id'))
+        if uncertain.exists():
+            raise ValidationError('Older subscription records cannot rule out prior use. Deactivate this package to keep its history.')
+        try:
+            package.delete()
+        except ProtectedError:
+            raise ValidationError('This package has a signup, subscription or billing record. Deactivate it to close new signups.') from None
+        audit(actor, None, 'package_deleted', **identity)
+        return f'{label} deleted.'
+    active = operation == 'activate'
+    if active != package.active:
+        if active and package.billing_type == 'profit_share' and PackageVersion.objects.filter(
+                active=True, billing_type='profit_share').exclude(pk=package.pk).exists():
+            raise ValidationError('Another profit-sharing package is active. Deactivate that offer first.')
+        package.active = active
+        package.save(update_fields=['active'])
+        audit(actor, None, 'package_activated' if active else 'package_deactivated', **identity)
+    return f'{label} is now available for signup.' if active else f'{label} is closed to new signups. Existing subscriptions keep their terms.'
+
+
+@transaction.atomic
 def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     """Verified customers choose their own plan; this never confirms payment."""
     from .services import issue_invoice
@@ -90,7 +134,7 @@ def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     owner = get_user_model().objects.select_for_update().get(pk=actor.pk)
     if not owner.is_active or owner.is_superuser:
         raise ValidationError('An active customer is required. Administrator accounts already include access.')
-    try:package = PackageVersion.objects.get(pk=package_id, active=True)
+    try:package = PackageVersion.objects.select_for_update().get(pk=package_id, active=True)
     except PackageVersion.DoesNotExist:raise ValidationError('This package is no longer available. Choose a current offer.') from None
     package.cost(slots)
     if not trial and package.billing_type=='profit_share':slots=package.bundle_size

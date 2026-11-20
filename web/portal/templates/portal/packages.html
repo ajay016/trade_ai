@@ -5,7 +5,6 @@
 <main id="content" class="billing-desk">
   <h1>Plans &amp; payments</h1>
   <nav class="billing-tabs" aria-label="Billing sections">
-    <a href="/packages/settings/">Trial &amp; profit-sharing settings</a>
     <a href="/packages/" {% if billing_tab == 'plans' %}aria-current="page"{% endif %}>Plans</a>
     <a href="?tab=invoices" {% if billing_tab == 'invoices' %}aria-current="page"{% endif %}>Invoices &amp; quotes</a>
     <a href="?tab=receipts" {% if billing_tab == 'receipts' %}aria-current="page"{% endif %}>Receipt reviews</a>
@@ -18,7 +17,9 @@
     {% elif billing_tab == 'receipts' %}<h2>Receipt reviews</h2><p>Check the credited payment before granting subscription access.</p>
     {% else %}<h2>Receiving methods</h2><p>Manage the destinations customers can use to pay in USDT.</p>{% endif %}
   </div><div class="billing-actions">
-    {% if billing_tab == 'plans' %}<a href="?new=plan" class="button primary" data-editor="plan">+ Create plan</a>
+    <a href="/packages/settings/" class="button billing-settings">Trial &amp; profit-sharing settings</a>
+    {% if billing_tab == 'plans' %}<a href="?new=plan" class="button primary" data-editor="plan">Create monthly plan</a>
+    <a href="/packages/settings/?type=profit_share#publish-package" class="button primary">Create profit-sharing plan</a>
     {% elif billing_tab == 'invoices' %}<a href="?tab=invoices&amp;new=invoice" class="button primary" data-editor="invoice">+ Create invoice</a><a href="?tab=invoices&amp;new=quote" class="button" data-editor="quote">Publish quote</a>
     {% elif billing_tab == 'methods' %}<a href="?tab=methods&amp;new=wallet" class="button primary" data-editor="wallet">+ Wallet address</a><a href="?tab=methods&amp;new=binance" class="button" data-editor="binance">Add Binance Pay</a>{% endif %}
   </div></header>
@@ -29,15 +30,24 @@
       <label>Rows per page<select name="packages_page_size"><option>10</option><option {% if package_pages.size == 25 %}selected{% endif %}>25</option><option {% if package_pages.size == 50 %}selected{% endif %}>50</option><option {% if package_pages.size == 100 %}selected{% endif %}>100</option></select></label>
       <button>Filter</button>{% if request.GET.plan_search or request.GET.plan_state %}<a href="/packages/">Clear filters</a>{% endif %}
     </form>
-    <div class="plan-register"><table aria-label="Subscription plans"><thead><tr class="plan-columns"><th scope="col">#</th><th scope="col" aria-sort="{{ plan_headers.name.direction }}"><a href="{{ plan_headers.name.url }}">Plan ↕</a></th><th scope="col" aria-sort="{{ plan_headers.price.direction }}"><a href="{{ plan_headers.price.url }}">Price ↕</a></th><th scope="col">Account allowance</th><th scope="col">Status</th></tr></thead><tbody>
+    <p class="plan-feedback" role="status" aria-live="polite"></p>
+    <div data-catalogue-results><div class="plan-register"><table aria-label="Subscription plans"><thead><tr class="plan-columns"><th scope="col">#</th><th scope="col" aria-sort="{{ plan_headers.name.direction }}"><a href="{{ plan_headers.name.url }}">Plan ↕</a></th><th scope="col" aria-sort="{{ plan_headers.price.direction }}"><a href="{{ plan_headers.price.url }}">Price ↕</a></th><th scope="col">Account allowance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
     {% for plan in packages %}<tr class="plan-record">
       <td class="plan-number">{% row_number package_pages forloop.counter0 %}</td>
       <th scope="row">{{ plan.name }}<small>Version {{ plan.version }}</small></th>
       <td><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>{% if plan.billing_type == 'profit_share' %}one-time joining fee · {{ plan.share_percent }}% daily share{% else %}per month{% endif %}</small></td>
-      <td>{% if plan.mode == 'bundle' %}Blocks of {{ plan.bundle_size }} accounts{% else %}Per account{% endif %}</td>
+      <td>{% if plan.billing_type == 'profit_share' %}Up to {{ plan.bundle_size }} accounts{% elif plan.mode == 'bundle' %}Blocks of {{ plan.bundle_size }} accounts{% else %}Per account{% endif %}</td>
       <td><span class="plan-badge {% if plan.active %}active{% endif %}">{{ plan.active|yesno:'Active,Inactive' }}</span></td>
-    </tr>{% empty %}<tr><td colspan="5" class="billing-empty">{% if request.GET.plan_search or request.GET.plan_state %}No plans match these filters.{% else %}No plans yet. Choose <strong>Create plan</strong> to set your first monthly price.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
-    {% include 'portal/pagination.html' with paging=package_pages %}
+      <td><div class="plan-actions" data-plan="{{ plan.name }} · v{{ plan.version }}">
+        {% if plan.active %}<a class="button" href="{% url 'package-action' plan.id 'deactivate' %}" data-plan-action="Deactivate">Deactivate</a>
+        {% else %}<a class="button" href="{% url 'package-action' plan.id 'activate' %}" data-plan-action="Activate">Activate</a>{% endif %}
+        <a class="button danger" href="{% url 'package-action' plan.id 'delete' %}" data-plan-action="Delete">Delete</a></div></td>
+    </tr>{% empty %}<tr><td colspan="6" class="billing-empty">{% if request.GET.plan_search or request.GET.plan_state %}No plans match these filters.{% else %}No packages yet. Choose a monthly or profit-sharing plan above to get started.{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    {% include 'portal/pagination.html' with paging=package_pages %}</div>
+    <dialog id="plan-action-dialog" class="billing-editor" aria-labelledby="plan-action-title"><header><h2 id="plan-action-title"></h2></header>
+      <form method="post" class="editor-body">{% csrf_token %}<p data-description></p><p role="alert" data-action-error></p>
+      <div class="plan-actions"><button type="button" data-cancel autofocus>Cancel</button><button type="submit" class="primary"></button></div></form>
+    </dialog>
     {% include 'portal/billing_editor.html' with key='plan' heading='Create plan version' form=package_form %}
   {% else %}
     <form class="billing-filter" method="get"><input type="hidden" name="tab" value="{{ billing_tab }}">

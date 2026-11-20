@@ -23,6 +23,7 @@ def grant_trial(actor, owner, package, slots=1, days=None, at=None):
     root_required(actor)
     now = at or timezone.now()
     owner = get_user_model().objects.select_for_update().get(pk=owner.pk)
+    package = type(package).objects.select_for_update().get(pk=package.pk)
     policy, _ = BillingPolicy.objects.get_or_create(pk=1)
     duration = policy.trial_days if days is None else days
     if owner.ever_paid_at or not policy.trial_enabled or type(duration) is not int or duration <= 0 or not package.active:
@@ -35,7 +36,7 @@ def grant_trial(actor, owner, package, slots=1, days=None, at=None):
     sub = Subscription.objects.create(owner=owner, package=package, slots=slots,
                                       trial_start=now, trial_end=now+timedelta(days=duration))
     BillingAudit.objects.create(actor=actor,subscription=sub,action="trial_granted",reason="Root granted trial",
-                                after={"trial_end":sub.trial_end.isoformat(),"days":duration})
+                                after={"trial_end":sub.trial_end.isoformat(),"days":duration,"package":str(package.pk)})
     return sub
 
 

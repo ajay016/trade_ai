@@ -10,7 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from .commercial import configure_policy, publish_package, choose_plan, record_payment, payment_balance, cancel_subscription, set_customer_rate, calculate_day, request_paid_access, void_partial_payment
 from .forms import PolicyForm, PackageForm, PaymentForm, SelectionForm, RateForm
-from .models import BillingPolicy, Subscription, Invoice, DailyProfit
+from .models import BillingPolicy, PackageVersion, Subscription, Invoice, DailyProfit
 from .services import entitlement, extend_trial, subscription_revision
 
 
@@ -39,7 +39,8 @@ def settings(request):
     policy=BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
     action=request.POST.get('action')
     policy_form=PolicyForm(request.POST if action=='policy' else None,instance=policy)
-    package_form=PackageForm(request.POST if action=='package' else None)
+    initial={'billing_type':'profit_share','mode':'bundle'} if request.GET.get('type')=='profit_share' else {}
+    package_form=PackageForm(request.POST if action=='package' else None,initial=initial)
     result=''; status=200
     if request.method=='POST':
         selected=policy_form if action=='policy' else package_form
@@ -54,7 +55,43 @@ def settings(request):
             except (ValidationError,IntegrityError) as exc:
                 selected.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'A conflicting version already exists. Refresh and try again.')
                 status=400
-    return response(request,'billing/settings.html',{'title':'Billing settings','policy_form':policy_form,'package_form':package_form},result,status)
+    return response(request,'billing/settings.html',{'title':'Trial & profit-sharing settings','policy_form':policy_form,'package_form':package_form},result,status)
+
+
+PACKAGE_ACTIONS = {
+    'activate': ('Activate', 'Customers will be able to select this package at signup.'),
+    'deactivate': ('Deactivate', 'New signups will close. Existing customers keep their agreed terms.'),
+    'delete': ('Delete', 'This permanently removes an unused package. A package with customer or billing history must be kept.'),
+}
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def package_action(request, package_id, operation):
+    from django.http import Http404
+    from .commercial import manage_package
+    denied = access(request, True)
+    if denied:
+        return denied
+    if operation not in PACKAGE_ACTIONS:
+        raise Http404
+    verb, explanation = PACKAGE_ACTIONS[operation]
+    if request.method == 'POST':
+        try:
+            message = manage_package(request.user, package_id, operation)
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'error':error}, status=409)
+            messages.error(request, error)
+        else:
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'message':message})
+            messages.success(request, message)
+        return redirect('/packages/')
+    package = get_object_or_404(PackageVersion, pk=package_id)
+    return render(request, 'billing/package_action.html', {'title':f'{verb} package',
+        'package':package, 'verb':verb, 'explanation':explanation})
 
 
 @never_cache

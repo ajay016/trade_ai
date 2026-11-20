@@ -47,6 +47,50 @@ class CommercialTests(TestCase):
         with self.assertRaises(ValidationError):publish_package(self.root,name='Bad',mode='bundle',bundle_size=4,price=-1,billing_type='profit_share')
         new.refresh_from_db();self.assertTrue(new.active)
 
+    def test_package_management_preserves_membership_and_excludes_inactive_offers(self):
+        from .commercial import manage_package
+        sub=choose_plan(self.user,self.monthly.pk,trial=True,at=at(10))
+        before=entitlement(sub,at(11))
+        manage_package(self.root,self.monthly.pk,'deactivate')
+        with self.assertRaises(ValidationError):
+            choose_plan(self.other,self.monthly.pk,trial=True)
+        sub.refresh_from_db()
+        self.assertEqual(entitlement(sub,at(11)),before)
+        from .payments import invoice_customer
+        self.assertEqual(invoice_customer(self.root,self.user.public_id,self.monthly.pk,1).subscription_id,sub.pk)
+        with self.assertRaises(ValidationError):
+            manage_package(self.root,self.monthly.pk,'delete')
+        manage_package(self.root,self.monthly.pk,'activate')
+        choose_plan(self.other,self.monthly.pk,trial=True)
+        for action in ('activate','deactivate','delete'):
+            with self.assertRaises(PermissionDenied):
+                manage_package(self.user,self.monthly.pk,action)
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.post(f'/packages/{self.monthly.pk}/{action}/').status_code,403)
+
+    def test_package_management_profit_conflict_and_unused_delete(self):
+        from .commercial import manage_package
+        offer=publish_package(self.root,name='Profit v2',version=2,mode='bundle',bundle_size=4,
+                              price=18,currency='USD',billing_type='profit_share')
+        with self.assertRaisesMessage(ValidationError,'Another profit-sharing package'):
+            manage_package(self.root,self.profit.pk,'activate')
+        manage_package(self.root,offer.pk,'deactivate')
+        manage_package(self.root,self.profit.pk,'activate')
+        manage_package(self.root,offer.pk,'delete')
+        self.assertFalse(PackageVersion.objects.filter(pk=offer.pk).exists())
+        self.assertTrue(PackageVersion.objects.get(pk=self.profit.pk).active)
+
+    def test_signed_up_customer_reservation_blocks_deletion_and_get_only_confirms(self):
+        from .commercial import reserve_signup
+        reserve_signup(self.user,'paid:'+str(self.monthly.pk))
+        self.client.force_login(self.root)
+        path=f'/packages/{self.monthly.pk}/delete/'
+        self.assertContains(self.client.get(path),'Cancel')
+        refused=self.client.post(path,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(refused.status_code,409)
+        self.assertIn('signup',refused.json()['error'])
+        self.assertTrue(PackageVersion.objects.get(pk=self.monthly.pk).active)
+
     def test_joining_is_once_and_not_monthly_renewed(self):
         sub=self.joined();self.assertIsNone(sub.paid_through)
         self.assertEqual(entitlement(sub,at(20))['state'],'paid')

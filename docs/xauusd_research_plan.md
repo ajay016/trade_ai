@@ -4716,3 +4716,5 @@ Windows execution hosting is independent of web-server lifetime. Activated accou
 2026-11-21 — Local PC product 8.2 / 8.3: discoverability updates cover the account, customer billing and operations actions. Worker measurement and operational acceptance retain their existing phases.
 
 2026-11-21 — Local product 8.2 / 8.3. Customer-directory extensions now open in a responsive dialog. The existing billing rules and operational acceptance phases continue.
+
+2026-11-21 - Local product 8.2 / 8.3: package catalogue lifecycle controls and separate monthly, profit-sharing and settings entry points implemented. Verification uses isolated billing and browser fixtures.

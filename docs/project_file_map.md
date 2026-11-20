@@ -5869,3 +5869,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 2026-11-21 — `web/portal/static/portal/panel_actions.css` styles labelled panel actions; `account_controls.html` groups per-account actions; the owner trial link in `account_access_status.py` opens the inline extension form in `web/billing/templates/billing/customer.html`, submitted through `web/billing/portal.py` using audited trial extension and revision checks.
 
 2026-11-21 — `web/portal/templates/portal/extension_dialog.html` provides the shared owner dialog. `web/portal/static/portal/extension_dialog.js` handles focus, dismissal, scoped save and feedback. `extension_dialog.css` provides entrance, exit, backdrop and reduced-motion styles.
+
+2026-11-21 - Owner package actions: `web/billing/commercial.py` validates, serializes and audits catalogue actions; `web/billing/portal.py` and `billing/package_action.html` implement owner-only confirmation. `portal/packages.html`, `portal/packages.js` and `portal/packages.css` expose the controls and update the filtered catalogue. `product_billing.py` provides the equivalent command.

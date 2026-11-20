@@ -64,7 +64,7 @@ def create_route(actor,body):
 def invoice_customer(actor,owner_id,package_id,slots):
     root_required(actor)
     owner=get_user_model().objects.get(public_id=owner_id,is_active=True,is_superuser=False)
-    package=PackageVersion.objects.get(pk=package_id,active=True)
+    package=PackageVersion.objects.get(pk=package_id)
     package.cost(slots)
     existing=Subscription.objects.filter(owner=owner).values_list('pk',flat=True).first()
     with transaction.atomic():
@@ -78,7 +78,11 @@ def invoice_customer(actor,owner_id,package_id,slots):
             get_user_model().objects.select_for_update().get(pk=owner.pk)
             if Subscription.objects.filter(owner=owner).exists():
                 raise ValidationError("Subscription was created concurrently; refresh and retry")
+            if not PackageVersion.objects.select_for_update().filter(pk=package.pk,active=True).exists():
+                raise ValidationError("This package is no longer available.")
             sub=Subscription.objects.create(owner=owner,package=package,slots=slots)
+            from .commercial import audit
+            audit(actor,sub,'package_assigned',package=str(package.pk))
         return issue_invoice(sub.pk)
 
 

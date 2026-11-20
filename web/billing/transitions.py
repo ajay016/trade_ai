@@ -11,7 +11,7 @@ def request_change(actor, subscription_id, package_id, slots=1, *, at=None):
     now=at or timezone.now()
     sub=Subscription.objects.select_for_update().select_related('package').get(pk=subscription_id)
     if not actor.is_active or (actor.pk!=sub.owner_id and not actor.is_superuser):raise PermissionDenied('This subscription is not yours.')
-    target=PackageVersion.objects.get(pk=package_id,active=True)
+    target=PackageVersion.objects.select_for_update().get(pk=package_id,active=True)
     target.cost(slots)
     membership=LifetimeMembership.objects.filter(owner_id=sub.owner_id).first()
     if target.billing_type=='profit_share':
@@ -29,7 +29,7 @@ def request_change(actor, subscription_id, package_id, slots=1, *, at=None):
     item=PackageChange.objects.create(subscription=sub,target=target,slots=slots,requested_at=now)
     if not sub.cancelled_at:sub.cancelled_at=now;sub.save(update_fields=['cancelled_at'])
     BillingAudit.objects.create(actor=actor,subscription=sub,action='package_change_requested',reason='Customer package change',
-        after={'change':item.pk,'target':str(target.pk),'slots':slots})
+        after={'change':item.pk,'target':str(target.pk),'package':str(sub.package_id),'slots':slots})
     return prepare_change(item.pk,at=now)
 
 

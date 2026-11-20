@@ -16,6 +16,9 @@ class Command(BaseCommand):
     def add_arguments(self,parser):
         parser.add_argument('--owner',required=True,help='Owner username')
         actions=parser.add_subparsers(dest='action',required=True)
+        manage=actions.add_parser('manage-package')
+        manage.add_argument('--package',required=True)
+        manage.add_argument('operation',choices=['activate','deactivate','delete'])
         policy=actions.add_parser('policy')
         policy.add_argument('--trial-days',type=int,required=True)
         policy.add_argument('--trial-enabled',choices=['yes','no'],required=True)
@@ -78,6 +81,9 @@ class Command(BaseCommand):
                 item=request_renewal_invoice(actor,options['subscription']);result={'status':'prepared','invoice':str(item.pk)}
             elif options['action']=='void-partial-receipt':
                 item=void_partial_payment(actor,options['receipt'],options['reason']);result={'status':'voided','receipt':item.pk}
+            elif options['action']=='manage-package':
+                from billing.commercial import manage_package
+                result={'message':manage_package(actor,options['package'],options['operation'])}
             elif options['action']=='publish-package':
                 item=publish_package(actor,**{k:options[k] for k in ['name','version','billing_type','mode','price','currency','bundle_size','share_percent','minimum_profit']})
                 result={'status':'published','package':str(item.pk)}

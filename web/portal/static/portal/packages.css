@@ -62,3 +62,18 @@
 .claim-summary { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; border-radius:9px; padding:12px; background:var(--desk-band); margin:0 0 12px; }
 .claim-summary dt { color:var(--desk-muted); }
 .claim-summary dd { margin:0; overflow-wrap:anywhere; }
+.app .billing-actions .billing-settings {background:var(--desk-surface);color:var(--desk-ink);font-weight:700}
+.plan-actions {display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.app .plan-actions .button {background:var(--desk-accent-soft);color:var(--desk-accent-ink);font-weight:650}
+.app .plan-actions .danger {background:var(--desk-danger-bg);color:var(--desk-danger)}
+.app .plan-actions .destructive {background:var(--desk-danger);border-color:var(--desk-danger);color:white}
+.plan-feedback:not(:empty) {padding:10px 14px;background:var(--desk-success-bg);color:var(--desk-success);border-radius:8px}
+.plan-feedback:empty,#plan-action-dialog [role=alert]:empty {display:none}
+#plan-action-dialog {margin:auto}
+#plan-action-dialog[open] {animation:plan-dialog-in 180ms ease-out}
+#plan-action-dialog .plan-actions {justify-content:flex-end}
+@keyframes plan-dialog-in {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#plan-action-dialog[open]{animation:none}}
+@media(min-width:801px){.plan-columns,.plan-record{grid-template-columns:2.5ch minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(68px,.6fr) minmax(108px,1fr)}}
+@media(max-width:800px){.plan-record > td:last-child {grid-column:2/-1}}
+@media(max-width:599px){.billing-actions {width:100%}.billing-actions .billing-settings {flex-basis:100%}}
