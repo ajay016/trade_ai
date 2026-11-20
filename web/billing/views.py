@@ -43,10 +43,12 @@ def packages(request):
         from portal.tables import paginate
         search = request.GET.get('plan_search','').strip()
         state = request.GET.get('plan_state','')
-        if len(search)>100 or state not in ('','active','inactive'):
+        kind = request.GET.get('plan_type','')
+        if len(search)>100 or state not in ('','active','inactive') or kind not in ('','monthly','profit_share'):
             return JsonResponse({'error':'invalid_plan_filter'},status=400)
         if search: rows = rows.filter(name__icontains=search)
         if state: rows = rows.filter(active=state=='active')
+        if kind: rows = rows.filter(billing_type=kind)
         try:rows,paging,headers=paginate(request,rows,{'name':'name','version':'version','price':'price'},'name',prefix='packages_')
         except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
         return JsonResponse({"packages":[package_data(p) for p in rows],"package_pages":paging,"plan_headers":headers})

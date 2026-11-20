@@ -253,6 +253,52 @@ class CommercialTests(TestCase):
 
     def test_root_configuration_and_payment_pages(self):
         sub=self.joined();self.client.force_login(self.root)
-        self.assertContains(self.client.get('/packages/settings/'),'NOWPayments')
+        self.assertRedirects(self.client.get('/packages/settings/'),'/packages/free-trial/')
+        self.assertRedirects(self.client.get('/packages/settings/?type=profit_share'),'/packages/profit-sharing/')
         self.assertContains(self.client.get('/users/'+str(self.user.public_id)+'/billing/'),'customer@example.test')
         self.assertContains(self.client.get('/billing/invoices/'+str(sub.invoices.get().pk)+'/payment/'),'This invoice is paid')
+
+    def test_separate_policy_writes_and_owner_access(self):
+        self.client.force_login(self.root)
+        trial='/packages/free-trial/'
+        monthly='/packages/monthly/'
+        self.assertEqual(self.client.post(monthly,{'automatic_grace_days':3,'max_extension_days':9}).status_code,200)
+        self.assertEqual(self.client.post(trial,{'trial_days':12,'automatic_grace_days':0}).status_code,200)
+        policy=BillingPolicy.objects.get(pk=1)
+        self.assertEqual((policy.trial_enabled,policy.trial_days,policy.automatic_grace_days),(False,12,3))
+        self.assertEqual(self.client.post(monthly,{'automatic_grace_days':10,'max_extension_days':2}).status_code,400)
+        self.assertEqual(self.client.post(trial,{'trial_days':0}).status_code,400)
+        policy.refresh_from_db()
+        self.assertEqual((policy.trial_days,policy.max_extension_days),(12,9))
+        self.client.force_login(self.user)
+        for url in (trial,monthly,'/packages/profit-sharing/'):
+            self.assertEqual(self.client.get(url).status_code,403)
+            self.assertEqual(self.client.post(url,{}).status_code,403)
+
+    def test_scoped_policy_commands_and_catalogue_links(self):
+        import io
+        from django.core.management import call_command
+        for args in [('monthly-grace','--grace-days','3','--max-extension-days','12'),
+                     ('trial-settings','--trial-enabled','no','--trial-days','8')]:
+            call_command('product_billing','--owner',self.root.username,*args,stdout=io.StringIO())
+        policy=BillingPolicy.objects.get(pk=1)
+        self.assertEqual((policy.trial_days,policy.trial_enabled,policy.automatic_grace_days,policy.max_extension_days),(8,False,3,12))
+        self.client.force_login(self.root)
+        for kind,package in [('monthly',self.monthly),('profit_share',self.profit)]:
+            rows=self.client.get('/api/v1/packages/',{'plan_type':kind}).json()['packages']
+            self.assertEqual([row['id'] for row in rows],[str(package.pk)])
+
+    def test_profit_editor_owns_package_type_and_shows_published_terms(self):
+        self.client.force_login(self.root)
+        result=self.client.post('/packages/profit-sharing/',{
+            'name':'Shared returns','version':1,'price':'18.00','currency':'USD','bundle_size':4,
+            'share_percent':'15','minimum_profit':'10','billing_type':'monthly','mode':'per_account'})
+        self.assertContains(result,'Package version published')
+        package=PackageVersion.objects.get(name='Shared returns')
+        self.assertEqual((package.billing_type,package.mode,package.bundle_size),('profit_share','bundle',4))
+        self.assertEqual(PackageVersion.objects.filter(active=True,billing_type='profit_share').count(),1)
+
+    def test_trial_screen_explains_empty_catalogue(self):
+        PackageVersion.objects.update(active=False)
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get('/packages/free-trial/'),'Awaiting package')

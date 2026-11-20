@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .commercial import configure_policy, publish_package, choose_plan, record_payment, payment_balance, cancel_subscription, set_customer_rate, calculate_day, request_paid_access, void_partial_payment
-from .forms import PolicyForm, PackageForm, PaymentForm, SelectionForm, RateForm
+from .forms import PolicyForm, PackageForm, ProfitPackageForm, TrialForm, MonthlyGraceForm, PaymentForm, SelectionForm, RateForm
 from .models import BillingPolicy, PackageVersion, Subscription, Invoice, DailyProfit
 from .services import entitlement, extend_trial, subscription_revision
 
@@ -33,29 +33,75 @@ def response(request, template, context, result='', status=200):
 
 @never_cache
 @require_http_methods(['GET','POST'])
-def settings(request):
-    denied=access(request,True)
-    if denied:return denied
-    policy=BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
-    action=request.POST.get('action')
-    policy_form=PolicyForm(request.POST if action=='policy' else None,instance=policy)
-    initial={'billing_type':'profit_share','mode':'bundle'} if request.GET.get('type')=='profit_share' else {}
-    package_form=PackageForm(request.POST if action=='package' else None,initial=initial)
-    result=''; status=200
-    if request.method=='POST':
-        selected=policy_form if action=='policy' else package_form
-        if action not in ('policy','package') or not selected.is_valid():
-            status=400
-        else:
+def settings(request, section=None):
+    denied = access(request, True)
+    if denied:
+        return denied
+    legacy = section is None
+    posting = request.method == 'POST'
+    if legacy:
+        section = 'profit' if request.GET.get('type') == 'profit_share' else 'trial'
+        if not posting:
+            return redirect('profit-settings' if section == 'profit' else 'trial-settings')
+        if request.POST.get('action') == 'package':
+            section = 'profit' if request.POST.get('billing_type') == 'profit_share' else 'monthly'
+
+    titles = {'trial':'Free trial settings', 'monthly':'Monthly plans', 'profit':'Profit sharing'}
+    policy = BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
+    active = PackageVersion.objects.filter(active=True, billing_type='profit_share').first() if section == 'profit' else None
+    data = request.POST if posting else None
+    if legacy and request.POST.get('action') == 'package':
+        form = PackageForm(data)
+    elif legacy:
+        form = PolicyForm(data, instance=policy)
+    elif section == 'profit':
+        initial = {}
+        if active:
+            initial = {key:getattr(active,key) for key in ProfitPackageForm.Meta.fields}
+            initial['version'] += 1
+        form = ProfitPackageForm(data, initial=initial, instance=PackageVersion(mode='bundle',billing_type='profit_share'))
+    else:
+        form = (TrialForm if section == 'trial' else MonthlyGraceForm)(data, instance=policy)
+
+    message = ''
+    status = 200
+    if posting:
+        if legacy and request.POST.get('action') not in ('policy','package'):
+            form.add_error(None, 'Unknown billing action.')
+            status = 400
+        elif form.is_valid():
             try:
-                if action=='policy':configure_policy(request.user,**selected.cleaned_data)
-                else:publish_package(request.user,**selected.cleaned_data)
-                result='Settings saved.' if action=='policy' else 'Package version published. Existing subscriptions keep their agreed terms.'
-                if action=='package':package_form=PackageForm()
-            except (ValidationError,IntegrityError) as exc:
-                selected.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'A conflicting version already exists. Refresh and try again.')
-                status=400
-    return response(request,'billing/settings.html',{'title':'Trial & profit-sharing settings','policy_form':policy_form,'package_form':package_form},result,status)
+                if isinstance(form, PackageForm):
+                    terms = dict(form.cleaned_data)
+                    if not legacy:
+                        terms.update(billing_type='profit_share', mode='bundle')
+                    publish_package(request.user, **terms)
+                    message = 'Package version published. Existing subscribers keep their terms.'
+                else:
+                    configure_policy(request.user, **form.cleaned_data)
+                    message = 'Trial settings saved.' if section == 'trial' else 'Monthly grace settings saved.'
+            except (ValidationError, IntegrityError) as exc:
+                form.add_error(None, ' '.join(exc.messages) if isinstance(exc, ValidationError)
+                               else 'This package version already exists. Choose a new version.')
+                status = 400
+        else:
+            status = 400
+        if legacy:
+            if status == 400:
+                return JsonResponse({'error':'invalid_settings','detail':form.errors.get_json_data()},status=status)
+            messages.success(request,message)
+            return redirect({'trial':'trial-settings','monthly':'monthly-settings','profit':'profit-settings'}[section])
+        if status == 200 and section == 'profit':
+            active = PackageVersion.objects.get(active=True,billing_type='profit_share')
+            initial = dict(form.cleaned_data, version=active.version+1)
+            form = ProfitPackageForm(initial=initial,instance=PackageVersion(mode='bundle',billing_type='profit_share'))
+
+    return response(request,'billing/settings.html', {'section':section, 'title':titles[section],
+        'settings_form':form, 'active_offer':active,
+        'saved_policy':(BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()) if section == 'trial' else None,
+        'has_offer':PackageVersion.objects.filter(active=True).exists() if section == 'trial' else None,
+        'monthly_count':PackageVersion.objects.filter(active=True,billing_type='monthly').count() if section == 'monthly' else None},
+        message,status)
 
 
 PACKAGE_ACTIONS = {

@@ -24,6 +24,12 @@ class Command(BaseCommand):
         policy.add_argument('--trial-enabled',choices=['yes','no'],required=True)
         policy.add_argument('--grace-days',type=int,required=True)
         policy.add_argument('--max-extension-days',type=int,required=True)
+        trial=actions.add_parser('trial-settings')
+        trial.add_argument('--trial-days',type=int,required=True)
+        trial.add_argument('--trial-enabled',choices=['yes','no'],required=True)
+        monthly=actions.add_parser('monthly-grace')
+        monthly.add_argument('--grace-days',type=int,required=True)
+        monthly.add_argument('--max-extension-days',type=int,required=True)
         payment=actions.add_parser('payment')
         for key in ['invoice','amount','currency','paid-at','method','reference']:payment.add_argument('--'+key,required=True)
         payment.add_argument('--note',default='')
@@ -58,9 +64,13 @@ class Command(BaseCommand):
     def handle(self,*args,**options):
         try:
             actor=get_user_model().objects.get(username=options['owner']);root_required(actor)
-            if options['action']=='policy':
-                configure_policy(actor,trial_days=options['trial_days'],trial_enabled=options['trial_enabled']=='yes',
-                    automatic_grace_days=options['grace_days'],max_extension_days=options['max_extension_days'])
+            if options['action'] in ('policy','trial-settings','monthly-grace'):
+                changes = {}
+                if options['action'] in ('policy','trial-settings'):
+                    changes.update(trial_days=options['trial_days'], trial_enabled=options['trial_enabled']=='yes')
+                if options['action'] in ('policy','monthly-grace'):
+                    changes.update(automatic_grace_days=options['grace_days'], max_extension_days=options['max_extension_days'])
+                configure_policy(actor, **changes)
                 result={'status':'saved'}
             elif options['action']=='payment':
                 if not options['confirmed']:raise ValidationError('Independently verify receipt, then use --confirmed.')

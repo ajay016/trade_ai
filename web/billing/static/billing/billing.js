@@ -1,14 +1,3 @@
-function configurePackageFields(root=document){
-  for(const form of root.querySelectorAll('[data-package-form]')){
-    const profit=form.querySelector('[name=billing_type]').value==='profit_share';
-    for(const name of ['share_percent','minimum_profit'])form.querySelector(`[name=${name}]`).closest('p').hidden=!profit;
-    const mode=form.querySelector('[name=mode]');
-    if(profit)mode.value='bundle';
-    mode.closest('p').hidden=profit;
-  }
-}
-configurePackageFields();
-document.addEventListener('change',event=>{if(event.target.matches('[data-package-form] [name=billing_type]'))configurePackageFields();});
 document.addEventListener('submit',async event=>{
   const form=event.target;if(!form.matches('[data-billing-form]'))return;
   event.preventDefault();if(form.dataset.busy)return;
@@ -25,10 +14,14 @@ document.addEventListener('submit',async event=>{
     const updated=page.querySelector('[data-billing-workspace]');
     if(!updated)throw new Error('The response could not be displayed. Refresh to check whether the change was saved.');
     document.querySelector('[data-billing-workspace]').replaceWith(updated);
-    configurePackageFields(updated);
+
     const notice=updated.querySelector('[data-billing-feedback]');
     notice.textContent=data.message||(response.ok?'Saved.':'Please correct the highlighted fields.');
     notice.setAttribute('role',response.ok?'status':'alert');
+    if(updated.querySelector('.policy-form')){
+      notice.tabIndex=-1;
+      notice.focus();
+    }
   }catch(error){feedback.textContent=error.message||'Could not confirm the result. Refresh before retrying.';feedback.setAttribute('role','alert');}
   finally{delete form.dataset.busy;form.removeAttribute('aria-busy');if(button)button.disabled=false;}
 });

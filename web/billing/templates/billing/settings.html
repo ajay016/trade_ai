@@ -1,7 +1,46 @@
-{% extends 'billing/shell.html' %}
-{% block billing_body %}<div class="billing-columns">
-<section class="panel"><h2>Trials &amp; monthly grace</h2><p>A trial allows one activated account. Monthly grace settings do not extend daily profit-payment deadlines.</p>
-<form method="post" data-billing-form>{% csrf_token %}<input type="hidden" name="action" value="policy">{{ policy_form.as_p }}<button class="primary" type="submit">Save trial settings</button></form></section>
-<section class="panel" id="publish-package"><h2>Publish a package version</h2><p>Monthly packages renew by calendar month. Profit sharing has a one-time joining fee and daily profit dues. Publishing a new profit version retires the previous offer; existing customers keep their version.</p>
-<form method="post" data-billing-form data-package-form>{% csrf_token %}<input type="hidden" name="action" value="package">{{ package_form.as_p }}<button class="primary" type="submit">Publish package</button></form></section></div>
-<section class="panel"><h2>Payment providers</h2><p><strong>Whop (deferred):</strong> cards. <strong>NOWPayments:</strong> crypto. Provider approval, credentials and actual payment testing are still required. Manual payment recording remains available.</p></section>{% endblock %}
+{% extends 'billing/shell.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/plan-settings.css' %}">{% endblock %}
+{% block billing_header %}
+<header class="policy-header"><a href="/packages/" class="policy-back">← Plans &amp; payments</a>
+<h1>{{ title }}</h1>
+<p>{% if section == 'trial' %}Set trial availability and duration for new customers.{% elif section == 'monthly' %}Create monthly offers and set the payment window for renewals.{% else %}Set the joining fee and how much customers pay on profitable days.{% endif %}</p></header>
+{% endblock %}
+{% block billing_body %}
+<div class="policy-layout" data-section="{{ section }}">
+<aside class="policy-summary" aria-label="Current settings">
+  {% if section == 'trial' %}
+    <span class="policy-caption">Free trial</span><strong class="policy-amount">$0</strong>
+    <p>One activated MT5 account per customer.</p>
+    <dl><dt>Signup availability</dt><dd>{% if not saved_policy.trial_enabled %}Paused{% elif has_offer %}Enabled{% else %}Awaiting package{% endif %}</dd>
+    <dt>Trial duration</dt><dd>{{ saved_policy.trial_days }} day{{ saved_policy.trial_days|pluralize }}</dd></dl>
+    {% if saved_policy.trial_enabled and not has_offer %}<p>Publish a package so customers can select a free trial at signup.</p><a class="button" href="/packages/">Open package catalogue</a>{% endif %}
+  {% elif section == 'monthly' %}
+    <span class="policy-caption">Published monthly plans</span><strong class="policy-amount">{{ monthly_count }}</strong>
+    <p>Customers renew on their calendar billing date.</p>
+    <div class="policy-links"><a class="button policy-create" href="/packages/?new=plan">Create monthly plan</a>
+    <a class="button" href="/packages/?plan_type=monthly">Manage monthly plans</a></div>
+  {% else %}
+    <span class="policy-caption">Current profit-sharing offer</span>
+    {% if active_offer %}<h2>{{ active_offer.name }}</h2><strong class="policy-amount">{{ active_offer.share_percent|floatformat:"-2" }}%</strong>
+    <p>Daily share when net profit exceeds {{ active_offer.currency }} {{ active_offer.minimum_profit|money }}.</p>
+    <dl><dt>Joining fee</dt><dd>{{ active_offer.currency }} {{ active_offer.price|money }}</dd>
+    <dt>Account limit</dt><dd>{{ active_offer.bundle_size }}</dd><dt>Version</dt><dd>{{ active_offer.version }}</dd></dl>
+    {% else %}<h2>No offer published</h2><p>Publish your first offer to make profit sharing available at signup.</p>{% endif %}
+    <a class="button" href="/packages/?plan_type=profit_share">Manage profit-sharing offers</a>
+  {% endif %}
+</aside>
+<section class="policy-card">
+<h2>{% if section == 'trial' %}Trial availability{% elif section == 'monthly' %}Renewal grace period{% else %}{% if active_offer %}Publish a new version{% else %}Create your offer{% endif %}{% endif %}</h2>
+<form method="post" data-billing-form class="policy-form">{% csrf_token %}{{ settings_form.non_field_errors }}
+{% if section == 'trial' %}
+<label class="policy-toggle" for="id_trial_enabled"><span><strong>Offer a free trial</strong><small>Available at signup after email verification.</small></span>
+<span class="switch-cluster"><span class="switch-control">{{ settings_form.trial_enabled }}<span class="switch-track" aria-hidden="true"></span></span><span class="switch-state" aria-hidden="true"><span>Off</span><span>On</span></span></span></label>
+{{ settings_form.trial_enabled.errors }}
+{% endif %}
+<div class="policy-fields">
+{% for field in settings_form %}{% if field.name != 'trial_enabled' %}
+<div class="policy-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+{% endif %}{% endfor %}</div>
+<p class="policy-note">{% if section == 'trial' %}Changing the duration applies to new trials. Extend an individual trial from Customers.{% elif section == 'monthly' %}The automatic grace period must fit within the maximum extension. Both are measured from the monthly renewal date.{% else %}The share applies to the entire daily net profit only when it exceeds the minimum. Existing subscribers keep their agreed terms.{% endif %}</p>
+<div class="policy-footer"><button type="submit" class="primary">{% if section == 'trial' %}Save trial settings{% elif section == 'monthly' %}Save monthly grace{% else %}Publish profit-sharing package{% endif %}</button></div>
+</form></section></div>{% endblock %}

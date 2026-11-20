@@ -202,3 +202,13 @@ No new environment variables for this continuation. Existing IC Markets/Exness e
 2026-11-19 — Local PC 8.4f / 8.7: owner-panel and CLI host check available; signed local request and 20 tests passed. Live server: repeat from the selected VPS and complete referred-customer onboarding. Payment + email deployment unchanged. Local 8.6e–f / 8.8c: message 21147 demo runner diagnosed as expired before send. Later demo details also hit freshness/deadline checks; dispatch timing remains an operational acceptance item. [Verification runbook](product_exness_partner_verification.md) 8.8c / 8.6g: offline per-allocation amendment timing implemented and checked against real and demo evidence. Representative peak-load measurement still requires a suitable observation window.
 
 2026-11-19 — Local PC 8.6g / 8.8c historical timing baseline and stage instrumentation implemented. Fresh busy-window evidence and sustained capacity acceptance remain. Live server and payment/email deployment retain their existing phases. [Amendment timing runbook](product_amendment_latency.md)
+
+## Local PC — open package implementation, November 21
+
+- [ ] **8.3 / 8.4** — Fixed monthly tier limits and the upgrade path when a customer exceeds their chosen tier.
+- [ ] **8.2 / 8.3** — Customer-facing **Contact sales** option for custom packages.
+
+- [ ] **8.2 / 8.3** — Make paid monthly and profit-sharing offers directly accessible across the customer panel during and after the free trial, including when no invoice exists.
+- [x] **8.2 / 8.3** - Separate owner screens for free trial availability and duration, monthly plan/grace management, and profit-sharing terms.
+
+See the [billing plan](product_billing_profit_sharing_plan.md#local-pc--open-package-work-november-21) for the current behavior and acceptance criteria.

@@ -1,0 +1,47 @@
+.policy-header,.policy-layout {width:min(100%,70rem);box-sizing:border-box}
+.policy-back {display:inline-flex;align-items:center;min-height:36px;font-weight:650;color:var(--desk-accent-ink)}
+.app .policy-header h1 {margin:8px 0 4px;font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.15}
+.policy-header p {margin:0;color:var(--desk-muted)}
+.policy-header + [data-billing-feedback]:empty {display:none}
+.policy-header + [data-billing-feedback]:not(:empty) {box-sizing:border-box;width:min(100%,70rem);padding:12px 16px;border-radius:10px;background:var(--desk-success-bg);color:var(--desk-success);font-weight:650}
+.policy-header + [data-billing-feedback][role=alert] {background:var(--desk-danger-bg);color:var(--desk-danger)}
+.policy-layout {display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.7fr);gap:16px;align-items:stretch}
+.policy-summary,.policy-card {box-sizing:border-box;border-radius:16px;padding:clamp(18px,2.4vw,30px);min-width:0}
+.app .policy-summary {color:var(--desk-on-sidebar);background:var(--desk-sidebar);overflow-wrap:anywhere}
+.policy-caption {display:block;font-size:.85rem;font-weight:650;color:var(--desk-sidebar-muted)}
+.policy-amount {display:block;font-size:clamp(2.6rem,4vw,3.7rem);line-height:1.1;letter-spacing:-.045em;margin:12px 0}
+.app .policy-summary h2 {color:inherit;margin:12px 0;font-size:1.35rem}
+.app .policy-summary p {color:var(--desk-sidebar-muted);margin:8px 0 20px}
+.policy-summary dl {display:grid;grid-template-columns:1fr auto;gap:9px 12px;border-top:1px solid var(--desk-sidebar-line);padding-top:16px;margin:16px 0 0}
+.policy-summary dt {color:var(--desk-sidebar-muted)}
+.policy-summary dd {margin:0;font-weight:650}
+.app .policy-summary .policy-create {background:var(--desk-on-dark-accent);color:var(--desk-sidebar);border:0}
+.policy-card {border:1px solid var(--desk-line);background:var(--desk-surface)}
+.app .policy-card h2 {margin:0 0 16px;font-size:1.25rem}
+.app .policy-card form.policy-form {display:grid;gap:18px;width:100%;max-width:none;margin:0;padding:0}
+.app .policy-card label.policy-toggle {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 15px;background:var(--desk-band);border-radius:12px;cursor:pointer}
+.policy-toggle strong,.policy-toggle small {display:block}
+.policy-toggle small {color:var(--desk-muted);margin-top:3px;font-weight:400}
+.switch-control {position:relative;display:inline-flex;flex:0 0 48px;height:30px;align-items:center}
+.switch-cluster {display:inline-flex;align-items:center;gap:7px;flex:none}
+.switch-state {font-weight:650;min-width:2ch}
+.switch-state span:last-child,.switch-cluster:has(input:checked) .switch-state span:first-child {display:none}
+.switch-cluster:has(input:checked) .switch-state span:last-child {display:inline}
+.app .policy-toggle .switch-control input {position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.switch-track {box-sizing:border-box;width:48px;height:28px;border-radius:20px;background:var(--desk-muted);position:relative}
+.switch-track::after {content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;background:white;border-radius:50%;box-shadow:0 1px 2px rgb(0 0 0 / 18%)}
+.switch-control input:checked + .switch-track {background:var(--desk-accent)}
+.switch-control input:checked + .switch-track::after {transform:translateX(20px)}
+.switch-control input:focus-visible + .switch-track {outline:3px solid var(--desk-accent);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){.switch-track,.switch-track::after{transition:transform .18s ease,background-color .18s ease}}
+@media(forced-colors:active){.switch-track{border:1px solid ButtonText}.switch-track::after{background:ButtonText}}
+.policy-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.policy-field {display:grid;align-content:start;gap:5px;min-width:0}
+.policy-field label {font-weight:600}
+.app .policy-form .policy-note {margin:0;color:var(--desk-muted);font-size:.9rem}
+.policy-footer {border-top:1px solid var(--desk-line);padding-top:14px}
+.app .policy-footer .primary {background:var(--desk-accent);color:var(--desk-action-ink);border-color:var(--desk-accent);font-weight:650}
+@media(max-width:940px){.policy-layout{grid-template-columns:1fr}.policy-summary{grid-row:2}.policy-layout[data-section=monthly] .policy-summary{grid-row:1}.policy-fields{column-gap:10px}}
+@media(max-width:480px){.policy-fields{grid-template-columns:1fr}.policy-field input[type=number]{max-width:14rem}.policy-footer button{width:100%}}
+.policy-links {display:flex;flex-wrap:wrap;gap:8px}
+.policy-summary dl + .button {margin-top:18px}

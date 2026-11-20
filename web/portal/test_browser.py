@@ -1590,7 +1590,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.set_viewport_size({'width':width,'height':900})
             self.go('/packages/')
             expect(self.page.get_by_role('table',name='Subscription plans')).to_be_visible()
-            for label in ('Trial & profit-sharing settings','Create profit-sharing plan'):
+            for label in ('Free trial settings','Monthly plans','Profit sharing'):
                 expect(self.page.get_by_role('link',name=label)).to_be_in_viewport()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.page.screenshot(path=str(folder/f'plans-{width}.png'),animations='disabled')
@@ -1611,12 +1611,12 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
     def test_owner_package_controls_and_profit_signup_form(self):
         self.login('owner')
         self.go('/packages/')
-        self.page.get_by_role('link',name='Trial & profit-sharing settings').click()
-        expect(self.page.get_by_role('heading',name='Trials & monthly grace')).to_be_visible()
+        self.page.get_by_role('link',name='Free trial settings').click()
+        expect(self.page.get_by_role('heading',name='Trial availability')).to_be_visible()
         self.go('/packages/')
-        self.page.get_by_role('link',name='Create profit-sharing plan').click()
-        expect(self.page.get_by_label('Package type')).to_have_value('profit_share')
-        expect(self.page.get_by_label('Default profit share (%)')).to_be_visible()
+        self.page.get_by_role('link',name='Profit sharing',exact=True).click()
+        expect(self.page.get_by_label('Package type')).to_have_count(0)
+        expect(self.page.get_by_label('Daily profit share (%)')).to_be_visible()
         self.go('/packages/')
         row=self.page.get_by_role('row').filter(has_text='Starter')
         dialog=self.page.get_by_role('dialog')
@@ -1637,6 +1637,37 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         dialog.get_by_role('button',name='Delete package').click()
         expect(unused).to_have_count(0)
         expect(self.page.locator('.plan-feedback')).to_contain_text('deleted')
+
+    def test_separate_owner_plan_screens_and_keyboard_switch(self):
+        self.login('owner')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/billing'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            for page,title in [('free-trial','Free trial settings'),('monthly','Monthly plans'),('profit-sharing','Profit sharing')]:
+                self.go('/packages/')
+                self.page.get_by_role('link',name=title,exact=True).click()
+                expect(self.page.get_by_role('heading',name=title,exact=True)).to_be_visible()
+                self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                self.page.screenshot(path=str(folder/f'{page}-{width}.png'),animations='disabled',full_page=True)
+                if page=='free-trial':
+                    switch=self.page.get_by_role('switch',name='Offer a free trial',exact=False)
+                    switch.focus()
+                    before=switch.is_checked()
+                    self.page.keyboard.press('Space')
+                    self.assertNotEqual(switch.is_checked(),before)
+                    self.page.get_by_role('button',name='Save trial settings').click()
+                    expect(self.page.locator('[data-billing-feedback]')).to_have_text('Trial settings saved.')
+                    self.page.reload()
+                    self.assertNotEqual(switch.is_checked(),before)
+                    expect(self.page.get_by_label('One-time joining fee')).to_have_count(0)
+                elif page=='monthly':
+                    expect(self.page.get_by_label('Monthly automatic grace days')).to_be_visible()
+                    self.page.get_by_role('link',name='Create monthly plan').click()
+                    expect(self.page.get_by_role('dialog')).to_be_visible()
+                else:
+                    expect(self.page.get_by_label('One-time joining fee')).to_be_visible()
+                    expect(self.page.get_by_role('switch')).to_have_count(0)
 
     def test_owner_navigation_package_creation_and_trial(self):
         self.login('owner')

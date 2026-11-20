@@ -50,17 +50,22 @@ def fulfill_signup(owner):
 
 
 @transaction.atomic
-def configure_policy(actor, *, trial_days, trial_enabled, automatic_grace_days, max_extension_days):
+def configure_policy(actor, **changes):
     root_required(actor)
+    fields = ('trial_days','trial_enabled','automatic_grace_days','max_extension_days')
+    if not changes or changes.keys() - set(fields):
+        raise ValidationError('Choose a valid billing setting.')
+    # Independent trial and grace forms merge only their fields under the same lock.
+    policy, _ = BillingPolicy.objects.select_for_update().get_or_create(pk=1)
+    before = {field:getattr(policy,field) for field in fields}
+    trial_days, trial_enabled, automatic_grace_days, max_extension_days = (
+        changes.get(field,before[field]) for field in fields)
     if type(trial_enabled) is not bool or any(type(v) is not int for v in (trial_days, automatic_grace_days, max_extension_days)):
         raise ValidationError('Use whole days and a valid trial setting.')
     if not 1 <= trial_days <= 366 or not 0 <= automatic_grace_days <= max_extension_days <= 366:
         raise ValidationError('Use 1–366 trial days and a grace period within the extension limit.')
-    policy, _ = BillingPolicy.objects.select_for_update().get_or_create(pk=1)
-    before = {k: getattr(policy, k) for k in ('trial_days','trial_enabled','automatic_grace_days','max_extension_days')}
-    for key, value in locals().copy().items():
-        if key in before:
-            setattr(policy, key, value)
+    for key, value in changes.items():
+        setattr(policy, key, value)
     policy.full_clean(); policy.save()
     BillingAudit.objects.create(actor=actor, action='billing_policy_updated', reason='Administrator updated billing policy',
                                before=before, after={k:getattr(policy,k) for k in before})

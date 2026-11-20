@@ -10,6 +10,18 @@ class PolicyForm(forms.ModelForm):
         labels = {'trial_days':'Default trial days','automatic_grace_days':'Monthly automatic grace days','max_extension_days':'Maximum monthly extension days'}
 
 
+class TrialForm(PolicyForm):
+    class Meta(PolicyForm.Meta):
+        fields = ['trial_enabled', 'trial_days']
+        widgets = {'trial_enabled':forms.CheckboxInput(attrs={'role':'switch'}),
+                   'trial_days':forms.NumberInput(attrs={'min':1,'max':366})}
+
+
+class MonthlyGraceForm(PolicyForm):
+    class Meta(PolicyForm.Meta):
+        fields = ['automatic_grace_days', 'max_extension_days']
+
+
 class PackageForm(forms.ModelForm):
     class Meta:
         model = PackageVersion
@@ -30,6 +42,13 @@ class PackageForm(forms.ModelForm):
             self.instance.full_clean(exclude=self._get_validation_exclusions(),validate_unique=False,validate_constraints=False)
         except forms.ValidationError as exc:
             self._update_errors(exc)
+
+
+class ProfitPackageForm(PackageForm):
+    class Meta(PackageForm.Meta):
+        fields = ['name','version','price','currency','bundle_size','share_percent','minimum_profit']
+        labels = {'name':'Package name', 'price':'One-time joining fee', 'bundle_size':'Account limit',
+                  'share_percent':'Daily profit share (%)', 'minimum_profit':'Minimum daily net profit'}
 
 
 class PaymentForm(forms.Form):

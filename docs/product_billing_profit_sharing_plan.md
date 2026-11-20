@@ -136,3 +136,12 @@ These statuses cover this billing addition's local implementation, not every dep
 **Immediate next step:** configure the external NOWPayments environment and verify its real callback/receipt flow. No new phase series is introduced.
 
 See [the completed implementation and operating guide](product_nowpayments_billing_20261114.md) for final test counts, screens, commands, migrations, scheduler evidence and environment variables. Risk settings, trading processes and ML were unchanged.
+
+## Local PC — open package work, November 21
+
+The catalogue now supports activation, deactivation and protected deletion. The following package features remain open under the existing phases.
+
+- [ ] **8.3 / 8.4 — Fixed monthly account limits.** Monthly bundles currently repeat. Requesting five accounts on the $200 four-account offer produces a $400 quote. The intended catalogue has a $250 tier covering five or six accounts. Before publishing these as capped tiers, implement and test the limit at plan selection, invoicing and account enrollment, including the upgrade path for the fifth account.
+- [ ] **8.2 / 8.3 — Custom package enquiry.** The catalogue currently requires a positive price. Add a customer-facing **Contact sales** option for custom pricing. The enquiry destination and owner follow-up flow are pending discussion.
+- [ ] **8.2 / 8.3 — Visible upgrade during and after the free trial.** Provide a clearly labelled purchase action across customer panel screens, even before an invoice exists. Let the customer see all published monthly and profit-sharing offers and the terms of each. Verify active-trial and expired-trial journeys for both package types, including continued sign-in and report access after expiry.
+- [x] **8.2 / 8.3** - Separate owner screens for free trial availability and duration, monthly plan/grace management, and profit-sharing terms.
