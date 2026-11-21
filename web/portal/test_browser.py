@@ -856,14 +856,14 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('option',name='Exness',exact=True).click()
         modal.get_by_text('Real',exact=True).click()
         expect(control).to_have_value(str(self.db(lambda:Broker.objects.get(name='Exness').pk)))
-        modal.get_by_text('Demo',exact=True).click()
+        expect(modal.get_by_role('radio',name='Demo')).to_have_count(0)
         self.assertNotIn('Enter my server',modal.inner_text())
         modal.get_by_label('MT5 server',exact=True).fill('Exness-UserSuppliedServer')
         modal.get_by_label('Account label',exact=True).fill('Catalogue account')
         modal.get_by_label('MT5 login',exact=True).fill('123456')
         modal.get_by_label('MT5 password',exact=True).fill('browser-fixture-password')
         url=self.page.url
-        with patch('operations.account_onboarding.connect_registered',return_value={'status':'DEMO_LOGIN_VERIFIED'}) as connect:
+        with patch('operations.account_onboarding.connect_registered',return_value={'status':'LIVE_LOGIN_VERIFIED'}) as connect, patch('trading.partner_verification.check',return_value='verified'):
             modal.get_by_role('button',name='Connect account',exact=True).click()
             expect(modal.get_by_role('link',name='View connected account')).to_be_visible()
             self.assertEqual(connect.call_count,1)
@@ -1406,7 +1406,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         # so Playwright's fill verification also works exactly on the minute.
         return value.replace(tzinfo=None).isoformat(timespec='seconds' if value.second else 'minutes')
     def form(self,button):return self.page.locator('form').filter(has=self.page.get_by_role('button',name=button,exact=True))
-    def saved(self):expect(self.page.get_by_role('status')).to_contain_text('Saved successfully')
+    def saved(self):
+        expect(self.page.get_by_role('status').filter(has_text='Saved successfully')).to_be_visible()
 
     def test_customer_navigation_mobile_tablet_desktop(self):
         self.login()
@@ -1622,6 +1623,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(dialog).to_be_in_viewport()
             self.assertTrue(dialog.evaluate('d=>d.scrollWidth<=d.clientWidth+1'))
             mode=dialog.get_by_label('Billing mode')
+            mode.select_option('fixed')
+            expect(dialog.get_by_label('Maximum accounts on this plan')).to_have_value('4')
             mode.select_option('per_account')
             expect(dialog.get_by_label('Accounts per bundle')).to_have_value('1')
             self.assertTrue(dialog.get_by_label('Accounts per bundle').evaluate('e=>e.readOnly'))

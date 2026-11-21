@@ -1,0 +1,11 @@
+{% extends 'billing/shell.html' %}{% load presentation %}{% block billing_body %}
+{% if request.user.is_superuser %}<section class="panel"><h2>Custom package requests</h2>
+{% for item in items %}<article class="panel"><span>#{% row_number paging forloop.counter0 %}</span> <strong>{{ item.customer.email }}</strong> · {{ item.accounts }} accounts
+<p>{{ item.message }}</p>{% if item.reviewed_at %}Reviewed{% else %}<form method="post">{% csrf_token %}
+<button class="primary" name="enquiry" value="{{ item.pk }}">Mark reviewed</button></form>{% endif %}</article>
+{% empty %}<p>No enquiries yet.</p>{% endfor %}
+{% include 'portal/pagination.html' with paging=paging %}</section>
+{% else %}<section class="panel billing-compact"><h2>Request a custom package</h2>
+{% if pending %}<p role="status">Your enquiry for {{ pending.accounts }} accounts is awaiting review.</p><p>{{ pending.message }}</p>
+{% else %}<p>The owner will receive your request with your profile email for follow-up.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="primary">Send enquiry</button></form>{% endif %}</section>{% endif %}{% endblock %}

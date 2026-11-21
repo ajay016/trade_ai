@@ -142,7 +142,7 @@ def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     try:package = PackageVersion.objects.select_for_update().get(pk=package_id, active=True)
     except PackageVersion.DoesNotExist:raise ValidationError('This package is no longer available. Choose a current offer.') from None
     package.cost(slots)
-    if not trial and package.billing_type=='profit_share':slots=package.bundle_size
+    if not trial and (package.billing_type=='profit_share' or package.mode=='fixed'):slots=package.bundle_size
     elif not trial and package.mode=='bundle':slots=((slots+package.bundle_size-1)//package.bundle_size)*package.bundle_size
     if Subscription.objects.filter(owner=owner).exists():
         raise ValidationError('You already have a subscription. Use your billing page to manage it.')
@@ -213,7 +213,7 @@ def request_paid_access(actor, subscription_id, slots=1):
     if sub.paid_through or sub.profit_started_at:
         raise ValidationError('This subscription already has paid access. Renewals retain its agreed account allowance.')
     sub.package.cost(slots)
-    if sub.package.billing_type=='profit_share':slots=sub.package.bundle_size
+    if sub.package.billing_type=='profit_share' or sub.package.mode=='fixed':slots=sub.package.bundle_size
     elif sub.package.mode=='bundle':slots=((slots+sub.package.bundle_size-1)//sub.package.bundle_size)*sub.package.bundle_size
     pending=sub.invoices.filter(paid_at__isnull=True).first()
     if pending:

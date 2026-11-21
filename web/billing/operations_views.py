@@ -83,7 +83,10 @@ def change(request,subscription_id):
             else:
                 target=get_object_or_404(PackageVersion,pk=request.POST.get('package'),active=True)
                 notice=request_change(request.user,sub.pk,target.pk,int(request.POST.get('slots','1'))).explanation
-        except (ValidationError,ValueError) as exc:error='; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Choose a valid account allowance.'
+        except ValidationError as exc:
+            error='; '.join(exc.messages)
+        except ValueError as exc:
+            error=str(exc) if str(exc).startswith('This plan allows') else 'Choose a valid account allowance.'
     sub.refresh_from_db()
     return response(request,'billing/change.html',{'title':'Change package','sub':sub,'error':error,
         'offers':PackageVersion.objects.filter(active=True),'change':sub.package_changes.order_by('-pk').first()},notice,400 if error else 200)

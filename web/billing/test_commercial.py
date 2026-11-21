@@ -22,6 +22,65 @@ class CommercialTests(TestCase):
         self.monthly=PackageVersion.objects.create(name='Monthly',mode='bundle',bundle_size=4,price=100)
         self.profit=publish_package(self.root,name='Profit',version=1,mode='bundle',bundle_size=4,price=50,currency='USD',billing_type='profit_share',share_percent=20,minimum_profit=10)
 
+    def test_fixed_tiers_validate_selection_invoice_and_entitlement(self):
+        for size, price in [(1,110),(2,150),(4,200),(6,250),(8,300),(10,320)]:
+            offer = PackageVersion.objects.create(name=f'Up to {size}', mode='fixed', bundle_size=size, price=price)
+            for count in (1, size):
+                self.assertEqual(offer.cost(count), price)
+            with self.assertRaisesMessage(ValueError, 'Choose a larger package'):
+                choose_plan(self.user, offer.pk, slots=size+1)
+        self.assertFalse(Subscription.objects.filter(owner=self.user).exists())
+        offer = PackageVersion.objects.get(mode='fixed', bundle_size=6)
+        sub = choose_plan(self.user, offer.pk, slots=5, at=at(1))
+        invoice = sub.invoices.get()
+        self.assertEqual((sub.slots, invoice.amount), (6, 250))
+        settle_verified_invoice(invoice.pk, 'fixed-proof', invoice.amount, 'USD', at(1))
+        sub.refresh_from_db()
+        self.assertEqual(entitlement(sub, at(2))['slots'], 6)
+        self.assertEqual(self.monthly.cost(5), 200)
+
+    def test_active_and_expired_trial_can_buy_published_profit_offer(self):
+        from django.utils import timezone
+        now = timezone.now()
+        for user, days in ((self.user, 1), (self.other, -1)):
+            sub = Subscription.objects.create(owner=user, package=self.monthly, trial_start=now-timedelta(days=7),
+                                              trial_end=now+timedelta(days=days))
+            self.client.force_login(user)
+            response = self.client.post('/billing/offers/', {'package':self.profit.pk, 'accounts':1})
+            self.assertRedirects(response, f'/billing/subscriptions/{sub.pk}/change/')
+            self.assertEqual(sub.package_changes.get().invoice.amount, self.profit.price)
+            self.assertIsNone(sub.package_changes.get().invoice.paid_at)
+
+    def test_sales_enquiry_is_private_and_idempotent(self):
+        from .models import SalesEnquiry
+        self.client.force_login(self.user)
+        for _ in range(2):
+            self.client.post('/billing/sales/', {'accounts':20, 'message':'Private offer request'})
+        self.assertEqual(SalesEnquiry.objects.filter(customer=self.user).count(), 1)
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get('/billing/sales/'), 'Private offer request')
+        self.client.post('/billing/sales/', {'enquiry':SalesEnquiry.objects.get().pk})
+        self.assertIsNone(SalesEnquiry.objects.get().reviewed_at)
+
+    def test_full_monthly_plan_prompts_upgrade_before_credentials(self):
+        from trading.models import TradingAccount
+        from django.utils import timezone
+        four = PackageVersion.objects.create(name='Four', mode='fixed', bundle_size=4, price=200)
+        six = PackageVersion.objects.create(name='Six', mode='fixed', bundle_size=6, price=250)
+        Subscription.objects.create(owner=self.user, package=four, slots=4, paid_through=timezone.now()+timedelta(days=5))
+        for number in range(4):
+            TradingAccount.objects.create(owner=self.user, label=f'Test {number}', broker='Exness', environment='live')
+        self.client.force_login(self.user)
+        response = self.client.get('/accounts/new/', HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertContains(response, 'USD 250.00')
+        self.assertNotContains(response, 'name="password"')
+        self.assertEqual(response.context['upgrade'], six)
+        self.assertContains(response, '/billing/offers/?accounts=5')
+        response = self.client.get('/billing/offers/?accounts=5')
+        self.assertContains(response, 'Confirm Six')
+        self.assertNotContains(response, 'Confirm Four')
+        self.assertFalse(Invoice.objects.filter(subscription__owner=self.user).exists())
+
     def joined(self):
         sub=choose_plan(self.user,self.profit.pk,slots=4,at=at(10))
         inv=sub.invoices.get()

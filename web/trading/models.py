@@ -95,6 +95,7 @@ class ExnessClientClaim(models.Model):
     # Persists when a trading account is removed so re-registration cannot reset attribution.
     client_uid = models.UUIDField(primary_key=True)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    conflicting_profiles = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="conflicting_exness_claims", blank=True)
 
 
 class AccountIdentityClaim(models.Model):

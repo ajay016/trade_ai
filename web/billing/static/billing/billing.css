@@ -13,3 +13,4 @@
 .payment-method-pending{background:#f5f5ef;border:1px solid #dedfd6;border-radius:12px;padding:16px;margin:16px 0}.payment-method-pending p{margin-bottom:0}.bill-payment .button{margin-top:10px}.billing-columns{align-items:stretch}.billing-columns>.panel{height:100%;box-sizing:border-box}
 @media(max-width:1000px){.billing-summary{grid-template-columns:1fr}.billing-stat-grid{grid-template-columns:1fr 1fr 1fr}.billing-stat-grid>div:first-child{grid-column:auto}}
 @media(max-width:600px){.billing-summary{padding:16px}.billing-stat-grid,.bill-facts{grid-template-columns:1fr}.bill-detail-heading{flex-wrap:wrap}.billing-stat-grid strong{font-size:1.25rem}.bill-filter label{max-width:none}.billing-workspace .bill-amount strong{font-size:2rem}}
+.billing-columns.offer-grid{align-items:stretch}.offer-grid>.panel{display:flex;flex-direction:column;align-items:flex-start}.offer-grid>.panel>form{margin-top:auto;padding-top:12px}.offer-grid>.panel>p>strong{font-size:1.25rem}

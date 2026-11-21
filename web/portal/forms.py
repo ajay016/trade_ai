@@ -64,8 +64,8 @@ def account_form():
 def package_form():
     return form('package','Publish plan',[
         field('name','Plan name'),field('version','Version','number',1),
-        field('mode','Billing mode','select',options=[('bundle','Account bundle'),('per_account','Per account (size 1)')]),
-        field('price','Monthly price','number'),field('currency','Currency','text','USDT'),field('bundle_size','Accounts per bundle','number',4)],note='Publish a new version to change pricing. Existing subscriptions keep their current terms.')
+        field('mode','Billing mode','select',options=[('fixed','Fixed monthly account limit'),('bundle','Repeating account bundle'),('per_account','Per account (size 1)')]),
+        field('price','Monthly price','number'),field('currency','Currency','text','USDT'),field('bundle_size','Maximum accounts on this plan','number',4)],note='Publish a new version to change pricing. Existing subscriptions keep their current terms.')
 
 
 def payment_forms(data,customers,packages):

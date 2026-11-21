@@ -4722,3 +4722,5 @@ Windows execution hosting is independent of web-server lifetime. Activated accou
 2026-11-21 - Local product 8.2 / 8.3: split owner billing screens by task. Remaining catalogue and trial-upgrade work is tracked in docs/product_billing_profit_sharing_plan.md.
 
 2026-11-21 - Local product 8.2: corrected populated Plans list layout. No billing-rule or trading change.
+
+2026-11-21 - Product track 8.2/8.3/8.4f: paid account onboarding, identity conflicts, fixed tiers, trial conversion and sales enquiries are implemented locally. See docs/product_billing_profit_sharing_plan.md for the real/demo verification and partner-report coverage boundary.

@@ -12,7 +12,7 @@ class PackageVersion(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=80)
     version = models.PositiveIntegerField(default=1)
-    mode = models.CharField(max_length=12, choices=[("per_account", "Per account"), ("bundle", "Bundle")])
+    mode = models.CharField(max_length=12, choices=[("per_account", "Per account"), ("bundle", "Repeating bundle"), ("fixed", "Fixed account limit")])
     billing_type = models.CharField(max_length=16, default='monthly', choices=[('monthly', 'Monthly'), ('profit_share', 'Profit sharing')])
     share_percent = models.DecimalField(max_digits=5, decimal_places=2, default=20, validators=[MinValueValidator(0), MaxValueValidator(100)])
     minimum_profit = models.DecimalField(max_digits=12, decimal_places=2, default=10, validators=[MinValueValidator(0)])
@@ -25,7 +25,7 @@ class PackageVersion(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["name", "version"], name="package_named_version"),
                        models.CheckConstraint(condition=Q(price__gt=0) & Q(bundle_size__gte=1) & Q(bundle_size__lte=1000), name="package_positive_terms"),
-                       models.CheckConstraint(condition=Q(mode="bundle") | Q(mode="per_account",bundle_size=1), name="package_mode_size"),
+                       models.CheckConstraint(condition=Q(mode__in=("bundle", "fixed")) | Q(mode="per_account",bundle_size=1), name="package_mode_size"),
                        models.UniqueConstraint(fields=['billing_type'], condition=Q(billing_type='profit_share', active=True), name='one_active_profit_package'),
                        models.CheckConstraint(condition=Q(share_percent__gte=0, share_percent__lte=100, minimum_profit__gte=0), name='profit_terms_range')]
 
@@ -44,11 +44,27 @@ class PackageVersion(models.Model):
             if slots > self.bundle_size:
                 raise ValueError('This exceeds the profit-sharing account allowance')
             return self.price
+        if self.mode == 'fixed':
+            if slots > self.bundle_size:
+                raise ValueError(f'This plan allows up to {self.bundle_size} accounts. Choose a larger package.')
+            return self.price
         units = (slots + self.bundle_size - 1) // self.bundle_size
         return self.price * units
 
     def __str__(self):
         return f"{self.name} v{self.version}"
+
+
+class SalesEnquiry(models.Model):
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    accounts = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(1000)])
+    message = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['customer'], condition=Q(reviewed_at__isnull=True),
+                                               name='one_open_sales_enquiry')]
 
 
 class BillingPolicy(models.Model):

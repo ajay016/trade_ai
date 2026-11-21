@@ -51,10 +51,16 @@ def create_draft_account(owner, data, at=None):
         raise ValidationError('Enter the exact Exness MT5 server from your broker account.')
     if not owner_plan_exempt(owner):
         sub=Subscription.objects.select_for_update().filter(owner=owner).first()
-        if sub is None or entitlement(sub,at)["state"] not in ("trial","paid","grace"):
+        from .partner_verification import original_payment_due, RECOVER_PROFILE
+        if original_payment_due(owner.pk, at):
+            raise ValidationError(RECOVER_PROFILE)
+        state = entitlement(sub, at)["state"] if sub else None
+        if state not in ("trial","paid","grace"):
             raise ValidationError("An active subscription or trial is required")
+        if state != "trial" and canonical["environment"] != "live":
+            raise ValidationError("Paid packages accept real Exness MT5 accounts only.")
         if TradingAccount.objects.filter(owner=owner).count() >= sub.slots:
-            raise ValidationError("All subscribed account slots are already in use")
+            raise ValidationError("All subscribed account slots are already in use. Choose a larger package to add another account.")
     # The administered catalogue controls broker names. Legacy server choices
     # must not silently override the server supplied for this account.
     identity=json.dumps([canonical[k] for k in ("broker","server","login")])

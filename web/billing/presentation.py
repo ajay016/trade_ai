@@ -44,6 +44,7 @@ def billing_summary(owner, *, viewer=None, at=None):
         result.update(visible=True,title='Choose your subscription',message='Start a trial or choose a paid package to activate trading.',
                       action='Choose a package',pay_url='/subscribe/' if not admin else url)
         return result
+    result['show_offers'] = bool(sub.trial_start and not sub.paid_through and not sub.profit_started_at)
     access=entitlement(sub,now)
     blocked=access['state'] not in ('paid','trial','grace')
     pending=invoice_rows(Invoice.objects.filter(subscription=sub,paid_at__isnull=True,review_required=False))

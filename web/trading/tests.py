@@ -20,6 +20,10 @@ def payload(login="12345678"):
             "environment":"demo","request_id":str(uuid.uuid4())}
 
 
+def paid_payload(login='12345678'):
+    return dict(payload(login), environment='live', server='Exness-Real')
+
+
 @override_settings(ACCOUNT_FINGERPRINT_KEY=KEY)
 @override_settings(REQUIRE_ROOT_MFA=False)
 @override_settings(REQUIRE_VERIFIED_EMAIL=False)
@@ -38,42 +42,42 @@ class CapacityTests(TestCase):
     def test_owner_can_register_without_a_subscription_or_slot_limit(self):
         from billing.models import Subscription
         for n in range(5):
-            account,created=create_draft_account(self.root,payload(str(200000+n)))
+            account,created=create_draft_account(self.root,paid_payload(str(200000+n)))
             self.assertTrue(created)
             self.assertEqual(account.owner,self.root)
         self.assertFalse(Subscription.objects.filter(owner=self.root).exists())
         type(self.root).objects.filter(pk=self.root.pk).update(is_superuser=False,is_staff=True)
         with self.assertRaisesMessage(ValidationError,'active subscription'):
-            create_draft_account(self.root,payload('300000'))
+            create_draft_account(self.root,paid_payload('300000'))
         type(self.root).objects.filter(pk=self.root.pk).update(is_superuser=True,is_active=False)
         with self.assertRaisesMessage(ValidationError,'inactive'):
-            create_draft_account(self.root,payload('300000'))
+            create_draft_account(self.root,paid_payload('300000'))
 
     def test_addition_has_no_execution_or_raw_login_storage(self):
-        obj,created=create_draft_account(self.owner,payload())
+        obj,created=create_draft_account(self.owner,paid_payload())
         self.assertTrue(created)
         self.assertEqual(obj.status,"not_connected")
         self.assertEqual(obj.masked_login,"***5678")
         self.assertNotIn("12345678",str(obj.__dict__))
 
     def test_duplicate_retry_returns_same_draft(self):
-        data=payload()
+        data=paid_payload()
         first,_=create_draft_account(self.owner,data)
         again,created=create_draft_account(self.owner,data)
         self.assertEqual(first.pk,again.pk);self.assertFalse(created)
         self.assertEqual(TradingAccount.objects.count(),1)
 
     def test_short_account_number_is_not_exposed(self):
-        obj,_=create_draft_account(self.owner,payload("123"))
+        obj,_=create_draft_account(self.owner,paid_payload("123"))
         self.assertEqual(obj.masked_login,"***")
 
     def test_same_request_with_changed_payload_rejected(self):
-        data=payload();create_draft_account(self.owner,data);data["label"]="Changed"
+        data=paid_payload();create_draft_account(self.owner,data);data["label"]="Changed"
         with self.assertRaises(ValidationError):create_draft_account(self.owner,data)
 
     def test_cross_user_identity_duplicate_normalization(self):
-        create_draft_account(self.owner,payload())
-        data=payload("0012345678");data["broker"]="exness";data["server"]=" exness-demo "
+        create_draft_account(self.owner,paid_payload())
+        data=paid_payload("0012345678");data["broker"]="exness";data["server"]=" exness-real "
         with self.assertRaisesMessage(ValidationError,'already registered or being verified'):
             create_draft_account(self.other,data)
         first=TradingAccount.objects.get(owner=self.owner)
@@ -82,24 +86,39 @@ class CapacityTests(TestCase):
         data["request_id"]=str(uuid.uuid4())
         with self.assertRaises(ValidationError):create_draft_account(self.other,data)
 
+    def test_paid_customer_cannot_register_demo_even_through_api(self):
+        data = dict(paid_payload(), environment='demo', server='Exness-Demo')
+        with self.assertRaisesMessage(ValidationError, 'real Exness MT5 accounts only'):
+            create_draft_account(self.owner, data)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.post('/api/v1/accounts/', data, content_type='application/json').status_code, 400)
+        self.assertFalse(TradingAccount.objects.filter(owner=self.owner).exists())
+
+    def test_trial_demo_cannot_be_newly_activated_after_payment(self):
+        from .partner_verification import require_verified
+        account = TradingAccount.objects.create(owner=self.owner, label='Previously added on trial',
+                                               broker='Exness', environment='demo', server='Exness-Demo')
+        with self.assertRaisesMessage(ValidationError, 'real Exness MT5 account'):
+            require_verified(account)
+
     def test_fifth_account_denied(self):
-        for n in range(4):create_draft_account(self.owner,payload(str(100000+n)))
-        with self.assertRaises(ValidationError):create_draft_account(self.owner,payload("999999"))
+        for n in range(4):create_draft_account(self.owner,paid_payload(str(100000+n)))
+        with self.assertRaises(ValidationError):create_draft_account(self.owner,paid_payload("999999"))
 
     def test_expiry_exact_deadline_denies_new_account(self):
-        with self.assertRaises(ValidationError):create_draft_account(self.owner,payload(),at=self.sub.trial_end)
-        create_draft_account(self.owner,payload(),at=self.sub.trial_end-timedelta(seconds=1))
+        with self.assertRaises(ValidationError):create_draft_account(self.owner,paid_payload(),at=self.sub.trial_end)
+        create_draft_account(self.owner,paid_payload(),at=self.sub.trial_end-timedelta(seconds=1))
 
     def test_credentials_owner_and_bad_request_never_accepted(self):
         for field,value in [("password","secret"),("owner",self.other.pk),("risk_limit",999)]:
-            data=payload();data[field]=value
+            data=paid_payload();data[field]=value
             with self.assertRaises(ValidationError):create_draft_account(self.owner,data)
         self.assertEqual(TradingAccount.objects.count(),0)
 
     def test_customer_api_creates_only_own_metadata(self):
         from .models import Broker
         Broker.objects.get_or_create(name='Exness')
-        self.client.force_login(self.owner);data=payload()
+        self.client.force_login(self.owner);data=paid_payload()
         first=self.client.post("/api/v1/accounts/",data,content_type="application/json")
         self.assertEqual(first.status_code,201);self.assertFalse(first.json()["execution_connected"])
         self.assertEqual(self.client.post("/api/v1/accounts/",data,content_type="application/json").status_code,200)
@@ -120,7 +139,7 @@ class CapacityConcurrencyTests(TransactionTestCase):
         def add(n):
             close_old_connections()
             try:
-                create_draft_account(owner,payload(str(100000+n)))
+                create_draft_account(owner,paid_payload(str(100000+n)))
                 return "created"
             except ValidationError:
                 return "denied"

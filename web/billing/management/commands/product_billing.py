@@ -54,7 +54,7 @@ class Command(BaseCommand):
         package.add_argument('--name',required=True)
         package.add_argument('--version',type=int,required=True)
         package.add_argument('--billing-type',choices=['monthly','profit_share'],required=True)
-        package.add_argument('--mode',choices=['bundle','per_account'],required=True)
+        package.add_argument('--mode',choices=['fixed','bundle','per_account'],required=True)
         package.add_argument('--price',type=Decimal,required=True)
         package.add_argument('--currency',required=True)
         package.add_argument('--bundle-size',type=int,required=True)

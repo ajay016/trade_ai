@@ -26,6 +26,9 @@ def subscription_access(account, *, at=None):
         return {'eligible':False,'code':'CUSTOMER_DISABLED','state':'disabled','access_until':None,'slots':0}
     if owner_plan_exempt(account.owner):
         return {'eligible':True,'code':'OWNER_ACCESS_INCLUDED','state':'owner','access_until':None,'slots':None}
+    from trading.partner_verification import original_payment_due
+    if original_payment_due(account.owner_id, now):
+        return {'eligible':False,'code':'ORIGINAL_PROFILE_RECOVERY','state':'blocked','access_until':None,'slots':0}
     sub=Subscription.objects.filter(owner_id=account.owner_id).first()
     if sub is None:
         return {'eligible':False,'code':'SUBSCRIPTION_REQUIRED','state':'missing','access_until':None,'slots':0}

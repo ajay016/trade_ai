@@ -27,6 +27,7 @@ ACCOUNT_ISSUES = {
     'ACCOUNT_CAPACITY_REQUIRES_REVIEW': 'Review this account against the subscription’s account allowance.',
     'MANAGED_LOGIN_UNVERIFIED': 'Verify this account’s MT5 login and registered account type.',
     'PARTNER_VERIFICATION_REQUIRED': 'Complete Exness partner verification on the account connection page.',
+    'ORIGINAL_PROFILE_RECOVERY': 'Recover your original profile to resolve an outstanding payment.',
     'ACCOUNT_MODE_MISMATCH': 'MT5 reported a different account type from the registered account.',
     'ACCOUNT_MODE_INVALID': 'Choose a supported Demo or Real account type.',
     'DEMO_ONLY': 'This check supports demo accounts only.',

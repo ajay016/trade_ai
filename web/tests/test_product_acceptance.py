@@ -50,7 +50,10 @@ class ProductAcceptanceTests(TestCase):
         settle_verified_invoice(invoice.pk,'synthetic-payment',invoice.amount,invoice.currency,paid_at=expired)
         sub.refresh_from_db()
         self.assertGreater(sub.paid_through,expired)
-        new_account,_=create_draft_account(customer,dict(payload,login='87654322',request_id=str(uuid.uuid4())),at=expired)
+        with self.assertRaisesMessage(ValidationError, 'real Exness MT5 accounts only'):
+            create_draft_account(customer,dict(payload,login='87654322',request_id=str(uuid.uuid4())),at=expired)
+        new_account,_=create_draft_account(customer,dict(payload,environment='live',server='Exness-Real',
+            login='87654322',request_id=str(uuid.uuid4())),at=expired)
         self.assertNotEqual(new_account.pk,account.pk)
         with self.assertRaises(ValidationError):grant_trial(root,customer,package,4,at=expired)
         self.assertFalse(any(name=='trading_app' or name.startswith('trading_app.') for name in sys.modules))

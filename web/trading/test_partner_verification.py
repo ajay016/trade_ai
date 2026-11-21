@@ -64,6 +64,51 @@ class PartnerVerificationTests(TransactionTestCase):
         response = self.client.get(f'/accounts/{other.pk}/connection/')
         self.assertContains(response, 'Recover your original profile')
 
+    def test_duplicate_debt_after_monthly_purchase(self):
+        self.check_duplicate_purchase('monthly', 110)
+
+    def test_duplicate_debt_after_lifetime_purchase(self):
+        self.check_duplicate_purchase('profit_share', 18)
+
+    def check_duplicate_purchase(self, billing_type, price):
+        from billing.commercial import choose_plan, record_payment
+        from billing.models import Invoice, PackageVersion, Subscription
+        from decimal import Decimal
+        from .partner_verification import original_payment_due
+        from .services import create_draft_account
+        from .tests import payload
+        from operations.entry_access import subscription_access
+        now = timezone.now()
+        terms = dict(period_start=now-timedelta(days=1), period_end=now, access_end=now,
+                     maximum_access_end=now, currency='USD')
+        profit = PackageVersion.objects.create(name='Profit share', mode='bundle', billing_type='profit_share', price=18)
+        offer = profit if billing_type == 'profit_share' else PackageVersion.objects.create(name='Monthly', mode='fixed', price=price)
+        original = Subscription.objects.create(owner=self.one, package=profit, profit_started_at=now-timedelta(days=2))
+        second = choose_plan(self.two, offer.pk, at=now)
+        old = Invoice.objects.create(subscription=original, kind='profit', amount=150, due_at=now+timedelta(hours=6), **terms)
+        receipt = second.invoices.get()
+        root = get_user_model().objects.create_superuser('billing-root','billing@example.test')
+        record_payment(root, receipt.pk, amount=Decimal(price), currency='USD', paid_at=now,
+                       method='bank', reference='fixture-package', at=now)
+        a, b = self.account(self.one, 10), self.account(self.two, 11)
+        with patch.object(exness_report, 'lookup', return_value=self.uid):
+            self.assertEqual(check(a.pk), 'verified')
+            self.assertEqual(check(b.pk), 'conflict')
+        BrokerEnrollment.objects.filter(account=b).delete()
+        b.delete()
+        other = self.account(self.two, 12)
+        self.assertFalse(subscription_access(other)['eligible'])
+        for mode in ['live', 'demo']:
+            with self.assertRaisesMessage(ValidationError, 'Recover your original profile'):
+                create_draft_account(self.two, dict(payload(), environment=mode))
+        old.refresh_from_db()
+        receipt.refresh_from_db()
+        self.assertIsNone(old.paid_at)
+        self.assertEqual((old.amount, receipt.amount, receipt.paid_at), (150, price, now))
+        record_payment(root, old.pk, amount=Decimal(150), currency='USD', paid_at=now,
+                       method='bank', reference='fixture-original', at=now)
+        self.assertFalse(original_payment_due(self.two.pk))
+
     def test_concurrent_profiles_cannot_both_claim(self):
         a, b = self.account(self.one, 1), self.account(self.two, 2)
         both = Barrier(2)

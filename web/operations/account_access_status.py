@@ -24,6 +24,9 @@ def access_status(account, *, at=None, viewer=None):
                       deadline=date_label(deadline), blocked=blocked, tone=tone, can_resume=not blocked)
         return result
 
+    if access['code'] == 'ORIGINAL_PROFILE_RECOVERY':
+        from trading.partner_verification import RECOVER_PROFILE
+        return notice('Original profile recovery required', RECOVER_PROFILE)
     if access['code'] == 'CUSTOMER_DISABLED':
         return notice('Customer access disabled', 'New trades are blocked because this customer profile is inactive. '
                       'An administrator must review and restore customer access.',

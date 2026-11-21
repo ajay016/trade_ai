@@ -222,7 +222,11 @@ def _set_automation(actor,account_id,enable):
                        own_account=actor.pk==account.owner_id)
     if account.environment not in ('demo','live'):
         raise ValidationError('Unsupported account environment.')
-    if not subscription_access(account)['eligible']:
+    access = subscription_access(account)
+    if access['code'] == 'ORIGINAL_PROFILE_RECOVERY':
+        from trading.partner_verification import RECOVER_PROFILE
+        raise ValidationError(RECOVER_PROFILE)
+    if not access['eligible']:
         raise ValidationError('An eligible subscription or trial is required for this account.')
     from trading.partner_verification import require_verified
     require_verified(account)

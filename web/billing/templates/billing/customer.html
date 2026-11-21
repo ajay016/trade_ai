@@ -1,7 +1,7 @@
 {% extends 'billing/shell.html' %}{% load presentation %}
 {% block billing_body %}{% include 'billing/summary.html' %}{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <section class="panel"><h2>{{ billing_owner.email }}</h2>{% if sub %}<p><strong>{{ sub.package.name }}</strong> · {{ sub.package.get_billing_type_display }} · {{ access_state.slots }} account allowance · {{ access_state.state|capfirst }}</p>
-<div class="billing-account-actions"><a class="panel-action" href="/billing/subscriptions/{{ sub.pk }}/change/">Change or resume package</a>
+<div class="billing-account-actions">{% if billing_owner == request.user and not billing_owner.is_superuser %}<a class="panel-action" href="{% url 'customer-offers' %}">Compare packages</a><a class="panel-action" href="{% url 'sales-enquiries' %}">Contact sales</a>{% endif %}<a class="panel-action" href="/billing/subscriptions/{{ sub.pk }}/change/">Change or resume package</a>
 {% if trial_revision %}<details id="trial-extension" {% if request.GET.extend == 'trial' %}open{% endif %}><summary class="panel-action strong">Extend trial</summary>
 <form class="billing-form" method="post" data-billing-form>{% csrf_token %}
 <input type="hidden" name="action" value="extend_trial"><input type="hidden" name="expected_revision" value="{{ trial_revision }}">

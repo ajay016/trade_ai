@@ -185,7 +185,9 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
         sub.anchor_time = expiry.astimezone(ZoneInfo(sub.billing_timezone)).time()
     sub.paid_through = expiry
     sub.trial_end = None
-    if sub.package.mode=='bundle':
+    if sub.package.mode=='fixed':
+        sub.slots=sub.package.bundle_size
+    elif sub.package.mode=='bundle':
         sub.slots=((sub.slots+sub.package.bundle_size-1)//sub.package.bundle_size)*sub.package.bundle_size
     sub.save(update_fields=["paid_through","trial_end","anchor_day","anchor_time","slots"])
     invoice.paid_at, invoice.service_end, invoice.payment_reference = paid_at, expiry, reference

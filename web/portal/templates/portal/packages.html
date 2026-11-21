@@ -8,6 +8,7 @@
     <a href="/packages/" {% if billing_tab == 'plans' %}aria-current="page"{% endif %}>Plans</a>
     <a href="?tab=invoices" {% if billing_tab == 'invoices' %}aria-current="page"{% endif %}>Invoices &amp; quotes</a>
     <a href="?tab=receipts" {% if billing_tab == 'receipts' %}aria-current="page"{% endif %}>Receipt reviews</a>
+    <a href="{% url 'sales-enquiries' %}">Sales enquiries</a>
     <a href="?tab=methods" {% if billing_tab == 'methods' %}aria-current="page"{% endif %}>Receiving methods</a>
   </nav>
   {% for message in messages %}<p role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}">{{ message }}</p>{% endfor %}
@@ -38,7 +39,7 @@
       <td class="plan-number">{% row_number package_pages forloop.counter0 %}</td>
       <th scope="row">{{ plan.name }}<small>Version {{ plan.version }}</small></th>
       <td class="plan-price"><span class="plan-label">Price</span><strong>{{ plan.currency }} {{ plan.price|money }}</strong><small>{% if plan.billing_type == 'profit_share' %}one-time joining fee · {{ plan.share_percent }}% daily share{% else %}per month{% endif %}</small></td>
-      <td class="plan-allowance"><span class="plan-label">Account allowance</span>{% if plan.billing_type == 'profit_share' %}Up to {{ plan.bundle_size }} account{{ plan.bundle_size|pluralize }}{% elif plan.mode == 'bundle' %}{{ plan.bundle_size }} account{{ plan.bundle_size|pluralize }} per bundle{% else %}Per account{% endif %}</td>
+      <td class="plan-allowance"><span class="plan-label">Account allowance</span>{% if plan.billing_type == 'profit_share' or plan.mode == 'fixed' %}Up to {{ plan.bundle_size }} account{{ plan.bundle_size|pluralize }}{% elif plan.mode == 'bundle' %}{{ plan.bundle_size }} account{{ plan.bundle_size|pluralize }} per bundle{% else %}Per account{% endif %}</td>
       <td><span class="plan-badge {% if plan.active %}active{% endif %}">{{ plan.active|yesno:'Active,Inactive' }}</span></td>
       <td><div class="plan-actions" data-plan="{{ plan.name }} · v{{ plan.version }}">
         {% if plan.active %}<a class="button" href="{% url 'package-action' plan.id 'deactivate' %}" data-plan-action="Deactivate">Deactivate</a>
@@ -68,5 +69,5 @@
       {% include 'portal/billing_editor.html' with key='quote' heading='Publish payment quote' form=payment_forms.3 %}
     {% else %}{% include 'portal/payment_receipts.html' %}{% endif %}
   {% endif %}
-</main><script defer src="{% static 'portal/packages.js' %}"></script>
+</main><script defer src="{% static 'portal/packages.js' %}?v=7"></script>
 {% endblock %}

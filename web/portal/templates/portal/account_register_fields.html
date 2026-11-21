@@ -1,10 +1,16 @@
 <section class="register-room" data-registration>
 <header><div><p class="account-kicker">MetaTrader 5</p><h2 id="register-title">Add an account</h2></div><button type="button" class="dismiss-register" data-close-registration aria-label="Close add account">&times;</button></header>
-<form method="post" action="{% url 'account-register' %}" class="mt5-register-form">{% csrf_token %}
+{% if recovery_message %}<div class="mt5-register-form"><h3>Original profile recovery required</h3><p role="alert">{{ recovery_message }}</p></div>
+{% elif needed %}<div class="mt5-register-form"><h3>Your plan covers {{ account_limit }} account{{ account_limit|pluralize }}</h3>
+<p>To add account {{ needed }}, choose a package with a higher limit.</p>
+{% if upgrade %}<p><strong>{{ upgrade.name }}</strong> covers up to {{ upgrade.bundle_size }} accounts for {{ upgrade.currency }} {{ upgrade.price }} per month.</p>{% endif %}
+<a class="button primary" href="{% url 'customer-offers' %}?accounts={{ needed }}">Review eligible packages</a></div>
+{% else %}<form method="post" action="{% url 'account-register' %}" class="mt5-register-form">{% csrf_token %}
 <input type="hidden" name="request_id" value="{{ form.request_id }}">
-<fieldset class="account-modes"><legend>Account type</legend><label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label><label><input type="radio" name="environment" value="live"><span>Real</span></label></fieldset>
+<fieldset class="account-modes"><legend>Account type</legend>{% if not real_only %}<label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label>{% endif %}<label><input type="radio" name="environment" value="live" {% if real_only %}checked{% endif %}><span>Real</span></label></fieldset>
 {% if request.user.is_superuser %}<p>Admin account · No subscription required.</p>{% endif %}
 {% if not form.has_brokers %}<p role="status" class="notice">No brokers are available yet. {% if request.user.is_superuser %}<a class="panel-action" href="{% url 'broker-catalogue' %}">Add a broker</a> before connecting an account.{% else %}Contact your administrator to add your broker.{% endif %}</p>{% endif %}
+{% if not request.user.is_superuser %}<a class="button" href="{% url 'customer-offers' %}?upgrade=1">Compare account upgrades</a>{% endif %}
 <div class="register-fields">
 <label>Account label<input name="label" maxlength="100" placeholder="Name for your dashboard" required></label>
 <label>Broker<select name="broker_id" aria-label="Broker" data-options-url="/workspace/options/brokers/" data-placeholder="Search brokers" required><option value=""></option>{% for broker in form.brokers %}<option value="{{ broker.pk }}">{{ broker.name }}</option>{% endfor %}</select></label>
@@ -15,5 +21,5 @@
 <p class="mode-note demo-note">We'll prepare a separate terminal and verify your login. Trading stays off until you activate the account.</p>
 <p class="mode-note real-note">Use the server and login issued by Exness.{% if not request.user.is_superuser %} We'll verify your MT5 login and check that this account appears in our Exness partner report.{% endif %} You can activate trading after verification.</p>
 <div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers %}disabled{% endif %}>Connect account</button></div>
-</form><div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
+</form>{% endif %}<div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
 </section>

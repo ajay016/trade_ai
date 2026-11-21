@@ -19,6 +19,7 @@ def request_change(actor, subscription_id, package_id, slots=1, *, at=None):
         # catalogue prices cannot charge them a second joining fee.
         if membership:target=membership.package
         slots=target.bundle_size
+    elif target.mode=='fixed':slots=target.bundle_size
     elif target.mode=='bundle':slots=((slots+target.bundle_size-1)//target.bundle_size)*target.bundle_size
     existing=sub.package_changes.filter(state__in=('waiting','payment')).first()
     if existing:

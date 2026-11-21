@@ -15,6 +15,56 @@ from .services import issue_invoice
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class BillingBrowserTests(StaticLiveServerTestCase):
+    def test_trial_offer_selection_and_sales_inbox(self):
+        from .models import SalesEnquiry
+        users = get_user_model().objects
+        owner = users.create_superuser('sales-owner', 'sales@example.test', 'fixture-password')
+        customer = users.create_user('trial-member', 'trial@example.test', 'fixture-password')
+        small = PackageVersion.objects.create(name='Four accounts', mode='fixed', price=200, bundle_size=4)
+        large = PackageVersion.objects.create(name='Six accounts', mode='fixed', price=250, bundle_size=6)
+        PackageVersion.objects.create(name='Lifetime', mode='bundle', price=18, billing_type='profit_share')
+        now = timezone.now()
+        sub = Subscription.objects.create(owner=customer, package=small, trial_start=now, trial_end=now+timedelta(days=1))
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={'width':390,'height':900})
+            def login(email):
+                page.goto(self.live_server_url+'/login/')
+                page.get_by_label('Email', exact=True).fill(email)
+                page.get_by_label('Password', exact=True).fill('fixture-password')
+                page.get_by_role('button', name='Sign in', exact=True).click()
+                expect(page.get_by_role('heading', name='Overview', exact=True)).to_be_visible()
+            login(customer.email)
+            for width, expired in [(390,False),(768,True),(1440,True)]:
+                if expired:
+                    self.db(lambda: Subscription.objects.filter(pk=sub.pk).update(
+                        trial_start=now-timedelta(days=8), trial_end=now-timedelta(days=1)))
+                page.set_viewport_size({'width':width,'height':900})
+                page.goto(self.live_server_url+'/overview/')
+                page.get_by_role('link', name='Choose a package', exact=True).first.click()
+                expect(page.get_by_role('button', name='Confirm Lifetime')).to_be_visible()
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            page.get_by_role('link', name='Contact sales').click()
+            page.get_by_label('Accounts needed').fill('21')
+            page.get_by_label('What do you need?').fill('Request 21 accounts')
+            page.get_by_role('button', name='Send enquiry').click()
+            expect(page.get_by_role('status')).to_contain_text('awaiting review')
+            page.goto(self.live_server_url+'/billing/offers/')
+            page.get_by_label('Accounts needed').fill('5')
+            page.get_by_role('button', name='Show eligible packages').click()
+            expect(page.get_by_role('button', name='Confirm Four accounts')).to_have_count(0)
+            page.get_by_role('button', name='Confirm Six accounts').click()
+            expect(page.get_by_role('link', name='Pay package change')).to_be_visible()
+            self.assertEqual(self.db(lambda: sub.package_changes.get().invoice.amount), 250)
+            page.get_by_role('button', name='Sign out').click()
+            login(owner.email)
+            page.goto(self.live_server_url+'/packages/')
+            page.get_by_role('link', name='Sales enquiries').click()
+            expect(page.locator('main')).to_contain_text(customer.email)
+            page.get_by_role('button', name='Mark reviewed').click()
+            self.assertEqual(self.db(lambda: SalesEnquiry.objects.filter(reviewed_at__isnull=False).count()), 1)
+            browser.close()
+
     def test_customer_prepares_missing_renewal_without_page_reload(self):
         customer=get_user_model().objects.create_user('renew-member','renew@example.test','fixture-password')
         package=PackageVersion.objects.create(name='Monthly',mode='bundle',bundle_size=1,price=100,currency='USD')

@@ -482,7 +482,23 @@ def account_register(request):
         if inline:
             return JsonResponse({'error': error}, status=400)
     template = 'portal/account_register_fields.html' if request.headers.get('X-Requested-With') == 'XMLHttpRequest' else 'portal/account_register.html'
-    return render(request, template, {'form':forms.account_form(), 'error':error, 'title':'Add account'})
+    from billing.models import PackageVersion, Subscription
+    from billing.services import entitlement
+    from trading.models import TradingAccount
+    from trading.partner_verification import RECOVER_PROFILE, original_payment_due
+    sub = None if request.user.is_superuser else Subscription.objects.select_related('package').filter(owner=request.user).first()
+    context = {'form':forms.account_form(), 'error':error, 'title':'Add account',
+               'real_only':bool(sub and (sub.paid_through or sub.profit_started_at))}
+    if sub and original_payment_due(request.user.pk):
+        context['recovery_message'] = RECOVER_PROFILE
+    elif sub and sub.package.mode == 'fixed' and entitlement(sub)['state'] in ('paid', 'grace'):
+        needed = TradingAccount.objects.filter(owner=request.user).count() + 1
+        if needed > sub.slots:
+            context['needed'] = needed
+            context['account_limit'] = sub.slots
+            context['upgrade'] = PackageVersion.objects.filter(active=True, mode='fixed', billing_type='monthly',
+                currency=sub.package.currency, bundle_size__gte=needed).order_by('bundle_size', 'price', 'pk').first()
+    return render(request, template, context)
 
 
 @sensitive_post_parameters('password','login')

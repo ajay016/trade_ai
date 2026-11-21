@@ -1,6 +1,7 @@
 """A durable partner claim is granted only after a successful MT5 login for this account."""
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -18,7 +19,34 @@ MESSAGES = {
 }
 
 
+RECOVER_PROFILE = 'Recover your original profile to resolve its outstanding payment before adding or activating accounts.'
+
+
+def original_payment_due(owner_id, at=None):
+    from billing.models import Invoice
+    from django.db.models import F, Q
+    now = at or timezone.now()
+    original_owners = ExnessClientClaim.objects.filter(conflicting_profiles=owner_id).values('owner_id')
+    # Posted daily charges remain owed during the original customer's payment window.
+    due = Q(kind__in=('profit', 'profit_adjustment'), period_start__lte=now) | Q(
+        kind='monthly', period_start=F('subscription__paid_through'), access_end__lte=now)
+    return Invoice.objects.filter(due, subscription__owner_id__in=original_owners,
+                                  paid_at__isnull=True, review_required=False, amount__gt=0).exists()
+
+
 def require_verified(account):
+    if not account.owner.is_superuser and original_payment_due(account.owner_id):
+        raise ValidationError(RECOVER_PROFILE)
+    if account.environment == 'demo' and not account.owner.is_superuser:
+        from billing.models import Subscription
+        from django.db.models import Q
+        from operations.models import AccountRuntimeControl
+        paid = Subscription.objects.filter(Q(paid_through__isnull=False) | Q(profit_started_at__isnull=False),
+                                           owner_id=account.owner_id).exists()
+        # A trial demo cannot be newly activated after conversion. Existing workers
+        # must still be recoverable to manage positions they already hold.
+        if paid and not AccountRuntimeControl.objects.filter(account=account, desired='running').exists():
+            raise ValidationError('Use a real Exness MT5 account to activate trading on your paid package.')
     if account.partner_status and account.partner_status != 'verified':
         raise ValidationError(' '.join(MESSAGES.get(account.partner_status, MESSAGES['unavailable'])))
 
@@ -44,6 +72,8 @@ def check(account_id):
     except exness_report.ReportUnavailable:
         uid, state = None, 'unavailable'
     with transaction.atomic():
+        # Registration and runtime controls also lock the profile before the account.
+        get_user_model().objects.select_for_update().get(pk=account.owner_id)
         current = TradingAccount.objects.select_for_update().get(pk=account_id)
         if (current.partner_checked_at != started or current.owner_id != account.owner_id or
                 current.identity_fingerprint != account.identity_fingerprint or
@@ -53,6 +83,8 @@ def check(account_id):
         if uid is not None:
             claim, _ = ExnessClientClaim.objects.get_or_create(client_uid=uid, defaults={'owner_id': current.owner_id})
             state = 'verified' if claim.owner_id == current.owner_id else 'conflict'
+            if state == 'conflict':
+                claim.conflicting_profiles.add(current.owner_id)
         current.partner_status = state
         current.save(update_fields=['partner_status'])
         return state

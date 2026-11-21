@@ -75,7 +75,9 @@
     const mode = planForm.elements.mode;
     const size = planForm.elements.bundle_size;
     let bundleSize = size.value;
+    const sizeLabel = size.closest('label').firstChild;
     const sync = () => {
+      sizeLabel.textContent = mode.value === 'fixed' ? 'Maximum accounts on this plan' : 'Accounts per bundle';
       if (mode.value === 'per_account') {
         if (!size.readOnly) bundleSize = size.value;
         size.value = '1';
