@@ -466,7 +466,7 @@ def account_register(request):
                     message = 'Account saved; connection incomplete. ' + (' '.join(exc.messages) if isinstance(exc, ValidationError) else 'The connection service is unavailable. Open connection details to retry.')
                 if verified and code == 'LIVE_LOGIN_VERIFIED':
                     from trading.partner_verification import check, MESSAGES
-                    state = check(account_id)
+                    state = connection['partner_status'] if 'partner_status' in connection else check(account_id)
                     if state:
                         message = 'MT5 login verified. ' + ' '.join(MESSAGES[state])
                         verified = state == 'verified'
@@ -549,8 +549,6 @@ def account_connection(request, account_id):
                 verifier=request.user if request.user.is_superuser else connection_template(account).actor
                 result = connect_once(verifier,account_id)
                 if result['status'] == 'LIVE_LOGIN_VERIFIED' and account.partner_status:
-                    from trading.partner_verification import check
-                    check(account.pk)
                     account.refresh_from_db()
             else:
                 raise ValidationError('Unknown connection action')

@@ -23,7 +23,7 @@ from .windows_secrets import seal, unseal, SecretUnavailable
 
 READY_PREPARATIONS = ('PREPARED_AWAITING_VERIFIED_LOGIN', 'EXISTING_OBSERVER_PREPARED')
 PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
-             'BROKER_LOGIN_REJECTED','BROKER_TRADING_PERMISSION_REQUIRED','IDENTITY_ALREADY_VERIFIED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
+             'BROKER_LOGIN_REJECTED','IDENTITY_ALREADY_VERIFIED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
              'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
              'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
              'PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED'}
@@ -102,7 +102,7 @@ def status(actor, account_id):
 
 
 @transaction.atomic
-def _claim_with_reason(actor, account_id):
+def _claim_with_reason(actor, account_id, *, activation=False):
     _root(actor)
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
     row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
@@ -114,7 +114,10 @@ def _claim_with_reason(actor, account_id):
         return None, 'Check that the customer, enrollment, host and read-only demo worker are enabled.'
     if row.lease_until and row.lease_until > now or worker.lease_until and worker.lease_until > now:
         return None, 'Another check is using this terminal. Wait for it to finish.'
-    if row.next_attempt_at and row.next_attempt_at > now:
+    # An explicit activation can recheck a previously verified but restricted login
+    # immediately after the broker unlocks it. Failed login retry delays still apply.
+    retry_permission = activation and row.code in ('LIVE_LOGIN_VERIFIED','DEMO_LOGIN_VERIFIED') and row.capabilities.get('broker_trading_allowed') is False
+    if row.next_attempt_at and row.next_attempt_at > now and not retry_permission:
         return None, f'The next verification is available after {row.next_attempt_at:%H:%M:%S} UTC on {row.next_attempt_at:%d %b %Y}.'
     if row.code in PERMANENT:
         return None, f'Resolve the recorded setup issue ({row.code}) before retrying.'
@@ -240,8 +243,8 @@ def finish(job, result):
     return True
 
 
-def connect_once(actor, account_id, *, runner=None):
-    job, reason = _claim_with_reason(actor, account_id)
+def connect_once(actor, account_id, *, runner=None, activation=False):
+    job, reason = _claim_with_reason(actor, account_id, activation=activation)
     if job is None:
         return {'status':'NOT_DUE_OR_BLOCKED','reason':reason,'orders_sent':0}
     try:
@@ -249,4 +252,9 @@ def connect_once(actor, account_id, *, runner=None):
     except Exception:
         result = {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
     accepted = finish(job,result)
-    return {'status':BrokerEnrollment.objects.get(pk=account_id).code, 'accepted':accepted,'orders_sent':0}
+    code = BrokerEnrollment.objects.get(pk=account_id).code
+    outcome = {'status':code, 'accepted':accepted, 'orders_sent':0}
+    if accepted and code == 'LIVE_LOGIN_VERIFIED':
+        from trading.partner_verification import check
+        outcome['partner_status'] = check(account_id)
+    return outcome

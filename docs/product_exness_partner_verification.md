@@ -48,6 +48,12 @@ November 19 follow-up: the command successfully read mapping fields from the con
 .\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_backup trading.test_partner_verification portal.test_browser.TemplateBrowserTests.test_owner_checks_exness_report_access_inline portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --keepdb
 ```
 
+### Identity verification and activation
+
+**Accounts → Add account** authenticates the exact real login and checks the signed partner report even when the broker has disabled trading. Customers with an earlier broker-permission enrollment failure can use **View connection → Verify real account (no order)** with their saved credentials.
+
+**Activate trading** checks identity and outstanding dues first. A previously restricted login gets a fresh read-only broker check. If permissions have changed, the normal activation checks continue. An identity conflict remains visible on the duplicate profile. An outstanding payment on the original profile blocks further registration and activation. See the [billing acceptance results](product_billing_profit_sharing_plan.md) for the two unfunded real accounts.
+
 ## Live server
 
 Set the three partner variables in the deployed Django environment, apply the migration, and check report reachability from the Windows hosting IP. Complete one live-host customer onboarding acceptance check. Partner attribution only covers records Exness makes visible to this partner. Separate Exness client identities cannot be tied to a single person using this report.

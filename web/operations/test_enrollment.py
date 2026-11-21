@@ -159,6 +159,35 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertFalse(self.b.terminalpreparation.slot.enabled)
         self.assertEqual(connect_once(self.root,self.a.pk,runner=Mock())['status'],'NOT_DUE_OR_BLOCKED')
 
+    def test_old_permission_failure_can_retry_and_check_real_partner_identity(self):
+        self.a.environment='live'
+        self.a.partner_status='pending'
+        self.a.save()
+        self.save()
+        BrokerEnrollment.objects.filter(account=self.a).update(code='BROKER_TRADING_PERMISSION_REQUIRED')
+        result={**READY,'status':'LIVE_LOGIN_VERIFIED','capabilities':{'broker_trading_allowed':False}}
+        with patch('trading.exness_report.lookup',return_value=uuid.uuid4()):
+            checked=connect_once(self.root,self.a.pk,runner=Mock(return_value=result))
+        self.assertEqual(checked['partner_status'],'verified')
+        self.assertFalse(status(self.user,self.a.pk)['trading_enabled'])
+
+    def test_activation_rechecks_broker_restriction_before_starting_services(self):
+        from .automation import set_automation
+        self.save()
+        restricted={**READY,'capabilities':{'broker_trading_allowed':False}}
+        connect_once(self.root,self.a.pk,runner=Mock(return_value=restricted))
+        with patch('operations.automation.subscription_access',return_value={'eligible':True,'code':'OK'}), \
+             patch('operations.enrollment.run_connection',return_value=restricted) as probe, \
+             patch('operations.automation.require_execution_services',side_effect=ValidationError('next readiness check')) as services:
+            with self.assertRaisesMessage(ValidationError,'ACCOUNT_BROKER_TRADING_DISABLED'):
+                set_automation(self.user,self.a.pk,True)
+            services.assert_not_called()
+            probe.return_value={**READY,'capabilities':{'broker_trading_allowed':True}}
+            with self.assertRaisesMessage(ValidationError,'next readiness check'):
+                set_automation(self.user,self.a.pk,True)
+            self.assertEqual(probe.call_count,2)
+            services.assert_called_once()
+
     def test_recent_success_feedback_does_not_reverify_or_activate_demo_or_real(self):
         from .models import AccountRuntimeControl, AccountExecutionApproval
         self.client.force_login(self.root)
@@ -366,9 +395,18 @@ class ConnectionProbeTests(SimpleTestCase):
         self.mt5.account_info.side_effect=[None,self.account,self.account]
         self.assertEqual(self.check()['status'],'LIVE_LOGIN_VERIFIED')
 
-    def test_investor_permissions_do_not_verify_for_automated_use(self):
-        self.account.trade_allowed=False
-        self.assertEqual(self.check()['status'],'BROKER_TRADING_PERMISSION_REQUIRED')
+    def test_restricted_logins_verify_identity_and_record_broker_restriction(self):
+        for mode, code in [('demo','DEMO_LOGIN_VERIFIED'),('live','LIVE_LOGIN_VERIFIED')]:
+            self.job['environment'] = mode
+            self.mt5.ACCOUNT_TRADE_MODE_REAL = 2
+            self.account.trade_mode = 2 if mode=='live' else 0
+            for allowed, expert in [(False,True),(True,False),(True,True)]:
+                with self.subTest(mode=mode,allowed=allowed,expert=expert):
+                    self.account.trade_allowed, self.account.trade_expert = allowed, expert
+                    self.mt5.account_info.side_effect = [None,self.account,self.account]
+                    result = self.check()
+                    self.assertEqual((result['status'],result['orders_sent']),(code,0))
+                    self.assertEqual(result['capabilities']['broker_trading_allowed'],allowed and expert)
 
     def test_wrong_existing_account_does_not_switch_login(self):
         self.mt5.account_info.side_effect=[SimpleNamespace(login=999,server='Demo',trade_mode=0,trade_allowed=True,trade_expert=True,currency='USD',margin_mode=2)]

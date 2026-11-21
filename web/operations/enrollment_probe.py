@@ -185,8 +185,6 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
             return {'status':'IDENTITY_MISMATCH', 'orders_sent':0}
         if after.trade_mode != expected_mode:
             return {'status':mismatch, 'orders_sent':0}
-        if not getattr(after,'trade_allowed',False) or not getattr(after,'trade_expert',False):
-            return {'status':'BROKER_TRADING_PERMISSION_REQUIRED','orders_sent':0}
         terminal_info = mt5.terminal_info()
         if terminal_info is None or not terminal_info.connected:
             return {'status':'MT5_DISCONNECTED', 'orders_sent':0}
@@ -198,9 +196,11 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
         final = mt5.account_info()
         if not identity_matches(final, job) or final.trade_mode != expected_mode:
             return {'status':'ACCOUNT_CHANGED', 'orders_sent':0}
+        facts = capabilities(mt5, final)
+        facts['broker_trading_allowed'] = bool(getattr(final, 'trade_allowed', False) and getattr(final, 'trade_expert', False))
         return {'status':'LIVE_LOGIN_VERIFIED' if real else 'DEMO_LOGIN_VERIFIED', 'orders_sent':0,
                 'snapshot':{'positions':len(positions), 'pending':len(orders)},
-                'capabilities':capabilities(mt5,final)}
+                'capabilities':facts}
     finally:
         mt5.shutdown()
 

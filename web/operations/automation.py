@@ -16,7 +16,7 @@ from . import account_configuration as config, account_credentials, enrollment, 
 from .entry_access import subscription_access
 from .fleet_runtime import tick
 from .managed_host import ensure_host, require_execution_services
-from .models import (BrokerTerminalTemplate, BrokerAutomationPreset, AccountConfiguration, AccountExecutionApproval,
+from .models import (BrokerTerminalTemplate, BrokerAutomationPreset, BrokerEnrollment, AccountConfiguration, AccountExecutionApproval,
                      AccountRuntimeControl, PlatformControl, TerminalPreparation)
 from .runtime_controls import control
 from .services import _root
@@ -230,6 +230,17 @@ def _set_automation(actor,account_id,enable):
         raise ValidationError('An eligible subscription or trial is required for this account.')
     from trading.partner_verification import require_verified
     require_verified(account)
+    # Recheck an observed broker restriction before starting services or preparing
+    # execution. Every new activation also checks live permissions in reconciliation.
+    restricted = BrokerEnrollment.objects.filter(account=account, enabled=True,
+        capabilities__broker_trading_allowed=False).exists()
+    if restricted and not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+        verifier = connection_template(account).actor
+        result = enrollment.connect_once(verifier, account.pk, activation=True)
+        if not result.get('accepted') or result['status'] != verified_code(account):
+            raise ValidationError(result.get('reason') or 'MT5 could not verify the current account permissions. Check the connection and retry.')
+        if enrollment.status(actor, account.pk)['capabilities'].get('broker_trading_allowed') is not True:
+            raise ValidationError('ACCOUNT_BROKER_TRADING_DISABLED')
     require_execution_services()
     preset=preset_for(account)
     if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
