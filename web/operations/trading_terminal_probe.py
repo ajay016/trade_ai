@@ -9,25 +9,11 @@ from tempfile import TemporaryDirectory
 import time
 
 from operations.enrollment_probe import identity_matches, wait_config, deferred_startup_update
-from operations.provisioning_files import verify_launch_file
+from operations.provisioning_files import verify_launch_file, close_terminal_window as close_flat_terminal
 from operations.windows_secrets import unseal
 from trading_app.p2.demo.account_session import terminal_session_lock
 
 PROFILE = 'SignalDesk-Execution'
-CLOSE_TERMINAL = """
-$ErrorActionPreference = 'Stop'
-$p = @(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:SIGNALDESK_TERMINAL })
-if ($p.Count -ne 1) { exit 2 }
-if (-not $p[0].CloseMainWindow() -or -not $p[0].WaitForExit(15000)) { exit 3 }
-"""
-
-
-def close_flat_terminal(path):
-    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', CLOSE_TERMINAL],
-                            env={**os.environ, 'SIGNALDESK_TERMINAL':str(path)}, capture_output=True,
-                            timeout=22, creationflags=subprocess.CREATE_NO_WINDOW)
-    if result.returncode:
-        raise ValueError('ACCOUNT_TERMINAL_GRACEFUL_EXIT_UNCONFIRMED')
 
 
 def start_terminal(path, portable, config, profile=None):

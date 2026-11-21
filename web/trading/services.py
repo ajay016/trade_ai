@@ -38,6 +38,9 @@ def create_draft_account(owner, data, at=None):
     owner=get_user_model().objects.select_for_update().get(pk=owner.pk)
     if not owner.is_active:
         raise ValidationError('The account owner is inactive')
+    from .partner_verification import original_payment_due, RECOVER_PROFILE
+    if not owner_plan_exempt(owner) and original_payment_due(owner.pk, at):
+        raise ValidationError(RECOVER_PROFILE)
     previous=TradingAccount.objects.filter(owner=owner,creation_request_id=request_id).first()
     if previous:
         if previous.creation_digest != digest:
@@ -51,9 +54,6 @@ def create_draft_account(owner, data, at=None):
         raise ValidationError('Enter the exact Exness MT5 server from your broker account.')
     if not owner_plan_exempt(owner):
         sub=Subscription.objects.select_for_update().filter(owner=owner).first()
-        from .partner_verification import original_payment_due, RECOVER_PROFILE
-        if original_payment_due(owner.pk, at):
-            raise ValidationError(RECOVER_PROFILE)
         state = entitlement(sub, at)["state"] if sub else None
         if state not in ("trial","paid","grace"):
             raise ValidationError("An active subscription or trial is required")

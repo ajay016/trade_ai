@@ -26,3 +26,19 @@ def verify_launch_file(path, expected):
     value = json.loads(result.stdout.decode('utf-8-sig'))
     if result.returncode or value.get('status') != 'Valid' or 'CN=MetaQuotes Ltd.' not in value.get('subject',''):
         raise ValueError('UNTRUSTED_TERMINAL_SIGNATURE')
+
+
+CLOSE_TERMINAL = """
+$ErrorActionPreference = 'Stop'
+$p = @(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:SIGNALDESK_TERMINAL })
+if ($p.Count -ne 1) { exit 2 }
+if (-not $p[0].CloseMainWindow() -or -not $p[0].WaitForExit(15000)) { exit 3 }
+"""
+
+
+def close_terminal_window(path):
+    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', CLOSE_TERMINAL],
+                            env={**os.environ, 'SIGNALDESK_TERMINAL':str(path)}, capture_output=True,
+                            timeout=22, creationflags=subprocess.CREATE_NO_WINDOW)
+    if result.returncode:
+        raise ValueError('ACCOUNT_TERMINAL_GRACEFUL_EXIT_UNCONFIRMED')

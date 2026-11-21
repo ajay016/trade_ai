@@ -184,6 +184,45 @@ class PartnerVerificationTests(TransactionTestCase):
             self.client.post(response.json()['url'], {'action':'partner'}, secure=True)
         self.assertContains(self.client.get('/accounts/'), 'Exness partner verified')
 
+    def test_first_conflicting_add_fails_inline_and_releases_the_login_and_plan_slot(self):
+        from billing.models import Invoice, PackageVersion
+        from billing.services import grant_trial
+        from trading.models import AccountIdentityClaim, Broker
+        from trading.services import create_draft_account
+        root = get_user_model().objects.create_superuser('root', 'root@example.test')
+        plan = PackageVersion.objects.create(name='Test', mode='fixed', price=25, bundle_size=2)
+        sub = grant_trial(root, self.one, plan)
+        grant_trial(root, self.two, plan)
+        now = timezone.now()
+        Invoice.objects.create(subscription=sub, kind='profit', amount=150, currency='USD',
+            period_start=now-timedelta(days=1), period_end=now, due_at=now,
+            access_end=now, maximum_access_end=now)
+        ExnessClientClaim.objects.create(owner=self.one, client_uid=self.uid)
+        broker = Broker.objects.create(name='Exness')
+        def authenticated(actor, account_id, login, password):
+            row = TradingAccount.objects.get(pk=account_id)
+            row.identity_fingerprint = row.pending_fingerprint
+            row.save(update_fields=['identity_fingerprint'])
+            BrokerEnrollment.objects.create(account=row, host=self.host, code='LIVE_LOGIN_VERIFIED',
+                verified_at=now, protected_secret=b'unused')
+            return {'status':'LIVE_LOGIN_VERIFIED', 'partner_status':check(row.pk)}
+        self.client.force_login(self.two)
+        payload = dict(label='Second account', broker_id=broker.pk, server='Exness-Real',
+                       login='419', password='fixture', environment='live', request_id=uuid4())
+        with patch('operations.account_onboarding.connect_registered',side_effect=authenticated), \
+                patch.object(exness_report,'lookup',return_value=self.uid):
+            response = self.client.post('/accounts/new/',payload,secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code,400)
+        self.assertIn('outstanding payment',response.json()['error'])
+        self.assertNotIn('url',response.json())
+        self.assertFalse(TradingAccount.objects.filter(owner=self.two).exists())
+        self.assertFalse(AccountIdentityClaim.objects.exists())
+        self.assertTrue(ExnessClientClaim.objects.filter(owner=self.one,conflicting_profiles=self.two).exists())
+        metadata = {k:payload[k] for k in ('label','server','login','environment','request_id')}
+        with self.assertRaisesMessage(ValidationError,'outstanding payment'):
+            create_draft_account(self.two,dict(metadata,broker='Exness'))
+        self.assertTrue(create_draft_account(self.one,dict(metadata,broker='Exness'))[1])
+
     def test_pages_match_full_login_and_platform_and_reject_ambiguous_mapping(self):
         a = self.account(self.one, 654321)
         page = self.report(321, 654321)

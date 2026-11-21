@@ -10,6 +10,38 @@ from billing.models import BillingAudit
 from .models import TradingAccount
 
 
+def discard_registration(actor, account_id):
+    """Release a newly created conflicting registration; retain the profile-level debt link."""
+    from pathlib import Path
+    import logging
+    import shutil
+    import subprocess
+    from django.conf import settings
+    from operations.provisioning import account_path, safe_path
+    from reporting.mt5_source import running_terminal, CaptureError
+    from .account_lock import account_change
+
+    terminal = None
+    with account_change(account_id), transaction.atomic():
+        account = TradingAccount.objects.select_for_update().get(pk=account_id, owner=actor, partner_status='conflict')
+        if op.AccountConfiguration.objects.filter(account=account).exists() or op.AccountRuntimeControl.objects.filter(account=account).exists():
+            raise ValidationError('Account registration blocked. Recover your original profile or contact support.')
+        prep = op.TerminalPreparation.objects.select_related('slot').filter(account=account).first()
+        if prep and prep.code == 'PREPARED_AWAITING_VERIFIED_LOGIN':
+            expected = safe_path(Path(settings.PROVISIONING_ROOT) / 'a' / account.pk.hex / 'terminal64.exe')
+            if expected == account_path(prep.slot.host_id, account.pk) == Path(prep.slot.terminal_path):
+                terminal = expected
+        _remove(actor, account.pk, account.label)
+    if terminal and terminal.is_file():
+        try:
+            if running_terminal(terminal):
+                from operations.provisioning_files import close_terminal_window
+                close_terminal_window(terminal)
+            shutil.rmtree(safe_path(terminal.parent))
+        except (OSError, ValueError, CaptureError, subprocess.SubprocessError):
+            logging.getLogger(__name__).warning('Terminal cleanup requires review for rejected registration %s', account_id)
+
+
 def remove(actor,account_id,confirmed):
     from .account_lock import account_change
     with account_change(account_id):

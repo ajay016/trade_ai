@@ -52,6 +52,8 @@ November 19 follow-up: the command successfully read mapping fields from the con
 
 **Accounts → Add account** authenticates the exact real login and checks the signed partner report even when the broker has disabled trading. Customers with an earlier broker-permission enrollment failure can use **View connection → Verify real account (no order)** with their saved credentials.
 
+If this submission proves the Exness client belongs to a different SignalDesk profile, Add account rejects it immediately. A new conflicting registration releases its plan slot and MT5 login reservation. The profile link used to enforce unpaid dues is retained. An existing customer with unpaid dues sees the recovery instruction in the registration form. Activate trading separately enforces the restriction on accounts already on that profile. If the partner report is unavailable or the referral is missing, the account remains pending verification.
+
 **Activate trading** checks identity and outstanding dues first. A previously restricted login gets a fresh read-only broker check. If permissions have changed, the normal activation checks continue. An identity conflict remains visible on the duplicate profile. An outstanding payment on the original profile blocks further registration and activation. See the [billing acceptance results](product_billing_profit_sharing_plan.md) for the two unfunded real accounts.
 
 ## Live server

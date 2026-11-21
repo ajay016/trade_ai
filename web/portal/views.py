@@ -467,6 +467,14 @@ def account_register(request):
                 if verified and code == 'LIVE_LOGIN_VERIFIED':
                     from trading.partner_verification import check, MESSAGES
                     state = connection['partner_status'] if 'partner_status' in connection else check(account_id)
+                    if state == 'conflict':
+                        from trading.account_removal import discard_registration
+                        from trading.partner_verification import RECOVER_PROFILE, original_payment_due
+                        if response.status_code == 201:
+                            discard_registration(request.user, account_id)
+                        reason = ('This Exness client is already linked to another profile. ' + RECOVER_PROFILE
+                                  if original_payment_due(request.user.pk) else MESSAGES[state][1])
+                        raise ValidationError('Account registration blocked. ' + reason)
                     if state:
                         message = 'MT5 login verified. ' + ' '.join(MESSAGES[state])
                         verified = state == 'verified'

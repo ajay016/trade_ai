@@ -5879,3 +5879,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 2026-11-21 - web/billing/catalogue.py owns authenticated offer comparison, confirmed purchases and the owner sales inbox. billing/offers.html and billing/sales.html render those journeys. billing.0017 introduces fixed monthly pricing and sales requests. trading.0010 distinguishes the original Exness claim from other profiles presenting the same verified identity. web/trading/partner_verification.py checks for outstanding original-profile dues.
 
 8.4f / 8.3: web/operations/enrollment_probe.py records broker permission alongside authenticated identity. web/operations/enrollment.py runs the partner check after real login proof. web/operations/automation.py rechecks a restricted login before execution setup, and web/portal/recovery_feedback.py explains broker-disabled trading.
+
+8.4f / 8.3: web/portal/views.py rejects a newly proved conflict during Add account. web/trading/account_removal.py discards that new registration while preserving the cross-profile identity link.

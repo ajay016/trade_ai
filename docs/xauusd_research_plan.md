@@ -4728,3 +4728,5 @@ Windows execution hosting is independent of web-server lifetime. Activated accou
 2026-11-21 - Product 8.4f acceptance: the new referred pair matched one client UUID. The remaining evidence depends on broker-side trading permission for those logins. See product_billing_profit_sharing_plan.md.
 
 2026-11-21 - Product track 8.4f / 8.3 local identity and duplicate-debt acceptance complete on two real accounts without funding or order execution. See product_billing_profit_sharing_plan.md. Live-host acceptance remains separate.
+
+2026-11-22 - Product 8.4f / 8.3: first-submit duplicate rejection passed with a live referred pair and isolated test invoices. See the billing plan.

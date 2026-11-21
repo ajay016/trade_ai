@@ -111,7 +111,7 @@
     const feedback = root.querySelector('[data-registration-feedback], [data-setup-feedback]');
     const body = form ? new FormData(form) : null;
     const action = body?.get('action');
-    const pending = registration ? 'Saving account, preparing its terminal and verifying the MT5 login. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
+    const pending = registration ? 'Checking your MT5 login and account eligibility. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
       action === 'partner' ? 'Checking the Exness partner report…' :
       action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
@@ -131,6 +131,7 @@
       }
       if (registration || response.headers.get('content-type')?.includes('application/json')) {
         const result = await response.json();
+        if (registration && result.error) form.querySelector('[name=password]').value = '';
         if (!response.ok || result.error) throw new Error(result.error || 'The request could not be completed.');
         if (!result.url || !registration) throw new Error('Account status is unavailable.');
         const next = document.createElement('a');
