@@ -15,7 +15,7 @@ ACCOUNT_ISSUES = {
     'DEMO_LOGIN_VERIFIED': 'Demo login verified',
     'LIVE_LOGIN_VERIFIED': 'Real MT5 login verified',
     'MT5_SESSION_LOGIN_REQUIRED': 'MT5 could not sign in to its saved session. The new password has not been checked.',
-    'BROKER_LOGIN_REJECTED': 'MT5 rejected the login. Check your MT5 login, MT5 password and MT5 server',
+    'BROKER_LOGIN_REJECTED': 'MT5 rejected the sign-in after SignalDesk submitted your credentials. MT5 did not identify which detail caused the rejection',
     'BROKER_LOGIN_FAILED': 'MT5 could not complete the login. Check the server connection and try again',
     'MT5_READ_FAILED': 'The terminal could not read the account. Check that MT5 is connected',
     'ACCOUNT_CHANGED': 'The MT5 account changed during verification. Check which account is signed in',

@@ -344,6 +344,17 @@ class ConnectionProbeTests(SimpleTestCase):
         self.assertEqual(self.check()['status'],'MT5_CONNECTION_FAILED')
         self.mt5.login.assert_not_called()
 
+    def test_real_login_forwards_exact_password_to_mt5(self):
+        self.job['environment'] = 'live'
+        self.mt5.ACCOUNT_TRADE_MODE_REAL = 2
+        self.account.trade_mode = 2
+        self.mt5.login.return_value = False
+        password = ' Fixture+&=Password! '
+        result = connect(self.mt5, self.job, {'login':'123','password':password}, self.start, self.running)
+        self.assertEqual(self.mt5.initialize.call_args.kwargs['password'], password)
+        self.mt5.login.assert_called_once_with(123, password=password, server=self.job['server'], timeout=10000)
+        self.assertEqual(result, {'status':'BROKER_LOGIN_REJECTED', 'orders_sent':0})
+
     def test_rejected_saved_session_does_not_blame_unsubmitted_password(self):
         self.running.return_value = True
         self.mt5.initialize.return_value = False

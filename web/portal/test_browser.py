@@ -1622,9 +1622,14 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 f.get_by_label(name,exact=True).fill(value)
             return f
         f=fill_registration('Added account','123456')
-        with patch('operations.account_onboarding.connect_registered',return_value={'status':'BROKER_LOGIN_REJECTED'}):
+        typed_password = ' Fixture+&=Password! '
+        f.get_by_label('MT5 password', exact=True).fill(typed_password)
+        with patch('operations.account_onboarding.connect_registered',return_value={'status':'BROKER_LOGIN_REJECTED'}) as connect:
             f.get_by_role('button',name='Connect account').click()
             expect(self.page.get_by_role('alert')).to_contain_text('No account was added')
+            expect(self.page.get_by_role('alert')).to_contain_text('password field was cleared after the attempt')
+            self.assertEqual(connect.call_args.args[-1], typed_password)
+            expect(f.get_by_label('MT5 password', exact=True)).to_have_value('')
             expect(self.page.get_by_role('link',name='Open connection details')).to_have_count(0)
             self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),1)
         expect(f.get_by_label('MT5 password',exact=True)).to_be_visible()
