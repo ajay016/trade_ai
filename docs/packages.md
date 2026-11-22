@@ -16,3 +16,9 @@ Prices are in USD. Each monthly price covers up to the stated number of trading 
 **Enterprise — contact sales.** Customers who need a custom account allowance or price can request a quote.
 
 **Free trial.** The trial costs $0 and allows one active trading account. The owner sets the trial length. When it ends, the customer can choose a monthly package or SignalDesk Align to continue.
+
+## Customer invoices and renewal
+
+- **Pay now** in the customer panel header opens the earliest outstanding bill. The invoice shows the balance and payment options. The full history is under **Subscription → Your invoices** at `/billing/#invoices`.
+- Each daily profit-sharing invoice includes the UTC trading day, daily net, platform percentage and the contributing closed positions across the customer's accounts. Select **View included trades** to jump to them. PostgreSQL returns ten positions per page. A correction links to the current accepted statement for its trading day.
+- During the final 24 hours of a paid monthly period, **Renew package** opens the renewal bill if one still needs to be prepared. Once issued, **Pay now** opens the bill. **Choose another package** opens the available offers. Package changes follow the existing paid-period and balance rules.

@@ -15,6 +15,30 @@ from .services import issue_invoice
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class BillingBrowserTests(StaticLiveServerTestCase):
+    def test_renew_or_choose_another_package_from_accounts(self):
+        customer = get_user_model().objects.create_user('monthly-member', 'expiry@example.test', 'fixture-password')
+        package = PackageVersion.objects.create(name='Solo', mode='fixed', price=110, bundle_size=1)
+        PackageVersion.objects.create(name='Duo', mode='fixed', price=150, bundle_size=2)
+        sub = Subscription.objects.create(owner=customer, package=package, paid_through=timezone.now()+timedelta(hours=12))
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={'width':390, 'height':900})
+            page.goto(self.live_server_url+'/login/')
+            page.get_by_label('Email', exact=True).fill(customer.email)
+            page.get_by_label('Password', exact=True).fill('fixture-password')
+            page.get_by_role('button', name='Sign in', exact=True).click()
+            expect(page.get_by_role('heading', name='Overview', exact=True)).to_be_visible()
+            page.goto(self.live_server_url+'/accounts/')
+            notice = page.get_by_label('Subscription notice')
+            expect(notice).to_contain_text('Monthly subscription ending soon')
+            notice.get_by_role('link', name='Choose another package').click()
+            expect(page.get_by_role('button', name='Confirm Duo')).to_be_visible()
+            page.go_back()
+            notice.get_by_role('button', name='Renew package').click()
+            expect(page.get_by_role('heading', name='Monthly subscription bill')).to_be_visible()
+            self.assertEqual(self.db(lambda: sub.invoices.count()), 1)
+            browser.close()
+
     def test_trial_offer_selection_and_sales_inbox(self):
         from .models import SalesEnquiry
         users = get_user_model().objects
@@ -109,7 +133,9 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 access_end=end,maximum_access_end=end,due_at=end+timedelta(hours=6),amount=10,currency='USD')
             bills.append(bill)
         day=DailyProfit.objects.create(subscription=sub,day=bills[0].period_start.date(),status='ready',net=50,
-            rate=20,threshold=10,currency='USD',invoice=bills[0],explanation='Isolated browser fixture.')
+            rate=20,threshold=10,currency='USD',invoice=bills[0],explanation='Isolated browser fixture.',
+            evidence=[dict(account=str(account.pk), position=f'TEST-{i:02}', net='2.50',
+                           closed_at=bills[0].period_start.isoformat()) for i in range(20)])
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/billing-access-20261116'
         folder.mkdir(parents=True,exist_ok=True)
         with sync_playwright() as p:
@@ -137,6 +163,16 @@ class BillingBrowserTests(StaticLiveServerTestCase):
             page.set_viewport_size({'width':1440,'height':1000});go('/overview/')
             expect(page.get_by_role('status').filter(has_text='Daily profit payment overdue')).to_be_visible()
             page.locator('.header-pay').click();page.wait_for_url(f'**/billing/invoices/{bills[0].pk}/')
+            page.locator('.header-pay').click()
+            page.wait_for_url('**/#pay-this-bill')
+            expect(page.locator('#pay-this-bill')).to_be_in_viewport()
+            page.get_by_role('link',name='View included trades (20)').click()
+            trades = page.locator('#invoice-trades')
+            expect(trades).to_contain_text('TEST-09')
+            expect(trades).not_to_contain_text('TEST-10')
+            trades.get_by_role('link',name='Next',exact=True).click()
+            expect(trades).to_contain_text('TEST-19')
+            expect(trades).not_to_contain_text('TEST-09')
             expect(page.get_by_text('Online payment is not enabled yet',exact=True)).to_be_visible()
             expect(page.get_by_role('link',name='Record verified payment')).to_have_count(0)
             page.get_by_role('button',name='Sign out',exact=True).click();login(root)

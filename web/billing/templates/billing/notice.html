@@ -1,6 +1,11 @@
 {% load presentation %}{% if panel_billing.visible %}
 <aside class="billing-access-banner" data-tone="{{ panel_billing.tone }}" aria-label="Subscription notice" role="status">
 <div><strong>{{ panel_billing.title }}</strong><p>{{ panel_billing.message }}</p>
-{% if panel_billing.deadline %}<small>Deadline: {{ panel_billing.deadline|utcstamp }}</small>{% endif %}</div>
-<a class="button primary" href="{{ panel_billing.pay_url }}">{{ panel_billing.action }}</a>
-</aside>{% endif %}
+{% for total in panel_billing.outstanding %}<small>Outstanding: <b>{{ total.currency }} {{ total.amount|money }}</b></small>{% endfor %}
+{% if panel_billing.deadline %}<small>Deadline (UTC): {{ panel_billing.deadline|utcstamp }}</small>{% endif %}</div>
+<div class="billing-notice-actions">
+{% if panel_billing.can_prepare_renewal %}
+<form method="post" action="{{ panel_billing.url }}">{% csrf_token %}<button class="primary" type="submit" name="action" value="open_renewal">Renew package</button></form>
+{% else %}<a class="button primary" href="{{ panel_billing.pay_url }}">{{ panel_billing.action }}</a>{% endif %}
+{% if panel_billing.show_monthly_choices %}<a class="button" href="{% url 'customer-offers' %}">Choose another package</a>{% endif %}
+</div></aside>{% endif %}

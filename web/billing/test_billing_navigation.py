@@ -46,6 +46,45 @@ class BillingNavigationTests(TestCase):
         self.assertContains(response,'Record verified payment')
         self.assertContains(response,f'/users/{self.user.public_id}/billing/')
 
+    def test_daily_invoice_and_correction_page_the_customer_statement(self):
+        from .models import DailyProfit
+        account = '00000000-0000-0000-0000-000000000001'
+        positions = [dict(account=account, position=f'ticket-{i:03}', net='1.00',
+                          closed_at=self.now.isoformat()) for i in range(23)]
+        self.invoice.kind = 'profit'
+        self.invoice.save()
+        day = DailyProfit.objects.create(subscription=self.sub, day=self.now.date(), invoice=self.invoice,
+            evidence=positions, net=23, threshold=10, rate=20, currency='USD')
+        correction = Invoice.objects.create(subscription=self.sub, correction_day=day, kind='profit_adjustment',
+            amount=1, currency='USD', period_start=self.now, period_end=self.now+timedelta(days=1),
+            access_end=self.now, maximum_access_end=self.now)
+        self.client.force_login(self.user)
+        for url in (self.url, f'/billing/invoices/{correction.pk}/', f'/billing/days/{day.pk}/'):
+            first = self.client.get(url)
+            self.assertContains(first, 'ticket-009')
+            self.assertNotContains(first, 'ticket-010')
+            last = self.client.get(url, {'page': 3})
+            self.assertContains(last, 'ticket-022')
+            self.assertNotContains(last, 'ticket-019')
+            self.assertContains(last, 'Archived account')
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(self.url, {'page': 2}).status_code, 404)
+
+    def test_near_expiry_actions_lead_directly_to_offers_or_one_invoice(self):
+        self.invoice.delete()
+        self.sub.paid_through = self.now+timedelta(hours=20)
+        self.sub.save()
+        self.client.force_login(self.user)
+        for url in ('/accounts/', '/overview/', '/billing/'):
+            screen = self.client.get(url)
+            self.assertContains(screen, 'Monthly subscription ending soon')
+            self.assertContains(screen, 'Renew package')
+            self.assertContains(screen, 'Choose another package')
+        self.assertFalse(self.sub.invoices.exists())
+        for _ in range(2):
+            result = self.client.post('/billing/', {'action': 'open_renewal'})
+            self.assertRedirects(result, f'/billing/invoices/{self.sub.invoices.get().pk}/')
+
     def test_pay_links_on_overview_billing_and_filters(self):
         self.client.force_login(self.user)
         for path in ('/overview/','/accounts/','/billing/'):

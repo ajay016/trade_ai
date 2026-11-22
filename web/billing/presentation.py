@@ -52,9 +52,11 @@ def billing_summary(owner, *, viewer=None, at=None):
     result.update(blocked=blocked,invoice_count=pending.count(),
                   outstanding=list(pending.values('currency').annotate(amount=Sum('remaining')).order_by('currency')),
                   deadline=first.deadline if first else access['access_until'])
-    result['can_prepare_renewal']=bool(sub.package.billing_type=='monthly' and sub.paid_through and
-        sub.paid_through<=now+timedelta(hours=24) and not sub.cancelled_at and not sub.payment_hold and
-        not sub.invoices.filter(paid_at__isnull=True).exists())
+    monthly_window = bool(sub.package.billing_type == 'monthly' and sub.paid_through
+                          and sub.paid_through <= now + timedelta(hours=24))
+    result['can_prepare_renewal'] = (monthly_window and not sub.cancelled_at and not sub.payment_hold
+                                     and not sub.invoices.filter(paid_at__isnull=True).exists())
+    result['show_monthly_choices'] = monthly_window and not admin
     from trading.models import TradingAccount
     result['account_count']=TradingAccount.objects.filter(owner=owner).count()
     if first:result.update(pay_url=f'/billing/invoices/{first.pk}/',action='Review bill' if admin else 'Pay now')
@@ -75,9 +77,17 @@ def billing_summary(owner, *, viewer=None, at=None):
     elif first:
         title='Daily profit bill ready' if first.kind in ('profit','profit_adjustment') else 'Your payment bill is ready'
         message='Review the amount and deadline below. Your current trading access has not been paused for this bill.'
+    elif monthly_window and sub.cancelled_at:
+        title='Monthly renewal cancelled'
+        message='Access continues through the paid end date. Choose a package to subscribe again.'
+        result['deadline'] = sub.paid_through
+    elif monthly_window:
+        title='Monthly subscription ending soon'
+        message='Renew your current package or choose another one before your paid period ends.'
+        result['deadline'] = sub.paid_through
     else:
         title='Subscription active';message='No outstanding payment is blocking new trading.'
-    result.update(visible=blocked or first is not None or access['state']=='grace',title=title,message=message,
-                  tone='danger' if blocked else 'warning' if first else 'success')
+    result.update(visible=blocked or first is not None or monthly_window or access['state']=='grace',title=title,message=message,
+                  tone='danger' if blocked else 'warning' if first or monthly_window else 'success')
     if sub.payment_hold:result.update(action='Review billing',pay_url=url)
     return result

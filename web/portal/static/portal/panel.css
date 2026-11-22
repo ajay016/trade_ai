@@ -203,3 +203,5 @@
 .billing-access-banner[data-tone=danger]{border-color:#e5b4ac;background:#fff1ed;color:#792e24}
 .billing-access-banner strong{font-size:1rem;color:inherit}.billing-access-banner p{margin:5px 0;line-height:1.5;color:inherit}.billing-access-banner small{display:block;color:inherit}.billing-access-banner .button{flex-shrink:0;white-space:normal;text-align:center}
 @media(max-width:600px){.billing-access-banner{align-items:stretch;flex-direction:column;padding:14px}.header-pay{padding:8px!important;font-size:.85rem!important}}
+
+.billing-notice-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }

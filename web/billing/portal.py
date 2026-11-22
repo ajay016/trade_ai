@@ -191,9 +191,11 @@ def customer(request, customer_id=None):
                 except ValueError:raise ValidationError('Choose a whole account allowance.')
                 request_paid_access(request.user,sub.pk,slots)
                 result='Invoice prepared. Paid access begins only after payment is verified.'
-            elif request.POST.get('action')=='renewal_invoice':
+            elif request.POST.get('action') in ('renewal_invoice', 'open_renewal'):
                 from .commercial import request_renewal_invoice
-                request_renewal_invoice(request.user,sub.pk)
+                invoice = request_renewal_invoice(request.user, sub.pk)
+                if request.POST['action'] == 'open_renewal':
+                    return redirect('billing-invoice', invoice.pk)
                 result='Renewal bill prepared. Open the bill below to arrange payment.'
             elif request.POST.get('action')=='rate' and request.user.is_superuser:
                 rate_form=RateForm(request.POST)
@@ -264,10 +266,16 @@ def invoice_detail(request, invoice_id):
             get_provider(settings.CRYPTO_PROVIDER).configuration()
             available=True
         except ValidationError:pass
+    statement = DailyProfit.objects.filter(subscription_id=invoice.subscription_id).defer('evidence')
+    if invoice.kind == 'profit_adjustment':
+        daily = statement.filter(pk=invoice.correction_day_id).first()
+    else:
+        daily = statement.filter(invoice=invoice).first() if invoice.kind == 'profit' else None
+    positions = statement_positions(request, daily) if daily else {}
     return render(request,'billing/invoice.html',dict(title='Your bill',invoice=invoice,
         remaining=invoice.remaining,state_key=state,state_label=label,
         deadline=invoice.due_at or invoice.access_end,online_payment_available=available,
-        daily=DailyProfit.objects.filter(invoice=invoice).first(),
+        daily=daily, **positions,
         billing_summary=billing_summary(invoice.subscription.owner,viewer=request.user),
         receipts=invoice.manual_payments.filter(voided_at__isnull=True).order_by('-paid_at')[:10]))
 
@@ -279,17 +287,34 @@ def daily_report(request, day_id):
     if denied:return denied
     permitted=DailyProfit.objects.select_related('subscription__owner','invoice')
     if not request.user.is_superuser:permitted=permitted.filter(subscription__owner=request.user)
-    day=get_object_or_404(permitted,pk=day_id)
-    from trading.models import TradingAccount
-    names={str(pk):label for pk,label in TradingAccount.objects.filter(owner=day.subscription.owner).values_list('pk','label')}
+    day=get_object_or_404(permitted.defer('evidence'),pk=day_id)
+    return render(request, 'billing/day.html', {
+        'title': 'Daily profit details', 'day': day, **statement_positions(request, day),
+    })
+
+
+def statement_positions(request, day):
     from django.core.paginator import Paginator
-    # Evidence is immutable billing evidence; show customer labels, never internal
-    # ledger digests, broker passwords or another customer's account details.
-    evidence=[{**item,'label':names.get(item['account'],'Archived account')} for item in day.evidence]
-    evidence=Paginator(evidence,10).get_page(request.GET.get('page',1))
+    from django.db.models import CharField, Func, IntegerField, JSONField, Value
+    from django.db.models.functions import Cast
     from portal.tables import page_window
-    return render(request,'billing/day.html',{'title':'Daily profit details','day':day,'evidence':evidence,
-        'page_numbers':page_window(evidence.number,evidence.paginator.num_pages)})
+    from trading.models import TradingAccount
+
+    # The saved statement, including archived positions, is the billing source.
+    # Fetch only this page from its PostgreSQL JSON array in the recorded order.
+    statement = DailyProfit.objects.filter(pk=day.pk)
+    count = statement.values_list(Func('evidence', function='jsonb_array_length',
+                                       output_field=IntegerField()), flat=True).get()
+    page = Paginator(range(count), 10).get_page(request.GET.get('page'))
+    if count:
+        path = f'$[{page.start_index() - 1} to {page.end_index() - 1}]'
+        rows = statement.values_list(Func('evidence', Value(path), function='jsonb_path_query_array',
+                                          output_field=JSONField()), flat=True).get()
+        accounts = TradingAccount.objects.filter(owner_id=day.subscription.owner_id)
+        labels = dict(accounts.annotate(key=Cast('pk', CharField())).filter(
+            key__in={row['account'] for row in rows}).values_list('key', 'label'))
+        page.object_list = [dict(row, label=labels.get(row['account'], 'Archived account')) for row in rows]
+    return {'evidence': page, 'page_numbers': page_window(page.number, page.paginator.num_pages)}
 
 
 @never_cache

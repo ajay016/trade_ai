@@ -9,7 +9,7 @@
 {% elif offer.mode == 'fixed' %}per month · up to {{ offer.bundle_size }} accounts
 {% else %}per month for {{ count }} requested account{{ count|pluralize }}{% endif %}</p>
 {% if sub.paid_through and sub.package_id != offer.pk %}<p>Your current monthly access continues until its paid end date.</p>{% endif %}
-{% if sub.package_id == offer.pk and sub.paid_through or sub.package_id == offer.pk and sub.profit_started_at %}<strong>Current package</strong>{% else %}
+{% if sub.package_id == offer.pk and not sub.cancelled_at and sub.paid_through or sub.package_id == offer.pk and not sub.cancelled_at and sub.profit_started_at %}<strong>Current package</strong>{% else %}
 <form method="post">{% csrf_token %}<input type="hidden" name="package" value="{{ offer.pk }}"><input type="hidden" name="accounts" value="{{ count }}">
 <button class="primary" type="submit">Confirm {{ offer.name }}</button></form>{% endif %}</section>
 {% empty %}<section class="panel">No published package matches this account count.</section>{% endfor %}</div>

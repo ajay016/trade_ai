@@ -5,10 +5,12 @@
 <div class="bill-detail-heading"><div><p class="eyebrow">{{ invoice.get_kind_display }}</p><h2>{% if invoice.kind == 'profit' or invoice.kind == 'profit_adjustment' %}Daily profit-sharing bill{% elif invoice.kind == 'joining' %}Lifetime joining fee{% else %}{{ invoice.get_kind_display }} bill{% endif %}</h2><p>{{ invoice.subscription.package.name }}</p></div><span class="bill-status" data-tone="{{ state_key }}">{{ state_label }}</span></div>
 <div class="bill-amount"><small>Remaining to pay</small><strong>{{ invoice.currency }} {{ remaining|money }}</strong><span>Original amount: {{ invoice.currency }} {{ invoice.amount|money }}</span></div>
 <dl class="bill-facts"><div><dt>Billing period (UTC)</dt><dd>{{ invoice.period_start|utcstamp }} → {{ invoice.period_end|utcstamp }}</dd></div><div><dt>Payment / access deadline</dt><dd>{{ deadline|utcstamp }}</dd></div><div><dt>Bill reference</dt><dd class="bill-reference">{{ invoice.pk }}</dd></div>{% if invoice.paid_at %}<div><dt>Payment confirmed</dt><dd>{{ invoice.paid_at|utcstamp }}</dd></div>{% endif %}</dl>
-{% if daily %}<a class="button" href="/billing/days/{{ daily.pk }}/">View positions and daily profit calculation</a>{% endif %}
+{% if daily %}<p>UTC trading day <strong>{{ daily.day }}</strong> &middot; Daily net {{ daily.currency }} {{ daily.net|money }} &middot; Platform share {{ daily.rate }}%</p>
+{% if daily.explanation %}<p>{{ daily.explanation }}</p>{% endif %}
+<a class="button" href="#invoice-trades">View included trades ({{ evidence.paginator.count }})</a>{% endif %}
 </section>
 <div class="billing-columns">
-<section class="panel bill-payment"><h2>{% if invoice.paid_at %}Payment confirmed{% else %}Pay this bill{% endif %}</h2>
+<section class="panel bill-payment" id="pay-this-bill"><h2>{% if invoice.paid_at %}Payment confirmed{% else %}Pay this bill{% endif %}</h2>
 {% if invoice.review_required %}<p class="error">This bill is under review. Payment is unavailable until the administrator resolves it.</p>
 {% elif invoice.paid_at %}<p class="notice">This bill is settled. No further payment is needed.</p><p>All applicable overdue bills must be settled before new trading can resume. Account connection and risk checks still apply.</p><a class="button primary" href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/accounts/{% else %}/accounts/{% endif %}">Check trading accounts</a>
 {% else %}<p>Only confirmed payments restore access. A partial payment reduces the balance but does not settle the bill.</p>
@@ -17,5 +19,6 @@
 {% endif %}</section>
 <section class="panel"><h2>Trading access</h2><span class="bill-status" data-tone="{% if billing_summary.blocked %}overdue{% else %}paid{% endif %}">{{ billing_summary.title }}</span><p>{{ billing_summary.message }}</p><p>Payment does not close positions or reset your lot and risk rules. Accounts you disabled yourself stay disabled.</p><a class="button" href="{{ billing_summary.url }}">Review all outstanding bills</a></section>
 </div>
+{% if daily %}{% include 'billing/positions.html' with day=daily %}{% endif %}
 {% if receipts %}<section class="panel"><h2>Latest confirmed receipts</h2><div class="table-scroll"><table><thead><tr><th>#</th><th>Received (UTC)</th><th>Amount</th><th>Method</th></tr></thead><tbody>{% for receipt in receipts %}<tr><td>{{ forloop.counter }}</td><td>{{ receipt.paid_at|utcstamp }}</td><td>{{ receipt.currency }} {{ receipt.amount|money }}</td><td>{{ receipt.get_method_display }}</td></tr>{% endfor %}</tbody></table></div><p class="muted">Latest 10 receipts. The remaining balance includes every confirmed receipt.</p></section>{% endif %}
 {% endblock %}
