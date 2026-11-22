@@ -1,6 +1,7 @@
 """Local Windows execution host: one supervised gateway and publisher for the assigned accounts."""
 from datetime import timedelta
 import json
+import logging
 import os
 from pathlib import Path
 import subprocess
@@ -152,8 +153,41 @@ def serve(host_id, actor):
     with host_lock(host.pk) as acquired:
         if not acquired:
             return
-        with host_heartbeat(host.pk):
+        with host_heartbeat(host.pk), paid_activation_checks(host):
             _serve_locked(host,actor,supervisor)
+
+
+@contextmanager
+def paid_activation_checks(host):
+    """A slow MT5 permission check must not stall supervision of other accounts."""
+    from django.db import close_old_connections, connections
+    from billing.account_choices import process_due
+
+    if host.name != settings.LOCAL_MT5_NODE:
+        yield
+        return
+    stopped = Event()
+
+    def check():
+        try:
+            while not stopped.is_set():
+                try:
+                    close_old_connections()
+                    if WorkerHost.objects.filter(pk=host.pk, enabled=True).exists():
+                        process_due(host)
+                except Exception as exc:
+                    logging.getLogger(__name__).warning('Paid account activation check deferred (%s)', type(exc).__name__)
+                stopped.wait(30)
+        finally:
+            connections.close_all()
+
+    thread = Thread(target=check, name='paid-account-activation', daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        stopped.set()
+        thread.join()
 
 
 def _serve_locked(host,actor,supervisor):

@@ -42,13 +42,13 @@ def activities(accounts, *, viewer=None, include_access=True):
         from .account_access_status import access_status
         for account in accounts:
             result = results[str(account.pk)]
+            result['worker_state'] = result['state']
             notice = access_status(account, at=now, viewer=viewer)
             if notice.get('pending_activation'):
                 result.update(activated=True, state=notice['title'], message=notice['message'])
             if notice.get('unselected'):
                 result['activated'] = False
             result['access_notice'] = notice
-            result['worker_state'] = result['state']
             if notice['blocked']:
                 # Connectivity is not entry eligibility. Keep the worker evidence
                 # separately, but never paint an overdue account as ready to trade.

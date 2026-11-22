@@ -5884,3 +5884,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 
 - `web/billing/catalogue.py` and `web/billing/templates/billing/offer_cards.html` serve public and panel offers, sign-in handoff and the owner preview.
 - `web/billing/account_choices.py` allocates trading slots under the subscription lock and delivers queued activation requests on the assigned host. `web/billing/test_account_choices.py` covers duplicate receipts, queued recovery and competing slot reservations.
+
+- `web/scripts/check_paid_host_connection.py` checks a test receipt against real read-only Exness evidence in a disposable local database. `web/operations/management/commands/product_managed_host.py` handles paid starts from idle Windows hosts and `web/operations/managed_host.py` checks new paid starts while managing existing workers.

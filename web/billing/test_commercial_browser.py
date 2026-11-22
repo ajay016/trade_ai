@@ -15,6 +15,40 @@ from .services import issue_invoice
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class BillingBrowserTests(StaticLiveServerTestCase):
+    def test_after_payment_card_explains_broker_restriction_until_permission_changes(self):
+        from operations.models import BrokerEnrollment, WorkerHost
+        from trading.models import TradingAccount
+        from .commercial import choose_plan
+        from .services import settle_verified_invoice
+
+        customer = get_user_model().objects.create_user('restricted', 'restricted@example.test', 'fixture-password')
+        account = TradingAccount.objects.create(owner=customer, label='Restricted account', broker='Exness',
+                                                server='Exness-Real', environment='live', masked_login='***1')
+        host = WorkerHost.objects.create(name='browser-host')
+        BrokerEnrollment.objects.create(account=account, host=host, protected_secret=b'fixture',
+                                        capabilities={'broker_trading_allowed': False})
+        package = PackageVersion.objects.create(name='Solo', mode='fixed', price=110, bundle_size=1)
+        bill = choose_plan(customer, package.pk).invoices.get()
+        settle_verified_invoice(bill.pk, 'browser-receipt', bill.amount, bill.currency, timezone.now())
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.goto(self.live_server_url+'/login/')
+            page.get_by_label('Email', exact=True).fill(customer.email)
+            page.get_by_label('Password', exact=True).fill('fixture-password')
+            page.get_by_role('button', name='Sign in', exact=True).click()
+            page.goto(self.live_server_url+'/accounts/')
+            notice = page.locator('.broker-card [data-account-access]')
+            for width in (390, 768, 1440):
+                page.set_viewport_size({'width':width, 'height':900})
+                expect(notice).to_contain_text('Broker trading permission required')
+                expect(notice.get_by_role('link', name='View connection')).to_be_visible()
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width+1)
+            self.db(lambda: BrokerEnrollment.objects.filter(account=account).update(capabilities={'broker_trading_allowed':True}))
+            page.reload()
+            expect(notice).to_contain_text('Automatic activation pending')
+            browser.close()
+
     def test_public_package_handoff_and_preview(self):
         user = get_user_model().objects.create_user('chooser', 'chooser@example.test', 'fixture-password')
         owner = get_user_model().objects.create_superuser('preview', 'preview@example.test', 'fixture-password')

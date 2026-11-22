@@ -1,12 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import close_old_connections
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
 from billing.account_choices import process_due, release, select_for_activation
@@ -55,6 +55,27 @@ class PackageChoiceTests(TransactionTestCase):
             self.assertEqual(activate.call_count, 5)
         self.assertEqual(PackageAccountChoice.objects.filter(selected=True).count(), 3)
 
+    def test_broker_restriction_explains_reserved_slot_and_rechecks_current_permission(self):
+        self.settle(4)
+        account = self.accounts[0]
+        enrollment = BrokerEnrollment.objects.get(account=account)
+        enrollment.capabilities = {'broker_trading_allowed': False}
+        enrollment.save(update_fields=['capabilities'])
+        notice = access_status(account)
+        self.assertEqual(notice['title'], 'Broker trading permission required')
+        self.assertTrue(notice['blocked'])
+        self.assertTrue(notice['pending_activation'])
+        self.assertIn(str(account.pk), notice['action_url'])
+        from operations.account_activity import activities
+        card = activities([account])[str(account.pk)]
+        self.assertEqual(card['worker_state'], 'Disabled')
+        self.assertEqual(card['state'], notice['title'])
+        self.assertFalse(card['execution_connected'])
+        self.assertTrue(PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).exists())
+        enrollment.capabilities['broker_trading_allowed'] = True
+        enrollment.save(update_fields=['capabilities'])
+        self.assertEqual(access_status(account)['title'], 'Automatic activation pending')
+
     def test_switch_from_four_to_two_preserves_accounts_and_supersedes_pending_starts(self):
         from .transitions import request_change
         first = self.settle(4)
@@ -100,6 +121,56 @@ class PackageChoiceTests(TransactionTestCase):
                          '--check', stdout=out)
         self.assertEqual(activate.call_count, 4)
         self.assertIn('activation requests processed: 4', out.getvalue())
+        self.assertFalse(PackageAccountChoice.objects.filter(retry_at__isnull=False).exists())
+
+    def test_windows_scheduled_entry_starts_first_paid_worker(self):
+        from django.core.management import call_command
+        from operations.models import AccountRuntimeControl, AccountWorker, TerminalSlot
+
+        owner = get_user_model().objects.create_superuser('operator', 'operator@example.test')
+        account = self.accounts[0]
+        slot = TerminalSlot.objects.create(host=self.host, name='first', terminal_path='first')
+        AccountWorker.objects.create(account=account, slot=slot)
+        self.settle(4)
+
+        def start(actor, account_id, enable, **kwargs):
+            AccountRuntimeControl.objects.get_or_create(account_id=account_id, defaults={'desired':'running'})
+
+        with override_settings(LOCAL_MT5_NODE=self.host.name), patch('operations.automation._set_automation', side_effect=start), patch(
+                'operations.management.commands.product_managed_host.serve') as serve:
+            call_command('product_managed_host', '--host', str(self.host.pk), '--owner-id', str(owner.pk), '--scheduled')
+            serve.assert_called_once_with(self.host.pk, owner)
+        self.assertFalse(PackageAccountChoice.objects.filter(retry_at__isnull=False).exists())
+
+    def test_watchdog_reports_deferred_activation_on_idle_host(self):
+        from io import StringIO
+        from django.core.management import call_command
+        owner = get_user_model().objects.create_superuser('operator', 'operator@example.test')
+        self.settle(4)
+        out = StringIO()
+        with override_settings(LOCAL_MT5_NODE=self.host.name), patch('operations.automation._set_automation',
+                side_effect=ValidationError('Restricted')):
+            call_command('product_managed_host', '--host', str(self.host.pk), '--owner-id', str(owner.pk),
+                         '--check', stdout=out)
+        self.assertEqual(out.getvalue().strip(), 'Package activations awaiting another check: 4.')
+
+    def test_running_host_processes_settled_accounts_independently(self):
+        from operations.managed_host import paid_activation_checks
+        self.settle(4)
+        started, finish = Event(), Event()
+
+        def slow_check(*args, **kwargs):
+            started.set()
+            self.assertTrue(finish.wait(5))
+
+        with override_settings(LOCAL_MT5_NODE=self.host.name), patch('operations.automation._set_automation', side_effect=slow_check) as activate:
+            with paid_activation_checks(self.host):
+                # The supervision thread can still run while MT5 verification waits.
+                try:
+                    self.assertTrue(started.wait(5))
+                finally:
+                    finish.set()
+            self.assertEqual(activate.call_count, 4)
         self.assertFalse(PackageAccountChoice.objects.filter(retry_at__isnull=False).exists())
 
     def test_two_slots_four_retained_competing_for_last_slot(self):

@@ -220,3 +220,5 @@ See the [billing plan](product_billing_profit_sharing_plan.md#local-pc--open-pac
 **Live server.** Deploy the additive billing migration, matching web and worker versions, and the existing scheduled Windows recovery task. Verify the host consumes committed starts after a process restart.
 
 **Payment + email.** Confirm production merchant checkout and provider receipt delivery once the gateway and domain are ready. Check production verification-email delivery after deployment.
+
+**8.3 / 8.6 / 8.8c update — paid activation.** The Windows scheduled entry point now consumes the first paid start on an idle host and checks further starts alongside worker supervision. The two designated real Exness logins verified but both reported broker trading disabled. The customer card and automatic retry were observed after each test receipt. Local operational acceptance still needs a broker-permitted customer account, a loaded host and a fresh listening heartbeat after settlement. Deployment and merchant acceptance above remain open.

@@ -615,3 +615,14 @@ In a separate terminal, with the disposable PostgreSQL cluster running:
 ```
 
 The existing Windows host recovery check consumes queued starts. No additional environment setting or customer command is needed.
+
+### Repeat the paid activation check on Windows
+
+From `trade_ai`, run the billing and host regression tests against the disposable PostgreSQL cluster. Keep that test database for the second command.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_account_choices billing.test_customer_access_cycle billing.test_commercial_browser operations.test_account_access_status operations.test_account_supervisor --keepdb
+.\web\.venv\Scripts\python.exe web/scripts/check_paid_host_connection.py
+```
+
+The second command is an operator test. Use an authorized real Exness test login included in the configured partner report. Enter its MT5 server, login and password at the hidden prompt, separated by spaces. It requires the existing local test cluster on port 55438, the configured partner credentials and the local MT5 Base installation. It submits the customer registration, records a test payment, invokes the scheduled host path with execution disabled, checks the customer card, rolls back the test database changes and closes its temporary terminal. A successful result reports the broker permission, the card label and the retained retry. The test does not demonstrate a running worker or send orders.

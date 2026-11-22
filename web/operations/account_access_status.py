@@ -96,9 +96,17 @@ def access_status(account, *, at=None, viewer=None):
         pending = PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).first()
         if pending and not AccountRuntimeControl.objects.filter(pk=account.pk, desired='running').exists():
             from .models import BrokerEnrollment
-            if not BrokerEnrollment.objects.filter(account=account, enabled=True).exists():
+            enrollment = BrokerEnrollment.objects.filter(account=account, enabled=True).only('capabilities').first()
+            if enrollment is None:
                 notice('Connect this account', 'A package slot is reserved. Save the MT5 credentials so the host can verify and activate this account.',
                        'Connect account', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
+                result.update(pending_activation=True, can_resume=False)
+                return result
+            if enrollment.capabilities.get('broker_trading_allowed') is False:
+                notice('Broker trading permission required',
+                       'Your package slot is reserved. MT5 last reported that this account could not trade automatically. '
+                       'Check trading permission with your broker. The host will retry automatically.',
+                       'View connection', f'/accounts/{account.pk}/connection/', tone='warning')
                 result.update(pending_activation=True, can_resume=False)
                 return result
             notice('Automatic activation pending', 'Your package covers this account. The host will check the connection and trading permissions before starting the worker.',

@@ -6391,3 +6391,5 @@ Windows now owns the long-running execution host independently of Django's web p
 2026-11-22 - Add account rejection regression, from trade_ai with isolated PostgreSQL running: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py trading.test_partner_verification --keepdb`. The first conflicting customer submission must return an inline error and release its slot.
 
 8.4f visual regression (isolated database running): `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_duplicate_debt_is_visible_on_first_registration_submit --keepdb`. Screenshots: data/product_platform/browser/account-onboarding/debt-block-{1440,768,390}.png.
+
+For package settlement, customer card and scheduled Windows host regression tests, including the isolated MT5 login check, use [Repeat the paid activation check on Windows](product_platform_commands.md#repeat-the-paid-activation-check-on-windows).

@@ -32,16 +32,27 @@ class Command(BaseCommand):
             recovery = recover_host(host, actor)
             if host.enabled and host.name == settings.LOCAL_MT5_NODE:
                 from billing.account_choices import process_due
+                from billing.models import PackageAccountChoice
                 handled = process_due(host)
                 if handled:
                     recovery = f'Package activation requests processed: {handled}.'
+                pending = PackageAccountChoice.objects.filter(selected=True, retry_at__isnull=False,
+                    account__brokerenrollment__host=host).count()
+                if pending:
+                    retry = f'Package activations awaiting another check: {pending}.'
+                    recovery = retry if recovery == 'ALL_ACCOUNTS_DISABLED' else f'{recovery} {retry}'
             self.stdout.write(recovery)
         elif options['recovery_task']:
             self.stdout.write(schedule_recovery(host, actor, options['recovery_task']))
         elif options['scheduled']:
             from operations.models import AccountRuntimeControl
-            if host.enabled and host.name==settings.LOCAL_MT5_NODE and AccountRuntimeControl.objects.filter(
-                    account__accountworker__slot__host=host).exclude(desired='stopped').exists():
-                serve(host.pk, actor)
+            if host.enabled and host.name == settings.LOCAL_MT5_NODE:
+                active = AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped')
+                if not active.exists():
+                    # A settled package can be the first reason to start this host.
+                    from billing.account_choices import process_due
+                    process_due(host)
+                if active.exists():
+                    serve(host.pk, actor)
         else:
             serve(host.pk, actor)
