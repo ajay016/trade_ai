@@ -249,16 +249,28 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('.broker-card')).to_contain_text('Owner personal')
         expect(self.page.locator('.broker-card').filter(has_text='Alice account')).to_have_count(0)
         self.go('/users/')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/customer-workspaces'
+        folder.mkdir(parents=True,exist_ok=True)
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(self.page.get_by_role('heading',name='Customers',exact=True)).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+            self.page.screenshot(path=str(folder/f'customer-directory-{width}.png'),animations='disabled')
+        self.page.set_viewport_size({'width':1440,'height':900})
         row=self.page.locator('tbody tr').filter(has_text='alice@example.test')
         row.get_by_role('link',name='View accounts (1)').click()
         expect(self.page.locator('h1')).to_have_text('Customer accounts')
         expect(self.page.locator('.broker-card')).to_contain_text('Alice account')
         expect(self.page.locator('.broker-card').filter(has_text='Owner personal')).to_have_count(0)
         expect(self.page.get_by_role('link',name='Add account',exact=True)).to_have_count(0)
-        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/customer-workspaces'
-        folder.mkdir(parents=True,exist_ok=True)
         for width in (1440,768,390):
             self.page.set_viewport_size({'width':width,'height':900})
+            identity=self.page.locator('.customer-account-identity').bounding_box()
+            controls=self.page.locator('.broker-card .account-automation').bounding_box()
+            if width==1440:
+                self.assertGreaterEqual(controls['x'], identity['x']+identity['width']-1)
+            else:
+                self.assertGreaterEqual(controls['y'], identity['y']+identity['height']-1)
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
             self.page.screenshot(path=str(folder/f'customer-accounts-{width}.png'),animations='disabled')
         self.page.locator('.broker-card').get_by_role('link',name='Reports',exact=False).click()

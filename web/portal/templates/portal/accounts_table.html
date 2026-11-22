@@ -1,25 +1,27 @@
-{% load presentation %}<section class="panel accounts-directory" id="account-directory"><div class="table-toolbar"><div><h2>Trading accounts <span class="count-pill">{{ paging.count }}</span></h2><p>Select an account to view its connection or reports.</p></div>{% if root and not selected_customer %}<a class="button primary" href="/controllers/brokers/" data-broker-editor>Add / manage brokers</a> <a class="button" href="/controllers/setup/">Account setup centre</a>{% endif %}</div>
+{% load presentation %}<section class="panel accounts-directory{% if selected_customer %} customer-accounts-directory{% endif %}" id="account-directory"><div class="table-toolbar"><div><h2>Trading accounts <span class="count-pill">{{ paging.count }}</span></h2><p>Select an account to view its connection or reports.</p></div>{% if root and not selected_customer %}<a class="button primary" href="/controllers/brokers/" data-broker-editor>Add / manage brokers</a> <a class="button" href="/controllers/setup/">Account setup centre</a>{% endif %}</div>
 {% for removal in terminal_cleanups %}<div class="notice" role="status"><strong>{{ removal.label }} · Deleting terminal</strong>
 <p>{% if removal.issue == 'ownership' %}Cleanup paused because the folder could not be confirmed as exclusive to this account. Contact support. The slot stays reserved.
 {% elif removal.issue %}Windows could not finish removing the terminal. SignalDesk will retry automatically while the host is running.
 {% else %}The Windows host will close the dedicated terminal, remove its files and release the slot.{% endif %}</p></div>{% endfor %}
+{% if selected_customer %}<details class="customer-account-filters"{% if request.GET.search or request.GET.environment or request.GET.page_size != "10" %} open{% endif %}><summary>Filter accounts</summary>{% endif %}
 <form method="get" class="table-filters">{% include "portal/account_scope_fields.html" %}<label>Search accounts<input name="search" value="{{ request.GET.search }}" placeholder="Name, broker or account" maxlength="100"></label><fieldset class="account-modes directory-modes"><legend>Account type</legend>
 <label><input type="radio" name="environment" value="" {% if not request.GET.environment %}checked{% endif %}><span>All</span></label>
 <label><input type="radio" name="environment" value="demo" {% if request.GET.environment == 'demo' %}checked{% endif %}><span>Demo</span></label>
 <label><input type="radio" name="environment" value="live" {% if request.GET.environment == 'live' %}checked{% endif %}><span>Real</span></label></fieldset>{% include 'portal/page_size.html' %}<div class="filter-actions"><button class="primary">Apply filters</button><a href="{% if selected_customer %}/users/{{ selected_customer.public_id }}/accounts/{% else %}/accounts/{% endif %}">Reset</a></div></form>
+{% if selected_customer %}</details>{% endif %}
 <p class="directory-feedback" aria-live="polite"></p><div data-account-results>
 <div class="card-sorts" aria-label="Sort accounts"><span>Sort by</span>
 <a href="{{ headers.name.url }}">Name ↕</a><a href="{{ headers.broker.url }}">Broker ↕</a><a href="{{ headers.type.url }}">Type ↕</a><a href="{{ headers.status.url }}">Account status ↕</a></div>
 <div class="broker-cards" data-card-row>
 {% for account in accounts %}
 <article class="broker-card {% if account.environment == 'live' %}real-card{% endif %}">
-  <header><span class="broker-mark" aria-hidden="true">{{ account.broker|first|upper }}</span>
+  {% if selected_customer %}<div class="customer-account-identity">{% endif %}<header><span class="broker-mark" aria-hidden="true">{{ account.broker|first|upper }}</span>
   <span class="type-chip">{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span>
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p>{% if account.server %}<small>MT5 server · {{ account.server }}</small>{% endif %}
   <p class="card-state {% if account.connection_code == 'DEMO_LOGIN_VERIFIED' or account.connection_code == 'LIVE_LOGIN_VERIFIED' %}is-verified{% endif %}">{% if account.connection_code %}{{ account.connection_code|connection_label }}{% else %}Setup required{% endif %}</p>
   {% if account.partner_status == 'verified' %}<p class="card-state is-verified">Exness partner verified</p>{% endif %}
-  {% include 'portal/account_controls.html' %}
+  {% if selected_customer %}</div>{% endif %}{% include 'portal/account_controls.html' %}
   <footer data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %}><a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a class="panel-action" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>
 </article>
 {% empty %}<div class="account-empty"><h3>No matching accounts</h3><p>Adjust the filters {% if not selected_customer %}or <a class="panel-action" href="{% url 'account-register' %}">add a broker account</a>{% endif %}.</p></div>{% endfor %}
