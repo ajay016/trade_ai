@@ -60,7 +60,7 @@ class IdentityFlowTests(TestCase):
             self.client.post('/api/v1/register/',{'username':'new-user','email':'new@example.test','password':PASSWORD},content_type='application/json',HTTP_HOST='attacker.example')
         self.assertNotIn(PASSWORD,mail.outbox[-1].body)
         self.assertNotIn('attacker.example',mail.outbox[-1].body)
-        self.assertIn('http://127.0.0.1:5178/verify-email?',mail.outbox[-1].body)
+        self.assertIn('http://127.0.0.1:5178/verify-email/?',mail.outbox[-1].body)
 
     def test_link_alone_does_not_confirm_password_chosen_by_someone_else(self):
         self.register()

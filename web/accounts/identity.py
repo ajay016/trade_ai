@@ -14,6 +14,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from .models import User, AuthenticationAudit
@@ -46,7 +47,7 @@ def send_identity(user, purpose):
     generator = verification_token if purpose == "verify" else default_token_generator
     query = urlencode({"uid":urlsafe_base64_encode(force_bytes(user.public_id)), "token":generator.make_token(user)})
     route = "verify-email" if purpose == "verify" else "reset-password"
-    link = settings.PUBLIC_WEB_URL.rstrip("/")+"/"+route+"?"+query
+    link = settings.PUBLIC_WEB_URL.rstrip("/") + reverse(route) + "?" + query
     subject = "Verify your SignalDesk email" if purpose == "verify" else "Reset your SignalDesk password"
     text = f"{subject}\n\n{link}\n\nThis link expires in 30 minutes. If you did not request this, ignore it. Never share the link."
     try:

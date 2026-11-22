@@ -50,11 +50,13 @@ Set-Location "E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai
 .\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
 ```
 
-Open **http://localhost:8000/**. Sign in with your existing owner email and password,
+Set `WEB_PUBLIC_URL=http://127.0.0.1:8000` in `web/.env` for this local launch. Open verification and reset emails on the same PC. Deployment uses the public HTTPS address.
+
+Open **http://127.0.0.1:8000/**. Sign in with your existing owner email and password,
 then complete the separate authenticator step. Internal username `platformowner`
 is for management commands. Your password was not changed by this implementation.
 
-The November 5 reference-led redesign is at **http://localhost:8000/overview/**.
+The November 5 reference-led redesign is at **http://127.0.0.1:8000/overview/**.
 It uses the same Django server and login; no npm or second frontend is needed.
 The owner maintenance screens at `/admin/` also use the product sidebar and
 palette. Refresh with Ctrl+F5 if an already-open page shows the previous design.
@@ -153,7 +155,7 @@ and enter the code on this page. Telegram may also ask for the two-step password
 **Check connection** verifies the saved product session. A verified session can later
 be used by the separate collector. This sign-in flow only authenticates Telegram.
 
-Reports filter fix (November 6): open http://localhost:8000/trades/ and press Ctrl+F5. Filter bars now fill their section; the account selector supports search and multiple chips without a nested input border. Server commands and colours are unchanged.
+Reports filter fix (November 6): open http://127.0.0.1:8000/trades/ and press Ctrl+F5. Filter bars now fill their section; the account selector supports search and multiple chips without a nested input border. Server commands and colours are unchanged.
 
 
 Populated UI audit (November 6): no new service, migration or environment setting.
