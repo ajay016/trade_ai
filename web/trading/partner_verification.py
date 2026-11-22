@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from operations.models import BrokerEnrollment
@@ -12,8 +13,9 @@ from .models import ExnessClientClaim, TradingAccount
 
 
 MESSAGES = {
-    'pending': ('Pending partner verification', 'Verify your MT5 login, then check whether Exness lists it under our partner account. New referrals can take time to appear.'),
-    'unavailable': ('Verification temporarily unavailable', 'Retry the partner check shortly. Contact support if the problem continues.'),
+    'pending': ('Pending partner verification', 'SignalDesk checks the Exness partner report automatically after MT5 accepts your login. New referrals can take time to appear.'),
+    'not_listed': ('Account not listed under our Exness partner', 'Exness accepted your MT5 login, but its partner report does not list this trading account. Trading is blocked. Confirm the partner link for this specific account with Exness. SignalDesk will check again automatically.'),
+    'unavailable': ('Verification temporarily unavailable', 'SignalDesk could not read the complete Exness partner report. Trading is blocked until the automatic check succeeds.'),
     'conflict': ('Account recovery required', 'This Exness client is already linked to another profile. Sign in to your original profile or contact support.'),
     'verified': ('Exness partner verified', 'This MT5 login is linked to your customer profile.'),
 }
@@ -52,11 +54,32 @@ def require_verified(account):
         raise ValidationError(' '.join(MESSAGES.get(status, MESSAGES['unavailable'])))
 
 
-def check(account_id):
+def retry_due_partner_check(host):
+    """Retry one proven customer login per host pass, including after a restart."""
+    cutoff = timezone.now() - timedelta(minutes=5)
+    due = TradingAccount.objects.filter(
+        broker__iexact='Exness', environment='live', owner__is_superuser=False,
+        partner_status__in=('', 'pending', 'not_listed', 'unavailable'), identity_fingerprint__isnull=False,
+        brokerenrollment__host=host, brokerenrollment__enabled=True,
+        brokerenrollment__code='LIVE_LOGIN_VERIFIED', brokerenrollment__verified_at__isnull=False,
+    ).filter(Q(partner_checked_at__isnull=True) | Q(partner_checked_at__lte=cutoff))
+    pk = due.order_by(F('partner_checked_at').asc(nulls_first=True), 'pk').values_list('pk', flat=True).first()
+    if pk is not None:
+        try:
+            check(pk, retry_before=cutoff)
+        except (TradingAccount.DoesNotExist, ValidationError):
+            # Removal or credential rotation can win the race with the queued check.
+            pass
+
+
+def check(account_id, *, retry_before=None):
     with transaction.atomic():
         account = TradingAccount.objects.select_for_update().get(pk=account_id)
         status = account.effective_partner_status
         if status in ('', 'verified'):
+            return status
+        if retry_before is not None and (status not in ('pending', 'not_listed', 'unavailable') or
+                (account.partner_checked_at and account.partner_checked_at > retry_before)):
             return status
         enrollment = BrokerEnrollment.objects.filter(account=account, enabled=True, code='LIVE_LOGIN_VERIFIED',
             verified_at__isnull=False).values_list('version', flat=True).first()
@@ -70,7 +93,7 @@ def check(account_id):
     # External I/O must not hold locks on the account, its worker, or customer.
     try:
         uid = exness_report.lookup(account)
-        state = 'pending'
+        state = 'not_listed'
     except exness_report.ReportUnavailable:
         uid, state = None, 'unavailable'
     with transaction.atomic():

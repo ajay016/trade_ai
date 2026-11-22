@@ -64,6 +64,7 @@ def lookup(account):
     secret = settings.ACCOUNT_FINGERPRINT_KEY.encode()
     prefix = [account.broker.strip().casefold(), account.server.strip().casefold()]
     offset = 0
+    total = None
     found = set()
     deadline = time.monotonic() + 15
     while True:
@@ -76,6 +77,9 @@ def lookup(account):
         rows, count = page.get('data'), page['totals'].get('count')
         if not isinstance(rows, list) or type(count) is not int or count < 0 or len(rows) > 100:
             raise ReportUnavailable
+        if (total is not None and count != total) or offset + len(rows) > count:
+            raise ReportUnavailable
+        total = count
         for row in rows:
             if not isinstance(row, dict) or 'platform' not in row:
                 raise ReportUnavailable

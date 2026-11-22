@@ -940,6 +940,45 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(modal.get_by_role('link',name='Open connection details')).to_have_count(0)
             self.assertEqual(self.db(lambda: TradingAccount.objects.filter(owner=self.a).count()),1)
 
+    def test_registration_modal_explains_missing_partner_on_submit(self):
+        from operations.models import BrokerEnrollment, WorkerHost
+        from unittest.mock import patch
+
+        def prepare():
+            Subscription.objects.filter(pk=self.sub.pk).update(slots=2, paid_through=timezone.now()+timedelta(days=7), trial_end=None)
+            return WorkerHost.objects.create(name='registration-partner')
+        host = self.db(prepare)
+
+        def login_succeeded(actor, account_id, login, password):
+            account = TradingAccount.objects.get(pk=account_id)
+            account.identity_fingerprint = account.pending_fingerprint
+            account.save(update_fields=['identity_fingerprint'])
+            BrokerEnrollment.objects.create(account=account, host=host, code='LIVE_LOGIN_VERIFIED', verified_at=timezone.now())
+            return {'status':'LIVE_LOGIN_VERIFIED'}
+
+        self.login()
+        self.page.set_viewport_size({'width':390,'height':844})
+        self.go('/accounts/')
+        self.page.get_by_role('link', name='Add account').click()
+        modal = self.page.get_by_role('dialog', name='Add an MT5 account')
+        modal.get_by_text('Real', exact=True).click()
+        modal.locator('select[name=broker_id] + span').click()
+        self.page.get_by_role('option',name='Exness',exact=True).click()
+        for label, value in [('Account label','Partner report test'), ('MT5 server','Exness-Real'),
+                             ('MT5 login','223',), ('MT5 password','fixture')]:
+            modal.get_by_label(label, exact=True).fill(value)
+        with patch('operations.account_onboarding.connect_registered', side_effect=login_succeeded), \
+                patch('trading.exness_report.lookup', return_value=None) as lookup:
+            modal.get_by_role('button', name='Connect account').click()
+            alert = modal.get_by_role('alert')
+            expect(alert).to_contain_text('Account not listed under our Exness partner')
+            expect(alert).to_contain_text('Trading is blocked')
+            lookup.assert_called_once()
+        expect(modal.get_by_role('button', name='Connect account')).to_have_count(0)
+        modal.get_by_role('link', name='Open connection details').click()
+        expect(self.page.locator('#partner-check')).to_contain_text('Confirm the partner link')
+        expect(self.page.get_by_role('button', name='Activate trading')).to_be_disabled()
+
     def test_customer_partner_check_unlocks_activation_on_same_page(self):
         from uuid import uuid4
         from unittest.mock import patch
@@ -954,10 +993,24 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.login(); self.go('/accounts/')
         card=self.page.locator('.broker-card').filter(has_text=self.account.label)
         expect(card.get_by_role('button', name='Activate trading')).to_be_disabled()
-        card.get_by_role('link', name='Review partner verification').click()
-        button=self.page.get_by_role('button', name='Retry partner check')
+        expect(card.get_by_role('link', name='Review partner verification')).to_have_count(0)
+        card.get_by_role('link', name='View connection').click()
+        expect(self.page.get_by_role('button', name='Retry partner check')).to_have_count(0)
+        from trading.partner_verification import retry_due_partner_check
+        def retry():
+            retry_due_partner_check(WorkerHost.objects.get(name='fixture-partner'))
+        with patch('trading.exness_report.lookup', return_value=None):
+            self.db(retry)
+        self.page.evaluate('refreshAutomationCards()')
+        for width in (390, 768, 1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(self.page.locator('#partner-check')).to_contain_text('Account not listed under our Exness partner')
+            expect(self.page.get_by_role('button', name='Activate trading')).to_be_disabled()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        self.db(lambda: TradingAccount.objects.filter(pk=self.account.pk).update(partner_checked_at=None))
         with patch('trading.exness_report.lookup', return_value=uuid4()):
-            button.click()
+            self.db(retry)
+            self.page.evaluate('refreshAutomationCards()')
             expect(self.page.locator('#partner-check')).to_contain_text('Exness partner verified')
         expect(self.page.get_by_role('button', name='Activate trading')).to_be_enabled()
 

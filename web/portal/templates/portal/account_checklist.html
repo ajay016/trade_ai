@@ -1,5 +1,5 @@
 {% load presentation %}
 {% if report.issues %}
-<ul class="account-checklist">{% for issue in report.issues %}<li>{{ issue|account_issue_label }}</li>{% endfor %}</ul>
-<details><summary>Diagnostic codes</summary>{% for issue in report.issues %}<code>{{ issue }}</code>{% if not forloop.last %} · {% endif %}{% endfor %}</details>
+<ul class="account-checklist">{% for issue in report.issues %}{% if issue == 'PARTNER_VERIFICATION_REQUIRED' and account.partner_feedback %}<li data-partner-issue>{{ account.partner_feedback.title }}</li>{% else %}<li>{{ issue|account_issue_label }}</li>{% endif %}{% endfor %}</ul>
+{% if request.user.is_superuser %}<details><summary>Diagnostic codes</summary>{% for issue in report.issues %}<code>{{ issue }}</code>{% if not forloop.last %} · {% endif %}{% endfor %}</details>{% endif %}
 {% else %}<p class="notice">These prerequisites passed at the last check.</p>{% endif %}

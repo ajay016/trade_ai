@@ -77,8 +77,12 @@ def access_status(account, *, at=None, viewer=None):
     partner_status = account.effective_partner_status
     if partner_status and partner_status != 'verified':
         from trading.partner_verification import MESSAGES
+        if partner_status == 'pending' and getattr(getattr(account, 'brokerenrollment', None), 'code', '') == 'BROKER_LOGIN_REJECTED':
+            return notice('MT5 login rejected', 'Check the MT5 login, trading password and server with Exness. '
+                          'Partner verification starts automatically when MT5 accepts the login.',
+                          'Correct MT5 login', f'/accounts/{account.pk}/connection/#mt5-credentials')
         title, message = MESSAGES.get(partner_status, MESSAGES['unavailable'])
-        return notice(title, message, 'Review partner verification', f'/accounts/{account.pk}/connection/#partner-check')
+        return notice(title, message, tone='warning' if partner_status in ('pending', 'unavailable') else 'danger')
     approval = AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
     if approval and (not approval.enabled or not approval.actor.is_active or not approval.actor.is_superuser):
         return notice('Trading permission withdrawn', 'An administrator must review the account’s trading permission before it can run.',

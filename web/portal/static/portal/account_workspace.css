@@ -89,6 +89,14 @@
 .setup-reference summary { color:var(--desk-accent-ink); font-weight:600; }
 .setup-reference pre { overflow-x:auto; }
 .setup-feedback { scroll-margin-top:92px; }
+.partner-result { display:grid; gap:.5rem; padding:1rem; border-radius:.75rem; background:var(--desk-accent-soft); }
+.partner-result h2,.partner-result p { margin:0; }
+.partner-result .button { justify-self:start; }
+.partner-result [hidden] { display:none; }
+.partner-result:is([data-state="not_listed"],[data-state="conflict"]) { background:var(--desk-danger-bg); }
+.partner-result:is([data-state="not_listed"],[data-state="conflict"]) h2 { color:var(--desk-danger,#9c2737); }
+.app [data-registration-feedback] > strong { display:block; font-size:1.05rem; }
+.app [data-registration-feedback] > p { margin:.4rem 0 .8rem; }
 .setup-feedback.notice,.setup-feedback.error { margin-block:10px; }
 @media(max-width:1000px) { .connection-layout { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:599px) { .app .workspace main.connect-desk { padding:10px 0; } .connection-task,.connection-identity { padding:16px; } }

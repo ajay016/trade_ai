@@ -2,6 +2,20 @@
 
 ## MT5 login verification feedback
 
+### Automatic Exness partner verification (customer real accounts, phase 8.4f)
+
+Choose **Accounts → Add account**, enter the exact Exness server, MT5 login and trading password, then select **Connect account**. A successful MT5 login starts the signed partner lookup in the same registration flow. The registration result, account card and connection page explain the outcome.
+
+| Result | What happens next |
+| --- | --- |
+| MT5 rejected the login | Confirm the login, server and trading password with Exness. Partner identity cannot be established from a rejected login. |
+| Account not listed under our Exness partner | The completed report omitted this MT5 login. Confirm the referral for this particular trading account with Exness. The assigned Windows host rechecks automatically. |
+| Verification temporarily unavailable | A complete, consistent report could not be read. The host retries automatically. |
+| Account recovery required | The Exness client already belongs to another SignalDesk profile. Recover the original profile or contact support. |
+| Exness partner verified | The partner requirement passed. Activation still checks the subscription and broker permissions. |
+
+Retries use the existing managed-host service or its scheduled idle pass, consider one eligible account per pass, and wait at least five minutes between background attempts for an account. The queue survives restart in PostgreSQL. Existing running hosts pick up the retry code on their next load. The registration lookup runs immediately in the updated web application. Existing pending records are classified from fresh evidence. No environment variable or migration is required.
+
 Open **Accounts → View connection**. Saving replacement credentials records them. Click **Verify real account (no orders)** or the demo verification button to check them with the broker. **Refresh connection status** reads the latest result and preserves the explanation. Connection history shows each check in plain language.
 
 A broker login rejection means the broker declined the submitted login, trading password and server combination. The broker response does not identify an individual incorrect field. Confirm the exact server in the broker's account details and enter the MT5 trading password in the panel. A terminal connection failure means the connection could not be established. A rejected saved terminal session has a separate message if the new credentials could not be submitted. Only a dedicated, unassigned, never-verified portable terminal can retry its first login with the supplied credentials.

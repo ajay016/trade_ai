@@ -116,7 +116,6 @@
     const body = form ? new FormData(form) : null;
     const action = body?.get('action');
     const pending = registration ? 'Checking your MT5 login and account eligibility. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
-      action === 'partner' ? 'Checking the Exness partner report…' :
       action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
     root.dataset.busy = 'true';
@@ -147,11 +146,19 @@
         next.textContent = result.verified ? 'View connected account →' : 'Open connection details →';
         next.className = 'button primary';
         form.querySelector('[name=password]').value = '';
-        form.hidden = !!result.verified;
+        form.hidden = true;
         if (directory) filterAfterCreate();
         feedback.classList.toggle('error', !result.verified);
         feedback.setAttribute('role', result.verified ? 'status' : 'alert');
-        feedback.textContent = result.message + ' ';
+        if (result.partner_title) {
+          const title = document.createElement('strong');
+          const detail = document.createElement('p');
+          title.textContent = result.partner_title;
+          detail.textContent = result.partner_detail;
+          feedback.replaceChildren(title, detail);
+        } else {
+          feedback.textContent = result.message + ' ';
+        }
         feedback.append(next);
         next.focus();
         return;
@@ -168,7 +175,7 @@
         message.append(refreshed);
       }
       message.focus();
-      if (action === 'partner' || action === 'connect') refreshAutomationCards();
+      if (action === 'connect' || refresh) refreshAutomationCards();
     } catch (error) {
       feedback.className = 'setup-feedback error';
       feedback.setAttribute('role','alert');
@@ -258,6 +265,18 @@ async function refreshAutomationCards() {
       if (!data) {showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'});continue;}
       const scope=card.closest('.account-automation');
       const notice=data.access_notice || {};
+      const proof=data.partner_feedback;
+      const panel=document.querySelector('[data-partner-result="'+CSS.escape(card.dataset.accountHeartbeat)+'"]');
+      if (panel && proof && panel.dataset.state !== proof.state) {
+        panel.dataset.state=proof.state;
+        panel.querySelector('[data-partner-title]').textContent=proof.title;
+        panel.querySelector('[data-partner-detail]').textContent=proof.detail;
+        panel.querySelector('[data-partner-recover]').hidden=proof.state!=='conflict';
+        panel.closest('[data-account-fields]').querySelectorAll('[data-partner-issue]').forEach(issue => {
+          issue.textContent=proof.title;
+          issue.hidden=proof.state==='verified';
+        });
+      }
       showAccountHealth(card,data,!!notice.title);
       const access=scope.querySelector('[data-account-access]');
       if(access){

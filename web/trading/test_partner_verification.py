@@ -18,7 +18,7 @@ from operations.models import BrokerEnrollment, WorkerHost
 from operations.runtime_controls import control
 from . import exness_report
 from .models import ExnessClientClaim, TradingAccount
-from .partner_verification import check, require_verified
+from .partner_verification import check, require_verified, retry_due_partner_check
 from .tests import KEY
 
 
@@ -138,13 +138,16 @@ class PartnerVerificationTests(TransactionTestCase):
         from billing.models import PackageVersion
         tier = PackageVersion.objects.create(name='Customer test plan', price=25, mode='per_account')
         choose_plan(self.one, tier.pk, trial=True)
-        for reply, label in [(self.report(), 'Pending partner verification'),
+        for reply, label in [(self.report(), 'Account not listed under our Exness partner'),
                              (exness_report.ReportUnavailable(), 'Verification temporarily unavailable'),
                              (self.report(21), 'Exness partner verified')]:
-            TradingAccount.objects.filter(pk=a.pk).update(partner_checked_at=timezone.now()-timedelta(minutes=1))
+            TradingAccount.objects.filter(pk=a.pk).update(partner_checked_at=timezone.now()-timedelta(minutes=6))
             with patch.object(exness_report, 'read_page', side_effect=[reply]) as read:
-                response = self.client.post(url, {'action':'partner'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+                retry_due_partner_check(self.host)
+                retry_due_partner_check(self.host)
+                response = self.client.get(url)
                 self.assertContains(response, label)
+                self.assertNotContains(response, 'Retry partner check')
                 self.assertEqual(check(a.pk), TradingAccount.objects.get(pk=a.pk).partner_status)
                 self.assertEqual(read.call_count, 1)
 
@@ -172,9 +175,10 @@ class PartnerVerificationTests(TransactionTestCase):
         url = f'/accounts/{account.pk}/connection/'
         with self.assertRaisesMessage(ValidationError, 'Pending partner verification'):
             require_verified(account)
-        self.assertContains(self.client.get(url), 'Retry partner check')
+        self.assertNotContains(self.client.get(url), 'Retry partner check')
         with patch.object(exness_report, 'read_page', return_value=self.report(31)) as read:
-            result = self.client.post(url, {'action':'partner'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            retry_due_partner_check(self.host)
+            result = self.client.get(url)
             self.assertContains(result, 'Exness partner verified')
             read.assert_called_once()
         account.refresh_from_db()
@@ -212,13 +216,14 @@ class PartnerVerificationTests(TransactionTestCase):
         with patch('operations.account_onboarding.connect_registered', side_effect=confirm), patch.object(
                 exness_report, 'read_page', return_value=self.report()):
             response = self.client.post('/accounts/new/', payload, secure=True, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-        self.assertContains(response, 'Pending partner verification')
+        self.assertContains(response, 'Account not listed under our Exness partner')
         self.assertFalse(response.json()['verified'])
-        self.assertContains(self.client.get('/accounts/'), 'Review partner verification')
+        self.assertNotContains(self.client.get('/accounts/'), 'Review partner verification')
+        self.assertContains(self.client.get('/accounts/'), 'Account not listed under our Exness partner')
         account = TradingAccount.objects.get(owner=self.one)
         TradingAccount.objects.filter(pk=account.pk).update(partner_checked_at=None)
         with patch.object(exness_report, 'read_page', return_value=self.report(419)):
-            self.client.post(response.json()['url'], {'action':'partner'}, secure=True)
+            retry_due_partner_check(self.host)
         self.assertContains(self.client.get('/accounts/'), 'Exness partner verified')
 
     def test_first_conflicting_add_fails_inline_and_releases_the_login_and_plan_slot(self):
@@ -265,7 +270,8 @@ class PartnerVerificationTests(TransactionTestCase):
         page = self.report(321, 654321)
         page['data'][1]['platform'] = 'mt4'
         page['totals']['count'] = 3
-        with patch.object(exness_report, 'read_page', side_effect=[page, self.report(654321)]) as read:
+        final_page = self.report(654321) | {'totals': {'count': 3}}
+        with patch.object(exness_report, 'read_page', side_effect=[page, final_page]) as read:
             self.assertEqual(exness_report.lookup(a), self.uid)
             self.assertEqual(read.call_args_list[1].args[0], 2)
         with patch.object(exness_report, 'read_page', return_value=page | {'totals': {'count': 2}}):
@@ -274,3 +280,21 @@ class PartnerVerificationTests(TransactionTestCase):
         ambiguous['data'][1]['client_uid'] = str(uuid4())
         with patch.object(exness_report, 'read_page', return_value=ambiguous), self.assertRaises(exness_report.ReportUnavailable):
             exness_report.lookup(a)
+
+    def test_incomplete_report_is_unavailable_and_failed_login_is_never_queried(self):
+        verified = self.account(self.one, 41)
+        rejected = self.account(self.two, 42)
+        BrokerEnrollment.objects.filter(pk=rejected.pk).update(code='BROKER_LOGIN_REJECTED')
+        with patch.object(exness_report, 'read_page', return_value={'data': [], 'totals': {'count': 1}}) as read:
+            retry_due_partner_check(self.host)
+            retry_due_partner_check(self.host)
+            read.assert_called_once()
+        verified.refresh_from_db()
+        rejected.refresh_from_db()
+        self.assertEqual(verified.partner_status, 'unavailable')
+        self.assertIsNone(rejected.partner_checked_at)
+        from operations.account_access_status import access_status
+        with patch('operations.account_access_status.subscription_access', return_value={'eligible':True, 'code':'OK', 'state':'paid'}):
+            notice = access_status(rejected)
+        self.assertEqual(notice['title'], 'MT5 login rejected')
+        self.assertEqual(notice['action'], 'Correct MT5 login')

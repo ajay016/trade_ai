@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from operations.managed_host import serve, recover_host, schedule_recovery
+from operations.managed_host import serve, recover_host, schedule_recovery, check_customer_accounts
 from operations.models import WorkerHost
 from operations.services import _root
 
@@ -31,9 +31,8 @@ class Command(BaseCommand):
         elif options['check']:
             recovery = recover_host(host, actor)
             if host.enabled and host.name == settings.LOCAL_MT5_NODE:
-                from billing.account_choices import process_due
                 from billing.models import PackageAccountChoice
-                handled = process_due(host)
+                handled = check_customer_accounts(host)
                 if handled:
                     recovery = f'Package activation requests processed: {handled}.'
                 pending = PackageAccountChoice.objects.filter(selected=True, retry_at__isnull=False,
@@ -52,8 +51,7 @@ class Command(BaseCommand):
                     from operations.terminal_cleanup import process_cleanup
                     process_cleanup(host)
                     # A settled package can be the first reason to start this host.
-                    from billing.account_choices import process_due
-                    process_due(host)
+                    check_customer_accounts(host)
                 if active.exists():
                     serve(host.pk, actor)
         else:

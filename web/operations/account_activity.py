@@ -49,11 +49,13 @@ def activities(accounts, *, viewer=None, include_access=True):
             if notice.get('unselected'):
                 result['activated'] = False
             result['access_notice'] = notice
+            result['partner_feedback'] = account.partner_feedback
             if notice['blocked']:
                 # Connectivity is not entry eligibility. Keep the worker evidence
                 # separately, but never paint an overdue account as ready to trade.
                 result.update(state=notice['title'], message=notice['message'],
-                              next_action=notice['action'] or notice['resume_label'], execution_connected=False)
+                              next_action=notice['action'] or (notice['resume_label'] if notice['can_resume'] else ''),
+                              execution_connected=False)
     return results
 
 

@@ -487,6 +487,7 @@ def account_register(request):
                 url = reverse('account-connection', args=[account_id])
                 from operations.account_onboarding import connect_registered
                 from .templatetags.presentation import ACCOUNT_ISSUES
+                partner_title = partner_detail = ''
                 try:
                     connection = connect_registered(request.user, account_id, payload['login'], password)
                     code = connection['status']
@@ -509,11 +510,13 @@ def account_register(request):
                                   if original_payment_due(request.user.pk) else MESSAGES[state][1])
                         raise ValidationError('Account registration blocked. ' + reason)
                     if state:
-                        message = 'MT5 login verified. ' + ' '.join(MESSAGES[state])
+                        partner_title, partner_detail = MESSAGES[state]
+                        message = 'MT5 login verified. ' + ' '.join((partner_title, partner_detail))
                         verified = state == 'verified'
                 if inline:
-                    return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code})
-                messages.info(request, message)
+                    return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code,
+                                         'partner_title': partner_title, 'partner_detail': partner_detail})
+                (messages.info if verified else messages.error)(request, message)
                 return redirect(url)
             error = result.get('detail') or 'Account registration could not be completed.'
         except ValidationError as exc:
@@ -581,11 +584,6 @@ def account_connection(request, account_id):
                     if provision['status'] not in READY_PREPARATIONS:raise ValidationError(provision['detail'])
                     prepared=True
                 result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
-            elif action == 'partner':
-                from trading.partner_verification import check
-                check(account.pk)
-                account.refresh_from_db()
-                result = {'status': 'PARTNER_CHECKED'}
             elif action == 'connect':
                 from operations.automation import connection_template
                 # The customer selects only their own account. Its reviewed preset fixes
@@ -603,10 +601,7 @@ def account_connection(request, account_id):
                     recorded['verified_at']):
                     messages.info(request, 'Already verified successfully. No new verification was run. ' + result['reason'])
                 else:
-                    if result['status'] == 'PARTNER_CHECKED':
-                        from trading.partner_verification import MESSAGES
-                        messages.info(request, MESSAGES.get(account.effective_partner_status, ('Check complete',))[0])
-                    elif result['status'] == 'NOT_DUE_OR_BLOCKED':
+                    if result['status'] == 'NOT_DUE_OR_BLOCKED':
                         messages.error(request, 'Verification did not start. ' + result['reason'])
                     elif result.get('accepted') is False:
                         messages.error(request, 'This attempt could not be confirmed. Check the latest recorded result.')

@@ -74,6 +74,15 @@ class TradingAccount(models.Model):
         return self.partner_status
 
     @property
+    def partner_feedback(self):
+        from .partner_verification import MESSAGES
+        state = self.effective_partner_status
+        if not state:
+            return None
+        title, detail = MESSAGES.get(state, MESSAGES['unavailable'])
+        return {'state': state, 'title': title, 'detail': detail}
+
+    @property
     def partner_message(self):
         from .partner_verification import MESSAGES
         return ' '.join(MESSAGES.get(self.effective_partner_status, ()))
