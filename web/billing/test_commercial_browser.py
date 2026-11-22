@@ -15,6 +15,80 @@ from .services import issue_invoice
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class BillingBrowserTests(StaticLiveServerTestCase):
+    def test_public_package_handoff_and_preview(self):
+        user = get_user_model().objects.create_user('chooser', 'chooser@example.test', 'fixture-password')
+        owner = get_user_model().objects.create_superuser('preview', 'preview@example.test', 'fixture-password')
+        offer = PackageVersion.objects.create(name='Solo', mode='fixed', price=110, bundle_size=1)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            for path in ('/', '/pricing/'):
+                page.goto(self.live_server_url + path)
+                for width in (390, 768, 1440):
+                    page.set_viewport_size({'width':width, 'height':900})
+                    expect(page.get_by_role('link', name='Choose Solo')).to_be_visible()
+                    expect(page.get_by_role('link', name='Contact sales')).to_be_visible()
+                    self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width+1)
+            page.get_by_role('link', name='Choose Solo').click()
+            page.get_by_role('link', name='Create an account').click()
+            expect(page.locator('[name=billing_selection]')).to_have_count(0)
+            page.get_by_role('link', name='Sign in', exact=True).click()
+            def login(email):
+                page.get_by_label('Email', exact=True).fill(email)
+                page.get_by_label('Password', exact=True).fill('fixture-password')
+                page.get_by_role('button', name='Sign in', exact=True).click()
+            login(user.email)
+            expect(page.locator('.package-card.highlighted')).to_contain_text('Solo')
+            self.assertFalse(self.db(lambda: Subscription.objects.filter(owner=user).exists()))
+            page.goto(self.live_server_url + '/accounts/new/')
+            expect(page.get_by_role('alert')).to_contain_text('Choose a package')
+            page.get_by_role('button', name='Confirm Solo').click()
+            self.assertIsNone(self.db(lambda: Invoice.objects.get(subscription__owner=user).paid_at))
+            page.get_by_role('button', name='Sign out').click()
+            page.goto(self.live_server_url + '/login/')
+            login(owner.email)
+            page.goto(self.live_server_url + '/packages/')
+            page.get_by_role('link', name='Customer preview').click()
+            expect(page.get_by_role('button', name='Confirm Solo')).to_be_disabled()
+            self.assertFalse(self.db(lambda: Subscription.objects.filter(owner=owner).exists()))
+            browser.close()
+
+    def test_smaller_paid_package_choose_release_and_replace(self):
+        from unittest.mock import patch
+        from trading.models import TradingAccount
+        from operations.models import AccountRuntimeControl
+        from .commercial import choose_plan
+        from .services import settle_verified_invoice
+        user = get_user_model().objects.create_user('selector', 'selector@example.test', 'fixture-password')
+        tier = PackageVersion.objects.create(name='Two live', mode='fixed', bundle_size=2, price=150)
+        accounts = [TradingAccount.objects.create(owner=user, label=f'Live {i}', environment='live',
+                    broker='Exness', server='Exness-Real', masked_login='***0') for i in range(4)]
+        invoice = choose_plan(user, tier.pk).invoices.get()
+        settle_verified_invoice(invoice.pk, 'browser-receipt', invoice.amount, invoice.currency, timezone.now())
+        def simulated_worker(actor, account_id, enabled):
+            AccountRuntimeControl.objects.update_or_create(account_id=account_id,
+                defaults={'desired':'running' if enabled else 'stopped'})
+        with patch('operations.automation._set_automation', side_effect=simulated_worker), sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={'width':390, 'height':844})
+            page.goto(self.live_server_url+'/login/')
+            page.get_by_label('Email', exact=True).fill(user.email)
+            page.get_by_label('Password', exact=True).fill('fixture-password')
+            page.get_by_role('button', name='Sign in', exact=True).click()
+            page.goto(self.live_server_url+'/billing/')
+            page.get_by_role('link', name='Choose trading accounts').click()
+            cards = [page.locator('.broker-card').filter(has=page.get_by_role('heading', name=a.label)) for a in accounts]
+            for card in cards[:2]:
+                card.get_by_role('button', name='Activate trading', exact=True).click()
+                expect(card.get_by_role('button', name='Disable automation')).to_be_visible()
+            expect(cards[2].get_by_role('button', name='Activate trading')).to_be_disabled()
+            self.assertTrue(cards[2].locator('[data-slot-actions]').first.evaluate('(element) => element.inert'))
+            cards[0].get_by_role('button', name='Disable automation').click()
+            expect(cards[2].get_by_role('button', name='Activate trading')).to_be_enabled()
+            cards[2].get_by_role('button', name='Activate trading').click()
+            expect(cards[2].get_by_role('button', name='Disable automation')).to_be_visible()
+            browser.close()
+
     def test_renew_or_choose_another_package_from_accounts(self):
         customer = get_user_model().objects.create_user('monthly-member', 'expiry@example.test', 'fixture-password')
         package = PackageVersion.objects.create(name='Solo', mode='fixed', price=110, bundle_size=1)
@@ -57,7 +131,7 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 page.get_by_label('Email', exact=True).fill(email)
                 page.get_by_label('Password', exact=True).fill('fixture-password')
                 page.get_by_role('button', name='Sign in', exact=True).click()
-                expect(page.get_by_role('heading', name='Overview', exact=True)).to_be_visible()
+                expect(page.get_by_role('heading', name='Overview' if email == owner.email else 'Choose a package', exact=True)).to_be_visible()
             login(customer.email)
             for width, expired in [(390,False),(768,True),(1440,True)]:
                 if expired:
@@ -99,7 +173,7 @@ class BillingBrowserTests(StaticLiveServerTestCase):
             page.get_by_label('Email',exact=True).fill(customer.email)
             page.get_by_label('Password',exact=True).fill('fixture-password')
             page.get_by_role('button',name='Sign in',exact=True).click()
-            expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+            expect(page.get_by_role('heading',name='Choose a package',exact=True)).to_be_visible()
             page.goto(self.live_server_url+'/billing/');page.evaluate('window.renewalMarker=99')
             page.get_by_role('button',name='Prepare renewal bill',exact=True).click()
             expect(page.locator('[data-billing-feedback]')).to_contain_text('Renewal bill prepared')
@@ -146,7 +220,7 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 go('/login/');page.get_by_label('Email',exact=True).fill(user.email)
                 page.get_by_label('Password',exact=True).fill('fixture-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
-                expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+                page.wait_for_url(lambda url: url.endswith(('/overview/', '/billing/offers/')))
             login(customer)
             for path,label in [('/overview/','overview'),('/billing/','bills'),
                                (f'/billing/invoices/{bills[0].pk}/','invoice'),(f'/billing/days/{day.pk}/','day')]:
@@ -217,7 +291,7 @@ class BillingBrowserTests(StaticLiveServerTestCase):
             def login(email):
                 go('/login/');page.get_by_label('Email',exact=True).fill(email);page.get_by_label('Password',exact=True).fill('fixture-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
-                expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+                expect(page.get_by_role('heading',name='Overview' if email==root.email else 'Choose a package',exact=True)).to_be_visible()
             login(root.email);go('/packages/settings/')
             page.evaluate('window.billingMarker=83')
             page.get_by_label('Default trial days').fill('12')
@@ -239,9 +313,9 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 page.evaluate('window.scrollTo(0,0)');page.screenshot(path=str(self.folder/f'settings-{width}.png'),full_page=True,animations='disabled')
             page.set_viewport_size({'width':1440,'height':960})
             page.get_by_role('button',name='Sign out',exact=True).click();login(customer.email)
-            go('/subscribe/');page.get_by_label('Package',exact=False).select_option(str(package.pk))
-            page.get_by_label('Start with the free trial (one activated account)').check()
-            page.get_by_role('button',name='Continue with this package').click()
+            page.get_by_role('button',name='Start free trial').click()
+            page.wait_for_url('**/accounts/')
+            go('/billing/')
             expect(page.get_by_role('heading',name='My billing',exact=True)).to_be_visible()
             expect(page.locator('main')).to_contain_text('1 account allowance')
             sub_id=self.db(lambda:Subscription.objects.get(owner=customer).pk)

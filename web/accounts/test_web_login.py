@@ -35,7 +35,7 @@ class TwoStepLoginTests(TestCase):
         qr=self.client.get('/login/verify/qr/')
         self.assertEqual(qr.status_code,200);self.assertIn('no-store',qr['Cache-Control'])
         response=self.client.post('/login/verify/',dict(otp=pyotp.TOTP(secret).now()))
-        self.assertRedirects(response,'/overview/')
+        self.assertRedirects(response,'/billing/offers/')
         self.assertTrue(RootAuthenticator.objects.get(user=self.user).confirmed)
         self.assertNotIn(PENDING,self.client.session)
         self.assertEqual(self.client.get('/login/verify/qr/').status_code,404)

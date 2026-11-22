@@ -22,3 +22,17 @@ Prices are in USD. Each monthly price covers up to the stated number of trading 
 - **Pay now** in the customer panel header opens the earliest outstanding bill. The invoice shows the balance and payment options. The full history is under **Subscription → Your invoices** at `/billing/#invoices`.
 - Each daily profit-sharing invoice includes the UTC trading day, daily net, platform percentage and the contributing closed positions across the customer's accounts. Select **View included trades** to jump to them. PostgreSQL returns ten positions per page. A correction links to the current accepted statement for its trading day.
 - During the final 24 hours of a paid monthly period, **Renew package** opens the renewal bill if one still needs to be prepared. Once issued, **Pay now** opens the bill. **Choose another package** opens the available offers. Package changes follow the existing paid-period and balance rules.
+
+## Choosing a package and restoring accounts
+
+A visitor can compare published offers on the home page and at `/pricing/`. Choosing an offer brings a guest to sign-in or registration. In the same browser, the panel highlights the chosen offer. Registration and email verification create a login only. A customer without paid access, including a current trial customer, lands on **Packages**. An administrator can open **Plans & payments > Customer preview** to see the cards.
+
+Customers may buy a paid package immediately or choose the free trial. The trial requires the owner to enable trials and publish at least one package. Preparing an unpaid first invoice leaves a first trial available. A used trial or previous payment prevents a second trial. A trial allows one account, including while a larger first invoice awaits payment.
+
+On confirmed payment restoring access, the system compares the number of saved accounts with the purchased allowance. When all fit, it requests automatic starts for eligible real accounts on their assigned Windows hosts. Previously running demo workers retain the existing recovery rules. Newly starting a paid account requires a real account. The card reports a pending activation separately from a worker listening for signals. Accounts lacking credentials still require connection.
+
+When four saved accounts belong to a two-account package, all four records and their history stay in place. The customer opens **Billing > Choose trading accounts** and activates up to two. Disabling one frees a slot. The limit applies to simultaneous requests on different accounts. Billing blocks new entries during expiry. Workers can continue protecting existing positions.
+
+### Local verification on November 22
+
+The combined billing, signup, account, authorization, recovery and browser suite passed 363 tests on disposable PostgreSQL. A subsequent focused run passed 50 tests, some repeated from the larger run. It covered the final package cards, customer navigation, the Windows watchdog command with a simulated activation service, concurrent requests for the last slot, release and replacement, duplicate receipts, and the four-to-two downgrade. Public cards were checked at 390, 768 and 1440 pixels. Browser and worker fixtures used synthetic accounts. Observing a payment cause a real host worker to begin listening remains an operational acceptance step. No new environment variables are needed.

@@ -54,7 +54,7 @@ class RecoveryTests(TestCase):
         page=self.client.get('/login/verify/')
         new_secret=page.context['setup_secret'];self.assertNotEqual(new_secret,self.secret)
         self.assertContains(self.client.post('/login/verify/',{'otp':'invalid'}),'valid authenticator')
-        self.assertRedirects(self.client.post('/login/verify/',{'otp':pyotp.TOTP(new_secret).now()}),'/overview/')
+        self.assertRedirects(self.client.post('/login/verify/',{'otp':pyotp.TOTP(new_secret).now()}),'/billing/offers/')
         self.assertEqual(MfaRecoveryCode.objects.filter(user=self.user,used_at__isnull=True).count(),0)
         self.assertTrue(AuthenticationAudit.objects.filter(user=self.user,action='mfa_recovery_completed').exists())
         self.assertEqual(self.client.get('/login/verify/qr/').status_code,404)

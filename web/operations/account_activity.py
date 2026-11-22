@@ -43,6 +43,10 @@ def activities(accounts, *, viewer=None, include_access=True):
         for account in accounts:
             result = results[str(account.pk)]
             notice = access_status(account, at=now, viewer=viewer)
+            if notice.get('pending_activation'):
+                result.update(activated=True, state=notice['title'], message=notice['message'])
+            if notice.get('unselected'):
+                result['activated'] = False
             result['access_notice'] = notice
             result['worker_state'] = result['state']
             if notice['blocked']:

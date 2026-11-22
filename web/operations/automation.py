@@ -181,41 +181,56 @@ def verified_manifest(account,preset):
 def set_automation(actor,account_id,enable):
     from trading.account_lock import account_change
     with account_change(account_id):
-        return _set_automation(actor,account_id,enable)
+        from billing.account_choices import release, select_for_activation
+        account = enrollment.account_access(actor, account_id)
+        generation = select_for_activation(account) if enable else None
+        try:
+            result = _set_automation(actor, account_id, enable)
+        except Exception:
+            if generation:
+                release(account_id, generation)
+            raise
+        if not enable:
+            release(account_id)
+        return result
 
 
 def resume_automation(actor,account_id,request_id,*,source='web'):
     """One account-card action; the host performs reconciliation before restart."""
     from trading.account_lock import account_change
-    from .account_activity import activities
-    from .models import AccountProcess
     from uuid import UUID
     try:request_id=UUID(str(request_id))
     except (ValueError,TypeError):raise ValidationError('Refresh the account page before requesting recovery.') from None
     with account_change(account_id):
-        account=enrollment.account_access(actor,account_id)
-        if not subscription_access(account)['eligible']:
-            raise ValidationError('An eligible subscription or trial is required for this account.')
-        if not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
-            raise ValidationError('Choose Activate trading first. This account is currently disabled.')
-        if not AccountProcess.objects.filter(account=account).exists():
-            raise ValidationError('Initial activation is still pending. Wait for the first worker status.')
-        require_execution_services()
-        preset=preset_for(account)
-        ensure_host(preset.template.host,preset.actor)
-        from .managed_host import observed
-        if observed(preset.template.host.pk).get('account_resume_supported') is not True:
-            raise ValidationError('The trading service has not loaded the new recovery controls yet. The administrator must complete the service update.')
-        state=activities([account])[str(account.pk)]['state']
-        if state=='Listening for signals':return 'This account is already listening for signals.'
-        if state in ('Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'):
-            return 'Recovery is already in progress. The status below will update automatically.'
-        control(actor,account.pk,'resume',request_id,'Resume requested from account card',source=source,
-                own_account=actor.pk==account.owner_id)
-        return 'Resume requested. Checking existing trades before restarting; watch the status below.'
+        return _resume_locked(actor, account_id, request_id, source=source)
 
 
-def _set_automation(actor,account_id,enable):
+def _resume_locked(actor, account_id, request_id, *, source, reason='Resume requested from account card'):
+    from .account_activity import activities
+    from .models import AccountProcess
+    account=enrollment.account_access(actor,account_id)
+    if not subscription_access(account)['eligible']:
+        raise ValidationError('An eligible subscription or trial is required for this account.')
+    if not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+        raise ValidationError('Choose Activate trading first. This account is currently disabled.')
+    if not AccountProcess.objects.filter(account=account).exists():
+        raise ValidationError('Initial activation is still pending. Wait for the first worker status.')
+    require_execution_services()
+    preset=preset_for(account)
+    ensure_host(preset.template.host,preset.actor)
+    from .managed_host import observed
+    if observed(preset.template.host.pk).get('account_resume_supported') is not True:
+        raise ValidationError('The trading service has not loaded the new recovery controls yet. The administrator must complete the service update.')
+    state=activities([account])[str(account.pk)]['state']
+    if state=='Listening for signals':return 'This account is already listening for signals.'
+    if state in ('Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'):
+        return 'Recovery is already in progress. The status below will update automatically.'
+    control(actor,account.pk,'resume',request_id,reason,source=source,
+            own_account=actor.pk==account.owner_id)
+    return 'Resume requested. Checking existing trades before restarting; watch the status below.'
+
+
+def _set_automation(actor,account_id,enable, *, source='web', reason='Activated from account card'):
     account=enrollment.account_access(actor,account_id)
     if not enable:
         return control(actor,account.pk,'stop',uuid4(),'Disabled from account card',source='web',
@@ -266,7 +281,7 @@ def _set_automation(actor,account_id,enable):
             PlatformControl.objects.get_or_create(pk=1,defaults={'entries_blocked':False})
         if not PlatformControl.objects.filter(pk=1,entries_blocked=False).exists():
             raise ValidationError('The owner has stopped new entries for this platform.')
-        event=control(actor,account.pk,'start',uuid4(),'Activated from account card',source='web',
+        event=control(actor,account.pk,'start',uuid4(),reason,source=source,
                       own_account=actor.pk==account.owner_id)
     # The scheduler-owned host checks committed intent before opening workers.
     ensure_host(preset.template.host,preset.actor)

@@ -17,9 +17,10 @@ def activate_selected(actor,invoice_id,account_ids):
     if len(accounts)!=len(ids):raise ValidationError('Every selected account must belong to this invoice’s customer.')
     from operations.automation import set_automation
     from operations.models import AccountRuntimeControl
+    from operations.entry_access import subscription_access
     results=[]
     for account in accounts:
-        if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+        if AccountRuntimeControl.objects.filter(account=account,desired='running').exists() and subscription_access(account)['eligible']:
             results.append((account.label,'Already activated; billing eligibility is checked automatically.'));continue
         try:
             set_automation(actor,account.pk,True)

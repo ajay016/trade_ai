@@ -29,7 +29,7 @@ def subscription_access(account, *, at=None):
     from trading.partner_verification import original_payment_due
     if original_payment_due(account.owner_id, now):
         return {'eligible':False,'code':'ORIGINAL_PROFILE_RECOVERY','state':'blocked','access_until':None,'slots':0}
-    sub=Subscription.objects.filter(owner_id=account.owner_id).first()
+    sub=Subscription.objects.select_related('package').filter(owner_id=account.owner_id).first()
     if sub is None:
         return {'eligible':False,'code':'SUBSCRIPTION_REQUIRED','state':'missing','access_until':None,'slots':0}
     access=entitlement(sub,now)
@@ -40,6 +40,16 @@ def subscription_access(account, *, at=None):
         if others>=1:
             return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
         return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
+    from billing.models import PackageAccountChoice
+    choice = PackageAccountChoice.objects.filter(pk=account.pk).first()
+    if choice:
+        if account.environment != 'live' and not choice.selected:
+            return {'eligible':False, 'code':'PAID_REAL_ACCOUNT_REQUIRED', **access}
+        if not choice.selected:
+            from billing.account_choices import occupied
+            return {'eligible':False, 'code':'PACKAGE_ACCOUNT_NOT_SELECTED',
+                    'remaining':max(0, access['slots'] - occupied(account.owner_id)), **access}
+        return {'eligible':True, 'code':'SUBSCRIPTION_ACCESS_ACTIVE', **access}
     count=TradingAccount.objects.filter(owner_id=account.owner_id).count()
     if count>access['slots']:
         # Do not silently choose which customer's accounts survive a capacity

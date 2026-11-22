@@ -140,8 +140,9 @@ class CommercialTests(TestCase):
         self.assertTrue(PackageVersion.objects.get(pk=self.profit.pk).active)
 
     def test_signed_up_customer_reservation_blocks_deletion_and_get_only_confirms(self):
-        from .commercial import reserve_signup
-        reserve_signup(self.user,'paid:'+str(self.monthly.pk))
+        from .models import SignupSelection
+        # Historical selections still protect the original catalogue version.
+        SignupSelection.objects.create(owner=self.user, package=self.monthly, trial=False)
         self.client.force_login(self.root)
         path=f'/packages/{self.monthly.pk}/delete/'
         self.assertContains(self.client.get(path),'Cancel')
@@ -282,6 +283,20 @@ class CommercialTests(TestCase):
         paid=record_payment(self.root,inv.pk,amount=Decimal(100),currency='USD',paid_at=at(11),method='bank',reference='paid',at=at(12))
         response=self.client.post(path,{'action':'void','payment_id':paid.pk,'reason':'test'})
         self.assertContains(response,'already granted paid access',status_code=400)
+
+    def test_unpaid_quote_leaves_one_explicit_trial_available(self):
+        sub = choose_plan(self.user, self.monthly.pk, slots=4)
+        invoice = sub.invoices.get()
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get('/billing/offers/'), 'Start free trial')
+        self.assertEqual(self.client.post('/billing/offers/', {'package':'trial', 'accounts':1}).status_code, 302)
+        sub.refresh_from_db()
+        self.assertEqual(entitlement(sub)['slots'], 1)
+        self.assertEqual(sub.slots, 4)
+        self.assertEqual(sub.invoices.get().pk, invoice.pk)
+        self.assertContains(self.client.get('/billing/offers/'), '<button disabled>Trial active</button>', html=True)
+        with self.assertRaises(ValidationError):
+            choose_plan(self.user, self.monthly.pk, trial=True)
 
     def test_trial_can_prepare_paid_bundle_invoice_without_early_access(self):
         from .commercial import request_paid_access

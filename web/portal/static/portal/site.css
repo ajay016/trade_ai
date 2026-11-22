@@ -39,3 +39,12 @@
 .message-inbox .inline-choice input[type="checkbox"]{width:20px;height:20px;min-height:20px;margin:0;flex:0 0 20px}
 .email-diagnostics{overflow-wrap:anywhere;display:grid;gap:20px}
 .email-diagnostics pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:12px}
+
+.package-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;margin:1.25rem 0 2rem}
+.package-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.7rem;padding:1.35rem;border:1px solid var(--desk-line);border-radius:16px;background:var(--desk-surface);color:var(--desk-ink)}
+.package-card.highlighted{outline:2px solid var(--desk-accent)}.package-kind{font-size:.8rem;font-weight:650;color:var(--desk-accent-ink)}
+.package-card h2,.package-card p{margin:0}.package-card .package-price{font-size:1.5rem;font-weight:700}.package-price small{font-size:.9rem;font-weight:500}
+.package-card>form,.package-card>.button,.package-card>button{margin-top:auto}.package-card button,.package-card .button{border-radius:9px;padding:.7rem 1rem;font:inherit}
+.package-card button.primary,.package-card .primary.button{border:1px solid var(--desk-accent);background:var(--desk-accent);color:var(--desk-action-ink)}
+
+[data-slot-actions][inert] { opacity: .55; }

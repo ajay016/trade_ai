@@ -115,7 +115,7 @@ def verify_payment(checkout_id, payment_id, *, event_digest=None):
                 else:
                     payment.amount=item.amount;payment.credited=True;payment.save()
                     settle_verified_invoice(invoice.pk, 'crypto:'+str(item.pk), invoice.amount, invoice.currency, paid_at)
-                    item.state='paid';item.explanation='Payment verified. Billing access is updated; deliberately disabled accounts remain disabled.'
+                    item.state='paid';item.explanation='Payment verified. Open Accounts to see which accounts your package covers.'
             elif item.state not in ('paid','sandbox_verified','review'):
                 item.state='pending' if status not in ('failed','expired','refunded') else 'review'
                 item.explanation='Payment is not complete yet. No new paid access has been granted.'

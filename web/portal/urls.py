@@ -6,7 +6,9 @@ from .telegram_login import connection as telegram_connection
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
 from billing import catalogue as billing_catalogue
-urlpatterns += [path('billing/offers/', billing_catalogue.offers, name='customer-offers'),
+urlpatterns += [path('pricing/', billing_catalogue.pricing, name='public-pricing'),
+                path('pricing/select/<str:choice>/', billing_catalogue.select_offer, name='select-offer'),
+                path('billing/offers/', billing_catalogue.offers, name='customer-offers'),
                 path('billing/sales/', billing_catalogue.sales, name='sales-enquiries')]
 from billing import portal as billing_portal
 urlpatterns += [path('packages/settings/',billing_portal.settings),path('subscribe/',billing_portal.choose),

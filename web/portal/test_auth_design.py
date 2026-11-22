@@ -29,7 +29,7 @@ class AuthDesignTests(StaticLiveServerTestCase):
             self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             page.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(secret).now())
             page.get_by_role('button',name='Verify and sign in',exact=True).click()
-            expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+            expect(page.get_by_role('heading',name='Compare packages',exact=True)).to_be_visible()
             browser.close()
 
     def test_responsive_forms_navigation_and_password_visibility(self):

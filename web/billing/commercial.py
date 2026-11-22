@@ -19,37 +19,6 @@ def audit(actor, sub, action, **data):
 
 
 @transaction.atomic
-def reserve_signup(owner, selection):
-    from .models import SignupSelection
-    if not selection:
-        return
-    if not isinstance(selection,str):
-        raise ValidationError('Choose an available trial or package.')
-    try:
-        mode, package_id = selection.split(':',1)
-        if mode not in ('trial','paid'):raise ValueError
-        package = PackageVersion.objects.select_for_update().get(pk=package_id,active=True)
-    except (ValueError,PackageVersion.DoesNotExist):
-        raise ValidationError('Choose an available trial or package.') from None
-    policy,_=BillingPolicy.objects.get_or_create(pk=1)
-    if mode=='trial' and not policy.trial_enabled:
-        raise ValidationError('Trials are currently unavailable.')
-    SignupSelection.objects.create(owner=owner,package=package,trial=mode=='trial')
-
-
-def fulfill_signup(owner):
-    from .models import SignupSelection
-    selected=SignupSelection.objects.select_for_update().filter(owner=owner,fulfilled_at__isnull=True).first()
-    if not selected or not selected.package.active:
-        return
-    policy,_=BillingPolicy.objects.get_or_create(pk=1)
-    if selected.trial and not policy.trial_enabled:
-        return
-    choose_plan(owner,selected.package_id,trial=selected.trial)
-    selected.fulfilled_at=timezone.now();selected.save(update_fields=['fulfilled_at'])
-
-
-@transaction.atomic
 def configure_policy(actor, **changes):
     root_required(actor)
     fields = ('trial_days','trial_enabled','automatic_grace_days','max_extension_days')
@@ -129,6 +98,19 @@ def manage_package(actor, package_id, operation):
     return f'{label} is now available for signup.' if active else f'{label} is closed to new signups. Existing subscriptions keep their terms.'
 
 
+def trial_available(owner, sub, policy):
+    if owner.ever_paid_at or not policy.trial_enabled or policy.trial_days < 1:
+        return False
+    if sub is None:
+        return True
+    if any((sub.trial_start, sub.trial_end, sub.paid_through, sub.profit_started_at,
+            sub.cancelled_at, sub.payment_hold)):
+        return False
+    return (sub.invoices.filter(kind__in=('monthly', 'joining'), paid_at__isnull=True,
+                                review_required=False).exists()
+            and not sub.invoices.filter(paid_at__isnull=False).exists())
+
+
 @transaction.atomic
 def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     """Verified customers choose their own plan; this never confirms payment."""
@@ -144,11 +126,18 @@ def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     package.cost(slots)
     if not trial and (package.billing_type=='profit_share' or package.mode=='fixed'):slots=package.bundle_size
     elif not trial and package.mode=='bundle':slots=((slots+package.bundle_size-1)//package.bundle_size)*package.bundle_size
-    if Subscription.objects.filter(owner=owner).exists():
-        raise ValidationError('You already have a subscription. Use your billing page to manage it.')
+    existing = Subscription.objects.select_for_update().filter(owner=owner).first()
     policy, _ = BillingPolicy.objects.get_or_create(pk=1)
-    if trial and (owner.ever_paid_at or not policy.trial_enabled or policy.trial_days < 1):
+    if trial and not trial_available(owner, existing, policy):
         raise ValidationError('A new trial is not available for this customer.')
+    if existing:
+        if not trial:
+            raise ValidationError('You already have a subscription. Use your billing page to manage it.')
+        existing.trial_start = now
+        existing.trial_end = now + timedelta(days=policy.trial_days)
+        existing.save(update_fields=['trial_start', 'trial_end'])
+        audit(actor, existing, 'trial_granted', package=str(existing.package_id), days=policy.trial_days)
+        return existing
     sub = Subscription.objects.create(owner=owner, package=package, slots=1 if trial else slots,
         trial_start=now if trial else None, trial_end=now+timedelta(days=policy.trial_days) if trial else None)
     audit(actor, sub, 'plan_selected', package=str(package.pk), trial=trial, slots=sub.slots)

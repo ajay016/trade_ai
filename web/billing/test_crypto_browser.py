@@ -32,7 +32,7 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
                 go('/login/');page.get_by_label('Email',exact=True).fill(email)
                 page.get_by_label('Password',exact=True).fill('fixture-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
-                expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+                expect(page.get_by_role('heading',name='Overview' if email == root.email else 'Compare packages',exact=True)).to_be_visible()
             def widths(name):
                 for width in (1440,768,390):
                     page.set_viewport_size({'width':width,'height':960})

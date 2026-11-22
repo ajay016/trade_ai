@@ -85,9 +85,6 @@ def prepare_change(change_id, *, at=None):
     if reason:return blocked(item,reason)
     if sub.invoices.filter(kind__in=('profit','profit_adjustment'),paid_at__isnull=True,amount__gt=0).exists():
         return blocked(item,'Pay the outstanding profit-sharing invoices before changing packages.')
-    from trading.models import TradingAccount
-    if TradingAccount.objects.filter(owner_id=sub.owner_id).count()>item.slots:
-        return blocked(item,'Your saved accounts exceed the new package allowance. Remove unused accounts before switching.')
     lifetime=LifetimeMembership.objects.filter(owner_id=sub.owner_id).exists()
     sub.invoices.filter(kind__in=('monthly','joining'),paid_at__isnull=True).update(
         review_required=True,review_reason='Superseded by the requested package change. Do not pay this invoice.')
@@ -115,10 +112,12 @@ def apply_change(item, sub, paid_at, invoice=None):
         sub.profit_started_at=paid_at
         if invoice:LifetimeMembership.objects.get_or_create(owner_id=sub.owner_id,defaults={'package':item.target,'paid_at':paid_at,'invoice':invoice})
     sub.save()
+    from .account_choices import allocate
+    allocate(sub, timezone.now())
     # Earlier subscriptions' scheduled overrides cannot leak into a new period.
     from .models import BillingProgress
     BillingProgress.objects.filter(subscription=sub).update(next_day=paid_at.astimezone(utc.utc).date())
-    item.state='completed';item.completed_at=paid_at;item.explanation='Package changed. Account controls still respect your activation choices.';item.save()
+    item.state='completed';item.completed_at=paid_at;item.explanation='Package changed. Open Accounts to see trading access under your new allowance.';item.save()
 
 
 def settle_change(invoice,sub,paid_at):
@@ -128,7 +127,4 @@ def settle_change(invoice,sub,paid_at):
     # A pending order can fill after the change invoice was prepared.
     reason=final_profit_blocker(sub,paid_at)
     if reason:raise ValidationError(reason)
-    from trading.models import TradingAccount
-    if TradingAccount.objects.filter(owner_id=sub.owner_id).count()>item.slots:
-        raise ValidationError('Saved accounts exceed the new package allowance; resolve account capacity before settling this invoice.')
     apply_change(item,sub,paid_at,invoice)

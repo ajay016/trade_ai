@@ -89,7 +89,7 @@ def lookup(uid):
 def register(request):
     try:
         mail_ready()
-        body=payload(request,{"username","email","password","billing_selection"})
+        body=payload(request,{"username","email","password"})
         email=email_address(body)
         username=body.get("username",'user_'+uuid.uuid4().hex).strip()
         User._meta.get_field("username").clean(username,None)
@@ -99,8 +99,6 @@ def register(request):
             return JsonResponse({"error":"identity_rate_limited","detail":"Too many identity requests. Wait 15 minutes."},status=429)
         with transaction.atomic():
             user=User.objects.create_user(username,email,body["password"],is_active=False,signup_pending=True)
-            from billing.commercial import reserve_signup
-            reserve_signup(user,body.get('billing_selection',''))
             AuthenticationAudit.objects.create(user=user,action="signup_requested")
         send_identity(user,"verify")
     except IntegrityError:
@@ -166,12 +164,7 @@ def confirm_link(request, purpose):
                 user.is_active=True
                 user.signup_pending=False
             user.save()
-            if purpose=='verify':
-                from billing.commercial import fulfill_signup
-                fulfill_signup(user)
             AuthenticationAudit.objects.create(user=user,action="email_verified" if purpose=="verify" else "password_reset")
     except (ValueError,KeyError,TypeError,ValidationError):
         return JsonResponse({"error":"invalid_identity_link","detail":"The link or password is invalid, expired or already used. Request a new link if needed."},status=400)
-    # Verification may fulfill an explicitly selected trial; it never starts a
-    # session or worker, and never confirms paid access. Reset grants no trial.
     return JsonResponse({"status":"Email verified. Sign in with your password." if purpose=="verify" else "Password updated. Sign in again; owners still need their authenticator."})

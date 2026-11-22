@@ -79,6 +79,10 @@
     }, {once:true});
     try {
       const response = await fetch(link.href, {headers:{'X-Requested-With':'XMLHttpRequest'}, cache:'no-store'});
+    if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
+      location.assign(response.url);
+      return;
+    }
       const form = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('[data-registration]');
       if (!response.ok || !form) throw new Error();
       if (!modal.open) return;
@@ -126,6 +130,10 @@
         method: refresh ? 'GET' : 'POST', body, credentials: 'same-origin', cache: 'no-store',
         headers: {'X-Requested-With':'XMLHttpRequest'},
       });
+    if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
+      location.assign(response.url);
+      return;
+    }
       if (response.redirected && new URL(response.url).pathname === '/login/') {
         throw new Error('Your owner or customer session expired. Sign in again before continuing.');
       }
@@ -204,6 +212,10 @@ document.addEventListener('submit', async event => {
   try {
     const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
       headers:{'X-Requested-With':'XMLHttpRequest'}});
+    if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
+      location.assign(response.url);
+      return;
+    }
     if (response.redirected) throw new Error('Sign in again to manage this account.');
     const result=await response.json();
     if (!response.ok) throw new Error(result.error || 'Account action failed.');
@@ -260,6 +272,8 @@ async function refreshAutomationCards() {
         link.href=notice.action_url || '#';
         link.textContent=notice.action || '';
       }
+      const container=scope.closest('.broker-card') || scope;
+      container.querySelectorAll('[data-slot-actions]').forEach(actions => { actions.inert=Boolean(notice.card_locked); });
       const resume=scope.querySelector('[data-account-resume]');
       if(resume){
         resume.hidden=!data.activated || notice.can_resume===false;
@@ -282,7 +296,7 @@ async function refreshAutomationCards() {
       }
       const button=scope.querySelector('form[data-account-automation] button');
       if (button && button.form.dataset.busy!=='true') {
-        button.disabled=!data.activated && notice.blocked && notice.can_resume===false;
+        button.disabled=!data.activated && notice.blocked && notice.can_resume===false && !notice.can_select;
         button.classList.toggle('primary',!data.activated);
         button.value=data.activated?'disable':'activate';
         button.textContent=data.activated?'Disable automation':'Activate trading';

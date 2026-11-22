@@ -1293,6 +1293,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         if otp:
             self.page.get_by_label('Authenticator code',exact=True).fill(otp)
             self.page.get_by_role('button',name='Verify and sign in',exact=True).click()
+        import re
+        self.page.wait_for_url(re.compile(r'/(overview|billing/offers)/$'))
+        if self.page.url.endswith('/billing/offers/'):
+            self.go('/overview/')
         expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
     def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
 

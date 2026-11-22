@@ -77,7 +77,8 @@ def invoke(request, view, payload=None, **kwargs):
 
 @require_http_methods(["GET"])
 def home(request):
-    return render(request, "portal/home.html", {"packages": PackageVersion.objects.filter(active=True).order_by('name','version')[:100]})
+    from billing.catalogue import public_context
+    return render(request, "portal/home.html", public_context())
 
 
 AUTH = {
@@ -107,14 +108,14 @@ def auth_page(request, page="login", owner_only=False):
     error = None
     if request.method == "POST":
         payload = {k: request.POST.get(k, "") for k in fields}
-        if page == 'register':payload['billing_selection']=request.POST.get('billing_selection','')
         if page == 'login':
             from accounts.web_login import begin
             try:
                 # MFA is a separate, unauthenticated second step for both roles.
                 email=request.POST.get('email',request.POST.get('username',''))
                 ready=begin(request,email,request.POST.get('password',''),owner_only=owner_only)
-                return redirect(('/admin/' if owner_only else '/overview/') if ready else '/login/verify/')
+                from billing.catalogue import landing
+                return redirect(landing(request, owner_only) if ready else '/login/verify/')
             except ValidationError as exc:
                 error=exc.messages[0]
         else:
@@ -426,13 +427,45 @@ class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 
 
-@sensitive_post_parameters('password', 'login')
-@sensitive_variables()
+def _account_edit_redirect(request, account):
+    if request.user.is_superuser:
+        return None
+    required = _account_plan_redirect(request)
+    if required:
+        return required
+    from operations.entry_access import subscription_access
+    access = subscription_access(account)
+    if access['code'] == 'ORIGINAL_PROFILE_RECOVERY':
+        from trading.partner_verification import RECOVER_PROFILE
+        messages.error(request, RECOVER_PROFILE)
+        return redirect('/billing/')
+    if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED' and not access['remaining']:
+        messages.error(request, 'All trading slots are in use. Disable an active account or choose a larger package.')
+        return redirect(f"/billing/offers/?accounts={access['slots'] + 1}")
+    return None
+
+
+def _account_plan_redirect(request):
+    if request.user.is_superuser:
+        return None
+    from billing.models import Subscription
+    from billing.services import entitlement
+    sub = Subscription.objects.select_related('package').filter(owner=request.user).first()
+    if sub and entitlement(sub)['state'] in ('paid', 'trial', 'grace'):
+        return None
+    return redirect(reverse('customer-offers') + '?access=required')
+
+
 @never_cache
 @require_http_methods(['GET','POST'])
+@sensitive_post_parameters('password', 'login')
+@sensitive_variables()
 def account_register(request):
     if not allowed(request):
         return redirect('/login/')
+    plan_required = _account_plan_redirect(request)
+    if plan_required:
+        return plan_required
     error = None
     if request.method == 'POST':
         inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -527,6 +560,9 @@ def account_connection(request, account_id):
         account = account_access(request.user, account_id)
         prepared = TerminalPreparation.objects.filter(pk=account_id, code__in=READY_PREPARATIONS).exists()
         if request.method == 'POST':
+            denied = _account_edit_redirect(request, account)
+            if denied:
+                return denied
             action = request.POST.get('action')
             if action == 'enroll':
                 # Loopback HTTP is allowed only for local development. Never
@@ -590,6 +626,10 @@ def account_connection(request, account_id):
     account.activated=AccountRuntimeControl.objects.filter(pk=account_id,desired='running').exists()
     from operations.account_access_status import access_status
     account.access_notice=access_status(account,viewer=request.user)
+    if account.access_notice.get("pending_activation"):
+        account.activated=True
+    if account.access_notice.get("unselected"):
+        account.activated=False
     info = status(request.user,account_id)
     quote=lambda value:"'"+str(value).replace("'","''")+"'"
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
@@ -900,6 +940,10 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                      TradingAccount.visible_to(request.user).filter(pk__in=keys).select_related('owner')}
             for row in displayed:
                 row['access_notice']=notices.get(str(row['id']))
+                if (row['access_notice'] or {}).get('pending_activation'):
+                    row['activated']=True
+                if (row['access_notice'] or {}).get('unselected'):
+                    row['activated']=False
         if page=='accounts' and not account_id:
             from operations.models import BrokerEnrollment
             # Limit this lookup to accounts already selected by tenant-scoped pagination.
@@ -1000,6 +1044,9 @@ def account_lots(request, account_id):
     account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
     error=None
     if request.method=='POST':
+        denied = _account_edit_redirect(request, account)
+        if denied:
+            return denied
         try:
             lot_rules.save(request.user,account_id,request.POST.getlist('floor'),request.POST.getlist('lot'),
                            request.POST.get('revision'), request.POST.get('confirm')=='on', reset=request.POST.get('action')=='reset',
@@ -1020,6 +1067,10 @@ def account_automation(request,account_id):
     action=request.POST.get('action')
     if action not in ('activate','disable','resume'):
         return HttpResponse('Unknown account action',status=400)
+    if action in ('activate', 'resume'):
+        plan_required = _account_plan_redirect(request)
+        if plan_required:
+            return plan_required
     try:
         if action=='resume':
             try:request_id=uuid.UUID(request.POST.get('request_id',''))
@@ -1057,6 +1108,9 @@ def account_removal(request,account_id):
     account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
     error=None
     if request.method=='POST':
+        denied = _account_edit_redirect(request, account)
+        if denied:
+            return denied
         try:
             confirm=request.POST.get('confirmation')
             cfg=AccountConfiguration.objects.filter(account=account,state='APPROVED').first()

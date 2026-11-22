@@ -37,7 +37,8 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         # Root recovery of an existing worker must remain available to protect
         # positions after billing expiry. Only new trial activations consume a
         # slot here; fresh per-entry checks still enforce all billing deadlines.
-        if not already_active and access['state']=='trial' and not access['eligible']:
+        if not already_active and not access['eligible'] and (access['state']=='trial' or
+                access['code'] in ('PACKAGE_ACCOUNT_NOT_SELECTED', 'PAID_REAL_ACCOUNT_REQUIRED')):
             raise ValidationError('ACCOUNT_CAPACITY_REQUIRES_REVIEW')
     if self_service:
         from .entry_access import subscription_access

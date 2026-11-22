@@ -29,7 +29,13 @@ class Command(BaseCommand):
             from operations.host_reload import reload_services
             self.stdout.write(reload_services(host,actor,confirmed=options['confirm_interruption']))
         elif options['check']:
-            self.stdout.write(recover_host(host, actor))
+            recovery = recover_host(host, actor)
+            if host.enabled and host.name == settings.LOCAL_MT5_NODE:
+                from billing.account_choices import process_due
+                handled = process_due(host)
+                if handled:
+                    recovery = f'Package activation requests processed: {handled}.'
+            self.stdout.write(recovery)
         elif options['recovery_task']:
             self.stdout.write(schedule_recovery(host, actor, options['recovery_task']))
         elif options['scheduled']:

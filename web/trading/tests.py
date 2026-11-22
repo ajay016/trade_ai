@@ -39,6 +39,13 @@ class CapacityTests(TestCase):
         other_sub=grant_trial(self.root,self.other,self.package,1)
         other_sub.slots=4;other_sub.paid_through=other_sub.trial_end;other_sub.save()
 
+    def test_unpaid_four_account_quote_does_not_expand_current_trial(self):
+        self.sub.paid_through = None
+        self.sub.save()
+        create_draft_account(self.owner, payload())
+        with self.assertRaisesMessage(ValidationError, 'All subscribed account slots'):
+            create_draft_account(self.owner, payload('3456789'))
+
     def test_owner_can_register_without_a_subscription_or_slot_limit(self):
         from billing.models import Subscription
         for n in range(5):

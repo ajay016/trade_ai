@@ -96,7 +96,7 @@ class CustomerVerificationBrowserTests(StaticLiveServerTestCase):
             setup=customer.locator('.auth-setup code').inner_text()
             customer.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(setup).now())
             customer.get_by_role('button',name='Verify and sign in',exact=True).click()
-            expect(customer.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+            expect(customer.get_by_role('heading',name='Compare packages',exact=True)).to_be_visible()
             self.assertEqual(customer.get_by_role('link',name='Customers',exact=True).count(),0)
             admin.reload()
             expect(admin.get_by_text('Verified',exact=True)).to_be_visible()

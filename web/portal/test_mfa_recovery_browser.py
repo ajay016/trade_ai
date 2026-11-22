@@ -43,7 +43,7 @@ class RecoveryBrowserTests(StaticLiveServerTestCase):
                 new_secret=page.locator('.auth-setup code').inner_text()
                 page.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(new_secret).now())
                 page.get_by_role('button',name='Verify and sign in',exact=True).click()
-                expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
+                expect(page.get_by_role('heading',name='Overview' if owner else 'Compare packages',exact=True)).to_be_visible()
                 page.goto(self.live_server_url+'/profile/')
                 page.get_by_role('link',name='Security and backup codes').click()
                 expect(page.get_by_role('heading',name='Authenticator recovery',exact=True)).to_be_visible()
@@ -60,7 +60,7 @@ class RecoveryBrowserTests(StaticLiveServerTestCase):
                 page.get_by_label('Password',exact=True).fill('fixture-password')
                 page.get_by_label('Fresh authenticator code',exact=True).fill(pyotp.TOTP(new_secret).now())
                 page.get_by_role('button',name='Generate backup codes').click()
-                expect(page.get_by_role('status')).to_contain_text('New codes created')
+                expect(page.get_by_role('status').filter(has_text='New codes created')).to_be_visible()
                 expect(page.locator('[aria-label="New backup codes"] li')).to_have_count(10)
                 for width in (390,768,1440):
                     page.set_viewport_size({'width':width,'height':900})

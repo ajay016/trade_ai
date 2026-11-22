@@ -117,7 +117,7 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
 
     Payment adapters must verify receipt before invoking this function.
     Per-entry product access checks consume these entitlements separately from
-    broker/risk checks; settlement does not start workers or send orders.
+    broker/risk checks. Settlement queues eligible account activations for the assigned host.
     """
     sub_id = Invoice.objects.values_list("subscription_id",flat=True).get(pk=invoice_id)
     sub = Subscription.objects.select_for_update().select_related("owner").get(pk=sub_id)
@@ -139,6 +139,9 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
             raise ValidationError('Verified crypto receipts do not cover this invoice.')
     if invoice.manual_payments.filter(voided_at__isnull=True).exists() and reference != 'manual:'+str(invoice.pk) and not crypto_reference:
         raise ValidationError('This invoice has partial manual payments. Record only its remaining balance through the payment screen.')
+    from .account_choices import allocate
+    now = timezone.now()
+    restore = entitlement(sub, now)['state'] not in ('paid', 'grace')
     if invoice.kind=='package_change':
         from .transitions import settle_change
         settle_change(invoice,sub,paid_at)
@@ -158,6 +161,8 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
         invoice.paid_at, invoice.payment_reference = paid_at, reference
         invoice.save(update_fields=['paid_at','payment_reference'])
         get_user_model().objects.filter(pk=sub.owner_id,ever_paid_at__isnull=True).update(ever_paid_at=paid_at)
+        if restore:
+            allocate(sub, now)
         return invoice
     if sub.paid_through:
         expiry = resumed_expiry(invoice.period_start,invoice.period_end,invoice.access_end,paid_at)
@@ -193,6 +198,8 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     invoice.paid_at, invoice.service_end, invoice.payment_reference = paid_at, expiry, reference
     invoice.save(update_fields=["paid_at","service_end","payment_reference"])
     get_user_model().objects.filter(pk=sub.owner_id,ever_paid_at__isnull=True).update(ever_paid_at=paid_at)
+    if restore:
+        allocate(sub, now)
     return invoice
 
 

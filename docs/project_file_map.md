@@ -5881,3 +5881,6 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 8.4f / 8.3: web/operations/enrollment_probe.py records broker permission alongside authenticated identity. web/operations/enrollment.py runs the partner check after real login proof. web/operations/automation.py rechecks a restricted login before execution setup, and web/portal/recovery_feedback.py explains broker-disabled trading.
 
 8.4f / 8.3: web/portal/views.py rejects a newly proved conflict during Add account. web/trading/account_removal.py discards that new registration while preserving the cross-profile identity link.
+
+- `web/billing/catalogue.py` and `web/billing/templates/billing/offer_cards.html` serve public and panel offers, sign-in handoff and the owner preview.
+- `web/billing/account_choices.py` allocates trading slots under the subscription lock and delivers queued activation requests on the assigned host. `web/billing/test_account_choices.py` covers duplicate receipts, queued recovery and competing slot reservations.

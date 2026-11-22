@@ -1,16 +1,6 @@
 {% extends 'billing/shell.html' %}{% block billing_body %}
-<section class="panel billing-compact"><h2>Compare packages</h2>
-<form method="get">{{ form.as_p }}<button class="primary" type="submit">Show eligible packages</button></form></section>
-<div class="billing-columns offer-grid">{% for offer,total in choices %}
-<section class="panel"><h2>{{ offer.name }}</h2>
-<p><strong>{{ offer.currency }} {{ total }}</strong>
-{% if offer.billing_type == 'profit_share' %}one-time joining fee · up to {{ offer.bundle_size }} accounts</p>
-<p>The platform receives {{ offer.share_percent }}% of daily net profit from closed system positions when it exceeds {{ offer.currency }} {{ offer.minimum_profit }}. Daily payments are normally due by 06:00 UTC the following day.
-{% elif offer.mode == 'fixed' %}per month · up to {{ offer.bundle_size }} accounts
-{% else %}per month for {{ count }} requested account{{ count|pluralize }}{% endif %}</p>
-{% if sub.paid_through and sub.package_id != offer.pk %}<p>Your current monthly access continues until its paid end date.</p>{% endif %}
-{% if sub.package_id == offer.pk and not sub.cancelled_at and sub.paid_through or sub.package_id == offer.pk and not sub.cancelled_at and sub.profit_started_at %}<strong>Current package</strong>{% else %}
-<form method="post">{% csrf_token %}<input type="hidden" name="package" value="{{ offer.pk }}"><input type="hidden" name="accounts" value="{{ count }}">
-<button class="primary" type="submit">Confirm {{ offer.name }}</button></form>{% endif %}</section>
-{% empty %}<section class="panel">No published package matches this account count.</section>{% endfor %}</div>
-<section class="panel"><h2>Custom package</h2><a class="button" href="{% url 'sales-enquiries' %}">Contact sales</a></section>{% endblock %}
+{% if request.GET.access == 'required' %}<p class="notice" role="alert">Choose a package or renew your subscription before managing trading accounts.</p>{% endif %}
+{% if preview %}<p class="notice">Customer preview · Purchases are disabled here.</p>{% endif %}
+{% if sub.trial_end and not sub.paid_through and not sub.profit_started_at %}<p>Your trial deadline is {{ sub.trial_end|date:'d M Y, H:i' }} UTC. Choose a paid package to continue beyond it.</p>{% endif %}
+<section><h2>Compare packages</h2><form method="get" class="bill-filter">{{ form.as_p }}<button class="primary">Show eligible packages</button></form>
+{% include 'billing/offer_cards.html' %}</section>{% endblock %}

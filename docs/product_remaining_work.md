@@ -212,3 +212,11 @@ No new environment variables for this continuation. Existing IC Markets/Exness e
 - [x] **8.2 / 8.3** - Separate owner screens for free trial availability and duration, monthly plan/grace management, and profit-sharing terms.
 
 See the [billing plan](product_billing_profit_sharing_plan.md#local-pc--open-package-work-november-21) for the current behavior and acceptance criteria.
+
+### November 22 - existing 8.1 / 8.2 / 8.3 / 8.4 / 8.6 / 8.8c
+
+**Local PC.** Signup and verification lead to panel package selection. Public and panel package cards, owner preview, trial eligibility, payment-based slot allocation and the Windows host activation queue are implemented. Test account selection against disposable PostgreSQL and simulated workers. A real host listening after a new qualifying payment is a separate operational acceptance step. See [package navigation and account rules](packages.md).
+
+**Live server.** Deploy the additive billing migration, matching web and worker versions, and the existing scheduled Windows recovery task. Verify the host consumes committed starts after a process restart.
+
+**Payment + email.** Confirm production merchant checkout and provider receipt delivery once the gateway and domain are ready. Check production verification-email delivery after deployment.

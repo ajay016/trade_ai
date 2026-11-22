@@ -1,0 +1,24 @@
+<div class="package-cards">
+{% if trial_days %}<article class="package-card{% if preferred_offer == 'trial' %} highlighted{% endif %}">
+<span class="package-kind">Free trial</span><h2>{{ trial_days }} days</h2><p class="package-price">$0</p><p>One active trading account.</p>
+{% if public_catalogue %}<a class="button primary" href="{% url 'select-offer' 'trial' %}">Start free trial</a>
+{% elif preview %}<button disabled>Start free trial</button>
+{% elif trial_label %}<button disabled>{{ trial_label }}</button>
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="accounts" value="1"><button class="primary" name="package" value="trial">Start free trial</button></form>{% endif %}</article>{% endif %}
+{% for offer,total in choices %}<article class="package-card{% if preferred_offer == offer.pk|stringformat:'s' %} highlighted{% endif %}">
+<span class="package-kind">{{ offer.get_billing_type_display }}</span><h2>{{ offer.name }}</h2>
+<p class="package-price">{{ offer.currency }} {{ total }} <small>{% if offer.billing_type == 'profit_share' %}once{% else %}/ month{% endif %}</small></p>
+<p>{% if offer.mode == 'fixed' or offer.billing_type == 'profit_share' %}Up to {{ offer.bundle_size }} trading account{{ offer.bundle_size|pluralize }}{% elif offer.mode == 'bundle' %}Bundles of {{ offer.bundle_size }} account{{ offer.bundle_size|pluralize }}{% else %}Per trading account{% endif %}</p>
+{% if offer.billing_type == 'profit_share' %}<p>Platform share: {{ offer.share_percent }}% of daily net profit when it exceeds {{ offer.currency }} {{ offer.minimum_profit }}.</p>{% endif %}
+{% if preferred_offer == offer.pk|stringformat:'s' %}<strong>Your selection</strong>{% endif %}
+{% if public_catalogue %}<a class="button primary" href="{% url 'select-offer' offer.pk %}">Choose {{ offer.name }}</a>
+{% elif preview %}<button disabled>Confirm {{ offer.name }}</button>
+{% elif sub.package_id == offer.pk and not sub.cancelled_at and sub.paid_through or sub.package_id == offer.pk and not sub.cancelled_at and sub.profit_started_at %}<a class="button" href="/billing/">Manage current package</a>
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="accounts" value="{{ count }}"><button class="primary" name="package" value="{{ offer.pk }}">Confirm {{ offer.name }}</button></form>{% endif %}</article>
+{% empty %}<p>No published packages are available for this account allowance.</p>{% endfor %}
+<article class="package-card{% if preferred_offer == 'sales' %} highlighted{% endif %}">
+<span class="package-kind">Custom package</span><h2>Enterprise</h2><p>Request pricing for a custom account allowance.</p>
+{% if public_catalogue %}<a class="button" href="{% url 'select-offer' 'sales' %}">Contact sales</a>
+{% elif preview %}<button disabled>Contact sales</button>
+{% else %}<a class="button" href="{% url 'sales-enquiries' %}">Contact sales</a>{% endif %}</article>
+</div>

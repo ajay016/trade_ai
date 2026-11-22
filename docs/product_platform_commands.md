@@ -598,3 +598,20 @@ For a fresh installation only, run `product_gateway_tls init` once (or use Hosti
 Keep web/.env and the encrypted key directory private. The certificate lasts 30
 days; rotation is a stopped-service operator task until automated renewal exists.
 Do not reuse this localhost certificate for a public/live Windows node.
+
+### Package catalogue and account allocation
+
+Customers choose **Packages** in the panel. Owners open **Plans & payments > Customer preview**. Run the following from the `trade_ai` directory on deployment or to repeat isolated QA.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+```
+
+In a separate terminal, with the disposable PostgreSQL cluster running:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_account_choices billing.test_commercial billing.test_commercial_browser billing.test_customer_access_cycle accounts.test_identity trading.tests --keepdb
+```
+
+The existing Windows host recovery check consumes queued starts. No additional environment setting or customer command is needed.

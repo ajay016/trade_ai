@@ -13,7 +13,7 @@
   </nav>
   {% for message in messages %}<p role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}">{{ message }}</p>{% endfor %}
   <header class="billing-head"><div>
-    {% if billing_tab == 'plans' %}<h2>Subscription plans</h2><p>Monthly pricing and account allowances for each published version.</p>
+    {% if billing_tab == 'plans' %}<h2>Subscription plans</h2><a class="button" href="/billing/offers/">Customer preview</a><p>Monthly pricing and account allowances for each published version.</p>
     {% elif billing_tab == 'invoices' %}<h2>Invoices &amp; USDT quotes</h2><p>Issue a customer invoice, then publish a quote with payment instructions.</p>
     {% elif billing_tab == 'receipts' %}<h2>Receipt reviews</h2><p>Check the credited payment before granting subscription access.</p>
     {% else %}<h2>Receiving methods</h2><p>Manage the destinations customers can use to pay in USDT.</p>{% endif %}

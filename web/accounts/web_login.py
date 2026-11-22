@@ -120,4 +120,5 @@ def complete(request, code):
     request.session['root_mfa_version']=version
     clear_attempts(request,user.email,namespace='web_login')
     clear_attempts(request,user.email,namespace='web_mfa')
-    return '/admin/' if owner_only else '/overview/'
+    from billing.catalogue import landing
+    return landing(request, owner_only)

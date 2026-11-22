@@ -20,7 +20,7 @@ class HomeTests(TestCase):
 
     def test_login_reuses_throttled_session_boundary_and_logout_requires_post(self):
         get_user_model().objects.create_user("alice", email="alice@example.test", password="fixture-strong-password")
-        self.assertRedirects(self.client.post('/login/', {'email':'alice@example.test','password':'fixture-strong-password'}), '/overview/', fetch_redirect_response=False)
+        self.assertRedirects(self.client.post('/login/', {'email':'alice@example.test','password':'fixture-strong-password'}), '/billing/offers/', fetch_redirect_response=False)
         self.assertIn('_auth_user_id', self.client.session)
         self.assertEqual(self.client.get('/logout/').status_code,405)
         self.client.post('/logout/')

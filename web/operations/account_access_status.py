@@ -31,6 +31,18 @@ def access_status(account, *, at=None, viewer=None):
         return notice('Customer access disabled', 'New trades are blocked because this customer profile is inactive. '
                       'An administrator must review and restore customer access.',
                       'View customers' if admin else '', '/users/' if admin else '')
+    if access['code'] == 'PAID_REAL_ACCOUNT_REQUIRED':
+        return notice('Real account required', 'Paid packages cover real Exness accounts. Your demo history is available.')
+    if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED':
+        remaining = access['remaining']
+        if remaining:
+            message = f"Choose which accounts will trade. Your package allows {access['slots']}. Available slots: {remaining}."
+            notice('Choose an account to activate', message, tone='warning')
+        else:
+            notice('All trading slots are in use', 'Disable an active account to free a slot, or choose a larger package.',
+                   'Review packages', billing_url if admin else f"/billing/offers/?accounts={access['slots'] + 1}")
+        result.update(unselected=True, can_select=bool(remaining), card_locked=not remaining)
+        return result
     if access['code'] == 'ACCOUNT_CAPACITY_REQUIRES_REVIEW':
         return notice('Account allowance reached', 'New trades are blocked. Review the package allowance and activated accounts; '
                       'a trial allows one activated account.', 'Review subscription', billing_url)
@@ -51,7 +63,7 @@ def access_status(account, *, at=None, viewer=None):
         if overdue:
             return notice('Trading paused · Payment overdue', 'New trades are blocked until the outstanding payment is confirmed. '
                           'Pay from Billing, or ask the administrator to record a payment already made. '
-                          'After payment, check this card and resume trading if needed.',
+                          'After payment, eligible accounts restart automatically if they fit the package. If you have more accounts, choose which ones will trade.',
                           'Review / record payment' if admin else 'Pay now', f'/billing/invoices/{overdue.pk}/',
                           deadline=overdue.due_at or overdue.access_end)
         if sub.trial_end and not sub.paid_through and not sub.profit_started_at:
@@ -79,6 +91,20 @@ def access_status(account, *, at=None, viewer=None):
                deadline=approval.expires_at)
         result.update(can_resume=True, resume_label='Renew permission & resume')
         return result
+    if access['state'] == 'paid':
+        from billing.models import PackageAccountChoice
+        pending = PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).first()
+        if pending and not AccountRuntimeControl.objects.filter(pk=account.pk, desired='running').exists():
+            from .models import BrokerEnrollment
+            if not BrokerEnrollment.objects.filter(account=account, enabled=True).exists():
+                notice('Connect this account', 'A package slot is reserved. Save the MT5 credentials so the host can verify and activate this account.',
+                       'Connect account', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
+                result.update(pending_activation=True, can_resume=False)
+                return result
+            notice('Automatic activation pending', 'Your package covers this account. The host will check the connection and trading permissions before starting the worker.',
+                   'View connection', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
+            result.update(pending_activation=True, can_resume=False)
+            return result
     if access['state'] == 'grace':
         return notice('Payment due · Grace period', 'Trading access remains available during the granted extension. '
                       'Settle the invoice before access ends.', 'Review billing', billing_url,

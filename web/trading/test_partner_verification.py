@@ -132,6 +132,12 @@ class PartnerVerificationTests(TransactionTestCase):
             self.assertEqual(self.client.post(url, {'action':'partner'}).status_code, 403)
             read.assert_not_called()
         self.client.force_login(self.one)
+        self.assertRedirects(self.client.post(url, {'action':'partner'}), '/billing/offers/?access=required',
+                             fetch_redirect_response=False)
+        from billing.commercial import choose_plan
+        from billing.models import PackageVersion
+        tier = PackageVersion.objects.create(name='Customer test plan', price=25, mode='per_account')
+        choose_plan(self.one, tier.pk, trial=True)
         for reply, label in [(self.report(), 'Pending partner verification'),
                              (exness_report.ReportUnavailable(), 'Verification temporarily unavailable'),
                              (self.report(21), 'Exness partner verified')]:

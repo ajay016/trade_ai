@@ -145,6 +145,7 @@ def package_action(request, package_id, operation):
 def choose(request):
     denied=access(request)
     if denied:return denied
+    if request.method == 'GET':return redirect('customer-offers')
     if Subscription.objects.filter(owner=request.user).exists():return redirect('/billing/')
     form=SelectionForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
@@ -238,9 +239,14 @@ def customer(request, customer_id=None):
             inv.balance=0 if inv.paid_at else inv.remaining
             inv.state_key,inv.state_label=invoice_state(inv)
     from .presentation import billing_summary
+    from .models import PackageAccountChoice
+    from trading.models import TradingAccount
+    capacity_choice = (sub and entitlement(sub)['state'] in ('paid', 'grace') and
+                       PackageAccountChoice.objects.filter(account__owner=owner, selected=False).exists() and
+                       TradingAccount.objects.filter(owner=owner).count() > sub.slots)
     return response(request,'billing/customer.html',{'title':'Customer billing' if customer_id else 'My billing',
         'billing_summary':billing_summary(owner,viewer=request.user),
-        'billing_owner':owner,'sub':sub,'access_state':entitlement(sub) if sub else None,'invoices':rows,
+        'billing_owner':owner,'capacity_choice':capacity_choice,'sub':sub,'access_state':entitlement(sub) if sub else None,'invoices':rows,
         'trial_revision':subscription_revision(sub) if request.user.is_superuser and sub and sub.trial_end
                         and not owner.ever_paid_at and not sub.paid_through and not sub.profit_started_at else None,
         'paging':paging,'profit_days':sub.profit_days.select_related('invoice').order_by('-day')[:31] if sub else [],'error':error,'rate_form':rate_form,

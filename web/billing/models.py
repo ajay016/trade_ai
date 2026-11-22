@@ -279,3 +279,11 @@ class PackageChange(models.Model):
     completed_at=models.DateTimeField(null=True)
     class Meta:
         constraints=[models.UniqueConstraint(fields=['subscription'],condition=Q(state__in=['waiting','payment']),name='one_pending_package_change')]
+
+
+class PackageAccountChoice(models.Model):
+    """Customer trading slots. Open-position management has its own worker state."""
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
+    selected = models.BooleanField(default=False)
+    retry_at = models.DateTimeField(null=True, db_index=True)
+    generation = models.UUIDField(default=uuid.uuid4)
