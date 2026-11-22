@@ -2,6 +2,7 @@
 <div data-account-fields>
   <div class="connection-layout">
   <section class="connection-task">
+    <header class="connection-task-heading"><span class="connection-mark" aria-hidden="true">↗</span><h2>MT5 connection</h2></header>
   <div class="setup-feedback" data-setup-feedback tabindex="-1" aria-live="polite">
     {% if error %}<p class="error" role="alert">{{ error }}</p>
     {% elif result %}
@@ -16,7 +17,7 @@
     {% elif connection.checking %}<p class="notice" role="status">Checking the MT5 login. Refresh the status to see the result.</p>
     {% elif connection.code == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ connection.code|connection_label }}</p>
     {% elif connection.code == 'DEMO_LOGIN_VERIFIED' or connection.code == 'LIVE_LOGIN_VERIFIED' %}<p class="notice" role="status">{{ connection.code|connection_label }}.</p>
-    {% elif connection.failures %}<p class="error" role="alert"><strong>Last verification failed.</strong> {{ connection.code|connection_label }}</p>
+    {% elif connection.failures %}<p class="error" role="alert"><strong>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}MT5 login rejected{% else %}Last verification failed{% endif %}</strong> {{ connection.code|connection_label }}</p>
     {% endif %}
   </div>
 
@@ -24,8 +25,7 @@
       <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. SignalDesk will reserve a dedicated terminal on an available host.</p>
       {% include 'portal/account_credentials_form.html' %}
     {% elif not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' %}
-      <p class="account-kicker">Step 2 of 3</p><h2>{% if connection.credentials_saved %}Correct the rejected MT5 login{% else %}Save your MT5 credentials{% endif %}</h2>
-      <p>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}MT5 rejected the saved credentials. Check the server and login shown under MT5 account before replacing them.{% else %}Use the MT5 login and MT5 password your broker issued for {{ account.server }}.{% endif %}</p>
+      <h3>{% if connection.credentials_saved %}Update MT5 credentials{% else %}Save your MT5 credentials{% endif %}</h3>
       {% include 'portal/account_credentials_form.html' %}
     {% else %}
       {% if connection.code == 'LIVE_LOGIN_VERIFIED' %}<h2>Real MT5 login verified</h2><p>Last verified {{ connection.verified_at|utcstamp }} UTC. Review entry checks below. Activation uses real funds.</p>
@@ -53,7 +53,7 @@
       <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
     {% endif %}
   </section>
-  <aside class="connection-identity" aria-labelledby="terminal-heading">
+  <div class="connection-context"><aside class="connection-identity" aria-labelledby="terminal-heading">
     <header><h2 id="terminal-heading">MT5 account</h2><span>{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span></header>
     <dl>
       <div><dt>Broker</dt><dd>{{ account.broker }}</dd></div>
@@ -63,8 +63,7 @@
     </dl>
     <a href="/accounts/{{ account.pk }}/">View account details →</a>
   </aside>
-  </div>
-  {% if account.effective_partner_status %}<section class="panel" id="partner-check" aria-live="polite">
+  {% if account.effective_partner_status %}<section id="partner-check" aria-live="polite">
     {% with proof=account.partner_feedback %}
     <div class="partner-result" data-partner-result="{{ account.pk }}" data-state="{{ proof.state }}">
       <h2 data-partner-title>{{ proof.title }}</h2>
@@ -73,6 +72,7 @@
     </div>
     {% endwith %}
   </section>{% endif %}
+  </div></div>
   {% if connection.capabilities %}<section class="panel"><h2>Verified broker capabilities</h2>
     <p>{{ connection.capabilities.currency }} · {{ connection.capabilities.hedging|yesno:"Hedging,Netting or other account mode" }}</p><p>Tradeable gold contracts: {{ connection.capabilities.tradable_gold_symbols|join:", "|default:"None identified" }}</p></section>{% endif %}
   {% if connection.code == 'DEMO_LOGIN_VERIFIED' or connection.code == 'LIVE_LOGIN_VERIFIED' %}

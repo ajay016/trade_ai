@@ -1,15 +1,17 @@
 {% extends 'portal/panel_base.html' %}{% load static %}
 {% block title %}{{ account.label }} · MT5 connection{% endblock %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=auto-partner1">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=connection-layout5">{% endblock %}
 {% block panel_body %}
 <main id="content" class="connect-desk">
   <header class="connection-heading">
     <div><a href="/accounts/">← All accounts</a><h1>{{ account.label }}</h1></div>
-    <a class="connection-add" href="{% url 'account-register' %}">+ Add account</a>
+    <nav aria-label="Account shortcuts"><a href="#trading-controls">Trading controls ↓</a><a class="connection-add" href="{% url 'account-register' %}">+ Add account</a></nav>
   </header>
   {% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}" class="{% if message.level >= 40 %}error{% else %}notice{% endif %}">{{ message }}</p>{% endfor %}
-  {% include 'portal/account_controls.html' %}
   <div data-account-setup>{% include 'portal/account_steps.html' %}</div>
+  <section id="trading-controls" class="panel connection-controls"><h2>Trading controls</h2>
+    {% include 'portal/account_controls.html' %}
+  </section>
 </main>
 <script defer src="{% static 'portal/account_setup.js' %}?v=auto-partner1"></script>
 {% endblock %}
