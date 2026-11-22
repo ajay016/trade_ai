@@ -1,4 +1,8 @@
 {% load presentation %}<section class="panel accounts-directory" id="account-directory"><div class="table-toolbar"><div><h2>Trading accounts <span class="count-pill">{{ paging.count }}</span></h2><p>Select an account to view its connection or reports.</p></div>{% if root and not selected_customer %}<a class="button primary" href="/controllers/brokers/" data-broker-editor>Add / manage brokers</a> <a class="button" href="/controllers/setup/">Account setup centre</a>{% endif %}</div>
+{% for removal in terminal_cleanups %}<div class="notice" role="status"><strong>{{ removal.label }} · Deleting terminal</strong>
+<p>{% if removal.issue == 'ownership' %}Cleanup paused because the folder could not be confirmed as exclusive to this account. Contact support. The slot stays reserved.
+{% elif removal.issue %}Windows could not finish removing the terminal. SignalDesk will retry automatically while the host is running.
+{% else %}The Windows host will close the dedicated terminal, remove its files and release the slot.{% endif %}</p></div>{% endfor %}
 <form method="get" class="table-filters">{% include "portal/account_scope_fields.html" %}<label>Search accounts<input name="search" value="{{ request.GET.search }}" placeholder="Name, broker or account" maxlength="100"></label><fieldset class="account-modes directory-modes"><legend>Account type</legend>
 <label><input type="radio" name="environment" value="" {% if not request.GET.environment %}checked{% endif %}><span>All</span></label>
 <label><input type="radio" name="environment" value="demo" {% if request.GET.environment == 'demo' %}checked{% endif %}><span>Demo</span></label>

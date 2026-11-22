@@ -6,10 +6,39 @@
 2. Choose **Connect account**. Enter that account’s MT5 login and password. **Save protected credentials** provisions its terminal from the reviewed broker template. Verify the connection on this page, or let activation perform the check.
 3. Choose **Activate trading** on its card, detail or connection screen. Wait for **Listening for signals**. An activation request alone does not prove the worker has connected. This button can enable demo orders. Each activated account independently receives the channel message, applies its own policy and gets its own broker result.
 4. **Lot rules** shows USD equity floors and the volume of each target. Two targets at 0.02 lots mean 0.04 lots in total. Add, change or remove rows while the worker is disabled. Missing recommended rows fall back to the existing default. Changes require confirmation. **Reset defaults** restores the original schedule for that account only.
-5. **Disable automation** stops that account’s worker. Its broker positions, pending orders and existing protective orders stay at the broker. **Delete account** requires its label, a stopped worker and fresh flat recovery for an approved trading account. It removes that registration’s database records, including stored credentials, reports and routes. Other accounts and their subscriptions survive. Separate private test evidence and terminal files have their own retention.
+5. **Disable automation** stops that account’s worker. Its broker positions, pending orders and protective orders stay at the broker. To remove the account, choose **Delete account**, enter its exact label and confirm. An approved trading account requires a fresh broker check showing zero positions and pending orders. SignalDesk removes its registration, saved credentials, reports and routes. It closes the dedicated MT5 process, removes the provisioned folder and releases the Windows slot. See [terminal cleanup and retry](#terminal-cleanup-and-retry).
 6. The owner uses **Operations** for controller status, message decisions, rejection reasons, recovery and emergency **Close all**. Customers have their own account controls and reports. Operator commands are confined to owner screens or the operator documentation.
 
 Active superusers, including additional administrator partners, do not need subscriptions for their own MT5 accounts. Customer accounts require trial or paid capacity. Trials default to one account; the owner can set another allowance. Live-account registration is available for reporting. Broker order execution here is demo-only.
+
+## Terminal cleanup and retry
+
+The panel attempts cleanup after the database commits the deletion when it runs on the assigned Windows machine. If the host is offline or Windows has a file locked, the Accounts page shows **Deleting terminal**. The slot stays reserved until the folder is gone. The Windows host processes due cleanups while supervising other accounts and at its next scheduled run, including after sign-in with all trading workers stopped. Refresh Accounts to see the result. If the message says ownership needs review, the operator should check the slot assignment and configured provisioning root.
+
+Only a SignalDesk-provisioned folder for that exact account is eligible. A manually installed terminal adopted for observation remains on disk. The base installation, shared broker templates, other customers' folders, billing history and unpaid invoices are retained. Automatic deletion applies to registrations removed with this version. Pre-existing orphan folders have no deletion record and are not swept.
+
+The trusted owner CLI uses the same label confirmation and broker checks as the panel. Run from the project directory, substituting the actual account UUID and label.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_account_delete --owner platformowner --account ACCOUNT_UUID --confirm-label "Exact account label"
+```
+
+For deployment, apply the additive queue migration and load the updated web and managed-host code. The existing Windows host recovery task must be enabled for unattended retries. On the local interactive Windows setup it runs while the service user is signed in.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate operations 0027
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup trading.test_account_lifecycle --keepdb
+```
+
+The tests use disposable PostgreSQL and temporary account folders. The optional Windows acceptance test copies the base executable into a new temporary folder beside the base installation, opens it in portable mode without a broker login, then exercises the normal scheduled cleanup. The following variable applies only to this test session.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup.TerminalCleanupTests.test_running_disposable_mt5 --keepdb
+Remove-Item Env:\SIGNALDESK_TEST_MT5_BASE
+```
+
+On November 23, 2026, all 73 targeted tests passed, including the customer browser flow. On Windows, deleting the disposable account stopped its running MT5 copy. A file held open by the test kept the cleanup pending and the slot reserved. After the lock was released, a fresh scheduled-host process recovered the job from PostgreSQL, removed the remaining folder and released the slot. The test advanced the retry timestamp and restarted the host process without rebooting Windows. Separate assertions verified preservation of the shared template, base executable, a sibling account and its files, and a USD 150 unpaid invoice. Operations migration 0027 was applied on the local product database. Existing trading hosts load background retry support at their next normal start.
 
 ## Local PC
 

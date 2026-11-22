@@ -5886,3 +5886,5 @@ Dispatch timing uses web/operations/terminal_resources.py, the product_terminal_
 - `web/billing/account_choices.py` allocates trading slots under the subscription lock and delivers queued activation requests on the assigned host. `web/billing/test_account_choices.py` covers duplicate receipts, queued recovery and competing slot reservations.
 
 - `web/scripts/check_paid_host_connection.py` checks a test receipt against real read-only Exness evidence in a disposable local database. `web/operations/management/commands/product_managed_host.py` handles paid starts from idle Windows hosts and `web/operations/managed_host.py` checks new paid starts while managing existing workers.
+
+2026-11-23 · Account deletion. `web/trading/account_removal.py` validates and commits removal. `web/operations/terminal_cleanup.py` scopes process and folder cleanup to the assigned Windows slot. `operations.0027_terminal_cleanup` persists retries. `product_account_delete` shares the panel checks. `web/operations/test_terminal_cleanup.py` covers slot release, file locks, isolation and recovery. [Runbook](product_account_self_service.md#terminal-cleanup-and-retry).

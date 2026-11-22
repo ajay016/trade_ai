@@ -945,7 +945,8 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 if (row['access_notice'] or {}).get('unselected'):
                     row['activated']=False
         if page=='accounts' and not account_id:
-            from operations.models import BrokerEnrollment
+            from operations.models import BrokerEnrollment, TerminalCleanup
+            c['terminal_cleanups'] = TerminalCleanup.objects.filter(owner=selected_customer or request.user).order_by('label')
             # Limit this lookup to accounts already selected by tenant-scoped pagination.
             states = {str(key):code for key,code in BrokerEnrollment.objects.filter(pk__in=[row['id'] for row in c['accounts']]).values_list('pk','code')}
             for row in c['accounts']:
@@ -1101,10 +1102,7 @@ def account_removal(request,account_id):
         return redirect('/login/')
     from django.shortcuts import get_object_or_404
     from trading.models import TradingAccount
-    from trading.account_removal import remove
-    from operations.models import AccountConfiguration
-    from operations.automation import preset_for
-    from operations.account_configuration import reconcile
+    from trading.account_removal import confirm_removal
     account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
     error=None
     if request.method=='POST':
@@ -1113,13 +1111,10 @@ def account_removal(request,account_id):
             return denied
         try:
             confirm=request.POST.get('confirmation')
-            cfg=AccountConfiguration.objects.filter(account=account,state='APPROVED').first()
-            if cfg and confirm==account.label:
-                checked=reconcile(preset_for(account).actor,account.pk,cfg.pk)
-                if checked.recovery_result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY':
-                    raise ValidationError(checked.code)
-            remove(request.user,account_id,confirm)
-            messages.success(request,'Account deleted.')
+            if confirm_removal(request.user, account, confirm):
+                messages.info(request, 'Account removed from trading. Its terminal is queued for deletion.')
+            else:
+                messages.success(request,'Account deleted.')
             return redirect('/accounts/')
         except ValidationError as exc:
             error=' '.join(exc.messages)

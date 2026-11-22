@@ -49,6 +49,8 @@ class Command(BaseCommand):
             if host.enabled and host.name == settings.LOCAL_MT5_NODE:
                 active = AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped')
                 if not active.exists():
+                    from operations.terminal_cleanup import process_cleanup
+                    process_cleanup(host)
                     # A settled package can be the first reason to start this host.
                     from billing.account_choices import process_due
                     process_due(host)

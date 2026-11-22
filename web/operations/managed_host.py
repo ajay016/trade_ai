@@ -162,6 +162,7 @@ def paid_activation_checks(host):
     """A slow MT5 permission check must not stall supervision of other accounts."""
     from django.db import close_old_connections, connections
     from billing.account_choices import process_due
+    from .terminal_cleanup import process_cleanup
 
     if host.name != settings.LOCAL_MT5_NODE:
         yield
@@ -174,6 +175,7 @@ def paid_activation_checks(host):
                 try:
                     close_old_connections()
                     if WorkerHost.objects.filter(pk=host.pk, enabled=True).exists():
+                        process_cleanup(host)
                         process_due(host)
                 except Exception as exc:
                     logging.getLogger(__name__).warning('Paid account activation check deferred (%s)', type(exc).__name__)

@@ -1,0 +1,170 @@
+from datetime import timedelta
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+from unittest import skipUnless
+from unittest.mock import patch
+
+from django.conf import settings
+from django.core.management import call_command
+from django.db import connection, transaction
+from django.test import TransactionTestCase, override_settings
+from django.utils import timezone
+
+from billing.models import Invoice, PackageVersion, Subscription
+from trading.account_removal import remove
+from trading.models import TradingAccount
+from .models import TerminalCleanup, TerminalPreparation, TerminalSlot
+from .provisioning import account_path, import_template, prepare, template_path
+from .terminal_cleanup import process_cleanup
+from .test_provisioning import PreparationFixtures
+
+
+@override_settings(LOCAL_MT5_NODE='node')
+class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
+    def prepare_pair(self):
+        return [Path(prepare(self.root, acct.pk, self.template.pk)['terminal_path'])
+                for acct in (self.a, self.b)]
+
+    def test_panel_delete_retry_after_restart_preserves_peer_base_and_invoice(self):
+        target, peer = self.prepare_pair()
+        package = PackageVersion.objects.create(name='Test', mode='fixed', price=18)
+        subscription = Subscription.objects.create(owner=self.user, package=package, payment_hold=True)
+        now = timezone.now()
+        end = now + timedelta(days=1)
+        invoice = Invoice.objects.create(subscription=subscription, kind='profit', amount=150, currency='USD',
+            period_start=now, period_end=end, access_end=end, maximum_access_end=end)
+        self.client.force_login(self.root)
+        with patch('operations.terminal_cleanup.stop_terminal', side_effect=PermissionError):
+            result = self.client.post(f'/accounts/{self.a.pk}/delete/', {'confirmation': self.a.label})
+        self.assertRedirects(result, '/accounts/', fetch_redirect_response=False)
+        self.assertFalse(TradingAccount.objects.filter(pk=self.a.pk).exists())
+        self.assertTrue(TradingAccount.objects.filter(pk=self.b.pk).exists())
+        job = TerminalCleanup.objects.get(account_id=self.a.pk)
+        self.assertEqual(job.issue, 'files')
+        self.assertFalse(job.slot.enabled)
+        self.assertEqual(self.h.slots.count(), 2)
+        self.assertTrue(target.is_file())
+        page = self.client.get(f'/users/{self.user.public_id}/accounts/')
+        self.assertContains(page, 'Deleting terminal')
+        self.assertNotContains(self.client.get('/accounts/'), 'Deleting terminal')
+        TerminalCleanup.objects.update(retry_at=now)
+        with patch('operations.terminal_cleanup.stop_terminal') as stop:
+            call_command('product_managed_host', host=str(self.h.pk), owner=self.root.username, scheduled=True)
+            process_cleanup(self.h)
+        stop.assert_called_once_with(target)
+        self.assertFalse(target.parent.exists())
+        self.assertEqual(self.h.slots.count(), 1)
+        self.assertFalse(TerminalCleanup.objects.exists())
+        self.assertEqual(peer.read_bytes(), self.exe.read_bytes())
+        self.assertEqual(template_path(self.template).read_bytes(), self.exe.read_bytes())
+        invoice.refresh_from_db()
+        self.assertIsNone(invoice.paid_at)
+        self.assertEqual(invoice.amount, 150)
+        subscription.refresh_from_db()
+        self.assertTrue(subscription.payment_hold)
+
+    def test_reject_misdirected_slot_and_skip_wrong_host(self):
+        target, peer = self.prepare_pair()
+        slot = self.a.terminalpreparation.slot
+        with override_settings(LOCAL_MT5_NODE='other-host'):
+            remove(self.user, self.a.pk, self.a.label)
+        with override_settings(LOCAL_MT5_NODE='other-host'), patch('operations.terminal_cleanup.stop_terminal') as stop:
+            process_cleanup(self.h)
+            stop.assert_not_called()
+        for unrelated in (self.exe, peer, template_path(self.template)):
+            TerminalSlot.objects.filter(pk=slot.pk).update(terminal_path=str(unrelated))
+            TerminalCleanup.objects.update(retry_at=timezone.now())
+            with patch('operations.terminal_cleanup.stop_terminal') as stop:
+                process_cleanup(self.h)
+                stop.assert_not_called()
+            self.assertEqual(TerminalCleanup.objects.get().issue, 'ownership')
+            self.assertTrue(unrelated.is_file())
+        self.assertTrue(target.is_file())
+
+    def test_crash_after_removing_files_releases_slot_on_next_run(self):
+        target, _ = self.prepare_pair()
+        with override_settings(LOCAL_MT5_NODE='web-only'):
+            remove(self.user, self.a.pk, self.a.label)
+        with patch('operations.terminal_cleanup.stop_terminal'), patch.object(TerminalSlot, 'delete', side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                process_cleanup(self.h)
+        self.assertFalse(target.parent.exists())
+        self.assertTrue(TerminalCleanup.objects.exists())
+        with patch('operations.terminal_cleanup.stop_terminal'):
+            process_cleanup(self.h)
+        self.assertFalse(TerminalCleanup.objects.exists())
+        self.assertEqual(self.h.slots.count(), 1)
+
+    def test_rollback_and_adopted_terminal_preservation(self):
+        target, _ = self.prepare_pair()
+        with transaction.atomic():
+            remove(self.user, self.a.pk, self.a.label)
+            transaction.set_rollback(True)
+        self.assertTrue(TradingAccount.objects.filter(pk=self.a.pk).exists())
+        self.assertFalse(TerminalCleanup.objects.exists())
+        TerminalPreparation.objects.filter(pk=self.a.pk).update(code='EXISTING_OBSERVER_PREPARED')
+        self.assertIsNone(remove(self.user, self.a.pk, self.a.label))
+        self.assertTrue(target.is_file())
+        self.assertFalse(TerminalCleanup.objects.exists())
+
+    def test_owner_command_finishes_immediately_after_commit(self):
+        target, peer = self.prepare_pair()
+        with patch('operations.terminal_cleanup.stop_terminal') as stop:
+            call_command('product_account_delete', '--account', str(self.a.pk), '--owner', self.root.username,
+                         '--confirm-label', self.a.label)
+        stop.assert_called_once_with(target)
+        self.assertFalse(TerminalCleanup.objects.exists())
+        self.assertFalse(target.parent.exists())
+        self.assertTrue(peer.is_file())
+
+    @skipUnless(os.name == 'nt' and os.environ.get('SIGNALDESK_TEST_MT5_BASE'), 'Opt-in Windows MT5 acceptance')
+    def test_running_disposable_mt5(self):
+        base = Path(os.environ['SIGNALDESK_TEST_MT5_BASE']).resolve(strict=True)
+        original = base.stat()
+        self.assertEqual(base.name.lower(), 'terminal64.exe')
+        test_db = connection.settings_dict
+        self.assertEqual((test_db['NAME'], str(test_db['PORT'])), ('test_product_templates', '55438'))
+        # A fresh portable installation has no broker login or customer profile.
+        with tempfile.TemporaryDirectory(prefix='deletion-qa-', dir=base.parent.parent) as private:
+            with override_settings(PROVISIONING_ROOT=Path(private)/'SignalDesk'):
+                shared = import_template(self.root, self.h.pk, '*', base)
+                self.a.server = 'Fixture-Demo'
+                self.a.save(update_fields=['server'])
+                target = Path(prepare(self.root, self.a.pk, shared.pk)['terminal_path'])
+                self.assertEqual(target, account_path(self.h.pk, self.a.pk))
+                startup = subprocess.STARTUPINFO()
+                startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                process = subprocess.Popen([str(target), '/portable', '/skipupdate'], cwd=target.parent,
+                                           startupinfo=startup)
+                try:
+                    time.sleep(4)
+                    self.assertIsNone(process.poll())
+                    # Windows denies deletion of an open file. This is an actual
+                    # file lock, independent of the terminal's own process handle.
+                    with (target.parent/'locked-by-test.log').open('wb'):
+                        remove(self.user, self.a.pk, self.a.label)
+                    self.assertIsNotNone(process.poll())
+                    job = TerminalCleanup.objects.get(account_id=self.a.pk)
+                    self.assertEqual(job.issue, 'files')
+                    self.assertEqual(self.h.slots.count(), 1)
+                    TerminalCleanup.objects.filter(pk=job.pk).update(retry_at=timezone.now())
+                    # Launch a fresh host process with no in-memory cleanup state.
+                    env = {**os.environ, 'WEB_DB_NAME': test_db['NAME'], 'WEB_TEST_DB_NAME': 'test_unused_child',
+                           'WEB_LOCAL_MT5_NODE': self.h.name, 'WEB_MT5_INSTALL_ROOT': private}
+                    child = subprocess.run([sys.executable, str(settings.BASE_DIR/'manage.py'), 'product_managed_host',
+                                    '--scheduled', '--host', str(self.h.pk), '--owner-id', str(self.root.pk)],
+                                   env=env, capture_output=True, text=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+                    self.assertEqual(child.returncode, 0, child.stderr[-1000:])
+                    self.assertFalse(target.parent.exists())
+                    self.assertFalse(TerminalCleanup.objects.exists())
+                    self.assertEqual(self.h.slots.count(), 0)
+                    self.assertTrue(template_path(shared).is_file())
+                finally:
+                    if process.poll() is None:
+                        process.terminate()
+                        process.wait(timeout=15)
+        self.assertEqual((original.st_size, original.st_mtime_ns), (base.stat().st_size, base.stat().st_mtime_ns))

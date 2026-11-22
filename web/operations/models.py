@@ -111,6 +111,16 @@ class TerminalSlot(models.Model):
                        models.UniqueConstraint(fields=['host', 'terminal_path'], name='fleet_terminal_path_once')]
 
 
+class TerminalCleanup(models.Model):
+    """Survives removal of the trading registration and keeps its slot reserved."""
+    account_id = models.UUIDField(primary_key=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    label = models.CharField(max_length=100)
+    slot = models.OneToOneField(TerminalSlot, on_delete=models.PROTECT)
+    retry_at = models.DateTimeField(db_index=True)
+    issue = models.CharField(max_length=32, blank=True)
+
+
 class AccountWorker(models.Model):
     account = models.OneToOneField('trading.TradingAccount', on_delete=models.PROTECT, primary_key=True)
     mode = models.CharField(max_length=16, default='mt5_readonly')

@@ -6393,3 +6393,5 @@ Windows now owns the long-running execution host independently of Django's web p
 8.4f visual regression (isolated database running): `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_duplicate_debt_is_visible_on_first_registration_submit --keepdb`. Screenshots: data/product_platform/browser/account-onboarding/debt-block-{1440,768,390}.png.
 
 For package settlement, customer card and scheduled Windows host regression tests, including the isolated MT5 login check, use [Repeat the paid activation check on Windows](product_platform_commands.md#repeat-the-paid-activation-check-on-windows).
+
+2026-11-23 · [Delete account, operator CLI and disposable MT5 cleanup test commands](product_account_self_service.md#terminal-cleanup-and-retry). The panel confirms the exact label. The scheduled host retries pending cleanups after sign-in.

@@ -1,45 +1,24 @@
 """Remove only records belonging to the confirmed account, in one transaction."""
 from datetime import timedelta
+from functools import partial
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from operations import models as op
 from reporting import models as reports
 from worker_gateway import models as gw
-from billing.models import BillingAudit
 from .models import TradingAccount
 
 
 def discard_registration(actor, account_id):
     """Release a newly created conflicting registration; retain the profile-level debt link."""
-    from pathlib import Path
-    import logging
-    import shutil
-    import subprocess
-    from django.conf import settings
-    from operations.provisioning import account_path, safe_path
-    from reporting.mt5_source import running_terminal, CaptureError
     from .account_lock import account_change
 
-    terminal = None
     with account_change(account_id), transaction.atomic():
         account = TradingAccount.objects.select_for_update().get(pk=account_id, owner=actor, partner_status='conflict')
         if op.AccountConfiguration.objects.filter(account=account).exists() or op.AccountRuntimeControl.objects.filter(account=account).exists():
             raise ValidationError('Account registration blocked. Recover your original profile or contact support.')
-        prep = op.TerminalPreparation.objects.select_related('slot').filter(account=account).first()
-        if prep and prep.code == 'PREPARED_AWAITING_VERIFIED_LOGIN':
-            expected = safe_path(Path(settings.PROVISIONING_ROOT) / 'a' / account.pk.hex / 'terminal64.exe')
-            if expected == account_path(prep.slot.host_id, account.pk) == Path(prep.slot.terminal_path):
-                terminal = expected
-        _remove(actor, account.pk, account.label)
-    if terminal and terminal.is_file():
-        try:
-            if running_terminal(terminal):
-                from operations.provisioning_files import close_terminal_window
-                close_terminal_window(terminal)
-            shutil.rmtree(safe_path(terminal.parent))
-        except (OSError, ValueError, CaptureError, subprocess.SubprocessError):
-            logging.getLogger(__name__).warning('Terminal cleanup requires review for rejected registration %s', account_id)
+        return _remove(actor, account.pk, account.label)
 
 
 def remove(actor,account_id,confirmed):
@@ -48,18 +27,35 @@ def remove(actor,account_id,confirmed):
         return _remove(actor,account_id,confirmed)
 
 
+def confirm_removal(actor, account, label):
+    """The panel and the owner CLI both refresh the approved account's broker evidence."""
+    from operations.account_configuration import reconcile
+    from operations.automation import preset_for
+
+    if label == account.label:
+        cfg = op.AccountConfiguration.objects.filter(account=account, state='APPROVED').first()
+        if cfg:
+            checked = reconcile(preset_for(account).actor, account.pk, cfg.pk)
+            if checked.recovery_result.get('status') != 'ACCOUNT_RECONCILED_START_SEPARATELY':
+                raise ValidationError(checked.code)
+    cleanup = remove(actor, account.pk, label)
+    return bool(cleanup and op.TerminalCleanup.objects.filter(pk=cleanup.pk).exists())
+
+
 @transaction.atomic
 def _remove(actor,account_id,confirmed):
     account=TradingAccount.visible_to(actor).select_for_update().get(pk=account_id)
     if not actor.is_active or confirmed!=account.label:
         raise ValidationError('Type the account label to confirm deletion.')
     now=timezone.now()
+    # An observer can claim this row independently of the lifecycle advisory lock.
+    worker = op.AccountWorker.objects.select_for_update().filter(account=account).first()
     runtime=op.AccountRuntimeControl.objects.filter(account=account)
     if (runtime.exclude(desired='stopped').exists() or op.AccountLease.objects.filter(account=account,expires_at__gt=now).exists()
             or op.AccountProcess.objects.filter(account=account,state__in=('STARTING','STOPPING','UNKNOWN','ORPHANED','RUNNING','RECOVERING')).exists()
             or op.AccountConfiguration.objects.filter(account=account,check_until__gt=now).exists()
             or op.BrokerEnrollment.objects.filter(account=account,lease_until__gt=now).exists()
-            or op.AccountWorker.objects.filter(account=account,lease_until__gt=now).exists()):
+            or (worker and worker.lease_until and worker.lease_until > now)):
         raise ValidationError('Disable automation and wait for this account’s checks and workers to finish.')
     if op.ExecutionCommand.objects.filter(account=account,state__in=('dispatching','uncertain')).exists():
         raise ValidationError('Reconcile the outstanding broker command before deletion.')
@@ -72,7 +68,19 @@ def _remove(actor,account_id,confirmed):
                 or result.get('open_position_count')!=0 or result.get('pending_order_count')!=0):
             raise ValidationError('A fresh, flat broker recovery is required before deleting this account.')
     slot_ids=set(op.AccountWorker.objects.filter(account=account,slot__isnull=False).values_list('slot_id',flat=True))
-    slot_ids.update(op.TerminalPreparation.objects.filter(account=account).values_list('slot_id',flat=True))
+    prep = op.TerminalPreparation.objects.select_for_update().filter(account=account).first()
+    cleanup = None
+    if prep:
+        slot_ids.add(prep.slot_id)
+        if prep.code != 'EXISTING_OBSERVER_PREPARED':
+            slot = op.TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)
+            if op.AccountWorker.objects.filter(slot=slot).exclude(account=account).exists():
+                raise ValidationError('Another account is using this terminal. Contact support before deleting it.')
+            slot.enabled = False
+            slot.save(update_fields=['enabled'])
+            cleanup = op.TerminalCleanup.objects.create(account_id=account.pk, owner_id=account.owner_id,
+                label=account.label, slot=slot, retry_at=now)
+            slot_ids.remove(slot.pk)
     for model,lookup in [
         (op.OrderIntentEvent,'intent__account'),(op.AccountOrderIntent,'account'),(op.InterpretationResult,'delivery__account'),
         (op.InterpretationAttempt,'interpretation__account'),(op.AccountInterpretation,'account'),(op.SignalDelivery,'account'),
@@ -96,8 +104,13 @@ def _remove(actor,account_id,confirmed):
             gw.SecurityEvent.objects.filter(credential__worker=worker).delete()
             gw.Credential.objects.filter(worker=worker).delete()
             worker.delete()
-    BillingAudit.objects.filter(after__account=str(account.pk)).delete()
     op.CloseAllPlan.objects.filter(batch__scope=str(account.pk),batch__commands__isnull=True).delete()
     op.CommandBatch.objects.filter(scope=str(account.pk),commands__isnull=True).delete()
     op.TerminalSlot.objects.filter(pk__in=slot_ids,assignment__isnull=True).delete()
     account.delete()
+    if cleanup:
+        from operations.terminal_cleanup import attempt_local_cleanup
+        # A web process can exit at any point. The host must already have a
+        # committed job before Windows is allowed to close or remove anything.
+        transaction.on_commit(partial(attempt_local_cleanup, slot.host, cleanup.pk), robust=True)
+    return cleanup
