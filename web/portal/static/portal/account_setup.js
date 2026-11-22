@@ -145,8 +145,14 @@
         next.href = result.url;
         next.textContent = result.verified ? 'View connected account →' : 'Open connection details →';
         next.className = 'button primary';
-        form.querySelector('[name=password]').value = '';
-        form.hidden = true;
+        const password = form.querySelector('[name=password]');
+        password.value = '';
+        const retryPassword = result.status === 'BROKER_LOGIN_REJECTED';
+        form.hidden = !retryPassword;
+        if (retryPassword) {
+          for (const name of ['label', 'login', 'server']) form.elements[name].readOnly = true;
+          for (const mode of form.querySelectorAll('[name=environment]:not(:checked)')) mode.disabled = true;
+        }
         if (directory) filterAfterCreate();
         feedback.classList.toggle('error', !result.verified);
         feedback.setAttribute('role', result.verified ? 'status' : 'alert');
@@ -160,7 +166,8 @@
           feedback.textContent = result.message + ' ';
         }
         feedback.append(next);
-        next.focus();
+        if (retryPassword) password.focus();
+        else next.focus();
         return;
       }
       if (!response.ok) throw new Error(response.status === 403 ? 'Owner access is required for this action.' : 'The account check could not be confirmed. Refresh status before retrying.');

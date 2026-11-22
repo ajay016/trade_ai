@@ -862,10 +862,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('link',name='Add / manage brokers')).to_have_count(0)
         self.page.get_by_role('link',name='Add account').click()
         modal=self.page.get_by_role('dialog',name='Add an MT5 account')
-        control=modal.locator('select[name="broker_id"]')
-        control.locator('xpath=following-sibling::span').click()
-        self.page.locator('.select2-search__field').last.fill('Exness')
-        self.page.get_by_role('option',name='Exness',exact=True).click()
+        control=modal.locator('input[name="broker_id"]')
+        broker=modal.get_by_role('textbox',name='Broker',exact=True)
+        expect(broker).to_have_value('Exness')
+        expect(broker).not_to_be_editable()
+        expect(modal.get_by_role('combobox')).to_have_count(0)
         modal.get_by_text('Real',exact=True).click()
         expect(control).to_have_value(str(self.db(lambda:Broker.objects.get(name='Exness').pk)))
         expect(modal.get_by_role('radio',name='Demo')).to_have_count(0)
@@ -933,8 +934,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.get_by_role('link',name='Add account').click()
             modal = self.page.get_by_role('dialog',name='Add an MT5 account')
             modal.get_by_text('Real',exact=True).click()
-            modal.locator('select[name=broker_id] + span').click()
-            self.page.get_by_role('option',name='Exness',exact=True).click()
+            expect(modal.get_by_label('Broker',exact=True)).to_have_value('Exness')
             for label,value in [('Account label','Second Exness account'),('MT5 server','Exness-Real'),
                                 ('MT5 login','123456'),('MT5 password','fixture')]:
                 modal.get_by_label(label,exact=True).fill(value)
@@ -974,8 +974,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link', name='Add account').click()
         modal = self.page.get_by_role('dialog', name='Add an MT5 account')
         modal.get_by_text('Real', exact=True).click()
-        modal.locator('select[name=broker_id] + span').click()
-        self.page.get_by_role('option',name='Exness',exact=True).click()
+        expect(modal.get_by_label('Broker',exact=True)).to_have_value('Exness')
         for label, value in [('Account label','Partner report test'), ('MT5 server','Exness-Real'),
                              ('MT5 login','223',), ('MT5 password','fixture')]:
             modal.get_by_label(label, exact=True).fill(value)
@@ -1577,9 +1576,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from unittest.mock import patch
         def fill_registration(label, login):
             f=self.form('Connect account')
-            control=f.locator('select[name="broker_id"]')
-            control.locator('xpath=following-sibling::span').click()
-            self.page.get_by_role('option',name='Exness',exact=True).click()
+            expect(f.get_by_label('Broker',exact=True)).to_have_value('Exness')
             for name,value in [('Account label',label),('MT5 server','Exness-Demo'),('MT5 login',login),('MT5 password','fixture-password')]:
                 f.get_by_label(name,exact=True).fill(value)
             return f
