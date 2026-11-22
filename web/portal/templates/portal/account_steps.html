@@ -4,13 +4,15 @@
   <section class="connection-task">
     <header class="connection-task-heading"><span class="connection-mark" aria-hidden="true">↗</span><h2>MT5 connection</h2></header>
   <div class="setup-feedback" data-setup-feedback tabindex="-1" aria-live="polite">
-    {% if error %}<p class="error" role="alert">{{ error }}</p>
+    {% if saved_type_error %}<p class="error" role="alert"><strong>Account type and MT5 server do not match.</strong> {{ saved_type_error }} This saved registration is unverified.</p>
+    {% elif error %}<p class="error" role="alert">{{ error }}</p>
     {% elif result %}
       {% if result.accepted == False %}<p class="error" role="alert">This attempt could not be confirmed. Refresh the recorded status before trying again.</p>
       {% elif result.status == 'NOT_DUE_OR_BLOCKED' %}
         {% if connection.verified_at and connection.code == 'LIVE_LOGIN_VERIFIED' or connection.verified_at and connection.code == 'DEMO_LOGIN_VERIFIED' %}
           <p class="notice" role="status">Already verified successfully at {{ connection.verified_at|utcstamp }} UTC. No new verification was run. {{ result.reason }} This check does not activate trading.</p>
         {% else %}<p class="error" role="alert">Verification did not start. {{ result.reason }}</p>{% endif %}
+      {% elif result.status == 'REGISTRATION_TYPE_CORRECTED' %}<p class="notice" role="status">Account type corrected. Verify your MT5 connection next.</p>
       {% elif result.status == 'LIVE_LOGIN_VERIFIED' %}<p class="notice" role="status">Real MT5 login verified.</p>
       {% elif result.status == 'DEMO_LOGIN_VERIFIED' or result.status == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ result.status|connection_label }}</p>
       {% else %}<p role="alert" class="error"><strong>Verification failed.</strong> {{ result.status|connection_label }} {% if connection.next_attempt_at %}Retry available from {{ connection.next_attempt_at|utcstamp }} UTC.{% endif %}</p>{% endif %}
@@ -21,7 +23,8 @@
     {% endif %}
   </div>
 
-    {% if not prepared %}
+    {% if saved_type_error %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="correct-type"><input type="hidden" name="environment" value="{% if account.environment == 'demo' %}live{% else %}demo{% endif %}"><button type="submit" class="button primary">Change to {% if account.environment == 'demo' %}Real{% else %}Demo{% endif %}</button></form><p>Your account keeps its slot. Verify your login after correcting the type.</p><a class="panel-action danger" href="{% url 'account-removal' account.pk %}">Remove failed registration</a>
+    {% elif not prepared %}
       <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. SignalDesk will reserve a dedicated terminal on an available host.</p>
       {% include 'portal/account_credentials_form.html' %}
     {% elif not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' %}

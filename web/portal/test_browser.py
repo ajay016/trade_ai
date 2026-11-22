@@ -1546,6 +1546,47 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertNotIn('Bob private',self.page.content())
         self.page.go_back();self.page.reload()
 
+    def test_trial_customer_corrects_mt5_type_before_connecting(self):
+        self.login()
+        self.go('/accounts/')
+        self.page.get_by_role('link', name='Add account').click()
+        modal = self.page.get_by_role('dialog', name='Add an MT5 account')
+        server = modal.get_by_label('MT5 server', exact=True)
+        alert = modal.locator('#server-type-error')
+        for width in (390, 768, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            modal.get_by_text('Demo', exact=True).click()
+            server.fill('Exness-MT5Real7')
+            expect(alert).to_contain_text('You selected Demo, but Exness-MT5Real7 is a Real server.')
+            self.assertFalse(server.evaluate('e => e.validity.valid'))
+            modal.get_by_text('Real', exact=True).click()
+            expect(alert).to_be_hidden()
+            self.assertTrue(server.evaluate('e => e.validity.valid'))
+            server.fill('Exness-MT5Trial14')
+            expect(alert).to_contain_text('Choose Demo')
+            server.fill('Exness-Other')
+            expect(alert).to_be_hidden()
+        self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),1)
+
+    def test_saved_wrong_type_registration_can_be_corrected_from_card(self):
+        def failed_draft():
+            return TradingAccount.objects.create(owner=self.a,label='Failed registration',
+                broker='Exness', server='Exness-MT5Real7', environment='demo', masked_login='***0001')
+        draft = self.db(failed_draft)
+        self.login()
+        self.go('/accounts/')
+        card = self.page.locator('.broker-card').filter(has_text='Failed registration')
+        expect(card.locator('[data-account-access]')).to_contain_text('Choose Real')
+        expect(card.get_by_role('link', name='Correct account type')).to_be_visible()
+        expect(card.get_by_role('button',name='Activate trading')).to_be_disabled()
+        self.go(f'/accounts/{draft.pk}/connection/')
+        expect(self.page.get_by_role('alert').first).to_contain_text('Choose Real')
+        self.page.get_by_role('button',name='Change to Real').click()
+        expect(self.page.locator('[data-setup-feedback]')).to_contain_text('Account type corrected')
+        latest = self.db(lambda: TradingAccount.objects.get(pk=draft.pk))
+        self.assertEqual((latest.environment,latest.partner_status,latest.identity_fingerprint),('live','pending',None))
+        self.assertTrue(self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).exists()))
+
     def test_customer_register_account_and_capacity_failure(self):
         self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(slots=2,paid_through=timezone.now()+timedelta(days=7),trial_end=None))
         self.login();self.go('/accounts/')

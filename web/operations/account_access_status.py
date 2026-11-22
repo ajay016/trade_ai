@@ -31,6 +31,10 @@ def access_status(account, *, at=None, viewer=None):
         return notice('Customer access disabled', 'New trades are blocked because this customer profile is inactive. '
                       'An administrator must review and restore customer access.',
                       'View customers' if admin else '', '/users/' if admin else '')
+    if account.saved_type_error:
+        result['server_type_conflict'] = True
+        return notice('Account type and MT5 server do not match', account.saved_type_error,
+                      'Correct account type', f'/accounts/{account.pk}/connection/')
     if access['code'] == 'PAID_REAL_ACCOUNT_REQUIRED':
         return notice('Real account required', 'Paid packages cover real Exness accounts. Your demo history is available.')
     if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED':

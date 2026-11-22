@@ -7,6 +7,52 @@ from .automation import connection_template
 from .models import TerminalPreparation
 
 
+def correct_unverified_type(actor, account_id, target):
+    from django.db import transaction
+    from django.utils import timezone
+    from billing.models import Subscription
+    from billing.services import entitlement, owner_plan_exempt
+    from trading.account_lock import account_change
+    from trading.models import TradingAccount
+    from trading.partner_verification import original_payment_due, RECOVER_PROFILE
+    from .models import (AccountConfiguration, AccountRuntimeControl, AccountWorker,
+                         BrokerEnrollment, EnrollmentEvent)
+
+    with account_change(account_id), transaction.atomic():
+        enrollment.account_access(actor, account_id)
+        account = TradingAccount.objects.select_for_update().get(pk=account_id)
+        expected = 'live' if account.environment == 'demo' else 'demo'
+        if target != expected or not account.saved_type_error or account.partner_status in ('verified','conflict'):
+            raise ValidationError('Only a mismatched, unverified registration can be corrected.')
+        if not account.owner.is_active or original_payment_due(account.owner_id):
+            raise ValidationError(RECOVER_PROFILE)
+        if not owner_plan_exempt(account.owner):
+            sub = Subscription.objects.select_for_update().filter(owner=account.owner).first()
+            state = entitlement(sub)['state'] if sub else None
+            if state not in ('trial','paid','grace') or (target == 'demo' and state != 'trial'):
+                raise ValidationError('Your current package does not allow this account type.')
+        worker = AccountWorker.objects.select_for_update().filter(account=account).first()
+        row = BrokerEnrollment.objects.select_for_update().filter(account=account).first()
+        now = timezone.now()
+        if ((worker and (worker.slot_id or worker.lease_until and worker.lease_until > now))
+                or (row and (row.verified_at or row.lease_until and row.lease_until > now))
+                or AccountConfiguration.objects.filter(account=account).exists()
+                or AccountRuntimeControl.objects.filter(account=account).exists()
+                or EnrollmentEvent.objects.filter(enrollment_id=account.pk,
+                    code__in=('LIVE_LOGIN_VERIFIED','DEMO_LOGIN_VERIFIED')).exists()):
+            raise ValidationError('This account is in use or has already been verified. Its type cannot be changed.')
+        account.environment = target
+        account.partner_status = 'pending' if target == 'live' and not account.owner.is_superuser else ''
+        account.save(update_fields=['environment','partner_status'])
+        if row:
+            row.code = 'CREDENTIALS_ENROLLED'
+            row.token = row.lease_until = row.next_attempt_at = None
+            row.failures = 0
+            row.save(update_fields=['code','token','lease_until','next_attempt_at','failures'])
+            EnrollmentEvent.objects.create(enrollment=row, actor=actor, code='REGISTRATION_TYPE_CORRECTED')
+        return account
+
+
 @sensitive_variables()
 def connect_registered(actor, account_id, login, password):
     account = enrollment.account_access(actor, account_id)

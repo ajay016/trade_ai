@@ -66,6 +66,13 @@ class TradingAccount(models.Model):
     identity_claim_key = models.CharField(max_length=64,null=True,editable=False)
 
     @property
+    def saved_type_error(self):
+        from .catalogue import REGISTRATION_BROKER, server_type_error
+        if self.identity_fingerprint or self.broker.casefold() != REGISTRATION_BROKER.casefold():
+            return ''
+        return server_type_error(self.server, self.environment)
+
+    @property
     def effective_partner_status(self):
         # Older running accounts missed the original partner-status backfill.
         if (not self.partner_status and self.environment == 'live'

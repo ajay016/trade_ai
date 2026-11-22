@@ -56,6 +56,46 @@ class CatalogueTests(TestCase):
         save_broker(self.root,'Exness',False)
         with self.assertRaises(ValidationError):decode('account',self.data())
 
+    @patch('operations.account_onboarding.connect_registered')
+    def test_typed_server_mismatch_rejects_registration_before_reserving_a_slot(self, connect):
+        for server, mode, actual in [('Exness-MT5Real7', 'demo', 'Real'),
+                                     ('exness-mt5trial14', 'live', 'Demo'),
+                                     ('Exness-MT5Demo', 'live', 'Demo')]:
+            with self.subTest(server=server):
+                data = self.data(server=server, environment=mode)
+                response = self.client.post('/accounts/new/', data, secure=True,
+                                            HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(f'Choose {actual}', response.json()['error'])
+                api = {k:v for k,v in data.items() if k not in ('broker_id','password')}
+                response = self.client.post('/api/v1/accounts/', {**api,'broker':'Exness'},
+                                            content_type='application/json')
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(f'Choose {actual}', response.json()['detail'])
+        self.assertFalse(TradingAccount.objects.exists())
+        connect.assert_not_called()
+
+    def test_correct_failed_registration_keeps_credentials_and_rejects_cross_profile_or_verified_edits(self):
+        from operations.account_onboarding import correct_unverified_type
+        from operations.models import BrokerEnrollment, WorkerHost, AccountRuntimeControl
+        a = TradingAccount.objects.create(owner=self.root, broker='Exness', environment='demo',
+                                         server='Exness-MT5Real7', masked_login='***456', label='Wrong type')
+        host = WorkerHost.objects.create(name='correction-host')
+        row = BrokerEnrollment.objects.create(account=a,host=host,protected_secret=b'fixture',
+                                             code='BROKER_LOGIN_REJECTED',failures=1)
+        with self.assertRaises(PermissionDenied):
+            correct_unverified_type(self.user,a.pk,'live')
+        result = correct_unverified_type(self.root,a.pk,'live')
+        row.refresh_from_db()
+        self.assertEqual((result.pk,result.environment),(a.pk,'live'))
+        self.assertEqual((row.code,row.failures,bytes(row.protected_secret)),('CREDENTIALS_ENROLLED',0,b'fixture'))
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=a).exists())
+        a.identity_fingerprint = 'a'*64
+        a.environment = 'demo'
+        a.save()
+        with self.assertRaises(ValidationError):
+            correct_unverified_type(self.root,a.pk,'live')
+
     def test_empty_catalogue_never_falls_back_to_customer_broker_creation(self):
         Broker.objects.update(active=False)
         response=self.client.get('/accounts/new/')

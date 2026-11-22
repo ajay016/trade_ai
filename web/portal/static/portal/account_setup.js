@@ -105,8 +105,26 @@
     }
   });
 
+  function checkServerType(form) {
+    const server = form.elements.server;
+    const match = new RegExp(server.dataset.typedServer, 'i').exec(server.value.trim());
+    const selected = form.elements.environment.value === 'live' ? 'Real' : 'Demo';
+    const actual = match && (match[1].toLowerCase() === 'real' ? 'Real' : 'Demo');
+    const message = actual && actual !== selected
+      ? `You selected ${selected}, but ${server.value.trim()} is a ${actual} server. Choose ${actual} or enter a ${selected} server.`
+      : '';
+    const alert = form.querySelector('#server-type-error');
+    alert.hidden = !message;
+    alert.textContent = message;
+    server.setCustomValidity(message);
+    server.setAttribute('aria-invalid', String(Boolean(message)));
+  }
+  document.addEventListener('input', event => {
+    if (event.target.matches('[data-registration] [data-typed-server]')) checkServerType(event.target.form);
+  });
   document.addEventListener('change', event => {
     if (!event.target.matches('[data-registration] input[name=environment]')) return;
+    checkServerType(event.target.form);
     event.target.form.closest('[data-registration]').querySelector('[data-registration-feedback]').replaceChildren();
   });
   async function request(root, form, refresh = false) {
@@ -116,7 +134,7 @@
     const body = form ? new FormData(form) : null;
     const action = body?.get('action');
     const pending = registration ? 'Checking your MT5 login and account eligibility. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
-      action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
+      action === 'correct-type' ? 'Correcting account type…' : action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
     root.dataset.busy = 'true';
     buttons.forEach(button => { button.disabled = true; });

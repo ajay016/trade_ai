@@ -55,9 +55,9 @@ def decode(action, post):
 
 
 def account_form():
-    from trading.catalogue import registration_brokers
+    from trading.catalogue import EXNESS_TYPED_SERVER, registration_brokers
     active = registration_brokers()
-    return {'request_id': str(uuid4()), 'brokers': list(active.order_by('name', 'pk')[:25]),
+    return {'request_id': str(uuid4()), 'typed_server_pattern': EXNESS_TYPED_SERVER, 'brokers': list(active.order_by('name', 'pk')[:25]),
             'has_brokers': active.exists()}
 
 

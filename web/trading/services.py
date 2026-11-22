@@ -41,12 +41,16 @@ def create_draft_account(owner, data, at=None):
     from .partner_verification import original_payment_due, RECOVER_PROFILE
     if not owner_plan_exempt(owner) and original_payment_due(owner.pk, at):
         raise ValidationError(RECOVER_PROFILE)
+    from .catalogue import REGISTRATION_BROKER, server_type_error
+    if canonical['broker'] == REGISTRATION_BROKER.casefold():
+        mismatch = server_type_error(data['server'], data['environment'])
+        if mismatch:
+            raise ValidationError(mismatch)
     previous=TradingAccount.objects.filter(owner=owner,creation_request_id=request_id).first()
     if previous:
         if previous.creation_digest != digest:
             raise ValidationError("Request identifier already used with different details")
         return previous,False
-    from .catalogue import REGISTRATION_BROKER
     import re
     if canonical['broker'] != REGISTRATION_BROKER.casefold():
         raise ValidationError('Only Exness accounts can be added at this time.')

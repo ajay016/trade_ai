@@ -19,7 +19,7 @@
   <span class="type-chip">{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span>
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p>{% if account.server %}<small>MT5 server · {{ account.server }}</small>{% endif %}
-  <p class="card-state {% if account.connection_code == 'DEMO_LOGIN_VERIFIED' or account.connection_code == 'LIVE_LOGIN_VERIFIED' %}is-verified{% endif %}">{% if account.connection_code %}{{ account.connection_code|connection_label }}{% else %}Setup required{% endif %}</p>
+  <p class="card-state {% if account.connection_code == 'DEMO_LOGIN_VERIFIED' or account.connection_code == 'LIVE_LOGIN_VERIFIED' %}is-verified{% endif %}">{% if account.access_notice.server_type_conflict %}Unverified registration{% elif account.connection_code %}{{ account.connection_code|connection_label }}{% else %}Setup required{% endif %}</p>
   {% if account.partner_status == 'verified' %}<p class="card-state is-verified">Exness partner verified</p>{% endif %}
   {% if selected_customer %}</div>{% endif %}{% include 'portal/account_controls.html' %}
   <footer data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %}><a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a class="panel-action" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>

@@ -1,3 +1,5 @@
+import re
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from .models import Broker, BrokerEvent, BrokerServer,BrokerCatalogueEvent
@@ -19,6 +21,21 @@ def save_broker(actor, name, active=True):
 
 
 REGISTRATION_BROKER = 'Exness'
+# Only names with an explicit type are suitable for a pre-login mismatch check.
+# Other Exness servers still go through the broker-reported trade mode check.
+EXNESS_TYPED_SERVER = r'^Exness-MT5(Real|Trial|Demo)[0-9]*$'
+
+
+def server_type_error(server, environment):
+    match = re.fullmatch(EXNESS_TYPED_SERVER, server.strip(), re.IGNORECASE | re.ASCII)
+    if not match:
+        return ''
+    actual = 'Real' if match[1].casefold() == 'real' else 'Demo'
+    selected = 'Real' if environment == 'live' else 'Demo'
+    if actual == selected:
+        return ''
+    return f'You selected {selected}, but {server.strip()} is a {actual} server. Choose {actual} or enter a {selected} server.'
+
 
 
 def registration_brokers():

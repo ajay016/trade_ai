@@ -567,7 +567,13 @@ def account_connection(request, account_id):
             if denied:
                 return denied
             action = request.POST.get('action')
-            if action == 'enroll':
+            if action == 'correct-type':
+                from operations.account_onboarding import correct_unverified_type
+                account = correct_unverified_type(request.user, account_id, request.POST.get('environment'))
+                result = {'status':'REGISTRATION_TYPE_CORRECTED','accepted':True}
+            elif account.saved_type_error:
+                raise ValidationError(account.saved_type_error)
+            elif action == 'enroll':
                 # Loopback HTTP is allowed only for local development. Never
                 # accept broker credentials over cleartext LAN/public requests.
                 from django.conf import settings
@@ -601,7 +607,9 @@ def account_connection(request, account_id):
                     recorded['verified_at']):
                     messages.info(request, 'Already verified successfully. No new verification was run. ' + result['reason'])
                 else:
-                    if result['status'] == 'NOT_DUE_OR_BLOCKED':
+                    if result['status'] == 'REGISTRATION_TYPE_CORRECTED':
+                        messages.success(request, 'Account type corrected. Verify your MT5 connection next.')
+                    elif result['status'] == 'NOT_DUE_OR_BLOCKED':
                         messages.error(request, 'Verification did not start. ' + result['reason'])
                     elif result.get('accepted') is False:
                         messages.error(request, 'This attempt could not be confirmed. Check the latest recorded result.')
@@ -633,7 +641,7 @@ def account_connection(request, account_id):
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
     scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
     access=entry_checks(account_id)
-    return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'account':account,'prepared':prepared,'connection':info,
+    return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
         'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
