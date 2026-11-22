@@ -165,6 +165,7 @@
       feedback.setAttribute('role','alert');
       feedback.textContent = error instanceof TypeError || error instanceof SyntaxError
         ? 'The website could not confirm the result. Check the account status before retrying.' : error.message;
+      feedback.scrollIntoView({block:'nearest'});
     } finally {
       delete root.dataset.busy;
       buttons.forEach(button => { button.disabled = false; });

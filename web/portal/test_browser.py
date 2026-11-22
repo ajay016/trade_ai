@@ -888,6 +888,58 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertEqual(read.call_count, 2)
         self.assertTrue(self.page.url.endswith('/help/'))
 
+    def test_duplicate_debt_is_visible_on_first_registration_submit(self):
+        from unittest.mock import patch
+        from billing.models import Invoice
+        from operations.models import BrokerEnrollment, WorkerHost
+        from trading.models import ExnessClientClaim
+
+        def prepare():
+            now = timezone.now()
+            Subscription.objects.filter(pk=self.sub.pk).update(slots=2, paid_through=now+timedelta(days=7), trial_end=None)
+            original = grant_trial(self.owner, self.b, self.package)
+            Invoice.objects.create(subscription=original, kind='profit', amount=150, currency='USD',
+                period_start=now-timedelta(days=1), period_end=now, due_at=now, access_end=now, maximum_access_end=now)
+            return ExnessClientClaim.objects.create(client_uid=uuid.uuid4(), owner=self.b), WorkerHost.objects.create(name='visual-qa')
+
+        claim, host = self.db(prepare)
+        def authenticate(actor, account_id, login, password):
+            account = TradingAccount.objects.get(pk=account_id)
+            account.identity_fingerprint = account.pending_fingerprint
+            account.save(update_fields=['identity_fingerprint'])
+            BrokerEnrollment.objects.create(account=account, host=host, code='LIVE_LOGIN_VERIFIED',
+                verified_at=timezone.now(), protected_secret=b'fixture')
+            return {'status':'LIVE_LOGIN_VERIFIED'}
+
+        folder = Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
+        folder.mkdir(parents=True, exist_ok=True)
+        self.login()
+        for width, height in [(1440,900),(768,900),(390,844)]:
+            self.db(lambda: claim.conflicting_profiles.remove(self.a))
+            self.page.set_viewport_size({'width':width,'height':height})
+            self.go('/accounts/')
+            self.page.get_by_role('link',name='Add account').click()
+            modal = self.page.get_by_role('dialog',name='Add an MT5 account')
+            modal.get_by_text('Real',exact=True).click()
+            modal.locator('select[name=broker_id] + span').click()
+            self.page.get_by_role('option',name='Exness',exact=True).click()
+            for label,value in [('Account label','Second Exness account'),('MT5 server','Exness-Real'),
+                                ('MT5 login','123456'),('MT5 password','fixture')]:
+                modal.get_by_label(label,exact=True).fill(value)
+            self.page.evaluate('window.registrationPageMarker = 1')
+            with patch('operations.account_onboarding.connect_registered',side_effect=authenticate), \
+                    patch('trading.exness_report.lookup',return_value=claim.client_uid):
+                modal.get_by_role('button',name='Connect account').click()
+                alert = modal.get_by_role('alert')
+                expect(alert).to_contain_text('Account registration blocked.')
+                expect(alert).to_contain_text('outstanding payment')
+                self.page.screenshot(path=str(folder/f'debt-block-{width}.png'),animations='disabled')
+                expect(alert).to_be_in_viewport(ratio=1)
+            self.assertEqual(self.page.evaluate('window.registrationPageMarker'),1)
+            expect(modal.get_by_label('MT5 password',exact=True)).to_have_value('')
+            expect(modal.get_by_role('link',name='Open connection details')).to_have_count(0)
+            self.assertEqual(self.db(lambda: TradingAccount.objects.filter(owner=self.a).count()),1)
+
     def test_customer_partner_check_unlocks_activation_on_same_page(self):
         from uuid import uuid4
         from unittest.mock import patch

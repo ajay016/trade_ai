@@ -123,6 +123,7 @@
 .app .register-actions [data-close-registration] { display:none; }
 .app .account-modal .register-actions [data-close-registration] { display:inline-flex; }
 .app .register-room [data-registration-feedback]:not(:empty) { margin:12px 20px; }
+.app .register-room [data-registration-feedback] { scroll-margin-block-end:12px; }
 .app .register-room .primary,.app .broker-card .primary { background:var(--desk-accent); color:var(--desk-action-ink); }
 @media(max-width:599px) { .app .register-fields { grid-template-columns:minmax(0,1fr); } }
 
