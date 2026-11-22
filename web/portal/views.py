@@ -498,6 +498,11 @@ def account_register(request):
                     verified = False
                     code = 'CONNECTION_SETUP_INCOMPLETE'
                     message = 'Account saved; connection incomplete. ' + (' '.join(exc.messages) if isinstance(exc, ValidationError) else 'The connection service is unavailable. Open connection details to retry.')
+                if (code in ('BROKER_LOGIN_REJECTED', 'NOT_REAL', 'NOT_DEMO') and response.status_code == 201
+                        and connection.get('accepted') is not False):
+                    from trading.account_removal import discard_rejected_login
+                    if discard_rejected_login(request.user, account_id, payload['request_id'], code):
+                        raise ValidationError(ACCOUNT_ISSUES[code] + '. No account was added. Correct the details and try again.')
                 if verified and code == 'LIVE_LOGIN_VERIFIED':
                     from trading.partner_verification import check, MESSAGES
                     state = connection['partner_status'] if 'partner_status' in connection else check(account_id)

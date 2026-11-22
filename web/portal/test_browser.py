@@ -1624,8 +1624,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         f=fill_registration('Added account','123456')
         with patch('operations.account_onboarding.connect_registered',return_value={'status':'BROKER_LOGIN_REJECTED'}):
             f.get_by_role('button',name='Connect account').click()
-            expect(self.page.get_by_role('link',name='Open connection details')).to_be_visible()
-            expect(self.page.get_by_role('alert')).to_contain_text('MT5 rejected the login')
+            expect(self.page.get_by_role('alert')).to_contain_text('No account was added')
+            expect(self.page.get_by_role('link',name='Open connection details')).to_have_count(0)
+            self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),1)
         expect(f.get_by_label('MT5 password',exact=True)).to_be_visible()
         f.get_by_label('MT5 password',exact=True).fill('corrected-fixture-password')
         with patch('operations.account_onboarding.connect_registered',return_value={'status':'DEMO_LOGIN_VERIFIED'}):

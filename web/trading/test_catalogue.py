@@ -96,6 +96,21 @@ class CatalogueTests(TestCase):
         with self.assertRaises(ValidationError):
             correct_unverified_type(self.root,a.pk,'live')
 
+    @patch('operations.account_onboarding.connect_registered')
+    def test_definitive_rejections_release_draft_worker_and_identity_reservation(self, connect):
+        from operations.models import AccountWorker
+        from trading.models import AccountIdentityClaim
+        for code in ('BROKER_LOGIN_REJECTED', 'NOT_REAL', 'NOT_DEMO'):
+            with self.subTest(code=code):
+                connect.return_value={'status':code}
+                response=self.client.post('/accounts/new/', self.data(), secure=True,
+                                          HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('No account was added',response.json()['error'])
+                self.assertFalse(TradingAccount.objects.exists())
+                self.assertFalse(AccountWorker.objects.exists())
+                self.assertFalse(AccountIdentityClaim.objects.exists())
+
     def test_empty_catalogue_never_falls_back_to_customer_broker_creation(self):
         Broker.objects.update(active=False)
         response=self.client.get('/accounts/new/')

@@ -21,6 +21,30 @@ def discard_registration(actor, account_id):
         return _remove(actor, account.pk, account.label)
 
 
+def discard_rejected_login(actor, account_id, request_id, code):
+    """Release the submitting user's new reservation after a definitive login rejection."""
+    from .account_lock import account_change
+
+    with account_change(account_id), transaction.atomic():
+        account = TradingAccount.objects.select_for_update().filter(
+            pk=account_id, owner=actor, creation_request_id=request_id, identity_fingerprint__isnull=True,
+            partner_status__in=('', 'pending')).first()
+        if not account:
+            return False
+        if code not in ('BROKER_LOGIN_REJECTED', 'NOT_REAL', 'NOT_DEMO'):
+            return False
+        if op.BrokerEnrollment.objects.select_for_update().filter(account=account).exclude(
+                code=code, verified_at__isnull=True).exists():
+            return False
+        if (op.AccountConfiguration.objects.filter(account=account).exists()
+                or op.AccountRuntimeControl.objects.filter(account=account).exists()
+                or op.EnrollmentEvent.objects.filter(enrollment_id=account_id,
+                    code__in=('DEMO_LOGIN_VERIFIED', 'LIVE_LOGIN_VERIFIED')).exists()):
+            return False
+        _remove(actor, account_id, account.label)
+        return True
+
+
 def remove(actor,account_id,confirmed):
     from .account_lock import account_change
     with account_change(account_id):
