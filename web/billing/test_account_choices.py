@@ -22,7 +22,7 @@ from trading.models import TradingAccount
 class PackageChoiceTests(TransactionTestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user('slots', 'slots@example.test')
-        self.accounts = [TradingAccount.objects.create(owner=self.user, broker='Exness', environment='live',
+        self.accounts = [TradingAccount.objects.create(owner=self.user, broker='Exness', environment='live', partner_status='verified',
                          server='Exness-Real', label=f'Account {n}', masked_login='***0') for n in range(4)]
         self.host = WorkerHost.objects.create(name='test-node')
         for account in self.accounts:

@@ -161,6 +161,37 @@ class PartnerVerificationTests(TransactionTestCase):
         self.assertIn('PARTNER_VERIFICATION_REQUIRED', dispatch_checks(a.pk)['issues'])
         self.assertNotIn('PARTNER_VERIFICATION_REQUIRED', dispatch_checks(a.pk, operation='management')['issues'])
 
+    def test_legacy_blank_is_pending_and_customer_can_verify_from_connection_page(self):
+        from billing.commercial import choose_plan
+        from billing.models import PackageVersion
+        account = self.account(self.one, 31)
+        TradingAccount.objects.filter(pk=account.pk).update(partner_status='')
+        account.refresh_from_db()
+        choose_plan(self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price=25).pk, trial=True)
+        self.client.force_login(self.one)
+        url = f'/accounts/{account.pk}/connection/'
+        with self.assertRaisesMessage(ValidationError, 'Pending partner verification'):
+            require_verified(account)
+        self.assertContains(self.client.get(url), 'Retry partner check')
+        with patch.object(exness_report, 'read_page', return_value=self.report(31)) as read:
+            result = self.client.post(url, {'action':'partner'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertContains(result, 'Exness partner verified')
+            read.assert_called_once()
+        account.refresh_from_db()
+        self.assertEqual(account.partner_status, 'verified')
+        self.assertTrue(ExnessClientClaim.objects.filter(client_uid=self.uid, owner=self.one).exists())
+        require_verified(account)
+
+    def test_blank_admin_and_demo_accounts_keep_their_exemptions(self):
+        owner = get_user_model().objects.create_superuser('operator', 'operator@example.test')
+        for account, mode in ((self.account(owner, 32), 'live'), (self.account(self.two, 33), 'demo')):
+            account.environment, account.partner_status = mode, ''
+            account.save(update_fields=['environment', 'partner_status'])
+            with self.subTest(mode=mode), patch.object(exness_report, 'read_page') as read:
+                self.assertEqual(check(account.pk), '')
+                require_verified(account)
+                read.assert_not_called()
+
     def test_customer_registers_from_panel_then_retries_after_delayed_report(self):
         from billing.models import PackageVersion
         from billing.services import grant_trial

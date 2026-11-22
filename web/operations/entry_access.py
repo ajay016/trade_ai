@@ -106,7 +106,7 @@ def dispatch_checks(account_id, *, operation='entry', worker_id=None, epoch=None
     access=subscription_access(account,at=now)
     issues=operational_issues(account,now,worker_id,epoch,current=at is None)
     if operation=='entry':
-        if account.partner_status and account.partner_status != 'verified':
+        if account.effective_partner_status not in ('', 'verified'):
             issues.append('PARTNER_VERIFICATION_REQUIRED')
         if not access['eligible']:issues.insert(0,access['code'])
         control=PlatformControl.objects.filter(pk=1).first()

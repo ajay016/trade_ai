@@ -74,9 +74,10 @@ def access_status(account, *, at=None, viewer=None):
         return notice('Subscription expired', 'Subscription access has ended. Renew or settle the billing cycle to restore new trades. '
                       'Restarting the worker does not renew a subscription.', 'Review billing', billing_url,
                       deadline=sub.paid_through)
-    if account.partner_status and account.partner_status != 'verified':
+    partner_status = account.effective_partner_status
+    if partner_status and partner_status != 'verified':
         from trading.partner_verification import MESSAGES
-        title, message = MESSAGES.get(account.partner_status, MESSAGES['unavailable'])
+        title, message = MESSAGES.get(partner_status, MESSAGES['unavailable'])
         return notice(title, message, 'Review partner verification', f'/accounts/{account.pk}/connection/#partner-check')
     approval = AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
     if approval and (not approval.enabled or not approval.actor.is_active or not approval.actor.is_superuser):

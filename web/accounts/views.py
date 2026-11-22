@@ -36,7 +36,7 @@ def user_data(user):
 
 
 def account_data(obj):
-    return {"id": str(obj.id), "label": obj.label, "broker": obj.broker, "partner_status": obj.partner_status,
+    return {"id": str(obj.id), "label": obj.label, "broker": obj.broker, "partner_status": obj.effective_partner_status,
             "masked_login": obj.masked_login, "server": obj.server, "environment": obj.environment, "status": obj.status}
 
 

@@ -23,7 +23,7 @@ class BillingBrowserTests(StaticLiveServerTestCase):
 
         customer = get_user_model().objects.create_user('restricted', 'restricted@example.test', 'fixture-password')
         account = TradingAccount.objects.create(owner=customer, label='Restricted account', broker='Exness',
-                                                server='Exness-Real', environment='live', masked_login='***1')
+                                                server='Exness-Real', environment='live', masked_login='***1', partner_status='verified')
         host = WorkerHost.objects.create(name='browser-host')
         BrokerEnrollment.objects.create(account=account, host=host, protected_secret=b'fixture',
                                         capabilities={'broker_trading_allowed': False})

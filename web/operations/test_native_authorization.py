@@ -31,6 +31,21 @@ class NativeAuthorizationFixtures(EntryAccessFixtures):
 
 
 class NativeAuthorizationTests(NativeAuthorizationFixtures,TestCase):
+    def test_legacy_customer_exness_account_requires_verification_for_new_entries_only(self):
+        self.a.environment, self.a.broker = 'live', 'Exness'
+        self.a.save(update_fields=['environment', 'broker'])
+        slot = self.approval.slot
+        slot.broker = 'Exness'
+        slot.save(update_fields=['broker'])
+        BrokerEnrollment.objects.filter(account=self.a).update(code='LIVE_LOGIN_VERIFIED')
+        with self.assertRaisesMessage(ValidationError, 'PARTNER_VERIFICATION_REQUIRED'):
+            self.grant()
+        for operation in ('management', 'cancel', 'replacement_close'):
+            self.assertEqual(self.grant(operation=operation)['operation'], operation)
+        self.a.partner_status = 'verified'
+        self.a.save(update_fields=['partner_status'])
+        self.assertEqual(self.grant()['operation'], 'entry')
+
     def test_real_account_uses_identical_per_send_checks_and_verified_mode(self):
         self.a.environment='live';self.a.save()
         with self.assertRaises(ValidationError):self.grant()

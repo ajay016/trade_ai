@@ -16,7 +16,31 @@ Hold shared Windows hosting until the file permissions below are corrected and v
 
 Broker passwords were previously shared in chat. Change any still-valid passwords through the broker and update the stored connection in a planned maintenance window. Restrict the local file permissions before introducing replacement secrets.
 
-## Scope
+## Remediation of the dependency and Exness findings
+
+The web dependency pin is now `cryptography==50.0.2`. OSV returned zero advisory matches for all 33 updated web pins at the time of the follow-up check. The staged Windows build read a synthetic Fernet secret and an encrypted signing key created with 47.0.0, verified the old signature, loaded the existing local gateway TLS bundle and successfully signed a read-only Exness Partner API request.
+
+Customer real Exness accounts with an empty partner status are now treated as pending by the panel, the activation check and the per-entry worker authorization. The connection screen offers a retry after MT5 verifies the real login. Existing management and close operations still require their ordinary protective authorization. See [the verification flow](product_exness_partner_verification.md).
+
+Deploy the updated web requirements with the application code. Long-running web and gateway processes load the changes at their next normal service reload. There are no new environment variables or database migrations for these two fixes. Windows file permissions and deployment network controls are separate open findings.
+
+From the `trade_ai` directory, install and verify the web dependencies during deployment:
+
+```powershell
+.\web\.venv\Scripts\python.exe -m pip install -r web/requirements.txt
+.\web\.venv\Scripts\python.exe -m pip check
+.\web\.venv\Scripts\python.exe -c "import cryptography; print(cryptography.__version__)"
+```
+
+The expected version for this release is 50.0.2. The new authorization regression uses an already-running synthetic customer worker with a valid MT5 connection. A blank partner status denies an entry grant and accepts otherwise authorized management, cancellation and close grants. A verified status restores entry eligibility.
+
+The staged release passed 214 tests on the disposable PostgreSQL database. After installation, 57 overlapping partner, native authorization, MFA, gateway and TLS tests passed again. Repeat the installed-build check with the local test database running:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py trading.test_partner_verification operations.test_native_authorization operations.test_gateway_tls accounts.test_mfa worker_gateway.tests --keepdb
+```
+
+## Assessment scope
 
 The review used source inspection, existing regression suites on disposable PostgreSQL, Windows file permission and listener inspection, Django deployment settings checks and a public dependency advisory lookup. The database inspection of operational records returned only an aggregate count. No broker orders or production payment callbacks were part of this assessment.
 

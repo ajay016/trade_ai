@@ -47,22 +47,24 @@ def require_verified(account):
         # must still be recoverable to manage positions they already hold.
         if paid and not AccountRuntimeControl.objects.filter(account=account, desired='running').exists():
             raise ValidationError('Use a real Exness MT5 account to activate trading on your paid package.')
-    if account.partner_status and account.partner_status != 'verified':
-        raise ValidationError(' '.join(MESSAGES.get(account.partner_status, MESSAGES['unavailable'])))
+    status = account.effective_partner_status
+    if status and status != 'verified':
+        raise ValidationError(' '.join(MESSAGES.get(status, MESSAGES['unavailable'])))
 
 
 def check(account_id):
     with transaction.atomic():
         account = TradingAccount.objects.select_for_update().get(pk=account_id)
-        if account.partner_status in ('', 'verified'):
-            return account.partner_status
+        status = account.effective_partner_status
+        if status in ('', 'verified'):
+            return status
         enrollment = BrokerEnrollment.objects.filter(account=account, enabled=True, code='LIVE_LOGIN_VERIFIED',
             verified_at__isnull=False).values_list('version', flat=True).first()
         if not enrollment or not account.identity_fingerprint:
             raise ValidationError('Verify your real MT5 login before checking partner verification.')
         started = timezone.now()
         if account.partner_checked_at and started - account.partner_checked_at < timedelta(seconds=30):
-            return account.partner_status
+            return status
         account.partner_checked_at = started
         account.save(update_fields=['partner_checked_at'])
     # External I/O must not hold locks on the account, its worker, or customer.
@@ -79,7 +81,7 @@ def check(account_id):
                 current.identity_fingerprint != account.identity_fingerprint or
                 not BrokerEnrollment.objects.filter(account=current, version=enrollment, enabled=True,
                     code='LIVE_LOGIN_VERIFIED', verified_at__isnull=False).exists()):
-            return current.partner_status
+            return current.effective_partner_status
         if uid is not None:
             claim, _ = ExnessClientClaim.objects.get_or_create(client_uid=uid, defaults={'owner_id': current.owner_id})
             state = 'verified' if claim.owner_id == current.owner_id else 'conflict'

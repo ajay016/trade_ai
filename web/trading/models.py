@@ -66,9 +66,17 @@ class TradingAccount(models.Model):
     identity_claim_key = models.CharField(max_length=64,null=True,editable=False)
 
     @property
+    def effective_partner_status(self):
+        # Older running accounts missed the original partner-status backfill.
+        if (not self.partner_status and self.environment == 'live'
+                and self.broker.strip().casefold() == 'exness' and not self.owner.is_superuser):
+            return 'pending'
+        return self.partner_status
+
+    @property
     def partner_message(self):
         from .partner_verification import MESSAGES
-        return ' '.join(MESSAGES.get(self.partner_status, ()))
+        return ' '.join(MESSAGES.get(self.effective_partner_status, ()))
 
     @property
     def enrollment_fingerprint(self):

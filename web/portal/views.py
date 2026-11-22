@@ -592,7 +592,7 @@ def account_connection(request, account_id):
                 # the host, executable and demo identity for this read-only probe.
                 verifier=request.user if request.user.is_superuser else connection_template(account).actor
                 result = connect_once(verifier,account_id)
-                if result['status'] == 'LIVE_LOGIN_VERIFIED' and account.partner_status:
+                if result['status'] == 'LIVE_LOGIN_VERIFIED' and account.effective_partner_status:
                     account.refresh_from_db()
             else:
                 raise ValidationError('Unknown connection action')
@@ -605,7 +605,7 @@ def account_connection(request, account_id):
                 else:
                     if result['status'] == 'PARTNER_CHECKED':
                         from trading.partner_verification import MESSAGES
-                        messages.info(request, MESSAGES.get(account.partner_status, ('Check complete',))[0])
+                        messages.info(request, MESSAGES.get(account.effective_partner_status, ('Check complete',))[0])
                     else:
                         messages.info(request,result['status'])
                 return redirect('account-connection',account_id=account_id)

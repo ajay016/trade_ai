@@ -15,6 +15,8 @@ For a customer's real account, SignalDesk first verifies the MT5 connection. It 
 
 Retries are available after 30 seconds. Requests sign the exact paginated GET path and only go to the two configured Exness hostnames over HTTPS. Report rows are matched in memory against an MT5-proven account fingerprint. Only the ownership claim, account status and check time are persisted. Resume, management and dispatch do not make a partner API request. The migration marks formerly inactive customer real Exness accounts as pending and preserves existing running and close-only workers.
 
+Older customer real Exness accounts with an empty partner status now appear as **Pending partner verification** immediately. The same rule applies to activation and to each new entry authorization, including for workers which already hold a lease. Go to **Accounts → View connection → Retry partner check** after the real MT5 login is verified. A matching signed Exness report binds the account and clears the warning. Position protection, cancellation and closing retain their existing authorization checks. The rule is evaluated when the record is read and needs no database backfill.
+
 ### Configuration and operator commands
 
 Run these from the `trade_ai` directory. Django reads its private `web/.env`. The three variables are `EXN_API_BASE_URL` (locally verified value `https://api.exness-api.com`, other dashboard-listed origin `https://api.exness.com`), `EXN_API_KEY` (Partnership read key) and `EXN_PRIVATE_KEY` (corresponding hex Ed25519 signing key). Keep secrets out of commands and source control.
