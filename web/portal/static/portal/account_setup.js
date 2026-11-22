@@ -163,8 +163,9 @@
       root.replaceChildren(next);
       const message = next.querySelector('[data-setup-feedback]');
       if (refresh) {
-        message.textContent = 'Connection status refreshed.';
-        message.classList.add('notice');
+        const refreshed = document.createElement('small');
+        refreshed.textContent = 'Connection status refreshed.';
+        message.append(refreshed);
       }
       message.focus();
       if (action === 'partner' || action === 'connect') refreshAutomationCards();

@@ -7,9 +7,9 @@
     <div><a href="/accounts/">← All accounts</a><h1>{{ account.label }}</h1></div>
     <a class="connection-add" href="{% url 'account-register' %}">+ Add account</a>
   </header>
-  {% for message in messages %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
+  {% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}" class="{% if message.level >= 40 %}error{% else %}notice{% endif %}">{{ message }}</p>{% endfor %}
   {% include 'portal/account_controls.html' %}
   <div data-account-setup>{% include 'portal/account_steps.html' %}</div>
 </main>
-<script defer src="{% static 'portal/account_setup.js' %}?v=account-alerts3"></script>
+<script defer src="{% static 'portal/account_setup.js' %}?v=connection-feedback4"></script>
 {% endblock %}

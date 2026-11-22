@@ -606,8 +606,11 @@ def account_connection(request, account_id):
                     if result['status'] == 'PARTNER_CHECKED':
                         from trading.partner_verification import MESSAGES
                         messages.info(request, MESSAGES.get(account.effective_partner_status, ('Check complete',))[0])
-                    else:
-                        messages.info(request,result['status'])
+                    elif result['status'] == 'NOT_DUE_OR_BLOCKED':
+                        messages.error(request, 'Verification did not start. ' + result['reason'])
+                    elif result.get('accepted') is False:
+                        messages.error(request, 'This attempt could not be confirmed. Check the latest recorded result.')
+                    # All other outcomes are shown from the saved enrollment after redirect.
                 return redirect('account-connection',account_id=account_id)
     except PermissionDenied:
         return HttpResponse('Account access denied',status=403)

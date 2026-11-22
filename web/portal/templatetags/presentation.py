@@ -9,6 +9,12 @@ register.filter('activity_label', activity_label)
 register.filter('activity_guidance', activity_guidance)
 
 ACCOUNT_ISSUES = {
+    'CREDENTIALS_REQUIRED': 'Enter your MT5 login and trading password',
+    'CREDENTIALS_ENROLLED': 'Credentials saved. Verify your MT5 login to check the connection.',
+    'DEMO_LOGIN_CHECKING': 'Checking the MT5 login',
+    'DEMO_LOGIN_VERIFIED': 'Demo login verified',
+    'LIVE_LOGIN_VERIFIED': 'Real MT5 login verified',
+    'MT5_SESSION_LOGIN_REQUIRED': 'MT5 could not sign in to its saved session. The new password has not been checked.',
     'BROKER_LOGIN_REJECTED': 'MT5 rejected the login. Check your MT5 login, MT5 password and MT5 server',
     'BROKER_LOGIN_FAILED': 'MT5 could not complete the login. Check the server connection and try again',
     'MT5_READ_FAILED': 'The terminal could not read the account. Check that MT5 is connected',
@@ -18,7 +24,21 @@ ACCOUNT_ISSUES = {
     'ENROLLMENT_TIMEOUT': 'The terminal took too long to respond',
     'ENROLLMENT_CHECK_FAILED': 'The verification service could not read the terminal',
     'MT5_DISCONNECTED': 'The terminal disconnected during verification',
-    'MT5_CONNECTION_FAILED': 'The terminal connection failed',
+    'MT5_CONNECTION_FAILED': 'SignalDesk could not connect to the MT5 terminal',
+    'NOT_REAL': 'The terminal reported a demo or non-real account',
+    'INVALID_RESULT': 'The terminal returned an incomplete verification result',
+    'TERMINAL_BUILD_CHANGED': 'MT5 was updated. Ask the administrator to review the terminal version.',
+    'UNTRUSTED_TERMINAL_SIGNATURE': 'The administrator needs to verify the installed MT5 program.',
+    'REDIRECTED_TERMINAL_PATH': 'The assigned MT5 folder needs administrator review',
+    'INVALID_TERMINAL_FILE': 'The assigned MT5 program needs administrator review',
+    'INVALID_CONFIG_PATH': 'The MT5 startup configuration needs administrator review',
+    'PORTABLE_INTERACTIVE_AUTH_REQUIRED': 'The terminal needs an interactive login check',
+    'PORTABLE_LOGIN_TARGET_MISMATCH': 'The terminal is asking for a different account',
+    'PORTABLE_PASSWORD_STORAGE_ENABLED': 'The administrator needs to check how the terminal stores passwords',
+    'PORTABLE_ENCRYPTED_CONFIG_REQUIRED': 'The terminal could not load its secure login settings',
+    'PORTABLE_DIALOG_UNAVAILABLE': 'The terminal did not open its broker selection dialog',
+    'PORTABLE_START_EXITED': 'MT5 closed during startup',
+    'PORTABLE_START_NOT_CONFIRMED': 'MT5 did not finish starting',
     'IDENTITY_MISMATCH': 'The terminal is signed into a different account',
     'NOT_DEMO': 'The terminal reported a non-demo account',
     'SUBSCRIPTION_REQUIRED': 'This customer needs a subscription.',
@@ -48,6 +68,11 @@ ACCOUNT_ISSUES = {
 @register.filter
 def account_issue_label(code):
     return ACCOUNT_ISSUES.get(code, code)
+
+
+@register.filter
+def connection_label(code):
+    return ACCOUNT_ISSUES.get(code, 'The connection needs review. Contact support if this continues.')
 
 
 @register.filter

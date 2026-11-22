@@ -1,5 +1,19 @@
 # Local account activation and acceptance
 
+## MT5 login verification feedback
+
+Open **Accounts → View connection**. Saving replacement credentials records them. Click **Verify real account (no orders)** or the demo verification button to check them with the broker. **Refresh connection status** reads the latest result and preserves the explanation. Connection history shows each check in plain language.
+
+A broker login rejection means the broker declined the submitted login, trading password and server combination. The broker response does not identify an individual incorrect field. Confirm the exact server in the broker's account details and enter the MT5 trading password in the panel. A terminal connection failure means the connection could not be established. A rejected saved terminal session has a separate message if the new credentials could not be submitted. Only a dedicated, unassigned, never-verified portable terminal can retry its first login with the supplied credentials.
+
+**November 23 local check (8.4f / 8.8c).** In the isolated customer workspace the assigned real terminal and an independent fresh terminal both received a broker login rejection. The customer browser displayed the rejection after reloading the page and clicking Refresh. No order was sent. Customer payment followed by automatic startup still requires a successful, trading-permitted broker login.
+
+To repeat the focused PostgreSQL and Chromium tests from the project directory:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_existing_enrollment operations.test_account_onboarding portal.test_browser.TemplateBrowserTests.test_secure_demo_enrollment_customer_and_owner_flow portal.test_browser.TemplateBrowserTests.test_verified_cooldown_feedback_demo_real_owner_customer portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --keepdb
+```
+
 ## Use the panel
 
 1. Open **http://127.0.0.1:8000/accounts/** and sign in with your product email, password and authenticator. Choose **Add account**, **Demo**, the matching broker/server and the MT5 login.

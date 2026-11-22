@@ -161,10 +161,24 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
     real=job.get('environment','demo')=='live'
     expected_mode=mt5.ACCOUNT_TRADE_MODE_REAL if real else mt5.ACCOUNT_TRADE_MODE_DEMO
     mismatch='NOT_REAL' if real else 'NOT_DEMO'
-    if not mt5.initialize(str(terminal), **init_options):
+    attached = mt5.initialize(str(terminal), **init_options)
+    submitted = first_install
+    if not attached and not first_install and not existing and job.get('initial_login'):
+        error = mt5.last_error()
+        if error and error[0] == mt5.RES_E_AUTH_FAILED:
+            # A rejected cached session never reaches login() below. Retry once
+            # on the exact unused portable reservation with the supplied login.
+            mt5.shutdown()
+            attached = mt5.initialize(str(terminal), **init_options, login=int(credentials['login']),
+                                      password=credentials['password'], server=job['server'])
+            submitted = True
+    if not attached:
         error=mt5.last_error()
-        failed_auth=first_install and error and error[0]==mt5.RES_E_AUTH_FAILED
-        return {'status':'BROKER_LOGIN_REJECTED' if failed_auth else 'MT5_CONNECTION_FAILED','orders_sent':0}
+        if error and error[0] == mt5.RES_E_AUTH_FAILED:
+            # A running terminal first attaches using its own saved session.
+            # If that fails, login() never receives the customer's replacement password.
+            return {'status':'BROKER_LOGIN_REJECTED' if submitted else 'MT5_SESSION_LOGIN_REQUIRED','orders_sent':0}
+        return {'status':'MT5_CONNECTION_FAILED','orders_sent':0}
     try:
         info = mt5.terminal_info()
         location=getattr(info,'path' if existing else 'data_path','') if info else ''

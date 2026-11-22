@@ -27,7 +27,7 @@ PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTAB
              'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
              'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
              'PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED'}
-TRANSIENT = {'MT5_CONNECTION_FAILED','MT5_DISCONNECTED','MT5_READ_FAILED',
+TRANSIENT = {'MT5_CONNECTION_FAILED','MT5_SESSION_LOGIN_REQUIRED','MT5_DISCONNECTED','MT5_READ_FAILED',
              'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED','PORTABLE_DIRECTORY_UNAVAILABLE','PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
 
 
@@ -120,7 +120,7 @@ def _claim_with_reason(actor, account_id, *, activation=False):
     if row.next_attempt_at and row.next_attempt_at > now and not retry_permission:
         return None, f'The next verification is available after {row.next_attempt_at:%H:%M:%S} UTC on {row.next_attempt_at:%d %b %Y}.'
     if row.code in PERMANENT:
-        return None, f'Resolve the recorded setup issue ({row.code}) before retrying.'
+        return None, 'Resolve the connection issue shown for this account before retrying.'
     prep = TerminalPreparation.objects.select_related('slot','template').get(pk=account_id)
     existing=prep.code=='EXISTING_OBSERVER_PREPARED'
     target = safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
@@ -135,7 +135,13 @@ def _claim_with_reason(actor, account_id, *, activation=False):
     worker.token = row.token
     worker.save(update_fields=['lease_until','token'])
     EnrollmentEvent.objects.create(enrollment=row,actor=actor,code=row.code)
+    # Only an unused, account-specific reservation may retry its first login.
+    # Rotation clears verified_at, so consult the durable verification events too.
+    initial_login = (not existing and worker.slot_id is None and not prep.slot.enabled
+        and not row.verified_at and not EnrollmentEvent.objects.filter(enrollment=row,
+            code__in=('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED')).exists())
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
+                initial_login=initial_login,
                 terminal_path=str(target), existing_observer=existing, discover_server=not existing and prep.template.broker=='*', sha256=prep.template.sha256, broker=worker.account.broker,
                 server=worker.account.server, environment=worker.account.environment, fingerprint=worker.account.enrollment_fingerprint,
                 protected_secret=base64.b64encode(bytes(row.protected_secret)).decode()), None

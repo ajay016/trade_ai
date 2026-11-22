@@ -254,6 +254,10 @@ class EnrollmentTests(PreparationFixtures,TestCase):
 
     def test_web_https_csrf_and_customer_can_verify_only_own_connection(self):
         from django.test import Client
+        from billing.commercial import choose_plan
+        from billing.models import PackageVersion
+        plan = PackageVersion.objects.create(name='Fixture monthly', mode='fixed', price=1)
+        choose_plan(self.user, plan.pk, trial=True)
         self.client.force_login(self.user)
         url=f'/accounts/{self.a.pk}/connection/'
         body={'action':'enroll','login':'123','password':'fixture-private-password'}
@@ -261,11 +265,12 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertContains(response,'Use HTTPS')
         self.assertFalse(BrokerEnrollment.objects.exists())
         response=self.client.post(url,body,secure=True,follow=True)
-        self.assertContains(response,'CREDENTIALS_ENROLLED')
+        self.assertContains(response,'Credentials saved. Verify your MT5 login')
+        self.assertNotContains(response,'CREDENTIALS_ENROLLED')
         self.assertNotContains(response,'fixture-private-password')
         self.assertNotContains(response,'value="123"')
         with patch('operations.enrollment.run_connection',return_value=READY) as probe:
-            self.assertContains(self.client.post(url,{'action':'connect'},follow=True),'DEMO_LOGIN_VERIFIED')
+            self.assertContains(self.client.post(url,{'action':'connect'},follow=True),'Demo login verified')
             probe.assert_called_once()
         other=get_user_model().objects.create_user('outside-user','outside@example.test')
         self.client.force_login(other)
@@ -338,6 +343,26 @@ class ConnectionProbeTests(SimpleTestCase):
         self.mt5.last_error.return_value=(-10003,'fixture')
         self.assertEqual(self.check()['status'],'MT5_CONNECTION_FAILED')
         self.mt5.login.assert_not_called()
+
+    def test_rejected_saved_session_does_not_blame_unsubmitted_password(self):
+        self.running.return_value = True
+        self.mt5.initialize.return_value = False
+        self.assertEqual(self.check()['status'], 'MT5_SESSION_LOGIN_REQUIRED')
+        self.assertNotIn('password', self.mt5.initialize.call_args.kwargs)
+        self.mt5.login.assert_not_called()
+
+    def test_unbound_portable_retries_rejected_session_with_replacement_once(self):
+        self.running.return_value = True
+        self.job['initial_login'] = True
+        self.mt5.initialize.side_effect = [False, True]
+        self.assertEqual(self.check()['status'], 'DEMO_LOGIN_VERIFIED')
+        self.assertEqual(self.mt5.initialize.call_args.kwargs['login'], 123)
+        self.mt5.initialize.side_effect = [False, False]
+        self.assertEqual(self.check()['status'], 'BROKER_LOGIN_REJECTED')
+        self.job['existing_observer'] = True
+        self.mt5.initialize.side_effect = [False]
+        self.assertEqual(self.check()['status'], 'MT5_SESSION_LOGIN_REQUIRED')
+        self.assertNotIn('password', self.mt5.initialize.call_args.kwargs)
 
     def fresh_start(self):
         from contextlib import nullcontext
