@@ -1,0 +1,34 @@
+"""Linux service entry points shared by systemd and the local Compose project."""
+import argparse
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("service", choices=("web", "gateway", "billing", "interpreter", "migrate", "collector"))
+    args = parser.parse_args()
+    os.chdir(ROOT / "web")
+    os.environ["PYTHONPATH"] = str(ROOT / "src")
+    if args.service in {"web", "gateway"}:
+        web = args.service == "web"
+        command = ["-m", "uvicorn", "config.central_asgi:application" if web else "worker_gateway.api:app",
+                   "--host", os.environ.get("TRADEHUM_BIND_HOST", "127.0.0.1"),
+                   "--port", "8000" if web else "8001", "--forwarded-allow-ips", "127.0.0.1"]
+    elif args.service == "collector":
+        command = ["-m", "trading_app.services.p2_product_collector", "run",
+                   "--routes", os.environ["TRADEHUM_COLLECTOR_ROUTES"],
+                   "--origin", os.environ["TRADEHUM_GATEWAY_ORIGIN"],
+                   "--key-id", os.environ["TRADEHUM_PUBLISHER_KEY_ID"]]
+    else:
+        command = {"migrate": ["migrate", "--noinput"], "billing": ["billing_worker", "--interval", "60"],
+                   "interpreter": ["product_signal_fallback"]}[args.service]
+        command = ["manage.py", *command]
+    os.execv(sys.executable, [sys.executable, *command])
+
+
+if __name__ == "__main__":
+    main()

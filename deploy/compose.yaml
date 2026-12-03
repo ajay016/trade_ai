@@ -1,0 +1,123 @@
+name: tradehum-phase1
+x-central: &central
+  image: tradehum-central:phase1
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    target: central
+  env_file: phase1/.env
+  environment: &local
+    WEB_DB_HOST: host.docker.internal
+    WEB_DB_NAME: tradehum_phase1_local
+    WEB_TEST_DB_NAME: test_tradehum_phase1
+    WEB_DB_USER: tradehum_phase1
+    WEB_DEBUG: "1"
+    WEB_PUBLIC_URL: http://127.0.0.1:18080
+    WEB_LOCAL_MT5_NODE: linux-central
+    WEB_WORKER_GATEWAY_ENABLED: "0"
+    WEB_LIVE_SIGNALS_ENABLED: "0"
+    WEB_NATIVE_GRANTS_ENABLED: "0"
+    TRADEHUM_BIND_HOST: 0.0.0.0
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  volumes:
+    - central-state:/opt/tradehum/data
+    - web-state:/opt/tradehum/web/data
+
+x-runtime: &runtime
+  <<: *central
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  migrate:
+    <<: *central
+    command: [python, deploy/central.py, migrate]
+  tests:
+    <<: *central
+    image: tradehum-central-tests:phase1
+    profiles: [checks]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: browser-tests
+    working_dir: /opt/tradehum/web
+    command:
+      - python
+      - manage.py
+      - test
+      - --keepdb
+      - --noinput
+      - --parallel=1
+      - billing.test_nowpayments
+      - billing.test_billing_completion
+      - billing.test_crypto_browser
+      - billing.test_upgrades
+      - billing.test_prepaid_cycles
+      - billing.test_customer_access_pilot
+      - billing.test_customer_access_cycle
+      - billing.test_payments
+      - billing.test_maintenance
+      - billing.test_package_discounts
+      - operations.test_capacity_reservations
+      - operations.test_live_signals
+      - operations.test_linux_collector
+      - operations.test_fallback_api
+      - operations.test_fallback_service
+      - operations.test_gateway_tls
+      - operations.test_native_authorization
+      - worker_gateway.test_live_signals
+      - worker_gateway.test_runtime_lease
+      - worker_gateway.test_native_grants
+    environment:
+      <<: *local
+      DJANGO_SETTINGS_MODULE: config.test_settings
+    volumes:
+      - test-state:/opt/tradehum/data
+  web:
+    <<: *runtime
+    command: [python, deploy/central.py, web]
+    ports: ["127.0.0.1:18080:8000"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+  gateway:
+    <<: *runtime
+    command: [python, deploy/central.py, gateway]
+  billing:
+    <<: *runtime
+    command: [python, deploy/central.py, billing]
+  interpreter:
+    <<: *runtime
+    environment:
+      <<: *local
+      WEB_SIGNAL_FALLBACK_MODE: observe
+    command: [python, deploy/central.py, interpreter]
+  collector:
+    profiles: [collector]
+    image: tradehum-central:phase1
+    env_file:
+      - path: phase1/collector.env
+        required: false
+    command: [python, deploy/central.py, collector]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    volumes:
+      - collector-state:/opt/tradehum/data
+      - type: bind
+        source: ./phase1/collector-routes.json
+        target: /etc/tradehum/collector-routes.json
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  central-state:
+  web-state:
+  collector-state:
+  test-state:

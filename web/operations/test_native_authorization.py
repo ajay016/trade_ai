@@ -1,4 +1,5 @@
 from datetime import timedelta
+from pathlib import PureWindowsPath
 from uuid import uuid4
 from django.test import TestCase
 from django.core.exceptions import ValidationError
@@ -12,11 +13,19 @@ import json
 
 
 class NativeAuthorizationFixtures(EntryAccessFixtures):
+    def worker_reported_slot(self, account):
+        slot = account.terminalpreparation.slot
+        if not PureWindowsPath(slot.terminal_path).is_absolute():
+            # Preparation used a Linux temporary folder. The worker reports its Windows path.
+            slot.terminal_path = str(PureWindowsPath("C:/TradeHum-fixture") / str(account.pk) / "terminal64.exe")
+            slot.save(update_fields=["terminal_path"])
+        return slot
+
     def setUp(self):
         super().setUp()
         AccountRuntimeControl.objects.create(account=self.a,desired='running')
         enrollment=BrokerEnrollment.objects.get(pk=self.a.pk)
-        slot=self.a.terminalpreparation.slot
+        slot=self.worker_reported_slot(self.a)
         self.approval=AccountExecutionApproval.objects.create(account=self.a,actor=self.root,slot=slot,
             terminal_path=slot.terminal_path,enrollment_version=enrollment.version,
             identity_fingerprint=self.a.identity_fingerprint,account_key='a'*64,settings_digest='b'*64,

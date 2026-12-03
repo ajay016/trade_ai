@@ -19,7 +19,7 @@ class CustomerAccessCycleTests(NativeAuthorizationFixtures,TestCase):
     def setUp(self):
         super().setUp()
         prepare(self.root,self.b.pk,self.template.pk)
-        slot=self.b.terminalpreparation.slot;slot.enabled=True;slot.save()
+        slot=self.worker_reported_slot(self.b);slot.enabled=True;slot.save()
         AccountWorker.objects.filter(pk=self.b.pk).update(slot=slot,code='READ_ONLY_READY',last_success_at=self.now)
         enrollment=BrokerEnrollment.objects.create(account=self.b,host=self.h,protected_secret=b'test-only',
             verified_at=self.now,code='DEMO_LOGIN_VERIFIED')

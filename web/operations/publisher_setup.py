@@ -1,8 +1,10 @@
 """Prepare a publish-only identity for the channels in approved demo manifests."""
 from datetime import timedelta
 import json
+import os
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from uuid import NAMESPACE_URL, uuid5
 
@@ -24,10 +26,17 @@ def validate_collector(mapping, origin, key_id):
     with TemporaryDirectory() as folder:
         routes=Path(folder)/'routes.json'
         routes.write_text(json.dumps(mapping),encoding='utf8')
-        command=[str(root/'venv/Scripts/python.exe'),'-m','trading_app.services.p2_product_collector',
+        interpreter = str(root/'venv/Scripts/python.exe') if os.name == 'nt' else sys.executable
+        env = private_env()
+        if os.name != 'nt':
+            env['PYTHONPATH'] = str(root/'src')
+            for key in ('P2_API_ID', 'P2_API_HASH', 'P2_CHANNELS', 'P2_RETENTION_DAYS', 'P2_TERMS_REVIEWED_ON'):
+                if key in os.environ:
+                    env[key] = os.environ[key]
+        command=[interpreter,'-m','trading_app.services.p2_product_collector',
                  'validate','--routes',str(routes),'--origin',origin,'--key-id',str(key_id)]
         try:
-            result = subprocess.run(command, cwd=root, env=private_env(), capture_output=True,
+            result = subprocess.run(command, cwd=root, env=env, capture_output=True,
                                     timeout=20, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         except (OSError, subprocess.SubprocessError) as exc:
             raise ValidationError('Collector validation could not run. Check the trading Python environment.') from exc
