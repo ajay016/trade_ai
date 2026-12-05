@@ -1,3 +1,14 @@
+## December 5 | P1 missing chart-concept screen
+
+The active P1 prediction plan now includes bounded M1–M3 concept research,
+causal extraction and seven fixed forecasting comparisons. Definitions, sources,
+tests, result and stop rules are in [p1_chart_concept_screen.md](p1_chart_concept_screen.md).
+M1–M3 now completed:315 real fits; no feature family supported on the primary
+60-minute development comparison. Close this screen without retuning.24 focused
+tests pass; broad legacy tests have unresolved intermittent rename errors.
+This does not modify P2 plans or the frozen S2 sequence experiment. Actual orders,
+reserved test outcomes and Telegram-derived training inputs remain outside scope.
+
 # XAUUSD research plan
 
 ## October 30: S2 implementation complete; experiment incomplete on compute, not forecasts
@@ -4024,3 +4035,4 @@ References:
   https://www.mql5.com/en/docs/constants/chartconstants/enum_timeframes
 - MetaQuotes Python bar-history reference,
   https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
+

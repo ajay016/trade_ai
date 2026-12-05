@@ -1,3 +1,17 @@
+## December 5 | P1 chart-concept forecasting files
+
+- `decision_episodes/concept_features.py`: `ConceptState.push()` calculates
+  causal chart-pattern proxies; `ConceptStream.push()` enforces candle timing.
+- `decision_episodes/concept_research.py`: `assemble()` builds exact-aligned
+  feature sidecars; `run()` fits the fixed comparison; `summarize()` evaluates;
+  `inspect()` verifies saved artifacts without loading model pickle objects.
+- `services/market_prediction_concepts.py`: offline `run` / `inspect` CLI.
+- `decision_episodes/concept_artifacts.py`: same cell format/scoring with bounded
+  PermissionError-only directory publication retry; never overwrite targets.
+- `tests/test_market_prediction_concepts.py`: pattern math, causality, family
+  isolation and artifact integrity tests. Python paths above are below
+  `src/trading_app/`; see [the full guide](p1_chart_concept_screen.md).
+
 # Project file map
 
 ## October 30: P1 S2 sequence training runner and CPU-budget evidence
@@ -4895,3 +4909,4 @@ recreated from the retained raw archive.
 The existing collector was reused to create
 `icmarkets-xauusd-standard-m1-full-01`; its earlier pricing-type enhancement
 ensures this 34-month source cannot be silently confused with Raw Spread data.
+

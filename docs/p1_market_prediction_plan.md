@@ -1,4 +1,46 @@
-# P1 continuous market prediction — active plan, updated 30 October 2026
+# P1 continuous market prediction — active plan, updated 5 December 2026
+
+## December 5 refinement: bounded missing-concept screen M1–M3
+
+Owner requested research and tests of missing chart concepts, especially liquidity
+sweeps and order blocks. This adds a finite Phase2 feature-family experiment,
+not an execution change or a new promise of profitable prediction. See
+`p1_chart_concept_screen.md` for research sources, exact definitions, commands,
+limits and results. Previous negative comparisons stay negative and unchanged.
+
+- M1 DONE: audit of current feature allowlist and research into missing concepts.
+- M2 DONE: causal M5/M15/H1 sweep/reclaim, OB/FVG proxies, MACD/DMI/ADX/stochastic,
+  candle interactions and tick-activity features; no actual hidden-order claims.
+- M3 DONE, NEGATIVE: seven configurations, shared chronological FIT/CAL/VAL,
+  15/60/240-minute targets, primary60, 315 nominal estimator fits, 45-minute cap,
+  two numerical threads, no tuning or final-test access. Test each family and
+  the combination against existing GRAPH and a common-metadata control.
+
+Completed attempt02:315 real fits/108 cells in1,499.45s. Primary60-minute15,823
+rows: best new direction score52.23% (ZONES) vs simple CAL baseline52.26%; all
+new endpoint errors worse than zero-change. No family meets combined/incremental
+criteria. Four-hour ALL accuracy improves descriptively, but endpoint and
+probability errors still fail simple references; no horizon switch after results.
+Attempt01 remains incomplete after105 fits/Windows rename denial;02 changed only
+new cell publication with bounded retry.24 focused tests pass; broad legacy suite
+has unresolved intermittent directory-rename PermissionErrors. See the guide.
+
+This is a screen of specific operational definitions, not every possible chart
+technique. Unavailable order-book/actual-volume/options/event-arrival data are
+not invented from candles. Unsupported results stop this screen; a passing
+candidate needs separately frozen confirmation, not immediate trading approval.
+S2's previously frozen 7200-second cap/artifact remains unchanged/incomplete.
+No automatic budget increase, restart or joining of P2/Telegram data is authorized.
+
+Phases1 and the original Phase2 comparisons/C1–C3 remain completed. S1 and S2.1
+engineering remain completed; real sequence training S2.2 and evaluation S3 are
+not complete. Phases3 (final evidence),4 (rolling read-only forecasts),5 (separate
+trading usefulness) remain conditional and incomplete. No P1 approved model.
+
+Next decision: close M without retuning. S2.2/S3 remain the preserved alternative
+experiment, pending a separately approved compute remedy. Do not automatically
+expand its cap or append M features. No new collection or user command is needed
+to reproduce this screen's already saved result; use `inspect`.
 
 ## Ownership and priority
 
@@ -254,7 +296,7 @@ projected9,448.43seconds against7,200seconds cap. Stopped after8.63seconds BEFOR
 development labels:0marketfits,0neuralruns,0epochs. Not a model rejection. S3 has
 no new forecast-quality evidence. See `p1_sequence_forecast_training.md`.
 
-**Current next action: proposed budget-only amendment, then S2.2 and S3.**
+**October next-action proposal (ordering superseded by M1–M3 above):**
 Recommend one authorized2->3hour cap change, new ID, unchanged original artifact,
 architecture/epochs/seeds/folds/inputs/targets/gates. Not yet applied; no automatic
 restart or cap expansion. Faster approved compute with original cap is alternative.

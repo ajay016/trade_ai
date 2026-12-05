@@ -1,3 +1,11 @@
+## December 5 | P1 chart-concept research commands
+
+Use the existing activated venv, repository root. No MT5 connection or `.env`
+change. [Concept screen commands](p1_chart_concept_screen.md#commands-vs-code-powershell-repo-root-existing-venv-activated)
+include focused tests, saved-result inspection and the reproducible generation
+command. The ID `icmarkets-xauusd-concept-screen-20261205-02` names a research
+output folder, not a broker account. Never overwrite an interrupted experiment.
+
 # Project command reference
 
 ## October 30: S2 start/status commands — CPU cap prevented real training
@@ -5500,3 +5508,4 @@ git status --short
 
 The status output must always end with
 `outcomes_opened=False labels=False models_scored=False orders=False`.
+

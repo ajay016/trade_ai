@@ -1,3 +1,22 @@
+## December 5 | P1 missing chart-concept screen (separate from P2)
+
+P1 owner requested research/testing of missing concepts. See
+[the concept-screen record](p1_chart_concept_screen.md) and
+[active P1 plan](p1_market_prediction_plan.md). New code is limited to offline
+causal feature extraction and forecasting comparisons. The real development run
+`icmarkets-xauusd-concept-screen-20261205-02` COMPLETED:315 real fits/108 cells,
+1,499.45s. Primary60-minute15,823 validation rows: ZONES52.23% direction accuracy
+vs simple CAL baseline52.26%; all new endpoint errors worse than zero-change.
+No family passes; close M without tuning. Four-hour gains are mixed secondary
+evidence, not approval.24 focused tests and artifact inspection pass; broad legacy
+tests still have intermittent Windows rename PermissionErrors. Attempt01 remains
+incomplete after105 fits and a directory-rename denial;02 used identical model
+settings with bounded publication retry (37 common cells reproduce exactly).
+S2.2/S3 remain incomplete pending a separate compute remedy; not restarted.
+No task training process remains running. Original experiments and reserved outcomes
+are unchanged. No P2 execution, terminal, account, settings or runtime was touched.
+Shared P2 edits remain owned by their author; do not stage them with P1 work.
+
 # Current project handoff
 
 ## October 30: S2 runner built/tested; market training stopped at CPU budget preflight
@@ -5138,3 +5157,4 @@ the handoff, command reference, file map, and research plan where relevant, and
 explain in plain English which files and functions do what. Do not claim a
 model or artifact succeeded unless its real output was inspected.
 ```
+
