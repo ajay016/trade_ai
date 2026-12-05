@@ -4035,4 +4035,3 @@ References:
   https://www.mql5.com/en/docs/constants/chartconstants/enum_timeframes
 - MetaQuotes Python bar-history reference,
   https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
-

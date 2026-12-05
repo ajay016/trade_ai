@@ -5157,4 +5157,3 @@ the handoff, command reference, file map, and research plan where relevant, and
 explain in plain English which files and functions do what. Do not claim a
 model or artifact succeeded unless its real output was inspected.
 ```
-

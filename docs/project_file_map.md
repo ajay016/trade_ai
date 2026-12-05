@@ -4909,4 +4909,3 @@ recreated from the retained raw archive.
 The existing collector was reused to create
 `icmarkets-xauusd-standard-m1-full-01`; its earlier pricing-type enhancement
 ensures this 34-month source cannot be silently confused with Raw Spread data.
-
