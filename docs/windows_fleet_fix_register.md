@@ -14,6 +14,14 @@ Owner review, 9 December 2026. These fix numbers are separate from the deploymen
 
 **Example.** A customer with four accounts prepays for two. They keep accounts 2 and 4. At the effective time, account 1 can give up its private terminal after shutdown is confirmed. If account 3 is managing an open position or pending order, its place remains occupied. Its release can proceed after the account is observed flat. The customer can still view all four account records.
 
+**Published on the main PC.** Worker release SHA-256 `f8f4583a910f8990ac649925c4406ff9b8add1c82811e24a36a509944b205b77` was checked against the packaged source and imported in a fresh Windows environment with only the bundled wheels. The PC2-specific owner export was generated in memory against its actual main-project enrollment. Its host binding, archive contents and payload digest matched. Deployment to PC2 still needs the physical test.
+
+**Final product checks.** The isolated product matrix covered 1,383 distinct cases. Of these, 1,382 passed and one Linux-only collector subprocess check was skipped on Windows. The groups were 296 billing cases, 992 other core and portal cases, and 95 portal browser cases (32/32/31). The disposable Windows MT5 lifecycle passed inside the 992-case group. The 1,000-customer reconciliation allocated ten places and recorded 990 outstanding notices in 22 SQL statements and 0.530 seconds on the development PC. The five Windows packaging/update checks passed separately.
+
+**Native regressions.** All 3,558 native cases passed with the documented import path in four groups of 922, 934, 862 and 840. One earlier run encountered a Windows temporary-directory rename error in a calendar fixture. That module passed independently. A retry with an incomplete test-helper path produced import errors and was discarded. The final four-group run checked the full collection count.
+
+**Intermittent local TLS check.** In an earlier run a fresh connection rejected the localhost certificate during a trust-bundle rollover. The isolated repeat and the final core suite passed. The advance publication of a new local trust bundle and clients establishing a connection with previously loaded trust still warrant a dedicated handover test. The LAN worker gateway uses a separate stable CA. No live certificate or worker was changed by these tests.
+
 **Deployment Phase 3 for tomorrow.** Reload the updated central web and gateway in the agreed maintenance window before staging the worker. On PC2 a fresh heartbeat alone is insufficient. Compare the running version on its server page, request a process check, and follow 3A–3C below. Use a distinct eligible broker login and a paid tester's inbox. Deployment Phases 4 and 5 still cover native Linux plus Windows VPS staging, restore/reboot tests and measured terminal capacity. Payment and mail acceptance remain under the existing rollout gates.
 
 ## Implementation and verification · 10 December 2026

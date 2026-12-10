@@ -2,6 +2,8 @@
 
 The central database has billing 0036 and operations 0038. Enrolled Windows workers now have an owner-downloadable staged upgrade. The fleet and server pages show reported release and cleanup status. A smaller paid package applies the customer's account choices at its billing boundary. Excess private terminals with exposure continue managing it. Trial expiry can release a private terminal without a broker position check. An interrupted acknowledgement can be retried against its original assignment.
 
+Implementation commit 7d1f13f. All 3,558 native tests and five Windows deployment tests passed. The final PostgreSQL and browser matrix passed 1,382 of 1,383 cases. The Linux-specific collector check needs the Linux runtime. The main-project owner export for the newly published PC2 update was verified. An earlier localhost TLS rollover handshake failed once and passed on repeat. See the fix register for the precise remaining check.
+
 Deployment Phase 3 remains open. Before testing tomorrow, load the updated central services, then stage and verify the enrolled PC2 worker using the main project. Use one distinct eligible account for the immediate and queued placement scenarios, with separate customers or resets as needed to exercise both branches. Record the request ID, assigned machine, broker identity check and actual inbox delivery. See the [fix register](windows_fleet_fix_register.md) and [worker update commands](project_commands.md).
 
 ## 10 December · Windows fleet implementation
