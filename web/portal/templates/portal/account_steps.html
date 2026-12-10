@@ -1,5 +1,6 @@
 {% load presentation %}
 <div data-account-fields>
+{% if pending_setup %}<section class="notice" role="status"><strong>{{ pending_setup.display_state }}</strong><p>{{ pending_message }}</p></section>{% endif %}
   {% if account.effective_partner_status %}
   <section id="partner-check" aria-labelledby="partner-heading">
     {% with proof=account.partner_feedback %}
@@ -32,6 +33,7 @@
           <p class="notice" role="status">Already verified successfully at {{ connection.verified_at|utcstamp }} UTC. No new verification was run. {{ result.reason }} This check does not activate trading.</p>
         {% else %}<p class="error" role="alert">Verification did not start. {{ result.reason }}</p>{% endif %}
       {% elif result.status == 'REGISTRATION_TYPE_CORRECTED' %}<p class="notice" role="status">Account type corrected. Verify your MT5 connection next.</p>
+      {% elif result.status == 'SETUP_WAITING' %}<p role="status">Updated MT5 details saved for setup.</p>
       {% elif result.status == 'LIVE_LOGIN_VERIFIED' %}<p class="notice" role="status">Real MT5 login verified.</p>
       {% elif result.status == 'DEMO_LOGIN_VERIFIED' or result.status == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ result.status|connection_label }}</p>
       {% else %}<p role="alert" class="error"><strong>Verification failed.</strong> {{ result.status|connection_label }}{% if result.status == 'BROKER_LOGIN_REJECTED' %}. Check your MT5 login, MT5 password and MT5 server against the details for this account before retrying.{% endif %} {% if connection.next_attempt_at %}Retry available from {{ connection.next_attempt_at|utcstamp }} UTC.{% endif %}</p>{% endif %}
@@ -42,8 +44,14 @@
   </div>
 
     {% if saved_type_error %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="correct-type"><input type="hidden" name="environment" value="{% if account.environment == 'demo' %}live{% else %}demo{% endif %}"><button type="submit" class="button primary">Change to {% if account.environment == 'demo' %}Real{% else %}Demo{% endif %}</button></form><p>Your account keeps its slot. Verify your login after correcting the type.</p><a class="panel-action danger" href="{% url 'account-removal' account.pk %}">Remove failed registration</a>
+    {% elif pending_setup.state == 'waiting' %}
+      <details><summary>Update MT5 credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
+      <a class="panel-action" href="{% url 'account-removal' account.pk %}">Cancel account setup</a>
+    {% elif pending_setup.state == 'cancelled' %}
+      {% if resume_setup %}<h3>Resume account setup</h3><p>Your package covers this account again. Enter your MT5 credentials to restart setup.</p>{% include 'portal/account_credentials_form.html' %}{% endif %}
+      <a class="panel-action" href="{% url 'account-removal' account.pk %}">Remove registration</a>
     {% elif not prepared %}
-      <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. TradeHum will reserve a dedicated terminal on an available host.</p>
+      <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. We’ll verify your details and show your connection status here.</p>
       {% include 'portal/account_credentials_form.html' %}
     {% elif not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' %}
       <h3>{% if connection.credentials_saved %}Update MT5 credentials{% else %}Save your MT5 credentials{% endif %}</h3>
@@ -80,7 +88,7 @@
       <div><dt>Broker</dt><dd>{{ account.broker }}</dd></div>
       <div><dt>MT5 server</dt><dd>{{ account.server|default:"Unavailable" }}</dd></div>
       <div><dt>MT5 login</dt><dd>{{ account.masked_login|default:"Unavailable" }}</dd></div>
-      <div><dt>MT5 password</dt><dd data-password-state>{% if connection.credentials_saved %}Saved securely{% else %}Not saved yet{% endif %}</dd></div>
+      <div><dt>MT5 password</dt><dd data-password-state>{% if connection.credentials_saved or pending_setup.state == 'waiting' %}Saved securely{% else %}Not saved yet{% endif %}</dd></div>
     </dl>
     {% if connection.capabilities %}
       <details class="contract-specs"><summary>Verified broker capabilities</summary>

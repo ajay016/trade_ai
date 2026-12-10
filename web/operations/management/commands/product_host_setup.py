@@ -10,7 +10,9 @@ from operations.services import _root
 class Command(BaseCommand):
     help='Owner hosting catalogue; does not install services or start any worker.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['list','save','resize','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        p.add_argument('action',choices=['list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        from uuid import UUID
+        p.add_argument('--account',type=UUID)
         p.add_argument('--code')
         p.add_argument('--preset',type=int)
         p.add_argument('--sha256');p.add_argument('--size',type=int);p.add_argument('--broker')
@@ -37,6 +39,23 @@ class Command(BaseCommand):
                 from operations.worker_release import apply_reviewed_preset
                 host=WorkerHost.objects.get(name=o['name'])
                 result={'preset':apply_reviewed_preset(actor,host.pk,o['preset']).pk,'machine':host.name}
+            elif o['action']=='check-worker':
+                from operations.server_health import request_check
+                host = WorkerHost.objects.get(name=o['name'], hostconnection__worker__active=True)
+                row = request_check(actor, host.pk)
+                result = {'check':str(row.challenge), 'requested_at':row.requested_at.isoformat()}
+            elif o['action']=='retry-setup':
+                from operations.models import PendingAccountSetup
+                from operations.pending_setup import retry_setup
+                try:
+                    job = retry_setup(actor, o['account'])
+                except PendingAccountSetup.DoesNotExist:
+                    raise CommandError('Unknown setup request.') from None
+                result = {'account':str(job.pk), 'state':job.state, 'retry_at':job.retry_at.isoformat()}
+            elif o['action'] in ('drain','resume-admission'):
+                from operations.host_setup import set_host_drain
+                row = set_host_drain(actor, o['name'], o['action'] == 'drain')
+                result = {'host':row.name, 'draining':row.draining}
             elif o['action']=='save':
                 row=save_host(actor,o['name'],o['label'],o['capacity'],o['concurrency'])
                 result={'host':row.name,'label':row.label,'orders_sent':0}
@@ -57,7 +76,7 @@ class Command(BaseCommand):
                 from worker_gateway.models import HostConnection
                 enrolled=set(HostConnection.objects.filter(worker__active=True).values_list('host_id',flat=True))
                 result={'hosts':[{'name':h.name,'label':h.label,'capacity':h.capacity,'concurrency':h.concurrency,
-                                  'occupied':h.used_slots(),'reserved':h.bookings.count(),'enrolled':h.pk in enrolled,
+                                  'draining':h.draining,'occupied':h.used_slots(),'reserved':h.bookings.count(),'enrolled':h.pk in enrolled,
                                   'last_heartbeat':h.heartbeat_at.isoformat() if h.heartbeat_at else None}
                                  for h in WorkerHost.objects.all()]}
         except (WorkerHost.DoesNotExist,ValidationError,PermissionDenied,get_user_model().DoesNotExist,TypeError) as exc:

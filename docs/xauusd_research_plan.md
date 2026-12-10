@@ -1,3 +1,7 @@
+## 10 December · Windows execution infrastructure
+
+Capacity changes affect which machine can accept an account and how an expired trial releases a terminal. The allocator benchmark excludes signal delivery and broker execution. Physical PC2 acceptance and trading latency under load remain open. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).
+
 ## December 9 | Windows fleet capacity audit
 
 Windows hosting and subscription capacity follow the [fleet fix register](windows_fleet_fix_register.md). The next fleet implementation is submit-once account registration and dispatch to an eligible worker. The first lifecycle repair is unconditional free-trial release. See the [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan). Two-machine broker verification and peak-load acceptance remain open.

@@ -1,3 +1,7 @@
+## 10 December · Paid MT5 setup and Windows capacity
+
+The account API and HTTPS customer form call trading/services.py. operations/capacity.py owns allocation. operations/pending_setup.py handles encrypted waiting credentials, retries, enrollment and customer messages. operations/trial_release.py fences expired trials. operations/terminal_process.py owns scoped shutdown. operations/server_health.py, remote_hosts.py and remote_agent.py exchange worker-bound health and cleanup messages. billing/jobs.py runs reconciliation and dispatch. The four primary screens are customer Accounts, account connection, the owner's setup-request directory and server detail. test_capacity_reservations.py, test_fleet_scale.py, test_remote_hosts.py and portal/test_browser.py cover these paths. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).
+
 ## December 9 | Windows fleet capacity audit
 
 The [Windows fleet fix register](windows_fleet_fix_register.md) maps allocation, billing transitions, worker identity, owner monitoring and trial expiry to their implementation and tests. FIX-1 through FIX-5 are open independently of deployment Phase 3. The [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan) lists request persistence, account-bound provisioning, status transitions, cleanup and acceptance cases.

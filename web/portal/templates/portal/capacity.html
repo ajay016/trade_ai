@@ -3,7 +3,7 @@
 {% block panel_body %}<main id="content" class="capacity-page">
 <header class="page-heading"><div><a href="{% url 'host-setup' %}">← Windows hosting</a><h1>Terminal capacity</h1></div><a class="button" href="{% url 'hosting-overview' %}">Servers &amp; waiting customers</a></header>
 <section class="capacity-summary" aria-labelledby="capacity-summary-title">
-<header><h2 id="capacity-summary-title">Slot availability</h2><p><strong>{{ committed }} of {{ limit }}</strong> slots committed across machines accepting bookings</p></header>
+<header><h2 id="capacity-summary-title">Slot availability</h2><p><strong>{{ committed }} of {{ limit }}</strong> slots committed across configured hosts with approved templates</p></header>
 <div class="capacity-metrics">
   <div><span>Available to anyone</span><strong>{{ free }}</strong><small>Free for a new booking.</small></div>
   <div><span>Reserved for users</span><strong>{{ reserved }}</strong><small>Held for a user until a terminal takes the slot.</small></div>
@@ -12,7 +12,7 @@
 <footer><span><b>{{ windows_open }}</b> confirmed open in Windows{% if windows_unknown %} · {{ windows_unknown }} installation{{ windows_unknown|pluralize }} with unknown process status{% endif %}</span>
 <a href="{% url 'host-terminals' %}">View terminal inventory →</a></footer></section>
 <section class="panel" id="customer-reservations"><h2>Windows slot balance</h2>
-<p class="slot-equation"><strong>{{ installed }} in use</strong> + {{ reserved }} reserved + {{ free }} free = <strong>{{ limit }} total slots</strong></p>
+<p class="slot-equation"><strong>{{ installed }} in use</strong> + {{ reserved }} reserved + {{ free }} free{% if unavailable %} + {{ unavailable }} unavailable for new assignments{% endif %} = <strong>{{ limit }} total slots</strong></p>
 <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>User / machine</th><th>In use</th><th>Reserved</th><th>Extra slots needed</th></tr></thead><tbody>
 {% for row in allocations %}<tr><td class="serial-cell" data-label="#">{% row_number allocations_page forloop.counter0 %}</td><td data-label="User / machine"><strong>{% if row.owner %}{{ row.owner.email|default:row.owner.username }}{% else %}No assigned user{% endif %}</strong><small>{{ row.machine|default:"No machine assigned" }}</small></td>
 <td data-label="In use"><strong class="slot-count">{{ row.used }}</strong>{% for label in row.used_labels %}<small>{{ label }}</small>{% endfor %}{% include "portal/pagination.html" with paging=row.used_labels_page page_anchor="customer-reservations" %}</td>

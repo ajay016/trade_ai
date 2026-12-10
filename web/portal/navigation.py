@@ -11,6 +11,7 @@ PRIMARY = (
 OWNER_GROUPS = (
     ('Windows hosting', (
         ('controllers', 'Servers & waiting customers', 'hosting-overview'),
+        ('controllers', 'Account setup requests', 'host-setup-requests'),
         ('controllers', 'Windows terminal limits', 'host-setup'),
         ('controllers', 'Windows terminal slots', 'host-terminals'),
         ('controllers', 'Register a Windows machine', 'host-register'),

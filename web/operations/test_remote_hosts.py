@@ -17,6 +17,27 @@ from .models import BrokerEnrollment, AccountRuntimeControl
 @override_settings(ACCOUNT_FINGERPRINT_KEY='test-only-key-for-the-remote-host-integration',
                    WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode())
 class RemoteHostTests(PreparationFixtures,TestCase):
+    fixture_local_node = "local-pc"
+    def test_slow_terminal_cleanup_preserves_polling_and_limits_parallel_shutdowns(self):
+        from concurrent.futures import Future
+        from unittest.mock import Mock
+        from .remote_agent import Agent
+        agent = object.__new__(Agent)
+        agent.state = agent.health_task = None
+        agent.releases = {}
+        agent.release_pool = Mock()
+        agent.release_pool.submit.side_effect = lambda *args: Future()
+        active = str(uuid4())
+        releases = [{'account':str(uuid4()), 'revision':str(uuid4())} for _ in range(3)]
+        agent.post = Mock(return_value={'accounts':[active], 'trial_releases':releases})
+        agent.process = Mock()
+        agent.cycle()
+        agent.cycle()
+        self.assertEqual(agent.release_pool.submit.call_count, 2)
+        self.assertEqual(set(agent.releases), {entry['account'] for entry in releases[:2]})
+        self.assertEqual(agent.process.call_count, 2)
+        agent.process.assert_called_with(active)
+
     def redeem(self):
         invitation=invite(self.root,self.h.pk)
         self.token=invitation.split('.')[1]
@@ -107,3 +128,18 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         with self.assertRaises(Rejected): account_auth()
         replacement=create(self.root,self.a.pk)
         self.assertNotEqual(replacement['key_id'],str(key.pk))
+
+    def test_authenticated_worker_health_check_is_scoped_fresh_and_read_only(self):
+        from .server_health import request_check
+        from .models import ServerHealthCheck
+        self.redeem()
+        item = request_check(self.root, self.h.pk)
+        self.assertEqual(request_check(self.root, self.h.pk).challenge, item.challenge)
+        challenge = self.post(action='list')['health_check']
+        self.assertEqual(challenge, str(item.challenge))
+        facts = dict(agent='1.1',python='3.13.17',open_accounts=[],template_sha256=None)
+        with self.assertRaises(Rejected):
+            self.post(action='health_report',challenge=str(uuid4()),facts=facts)
+        self.assertEqual(self.post(action='health_report',challenge=challenge,facts=facts), {'status':'RECORDED'})
+        self.assertNotIn('health_check',self.post(action='list'))
+        self.assertEqual(ServerHealthCheck.objects.get(pk=self.h.pk).facts, facts)

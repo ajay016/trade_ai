@@ -5,13 +5,13 @@
 <main id="content" class="connect-desk">
   <header class="connection-heading">
     <div><a href="/accounts/">← All accounts</a><h1>{{ account.label }}</h1></div>
-    <nav aria-label="Account shortcuts"><a class="button" href="#trading-controls">Trading controls</a><a class="connection-add" href="{% url 'account-register' %}">+ Add account</a></nav>
+    <nav aria-label="Account shortcuts">{% if not pending_setup or pending_setup.state == 'connected' %}<a class="button" href="#trading-controls">Trading controls</a>{% endif %}<a class="connection-add" href="{% url 'account-register' %}">+ Add account</a></nav>
   </header>
   {% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}" class="{% if message.level >= 40 %}error{% else %}notice{% endif %}">{{ message }}</p>{% endfor %}
   <div data-account-setup>{% include 'portal/account_steps.html' %}</div>
-  <section id="trading-controls" class="panel connection-controls"><h2>Trading controls</h2>
+  {% if not pending_setup or pending_setup.state == 'connected' %}<section id="trading-controls" class="panel connection-controls"><h2>Trading controls</h2>
     {% include 'portal/account_controls.html' with partner_check_in_steps=True %}
-  </section>
+  </section>{% endif %}
 </main>
-<script defer src="{% static 'portal/account_setup.js' %}?v=registration-capacity2"></script>
+<script defer src="{% static 'portal/account_setup.js' %}?v=registration-queue1"></script>
 {% endblock %}

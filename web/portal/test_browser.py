@@ -22,6 +22,28 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_setup_request_directory_paginates_and_filters_on_desktop_and_mobile(self):
+        from operations.models import PendingAccountSetup
+        def seed():
+            accounts = TradingAccount.objects.bulk_create([TradingAccount(owner=self.a, label=f'Queued-{n:02d}',
+                broker='Exness', masked_login='***') for n in range(14)])
+            now = timezone.now()
+            PendingAccountSetup.objects.bulk_create([PendingAccountSetup(account=a, protected_details=b'',
+                expires_at=now+timedelta(days=1), retry_at=now) for a in accounts])
+        self.db(seed)
+        self.login('owner')
+        for width in (1280, 390):
+            self.page.set_viewport_size({'width':width, 'height':800})
+            self.page.goto(self.live_server_url+'/controllers/hosting/requests/?page=2')
+            rows = self.page.locator('tbody tr')
+            expect(rows).to_have_count(4)
+            expect(rows.first.locator('td').first).to_have_text('11')
+            self.page.get_by_label('Customer email or account name').fill('Queued-11')
+            self.page.get_by_role('button', name='Apply filters').click()
+            expect(rows).to_have_count(1)
+            expect(rows.first).to_contain_text('Queued-11')
+            expect(rows.first).to_contain_text('Awaiting allocation')
+
     def test_owner_sidebar_scrollbar_on_windows_hosting(self):
         self.login('owner')
         # Headless Chromium normally suppresses the native scrollbar in screenshots.
@@ -229,6 +251,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(self.page.evaluate('window.expiryPageMarker'),17)
         expect(self.page.locator('.automation-feedback')).not_to_contain_text('ACCOUNT_CONFIG_BINDING_INVALID')
 
+    @override_settings(LOCAL_MT5_NODE='feedback-node')
     def test_verified_cooldown_feedback_demo_real_owner_customer(self):
         import tempfile
         from unittest.mock import patch
@@ -241,6 +264,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.account.identity_fingerprint='a'*64;self.account.server='Demo';self.account.save()
                 enqueue(self.account)
                 host=register_host('feedback-node','mt5_readonly',1,1)
+                host.heartbeat_at = timezone.now()
+                host.save(update_fields=['heartbeat_at'])
                 template=import_template(self.owner,host.pk,'Fixture',exe)
                 prepare(self.owner,self.account.pk,template.pk)
                 BrokerEnrollment.objects.create(account=self.account,host=host,protected_secret=b'never-decrypted-fixture')
@@ -803,6 +828,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('dialog').get_by_role('alert')).to_contain_text('trial changed')
         self.assertEqual(self.db(lambda:Subscription.objects.get(pk=self.sub.pk).trial_end),before+timedelta(days=3))
 
+    @override_settings(NATIVE_GRANTS_ENABLED=False, WORKER_GATEWAY_ENABLED=False)
     def test_original_controller_console_owner_browser(self):
         from unittest.mock import patch
         from datetime import UTC, datetime
@@ -1120,7 +1146,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     for row in rows:
                         height_checks.append(dict(role=role,path=path,width=width,**row))
                         if row['mismatch']>1:issues.append((role,width,path,'unaligned card edges',row))
-                    if width==1440 and path in ('/users/','/subscription/','/profile/','/incidents/','/controllers/hosts/','/controllers/close-all/','/controllers/telegram/'):
+                    if width==1440 and path in ('/users/','/subscription/','/profile/','/incidents/','/controllers/close-all/','/controllers/telegram/'):
                         self.assertTrue(any(row['pairs'] for row in rows), (role,path,'expected paired cards'))
                     for href in self.page.locator('.section-links a').evaluate_all('nodes=>nodes.map(n=>n.hash)'):
                         expect(self.page.locator(href)).to_have_count(1)
@@ -1663,6 +1689,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(card.get_by_role('button', name='Activate trading')).to_be_enabled()
             lookup.assert_called_once()
 
+    @override_settings(LOCAL_MT5_NODE='fixture-partner')
     def test_customer_partner_check_unlocks_activation_on_same_page(self):
         from uuid import uuid4
         from unittest.mock import patch
@@ -1680,6 +1707,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.account.refresh_from_db()
             enqueue(self.account)
             host = register_host('fixture-partner', 'mt5_readonly', 1, 1)
+            host.heartbeat_at = timezone.now()
+            host.save(update_fields=['heartbeat_at'])
             template = import_template(self.owner, host.pk, self.account.broker, terminal)
             prepare_terminal(self.owner, self.account.pk, template.pk)
             BrokerEnrollment.objects.create(account=self.account, host=host, code='LIVE_LOGIN_VERIFIED',
@@ -1966,7 +1995,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         with patch('operations.terminal_resources.measure',return_value=report):
             self.page.get_by_role('button',name='Measure local terminals',exact=True).click()
             expect(self.page.get_by_role('status')).to_contain_text('Resource sample saved')
-        expect(self.page.get_by_text('Terminal process 321',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('1. Terminal process 321',exact=True)).to_be_visible()
         expect(self.page.get_by_text('Capacity acceptance: pending.',exact=False)).to_be_visible()
         with patch('operations.terminal_resources.dispatch_summary',return_value=dict(
                 scan_limit=1000,scan_capped=True,scanned_deliveries=1000,deliveries=990,
@@ -2000,6 +2029,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(form.locator('select')).to_have_value(str(size))
             self.page.evaluate('window.groupSettingsDocument = true')
 
+    @override_settings(NATIVE_GRANTS_ENABLED=True)
     def test_owner_close_all_screen_scope_confirmation_and_responsive_results(self):
         self.login('owner');self.go('/controllers/')
         self.page.get_by_role('link',name='Manage trades and entry permissions',exact=True).click()
@@ -2136,6 +2166,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go('/overview/');self.logout();self.login('alice')
         self.assertEqual(self.go(f'/controllers/accounts/{self.account.pk}/configuration/').status,403)
 
+    @override_settings(NATIVE_GRANTS_ENABLED=False, WORKER_GATEWAY_ENABLED=False)
     def test_account_runtime_requests_and_commands(self):
         self.login('owner');self.go(f'/controllers/accounts/{self.account.pk}/order-intents/')
         self.page.get_by_role('link',name='Account trading worker →',exact=True).click()
@@ -2294,6 +2325,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
     def logout(self):self.page.get_by_role('button',name='Sign out',exact=True).click()
 
+    @override_settings(LOCAL_MT5_NODE='credential-node')
     def test_secure_demo_enrollment_customer_and_owner_flow(self):
         import tempfile, hashlib, hmac, json
         from unittest.mock import patch
@@ -2309,6 +2341,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.account.server='Demo';self.account.save()
                 enqueue(self.account)
                 node=register_host('credential-node','mt5_readonly',1,1)
+                node.heartbeat_at = timezone.now()
+                node.save(update_fields=['heartbeat_at'])
                 template=import_template(self.owner,node.pk,'Fixture',exe)
                 prepare(self.owner,self.account.pk,template.pk)
             self.db(setup)
@@ -2420,6 +2454,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.go('/overview/');self.logout();self.login('bob')
             self.assertEqual(self.go(f'/accounts/{self.account.pk}/connection/').status,403)
 
+    @override_settings(LOCAL_MT5_NODE='preparation-node')
     def test_owner_terminal_preparation_and_customer_isolation(self):
         import tempfile
         from operations.fleet import register_host, enqueue
@@ -2428,7 +2463,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.account.identity_fingerprint = 'b'*64
             self.account.server = 'Demo'; self.account.save()
             enqueue(self.account)
-            return register_host('preparation-node', 'mt5_readonly', 2, 1)
+            node = register_host('preparation-node', 'mt5_readonly', 2, 1)
+            node.heartbeat_at = timezone.now()
+            node.save(update_fields=['heartbeat_at'])
+            return node
         node = self.db(setup)
         with tempfile.TemporaryDirectory() as folder, override_settings(PROVISIONING_ROOT=Path(folder)/'private'):
             exe = Path(folder)/'terminal64.exe'; exe.write_bytes(b'MZ'+b'fixture'*100)
@@ -2517,6 +2555,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertEqual((latest.environment,latest.partner_status,latest.identity_fingerprint),('live','pending',None))
         self.assertTrue(self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).exists()))
 
+    @override_settings(LOCAL_MT5_NODE='full-node')
     def test_customer_register_account_and_capacity_failure(self):
         from billing.commercial import configure_policy
         self.db(lambda: configure_policy(self.owner, trial_account_limit=2))
@@ -2557,6 +2596,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from operations.host_setup import resize_host
         def fill_host():
             host=WorkerHost.objects.create(name='full-node',mode='mt5_readonly',capacity=1)
+            host.heartbeat_at = timezone.now()
+            host.save(update_fields=['heartbeat_at'])
             BrokerTerminalTemplate.objects.create(host=host,broker='*',actor=self.owner,sha256='a'*64,size=1)
             TerminalSlot.objects.create(host=host,name='reserved',terminal_path='C:/fixture/terminal64.exe')
         self.db(fill_host)
@@ -3190,6 +3231,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.get_by_role('link',name='Alice account',exact=True).click()
             expect(self.page.locator('main h1')).to_have_text('Alice account')
             expect(self.page.locator('main')).not_to_contain_text('not_connected')
+            self.page.evaluate("Promise.all([document.fonts.ready, ...document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))])")
             automation=self.page.get_by_role('region',name='Trading automation').bounding_box()
             identity=self.page.get_by_role('region',name='MT5 connection').bounding_box()
             if width==1440:

@@ -186,7 +186,9 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
         original = base.stat()
         self.assertEqual(base.name.lower(), 'terminal64.exe')
         test_db = connection.settings_dict
-        self.assertEqual((test_db['NAME'], str(test_db['PORT'])), ('test_product_templates', '55438'))
+        self.assertEqual((test_db['HOST'], str(test_db['PORT']), test_db['USER']),
+                         ('127.0.0.1', '55438', 'platform_bootstrap'))
+        self.assertRegex(test_db['NAME'], r'^(?:test_product_templates|test_tradehum_[0-9a-f]{32})$')
         # A fresh portable installation has no broker login or customer profile.
         with tempfile.TemporaryDirectory(prefix='deletion-qa-', dir=base.parent.parent) as private:
             with override_settings(PROVISIONING_ROOT=Path(private)/'SignalDesk'):

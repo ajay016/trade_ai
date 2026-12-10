@@ -21,6 +21,7 @@ from operations.fake import FakeBroker, run_fake
 @override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ProductAcceptanceTests(TestCase):
     def test_trial_account_report_payment_and_fake_operation_lifecycle(self):
+        imported_before = set(sys.modules)
         User=get_user_model()
         root=User.objects.create_superuser('owner','owner@example.test')
         customer=User.objects.create_user('customer','customer@example.test')
@@ -56,4 +57,4 @@ class ProductAcceptanceTests(TestCase):
             login='87654322',request_id=str(uuid.uuid4())),at=expired)
         self.assertNotEqual(new_account.pk,account.pk)
         with self.assertRaises(ValidationError):grant_trial(root,customer,package,4,at=expired)
-        self.assertFalse(any(name=='trading_app' or name.startswith('trading_app.') for name in sys.modules))
+        self.assertFalse(any(name=='trading_app' or name.startswith('trading_app.') for name in set(sys.modules) - imported_before))

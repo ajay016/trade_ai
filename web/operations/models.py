@@ -87,6 +87,7 @@ class WorkerHost(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.SlugField(unique=True)
     display_name = models.CharField(max_length=80,blank=True)
+    draining = models.BooleanField(default=False)
     mode = models.CharField(max_length=16, choices=[('simulation', 'Simulation'), ('mt5_readonly', 'MT5 read only')])
     capacity = models.PositiveSmallIntegerField(default=1)
     concurrency = models.PositiveSmallIntegerField(default=1)
@@ -110,6 +111,48 @@ class WindowsSeat(models.Model):
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT, related_name='bookings')
     account = models.OneToOneField('trading.TradingAccount', null=True, on_delete=models.SET_NULL)
+
+
+class PendingAccountSetup(models.Model):
+    """Durable work for a credential-bearing submission received while hosting is full."""
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
+    state = models.CharField(max_length=16, default='waiting', db_index=True)
+    protected_details = models.BinaryField(editable=False)
+    expires_at = models.DateTimeField()
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    retry_at = models.DateTimeField(db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    completed_email_at = models.DateTimeField(null=True)
+
+    @property
+    def display_state(self):
+        return {'waiting': 'Waiting for setup', 'verifying': 'Verifying MT5 login',
+                'connected': 'Connected', 'attention': 'Action needed',
+                'cancelled': 'Setup cancelled'}.get(self.state, self.state)
+
+
+class ServerHealthCheck(models.Model):
+    host = models.OneToOneField(WorkerHost, primary_key=True, on_delete=models.CASCADE)
+    challenge = models.UUIDField(default=uuid.uuid4)
+    requested_at = models.DateTimeField()
+    reported_at = models.DateTimeField(null=True)
+    facts = models.JSONField(default=dict)
+
+
+class SetupPlacementEvent(models.Model):
+    request = models.ForeignKey(PendingAccountSetup, on_delete=models.CASCADE, related_name='placements')
+    host = models.ForeignKey(WorkerHost, on_delete=models.SET_NULL, null=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=32)
+
+
+class TrialTerminalRelease(models.Model):
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
+    deadline = models.DateTimeField()
+    revision = models.UUIDField(default=uuid.uuid4)
+    restore_observer = models.BooleanField(default=False)
+    claimed_at = models.DateTimeField(null=True)
+    confirmed_at = models.DateTimeField(null=True)
 
 
 class CapacityNotice(models.Model):

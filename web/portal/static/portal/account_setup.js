@@ -216,7 +216,8 @@
         }
         if (directory) filterAfterCreate();
         feedback.className = 'setup-feedback registration-result';
-        feedback.setAttribute('role', result.verified ? 'status' : 'alert');
+        const queued = ['SETUP_WAITING', 'SETUP_VERIFYING'].includes(result.status);
+        feedback.setAttribute('role', result.verified || queued ? 'status' : 'alert');
         const actions = document.createElement('div');
         actions.className = 'registration-result-actions';
         const detail = document.createElement('p');

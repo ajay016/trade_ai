@@ -66,7 +66,11 @@ def tick(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
     result.update(deliver(limit=min(limit,20)))
     from operations.capacity import reconcile
     from operations.capacity_alerts import deliver as deliver_capacity
+    from operations.trial_release import sweep
+    sweep(now)
     reconcile(now)
+    from operations.pending_setup import process_pending
+    process_pending(limit=min(limit, 20))
     deliver_capacity(limit=min(limit,20))
     if result['errors']:result['status']='BILLING_REVIEW_REQUIRED'
     run.finished_at=timezone.now();run.summary=result;run.save()

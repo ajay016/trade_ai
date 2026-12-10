@@ -1,3 +1,24 @@
+## 10 December · Fleet checks
+
+Open the trade_ai folder in VS Code. On the main PC use PowerShell and the web virtual environment. Replace OWNER with your owner username. The first command reports enrollment and capacity. The second requests a point-in-time check. Open the server in Windows hosting to see the result and timestamp.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup list --owner OWNER
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup check-worker --owner OWNER --name pc2
+~~~
+
+The admission commands are drain and resume-admission with the same owner and machine arguments. Use retry-setup with --owner OWNER --account ACCOUNT_UUID for an eligible waiting request.
+
+Run the product suite against the project's disposable PostgreSQL cluster. The temporary PYTHONPATH supplies the repository's native test helpers. A successful suite exits with code zero.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 1
+$env:PYTHONPATH = 'src;tests;web/scripts;web'
+.\venv\Scripts\python.exe -m unittest discover -s tests
+~~~
+
+A waiting request may reflect a full fleet, stale heartbeat or paused machine. Inspect its reservation, server admission and broker response before retrying. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).
+
 ## December 9 | Windows fleet capacity audit
 
 Use the [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan) for scenario pass conditions. The commands below inspect PC2 and do not exercise waiting-account installation.

@@ -328,6 +328,8 @@ def prepare_next(actor, host_id, *, source='cli'):
         ).filter(Q(account__terminalpreparation__next_attempt_at__isnull=True) |
                  Q(account__terminalpreparation__next_attempt_at__lte=timezone.now())
         ).exclude(account__terminalpreparation__code='PREPARED_AWAITING_VERIFIED_LOGIN').order_by('created_at')
+        # The durable dispatcher owns preparation until it has bound the credentials to this host.
+        workers = workers.exclude(account__pendingaccountsetup__isnull=False)
         if template.broker!=SHARED_BASE:
             workers=workers.filter(account__broker__iexact=template.broker)
         for worker in workers.select_related('account'):

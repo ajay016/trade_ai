@@ -25,7 +25,7 @@ def machine_counts(host):
     committed = host.installed + host.reserved
     return dict(installed=host.installed, reserved=host.reserved, committed=committed,
                 available=max(0,host.capacity-committed) if host.accepts_bookings else 0,
-                minimum=max(1,committed,host.concurrency), accepts_bookings=host.accepts_bookings)
+                unused=max(0,host.capacity-committed), minimum=max(1,committed,host.concurrency), accepts_bookings=host.accepts_bookings)
 
 
 def inventory_slots():
@@ -77,6 +77,9 @@ def resize_host(actor, name, capacity, previous):
     host.save(update_fields=['capacity'])
     BillingAudit.objects.create(actor=actor, action='host_capacity_changed', reason='Owner adjusted terminal slots',
         before={'host':str(host.pk),'capacity':previous}, after={'host':str(host.pk),'capacity':capacity})
+    if capacity > previous:
+        from .capacity import reconcile
+        transaction.on_commit(reconcile, robust=True)
     return host
 
 
@@ -91,4 +94,18 @@ def save_host(actor,name,label,capacity,concurrency):
     host.display_name=label.strip();host.save(update_fields=['display_name'])
     BillingAudit.objects.create(actor=actor,action='host_display_saved',reason='Owner hosting setup',
         before={'host':str(host.pk),'label':before},after={'label':host.display_name,'capacity':host.capacity,'concurrency':host.concurrency})
+    return host
+
+
+@transaction.atomic
+def set_host_drain(actor, name, drain):
+    _root(actor)
+    host = WorkerHost.objects.select_for_update().get(name=name)
+    if host.draining != drain:
+        host.draining = drain
+        host.save(update_fields=['draining'])
+        BillingAudit.objects.create(actor=actor, action='host_admission_changed', reason='Owner changed new assignments',
+            before={'host':str(host.pk), 'draining':not drain}, after={'host':str(host.pk), 'draining':drain})
+        from .capacity import reconcile
+        transaction.on_commit(reconcile, robust=True)
     return host

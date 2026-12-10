@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from .models import LoginAttempt
 from .mfa import mfa_session_valid, verify_root_code
@@ -125,7 +126,8 @@ def sign_out(request):
 
 @require_http_methods(["GET","POST"])
 @authenticated
-def accounts(request):
+@sensitive_variables("setup_password")
+def accounts(request, *, setup_password=None):
     if request.method == "POST":
         from trading.services import create_draft_account
         try:
@@ -135,7 +137,7 @@ def accounts(request):
                 raise ValidationError('Select an available broker')
             if not Broker.objects.filter(name__iexact=data['broker'].strip(),active=True).exists():
                 raise ValidationError('Select an available broker added by your administrator')
-            obj,created=create_draft_account(request.user,data)
+            obj,created=create_draft_account(request.user,data,setup_password=setup_password)
         except (ValueError,TypeError,ValidationError) as exc:
             detail="; ".join(exc.messages) if isinstance(exc,ValidationError) else "Invalid JSON account metadata"
             if getattr(exc, 'code', '') == 'registration_request_used':

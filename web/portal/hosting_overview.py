@@ -4,13 +4,14 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
+from django.contrib import messages
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, HttpResponseForbidden
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_http_methods
 
 from billing.models import Invoice
 from operations.capacity import eligible_hosts
@@ -35,6 +36,66 @@ def windows_installer(request):
     response = HttpResponse(payload, content_type='application/zip')
     response['Content-Disposition'] = 'attachment; filename="TradeHum-Windows-Setup.zip"'
     return response
+
+
+@never_cache
+@require_GET
+def setup_history(request, account_id):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    from operations.models import PendingAccountSetup
+    job = get_object_or_404(PendingAccountSetup.objects.defer('protected_details').select_related('account__owner'),
+                            pk=account_id)
+    try:
+        events, page, _ = paginate(request, job.placements.select_related('host'), {'time':'recorded_at'}, '-time')
+    except ValueError:
+        return HttpResponse('Invalid page.', status=400)
+    return render(request, 'portal/setup_history.html', dict(title='Assignment history',
+                  job=job, events=events, paging=page))
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def setup_requests(request):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    from operations.models import PendingAccountSetup, SetupPlacementEvent
+    if request.method == 'POST':
+        from operations.pending_setup import retry_setup
+        from uuid import UUID
+        try:
+            account_id = UUID(request.POST.get('account', ''))
+            retry_setup(request.user, account_id)
+        except (ValueError, PendingAccountSetup.DoesNotExist):
+            return HttpResponse('Unknown setup request.', status=404)
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+        else:
+            messages.success(request, 'Setup queued for the next available worker cycle.')
+        return redirect(request.get_full_path())
+    last_assignment = SetupPlacementEvent.objects.filter(request_id=OuterRef('pk')).order_by('-recorded_at','-pk')
+    jobs = PendingAccountSetup.objects.defer('protected_details').select_related('account__owner').annotate(
+        assigned_at=Subquery(last_assignment.values('recorded_at')[:1]),
+        machine=Coalesce('account__terminalpreparation__slot__host__name', 'account__windowsseat__host__name'))
+    search = request.GET.get('q', '').strip()
+    state = request.GET.get('state', '')
+    states = ('waiting', 'verifying', 'attention', 'connected', 'cancelled')
+    if len(search) > 254 or (state and state not in states):
+        return HttpResponse('Invalid search.', status=400)
+    if search:
+        jobs = jobs.filter(Q(account__owner__email__icontains=search) | Q(account__label__icontains=search))
+    if state:
+        jobs = jobs.filter(state=state)
+    try:
+        rows, paging, _ = paginate(request, jobs, {'submitted': 'submitted_at'}, 'submitted')
+    except ValueError:
+        return HttpResponse('Invalid page.', status=400)
+    return render(request, 'portal/setup_requests.html', dict(title='Account setup requests', rows=rows,
+                  paging=paging, search=search, state=state, states=states))
 
 
 def waiting_customers():
@@ -76,6 +137,79 @@ def add_queue_details(rows):
 
 
 @never_cache
+@require_http_methods(['GET','POST'])
+def server_detail(request, machine_id):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    from django.contrib import messages
+    from operations.models import BrokerTerminalTemplate, TrialTerminalRelease, ServerHealthCheck
+    from operations.host_setup import set_host_drain, inventory_slots, slot_inventory_rows
+    host = get_object_or_404(machines_with_counts(), pk=machine_id)
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'check-worker':
+            from operations.server_health import request_check
+            try:
+                request_check(request.user, host.pk)
+            except ValidationError as exc:
+                return HttpResponse(' '.join(exc.messages), status=400)
+            messages.success(request, 'Worker check requested. Refresh this page to see its response.')
+            return redirect('hosting-server', machine_id=host.pk)
+        if action not in ('drain','resume-admission'):
+            return HttpResponse('Unknown admission change.', status=400)
+        set_host_drain(request.user, host.name, action == 'drain')
+        messages.success(request, 'New assignments paused.' if action == 'drain' else 'New assignments resumed.')
+        return redirect('hosting-server', machine_id=host.pk)
+    now = timezone.now()
+    heartbeat_age = int((now-host.heartbeat_at).total_seconds()) if host.heartbeat_at else None
+    connection = getattr(host, 'hostconnection', None)
+    enrolled = (connection.worker.active if connection else host.name == settings.LOCAL_MT5_NODE)
+    counts = machine_counts(host)
+    issue = ('Disabled' if not host.enabled else 'New assignments paused' if host.draining else
+             'Worker enrollment required' if not enrolled else 'Waiting for a current heartbeat'
+             if heartbeat_age is None or not 0 <= heartbeat_age <= 90 else
+             'Approved terminal template required' if not host.accepts_bookings else 'Ready for assignments')
+    search = request.GET.get('q','').strip()
+    if len(search)>254:
+        return HttpResponse('Invalid search.',status=400)
+    slots = inventory_slots().filter(host=host).select_related('assignment','terminalpreparation__account__accountworker')
+    if search:
+        slots = slots.filter(Q(terminalpreparation__account__label__icontains=search) |
+                             Q(assignment__account__label__icontains=search) |
+                             Q(terminalpreparation__account__owner__email__icontains=search) |
+                             Q(assignment__account__owner__email__icontains=search))
+    try:
+        slots, page, _ = paginate(request,slots,{'slot':'name'},'slot')
+    except ValueError:
+        return HttpResponse('Invalid page.',status=400)
+    report = ServerHealthCheck.objects.filter(host=host).first()
+    from operations.server_health import WINDOW
+    report_pending = report and not report.reported_at and report.requested_at > now-WINDOW
+    templates = list(BrokerTerminalTemplate.objects.filter(host=host).order_by('broker').values('broker','sha256'))
+    template_check = 'No template digest reported'
+    if report and report.reported_at and report.facts.get('template_sha256'):
+        matches = [item['broker'] for item in templates if item['sha256'] == report.facts['template_sha256']]
+        template_check = 'Matches approved template' if matches else 'Differs from approved templates'
+    rows = slot_inventory_rows(slots)
+    for row in rows:
+        if row['account'] and report and report.reported_at and report.facts.get('open_accounts') is not None:
+            observed = str(row['account'].pk) in report.facts['open_accounts']
+            row['windows'] = ('Open' if observed else 'Closed') + ' at ' + report.reported_at.strftime('%H:%M:%S UTC')
+        worker = getattr(row['account'], 'accountworker', None)
+        if worker:
+            row['last_observed'] = worker.last_success_at
+            row['worker_code'] = worker.code
+    return render(request, 'portal/hosting_server.html', dict(title=host.label, host=host, counts=counts,
+        status=issue, age=heartbeat_age, search=search, rows=rows, paging=page,
+        report=report,report_pending=report_pending,remote=connection is not None,
+        brokers=[item['broker'] for item in templates], template_check=template_check,
+        cleanup=TrialTerminalRelease.objects.filter(confirmed_at=None,
+            account__terminalpreparation__slot__host=host, account__terminalpreparation__slot__parked__isnull=True).count()))
+
+
+@never_cache
 @require_GET
 def overview(request):
     if not allowed(request):
@@ -85,10 +219,15 @@ def overview(request):
     now = timezone.now()
     threshold = now - timedelta(seconds=90)
     connected = (Q(enabled=True, heartbeat_at__range=(threshold,now)) &
-                 (Q(name=settings.LOCAL_MT5_NODE) | Q(hostconnection__worker__active=True)))
+                 (Q(name=settings.LOCAL_MT5_NODE,hostconnection__isnull=True) | Q(hostconnection__worker__active=True)))
     fleet = WorkerHost.objects.filter(mode='mt5_readonly')
     totals = fleet.aggregate(registered=Count('pk'), online=Count('pk',filter=connected))
     hosts = machines_with_counts().filter(mode='mt5_readonly').annotate(online=connected)
+    server_search = request.GET.get('server','').strip()
+    if len(server_search)>80:
+        return HttpResponse('Invalid server search.', status=400)
+    if server_search:
+        hosts = hosts.filter(Q(name__icontains=server_search) | Q(display_name__icontains=server_search))
     waiting = waiting_customers()
     counts = waiting.aggregate(waiting=Count('pk'),paid=Count('pk',filter=Q(paid_shortage=True)))
     search = request.GET.get('email','').strip()
@@ -119,5 +258,5 @@ def overview(request):
             host.connection_status = 'No heartbeat yet'
     return render(request,'portal/hosting_overview.html',dict(title='Servers & waiting customers',
         customer_page=customer_page,server_page=server_page,customers=customers,servers=servers,
-        totals=totals,counts=counts,checked=now,email=search,scope=scope,
+        totals=totals,counts=counts,checked=now,email=search,scope=scope,server_search=server_search,
         database_name=settings.DATABASES['default']['NAME']))

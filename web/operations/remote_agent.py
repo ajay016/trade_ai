@@ -19,10 +19,36 @@ from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from operations.windows_secrets import crypt, seal
-from trading_app.p2.demo.account_authorization_client import GrantClient
 
 ROOT = Path(r'C:\ProgramData\TradeHum\worker')
 TERMINALS = ROOT.parent / 'terminals'
+
+
+def health_snapshot(template):
+    import platform
+    digest = None
+    try:
+        with Path(template).open('rb') as stream:
+            digest = hashlib.file_digest(stream,'sha256').hexdigest()
+    except (ValueError, OSError, TypeError):
+        pass
+    opened = None
+    try:
+        process = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',
+            "$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process -Filter \"Name='terminal64.exe'\" | "
+            "ForEach-Object { if (-not $_.ExecutablePath) { throw 'Incomplete process evidence' }; $_.ExecutablePath }"],
+            capture_output=True, text=True, check=True, timeout=8, creationflags=subprocess.CREATE_NO_WINDOW)
+        found = set()
+        for name in process.stdout.splitlines():
+            path = Path(name.strip())
+            if path.parent.parent == TERMINALS and path.name.lower() == 'terminal64.exe':
+                key = UUID(path.parent.name)
+                if path == assigned_path(str(key), str(path)):
+                    found.add(str(key))
+        opened = sorted(found) if len(found)<=300 else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return {'agent':'1.1', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):
@@ -31,6 +57,12 @@ def trusted_origin(origin):
             url.query or url.fragment or url.path not in ('','/')):
         raise ValueError('A verified HTTPS gateway origin is required')
     return url
+
+
+def grant_client(data):
+    # The control plane imports URL validation without loading the Windows worker runtime.
+    from trading_app.p2.demo.account_authorization_client import GrantClient
+    return GrantClient(data['origin'], data['key_id'], data['secret'], 1)
 
 
 def enroll(origin, invitation, ca):
@@ -48,7 +80,7 @@ def enroll(origin, invitation, ca):
         data = json.loads(response.read(4097))
         if data['host'] != host:
             raise ValueError('Enrollment host mismatch')
-        GrantClient(origin,data['key_id'],data['secret'],1)
+        grant_client({**data, 'origin': origin})
         return {'host':host,'origin':origin,'ca':ca,**data}
     finally:
         conn.close()
@@ -141,13 +173,16 @@ class Agent:
         self.data=data
         if data['ca']:
             os.environ['PRODUCT_WORKER_CA_FILE']=data['ca']
-        self.client=GrantClient(data['origin'],data['key_id'],data['secret'],1)
+        self.client=grant_client(data)
         self.target='/v1/hosts/'+str(UUID(data['host']))+'/sync/'
         self.children={}
         self.next_start={}
         self.next_observe={}
         self.checks={}
         self.pool=ThreadPoolExecutor(max_workers=4)
+        self.health_task = None
+        self.releases = {}
+        self.release_pool = ThreadPoolExecutor(max_workers=2)
 
     def post(self,action,**fields):
         return self.client.post(self.target,dict(action=action,**fields),limit=262144)
@@ -233,15 +268,64 @@ class Agent:
         if self.state and datetime.fromisoformat(self.data['expires_at'])<=datetime.now(timezone.utc)+timedelta(days=13):
             replacement=self.post('rotate')
             updated={**self.data,**replacement}
-            client=GrantClient(updated['origin'],updated['key_id'],updated['secret'],1)
+            client=grant_client(updated)
             save_state(self.state,updated)
             self.data,self.client=updated,client
-        accounts=self.post('list')['accounts']
+        listing = self.post('list')
+        accounts = listing['accounts']
+        challenge = listing.get('health_check')
+        if self.health_task and self.health_task[1].done():
+            original, future = self.health_task
+            self.health_task = None
+            if challenge == original:
+                try:
+                    self.post('health_report', challenge=challenge, facts=future.result())
+                    challenge = None
+                except Exception as exc:
+                    logging.warning('Server health report deferred: %s', type(exc).__name__)
+        if challenge and not self.health_task:
+            self.health_task = (challenge, self.pool.submit(health_snapshot, self.data.get('template')))
+        # Windows shutdown may take seconds. Keep polling unaffected accounts while
+        # at most two private terminals close, and never dispatch the same account twice.
+        for account, future in list(self.releases.items()):
+            if future.done():
+                del self.releases[account]
+                try:
+                    future.result()
+                except Exception as exc:
+                    logging.warning('Trial terminal release deferred: %s', type(exc).__name__)
+        for release in listing.get('trial_releases', []):
+            if len(self.releases) >= 2:
+                break
+            account = str(UUID(release['account']))
+            if account not in self.releases:
+                revision = str(UUID(release['revision']))
+                self.releases[account] = self.release_pool.submit(self.release_trial, account, revision)
         for account in accounts:
+            if account in self.releases:
+                continue
             try:
                 self.process(str(UUID(account)))
             except Exception as exc:
                 logging.warning('Account %s: %s',account,type(exc).__name__)
+
+    def release_trial(self, account, revision):
+        from operations.terminal_process import stop_terminal
+        future = self.checks.get(account)
+        if future and not future.done():
+            return
+        response = self.post('claim_trial_release', account=account, revision=revision)
+        if response.get('status') != 'RELEASE_AUTHORIZED':
+            return
+        child = self.children.get(account)
+        if child and child[1].poll() is None:
+            child[1].terminate()
+            child[1].wait(timeout=10)
+        target = assigned_path(account, str(TERMINALS / UUID(account).hex / 'terminal64.exe'))
+        stop_terminal(target)
+        self.post('confirm_trial_release', account=account, revision=revision)
+        self.children.pop(account, None)
+        self.checks.pop(account, None)
 
     def process(self,account):
         future=self.checks.get(account)

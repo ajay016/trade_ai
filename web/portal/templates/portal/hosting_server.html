@@ -1,0 +1,18 @@
+{% extends 'portal/panel_base.html' %}{% load presentation static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}">{% endblock %}
+{% block panel_body %}<main id="content" class="capacity-page">
+<header class="page-heading"><div><a href="{% url 'hosting-overview' %}#servers">Windows servers</a><h1>{{ host.label }}</h1><p>{{ host.name }} · {{ status }}</p></div>
+<a class="button" href="{% url 'host-setup' %}?machine={{ host.name|urlencode }}#section-machines">Edit terminal limit</a></header>
+{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+<section class="capacity-summary"><div class="capacity-metrics">
+<div><span>In use</span><strong>{{ counts.installed }}</strong></div><div><span>Reserved</span><strong>{{ counts.reserved }}</strong></div>
+<div><span>Unassigned slots</span><strong>{{ counts.unused }}</strong><small>{{ counts.available }} available for new accounts</small></div><div><span>Terminal limit</span><strong>{{ host.capacity }}</strong></div></div></section>
+<section class="panel"><h2>Server connection</h2><p>Latest heartbeat · {{ host.heartbeat_at|utcstamp }} UTC{% if age != None %} ({{ age }} seconds ago){% endif %}</p>
+<p>Approved terminal templates · {{ brokers|join:", "|default:"None" }}</p><p>Expired trial terminals awaiting release · {{ cleanup }}</p>
+ {% if remote %}<form method="post">{% csrf_token %}<button class="button" name="action" value="check-worker">Check worker connection</button></form>
+{% if report.reported_at %}<p>Worker responded {{ report.reported_at|utcstamp }} UTC · Agent {{ report.facts.agent }} · Python {{ report.facts.python }} · {{ template_check }}</p>
+{% elif report_pending %}<p role="status">Waiting for the worker to respond.</p>{% elif report %}<p role="status">Worker check expired. Check its connection and installed version.</p>{% endif %}{% endif %}
+<form method="post">{% csrf_token %}{% if host.draining %}<button name="action" value="resume-admission" class="primary">Resume new assignments</button>{% else %}<button name="action" value="drain" class="button">Pause new assignments</button>{% endif %}</form></section>
+<section class="panel"><h2>Terminals on this server</h2><form method="get" class="table-filters"><label>Account or customer email<input type="search" name="q" maxlength="254" value="{{ search }}"></label><button class="button">Search</button></form>
+<div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th>Account</th><th>Slot</th><th>Windows process</th><th>Last successful worker check (UTC)</th><th>Worker result</th></tr></thead><tbody>
+{% for row in rows %}<tr><td data-label="#">{% row_number paging forloop.counter0 %}</td><td data-label="Account">{{ row.label }}</td><td data-label="Slot">{{ row.reserved }}</td><td data-label="Windows process">{{ row.windows }}</td><td data-label="Last worker check">{{ row.last_observed|utcstamp }}</td><td data-label="Worker result">{{ row.worker_code|default:"No report" }}</td></tr>{% empty %}<tr><td colspan="6">No terminals match this view.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' with paging=paging %}</section></main>{% endblock %}

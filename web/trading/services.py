@@ -6,16 +6,18 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
+from django.views.decorators.debug import sensitive_variables
 from billing.models import Subscription
 from billing.services import owner_plan_exempt
 from .models import TradingAccount
 
 
-def create_draft_account(owner, data, at=None):
+@sensitive_variables("setup_password")
+def create_draft_account(owner, data, at=None, *, setup_password=None):
     from operations.capacity import notice
     from django.utils import timezone
     try:
-        return _create_draft_account(owner, data, at)
+        return _create_draft_account(owner, data, at, setup_password)
     except ValidationError as exc:
         if getattr(exc, 'code', '') == 'windows_capacity_full':
             # Keep the incident after the rejected registration transaction rolls back.
@@ -24,9 +26,10 @@ def create_draft_account(owner, data, at=None):
         raise
 
 
+@sensitive_variables("setup_password")
 @transaction.atomic
-def _create_draft_account(owner, data, at):
-    """Reserve subscription capacity only; no terminal, credentials or orders."""
+def _create_draft_account(owner, data, at, setup_password):
+    """Register an identified account and reserve or queue its Windows capacity."""
     expected={"label","broker","server","login","environment","request_id"}
     if not isinstance(data,dict) or set(data)!=expected:
         raise ValidationError("Only account metadata fields are accepted; never send a password")
@@ -102,7 +105,14 @@ def _create_draft_account(owner, data, at):
         raise ValidationError("Account identity is already registered")
     from .identity_claims import reserve_key, assign
     from operations.capacity import seat_for_registration
-    seat = seat_for_registration(owner, at, paid_subscription=paid_subscription)
+    deferred = False
+    try:
+        seat = seat_for_registration(owner, at, paid_subscription=paid_subscription)
+    except ValidationError as exc:
+        if getattr(exc, 'code', None) != 'windows_capacity_full' or not setup_password or not paid_subscription:
+            raise
+        deferred = True
+        seat = None
     claim_key=reserve_key(canonical['server'],canonical['login'],now=at)
     try:
         with transaction.atomic():
@@ -120,4 +130,10 @@ def _create_draft_account(owner, data, at):
     # per-send checks remain separate from this identity/capacity transaction.
     from operations.fleet import enqueue
     enqueue(account)
+    if deferred:
+        from operations.pending_setup import save_details
+        from operations.capacity import notice
+        from django.utils import timezone
+        save_details(account, data['login'], setup_password, at or timezone.now())
+        notice(owner.pk, 'account', 1, at or timezone.now())
     return account,True

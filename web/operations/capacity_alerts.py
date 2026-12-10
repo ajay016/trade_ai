@@ -41,14 +41,20 @@ class CapacitySettingsForm(forms.ModelForm):
 
 
 def queue(item, now):
+    queue_many([item], now)
+
+
+def queue_many(items, now):
+    if not items:
+        return
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
     emails = get_user_model().objects.filter(is_superuser=True, is_active=True).exclude(email='').values_list('email', flat=True)
     destinations = [('email', email) for email in sorted({s.strip().lower() for s in [*emails, *config.extra_emails.split()] if s.strip()})]
     if config.telegram_enabled:
         destinations.append(('telegram', 'configured chat'))
     CapacityDelivery.objects.bulk_create([CapacityDelivery(notice=item, channel=channel, destination=destination,
-                                                          retry_at=now) for channel, destination in destinations],
-                                         ignore_conflicts=True)
+                                                          retry_at=now) for item in items for channel, destination in destinations],
+                                         batch_size=500, ignore_conflicts=True)
 
 
 def queue_account_ready(item, now):

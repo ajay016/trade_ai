@@ -248,20 +248,39 @@ def withdraw_unused_renewal(sub, reason):
 OVERDUE_PROFIT_MESSAGE = "A daily profit-sharing payment is overdue. Open Billing to pay the outstanding invoice and restore trading access."
 
 
+def overdue_profit_invoices(now):
+    return Invoice.objects.filter(kind__in=('profit', 'profit_adjustment'), paid_at__isnull=True,
+                                  due_at__lte=now, review_required=False, amount__gt=0)
+
+
+def prepaid_returns(now):
+    from .models import PackageChange
+    return PackageChange.objects.filter(state='prepaid_return', invoice__period_start__lte=now).order_by('pk')
+
+
+def with_entitlement_facts(subscriptions, now):
+    from django.db.models import Exists, OuterRef, Subquery, Value
+    return subscriptions.annotate(entitlement_as_of=Value(now),
+        has_overdue_profit=Exists(overdue_profit_invoices(now).filter(subscription_id=OuterRef('pk'))),
+        prepaid_slots_at=Subquery(prepaid_returns(now).filter(subscription_id=OuterRef('pk')).values('slots')[:1]))
+
+
 def entitlement(sub, at=None):
     now = at or timezone.now()
     if sub.payment_hold:
         return {'state':'expired','access_until':None,'slots':sub.slots}
     # A late correction to an earlier profit-sharing day follows the subscription
     # even if its current package has already changed.
-    if sub.invoices.filter(kind__in=('profit','profit_adjustment'), paid_at__isnull=True,
-                           due_at__lte=now, review_required=False, amount__gt=0).exists():
+    loaded = getattr(sub, 'entitlement_as_of', None) == now
+    overdue = sub.has_overdue_profit if loaded else overdue_profit_invoices(now).filter(subscription=sub).exists()
+    if overdue:
         return {'state':'expired','reason':'overdue_profit','access_until':None,'slots':sub.slots}
     if sub.package.billing_type == 'profit_share' and sub.profit_started_at:
         eligible = not sub.cancelled_at and sub.profit_started_at <= now
         return {'state':'paid' if eligible else 'expired','access_until':None,'slots':sub.slots}
     if sub.paid_through and now < sub.paid_through:
-        prepaid_slots = sub.package_changes.filter(state='prepaid_return', invoice__period_start__lte=now).values_list('slots',flat=True).first()
+        prepaid_slots = (sub.prepaid_slots_at if loaded else prepaid_returns(now).filter(subscription=sub)
+                         .values_list('slots', flat=True).first())
         return {"state":"paid", "access_until":sub.paid_through.isoformat(), "slots":prepaid_slots or sub.slots}
     # A settled future cycle is valid at its boundary, even between scheduler ticks.
     if sub.cancelled_at and sub.paid_through:

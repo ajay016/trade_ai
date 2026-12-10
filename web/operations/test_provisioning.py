@@ -19,13 +19,16 @@ class PreparationFixtures:
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = Path(self.tmp.name)
-        self.config = override_settings(PROVISIONING_ROOT=self.folder/'private', REQUIRE_ROOT_MFA=False,
+        self.config = override_settings(LOCAL_MT5_NODE=getattr(self, 'fixture_local_node', 'node'), PROVISIONING_ROOT=self.folder/'private', REQUIRE_ROOT_MFA=False,
                                         REQUIRE_VERIFIED_EMAIL=False)
         self.config.enable(); self.addCleanup(self.config.disable)
         self.root = get_user_model().objects.create_superuser('operator', 'owner@example.test')
         self.user = get_user_model().objects.create_user('customer')
         self.a, self.b = account(self.user, 101), account(self.user, 102)
         self.h = register_host('node', 'mt5_readonly', 2, 1)
+        from django.utils import timezone
+        self.h.heartbeat_at = timezone.now()
+        self.h.save(update_fields=['heartbeat_at'])
         for a in (self.a, self.b): enqueue(a)
         self.exe = self.folder/'terminal64.exe'
         self.exe.write_bytes(b'MZ'+b'fixture-not-an-executable'*100)

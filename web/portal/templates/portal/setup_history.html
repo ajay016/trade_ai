@@ -1,0 +1,14 @@
+{% extends 'portal/panel_base.html' %}{% load presentation %}
+{% block panel_body %}
+<main id="content" class="capacity-page">
+<header class="page-heading"><div><a href="{% url 'host-setup-requests' %}">Account setup requests</a>
+<h1>Assignment history</h1><p>{{ job.account.label }} · {{ job.account.owner.email }}</p></div></header>
+<section class="panel"><p>{{ job.display_state }} · Submitted {{ job.submitted_at|utcstamp }} UTC</p>
+<div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th>Time (UTC)</th><th>Server</th><th>Decision</th></tr></thead><tbody>
+{% for event in events %}<tr><td data-label="#">{% row_number paging forloop.counter0 %}</td>
+<td data-label="Time (UTC)">{{ event.recorded_at|utcstamp }}</td>
+<td data-label="Server">{% if event.host %}<a href="{% url 'hosting-server' event.host_id %}">{{ event.host.label }}</a>{% else %}Former server{% endif %}</td>
+<td data-label="Decision">{% if event.reason == 'reserved_for_submission' %}Reserved for this submitted account{% else %}{{ event.reason }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4">No assignment has been recorded for this request.</td></tr>{% endfor %}
+</tbody></table></div>{% include 'portal/pagination.html' with paging=paging %}</section></main>
+{% endblock %}

@@ -20,6 +20,8 @@ from .terminal_cleanup import stop_terminal
 
 @transaction.atomic
 def reclaim(account_id):
+    from .trial_release import require_available_for_setup
+    require_available_for_setup(account_id)
     prep = TerminalPreparation.objects.filter(pk=account_id, slot__parked__isnull=False).values('slot_id','slot__host_id').first()
     if not prep:
         return False
@@ -54,6 +56,15 @@ def park(host, account_id):
     if os.name != 'nt' or host.name != settings.LOCAL_MT5_NODE or not host.enabled:
         return False
     with account_change(account_id), transaction.atomic():
+        from .models import TrialTerminalRelease
+        from .trial_release import expired
+        from billing.models import Subscription
+        release = TrialTerminalRelease.objects.filter(pk=account_id, confirmed_at=None).first()
+        if release:
+            sub = Subscription.objects.select_for_update(of=('self',)).select_related('owner','package').filter(
+                owner_id=release.account.owner_id).first()
+            if not expired(sub, timezone.now()) or sub.trial_end != release.deadline:
+                return False
         TradingAccount.objects.select_for_update().get(pk=account_id)
         if not AccountRuntimeControl.objects.filter(pk=account_id,desired='stopped').exists():
             return False
@@ -91,6 +102,10 @@ def park(host, account_id):
         sub = Subscription.objects.select_related('package').filter(owner_id=prep.account.owner_id).first()
         if sub and entitlement(sub)['state'] in ('paid', 'grace'):
             WindowsSeat.objects.get_or_create(account_id=account_id, defaults={'host': host, 'owner_id': sub.owner_id})
+        if release:
+            TrialTerminalRelease.objects.filter(pk=account_id, revision=release.revision).update(confirmed_at=now)
+            from .capacity import reconcile
+            transaction.on_commit(reconcile, robust=True)
         slot.enabled=False
         slot.save(update_fields=['enabled'])
         return True

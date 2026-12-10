@@ -15,7 +15,7 @@ from billing.customer_access import REGISTRATION_ACCESS_STATES, trading_access
 from billing.models import CustomerAccessGrant
 from billing.services import owner_plan_exempt
 from trading.partner_verification import original_payment_due
-from operations.capacity import STAGES, booking_plan, eligible_hosts
+from operations.capacity import STAGES, accepting_hosts, booking_plan, eligible_hosts
 from operations.capacity_alerts import CapacitySettingsForm, queue
 from operations.models import CapacityDelivery, CapacityNotice, CapacitySettings, TerminalSlot, WindowsSeat
 from .views import allowed
@@ -116,8 +116,11 @@ def capacity_overview():
         row['held'] = row['available'] + len(row['linked'])
         # A plan shortage belongs to the user, even when their slots span machines.
         row['shortage'] = shortages.pop(row['owner'].pk, None) if row['owner'] else None
+    accepting = set(accepting_hosts().values_list('name', flat=True))
+    unused = {name:max(0, limit-used[name]-held[name]) for name,limit in limits.items()}
+    free = sum(count for name,count in unused.items() if name in accepting)
     return dict(limit=sum(limits.values()), committed=installed+reserved, installed=installed,
-                reserved=reserved, free=sum(max(0, limit-used[name]-held[name]) for name,limit in limits.items()),
+                reserved=reserved, free=free, unavailable=sum(unused.values())-free,
                 windows_open=windows_open, windows_unknown=windows_unknown,
                 customer_rows=customer_rows, extra_slots_needed=sum(row['waiting'] or 0 for row in customer_rows),
                 allocations=rows, excluded=excluded)

@@ -179,7 +179,8 @@ def assigned(host):
     return BrokerEnrollment.objects.filter(host=host, enabled=True, account__owner__is_active=True,
         account__accountworker__enabled=True, account__terminalpreparation__slot__host=host,
         account__terminalpreparation__slot__parked__isnull=True,
-    ).filter(Q(account__accountworker__slot__isnull=True) |
+    ).exclude(account__trialterminalrelease__claimed_at__isnull=False,
+              account__trialterminalrelease__confirmed_at__isnull=True).filter(Q(account__accountworker__slot__isnull=True) |
              Q(account__accountworker__slot_id=F('account__terminalpreparation__slot_id'))
     ).select_related('account__terminalpreparation__template__actor', 'account__terminalpreparation__slot',
                      'account__accountworker')
@@ -262,12 +263,33 @@ def sync(host_id, worker_id, body, *, credential_id=None):
                 secret=cipher().decrypt(successor.encrypted_secret.encode()).decode()
             return {'key_id':str(successor.pk),'secret':secret,'expires_at':successor.expires_at.isoformat()}
     rows = assigned(host)
+    if data.get('action') == 'health_report' and set(data) == {'action','challenge','facts'}:
+        from .server_health import record
+        return record(host, data, now)
     if data == {'action': 'list'}:
-        return {'accounts': [str(pk) for pk in rows.values_list('account_id', flat=True)]}
+        from .trial_release import remote_jobs
+        result = {'accounts': [str(pk) for pk in rows.values_list('account_id', flat=True)]}
+        releases = [{'account': str(pk), 'revision': str(revision)} for pk, revision in
+                    remote_jobs(host).values_list('pk','revision')[:100]]
+        if releases:
+            result['trial_releases'] = releases
+        from .server_health import pending
+        challenge = pending(host, now).values_list('challenge', flat=True).first()
+        if challenge:
+            result['health_check'] = str(challenge)
+        return result
     try:
         pk = UUID(data.get('account',''))
     except (ValueError, TypeError, AttributeError):
         raise Rejected('INVALID_ACCOUNT',400) from None
+    if data.get('action') in ('claim_trial_release', 'confirm_trial_release') and set(data) == {'action','account','revision'}:
+        from .trial_release import claim_remote, confirm_remote
+        try:
+            revision = UUID(data['revision'])
+        except (ValueError, TypeError, AttributeError):
+            raise Rejected('INVALID_RELEASE', 400) from None
+        handler = claim_remote if data['action'] == 'claim_trial_release' else confirm_remote
+        return handler(host, pk, revision, now)
     row = rows.filter(pk=pk).first()
     if not row:
         raise Rejected('ASSIGNMENT_CHANGED',403)

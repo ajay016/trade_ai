@@ -1,3 +1,7 @@
+## 10 December · Paid package capacity and trial expiry
+
+Verified settlement determines paid entitlement. Allocation reads the existing allowance, admits paid submissions before uncommitted allowances and retains committed seats. The billing tick handles saved setup requests and expired trials. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).
+
 ## Checkout partner notice timing
 
 The shared customer panel loads the Exness notice and registers its submit/click handlers before rendering payment controls. The shared Pay now form and both checkout controls (network form and hosted checkout link) use the invoice path as the acknowledgement key. Browser coverage includes the first click after login, dismissal, per-invoice acknowledgement and a new tab. See the [Linux acceptance run](linux_central_phase1.md).

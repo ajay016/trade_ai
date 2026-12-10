@@ -1,0 +1,16 @@
+{% extends 'portal/panel_base.html' %}{% load presentation %}
+{% block panel_body %}
+<main id="content" class="capacity-page">
+<header class="page-heading"><h1>Account setup requests</h1></header>
+{% for message in messages %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
+<section class="panel">
+<form class="table-filters" method="get">
+<label>Customer email or account name<input type="search" name="q" value="{{ search }}" maxlength="254"></label>
+<label>Status<select name="state"><option value="">All statuses</option>{% for opt in states %}<option value="{{ opt }}" {% if state == opt %}selected{% endif %}>{{ opt|capfirst }}</option>{% endfor %}</select></label>
+<button class="button primary">Apply filters</button></form>
+<div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th>Customer</th><th>MT5 account</th><th>Submitted (UTC)</th><th>Assigned server</th><th>Setup status</th></tr></thead><tbody>
+{% for job in rows %}<tr><td data-label="#">{% row_number paging forloop.counter0 %}</td><td data-label="Customer">{{ job.account.owner.email }}</td><td data-label="MT5 account"><a href="{% url 'host-setup-history' job.pk %}" aria-label="Assignment history for {{ job.account.label }}">{{ job.account.label }}</a></td><td data-label="Submitted (UTC)">{{ job.submitted_at|utcstamp }}</td><td data-label="Assigned server">{{ job.machine|default:"Awaiting allocation" }}{% if job.assigned_at %}<small>Reserved for this request · {{ job.assigned_at|utcstamp }} UTC</small>{% endif %}</td><td data-label="Setup status">{{ job.display_state }}{% if job.state == 'waiting' and job.attempts %}<form method="post">{% csrf_token %}<input type="hidden" name="account" value="{{ job.pk }}"><button class="button">Retry setup</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">No account setup requests match this view.</td></tr>{% endfor %}
+</tbody></table></div>{% include 'portal/pagination.html' with paging=paging %}
+</section></main>
+{% endblock %}

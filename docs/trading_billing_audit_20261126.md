@@ -1,3 +1,7 @@
+## 10 December · Billing-to-Windows handoff
+
+Reviewed the customer registration API and HTTPS form, the billing tick and worker sync, and four screens for registration, connection, requests and server detail. Tested the full-fleet submission, priority, worker eligibility and expiry fencing in PostgreSQL. Physical PC2 installation, physical expiry and real email delivery remain open. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).
+
 ## December 7 | Close here around entry
 
 December 8 follow-up: simulated worker execution and gateway delivery cover the [six audited messages and broken reply link](signal_audit_20261207_08.md#december-8-repair). Native ownership, stop confirmation, sizing, freshness, and broker target checks continue to apply.

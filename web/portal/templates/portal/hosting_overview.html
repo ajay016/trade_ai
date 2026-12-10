@@ -23,8 +23,9 @@
 {% empty %}<tr><td colspan="5">No waiting customers match this view.</td></tr>{% endfor %}</tbody></table></div>
 {% include 'portal/pagination.html' with paging=customer_page page_anchor='waiting-customers' %}</section>
 <section class="panel" id="servers"><h2>Windows servers</h2>
+<form method="get" class="table-filters"><label>Server name<input type="search" name="server" maxlength="80" value="{{ server_search }}"></label><button class="button">Find server</button></form>
 <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Server</th><th>Connection</th><th>Latest heartbeat</th><th>Customer slots</th><th>Controls</th></tr></thead><tbody>
-{% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><strong>{{ server.label }}</strong><small>{{ server.name }}</small></td>
+{% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><a href="{% url 'hosting-server' server.pk %}"><strong>{{ server.label }}</strong></a><small>{{ server.name }}</small></td>
 <td data-label="Connection"><span class="badge">{{ server.connection_status }}</span></td>
 <td data-label="Latest heartbeat">{{ server.heartbeat_at|date:"d M Y H:i:s T"|default:"Never reported" }}</td>
 <td data-label="Customer slots">{{ server.counts.installed }} in use · {{ server.counts.reserved }} reserved · {{ server.counts.available }} available

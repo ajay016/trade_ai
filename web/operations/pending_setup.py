@@ -1,0 +1,215 @@
+"""Resume paid MT5 registrations after the allocator supplies an account-bound seat."""
+import json
+import logging
+from datetime import timedelta
+
+from cryptography.fernet import InvalidToken
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ObjectDoesNotExist, ValidationError
+from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import Exists, F, OuterRef, Q
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
+
+from billing.models import Subscription
+from billing.services import entitlement
+from worker_gateway.security import cipher
+from . import enrollment, provisioning
+from .account_mode import verified_code
+from .automation import connection_template
+from .models import BrokerEnrollment, PendingAccountSetup, TerminalPreparation, WindowsSeat
+
+MESSAGES = {
+    'waiting': 'We’ve received your MT5 account details. We’ll email you when setup is complete.',
+    'verifying': 'Your MT5 account is being verified. You can leave this page.',
+    'attention': 'Your MT5 account needs attention. Review your connection details.',
+    'cancelled': 'Setup stopped because your package no longer covers this account.',
+}
+
+
+def pending_receipt(account_id):
+    state = PendingAccountSetup.objects.filter(pk=account_id).values_list('state', flat=True).first()
+    if state in MESSAGES:
+        return {'status': 'SETUP_' + state.upper(), 'message': MESSAGES[state], 'verified': False}
+
+
+@sensitive_variables()
+def save_details(account, login, password, now):
+    if not isinstance(password, str) or not 1 <= len(password) <= 256 or any(ord(c) < 32 for c in password):
+        raise ValidationError('Enter your MT5 trading password.')
+    payload = [str(account.pk), str(account.owner_id), account.enrollment_fingerprint, login, password]
+    PendingAccountSetup.objects.update_or_create(account=account, defaults={
+        'state': 'waiting', 'protected_details': cipher().encrypt(json.dumps(payload).encode()),
+        'expires_at': now + timedelta(days=7), 'retry_at': now, 'attempts': 0,
+        'completed_email_at': None,
+    })
+
+
+def set_state(job, state):
+    job.state = state
+    job.protected_details = b''
+    job.save(update_fields=['state', 'protected_details'])
+
+
+def package_covers_setup(account, sub, now):
+    if not sub or not account.owner.is_active:
+        return False
+    access = entitlement(sub, now)
+    if access['state'] not in ('paid', 'grace'):
+        return False
+    from billing.models import PackageAccountChoice
+    from trading.models import TradingAccount
+    selected = PackageAccountChoice.objects.filter(account=account).values_list('selected', flat=True).first()
+    if selected is not None:
+        return selected
+    return TradingAccount.objects.filter(owner_id=account.owner_id).count() <= access['slots']
+
+
+@sensitive_variables()
+@transaction.atomic
+def correct_pending(account, login, password):
+    job = PendingAccountSetup.objects.select_for_update().filter(pk=account.pk).first()
+    if not job or job.state not in ('waiting', 'attention', 'cancelled'):
+        return False
+    enrollment.validate_credentials(account, login, password)
+    sub = Subscription.objects.select_for_update().filter(owner=account.owner).first()
+    now = timezone.now()
+    if not package_covers_setup(account, sub, now):
+        raise ValidationError('This MT5 account needs a place in your active package before setup can continue.')
+    if job.state == 'cancelled':
+        # A renewed entitlement starts a new wait at the time of the new submission.
+        PendingAccountSetup.objects.filter(pk=account.pk).update(submitted_at=now)
+    save_details(account, login, password, now)
+    return True
+
+
+@sensitive_variables()
+@transaction.atomic
+def dispatch(account_id, now):
+    job = PendingAccountSetup.objects.select_for_update(of=('self',), skip_locked=True).select_related(
+        'account__owner').filter(pk=account_id, state='waiting', retry_at__lte=now).first()
+    if not job:
+        return
+    account = job.account
+    sub = Subscription.objects.select_for_update().filter(owner_id=account.owner_id).first()
+    if not package_covers_setup(account, sub, now):
+        set_state(job, 'cancelled')
+        return
+    if job.expires_at <= now:
+        set_state(job, 'attention')
+        return
+    seat = WindowsSeat.objects.filter(account=account).first()
+    prep = TerminalPreparation.objects.filter(pk=account.pk).first()
+    if not seat and not prep:
+        job.retry_at = now + timedelta(minutes=1)
+        job.save(update_fields=['retry_at'])
+        return
+    from .capacity import accepting_hosts
+    host_id = seat.host_id if seat else prep.slot.host_id
+    if not accepting_hosts(now).filter(pk=host_id).exists():
+        job.retry_at = now + timedelta(minutes=1)
+        job.save(update_fields=['retry_at'])
+        return
+    try:
+        identity, owner, fingerprint, login, password = json.loads(cipher().decrypt(bytes(job.protected_details)))
+    except (InvalidToken, ValueError, UnicodeError):
+        set_state(job, 'attention')
+        return
+    if (identity, owner, fingerprint) != (str(account.pk), str(account.owner_id), account.enrollment_fingerprint):
+        set_state(job, 'attention')
+        return
+    template = connection_template(account)
+    if template.host_id != host_id:
+        raise ValidationError('The reserved machine has changed.')
+    if not prep or prep.code not in enrollment.READY_PREPARATIONS:
+        result = provisioning.prepare(template.actor, account.pk, template.pk, source='web')
+        if result['status'] not in enrollment.READY_PREPARATIONS:
+            raise ValidationError('Terminal preparation will be retried.')
+    enrollment.enroll(account.owner, account.pk, login, password)
+    # Commit the host-bound enrollment and removal of the staging ciphertext together.
+    # The existing local onboarding loop or remote agent performs the broker check.
+    set_state(job, 'verifying')
+
+
+@transaction.atomic
+def notify_result(account_id, now):
+    job = PendingAccountSetup.objects.select_for_update(skip_locked=True, of=('self',)).select_related(
+        'account__owner').filter(pk=account_id, completed_email_at=None, retry_at__lte=now).first()
+    if not job:
+        return
+    row = BrokerEnrollment.objects.filter(pk=account_id).first()
+    if job.state == 'verifying' and row:
+        if row.code == verified_code(job.account) and row.verified_at:
+            set_state(job, 'connected')
+        elif row.code in enrollment.PERMANENT:
+            set_state(job, 'attention')
+    if job.state not in ('connected', 'attention') or not job.account.owner.is_active:
+        return
+    subject = 'Your MT5 account is connected' if job.state == 'connected' else 'Your MT5 account needs attention'
+    origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
+    link = origin + reverse('account-connection', args=[account_id])
+    from django.template.loader import render_to_string
+    html = render_to_string('operations/account_setup_email.html', {'subject':subject, 'account':job.account.label,
+                                                                     'link':link})
+    try:
+        sent = send_mail(subject, f'{subject}. Open the connection details for {job.account.label}: {link}',
+                         settings.DEFAULT_FROM_EMAIL, [job.account.owner.email], html_message=html)
+        if sent != 1:
+            raise OSError('Email was not accepted.')
+    except (OSError, ImproperlyConfigured):
+        # SMTP availability cannot undo a broker verification or hide a required correction.
+        job.retry_at = now + timedelta(minutes=2)
+        job.attempts += 1
+        job.save(update_fields=['retry_at', 'attempts'])
+        logging.getLogger(__name__).warning('Deferred account setup notification for %s', account_id)
+        return
+    job.completed_email_at = now
+    job.save(update_fields=['completed_email_at'])
+
+
+@transaction.atomic
+def retry_setup(actor, request_id, *, now=None):
+    from .services import _root
+    from billing.models import BillingAudit
+    _root(actor)
+    now = now or timezone.now()
+    job = PendingAccountSetup.objects.select_for_update().get(pk=request_id)
+    if job.state != 'waiting' or not job.protected_details or job.expires_at <= now:
+        raise ValidationError('Only a waiting request with current credentials can be retried.')
+    if job.retry_at > now:
+        job.retry_at = now
+        job.save(update_fields=['retry_at'])
+        BillingAudit.objects.create(actor=actor, action='mt5_setup_retry', reason='Owner requested a setup retry',
+                                    after={'account':str(request_id)})
+    from .capacity import reconcile
+    transaction.on_commit(reconcile, robust=True)
+    return job
+
+
+def process_pending(limit=20):
+    now = timezone.now()
+    seats = WindowsSeat.objects.filter(account_id=OuterRef('pk'))
+    prepared = TerminalPreparation.objects.filter(pk=OuterRef('pk'))
+    from billing.services import overdue_profit_invoices
+    changed_access = Subscription.objects.filter(owner_id=OuterRef('account__owner_id')).filter(
+        Q(paid_through__lte=now, profit_started_at=None) | Q(payment_hold=True) |
+        Q(profit_started_at__isnull=False, cancelled_at__isnull=False))
+    overdue = overdue_profit_invoices(now).filter(subscription__owner_id=OuterRef('account__owner_id'))
+    due = PendingAccountSetup.objects.filter(retry_at__lte=now)
+    waiting = due.filter(state='waiting').filter(Exists(seats) | Exists(prepared) | Exists(changed_access) |
+        Exists(overdue) | Q(account__owner__subscription__isnull=True) |
+        Q(account__packageaccountchoice__selected=False) | Q(expires_at__lte=now) | Q(account__owner__is_active=False))
+    finished = BrokerEnrollment.objects.filter(pk=OuterRef('pk')).filter(
+        Q(verified_at__isnull=False) | Q(code__in=enrollment.PERMANENT))
+    alerts = due.filter(completed_email_at=None).filter(
+        Q(state__in=['attention', 'connected']) | (Q(state='verifying') & Exists(finished)))
+    for query, handler in ((waiting, dispatch), (alerts, notify_result)):
+        for pk in list(query.order_by('retry_at', 'submitted_at', 'pk').values_list('pk', flat=True)[:limit]):
+            try:
+                handler(pk, now)
+            except (OSError, ValidationError, ObjectDoesNotExist, ImproperlyConfigured):
+                PendingAccountSetup.objects.filter(pk=pk).update(
+                    retry_at=now + timedelta(minutes=2), attempts=F('attempts') + 1)
+                logging.getLogger(__name__).warning('Deferred MT5 setup retry for account %s', pk)

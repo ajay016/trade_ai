@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
-from django.db import close_old_connections
+from django.db import close_old_connections, transaction
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -21,7 +21,7 @@ from .models import BrokerTerminalTemplate, CapacityDelivery, CapacityNotice, Ca
 from .provisioning import reserve
 
 
-@override_settings(CAPACITY_HOSTLESS_FIXTURE=False, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
+@override_settings(LOCAL_MT5_NODE='host-a', CAPACITY_HOSTLESS_FIXTURE=False, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    ACCOUNT_FINGERPRINT_KEY=KEY, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 class ReservationTests(TransactionTestCase):
     def setUp(self):
@@ -34,6 +34,8 @@ class ReservationTests(TransactionTestCase):
         self.host = register_host('host-a', 'mt5_readonly', 2, 1)
         self.template = BrokerTerminalTemplate.objects.create(host=self.host, broker='*', actor=self.root, size=100)
         self.now = timezone.now()
+        self.host.heartbeat_at = self.now
+        self.host.save(update_fields=['heartbeat_at'])
 
     def pay(self):
         inv = issue_invoice(self.sub.pk)
@@ -56,6 +58,8 @@ class ReservationTests(TransactionTestCase):
     def test_disconnected_worker_keeps_promises_and_admits_only_after_heartbeat(self):
         from worker_gateway.models import HostConnection, Worker
         from .capacity import accepting_hosts
+        self.host.heartbeat_at = None
+        self.host.save(update_fields=['heartbeat_at'])
         worker = Worker.objects.create(label='remote')
         HostConnection.objects.create(host=self.host,worker=worker)
         self.pay()
@@ -85,7 +89,8 @@ class ReservationTests(TransactionTestCase):
         resize_host(self.root,self.host.name,4,2)
         parked=register_slot(self.host,'parked','C:/parked/terminal64.exe','exness','Exness-Real','b'*64)
         ParkedTerminal.objects.create(slot=parked,was_enabled=True)
-        response=self.client.get(url)
+        with patch('portal.capacity.local_terminal_paths', return_value=None):
+            response=self.client.get(url)
         self.assertEqual(tuple(response.context[k] for k in ('limit','committed','installed','reserved','free')), (4,2,1,1,2))
         self.assertEqual((response.context['windows_open'],response.context['windows_unknown']),(0,2))
         row,=response.context['allocations']
@@ -116,7 +121,7 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(summary(),(4,1,2,1))
         resize_host(self.root,self.host.name,6,5)
         self.assertEqual(summary(),(4,1,3,0))
-        self.assertEqual(WindowsSeat.objects.count(),2)  # Reading a preview does not book seats.
+        self.assertEqual(WindowsSeat.objects.count(),3)  # Capacity increase wakes the allocator after commit.
         self.host.enabled=False
         self.host.save(update_fields=['enabled'])
         self.assertEqual(summary(),(4,1,0,3))
@@ -172,8 +177,12 @@ class ReservationTests(TransactionTestCase):
         deliver()
         self.assertFalse(any(self.other.email in message.to for message in mail.outbox))
         extra = register_host('host-b', 'mt5_readonly', 3, 1)
+        from worker_gateway.models import HostConnection, Worker
+        from .remote_hosts import sync
+        agent = Worker.objects.create(label='new host')
+        HostConnection.objects.create(host=extra,worker=agent)
         BrokerTerminalTemplate.objects.create(host=extra, broker='*', actor=self.root, size=100)
-        reconcile()
+        sync(extra.pk, agent.pk, b'{"action":"list"}')
         self.assertEqual(WindowsSeat.objects.filter(host=self.host,owner=self.user).count(), 2)
         self.assertEqual(WindowsSeat.objects.filter(host=extra,owner=self.other).count(), 3)
         reconcile()
@@ -291,3 +300,264 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(sorted(results), [False, True])
         self.assertEqual(occupied(self.host), 2)
         self.assertEqual(CapacityNotice.objects.filter(stage='account').count(), 1)
+
+    def test_complete_submission_waits_and_enrolls_on_new_worker_without_resubmission(self):
+        from cryptography.fernet import Fernet
+        from .models import BrokerEnrollment, PendingAccountSetup
+        from .pending_setup import process_pending
+        from .remote_hosts import sync
+        from worker_gateway.models import HostConnection, Worker
+        self.pay()
+        sub = Subscription.objects.create(owner=self.other, package=self.plan, slots=2)
+        invoice = issue_invoice(sub.pk)
+        settle_verified_invoice(invoice.pk, 'queue-payment', invoice.amount, invoice.currency, self.now)
+        data = paid_payload('828244')
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            account, created = create_draft_account(self.other, data, setup_password='synthetic-password')
+            self.assertTrue(created)
+            retry, created = create_draft_account(self.other, data, setup_password='ignored-replay')
+            self.assertEqual((retry.pk, created), (account.pk, False))
+            from .pending_setup import correct_pending
+            with self.assertRaises(ValidationError):
+                correct_pending(account, '22', 'wrong-account')
+            self.assertTrue(correct_pending(account, data['login'], 'updated-password'))
+            self.client.force_login(self.other)
+            self.assertEqual(self.client.get('/controllers/hosting/requests/').status_code, 403)
+            self.client.force_login(self.root)
+            page = self.client.get('/controllers/hosting/requests/', {'q': self.other.email})
+            self.assertContains(page, 'Waiting for setup')
+            self.assertNotContains(page, 'updated-password')
+            job = PendingAccountSetup.objects.get(account=account)
+            self.assertNotIn(b'synthetic-password', bytes(job.protected_details))
+            host = register_host('new-worker', 'mt5_readonly', 1, 1)
+            BrokerTerminalTemplate.objects.create(host=host, broker='*', actor=self.root, size=100)
+            reconcile()
+            self.assertFalse(WindowsSeat.objects.filter(host=host).exists())
+            agent = Worker.objects.create(label='fixture')
+            HostConnection.objects.create(host=host,worker=agent)
+            sync(host.pk, agent.pk, b'{"action":"list"}')
+            self.assertTrue(WindowsSeat.objects.filter(account=account, host=host).exists())
+            history = '/controllers/hosting/requests/' + str(account.pk) + '/history/'
+            self.assertContains(self.client.get(history), 'Reserved for this submitted account')
+            self.assertContains(self.client.get(history), host.label)
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.get(history).status_code, 403)
+            process_pending()
+            job.refresh_from_db()
+            self.assertEqual((job.state,bytes(job.protected_details)), ('verifying',b''))
+            enrollment = BrokerEnrollment.objects.get(account=account)
+            self.assertEqual(enrollment.host_id, host.pk)
+            self.assertEqual(host.used_slots(), 1)
+            process_pending()
+            self.assertFalse(mail.outbox)
+            BrokerEnrollment.objects.filter(pk=account.pk).update(code='LIVE_LOGIN_VERIFIED',verified_at=self.now)
+            with patch('operations.pending_setup.send_mail', side_effect=OSError('offline')):
+                process_pending()
+            job.refresh_from_db()
+            self.assertEqual(job.state, 'connected')
+            self.assertIsNone(job.completed_email_at)
+            self.assertGreater(job.retry_at, timezone.now())
+            PendingAccountSetup.objects.filter(pk=job.pk).update(retry_at=timezone.now())
+            process_pending()
+            process_pending()
+            self.assertEqual([m.subject for m in mail.outbox], ['Your MT5 account is connected'])
+            self.assertEqual(mail.outbox[0].to,[self.other.email])
+
+    def test_expired_trial_stops_only_its_worker_and_waits_for_remote_confirmation(self):
+        from .trial_release import sweep, remote_jobs, claim_remote, confirm_remote
+        from .models import AccountRuntimeControl, AccountWorker, ParkedTerminal
+        from worker_gateway.security import Rejected
+        self.sub.trial_start = self.now - timedelta(days=1)
+        self.sub.trial_end = self.now + timedelta(seconds=30)
+        self.sub.save()
+        account, _ = create_draft_account(self.user, payload('555123'))
+        prep = reserve(self.root, account.pk, self.template.pk)
+        AccountRuntimeControl.objects.create(account=account, desired='running')
+        sweep(self.sub.trial_end - timedelta(microseconds=1))
+        self.assertFalse(remote_jobs(self.host).exists())
+        sweep(self.sub.trial_end)
+        sweep(self.sub.trial_end)
+        self.assertEqual(AccountRuntimeControl.objects.get(pk=account.pk).desired, 'stopped')
+        self.assertFalse(AccountWorker.objects.get(pk=account.pk).enabled)
+        self.assertEqual(self.host.used_slots(), 1)
+        receipt = remote_jobs(self.host).get()
+        with transaction.atomic():
+            claim_remote(self.host, account.pk, receipt.revision, self.sub.trial_end)
+            confirm_remote(self.host, account.pk, receipt.revision, self.sub.trial_end)
+        self.assertTrue(ParkedTerminal.objects.filter(slot=prep.slot).exists())
+        self.assertEqual(self.host.used_slots(), 0)
+        with self.assertRaises(Rejected), transaction.atomic():
+            confirm_remote(self.host, account.pk, receipt.revision, self.sub.trial_end)
+        self.sub.trial_end += timedelta(days=1)
+        self.sub.save()
+        sweep(self.now)
+        self.assertTrue(AccountWorker.objects.get(pk=account.pk).enabled)
+
+    def test_settlement_during_claimed_shutdown_fences_reactivation_until_receipt(self):
+        from .trial_release import claim_remote, confirm_remote, remote_jobs, sweep
+        from .terminal_capacity import reclaim
+        from .models import AccountWorker
+        self.sub.trial_start = self.now - timedelta(days=1)
+        self.sub.trial_end = self.now + timedelta(seconds=30)
+        self.sub.save()
+        account, _ = create_draft_account(self.user, paid_payload('555125'))
+        reserve(self.root, account.pk, self.template.pk)
+        now = self.sub.trial_end
+        sweep(now)
+        job = remote_jobs(self.host).get()
+        with transaction.atomic():
+            claim_remote(self.host, account.pk, job.revision, now)
+        invoice = issue_invoice(self.sub.pk, at=now)
+        settle_verified_invoice(invoice.pk, 'fixture-renew-during-shutdown', invoice.amount, invoice.currency, now)
+        sweep(now)
+        with self.assertRaisesMessage(ValidationError, 'finishing shutdown'):
+            reclaim(account.pk)
+        self.assertEqual(self.host.used_slots(), 1)
+        with transaction.atomic():
+            confirm_remote(self.host, account.pk, job.revision, now)
+        sweep(now)
+        self.assertTrue(AccountWorker.objects.get(pk=account.pk).enabled)
+        self.assertTrue(reclaim(account.pk))
+        self.assertEqual(self.host.used_slots(), 1)
+
+    def test_extended_trial_rejects_a_release_listed_before_the_extension(self):
+        from .trial_release import sweep, claim_remote, remote_jobs
+        from .models import AccountWorker
+        from worker_gateway.security import Rejected
+        self.sub.trial_start = self.now - timedelta(days=1)
+        self.sub.trial_end = self.now + timedelta(seconds=30)
+        self.sub.save()
+        account, _ = create_draft_account(self.user, payload('555124'))
+        reserve(self.root, account.pk, self.template.pk)
+        at = self.sub.trial_end
+        sweep(at)
+        revision = remote_jobs(self.host).get().revision
+        self.sub.trial_end = at + timedelta(days=2)
+        self.sub.save()
+        with self.assertRaises(Rejected), transaction.atomic():
+            claim_remote(self.host, account.pk, revision, at)
+        sweep(at)
+        self.assertTrue(AccountWorker.objects.get(pk=account.pk).enabled)
+        self.assertFalse(remote_jobs(self.host).exists())
+        self.assertEqual(self.host.used_slots(), 1)
+
+    def test_paid_customer_can_submit_from_https_form_and_reopen_receipt_when_fleet_is_full(self):
+        from cryptography.fernet import Fernet
+        from django.urls import reverse
+        from trading.models import Broker
+        from .models import PendingAccountSetup
+        self.pay()
+        sub = Subscription.objects.create(owner=self.other, package=self.plan, slots=2)
+        inv = issue_invoice(sub.pk)
+        settle_verified_invoice(inv.pk, 'paid-waiter', inv.amount, inv.currency, self.now)
+        broker, _ = Broker.objects.get_or_create(name='Exness')
+        self.client.force_login(self.other)
+        data = paid_payload('882134')
+        form = {**data, 'broker_id': str(broker.pk), 'password': 'synthetic-pw'}
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            response = self.client.post(reverse('account-register'), form, secure=True,
+                                        HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()['status'], 'SETUP_WAITING')
+            details = self.client.get(response.json()['url'])
+            self.assertContains(details, 'Waiting for setup')
+            self.assertNotContains(details, form['password'])
+            receipt = self.client.get(reverse('registration-status', args=[data['request_id']]))
+            self.assertEqual(receipt.json()['status'], 'SETUP_WAITING')
+            self.assertTrue(PendingAccountSetup.objects.filter(account__owner=self.other).exists())
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.get(reverse('registration-status', args=[data['request_id']])).status_code,404)
+
+    def test_unstarted_paid_request_can_move_offline_reservation_without_moving_an_installation(self):
+        from cryptography.fernet import Fernet
+        from worker_gateway.models import HostConnection, Worker
+        from .models import TerminalPreparation
+        self.pay()
+        self.host.heartbeat_at = self.now - timedelta(minutes=4)
+        self.host.save(update_fields=['heartbeat_at'])
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            account, _ = create_draft_account(self.user, paid_payload('999101'), setup_password='fixture')
+        host = register_host('pc-next', 'mt5_readonly', 1, 1)
+        BrokerTerminalTemplate.objects.create(host=host, broker='*', actor=self.root, size=100)
+        HostConnection.objects.create(host=host,worker=Worker.objects.create(label='pc-next'))
+        host.heartbeat_at = timezone.now()
+        host.save(update_fields=['heartbeat_at'])
+        reconcile()
+        self.assertEqual(WindowsSeat.objects.get(account=account).host, host)
+        self.assertEqual(WindowsSeat.objects.filter(host=self.host, owner=self.user).count(), 1)
+        self.assertFalse(TerminalPreparation.objects.filter(account=account).exists())
+
+    def test_unassigned_paid_request_drops_staged_secret_on_payment_hold(self):
+        from django.urls import reverse
+        from cryptography.fernet import Fernet
+        from .models import PendingAccountSetup
+        from .pending_setup import process_pending
+        self.pay()
+        sub = Subscription.objects.create(owner=self.other, package=self.plan, slots=2)
+        invoice = issue_invoice(sub.pk)
+        settle_verified_invoice(invoice.pk, 'before-hold', invoice.amount, invoice.currency, self.now)
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            account, _ = create_draft_account(self.other, paid_payload('999102'), setup_password='fixture')
+            self.assertFalse(WindowsSeat.objects.filter(account=account).exists())
+            Subscription.objects.filter(pk=sub.pk).update(payment_hold=True)
+            process_pending()
+            job = PendingAccountSetup.objects.get(pk=account.pk)
+            self.assertEqual((job.state, bytes(job.protected_details)), ('cancelled', b''))
+            from .pending_setup import correct_pending
+            with self.assertRaises(ValidationError):
+                correct_pending(account, '999102', 'corrected')
+            Subscription.objects.filter(pk=sub.pk).update(payment_hold=False)
+            self.client.force_login(self.other)
+            self.assertContains(self.client.get(reverse('account-connection', args=[account.pk])), 'Resume account setup')
+            self.assertTrue(correct_pending(account, '999102', 'corrected'))
+            job.refresh_from_db()
+            self.assertEqual(job.state, 'waiting')
+            self.assertTrue(job.protected_details)
+
+    def test_drain_blocks_new_work_and_preserves_existing_use_and_bookings(self):
+        from django.urls import reverse
+        from .capacity import accepting_hosts
+        from .models import TerminalPreparation
+        self.pay()
+        account, _ = create_draft_account(self.user, paid_payload('990015'))
+        reserve(self.root, account.pk, self.template.pk)
+        url = reverse('hosting-server', args=[self.host.pk])
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, {'action':'drain'}).status_code, 403)
+        self.client.force_login(self.root)
+        self.assertContains(self.client.post(url, {'action':'drain'}, follow=True), 'New assignments paused')
+        self.assertFalse(accepting_hosts().filter(pk=self.host.pk).exists())
+        self.assertTrue(TerminalPreparation.objects.filter(account=account,slot__host=self.host).exists())
+        self.assertEqual((self.host.used_slots(), self.host.bookings.count()), (1,1))
+        self.assertContains(self.client.post(url, {'action':'resume-admission'}, follow=True), 'Ready for assignments')
+        self.assertTrue(accepting_hosts().filter(pk=self.host.pk).exists())
+
+    def test_concurrent_reconciliation_allocates_one_new_place_to_oldest_submitted_account(self):
+        from cryptography.fernet import Fernet
+        from .models import PendingAccountSetup
+        from .pending_setup import process_pending
+        from worker_gateway.models import HostConnection, Worker
+        self.pay()
+        sub = Subscription.objects.create(owner=self.other, package=self.plan, slots=2)
+        inv = issue_invoice(sub.pk)
+        settle_verified_invoice(inv.pk, 'concurrent-queue', inv.amount, inv.currency, self.now)
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            a, _ = create_draft_account(self.other, paid_payload('990011'), setup_password='fixture')
+            b, _ = create_draft_account(self.other, paid_payload('990012'), setup_password='fixture')
+            host = register_host('one-new-place', 'mt5_readonly', 1, 1)
+            BrokerTerminalTemplate.objects.create(host=host, broker='*', actor=self.root, size=100)
+            HostConnection.objects.create(host=host, worker=Worker.objects.create(label='fixture'))
+            host.heartbeat_at = timezone.now()
+            host.save(update_fields=['heartbeat_at'])
+            def run(task):
+                close_old_connections()
+                try:
+                    task()
+                finally:
+                    close_old_connections()
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                list(pool.map(run, [reconcile]*3))
+                list(pool.map(run, [process_pending]*3))
+            self.assertEqual((occupied(host), occupied(self.host)), (1, 2))
+            self.assertEqual(PendingAccountSetup.objects.get(pk=a.pk).state, 'verifying')
+            self.assertEqual(PendingAccountSetup.objects.get(pk=b.pk).state, 'waiting')

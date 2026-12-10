@@ -47,11 +47,7 @@ def account_access(actor, account_id):
 
 
 @sensitive_variables()
-@transaction.atomic
-def enroll(actor, account_id, login, password):
-    account = account_access(actor, account_id)
-    if account.environment not in ('demo','live') or not account.owner.is_active:
-        raise ValidationError('An active customer MT5 account is required')
+def validate_credentials(account, login, password):
     if not isinstance(login,str) or not login.isascii() or not login.isdigit() or not 1 <= len(login) <= 20:
         raise ValidationError('Enter the numeric MT5 login registered for this account')
     if not isinstance(password,str) or not 1 <= len(password) <= 256 or any(ord(c)<32 for c in password):
@@ -62,6 +58,17 @@ def enroll(actor, account_id, login, password):
     fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), canonical.encode(), hashlib.sha256).hexdigest()
     if not account.enrollment_fingerprint or not hmac.compare_digest(fingerprint, account.enrollment_fingerprint):
         raise ValidationError('MT5 login does not match the registered account')
+
+
+@sensitive_variables()
+@transaction.atomic
+def enroll(actor, account_id, login, password):
+    account = account_access(actor, account_id)
+    if account.environment not in ('demo','live') or not account.owner.is_active:
+        raise ValidationError('An active customer MT5 account is required')
+    validate_credentials(account, login, password)
+    from .trial_release import require_available_for_setup
+    require_available_for_setup(account_id)
     worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
     if execution_busy(account.pk):raise ValidationError('Stop this account trading worker before changing its connection')
     prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)

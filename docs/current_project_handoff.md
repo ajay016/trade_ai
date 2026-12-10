@@ -1,3 +1,7 @@
+## 10 December · Windows fleet implementation
+
+New paid requests can wait for capacity with encrypted credentials, then follow the assigned worker through verification. The main database has operations migrations 0033–0037. A Windows worker release was published on the main PC. Installation on an enrolled physical worker, a broker login there and delivery to a real inbox remain acceptance work. The native suite passed 3,558 tests. Opt-in Windows acceptance started, reclaimed and removed a disposable private MT5 terminal. The main LAN gateway reloaded the updated protocol and PC2 resumed authenticated heartbeats. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).
+
 ## December 9 | Windows fleet capacity audit
 
 For the owner's PC2 acceptance, follow the [customer placement test](windows_fleet_fix_register.md#customer-placement-test-on-pc2). It covers automatic signup/payment placement and automatic assignment of waiting customers when a host appears. The isolated two-customer reservation test passed. The [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan) keeps the submit-once workflow open through physical installation and broker verification. The actual two-PC customer flow remains open.

@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.utils import timezone
 from billing.models import Subscription
-from billing.services import entitlement
+from billing.services import entitlement, with_entitlement_facts
 from trading.models import TradingAccount
 from .models import BrokerTerminalTemplate, CapacityNotice, TerminalSlot, WindowsSeat, WorkerHost
 
@@ -22,12 +22,16 @@ def eligible_hosts():
     return WorkerHost.objects.filter(enabled=True, mode='mt5_readonly', pk__in=approved.values('host_id'))
 
 
-def accepting_hosts(at=None):
-    """Retain reservations during outages, but only admit accounts to connected agents."""
+def ready_hosts(hosts, at=None):
     from django.db.models import Q
     now = at or timezone.now()
-    return eligible_hosts().filter(Q(hostconnection__isnull=True) |
-        Q(hostconnection__worker__active=True, heartbeat_at__range=(now-timedelta(seconds=90), now)))
+    return hosts.filter(draining=False, heartbeat_at__range=(now-timedelta(seconds=90), now)).filter(
+        Q(name=settings.LOCAL_MT5_NODE, hostconnection__isnull=True) | Q(hostconnection__worker__active=True))
+
+
+def accepting_hosts(at=None):
+    """Retain reservations during outages, but only admit accounts to connected agents."""
+    return ready_hosts(eligible_hosts(), at)
 
 
 def occupied(host):
@@ -35,15 +39,14 @@ def occupied(host):
 
 
 def fits(host, account):
-    from worker_gateway.models import HostConnection
-    if HostConnection.objects.filter(host=host).exists():
-        now = timezone.now()
-        if not HostConnection.objects.filter(host=host, worker__active=True, host__enabled=True,
-                host__heartbeat_at__range=(now-timedelta(seconds=90), now)).exists():
-            return False
+    if not ready_hosts(WorkerHost.objects.filter(pk=host.pk, enabled=True)).exists():
+        return False
     booking = WindowsSeat.objects.filter(account=account).first()
     if booking:
         return booking.host_id == host.pk
+    from .models import PendingAccountSetup
+    if PendingAccountSetup.objects.filter(account=account, state__in=('waiting','cancelled','attention')).exists():
+        return False
     return occupied(host) < host.capacity
 
 
@@ -73,7 +76,7 @@ def lock_pool():
 
 @transaction.atomic
 def reconcile(at=None):
-    """Retain existing promises first, then fill outstanding paid allowances in signup order."""
+    """Keep existing promises, then allocate actual requests before unused allowances."""
     now = at or timezone.now()
     lock_pool()
     hosts = list(eligible_hosts().order_by('pk').select_for_update())
@@ -82,12 +85,36 @@ def reconcile(at=None):
     plan = booking_plan(hosts, now)
     if plan.removed:
         WindowsSeat.objects.filter(pk__in=plan.removed).delete()
-    for seat in plan.additions:
-        seat.save(force_insert=True)
+    WindowsSeat.objects.bulk_create(plan.additions, batch_size=500)
+    from .models import PendingAccountSetup, SetupPlacementEvent
+    bound = {seat.account_id:seat.host_id for seat in plan.additions if seat.account_id}
+    queued = PendingAccountSetup.objects.filter(pk__in=bound, state='waiting').values_list('pk', flat=True)
+    SetupPlacementEvent.objects.bulk_create([SetupPlacementEvent(request_id=pk, host_id=bound[pk],
+        reason='reserved_for_submission') for pk in queued], batch_size=500)
+    # Reconciliation holds the pool lock. Batch shortages and their outbox rows
+    # so a thousand waiting subscriptions do not add a thousand database round trips.
+    notices = list(CapacityNotice.objects.filter(resolved_at=None).select_related('owner'))
+    current = {item.owner_id: item for item in notices if item.stage == 'payment'}
+    new, revised = [], []
     for owner, target in plan.targets.items():
-        if plan.coverage[owner] < target:
-            notice(owner, 'payment', target, now)
-    for item in CapacityNotice.objects.filter(resolved_at=None).select_related('owner'):
+        if plan.coverage[owner] >= target:
+            continue
+        item = current.get(owner)
+        if item is None:
+            new.append(CapacityNotice(owner_id=owner, stage='payment', required=target))
+        elif item.required != target:
+            item.required = target
+            revised.append(item)
+    from .capacity_alerts import queue_many
+    queue_many(CapacityNotice.objects.bulk_create(new, batch_size=500), now)
+    CapacityNotice.objects.bulk_update(revised, ['required'], batch_size=500)
+    account_notices = [item.owner_id for item in notices if item.stage == 'account']
+    waiting = defaultdict(set)
+    for owner, host in PendingAccountSetup.objects.filter(account__owner_id__in=account_notices,
+            state='waiting').values_list('account__owner_id', 'account__windowsseat__host_id'):
+        waiting[owner].add(host)
+    resolved_ids = []
+    for item in notices:
         if item.stage == 'payment':
             resolved = plan.coverage[item.owner_id] >= plan.targets.get(item.owner_id, 0)
         elif item.stage == 'checkout':
@@ -95,6 +122,10 @@ def reconcile(at=None):
             resolved = True
         elif item.stage == 'account' and item.owner_id in plan.targets:
             # Notify a paying customer only once a place is reserved specifically for them.
+            if item.owner_id in waiting:
+                if waiting[item.owner_id].issubset(plan.accepting):
+                    resolved_ids.append(item.pk)
+                continue
             resolved = any(b.account_id is None and b.host_id in plan.accepting for b in plan.bookings[item.owner_id])
             if resolved and item.owner.email:
                 from .capacity_alerts import queue_account_ready
@@ -102,7 +133,8 @@ def reconcile(at=None):
         else:
             resolved = any(plan.free.values()) or any(b.account_id is None and b.host_id in plan.accepting for b in plan.bookings[item.owner_id])
         if resolved:
-            CapacityNotice.objects.filter(pk=item.pk).update(resolved_at=now)
+            resolved_ids.append(item.pk)
+    CapacityNotice.objects.filter(pk__in=resolved_ids).update(resolved_at=now)
     return plan.free, plan.coverage
 
 
@@ -141,7 +173,7 @@ def booking_plan(hosts, now):
     from billing.customer_access import trading_access
     subs = Subscription.objects.filter(owner__is_active=True, owner__is_superuser=False).select_related(
         'package', 'owner').order_by('created_at', 'pk')
-    for sub in subs:
+    for sub in with_entitlement_facts(subs, now):
         access = entitlement(sub, now)
         if access['state'] in ('paid', 'grace'):
             targets[sub.owner_id] = access['slots']
@@ -168,14 +200,65 @@ def booking_plan(hosts, now):
         bookings[owner].append(seat)
         used[seat.host_id] += 1
 
-    for owner, target in targets.items():
+    # Honor committed promises first. Offer uncommitted space to actual paid requests
+    # before creating additional unbound plan reservations.
+    from .models import PendingAccountSetup
+    queued = PendingAccountSetup.objects.filter(state='waiting', expires_at__gt=now).exclude(
+        account__packageaccountchoice__selected=False).order_by('submitted_at', 'pk')
+    def replace_promise(seat):
+        bookings[seat.owner_id].remove(seat)
+        if seat.pk is None:
+            additions.remove(seat)
+        else:
+            removed.append(seat.pk)
+
+    for account, owner in queued.values_list('account_id', 'account__owner_id'):
+        if owner not in targets or account in active[owner] or account in pinned:
+            continue
+        bound = next((b for b in bookings[owner] if b.account_id == account), None)
+        if bound and bound.host_id in accepting:
+            continue
+        # Bind the customer's existing promise first. An unbound promise on an
+        # offline machine can move without touching any installed terminal.
+        unbound = [b for b in bookings[owner] if b.account_id is None]
+        prior = next((b for b in unbound if b.host_id in accepting), None)
+        if bound and prior:
+            replace_promise(bound)
+            replace_promise(prior)
+            swapped = [WindowsSeat(owner_id=owner, host_id=prior.host_id, account_id=account),
+                       WindowsSeat(owner_id=owner, host_id=bound.host_id)]
+            additions.extend(swapped)
+            bookings[owner].extend(swapped)
+            continue
+        host = prior.host_id if prior else next((k for k in limits if k in accepting and used[k] < limits[k]), None)
+        if host is not None and (bound or unbound):
+            prior = bound or prior or unbound[0]
+            replace_promise(prior)
+            used[prior.host_id] -= 1
+        if len(active[owner]) + len(bookings[owner]) >= targets[owner]:
+            continue
+        if host is None:
+            continue
+        booking = WindowsSeat(host_id=host, owner_id=owner, account_id=account)
+        additions.append(booking)
+        bookings[owner].append(booking)
+        used[host] += 1
+
+    open_owners = [owner for owner, target in targets.items() if target > len(active[owner]) + len(bookings[owner])]
+    candidates_by_owner = defaultdict(list)
+    candidates = (TradingAccount.objects.filter(owner_id__in=open_owners)
+                  .exclude(pendingaccountsetup__state__in=('attention','cancelled'))
+                  .exclude(packageaccountchoice__selected=False).order_by('owner_id', 'created_at', 'pk'))
+    for owner_id, account_id in candidates.values_list('owner_id', 'pk').iterator():
+        candidates_by_owner[owner_id].append(account_id)
+    for owner in open_owners:
+        target = targets[owner]
         assigned = active[owner] | {b.account_id for b in bookings[owner] if b.account_id}
         remaining = target - len(active[owner]) - len(bookings[owner])
         if remaining <= 0:
             continue
         # A parked installation must reclaim its own machine.
-        accounts = list(TradingAccount.objects.filter(owner_id=owner).exclude(pk__in=assigned)
-                        .order_by('created_at').values_list('pk', flat=True)[:remaining])
+        accounts = [pk for pk in candidates_by_owner[owner] if pk not in assigned][:remaining]
         for index in range(remaining):
             account = accounts[index] if index < len(accounts) else None
             candidates = [pinned[account]] if account in pinned else limits

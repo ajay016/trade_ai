@@ -109,6 +109,7 @@ def terminal_resources(request):
         request_id=uuid.uuid4(),error=error,resource_observation=observation))
 
 
+@sensitive_variables("kwargs")
 def invoke(request, view, payload=None, **kwargs):
     # Reuse the existing guarded application boundary without making HTTP calls
     # or trusting a user-supplied endpoint. The outer form retains CSRF checks.
@@ -664,6 +665,10 @@ def registration_status(request, request_id):
     account = TradingAccount.objects.filter(owner=request.user, creation_request_id=request_id).first()
     if not account:
         return JsonResponse({'found':False}, status=404)
+    from operations.pending_setup import pending_receipt
+    receipt = pending_receipt(account.pk)
+    if receipt:
+        return JsonResponse(dict(receipt, found=True, url=reverse('account-connection', args=[account.pk])))
     from operations.models import BrokerEnrollment
     code = BrokerEnrollment.objects.filter(pk=account.pk).values_list('code', flat=True).first()
     login_verified = code == verified_code(account)
@@ -702,11 +707,18 @@ def account_register(request):
             handler, _, payload, kwargs = forms.decode('account', request.POST)
             if payload['environment'] != request.POST.get('environment', payload['environment']):
                 raise ValidationError('Choose an MT5 server for the selected account type.')
-            response = invoke(request, handler, payload, **kwargs)
+            response = invoke(request, handler, payload, setup_password=password, **kwargs)
             result = json.loads(response.content)
             if response.status_code < 400:
                 account_id = UUID(result['account']['id'])
                 url = reverse('account-connection', args=[account_id])
+                from operations.pending_setup import pending_receipt
+                receipt = pending_receipt(account_id)
+                if receipt:
+                    if inline:
+                        return JsonResponse(dict(receipt, url=url))
+                    messages.info(request, receipt['message'])
+                    return redirect(url)
                 from operations.account_onboarding import connect_registered
                 from .templatetags.presentation import ACCOUNT_ISSUES
                 partner_title = partner_detail = partner_guide_url = ''
@@ -818,16 +830,20 @@ def account_connection(request, account_id):
                 local = settings.DEBUG and request.META.get('REMOTE_ADDR') in ('127.0.0.1','::1') and request.get_host().split(':')[0] in ('localhost','127.0.0.1')
                 if not request.is_secure() and not local:
                     raise ValidationError('Use HTTPS to submit broker credentials')
-                if not prepared:
-                    from operations.automation import connection_template
-                    from operations.fleet import enqueue
-                    from operations.provisioning import prepare
-                    template=connection_template(account)
-                    enqueue(account)
-                    provision=prepare(template.actor,account.pk,template.pk,source='web')
-                    if provision['status'] not in READY_PREPARATIONS:raise ValidationError(provision['detail'])
-                    prepared=True
-                result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
+                from operations.pending_setup import correct_pending
+                if correct_pending(account, request.POST.get('login'), request.POST.get('password')):
+                    result = {'status': 'SETUP_WAITING', 'accepted': True}
+                else:
+                    if not prepared:
+                        from operations.automation import connection_template
+                        from operations.fleet import enqueue
+                        from operations.provisioning import prepare
+                        template=connection_template(account)
+                        enqueue(account)
+                        provision=prepare(template.actor,account.pk,template.pk,source='web')
+                        if provision['status'] not in READY_PREPARATIONS:raise ValidationError(provision['detail'])
+                        prepared=True
+                    result = enroll(request.user,account_id,request.POST.get('login'),request.POST.get('password'))
             elif action == 'connect':
                 from operations.automation import connection_template
                 # The customer selects only their own account. Its reviewed preset fixes
@@ -849,6 +865,8 @@ def account_connection(request, account_id):
                 else:
                     if result['status'] == 'REGISTRATION_TYPE_CORRECTED':
                         messages.success(request, 'Account type corrected. Verify your MT5 connection next.')
+                    elif result['status'] == 'SETUP_WAITING':
+                        messages.success(request, 'Updated MT5 details saved for setup.')
                     elif result['status'] == 'REMOTE_VERIFICATION_PENDING':
                         messages.info(request, result['reason'])
                     elif result['status'] == 'NOT_DUE_OR_BLOCKED':
@@ -878,12 +896,22 @@ def account_connection(request, account_id):
         account.activated=True
     if account.access_notice.get("unselected"):
         account.activated=False
+    from operations.pending_setup import MESSAGES as SETUP_MESSAGES
+    from operations.models import PendingAccountSetup
+    pending_setup = PendingAccountSetup.objects.defer('protected_details').filter(pk=account_id).first()
+    resume_setup = False
+    if pending_setup and pending_setup.state == 'cancelled':
+        from django.utils import timezone
+        from operations.pending_setup import package_covers_setup
+        from billing.models import Subscription
+        resume_setup = package_covers_setup(account, Subscription.objects.filter(owner=account.owner).first(), timezone.now())
     info = status(request.user,account_id)
     quote=lambda value:"'"+str(value).replace("'","''")+"'"
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
     scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
     access=entry_checks(account_id)
     return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'title':'MT5 connection','account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
+        'pending_setup':pending_setup,'resume_setup':resume_setup,'pending_message':SETUP_MESSAGES.get(pending_setup.state, '') if pending_setup else '',
         'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
@@ -1317,7 +1345,11 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             from trading.models import TradingAccount
             notices={str(a.pk):access_status(a,viewer=request.user) for a in
                      TradingAccount.visible_to(request.user).filter(pk__in=keys).select_related('owner')}
+            from operations.models import PendingAccountSetup
+            setup = {str(job.pk):job.display_state for job in PendingAccountSetup.objects.filter(
+                pk__in=keys).exclude(state='connected').only('account_id','state')}
             for row in displayed:
+                row['setup_state'] = setup.get(str(row['id']))
                 row['access_notice']=notices.get(str(row['id']))
                 if (row['access_notice'] or {}).get('pending_activation'):
                     row['activated']=True
