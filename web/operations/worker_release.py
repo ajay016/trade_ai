@@ -123,3 +123,32 @@ def installation_command():
             "if ($py) { & $py $setup " + config + " } else { py -3.13 $setup " + config + " }\n"
             "if ($LASTEXITCODE) { throw 'Windows worker setup failed. See the message above.' }\n"
             "} finally { Remove-Item -LiteralPath $setup }\n}")
+
+def update_kit(actor, host):
+    """Export reviewed worker code for the existing service identity."""
+    from hashlib import file_digest, sha256
+    from worker_gateway.models import HostConnection
+    from .services import _root
+    _root(actor)
+    if not HostConnection.objects.filter(host=host,worker__active=True).exists():
+        raise ValidationError('Choose an enrolled Windows worker.')
+    digest, path = current_release()
+    output = BytesIO()
+    with path.open('rb') as source:
+        if file_digest(source, 'sha256').hexdigest() != digest:
+            raise ValidationError('Published release checksum mismatch.')
+        source.seek(0)
+        try:
+            archive = ZipFile(source)
+        except BadZipFile:
+            raise ValidationError('The published worker archive is unreadable.') from None
+        with archive as release, ZipFile(output,'w',ZIP_DEFLATED) as kit:
+            try:
+                for name in ('Update-Worker.ps1','worker_boot.py'):
+                    kit.writestr(name,release.read(name))
+                payload = release.read('windows-worker.zip')
+            except KeyError:
+                raise ValidationError('Publish a worker release that supports upgrades.') from None
+            kit.writestr('windows-worker.zip',payload)
+            kit.writestr('update.json', json.dumps(dict(host=str(host.pk),digest=digest,payload=sha256(payload).hexdigest())))
+    return output.getvalue()

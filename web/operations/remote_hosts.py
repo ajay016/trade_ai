@@ -124,6 +124,8 @@ def enroll_host(host_id, token):
     row = HostConnection.objects.select_for_update().filter(host=host).first() if host else None
     validate_invitation(row, token)
     Worker.objects.filter(pk=row.worker_id).update(active=False)
+    from .models import WorkerReleaseReport
+    WorkerReleaseReport.objects.filter(host=host).delete()
     row.worker = Worker.objects.create(label='Windows host ' + str(host_id))
     key, secret = issue_key(row.worker, ['host.sync'], days=90)
     row.invitation_digest = ''
@@ -262,6 +264,21 @@ def sync(host_id, worker_id, body, *, credential_id=None):
             else:
                 secret=cipher().decrypt(successor.encrypted_secret.encode()).decode()
             return {'key_id':str(successor.pk),'secret':secret,'expires_at':successor.expires_at.isoformat()}
+    if data == {'action':'release_probe'}:
+        return {'status':'READY'}
+    if data.get('action') == 'release_status':
+        import re
+        from .models import WorkerReleaseReport
+        if set(data) != {'action','target','active','outcome'}:
+            raise Rejected('INVALID_RELEASE_REPORT',400)
+        active, target = data['active'], data['target']
+        if (not isinstance(target,str) or not re.fullmatch('[0-9a-f]{64}',target)
+                or not isinstance(active,str) or active and not re.fullmatch('[0-9a-f]{64}',active)
+                or data['outcome'] != ('running' if active == target else 'rollback')):
+            raise Rejected('INVALID_RELEASE_REPORT',400)
+        WorkerReleaseReport.objects.update_or_create(host=host,defaults=dict(target=target,active=active,
+            outcome=data['outcome'],reported_at=now))
+        return {'status':'RECORDED'}
     rows = assigned(host)
     if data.get('action') == 'health_report' and set(data) == {'action','challenge','facts'}:
         from .server_health import record
@@ -273,6 +290,17 @@ def sync(host_id, worker_id, body, *, credential_id=None):
                     remote_jobs(host).values_list('pk','revision')[:100]]
         if releases:
             result['trial_releases'] = releases
+        from django.db.models import Q
+        from .trial_release import without_management
+        from django.db.models import Case, When, Value, BooleanField
+        paid = remote_jobs(host, 'downgrade').annotate(unstarted=Case(When(without_management(now),then=Value(True)),
+            default=Value(False),output_field=BooleanField())).filter(Q(unstarted=True) | Q(claimed_at__isnull=False) | Q(
+            account__accountworker__code='READ_ONLY_READY', account__accountworker__snapshot__positions=0,
+            account__accountworker__snapshot__pending=0, account__accountworker__last_success_at__gte=now-timedelta(seconds=90)))
+        paid_releases = [dict(account=str(pk), revision=str(rev), claimed=bool(claim), unstarted=unstarted)
+            for pk,rev,claim,unstarted in paid.values_list('pk','revision','claimed_at','unstarted')[:100]]
+        if paid_releases:
+            result['downgrade_releases'] = paid_releases
         from .server_health import pending
         challenge = pending(host, now).values_list('challenge', flat=True).first()
         if challenge:
@@ -282,14 +310,14 @@ def sync(host_id, worker_id, body, *, credential_id=None):
         pk = UUID(data.get('account',''))
     except (ValueError, TypeError, AttributeError):
         raise Rejected('INVALID_ACCOUNT',400) from None
-    if data.get('action') in ('claim_trial_release', 'confirm_trial_release') and set(data) == {'action','account','revision'}:
+    if data.get('action') in ('claim_trial_release', 'confirm_trial_release','claim_downgrade_release','confirm_downgrade_release') and set(data) == {'action','account','revision'}:
         from .trial_release import claim_remote, confirm_remote
         try:
             revision = UUID(data['revision'])
         except (ValueError, TypeError, AttributeError):
             raise Rejected('INVALID_RELEASE', 400) from None
-        handler = claim_remote if data['action'] == 'claim_trial_release' else confirm_remote
-        return handler(host, pk, revision, now)
+        handler = claim_remote if data['action'].startswith('claim_') else confirm_remote
+        return handler(host, pk, revision, now, reason=data['action'].split('_')[1])
     row = rows.filter(pk=pk).first()
     if not row:
         raise Rejected('ASSIGNMENT_CHANGED',403)

@@ -59,13 +59,19 @@ def park(host, account_id):
         from .models import TrialTerminalRelease
         from .trial_release import expired
         from billing.models import Subscription
-        release = TrialTerminalRelease.objects.filter(pk=account_id, confirmed_at=None).first()
-        if release:
-            sub = Subscription.objects.select_for_update(of=('self',)).select_related('owner','package').filter(
-                owner_id=release.account.owner_id).first()
+        # Billing and renewal lock the subscription before changing its cleanup records.
+        subscription = Subscription.objects.select_for_update(of=('self',)).select_related('owner','package').filter(
+            owner__tradingaccount__pk=account_id).first()
+        release = TrialTerminalRelease.objects.select_for_update().filter(pk=account_id, confirmed_at=None).first()
+        if release and release.reason == "trial":
+            sub = subscription
             if not expired(sub, timezone.now()) or sub.trial_end != release.deadline:
                 return False
         TradingAccount.objects.select_for_update().get(pk=account_id)
+        if release and release.reason == 'downgrade' and not release.claimed_at:
+            from .trial_release import fence_downgrade
+            if not fence_downgrade(release, timezone.now()):
+                return False
         if not AccountRuntimeControl.objects.filter(pk=account_id,desired='stopped').exists():
             return False
         prep = TerminalPreparation.objects.filter(pk=account_id,slot__host=host,slot__parked__isnull=True).exclude(
@@ -100,10 +106,15 @@ def park(host, account_id):
         from billing.services import entitlement
         from .models import WindowsSeat
         sub = Subscription.objects.select_related('package').filter(owner_id=prep.account.owner_id).first()
-        if sub and entitlement(sub)['state'] in ('paid', 'grace'):
+        if (not release or release.reason != 'downgrade') and sub and entitlement(sub)['state'] in ('paid', 'grace'):
             WindowsSeat.objects.get_or_create(account_id=account_id, defaults={'host': host, 'owner_id': sub.owner_id})
         if release:
             TrialTerminalRelease.objects.filter(pk=account_id, revision=release.revision).update(confirmed_at=now)
+            if release.reason == 'downgrade':
+                from billing.models import PackageAccountChoice
+                from billing.downgrade import restore_covered
+                if PackageAccountChoice.objects.filter(pk=account_id,hosting_retained=True).exists():
+                    restore_covered([account_id])
             from .capacity import reconcile
             transaction.on_commit(reconcile, robust=True)
         slot.enabled=False
@@ -112,8 +123,10 @@ def park(host, account_id):
 
 
 def release_stopped(host):
-    rows = TerminalPreparation.objects.filter(slot__host=host,slot__parked__isnull=True,
-        account__accountruntimecontrol__desired='stopped').exclude(code='EXISTING_OBSERVER_PREPARED')
+    from django.db.models import Q
+    rows = TerminalPreparation.objects.filter(slot__host=host,slot__parked__isnull=True).filter(
+        Q(account__accountruntimecontrol__desired='stopped') | Q(account__trialterminalrelease__reason='downgrade',
+        account__trialterminalrelease__confirmed_at__isnull=True)).exclude(code='EXISTING_OBSERVER_PREPARED')
     for account_id in rows.values_list('account_id',flat=True):
         try:
             park(host,account_id)

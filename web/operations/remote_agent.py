@@ -272,6 +272,18 @@ class Agent:
             save_state(self.state,updated)
             self.data,self.client=updated,client
         listing = self.post('list')
+        if not getattr(self, 'release_reported', False):
+            marker = Path(__file__).resolve().parents[1] / 'worker-release.txt'
+            if marker.is_file():
+                active = marker.read_text(encoding='ascii').strip()
+                target = os.environ.get('TRADEHUM_BOOT_TARGET', active)
+                try:
+                    self.post('release_status', target=target, active=active,
+                              outcome='running' if target == active else 'rollback')
+                except Exception as exc:
+                    logging.warning('Worker release report deferred: %s', type(exc).__name__)
+                else:
+                    self.release_reported = True
         accounts = listing['accounts']
         challenge = listing.get('health_check')
         if self.health_task and self.health_task[1].done():
@@ -301,6 +313,13 @@ class Agent:
             if account not in self.releases:
                 revision = str(UUID(release['revision']))
                 self.releases[account] = self.release_pool.submit(self.release_trial, account, revision)
+        for release in listing.get('downgrade_releases', []):
+            if len(self.releases) >= 2:
+                break
+            account = str(UUID(release['account']))
+            if account not in self.releases:
+                self.releases[account] = self.release_pool.submit(self.release_trial, account,
+                    str(UUID(release['revision'])), 'downgrade', not (release['claimed'] or release.get('unstarted') is True))
         for account in accounts:
             if account in self.releases:
                 continue
@@ -309,12 +328,22 @@ class Agent:
             except Exception as exc:
                 logging.warning('Account %s: %s',account,type(exc).__name__)
 
-    def release_trial(self, account, revision):
+    def release_trial(self, account, revision, reason="trial", needs_observation=True):
         from operations.terminal_process import stop_terminal
         future = self.checks.get(account)
         if future and not future.done():
             return
-        response = self.post('claim_trial_release', account=account, revision=revision)
+        if reason == 'downgrade' and needs_observation:
+            target = assigned_path(account, str(TERMINALS / UUID(account).hex / 'terminal64.exe'))
+            facts = snapshot(target)
+            if not facts:
+                return
+            # A new fill can invalidate the gateway's last flat snapshot. Report
+            # it promptly so the next poll can resume normal account management.
+            self.post('heartbeat', account=account, observation=facts)
+            if facts.get('positions') != 0 or facts.get('pending') != 0:
+                return
+        response = self.post('claim_'+reason+'_release', account=account, revision=revision)
         if response.get('status') != 'RELEASE_AUTHORIZED':
             return
         child = self.children.get(account)
@@ -323,7 +352,7 @@ class Agent:
             child[1].wait(timeout=10)
         target = assigned_path(account, str(TERMINALS / UUID(account).hex / 'terminal64.exe'))
         stop_terminal(target)
-        self.post('confirm_trial_release', account=account, revision=revision)
+        self.post('confirm_'+reason+'_release', account=account, revision=revision)
         self.children.pop(account, None)
         self.checks.pop(account, None)
 
@@ -363,7 +392,7 @@ class Agent:
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe'])
+    p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe','release-check'])
     p.add_argument('--state',type=Path,default=ROOT/'state'/'host.dpapi')
     p.add_argument('--account')
     p.add_argument('--origin')
@@ -396,6 +425,15 @@ def main():
         print('Windows host enrolled')
         return
     agent=Agent(json.loads(crypt(args.state.read_bytes(),'tradehum-host-v1',decrypt=True)),args.state)
+    if args.action=='release-check':
+        if agent.data['host'] != args.account:
+            raise ValueError('Update kit belongs to another machine.')
+        import MetaTrader5
+        import telethon
+        from trading_app.services import p2_account_worker
+        if agent.post('release_probe').get('status') != 'READY':
+            raise ValueError('Gateway did not confirm this worker.')
+        return
     if args.action=='once':
         agent.cycle()
         return

@@ -143,6 +143,7 @@ New-Item -ItemType Directory -Path $root | Out-Null
 & icacls.exe $root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX' | Out-Null
 if ($LASTEXITCODE) { throw 'Could not protect the installation directory.' }
 Expand-Archive -LiteralPath "$source\windows-worker.zip" -DestinationPath $root
+if (Test-Path -LiteralPath "$source\worker-release.txt") { Copy-Item -LiteralPath "$source\worker-release.txt" -Destination $root }
 Copy-Item -LiteralPath "$source\broker" -Destination $root -Recurse
 & "$root\install.ps1" -Origin $origin -CaFile $ca -Terminal "$root\broker\terminal64.exe" -Python $Python -WheelDirectory "$source\wheels" -UseLocalService -Invitation $invitation
 $deadline = (Get-Date).AddSeconds(60)

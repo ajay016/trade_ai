@@ -131,6 +131,14 @@ class PendingAccountSetup(models.Model):
                 'cancelled': 'Setup cancelled'}.get(self.state, self.state)
 
 
+class WorkerReleaseReport(models.Model):
+    host = models.OneToOneField(WorkerHost, primary_key=True, on_delete=models.CASCADE)
+    target = models.CharField(max_length=64)
+    active = models.CharField(max_length=64, blank=True)
+    outcome = models.CharField(max_length=12)
+    reported_at = models.DateTimeField()
+
+
 class ServerHealthCheck(models.Model):
     host = models.OneToOneField(WorkerHost, primary_key=True, on_delete=models.CASCADE)
     challenge = models.UUIDField(default=uuid.uuid4)
@@ -147,6 +155,7 @@ class SetupPlacementEvent(models.Model):
 
 
 class TrialTerminalRelease(models.Model):
+    reason = models.CharField(max_length=12, default='trial', db_default='trial')
     account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
     deadline = models.DateTimeField()
     revision = models.UUIDField(default=uuid.uuid4)

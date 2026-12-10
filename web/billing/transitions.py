@@ -57,12 +57,17 @@ def restore_prepaid(sub, now):
     item = sub.package_changes.select_related('invoice','target').filter(
         state='prepaid_return', invoice__period_start__lte=now).first()
     if item:
+        from .downgrade import apply_retention, running_accounts
+        running = running_accounts(sub) if item.slots < sub.slots else set()
+        previous_slots = sub.slots
         sub.package, sub.slots = item.target, item.slots
         sub.save(update_fields=['package','slots'])
         item.state, item.completed_at = 'completed', now
         item.save(update_fields=['state','completed_at'])
         from .account_choices import allocate
         allocate(sub, now)
+        if sub.slots < previous_slots:
+            apply_retention(item, sub, now, running)
 
 
 @transaction.atomic
@@ -220,6 +225,9 @@ def apply_change(item, sub, paid_at, invoice=None, *, allocation_time=None):
     """Called under the subscription lock, after final dues and receipt checks."""
     from .dates import next_month
     from zoneinfo import ZoneInfo
+    from .downgrade import apply_retention, running_accounts
+    running = running_accounts(sub) if item.slots < sub.slots else set()
+    previous_slots = sub.slots
     sub.package=item.target;sub.slots=item.slots;sub.cancelled_at=None;sub.trial_end=None
     sub.paid_through=None;sub.profit_started_at=None;sub.share_percent_override=None
     if item.target.billing_type=='monthly':
@@ -236,6 +244,8 @@ def apply_change(item, sub, paid_at, invoice=None, *, allocation_time=None):
     sub.save()
     from .account_choices import allocate
     allocate(sub, allocation_time or timezone.now())
+    if sub.slots < previous_slots:
+        apply_retention(item, sub, paid_at, running)
     # Earlier subscriptions' scheduled overrides cannot leak into a new period.
     from .models import BillingProgress
     BillingProgress.objects.filter(subscription=sub).update(next_day=paid_at.astimezone(utc.utc).date())

@@ -147,6 +147,15 @@ def server_detail(request, machine_id):
     from operations.models import BrokerTerminalTemplate, TrialTerminalRelease, ServerHealthCheck
     from operations.host_setup import set_host_drain, inventory_slots, slot_inventory_rows
     host = get_object_or_404(machines_with_counts(), pk=machine_id)
+    from operations.worker_release import current_release, update_kit
+    if request.method == 'GET' and request.GET.get('download') == 'update':
+        try:
+            kit = update_kit(request.user, host)
+        except ValidationError as exc:
+            return HttpResponse(' '.join(exc.messages), status=409)
+        response = HttpResponse(kit,content_type='application/zip')
+        response['Content-Disposition'] = 'attachment; filename="TradeHum-Worker-Update.zip"'
+        return response
     if request.method == 'POST':
         action = request.POST.get('action')
         if action == 'check-worker':
@@ -165,7 +174,7 @@ def server_detail(request, machine_id):
     now = timezone.now()
     heartbeat_age = int((now-host.heartbeat_at).total_seconds()) if host.heartbeat_at else None
     connection = getattr(host, 'hostconnection', None)
-    enrolled = (connection.worker.active if connection else host.name == settings.LOCAL_MT5_NODE)
+    enrolled = (bool(connection.worker_id and connection.worker.active) if connection else host.name == settings.LOCAL_MT5_NODE)
     counts = machine_counts(host)
     issue = ('Disabled' if not host.enabled else 'New assignments paused' if host.draining else
              'Worker enrollment required' if not enrolled else 'Waiting for a current heartbeat'
@@ -201,12 +210,25 @@ def server_detail(request, machine_id):
         if worker:
             row['last_observed'] = worker.last_success_at
             row['worker_code'] = worker.code
+    from operations.models import WorkerReleaseReport
+    try:
+        published, _ = current_release()
+    except ValidationError:
+        published = ''
+    release = WorkerReleaseReport.objects.filter(host=host).first() if connection and connection.worker_id else None
+    cleanup = TrialTerminalRelease.objects.filter(confirmed_at=None, account__terminalpreparation__slot__host=host,
+        account__terminalpreparation__slot__parked__isnull=True)
+    release_jobs = {j.pk:j for j in cleanup.filter(pk__in=[row['account'].pk for row in rows if row['account']])}
+    for row in rows:
+        job = release_jobs.get(row['account'].pk) if row['account'] else None
+        if job:
+            row['cleanup'] = ('Awaiting shutdown confirmation' if job.claimed_at else
+                'Trial ended · awaiting cleanup' if job.reason == 'trial' else 'Downgrade · awaiting a verified flat account')
     return render(request, 'portal/hosting_server.html', dict(title=host.label, host=host, counts=counts,
-        status=issue, age=heartbeat_age, search=search, rows=rows, paging=page,
-        report=report,report_pending=report_pending,remote=connection is not None,
+        published=published, release=release, status=issue, age=heartbeat_age, search=search, rows=rows, paging=page,
+        report=report,report_pending=report_pending,remote=bool(connection and enrolled),
         brokers=[item['broker'] for item in templates], template_check=template_check,
-        cleanup=TrialTerminalRelease.objects.filter(confirmed_at=None,
-            account__terminalpreparation__slot__host=host, account__terminalpreparation__slot__parked__isnull=True).count()))
+        cleanup=cleanup.filter(reason='trial').count(), downgrade_cleanup=cleanup.filter(reason='downgrade').count()))
 
 
 @never_cache
@@ -222,7 +244,7 @@ def overview(request):
                  (Q(name=settings.LOCAL_MT5_NODE,hostconnection__isnull=True) | Q(hostconnection__worker__active=True)))
     fleet = WorkerHost.objects.filter(mode='mt5_readonly')
     totals = fleet.aggregate(registered=Count('pk'), online=Count('pk',filter=connected))
-    hosts = machines_with_counts().filter(mode='mt5_readonly').annotate(online=connected)
+    hosts = machines_with_counts().filter(mode='mt5_readonly').select_related('workerreleasereport').annotate(online=connected)
     server_search = request.GET.get('server','').strip()
     if len(server_search)>80:
         return HttpResponse('Invalid server search.', status=400)

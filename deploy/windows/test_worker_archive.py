@@ -31,7 +31,7 @@ Move-RetiredWorkerFolder $env:SOURCE_DIR $env:BACKUP_DIR ([int]$env:WAIT_SECONDS
                                    "WAIT_SECONDS": str(seconds)}, capture_output=True, text=True, timeout=20)
 
     def hold_folder(self, seconds):
-        proc = subprocess.Popen([sys.executable, "-c", f"import time; print('ready', flush=True); time.sleep({seconds})"],
+        proc = subprocess.Popen([getattr(sys, '_base_executable', sys.executable), "-c", f"import time; print('ready', flush=True); time.sleep({seconds})"],
                                 cwd=self.source, stdout=subprocess.PIPE, text=True)
         self.addCleanup(proc.stdout.close)
         self.addCleanup(proc.wait)

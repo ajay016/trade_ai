@@ -92,6 +92,11 @@ def change(request,subscription_id):
         try:
             if request.POST.get('action')=='release' and request.user.is_superuser:
                 release_hold(request.user,sub.pk,request.POST.get('reason',''));notice='Billing hold released; normal entitlement checks still apply.'
+            elif request.POST.get('action') == 'retain_accounts':
+                from .downgrade import save_selection
+                save_selection(request.user, sub.pk, int(request.POST.get('change_id','')), request.POST.getlist('retained'),
+                    page_token=request.POST.get('selection_token',''))
+                notice = 'Your account selection was saved.'
             elif request.POST.get('action') == 'keep_and_renew':
                 from .transitions import keep_current_and_renew
                 bill = keep_current_and_renew(request.user, sub.pk, int(request.POST.get('change_id','')))
@@ -126,8 +131,19 @@ def change(request,subscription_id):
                         or bill.manual_payments.exists() or bill.payment_quotes.exists())
     if change_item and change_item.state == 'waiting' and change_item.explanation.startswith('Your existing monthly access continues until ') and sub.paid_through:
         change_item.explanation = f'Your existing monthly access continues until {sub.paid_through:%d %b %Y at %H:%M UTC}. The new package can begin afterward.'
+    from .downgrade import candidates, selection, selection_token, OPEN
+    smaller = sub.package_changes.filter(state__in=OPEN, slots__lt=sub.slots).order_by('requested_at', 'pk').first()
+    options, retained, selection_page, token = [], [], None, ''
+    if smaller:
+        accounts = candidates(sub)
+        try:
+            options, selection_page = paginate_ordered(request,accounts,prefix='account_')
+        except ValueError:
+            return HttpResponseBadRequest('Invalid account page.')
+        retained = selection(smaller, accounts)
+        token = selection_token(smaller, options)
     return response(request,'billing/change.html',{'title':'Change package','sub':sub,'error':error,
-        'offers':PackageVersion.objects.filter(active=True),'change':change_item,'can_keep':can_keep},notice,400 if error else 200)
+        'offers':PackageVersion.objects.filter(active=True),'change':change_item,'can_keep':can_keep, 'smaller':smaller, 'options':options, 'retained':retained, 'selection_page':selection_page, 'selection_token':token},notice,400 if error else 200)
 
 
 @never_cache

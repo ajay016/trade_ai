@@ -1,3 +1,7 @@
+## 11 December · Downgrade and expiry review
+
+Two billing boundary handlers apply the same retained-account policy. The customer form and owner CLI share validation. Both remote and local terminal release paths require current account ownership and a private assignment. Retried receipts identify the specific machine, account and release revision. Retained accounts preserve existing trading eligibility subject to the normal broker and runtime checks. Physical PC2 acceptance, completed historical downgrades and external deliveries are tracked in the [fleet register](windows_fleet_fix_register.md).
+
 ## 10 December · Billing-to-Windows handoff
 
 Reviewed the customer registration API and HTTPS form, the billing tick and worker sync, and four screens for registration, connection, requests and server detail. Tested the full-fleet submission, priority, worker eligibility and expiry fencing in PostgreSQL. Physical PC2 installation, physical expiry and real email delivery remain open. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).

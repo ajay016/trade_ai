@@ -10,9 +10,10 @@ from operations.services import _root
 class Command(BaseCommand):
     help='Owner hosting catalogue; does not install services or start any worker.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        p.add_argument('action',choices=['update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
         from uuid import UUID
         p.add_argument('--account',type=UUID)
+        p.add_argument('--output')
         p.add_argument('--code')
         p.add_argument('--preset',type=int)
         p.add_argument('--sha256');p.add_argument('--size',type=int);p.add_argument('--broker')
@@ -22,6 +23,16 @@ class Command(BaseCommand):
     def handle(self,*args,**o):
         try:
             actor=get_user_model().objects.get(username=o['owner']);_root(actor)
+            if o['action']=='update-kit':
+                from pathlib import Path
+                from operations.worker_release import update_kit
+                if not o['output']:
+                    raise CommandError('Supply an unused output zip path.')
+                payload = update_kit(actor, WorkerHost.objects.get(name=o['name']))
+                with Path(o['output']).open('xb') as stream:
+                    stream.write(payload)
+                self.stdout.write('Update kit exported.')
+                return
             if o['action']=='install-command':
                 from operations.worker_release import installation_command
                 self.stdout.write(installation_command())

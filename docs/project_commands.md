@@ -1,3 +1,32 @@
+## 11 December · Enrolled worker updates and smaller packages
+
+On the main PC, open the trade_ai repository in VS Code and use its PowerShell terminal. In the owner panel open **Windows hosting → Servers & waiting customers**, select the enrolled Windows server and open **Worker software → Download worker update**. The owner CLI exports the same kit. Substitute the actual owner username, registered host name and an unused output file.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup update-kit --owner OWNER --name SERVER --output .\TradeHum-Worker-Update.zip
+~~~
+
+On the intended Windows worker PC, extract the kit from the trusted owner panel into its own folder. Open Windows PowerShell **as administrator** in that folder. Run the following command.
+
+~~~powershell
+.\Update-Worker.ps1
+~~~
+
+A successful stage selects the release for the next worker startup. Schedule the restart when the host can be interrupted. Check **Running release**, timestamp and heartbeat in the main owner panel afterward. A rollback indicates the new worker failed its startup check. Unreported means the gateway has not received version evidence. The owner can leave the running task alone while staging an update.
+
+For a pending reduction open **Subscription → Subscription settings → Change or resume package → Accounts to keep**. Select preferred accounts and save the page. The owner CLI can set the complete list for a change. Repeat the account argument for each retained account.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_billing_operations --owner OWNER retain-accounts --subscription SUBSCRIPTION_UUID --change CHANGE_NUMBER --account ACCOUNT_UUID
+~~~
+
+On the main PC these checks use disposable fixtures. The database runner uses the isolated test cluster on port 55438. The Windows test stages an archive in a temporary folder and substitutes a disposable scheduler action.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_prepaid_cycles operations.test_capacity_reservations operations.test_worker_release operations.test_remote_hosts --parallel 1
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/windows -p "test_worker*.py" -v
+~~~
+
 ## 10 December · Fleet checks
 
 Open the trade_ai folder in VS Code. On the main PC use PowerShell and the web virtual environment. Replace OWNER with your owner username. The first command reports enrollment and capacity. The second requests a point-in-time check. Open the server in Windows hosting to see the result and timestamp.

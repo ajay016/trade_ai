@@ -248,6 +248,8 @@ def reserve(actor, account_id, template_id):
         account.environment not in ('demo','live') or not account.enrollment_fingerprint or
         (account.broker.casefold() != template.broker and not (template.broker==SHARED_BASE and directory_server(account)))):
         raise ValidationError('Active matching demo account, observer and host required')
+    from .trial_release import require_available_for_setup
+    require_available_for_setup(account_id)
     old = TerminalPreparation.objects.filter(account=account).first()
     if old:
         if old.template_id != template.pk:
@@ -329,7 +331,7 @@ def prepare_next(actor, host_id, *, source='cli'):
                  Q(account__terminalpreparation__next_attempt_at__lte=timezone.now())
         ).exclude(account__terminalpreparation__code='PREPARED_AWAITING_VERIFIED_LOGIN').order_by('created_at')
         # The durable dispatcher owns preparation until it has bound the credentials to this host.
-        workers = workers.exclude(account__pendingaccountsetup__isnull=False)
+        workers = workers.exclude(account__pendingaccountsetup__isnull=False).exclude(account__packageaccountchoice__hosting_retained=False)
         if template.broker!=SHARED_BASE:
             workers=workers.filter(account__broker__iexact=template.broker)
         for worker in workers.select_related('account'):

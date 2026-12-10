@@ -28,6 +28,45 @@ class PrepaidCycleTests(TestCase):
         self.sub = Subscription.objects.create(owner=self.user,package=self.current,slots=4,
             anchor_day=31,anchor_time=self.boundary.time(),paid_through=self.boundary)
 
+    def test_hosting_selection_authentication_boundary_and_expansion(self):
+        from django.core.exceptions import PermissionDenied
+        from .downgrade import save_selection
+        from .account_choices import allocate
+        own = [TradingAccount.objects.create(owner=self.user,environment='live',label=str(i)) for i in range(4)]
+        stranger = get_user_model().objects.create_user('stranger','stranger@example.test')
+        foreign = TradingAccount.objects.create(owner=stranger)
+        change = request_change(self.user,self.sub.pk,self.smaller.pk,2,at=self.early)
+        self.pay(change.invoice,50,'smaller-hosting',self.early)
+        choice = [own[2].pk, own[3].pk]
+        from operations.models import AccountRuntimeControl
+        AccountRuntimeControl.objects.create(account=own[2], desired='running')
+        with patch('django.utils.timezone.now',return_value=self.early):
+            with self.assertRaises(PermissionDenied):
+                save_selection(stranger,self.sub.pk,change.pk,choice)
+            for invalid in ([own[0].pk,foreign.pk], [own[0].pk]*2, [own[0].pk], ['bad', own[0].pk]):
+                with self.assertRaises(ValidationError):
+                    save_selection(self.user,self.sub.pk,change.pk,invalid)
+            save_selection(self.user,self.sub.pk,change.pk,choice)
+            self.assertFalse(PackageAccountChoice.objects.filter(hosting_retained=False).exists())
+        with patch('django.utils.timezone.now',return_value=self.boundary):
+            with self.assertRaises(ValidationError):
+                save_selection(self.user,self.sub.pk,change.pk,[own[0].pk,own[1].pk])
+            prepare_change(change.pk,at=self.boundary)
+            self.assertEqual(set(PackageAccountChoice.objects.filter(hosting_retained=True).values_list('pk',flat=True)),set(choice))
+            self.sub.refresh_from_db()
+            active = PackageAccountChoice.objects.get(pk=own[2].pk)
+            self.assertTrue(active.selected)
+            allocate(self.sub, self.boundary)
+            active.refresh_from_db()
+            self.assertTrue(active.selected)
+            self.assertIsNone(active.retry_at)
+            self.assertFalse(PackageAccountChoice.objects.get(pk=own[3].pk).selected)
+            self.sub.slots = 3
+            self.sub.save(update_fields=['slots'])
+            allocate(self.sub,self.boundary)
+            self.assertEqual(set(PackageAccountChoice.objects.filter(hosting_retained=True).values_list('pk',flat=True)),{*choice,own[0].pk})
+            self.assertTrue(PackageAccountChoice.objects.get(pk=own[2].pk).selected)
+
     def test_unused_renewal_is_withdrawn_while_switch_waits_for_paid_term_to_end(self):
         from .presentation import billing_summary
         from .crypto import checkout

@@ -1,3 +1,7 @@
+## 11 December · A paid package changes to a smaller allowance
+
+The customer can save account preferences while the decrease is pending. The billing transaction records the final accounts when the new package takes effect, including return to a prepaid smaller package. Existing selected, running accounts among those retained continue to be eligible. Renewal preserves a retained account’s active selection and pending retry even if the customer has additional saved logins. Keeping a stopped account reserves hosting. The customer still controls activation. Excess saved accounts keep their identity and history. Pending setup stops, unused bookings are released and installed places remain occupied until shutdown is confirmed. A paid account with managed positions or pending orders waits for a verified flat observation. An unused private preparation has a separate check for the absence of verified management and in-flight work. Expired free trials retain their unconditional access cutoff. See [implementation and acceptance](windows_fleet_fix_register.md).
+
 ## 10 December · Paid package capacity and trial expiry
 
 Verified settlement determines paid entitlement. Allocation reads the existing allowance, admits paid submissions before uncommitted allowances and retains committed seats. The billing tick handles saved setup requests and expired trials. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).

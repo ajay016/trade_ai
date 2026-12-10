@@ -1,3 +1,7 @@
+## 11 December · Hosting acceptance dependency
+
+The Windows release rollout and lifecycle checks are tracked in the [fleet register](windows_fleet_fix_register.md). Measure the time from a shared signal arriving to each terminal submission on the actual VPS fleet. Report the slowest account separately from the median. The PostgreSQL allocation benchmark measures a different operation.
+
 ## 10 December · Windows execution infrastructure
 
 Capacity changes affect which machine can accept an account and how an expired trial releases a terminal. The allocator benchmark excludes signal delivery and broker execution. Physical PC2 acceptance and trading latency under load remain open. See [Windows fleet implementation and verification](windows_fleet_fix_register.md).

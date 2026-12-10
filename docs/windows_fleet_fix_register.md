@@ -2,9 +2,23 @@
 
 Owner review, 9 December 2026. These fix numbers are separate from the deployment phases. Keep a fix open until its acceptance evidence is recorded. This review changed documentation only.
 
+## 11 December · Local implementation and remaining acceptance
+
+| Phase | Available in the main project | Acceptance still open |
+| --- | --- | --- |
+| FIX-1.1–1.3 | **Windows hosting → Servers & waiting customers** shows the reported release for each enrolled server. Open a server to compare its published and running versions, last report, rollback, and outstanding trial and downgrade shutdowns. Account rows identify cleanup progress. | Owner navigation review and a current PC2 release and process report. |
+| FIX-2.2–2.3 | A remote shutdown claim is serialized against subscription changes. A lost confirmation can be retried against its original host, account, reason and revision, even after the customer regains access. Capacity stays occupied until physical shutdown is acknowledged. An expired trial needs no broker exposure check. | Witness an offline PC2 reconnect and shutdown. Adopted/shared installations still require an ownership-aware cleanup procedure. |
+| FIX-3.3 | The owner can export a code update for a specific enrolled server. The update stages a new generation under the existing service account. At startup a probe checks the installation and authenticates the assigned host. A rejected generation falls back to an earlier installation. The owner sees the report after it reaches the gateway. | Upgrade the existing PC2 task, check its running digest and perform a worker process check. Physical interruption/recovery and broker login are still outstanding. |
+| FIX-4.3 | A customer can save accounts to keep before a smaller package takes effect. The selection survives paging and is audited. An incomplete list fills with the oldest live accounts, then the oldest demo accounts. Excess waiting setups lose their credentials and reservations. Previously managed private terminals stay in use until flat and stopped. Saved accounts and trading history remain available. | Run the paid reduction on two physical machines, exercise reconnection with exposure, and verify capacity reuse by another customer. The rule applies at a billing boundary processed with this release. Previously completed changes are not retrospectively replayed. |
+| FIX-4.4 / FIX-5 | Prior retained selections survive ordinary renewal and allowance expansion. Automated PostgreSQL checks exercise the last available seat, entitlement changes during cleanup and replay. | Complete the remaining cancellation, refund, grace, profit-sharing and notification combinations across hosts. Implement controlled relocation of a running account with a single active worker and rollback (FIX-5.2). Measure sustained load and signal delay on target hardware (FIX-5.3). |
+
+**Example.** A customer with four accounts prepays for two. They keep accounts 2 and 4. At the effective time, account 1 can give up its private terminal after shutdown is confirmed. If account 3 is managing an open position or pending order, its place remains occupied. Its release can proceed after the account is observed flat. The customer can still view all four account records.
+
+**Deployment Phase 3 for tomorrow.** Reload the updated central web and gateway in the agreed maintenance window before staging the worker. On PC2 a fresh heartbeat alone is insufficient. Compare the running version on its server page, request a process check, and follow 3A–3C below. Use a distinct eligible broker login and a paid tester's inbox. Deployment Phases 4 and 5 still cover native Linux plus Windows VPS staging, restore/reboot tests and measured terminal capacity. Payment and mail acceptance remain under the existing rollout gates.
+
 ## Implementation and verification · 10 December 2026
 
-Use this section for current behavior. The 9 December snapshot below explains the original incident and the fix numbers.
+This is the 10 December baseline. The 11 December entries above supersede its implementation status.
 
 | Phase | Implemented locally | Open work and acceptance |
 | --- | --- | --- |

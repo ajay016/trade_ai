@@ -414,6 +414,7 @@ class LifetimeMembership(models.Model):
 
 
 class PackageChange(models.Model):
+    retained_accounts = models.JSONField(default=list, db_default=[], blank=True)
     subscription=models.ForeignKey(Subscription,on_delete=models.PROTECT,related_name='package_changes')
     target=models.ForeignKey(PackageVersion,on_delete=models.PROTECT)
     slots=models.PositiveIntegerField()
@@ -428,6 +429,7 @@ class PackageChange(models.Model):
 
 class PackageAccountChoice(models.Model):
     """Customer trading slots. Open-position management has its own worker state."""
+    hosting_retained = models.BooleanField(null=True)
     account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
     selected = models.BooleanField(default=False)
     retry_at = models.DateTimeField(null=True, db_index=True)

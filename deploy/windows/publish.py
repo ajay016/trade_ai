@@ -26,6 +26,8 @@ def publish(terminal, wheel_dir, destination, retired_host=None):
         path = Path(temp) / 'worker.zip'
         with ZipFile(path, 'w', ZIP_DEFLATED) as archive:
             archive.write(Path(__file__).with_name('Install-Worker.ps1'), 'Install-Worker.ps1')
+            for helper in ('Update-Worker.ps1', 'worker_boot.py'):
+                archive.write(Path(__file__).with_name(helper), helper)
             if retired_host:
                 archive.writestr('retired-host.txt', str(UUID(str(retired_host))))
             archive.write(ROOT / 'deploy/phase2/private/windows-worker.zip', 'windows-worker.zip')

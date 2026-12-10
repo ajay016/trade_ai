@@ -22,6 +22,30 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_smaller_package_account_preferences_across_pages(self):
+        from billing.models import PackageChange
+        def seed():
+            target = PackageVersion.objects.create(name='Two retained',mode='fixed',bundle_size=2,price=50)
+            self.sub.slots = 4
+            self.sub.save(update_fields=['slots'])
+            change = PackageChange.objects.create(subscription=self.sub,target=target,slots=2,
+                requested_at=timezone.now(), state='waiting')
+            accounts = TradingAccount.objects.bulk_create([TradingAccount(owner=self.a,label=f'Choice-{i:02}',
+                broker='Exness',environment='live',masked_login='***') for i in range(14)])
+            return change.pk, [str(a.pk) for a in accounts]
+        pk, ids = self.db(seed)
+        self.login('alice')
+        url = self.live_server_url+f'/billing/subscriptions/{self.sub.pk}/change/'
+        for width,page,target in [(1280,1,ids[0]), (390,2,ids[12])]:
+            self.page.set_viewport_size({'width':width,'height':850})
+            self.page.goto(url+f'?account_page={page}')
+            options = self.page.locator('#retain-accounts input[type=checkbox]')
+            self.assertLessEqual(options.count(),10)
+            self.page.locator(f'input[value="{target}"]').check()
+            self.page.get_by_role('button',name='Save account selection').click()
+            expect(self.page.locator(f'input[value="{target}"]')).to_be_checked()
+        self.assertEqual(set(self.db(lambda: PackageChange.objects.get(pk=pk).retained_accounts)),{ids[0],ids[12]})
+
     def test_setup_request_directory_paginates_and_filters_on_desktop_and_mobile(self):
         from operations.models import PendingAccountSetup
         def seed():

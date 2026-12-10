@@ -25,13 +25,24 @@ def allocate(sub, now):
     running_demos = set(AccountRuntimeControl.objects.filter(account__owner_id=sub.owner_id,
         account__environment='demo', desired='running').exclude(
         account__packageaccountchoice__selected=False).values_list('account_id', flat=True))
+    # A renewal can still have more saved logins than seats. Keep the customer's
+    # retained activation and any retry already in progress across that payment.
+    retained = {}
+    if not fits:
+        retained = {row.account_id: row for row in PackageAccountChoice.objects.filter(
+            account__owner_id=sub.owner_id, hosting_retained=True, selected=True)}
     choices = []
     for account_id, environment in accounts:
+        if account_id in retained:
+            choices.append(retained[account_id])
+            continue
         selected = fits and (environment == 'live' or account_id in running_demos)
         choices.append(PackageAccountChoice(account_id=account_id, selected=selected,
                        retry_at=now if selected and environment == 'live' else None))
     PackageAccountChoice.objects.bulk_create(choices, update_conflicts=True, unique_fields=['account'],
             update_fields=['selected', 'retry_at', 'generation'])
+    from .downgrade import expand_retention
+    expand_retention(sub)
 
 
 def occupied(owner_id):
@@ -65,6 +76,8 @@ def select_for_activation(account):
     if account.environment != 'live':
         raise ValidationError('Paid packages require a real Exness account.')
     row = choices.filter(pk=account.pk).first()
+    if row and row.hosting_retained is False:
+        raise ValidationError("This account is outside your current hosting allowance.")
     if row and row.selected:
         return None
     from operations.models import AccountRuntimeControl

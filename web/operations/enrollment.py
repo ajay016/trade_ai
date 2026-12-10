@@ -119,6 +119,9 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
     row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
     now = timezone.now()
+    from billing.models import PackageAccountChoice
+    if not row.verified_at and PackageAccountChoice.objects.filter(pk=account_id,hosting_retained=False).exists():
+        return None, 'This account is outside the new package allowance.'
     if execution_busy(account_id):
         return None, 'A trading worker is using this account. Wait until it is available.'
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
@@ -224,6 +227,9 @@ def finish(job, result):
     now = timezone.now()
     if (str(row.token) != job['token'] or str(row.version) != job['version'] or not row.enabled or
         not row.lease_until or row.lease_until <= now or str(worker.token) != job['token']):
+        return False
+    from billing.models import PackageAccountChoice
+    if not row.verified_at and PackageAccountChoice.objects.filter(pk=row.pk,hosting_retained=False).exists():
         return False
     code = result.get('status') if isinstance(result,dict) and type(result.get('orders_sent')) is int and result['orders_sent']==0 else 'INVALID_RESULT'
     verified_code='LIVE_LOGIN_VERIFIED' if job.get('environment','demo')=='live' else 'DEMO_LOGIN_VERIFIED'

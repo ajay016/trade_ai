@@ -18,6 +18,7 @@ class Command(BaseCommand):
         create=actions.add_parser('crypto-checkout');create.add_argument('--invoice',required=True)
         create.add_argument('--network', default='', help='Configured USDT network code')
         check=actions.add_parser('crypto-check');check.add_argument('--checkout',required=True);check.add_argument('--payment-id',required=True)
+        retain=actions.add_parser('retain-accounts');retain.add_argument('--subscription',required=True);retain.add_argument('--change',type=int,required=True);retain.add_argument('--account',action='append',required=True)
         change=actions.add_parser('change-package');change.add_argument('--subscription',required=True);change.add_argument('--package',required=True);change.add_argument('--slots',type=int,default=1)
         prepare=actions.add_parser('prepare-change');prepare.add_argument('--change',type=int,required=True)
         keep=actions.add_parser('keep-and-renew')
@@ -49,6 +50,10 @@ class Command(BaseCommand):
             elif action=='crypto-check':
                 from billing.crypto import verify_payment
                 item=verify_payment(options['checkout'],options['payment_id']);result={'status':item.state,'message':item.explanation}
+            elif action=='retain-accounts':
+                from billing.downgrade import save_selection
+                save_selection(actor,options['subscription'],options['change'],options['account'])
+                result={'change':options['change'],'saved':True}
             elif action=='change-package':
                 from billing.transitions import request_change
                 item=request_change(actor,options['subscription'],options['package'],options['slots']);result={'change':item.pk,'status':item.state,'message':item.explanation}

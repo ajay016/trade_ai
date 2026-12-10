@@ -386,8 +386,9 @@ class ReservationTests(TransactionTestCase):
             confirm_remote(self.host, account.pk, receipt.revision, self.sub.trial_end)
         self.assertTrue(ParkedTerminal.objects.filter(slot=prep.slot).exists())
         self.assertEqual(self.host.used_slots(), 0)
-        with self.assertRaises(Rejected), transaction.atomic():
-            confirm_remote(self.host, account.pk, receipt.revision, self.sub.trial_end)
+        with transaction.atomic():
+            self.assertEqual(confirm_remote(self.host, account.pk, receipt.revision, self.sub.trial_end), {'status':'RELEASED'})
+        self.assertEqual(ParkedTerminal.objects.filter(slot=prep.slot).count(), 1)
         self.sub.trial_end += timedelta(days=1)
         self.sub.save()
         sweep(self.now)
@@ -418,7 +419,89 @@ class ReservationTests(TransactionTestCase):
         sweep(now)
         self.assertTrue(AccountWorker.objects.get(pk=account.pk).enabled)
         self.assertTrue(reclaim(account.pk))
+        with transaction.atomic():
+            self.assertEqual(confirm_remote(self.host,account.pk,job.revision,now),{'status':'RELEASED'})
         self.assertEqual(self.host.used_slots(), 1)
+
+    def test_downgrade_on_an_offline_host_requires_recent_flat_evidence_and_matching_receipt(self):
+        from uuid import uuid4
+        from billing.models import PackageAccountChoice
+        from .models import AccountWorker, TrialTerminalRelease
+        from .trial_release import claim_remote, confirm_remote, remote_jobs
+        from worker_gateway.security import Rejected
+        self.pay()
+        account, _ = create_draft_account(self.user, paid_payload('555126'))
+        reserve(self.root,account.pk,self.template.pk)
+        PackageAccountChoice.objects.update_or_create(pk=account.pk, defaults={'hosting_retained':False})
+        job = TrialTerminalRelease.objects.create(account=account, reason='downgrade', deadline=self.now)
+        self.assertFalse(remote_jobs(self.host).exists())
+        for facts, observed in [({'positions':1,'pending':0},self.now), ({'positions':0,'pending':1},self.now),
+                ({'positions':0,'pending':0},self.now-timedelta(minutes=3))]:
+            AccountWorker.objects.filter(pk=account.pk).update(snapshot=facts,last_success_at=observed,code='READ_ONLY_READY')
+            with self.assertRaises(Rejected), transaction.atomic():
+                claim_remote(self.host,account.pk,job.revision,self.now,'downgrade')
+        self.assertEqual(self.host.used_slots(),1)
+        AccountWorker.objects.filter(pk=account.pk).update(snapshot={'positions':0,'pending':0},last_success_at=self.now)
+        with transaction.atomic():
+            claim_remote(self.host,account.pk,job.revision,self.now,'downgrade')
+        with self.assertRaises(Rejected),transaction.atomic():
+            confirm_remote(self.host,account.pk,uuid4(),self.now,'downgrade')
+        self.assertEqual(self.host.used_slots(),1)
+        with transaction.atomic():
+            for _ in range(2):
+                self.assertEqual(confirm_remote(self.host,account.pk,job.revision,self.now,'downgrade')['status'],'RELEASED')
+        self.assertEqual(self.host.used_slots(),0)
+
+    def test_downgrade_unverified_private_preparation_can_be_released_without_starting_mt5(self):
+        from billing.models import PackageAccountChoice
+        from .trial_release import claim_remote,confirm_remote
+        from .models import TrialTerminalRelease,AccountWorker
+        self.pay()
+        account, _ = create_draft_account(self.user,paid_payload('555129'))
+        reserve(self.root,account.pk,self.template.pk)
+        PackageAccountChoice.objects.update_or_create(pk=account.pk,defaults={'hosting_retained':False})
+        job = TrialTerminalRelease.objects.create(account=account,reason='downgrade',deadline=self.now)
+        self.assertIsNone(AccountWorker.objects.get(pk=account.pk).last_success_at)
+        with transaction.atomic():
+            claim_remote(self.host,account.pk,job.revision,self.now,'downgrade')
+            confirm_remote(self.host,account.pk,job.revision,self.now,'downgrade')
+        self.assertEqual(self.host.used_slots(),0)
+
+    def test_offline_trial_release_claim_waits_for_a_concurrent_extension(self):
+        from threading import Event
+        from .trial_release import claim_remote, remote_jobs, sweep
+        from worker_gateway.security import Rejected
+        self.sub.trial_start = self.now-timedelta(days=1)
+        self.sub.trial_end = self.now+timedelta(seconds=30)
+        self.sub.save()
+        account, _ = create_draft_account(self.user,payload('555199'))
+        reserve(self.root,account.pk,self.template.pk)
+        expired = self.sub.trial_end
+        sweep(expired)
+        revision = remote_jobs(self.host).get().revision
+        started = Event()
+        def reconnect():
+            close_old_connections()
+            try:
+                with transaction.atomic():
+                    started.set()
+                    claim_remote(self.host,account.pk,revision,expired)
+                return 'claimed'
+            except Rejected:
+                return 'stale'
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with transaction.atomic():
+                sub = Subscription.objects.select_for_update().get(pk=self.sub.pk)
+                future = pool.submit(reconnect)
+                self.assertTrue(started.wait(5))
+                sub.trial_end = expired+timedelta(days=1)
+                sub.save(update_fields=['trial_end'])
+            self.assertEqual(future.result(timeout=15),'stale')
+        self.assertEqual(self.host.used_slots(),1)
+        sweep(expired)
+        self.assertFalse(remote_jobs(self.host).exists())
 
     def test_extended_trial_rejects_a_release_listed_before_the_extension(self):
         from .trial_release import sweep, claim_remote, remote_jobs

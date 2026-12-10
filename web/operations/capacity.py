@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 from billing.models import Subscription
 from billing.services import entitlement, with_entitlement_facts
@@ -204,7 +205,8 @@ def booking_plan(hosts, now):
     # before creating additional unbound plan reservations.
     from .models import PendingAccountSetup
     queued = PendingAccountSetup.objects.filter(state='waiting', expires_at__gt=now).exclude(
-        account__packageaccountchoice__selected=False).order_by('submitted_at', 'pk')
+        Q(account__packageaccountchoice__hosting_retained=False) |
+        Q(account__packageaccountchoice__hosting_retained__isnull=True, account__packageaccountchoice__selected=False)).order_by('submitted_at', 'pk')
     def replace_promise(seat):
         bookings[seat.owner_id].remove(seat)
         if seat.pk is None:

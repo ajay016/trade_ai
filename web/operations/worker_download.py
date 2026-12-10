@@ -98,6 +98,7 @@ def main():
         download(origin, digest, ca, invitation, archive)
         with ZipFile(archive) as release:
             release.extractall(folder)
+        (folder / 'worker-release.txt').write_text(digest, encoding='ascii')
         (folder / 'origin.txt').write_text(origin, encoding='ascii')
         if ca:
             (folder / 'gateway-ca.pem').write_text(ca, encoding='ascii')

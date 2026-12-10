@@ -61,20 +61,20 @@ def package_covers_setup(account, sub, now):
         return False
     from billing.models import PackageAccountChoice
     from trading.models import TradingAccount
-    selected = PackageAccountChoice.objects.filter(account=account).values_list('selected', flat=True).first()
-    if selected is not None:
-        return selected
+    choice = PackageAccountChoice.objects.filter(account=account).first()
+    if choice:
+        return choice.selected if choice.hosting_retained is None else choice.hosting_retained
     return TradingAccount.objects.filter(owner_id=account.owner_id).count() <= access['slots']
 
 
 @sensitive_variables()
 @transaction.atomic
 def correct_pending(account, login, password):
+    sub = Subscription.objects.select_for_update().filter(owner=account.owner).first()
     job = PendingAccountSetup.objects.select_for_update().filter(pk=account.pk).first()
     if not job or job.state not in ('waiting', 'attention', 'cancelled'):
         return False
     enrollment.validate_credentials(account, login, password)
-    sub = Subscription.objects.select_for_update().filter(owner=account.owner).first()
     now = timezone.now()
     if not package_covers_setup(account, sub, now):
         raise ValidationError('This MT5 account needs a place in your active package before setup can continue.')
@@ -88,12 +88,13 @@ def correct_pending(account, login, password):
 @sensitive_variables()
 @transaction.atomic
 def dispatch(account_id, now):
+    # Match settlement's subscription-before-request order when both race at the boundary.
+    sub = Subscription.objects.select_for_update(of=('self',)).filter(owner__tradingaccount__pk=account_id).first()
     job = PendingAccountSetup.objects.select_for_update(of=('self',), skip_locked=True).select_related(
         'account__owner').filter(pk=account_id, state='waiting', retry_at__lte=now).first()
     if not job:
         return
     account = job.account
-    sub = Subscription.objects.select_for_update().filter(owner_id=account.owner_id).first()
     if not package_covers_setup(account, sub, now):
         set_state(job, 'cancelled')
         return
@@ -200,7 +201,8 @@ def process_pending(limit=20):
     due = PendingAccountSetup.objects.filter(retry_at__lte=now)
     waiting = due.filter(state='waiting').filter(Exists(seats) | Exists(prepared) | Exists(changed_access) |
         Exists(overdue) | Q(account__owner__subscription__isnull=True) |
-        Q(account__packageaccountchoice__selected=False) | Q(expires_at__lte=now) | Q(account__owner__is_active=False))
+        Q(account__packageaccountchoice__selected=False,account__packageaccountchoice__hosting_retained__isnull=True) |
+        Q(account__packageaccountchoice__hosting_retained=False) | Q(expires_at__lte=now) | Q(account__owner__is_active=False))
     finished = BrokerEnrollment.objects.filter(pk=OuterRef('pk')).filter(
         Q(verified_at__isnull=False) | Q(code__in=enrollment.PERMANENT))
     alerts = due.filter(completed_email_at=None).filter(

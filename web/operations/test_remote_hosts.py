@@ -38,6 +38,19 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         self.assertEqual(agent.process.call_count, 2)
         agent.process.assert_called_with(active)
 
+    def test_downgrade_with_new_exposure_reports_it_and_keeps_managing(self):
+        from unittest.mock import Mock, patch
+        from .remote_agent import Agent
+        account = str(uuid4())
+        agent = object.__new__(Agent)
+        agent.checks = {}
+        agent.post = Mock()
+        for facts in ({'positions':1,'pending':0}, {'positions':0,'pending':1}):
+            with patch('operations.remote_agent.assigned_path'), patch('operations.remote_agent.snapshot', return_value=facts):
+                agent.release_trial(account, str(uuid4()), 'downgrade')
+            agent.post.assert_called_once_with('heartbeat', account=account, observation=facts)
+            agent.post.reset_mock()
+
     def redeem(self):
         invitation=invite(self.root,self.h.pk)
         self.token=invitation.split('.')[1]

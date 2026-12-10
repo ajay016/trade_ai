@@ -26,7 +26,7 @@
 <form method="get" class="table-filters"><label>Server name<input type="search" name="server" maxlength="80" value="{{ server_search }}"></label><button class="button">Find server</button></form>
 <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Server</th><th>Connection</th><th>Latest heartbeat</th><th>Customer slots</th><th>Controls</th></tr></thead><tbody>
 {% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><a href="{% url 'hosting-server' server.pk %}"><strong>{{ server.label }}</strong></a><small>{{ server.name }}</small></td>
-<td data-label="Connection"><span class="badge">{{ server.connection_status }}</span></td>
+<td data-label="Connection"><span class="badge">{{ server.connection_status }}</span>{% if server.workerreleasereport %}<small>{% if server.workerreleasereport.outcome == 'rollback' %}Rolled back{% else %}Running release{% endif %} · {{ server.workerreleasereport.active|truncatechars:13|default:"Legacy" }}</small>{% endif %}</td>
 <td data-label="Latest heartbeat">{{ server.heartbeat_at|date:"d M Y H:i:s T"|default:"Never reported" }}</td>
 <td data-label="Customer slots">{{ server.counts.installed }} in use · {{ server.counts.reserved }} reserved · {{ server.counts.available }} available
 {% if not server.counts.accepts_bookings %}<small>Outside customer booking pool</small>{% endif %}</td>

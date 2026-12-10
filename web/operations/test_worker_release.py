@@ -43,6 +43,50 @@ class WorkerReleaseTests(TransactionTestCase):
         self.client_api = TestClient(app,base_url='https://worker.test')
         self.addCleanup(self.client_api.close)
 
+    def test_enrolled_update_kit_contains_only_verified_code_and_host_binding(self):
+        from zipfile import ZipFile
+        from .worker_release import update_kit
+        from .remote_hosts import enroll_host
+        from .models import WorkerReleaseReport
+        from .remote_hosts import sync
+        from worker_gateway.security import Rejected
+        with self.assertRaises(ValidationError):
+            update_kit(self.owner,self.host)
+        enroll_host(self.host.pk,self.secret)
+        worker_id = HostConnection.objects.get(host=self.host).worker_id
+        buf = BytesIO()
+        with ZipFile(buf,'w') as z:
+            for name in ('Update-Worker.ps1','worker_boot.py','windows-worker.zip','wheels/sample.whl'):
+                z.writestr(name,name.encode())
+        digest = sha256(buf.getvalue()).hexdigest()
+        folder = Path(self.folder.name)
+        (folder / (digest+'.zip')).write_bytes(buf.getvalue())
+        (folder / 'current.sha256').write_text(digest)
+        with self.assertRaises(PermissionDenied):
+            update_kit(get_user_model().objects.create_user('member'),self.host)
+        with ZipFile(BytesIO(update_kit(self.owner,self.host))) as kit:
+            self.assertEqual(set(kit.namelist()),{'Update-Worker.ps1','worker_boot.py','update.json','windows-worker.zip'})
+            self.assertEqual(json.loads(kit.read('update.json')),dict(host=str(self.host.pk),digest=digest,
+                payload=sha256(kit.read('windows-worker.zip')).hexdigest()))
+        from django.urls import reverse
+        url = reverse('hosting-server',args=[self.host.pk])
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(url), 'Unreported')
+        self.assertEqual(self.client.get(url+'?download=update').status_code,200)
+        for outcome,active in [('running',digest),('rollback','')]:
+            payload = json.dumps(dict(action='release_status',target=digest,active=active,outcome=outcome)).encode()
+            sync(self.host.pk,worker_id,payload)
+            self.assertEqual(WorkerReleaseReport.objects.get(host=self.host).outcome,outcome)
+            self.assertContains(self.client.get(url),'Up to date' if outcome=='running' else 'Rolled back from')
+            with self.assertRaises(Rejected):
+                sync(self.host.pk,uuid4(),payload)
+        (folder / (digest+'.zip')).write_bytes(b'damaged')
+        with self.assertRaisesMessage(ValidationError,'checksum'):
+            update_kit(self.owner,self.host)
+        revoke(self.owner,self.host.pk)
+        self.assertContains(self.client.get(url),'Worker enrollment required')
+        self.assertNotContains(self.client.get(url),'Download worker update')
+
     def test_release_is_host_scoped_and_separate_from_enrollment(self):
         client = self.client_api
         self.assertEqual(client.get(self.path).status_code, 401)
