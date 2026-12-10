@@ -1,0 +1,9 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/vendor/quill-2.0.3/quill.snow.css' %}"><link rel="stylesheet" href="{% static 'portal/policy_admin.css' %}?v=editor-layout3"><script defer src="{% static 'portal/vendor/quill-2.0.3/quill.js' %}"></script><script defer src="{% static 'portal/policy_editor.js' %}"></script>{% endblock %}
+{% block panel_body %}<main id="content" class="policy-admin"><a href="{% url 'manage-policies' %}">← Website pages</a><h1>Edit {{ title }}</h1>
+{% if partner_guide %}<p>The first paragraph also appears on signup and package pages. Update the referral link, partner code and steps below whenever they change.</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form class="panel" method="post" data-policy-form>{% csrf_token %}<input type="hidden" name="revision" value="{{ revision }}">
+<div><label for="policy-source" id="policy-label">Page text</label><textarea id="policy-source" rows="20" name="body">{{ body }}</textarea><div id="policy-editor" hidden></div></div>
+<div class="policy-actions"><button type="submit" class="primary">Save and publish</button><a class="button" href="{{ public_url }}">View published page</a></div></form>
+</main>{% endblock %}

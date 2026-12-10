@@ -1,0 +1,9 @@
+{% extends 'portal/auth_shell.html' %}
+{% load static %}
+{% block page_assets %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/auth_challenge.css' %}?v=email-option">{% endblock %}
+{% block auth_content %}
+<p class="auth-kicker">TWO-STEP VERIFICATION</p>
+<h1 id="access-heading">{% block challenge_title %}{% endblock %}</h1>
+{% block challenge_body %}{% endblock %}
+<div class="challenge-links">{% block challenge_links %}{% endblock %}</div>
+{% endblock %}

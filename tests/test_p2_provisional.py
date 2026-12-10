@@ -38,6 +38,7 @@ class ProvisionalTests(TestCase):
                 self.n.positions[index].sl = request['sl']; self.n.positions[index].tp = request['tp']
             else:
                 self.n.close(index, 5)
+                self.n.deals[-1].comment=request['comment']
                 self.n.deals[-1].time_msc = int(self.n.clock.now().timestamp()*1000)
                 self.n.deals[-1].reason = 0
             if self.behavior == 'lost': raise TimeoutError('fake management acknowledgement loss')
@@ -89,6 +90,31 @@ class ProvisionalTests(TestCase):
         self.assertEqual(self.n.positions[0].sl,self.n.positions[0].price_open)
         self.emit('Close TP2 here',4,reply_to_message_id=2)
         self.assertFalse(self.n.positions,self.decision(4))
+
+    def test_details_recapture_when_a_position_changes_during_read(self):
+        from trading_app.p2.demo import workflow_binding
+        self.emit('OPEN GOLD BUY', 1)
+        capture = workflow_binding.capture
+        reads = []
+        def changing_once(*args):
+            reads.append(True)
+            if len(reads) == 1:
+                raise ValueError('P2_BINDING_SNAPSHOT_CHANGED')
+            return capture(*args)
+        with patch.object(workflow_binding, 'capture', side_effect=changing_once):
+            self.detail()
+        self.assertGreaterEqual(len(reads), 2)
+        self.assertEqual(self.decision(2)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        self.assertEqual(len(self.n.sends), 2)
+
+    def test_three_target_details_amend_existing_pair_to_first_and_third(self):
+        self.emit('OPEN GOLD BUY', 1)
+        tickets = [p.identifier for p in self.n.positions]
+        self.emit('NEW TRADE IDEA\nBUY GOLD @ 2999\nTP1: 3010\nTP2: 3011\nTP3: 3020\nSL: 2998\n'
+                  'Trade accordingly and only trade with money you can afford to LOSE', 2, reply_to_message_id=1)
+        self.assertEqual(self.decision(2)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        self.assertEqual([p.identifier for p in self.n.positions], tickets)
+        self.assertEqual([p.tp for p in self.n.positions], [3010, 3020])
 
     def test_reviewed_short_call_sequence_uses_same_positions(self):
         self.emit('Anyways!!!!\nOPEN GOLD BUYS NOW', 1)

@@ -38,6 +38,26 @@ class LiveSignalGatewayTests(LiveFixtures,TransactionTestCase):
         self.assertEqual(response.status_code,200,response.text)
         self.assertEqual(LiveSignalDelivery.objects.get().state,'done')
 
+    def test_committed_receipt_wakes_waiter_then_still_requires_a_signed_claim(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from unittest.mock import patch
+        from operations.live_signals import claim
+        empty = Event()
+        def observed(*args, **kwargs):
+            value = claim(*args, **kwargs)
+            if value['status'] == 'EMPTY':
+                empty.set()
+            return value
+        route = f'/v1/accounts/{self.a.pk}/message-claim/'
+        with patch('operations.live_signals.claim', side_effect=observed), ThreadPoolExecutor(1) as executor:
+            waiter = executor.submit(self.send, route, {'epoch':self.lease.epoch,'wait':True})
+            self.assertTrue(empty.wait(4))
+            posted = self.send(f'/v1/streams/{self.stream.pk}/receipts/',payload(),publish=True)
+            self.assertEqual(posted.status_code, 200, posted.text)
+            self.assertEqual(waiter.result(timeout=4).json(), {'status':'WAKE'})
+        self.assertEqual(self.send(route, {'epoch':self.lease.epoch}).json()['status'], 'CLAIMED')
+
     def test_publisher_stream_scope_does_not_grant_account_or_other_stream_access(self):
         other=SignalStream.objects.create(name='other')
         self.assertEqual(self.send(f'/v1/streams/{other.pk}/receipts/',payload(),publish=True).status_code,403)

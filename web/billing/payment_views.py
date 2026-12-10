@@ -4,13 +4,16 @@ import qrcode
 from qrcode.image.svg import SvgPathImage
 from django.core.exceptions import ValidationError, ObjectDoesNotExist
 from django.db import IntegrityError
+from django.db.models import OuterRef, Subquery
 from django.http import JsonResponse, HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from accounts.views import authenticated
 from .models import PaymentRoute, PaymentQuote, PaymentClaim, Invoice
-from .payments import NETWORKS, create_route, invoice_customer, quote_invoice, submit_claim, review_claim
+from .payments import NETWORKS, create_route, invoice_customer, quote_invoice, submit_claim, review_claim, matches_balance
+from .commercial import payment_balance
+from .presentation import invoice_rows
 
 
 def body(request,fields):
@@ -25,16 +28,21 @@ def route_data(route):
             'destination':route.destination,'active':route.active,'has_qr':bool(route.qr_payload)}
 
 
-def quote_data(quote):
+def quote_data(quote, remaining=None):
+    if remaining is None:
+        remaining = payment_balance(quote.invoice)
     return {'id':str(quote.pk),'invoice_id':str(quote.invoice_id),'invoice_amount':str(quote.invoice.amount),
+            'remaining':str(remaining), 'quoted_balance':str(quote.quoted_balance if quote.quoted_balance is not None else quote.invoice.amount),
             'invoice_currency':quote.invoice.currency,'amount_usdt':str(quote.amount_usdt),'expires_at':quote.expires_at.isoformat(),
             'created_at':quote.created_at.isoformat(),'route':route_data(quote.route),
             'invoice_paid':bool(quote.invoice.paid_at),
-            'can_pay':bool(quote.active and quote.route.active and not quote.invoice.paid_at and timezone.now()<quote.expires_at)}
+            'can_pay':bool(quote.active and quote.route.active and not quote.invoice.paid_at and not quote.invoice.review_required
+                           and timezone.now()<quote.expires_at
+                           and matches_balance(quote, remaining))}
 
 
 def claim_data(claim):
-    return {'id':str(claim.pk),'quote':quote_data(claim.quote),'reference':claim.reference,'status':claim.status,
+    return {'id':str(claim.pk),'quote':quote_data(claim.quote, getattr(claim, 'remaining', None)),'reference':claim.reference,'status':claim.status,
             'submitted_at':claim.submitted_at.isoformat(),'reviewed_at':claim.reviewed_at.isoformat() if claim.reviewed_at else None,
             'reason':claim.reason,'username':claim.quote.invoice.subscription.owner.username,
             'received_at':claim.received_at.isoformat() if claim.received_at else None,
@@ -52,6 +60,8 @@ def invalid(exc):
 def workspace(request):
     quotes=PaymentQuote.objects.select_related('route','invoice__subscription__owner')
     claims=PaymentClaim.objects.select_related('quote__route','quote__invoice__subscription__owner')
+    quotes=quotes.annotate(remaining=Subquery(invoice_rows(Invoice.objects.filter(pk=OuterRef('invoice_id'))).values('remaining')[:1]))
+    claims=claims.annotate(remaining=Subquery(invoice_rows(Invoice.objects.filter(pk=OuterRef('quote__invoice_id'))).values('remaining')[:1]))
     if not request.user.is_superuser:
         quotes=quotes.filter(invoice__subscription__owner=request.user)
         claims=claims.filter(quote__invoice__subscription__owner=request.user)
@@ -66,17 +76,17 @@ def workspace(request):
         quotes,quote_pages,_=paginate(request,quotes,{'time':'created_at','amount':'amount_usdt'},'-time',prefix='quotes_')
         claims,claim_pages,_=paginate(request,claims,{'time':'submitted_at','status':'status'},'-time',prefix='claims_')
     except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
-    result={'quotes':[quote_data(q) for q in quotes],
+    result={'quotes':[quote_data(q, q.remaining) for q in quotes],
             'claims':[claim_data(c) for c in claims], 'quote_pages':quote_pages,'claim_pages':claim_pages,
             'automatic_verification':False,'asset':'USDT','can_review':request.user.is_superuser}
     if request.user.is_superuser:
-        invoices=Invoice.objects.filter(paid_at__isnull=True).select_related('subscription__owner').order_by('period_start','pk')[:25]
+        invoices=invoice_rows(Invoice.objects.filter(paid_at__isnull=True, review_required=False)).select_related('subscription__owner').order_by('period_start','pk')[:25]
         route_query=PaymentRoute.objects.all()
         if search:route_query=route_query.filter(label__icontains=search)
         try:route_rows,route_pages,_=paginate(request,route_query,{'time':'created_at','name':'label'},'-time',prefix='routes_')
         except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
         result.update(routes=[route_data(r) for r in route_rows],route_pages=route_pages,networks=NETWORKS,
-            invoices=[{'id':str(i.pk),'username':i.subscription.owner.username,'amount':str(i.amount),'currency':i.currency} for i in invoices])
+            invoices=[{'id':str(i.pk),'username':i.subscription.owner.username,'amount':str(i.remaining),'currency':i.currency} for i in invoices])
     return JsonResponse(result)
 
 

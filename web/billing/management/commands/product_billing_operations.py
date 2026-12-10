@@ -16,9 +16,13 @@ class Command(BaseCommand):
         actions=parser.add_subparsers(dest='action',required=True)
         schedule=actions.add_parser('schedule');schedule.add_argument('--operation',choices=['Install','Status','Disable'],required=True)
         create=actions.add_parser('crypto-checkout');create.add_argument('--invoice',required=True)
+        create.add_argument('--network', default='', help='Configured USDT network code')
         check=actions.add_parser('crypto-check');check.add_argument('--checkout',required=True);check.add_argument('--payment-id',required=True)
         change=actions.add_parser('change-package');change.add_argument('--subscription',required=True);change.add_argument('--package',required=True);change.add_argument('--slots',type=int,default=1)
         prepare=actions.add_parser('prepare-change');prepare.add_argument('--change',type=int,required=True)
+        keep=actions.add_parser('keep-and-renew')
+        keep.add_argument('--subscription',required=True)
+        keep.add_argument('--change',type=int,required=True)
         review=actions.add_parser('accept-correction');review.add_argument('--review',type=int,required=True);review.add_argument('--reason',required=True)
         release=actions.add_parser('release-hold');release.add_argument('--subscription',required=True);release.add_argument('--reason',required=True)
         resend=actions.add_parser('email-retry');resend.add_argument('--notice',type=int,required=True)
@@ -32,12 +36,16 @@ class Command(BaseCommand):
         try:
             actor=get_user_model().objects.get(username=options['owner']);root_required(actor)
             action=options['action']
-            if action=='schedule':
+            if action=='keep-and-renew':
+                from billing.transitions import keep_current_and_renew
+                invoice=keep_current_and_renew(actor,options['subscription'],options['change'])
+                result={'invoice':str(invoice.pk),'amount':str(invoice.amount),'currency':invoice.currency}
+            elif action=='schedule':
                 from billing.scheduler import configure
                 result=configure(actor,options['operation'])
             elif action=='crypto-checkout':
                 from billing.crypto import checkout
-                item=checkout(actor,options['invoice']);result={'checkout':str(item.pk),'status':item.state,'message':item.explanation}
+                item=checkout(actor,options['invoice'],network=options['network']);result={'checkout':str(item.pk),'status':item.state,'message':item.explanation}
             elif action=='crypto-check':
                 from billing.crypto import verify_payment
                 item=verify_payment(options['checkout'],options['payment_id']);result={'status':item.state,'message':item.explanation}

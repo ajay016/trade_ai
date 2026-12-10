@@ -34,17 +34,17 @@ class ProductFixParityTests(TestCase):
                   'Trade accordingly and only trade with money you can afford to LOSE',mid,reply)
 
     def test_proven_unsent_quote_retry_then_extra_details_close_and_next(self):
-        original=self.f.b.check;failures=[];active=[False];submit=self.f.b.submit
+        original=self.f.b.check;failures=[];active=[False];submit=self.f.b.submit_entry_pair
         def entering(request):
             active[0]=True
             try:return submit(request)
             finally:active[0]=False
-        def check(request):
+        def check(request, **kwargs):
             if active[0] and not failures:
                 failures.append(1);raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
-            return original(request)
+            return original(request, **kwargs)
         self.c.engine.retry_sleep=lambda _:None
-        with patch.object(self.f.b,'submit',side_effect=entering),patch.object(self.f.b,'check',side_effect=check):
+        with patch.object(self.f.b,'submit_entry_pair',side_effect=entering),patch.object(self.f.b,'check',side_effect=check):
             self.send('OPEN GOLD BUYS',1)
         self.assertEqual(len(self.f.n.positions),2)
         self.assertEqual(failures,[1]);parent={p.identifier for p in self.f.n.positions}
@@ -54,6 +54,24 @@ class ProductFixParityTests(TestCase):
         self.assertEqual({p.identifier for p in self.f.n.positions},parent)
         self.send('Close this here',5,1);self.send('OPEN NEW GOLD SELLS',6)
         self.assertEqual(len(self.f.n.positions),2);self.assertIsNone(self.c.execution_error)
+
+    def test_complete_signal_after_expired_unsent_pair(self):
+        from trading_app.p2.shadow.inputs import timestamp
+        collect = self.f.b._entry_snapshot
+        def slow_history(request):
+            snapshot = collect(request)
+            self.f.clock.sleep((timestamp(request['valid_until'])-self.f.clock.now()).total_seconds()+0.01)
+            self.f.m.raw.time_msc = int(self.f.clock.now().timestamp()*1000)
+            return snapshot
+        with patch.object(self.f.b, '_entry_snapshot', side_effect=slow_history):
+            self.send('OPEN GOLD BUYS', 101)
+        self.assertEqual(self.c.last_message_decision['outcome'], 'PROVISIONAL_P2_DEMO_STALE_SIGNAL')
+        self.assertFalse(self.f.n.sends)
+        self.f.m.raw.bid, self.f.m.raw.ask = 2999.3, 2999.5
+        self.details(102, None)
+        self.assertEqual(len(self.f.n.positions), 2, self.c.last_message_decision)
+        self.details(102, None)
+        self.assertEqual(len(self.f.n.sends), 2)
 
     def test_extra_after_skipped_entry_is_independent_and_later_details_bind(self):
         original_ask=self.f.m.raw.ask

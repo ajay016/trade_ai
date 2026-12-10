@@ -29,17 +29,57 @@ def close_all(request):
     if not allowed(request):return redirect('/login/')
     if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
     from operations import close_all as service
-    error=None
+    from operations import entry_control
+    from operations.models import CommandBatch
+    from django.core.paginator import Paginator
+    batches=CommandBatch.objects.filter(actor=request.user,simulated=False,action='close_all')
+    actions=[('positions','Close all open trades','Close open manual and automated positions across registered demo and real accounts. Pending orders stay in place.'),
+             ('limits','Cancel pending limit orders','Cancel pending buy-limit and sell-limit orders. Open trades and stop orders stay in place.')]
     if request.method=='POST':
         try:
-            service.request(request.user,request.POST.get('request_id'),request.POST.get('reason'),
-                            confirmed=request.POST.get('confirmed')=='yes',include_real=True)
-            messages.success(request,'Close request recorded. Check every account result below; queued does not mean closed.')
-            return redirect(request.path)
+            target=request.POST.get('target')
+            if target == 'group_size':
+                try:
+                    size = entry_control.set_group_size(request.user, request.POST.get('size'), request.POST.get('previous'))
+                except ValidationError as error:
+                    return JsonResponse(dict(error=error.messages[0], size=entry_control.group_size()), status=409)
+                return JsonResponse(dict(size=size))
+            if target in ('stop_entries','resume_entries'):
+                try:
+                    status=entry_control.change(request.user, blocked=target=='stop_entries',
+                        expected_epoch=int(request.POST.get('stop_epoch','')),
+                        confirmed=request.POST.get('confirmed')=='yes')
+                except ValidationError as error:
+                    return JsonResponse(dict(error=error.messages[0], **entry_control.state()),status=409)
+                return JsonResponse(status)
+            if target not in ('positions','limits'):raise ValidationError('Choose a valid operation.')
+            batch,_=service.request(request.user,request.POST.get('request_id'),request.POST.get('reason'),
+                            confirmed=request.POST.get('confirmed')=='yes',include_real=True,target=target)
+            return JsonResponse(service.progress(request.user,batch))
         except (ValidationError,ValueError,TypeError) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'OWNER_CLOSE_REQUEST_INVALID'
-    return render(request,'portal/close_all.html',dict(title='Close all account exposure',
-        commands=service.status(request.user),request_id=uuid.uuid4(),error=error))
+            return JsonResponse({'error':{'CLOSE_ALL_ALREADY_PENDING':'An earlier request is still processing.',
+                'NATIVE_AUTHORIZATION_DISABLED':'Trading commands are disabled on this server.'}.get(error,error)},status=400)
+    if 'batch' in request.GET:
+        try:batch=batches.get(pk=UUID(request.GET['batch']))
+        except (ValueError,CommandBatch.DoesNotExist):raise Http404
+        if 'details' in request.GET:
+            from django.db.models import Q, F
+            rows=batch.commands.filter(~Q(state='acknowledged') |
+                Q(result_snapshot__affected__lt=F('result_snapshot__matched'))).select_related('account').order_by('account__label','pk')
+            page=Paginator(rows,20).get_page(request.GET.get('page',1))
+            return JsonResponse(dict(items=[dict(account=c.account.label,state=c.state,result=c.result_code) for c in page],
+                                     page=page.number,pages=page.paginator.num_pages))
+        return JsonResponse(service.progress(request.user,batch))
+    cards=[]
+    for target,title,description in actions:
+        latest=batches.filter(scope=target+'_all_accounts').order_by('-created_at').first()
+        cards.append(dict(target=target,title=title,description=description,request_id=uuid.uuid4(),
+                          batch=latest.pk if latest else ''))
+    labels=[('affected','Accounts completed'),('partial','Partly completed'),('failed','Failed or timed out'),
+            ('pending','Awaiting result'),('empty','No matching exposure'),('already_gone','Already closed or filled')]
+    return render(request,'portal/close_all.html',dict(title='Trade controls',cards=cards,result_labels=labels,
+                                                       entry_control=entry_control.state(), group_size=entry_control.group_size()))
 
 
 @never_cache
@@ -56,10 +96,16 @@ def terminal_resources(request):
             return redirect(request.path)
         except (ValidationError,ValueError,TypeError) as exc:
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'RESOURCE_REQUEST_INVALID'
-    samples=list(service.history(request.user))
+    from .tables import paginate_ordered
+    try:
+        samples,sample_page=paginate_ordered(request,service.sample_history(request.user),prefix='sample_')
+        for sample in samples:
+            sample.terminals,sample.terminal_page=paginate_ordered(request,sample.report['terminals'],prefix=f'process_{sample.pk}_')
+    except ValueError:
+        return HttpResponse('Invalid resource page',status=400)
     from operations.models import ResourceObservation
     observation=ResourceObservation.objects.filter(actor=request.user).order_by('-started_at').first()
-    return render(request,'portal/terminal_resources.html',dict(samples=samples,baselines=service.baselines(samples),dispatch=service.dispatch_summary(request.user),
+    return render(request,'portal/terminal_resources.html',dict(samples=samples,sample_page=sample_page,baselines=service.baselines(service.history(request.user)),dispatch=service.dispatch_summary(request.user),
         request_id=uuid.uuid4(),error=error,resource_observation=observation))
 
 
@@ -75,26 +121,30 @@ def invoke(request, view, payload=None, **kwargs):
     return view(internal, **kwargs)
 
 
+@never_cache
 @require_http_methods(["GET"])
 def home(request):
     from billing.catalogue import public_context
-    return render(request, "portal/home.html", public_context())
+    return render(request, "portal/home.html", public_context(request))
 
 
 AUTH = {
     "login": (accounts.sign_in, ["email", "password"], "Sign in"),
-    "register": (identity.register, ["email", "password"], "Create an account"),
+    "register": (lambda r: identity.register(r, web_signup=True), ["first_name", "last_name", "country", "email", "password", "confirm_password"], "Create an account"),
     "forgot-password": (lambda r: identity.request_link(r, purpose="reset"), ["email"], "Reset your password"),
     "resend-verification": (lambda r: identity.request_link(r, purpose="verify"), ["email"], "Resend verification"),
-    "verify-email": (lambda r: identity.confirm_link(r, purpose="verify"), ["uid", "token", "password"], "Verify your email"),
-    "reset-password": (lambda r: identity.confirm_link(r, purpose="reset"), ["uid", "token", "password"], "Choose a new password"),
+    "verify-email": (lambda r: identity.confirm_link(r, purpose="verify", web_flow=True), ["uid", "token", "password"], "Verify your email"),
+    "reset-password": (lambda r: identity.confirm_link(r, purpose="reset"), ["uid", "token", "password", "confirm_password"], "Choose a new password"),
 }
 
 
 @never_cache
 @require_http_methods(["GET", "POST"])
-@sensitive_post_parameters('password')
+@sensitive_post_parameters('password', 'confirm_password')
 def auth_page(request, page="login", owner_only=False):
+    if request.method == "GET" and page in ("login", "register") and not owner_only and allowed(request):
+        from billing.catalogue import after_login
+        return redirect(after_login(request))
     view, fields, title = AUTH[page]
     link_page = page in ("verify-email", "reset-password")
     flow_key = "identity_link_" + page
@@ -105,6 +155,15 @@ def auth_page(request, page="login", owner_only=False):
         response = redirect("/" + page + "/")
         response["Referrer-Policy"] = "no-referrer"
         return response
+    if link_page:
+        link = request.session.get(flow_key, {})
+        customer = identity.lookup(link.get('uid', ''))
+        generator = identity.verification_token if page == 'verify-email' else identity.default_token_generator
+        if request.method == 'GET' and (not customer or not generator.check_token(customer, link.get('token',''))
+                or not (customer.is_active or customer.signup_pending) or (page == 'verify-email' and customer.email_verified_at)):
+            return render(request,'portal/identity_link_unavailable.html',{'reset':page == 'reset-password'})
+        if page == 'verify-email' and customer and request.session.get('signup_proof') == [str(customer.public_id), customer.get_session_auth_hash()]:
+            fields = ['uid', 'token']
     error = None
     if request.method == "POST":
         payload = {k: request.POST.get(k, "") for k in fields}
@@ -114,8 +173,8 @@ def auth_page(request, page="login", owner_only=False):
                 # MFA is a separate, unauthenticated second step for both roles.
                 email=request.POST.get('email',request.POST.get('username',''))
                 ready=begin(request,email,request.POST.get('password',''),owner_only=owner_only)
-                from billing.catalogue import landing
-                return redirect(landing(request, owner_only) if ready else '/login/verify/')
+                from billing.catalogue import after_login
+                return redirect(after_login(request, owner_only) if ready else '/login/verify/')
             except ValidationError as exc:
                 error=exc.messages[0]
         else:
@@ -125,13 +184,23 @@ def auth_page(request, page="login", owner_only=False):
 
 
 def _identity_form_post(request,page,view,fields,payload,link_page,flow_key,title):
+    if 'confirm_password' in fields and payload.pop('confirm_password') != payload['password']:
+        return render(request,'portal/auth.html',dict(title=title,fields=_auth_controls(fields,request,link_page),
+                      error='Your passwords don’t match. Enter the same password in both fields.',auth_page=page))
     if link_page:
         payload.update(request.session.get(flow_key, {"uid": "", "token": ""}))
     result = invoke(request, view, payload)
     data = json.loads(result.content)
     if result.status_code < 400:
         if link_page:request.session.pop(flow_key, None)
-        messages.success(request, data.get("detail") or data.get("status") or "Request accepted. Check your email, or sign in after verification.")
+        if page in ('register','resend-verification','forgot-password'):
+            failed = request.session.pop('signup_mail_failed', False)
+            request.session['identity_inbox'] = {'email':payload['email'].strip(), 'reset':page=='forgot-password','failed':failed}
+            return redirect('identity-inbox')
+        if page == 'verify-email':
+            messages.success(request, 'Email verified. Your email address is confirmed.')
+            return redirect(data['next'])
+        messages.success(request, 'Password updated. Sign in with your new password.')
         return redirect("/login/")
     error = data.get("detail") or data.get("error", "Request failed").replace("_", " ")
     controls=_auth_controls(fields,request,link_page)
@@ -144,9 +213,22 @@ def _auth_controls(fields,request,link_page):
         if link_page and field in ("uid", "token"):
             continue
         controls.append({"name": field, "label": "Authenticator code (owner)" if field == "otp" else field.replace('_',' ').capitalize(),
-                         "type": "hidden" if field in ("uid","token") else "password" if field == "password" else "email" if field == "email" else "text",
-                         "value": request.GET.get(field, "") if field in ("uid","token") else "", "required": field != "otp"})
+                         "type": "hidden" if field in ("uid","token") else "password" if field in ("password","confirm_password") else "email" if field == "email" else "text",
+                         "value": request.POST.get(field, "") if field in ("first_name","last_name","country","email") else "",
+                         "required": field not in ("otp", "last_name")})
+        if field == "country":
+            from accounts.models import Country
+            controls[-1]["countries"] = Country.objects.all()
     return controls
+
+
+@never_cache
+@require_http_methods(['GET'])
+def identity_inbox(request):
+    inbox = request.session.get('identity_inbox')
+    if not inbox:
+        return redirect('/login/')
+    return render(request,'portal/identity_inbox.html',inbox)
 
 
 @never_cache
@@ -154,17 +236,37 @@ def _auth_controls(fields,request,link_page):
 @sensitive_post_parameters('otp')
 @sensitive_variables('secret')
 def verify_login(request):
-    from accounts.web_login import pending_user,complete,setup_secret
+    from accounts.web_login import PENDING,pending_user,complete,setup_secret
+    from accounts import email_login
     from django.core.exceptions import ImproperlyConfigured
-    if not pending_user(request):return redirect('/login/')
+    user = pending_user(request)
+    if not user:return redirect('/login/')
+    can_email = email_login.available(user) and not request.session[PENDING]['owner_only']
     error=None
     if request.method=='POST':
-        try:return redirect(complete(request,request.POST.get('otp','')))
+        try:
+            action=request.POST.get('action')
+            if action == 'send_email':
+                email_login.send_code(request)
+                messages.success(request, f'A sign-in code was sent to {user.email}.')
+                return redirect('verify-login')
+            if action == 'use_app':
+                challenge=request.session[PENDING]
+                challenge.pop('email_mode',None)
+                request.session[PENDING]=challenge
+                return redirect('verify-login')
+            if request.session[PENDING].get('email_mode'):
+                return redirect(email_login.complete_code(request,request.POST.get('otp','')))
+            return redirect(complete(request,request.POST.get('otp','')))
         except ValidationError as exc:error=exc.messages[0]
-    try:secret=setup_secret(request)
+    email_mode = request.session.get(PENDING,{}).get('email_mode',False)
+    setup_unavailable = False
+    try:secret=None if email_mode else setup_secret(request)
     except ImproperlyConfigured:
+        setup_unavailable = True
         secret=None;error='Verification is temporarily unavailable. Please contact the administrator.'
-    return render(request,'portal/verify_login.html',dict(error=error,setup_secret=secret))
+    return render(request,'portal/verify_login.html',dict(error=error,setup_secret=secret,setup_unavailable=setup_unavailable,
+                  email_mode=email_mode,can_email=can_email,email=user.email))
 
 
 @never_cache
@@ -181,7 +283,7 @@ def login_qr(request):
     except ImproperlyConfigured:return HttpResponse(status=503)
     if not secret:return HttpResponse(status=404)
     output=io.BytesIO()
-    qrcode.make(pyotp.TOTP(secret).provisioning_uri(name=user.email,issuer_name='SignalDesk'),image_factory=SvgPathFillImage).save(output)
+    qrcode.make(pyotp.TOTP(secret).provisioning_uri(name=user.email,issuer_name='TradeHum'),image_factory=SvgPathFillImage).save(output)
     return HttpResponse(output.getvalue(),content_type='image/svg+xml')
 
 
@@ -198,7 +300,7 @@ OWNER_PAGES={'users','packages','incidents','controllers'}
 
 
 def allowed(request):
-    return json.loads(invoke(request, accounts.session).content)['user'] is not None
+    return accounts.session_denial(request) is None
 
 
 @never_cache
@@ -251,7 +353,7 @@ def fleet_reports(request):
     selected=list(page.object_list)
     progress={p.account_id:p for p in CollectionProgress.objects.filter(account_id__in=[w.pk for w in selected])}
     rows=[{'worker':worker,'progress':progress.get(worker.pk)} for worker in selected]
-    return render(request,'portal/fleet_reports.html',{'hosts':WorkerHost.objects.all(),'rows':rows,'paging':paging})
+    return render(request,'portal/fleet_reports.html',{'hosts':WorkerHost.objects.order_by('name','pk')[:25],'rows':rows,'paging':paging})
 
 
 @never_cache
@@ -310,6 +412,16 @@ def email_check(request):
     if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
     from accounts.mail_check import check
     result=check() if request.method=='POST' else None
+    if result and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        descriptions = {
+            'SMTP_AUTHENTICATION_PASSED': 'The email connection is working.',
+            'SMTP_AUTHENTICATION_REJECTED': 'The email provider rejected the sender credentials.',
+            'SMTP_CONNECTION_FAILED': 'TradeHum could not connect to the email server.',
+            'EMAIL_CONFIGURATION_INCOMPLETE': 'The email connection settings are incomplete.',
+            'GMAIL_APP_PASSWORD_REQUIRED': 'Configure a Gmail app password for this sender.',
+        }
+        return JsonResponse({'ok': result['status'] == 'SMTP_AUTHENTICATION_PASSED',
+                             'message': descriptions.get(result['status'], 'Configure an SMTP email provider.')})
     return render(request,'portal/email_check.html',{'result':result})
 
 
@@ -410,50 +522,160 @@ def account_configuration(request,account_id):
                 result=getattr(service,action)(*args)
                 message='CONFIGURATION_EXPORTED' if action=='export' else result.code
             else:raise ValidationError('CONFIGURATION_ACTION_INVALID')
+            if inline and action in ('prepare','activate-terminal'):
+                return JsonResponse({'message': message.replace('_', ' ').capitalize(), 'state': (result if action == 'prepare' else row).state})
             messages.success(request,message);return redirect(request.path)
         except (ValidationError,ObjectDoesNotExist,ValueError,TypeError,OSError,ImproperlyConfigured) as exc:
+            if inline and action in ('prepare','activate-terminal'):
+                return JsonResponse({'error': (exc.messages[0] if isinstance(exc,ValidationError) else 'The terminal check failed.').replace('_',' ')}, status=400)
             error=exc.messages[0] if isinstance(exc,ValidationError) else 'ACCOUNT_CONFIGURATION_REQUEST_INVALID'
             if action=='reconcile':
                 feedback=recovery_feedback(error)
                 if inline:return JsonResponse(feedback,status=400)
                 error=feedback['message']+' '+feedback['hint']
     from .tables import paginate
-    try:rows,paging,_=paginate(request,AccountConfiguration.objects.filter(account=account).prefetch_related('events'),{'time':'created_at','state':'state'},'-time')
+    from .tables import paginate_ordered
+    try:
+        rows,paging,_=paginate(request,AccountConfiguration.objects.filter(account=account),{'time':'created_at','state':'state'},'-time')
+        credentials,credential_page=paginate_ordered(request,account_credentials.credential_records(request.user,account_id),prefix='credential_')
+        for row in rows:
+            row.history,row.history_page=paginate_ordered(request,row.events.order_by('-recorded_at','pk'),prefix=f'events_{row.pk}_')
     except ValueError:return HttpResponse('Invalid table query',status=400)
-    return render(request,'portal/account_configuration.html',dict(account=account,rows=rows,error=error,paging=paging,credentials=account_credentials.rows(request.user,account_id)))
+    return render(request,'portal/account_configuration.html',dict(account=account,rows=rows,error=error,paging=paging,credentials=credentials,credential_page=credential_page))
 
 
 class PageError(Exception):
     def __init__(self,status,data):self.status,self.data=status,data
 
 
-def _account_edit_redirect(request, account):
+def _account_edit_redirect(request, account, *, inline=False):
     if request.user.is_superuser:
         return None
     required = _account_plan_redirect(request)
     if required:
-        return required
+        if isinstance(required, JsonResponse):
+            return required
+        return JsonResponse({'error': 'Choose an active package to check this account.'}, status=403) if inline else required
     from operations.entry_access import subscription_access
     access = subscription_access(account)
     if access['code'] == 'ORIGINAL_PROFILE_RECOVERY':
         from trading.partner_verification import RECOVER_PROFILE
+        if inline:
+            return JsonResponse({'error': RECOVER_PROFILE}, status=403)
         messages.error(request, RECOVER_PROFILE)
         return redirect('/billing/')
     if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED' and not access['remaining']:
-        messages.error(request, 'All trading slots are in use. Disable an active account or choose a larger package.')
+        detail = 'All trading slots are in use. Disable an active account or choose a larger package.'
+        if inline:
+            return JsonResponse({'error': detail}, status=403)
+        messages.error(request, detail)
         return redirect(f"/billing/offers/?accounts={access['slots'] + 1}")
     return None
 
 
-def _account_plan_redirect(request):
+def _account_plan_redirect(request, *, registration=False):
     if request.user.is_superuser:
         return None
     from billing.models import Subscription
-    from billing.services import entitlement
+    from billing.services import OVERDUE_PROFIT_MESSAGE
     sub = Subscription.objects.select_related('package').filter(owner=request.user).first()
-    if sub and entitlement(sub)['state'] in ('paid', 'trial', 'grace'):
+    from billing.customer_access import trading_access
+    access = trading_access(request.user, sub)
+    if access.get('state') in ('paid', 'trial', 'grace', 'complimentary'):
         return None
+    if access.get('reason') == 'overdue_profit':
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'error': OVERDUE_PROFIT_MESSAGE}, status=403)
+        messages.error(request, OVERDUE_PROFIT_MESSAGE)
+        return redirect('/billing/')
+    from billing.presentation import first_payment_invoice, subscription_display
+    invoice = first_payment_invoice(sub)
+    display = subscription_display(sub, access, invoice)
+    if display['awaiting_activation']:
+        reviewing = display['subscription_label'] == 'Payment under review'
+        plan_name = display['pending_package_name']
+        detail = (f'{plan_name} payment is under review. Account registration opens after payment confirmation.'
+                  if reviewing else f'Pay the first {plan_name} invoice to unlock your account allowance.')
+        tracking = display['subscription_label'] != 'Awaiting first payment'
+        if tracking and not reviewing:
+            detail = f"{plan_name}: {display['subscription_label']}. Account registration opens after payment confirmation."
+        url = reverse('invoice-checkout', args=[invoice.pk])
+        if sub.payment_hold or invoice.review_required:
+            url = reverse('billing-invoice', args=[invoice.pk])
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            if registration and request.method == 'GET':
+                return render(request, 'portal/account_register_fields.html', {
+                    'payment_block': detail, 'payment_url': url,
+                    'payment_label': 'View payment status' if tracking else 'Continue to payment',
+                })
+            return JsonResponse({'error': detail, 'payment_url': url}, status=403)
+        return redirect(url)
     return redirect(reverse('customer-offers') + '?access=required')
+
+
+@never_cache
+@require_http_methods(['POST'])
+def account_partner_recheck(request, account_id):
+    inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+    if not allowed(request):
+        return JsonResponse({'error': 'Sign in again to check this account.'}, status=403) if inline else redirect('/login/')
+    from operations.enrollment import account_access
+    from operations.account_access_status import access_status
+    from trading.partner_verification import MESSAGES, check
+    from trading.models import TradingAccount
+    try:
+        account = account_access(request.user, account_id)
+    except TradingAccount.DoesNotExist:
+        raise Http404
+    denied = _account_edit_redirect(request, account, inline=inline)
+    if denied:
+        return denied
+    notice = access_status(account, viewer=request.user)
+    state = account.effective_partner_status
+    if notice.get('can_recheck_partner'):
+        try:
+            state = check(account_id)
+        except ValidationError as exc:
+            if inline:
+                return JsonResponse({'error': ' '.join(exc.messages)}, status=400)
+            messages.error(request, ' '.join(exc.messages))
+        except TradingAccount.DoesNotExist:
+            raise Http404
+    elif state != 'verified' and inline:
+        return JsonResponse({'error': notice['message'] or 'Verify your real MT5 login before checking affiliation.'}, status=409)
+    if inline:
+        title, detail = MESSAGES.get(state, MESSAGES['unavailable'])
+        tone = 'error' if state in ('not_listed', 'conflict') else 'warning'
+        return JsonResponse({'ok': state == 'verified', 'tone': 'success' if state == 'verified' else tone,
+                             'message': f'{account.masked_login} · {title}. {detail}'})
+    return redirect(reverse('account-connection', args=[account_id]) + '#partner-check')
+
+
+@never_cache
+@require_http_methods(['GET'])
+def registration_status(request, request_id):
+    """A receipt lookup must still work when billing or the terminal is unavailable."""
+    from trading.models import TradingAccount
+    from operations.account_mode import verified_code
+    from trading.partner_verification import MESSAGES
+
+    if not allowed(request):
+        return JsonResponse({'error':'Sign in again to check this registration.'}, status=403)
+    account = TradingAccount.objects.filter(owner=request.user, creation_request_id=request_id).first()
+    if not account:
+        return JsonResponse({'found':False}, status=404)
+    from operations.models import BrokerEnrollment
+    code = BrokerEnrollment.objects.filter(pk=account.pk).values_list('code', flat=True).first()
+    login_verified = code == verified_code(account)
+    partner = account.effective_partner_status if login_verified else ''
+    message = (f'Account saved as {account.label} ({account.masked_login}). '
+               + ('MT5 login verified.' if login_verified else
+                  'MT5 verification has not been confirmed. Open connection details to check its status.'))
+    title, detail = MESSAGES.get(partner, ('', ''))
+    return JsonResponse({'found':True, 'url':reverse('account-connection', args=[account.pk]),
+                         'message':message, 'status':code, 'verified':login_verified and partner in ('','verified'),
+                         'partner_title':title, 'partner_detail':detail,
+                         'partner_guide_url':reverse('website-exness-partner') if partner=='not_listed' else ''})
 
 
 @never_cache
@@ -463,7 +685,7 @@ def _account_plan_redirect(request):
 def account_register(request):
     if not allowed(request):
         return redirect('/login/')
-    plan_required = _account_plan_redirect(request)
+    plan_required = _account_plan_redirect(request, registration=True)
     if plan_required:
         return plan_required
     error = None
@@ -487,7 +709,7 @@ def account_register(request):
                 url = reverse('account-connection', args=[account_id])
                 from operations.account_onboarding import connect_registered
                 from .templatetags.presentation import ACCOUNT_ISSUES
-                partner_title = partner_detail = ''
+                partner_title = partner_detail = partner_guide_url = ''
                 try:
                     connection = connect_registered(request.user, account_id, payload['login'], password)
                     code = connection['status']
@@ -519,14 +741,18 @@ def account_register(request):
                         raise ValidationError('Account registration blocked. ' + reason)
                     if state:
                         partner_title, partner_detail = MESSAGES[state]
+                        if state == 'not_listed':
+                            partner_guide_url = reverse('website-exness-partner')
                         message = 'MT5 login verified. ' + ' '.join((partner_title, partner_detail))
                         verified = state == 'verified'
                 if inline:
                     return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code,
-                                         'partner_title': partner_title, 'partner_detail': partner_detail})
+                                         'partner_guide_url': partner_guide_url, 'partner_title': partner_title, 'partner_detail': partner_detail})
                 (messages.info if verified else messages.error)(request, message)
                 return redirect(url)
             error = result.get('detail') or 'Account registration could not be completed.'
+            if inline and result.get('check_registration'):
+                return JsonResponse({'error':error, 'check_registration':True}, status=409)
         except ValidationError as exc:
             error = ' '.join(exc.messages)
         except (KeyError, ValueError, TypeError):
@@ -541,13 +767,17 @@ def account_register(request):
     sub = None if request.user.is_superuser else Subscription.objects.select_related('package').filter(owner=request.user).first()
     context = {'form':forms.account_form(), 'error':error, 'title':'Add account',
                'real_only':bool(sub and (sub.paid_through or sub.profit_started_at))}
+    if not request.user.is_superuser:
+        from billing.customer_access import trading_access
+        if trading_access(request.user, sub)['state'] == 'complimentary':
+            context['real_only'] = True
     if sub and original_payment_due(request.user.pk):
         context['recovery_message'] = RECOVER_PROFILE
-    elif sub and sub.package.mode == 'fixed' and entitlement(sub)['state'] in ('paid', 'grace'):
+    elif sub and sub.package.mode == 'fixed' and (access := entitlement(sub))['state'] in ('paid', 'grace'):
         needed = TradingAccount.objects.filter(owner=request.user).count() + 1
-        if needed > sub.slots:
+        if needed > access['slots']:
             context['needed'] = needed
-            context['account_limit'] = sub.slots
+            context['account_limit'] = access['slots']
             context['upgrade'] = PackageVersion.objects.filter(active=True, mode='fixed', billing_type='monthly',
                 currency=sub.package.currency, bundle_size__gte=needed).order_by('bundle_size', 'price', 'pk').first()
     return render(request, template, context)
@@ -603,7 +833,9 @@ def account_connection(request, account_id):
                 # The customer selects only their own account. Its reviewed preset fixes
                 # the host, executable and demo identity for this read-only probe.
                 verifier=request.user if request.user.is_superuser else connection_template(account).actor
-                result = connect_once(verifier,account_id)
+                from operations.terminal_capacity import verification_slot
+                with verification_slot(account_id):
+                    result = connect_once(verifier,account_id)
                 if result['status'] == 'LIVE_LOGIN_VERIFIED' and account.effective_partner_status:
                     account.refresh_from_db()
             else:
@@ -617,6 +849,8 @@ def account_connection(request, account_id):
                 else:
                     if result['status'] == 'REGISTRATION_TYPE_CORRECTED':
                         messages.success(request, 'Account type corrected. Verify your MT5 connection next.')
+                    elif result['status'] == 'REMOTE_VERIFICATION_PENDING':
+                        messages.info(request, result['reason'])
                     elif result['status'] == 'NOT_DUE_OR_BLOCKED':
                         messages.error(request, 'Verification did not start. ' + result['reason'])
                     elif result.get('accepted') is False:
@@ -649,7 +883,7 @@ def account_connection(request, account_id):
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
     scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
     access=entry_checks(account_id)
-    return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
+    return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'title':'MT5 connection','account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
         'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
@@ -708,11 +942,15 @@ def provisioning(request):
     search=request.GET.get('search','').strip()
     if len(search)>100:return HttpResponse('Search too long',status=400)
     if search:query=query.filter(Q(account__label__icontains=search)|Q(code__icontains=search)|Q(account__owner__email__icontains=search))
-    try:preparations,paging,headers=paginate(request,query,{'time':'updated_at','account':'account__label','status':'code'},'-time')
+    templates=BrokerTerminalTemplate.objects.select_related('host').order_by('broker','host__name','pk')
+    from .tables import paginate_ordered
+    try:
+        preparations,paging,headers=paginate(request,query,{'time':'updated_at','account':'account__label','status':'code'},'-time')
+        listed_templates,template_page=paginate_ordered(request,templates,prefix='template_')
     except ValueError:return HttpResponse('Invalid table query',status=400)
     return render(request, 'portal/provisioning.html', {
-        'hosts':WorkerHost.objects.filter(enabled=True, mode='mt5_readonly').order_by('name'),
-        'templates':BrokerTerminalTemplate.objects.select_related('host').order_by('broker'),
+        'hosts':WorkerHost.objects.filter(enabled=True, mode='mt5_readonly').order_by('name','pk')[:25],
+        'templates':list(templates[:25]),'listed_templates':listed_templates,'template_page':template_page,
         'workers':AccountWorker.objects.filter(slot__isnull=True, mode='mt5_readonly', enabled=True,
                     account__environment__in=('demo','live'), account__owner__is_active=True).select_related('account__owner')[:25],
         'existing_workers':AccountWorker.objects.filter(slot__isnull=False,mode='mt5_readonly',enabled=True,
@@ -757,16 +995,58 @@ def broker_catalogue(request):
 
 @never_cache
 @require_http_methods(['GET','POST'])
-def host_setup(request):
+def host_setup(request, section='limits'):
     if not allowed(request):return redirect('/login/')
     if not request.user.is_superuser:return HttpResponse('Owner only',status=403)
     from django.shortcuts import get_object_or_404
-    from operations.host_setup import save_host
+    from operations.host_setup import machine_counts, machines_with_counts, save_host
     from operations.models import WorkerHost
-    from django.db.models import Count
     from operations import gateway_tls
     from django.core.exceptions import ImproperlyConfigured
     if request.method=='POST':
+        actions = {'terminals': (), 'register': ('',), 'gateway': ('gateway_tls_init',),
+                   'pairing': ('approve_worker_pairing', 'worker_install_command', 'worker_apply_preset',
+                               'remote_invite', 'remote_revoke'),
+                   'recovery': ('Install', 'Disable', 'Status', 'reload_services')}
+        if section in actions and request.POST.get('action', '') not in actions[section]:
+            return HttpResponse('Unsupported action for this page', status=405)
+        if request.POST.get('action')=='approve_worker_pairing':
+            from operations.remote_hosts import approve_pairing
+            host=get_object_or_404(WorkerHost,pk=request.POST.get('host'),enabled=True)
+            try:
+                approve_pairing(request.user, host.pk, request.POST.get('code'))
+            except ValidationError as exc:
+                return JsonResponse({'error':' '.join(exc.messages)},status=400)
+            return JsonResponse({'message':f'{host.label} approved. The installer will continue on Windows. Check the machine heartbeat after installation.'})
+        if request.POST.get('action')=='worker_install_command':
+            from operations.worker_release import installation_command
+            try:
+                return JsonResponse({'command':installation_command(),
+                    'message':'Copy this whole command into administrator PowerShell on the new Windows machine.'})
+            except ValidationError as exc:
+                return JsonResponse({'error':' '.join(exc.messages)},status=400)
+        if request.POST.get('action')=='worker_apply_preset':
+            from operations.worker_release import apply_reviewed_preset
+            host=get_object_or_404(WorkerHost,pk=request.POST.get('host'),enabled=True)
+            try:
+                apply_reviewed_preset(request.user,host.pk,int(request.POST.get('preset','')))
+            except (ValueError,TypeError,ValidationError) as exc:
+                return JsonResponse({'error':' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Choose a reviewed preset.'},status=400)
+            return JsonResponse({'message':'Reviewed broker preset applied to '+host.label+'.'})
+        if request.POST.get('action') in ('remote_invite','remote_revoke'):
+            from operations.remote_hosts import invite, revoke
+            host=get_object_or_404(WorkerHost,pk=request.POST.get('host'))
+            try:
+                if request.POST['action']=='remote_invite':
+                    return JsonResponse({'message':'Copy this invitation to the Windows installer within 10 minutes.',
+                                         'invitation':invite(request.user,host.pk)})
+                revoke(request.user,host.pk)
+                return JsonResponse({'message':'Windows worker access revoked.'})
+            except ValidationError as exc:
+                return JsonResponse({'error':' '.join(exc.messages)},status=400)
+        # Only the two small machine editors use this response contract.
+        machine_editor = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                          and request.POST.get('action') in ('resize','rename'))
         try:
             if request.POST.get('action')=='reload_services':
                 from operations.host_reload import reload_services
@@ -776,31 +1056,99 @@ def host_setup(request):
             if request.POST.get('action') in ('Install','Disable','Status'):
                 from operations.managed_host import schedule_recovery
                 host=get_object_or_404(WorkerHost,pk=request.POST.get('host'))
-                messages.info(request,schedule_recovery(host,request.user,request.POST['action']))
-                return redirect('host-setup')
+                detail = schedule_recovery(host,request.user,request.POST['action'])
+                if request.POST['action'] == 'Status' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'message': detail})
+                messages.info(request,detail)
+                return redirect('host-recovery')
             if request.POST.get('action')=='gateway_tls_init':
                 gateway_tls.initialize()
                 messages.success(request,'Local TLS created. Configure its CA path before starting the gateway. No trading was started.')
+                return redirect('host-gateway')
+            if request.POST.get('action')=='resize':
+                from operations.host_setup import resize_host
+                host=resize_host(request.user,request.POST.get('name'),int(request.POST.get('capacity','')),int(request.POST.get('previous','')))
+                message = f'{host.label} now has a limit of {host.capacity} terminal slots.'
+                if machine_editor:
+                    return JsonResponse({'message':message,'label':host.label,'capacity':host.capacity,'counts':machine_counts(machines_with_counts().get(pk=host.pk))})
+                messages.success(request,message)
                 return redirect('host-setup')
-            save_host(request.user,request.POST.get('name'),request.POST.get('label'),
+            host=save_host(request.user,request.POST.get('name'),request.POST.get('label'),
                 int(request.POST.get('capacity','')),int(request.POST.get('concurrency','')))
+            if machine_editor:
+                return JsonResponse({'message':'Machine name saved.','label':host.label,'capacity':host.capacity,'counts':machine_counts(machines_with_counts().get(pk=host.pk))})
             messages.success(request,'Hosting entry saved. No service or trading worker was started.')
         except (ValidationError,ValueError,TypeError,ImproperlyConfigured) as exc:
-            if request.POST.get('action')=='reload_services':
+            if machine_editor or request.POST.get('action')=='reload_services' or (request.POST.get('action')=='Status' and request.headers.get('X-Requested-With')=='XMLHttpRequest'):
                 return JsonResponse({'error':'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check the selected machine.'},status=400)
             messages.error(request,'; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check the capacity and concurrency fields')
+            return redirect(request.path)
         return redirect('host-setup')
-    try:tls=gateway_tls.status()
-    except ValidationError:tls=None
-    from portal.tables import paginate
-    try:
-        hosts,paging,headers=paginate(request,WorkerHost.objects.annotate(used=Count('slots')),{'name':'name'},'name')
-    except ValueError:return HttpResponse('Invalid table query',status=400)
     from django.conf import settings
+    from portal.tables import paginate
     import os
-    for host in hosts:
-        host.can_reload=bool(os.name=='nt' and host.enabled and host.name==settings.LOCAL_MT5_NODE)
-    return render(request,'portal/host_setup.html',dict(title='Windows hosting',tls=tls,hosts=hosts,paging=paging,headers=headers))
+
+    titles = {'limits': 'Windows terminal limits', 'terminals': 'Windows terminal slots', 'register': 'Register a Windows machine', 'pairing': 'Worker pairing', 'gateway': 'Gateway certificate', 'recovery': 'Trading service recovery'}
+    context = {'title': titles[section], 'hosting_template': f'portal/hosting/{section}.html'}
+    if section == 'gateway':
+        try:
+            context['tls'] = gateway_tls.status(allow_expired=True)
+        except ValidationError:
+            context['tls'] = None
+    elif section == 'terminals':
+        from operations.host_setup import inventory_slots, slot_inventory_rows
+        from .tables import paginate_ordered
+        from django.db.models import Q
+        try:
+            inventory=inventory_slots()
+            if request.GET.get('machine'):
+                inventory=inventory.filter(host__name=request.GET['machine'])
+            search=request.GET.get('slot_search','').strip()
+            if len(search)>254:raise ValueError('Search too long')
+            if search:
+                inventory=inventory.filter(Q(name__icontains=search)|Q(host__name__icontains=search)|
+                    Q(host__display_name__icontains=search)|Q(terminalcleanup__label__icontains=search)|
+                    Q(terminalpreparation__account__label__icontains=search)|Q(assignment__account__label__icontains=search)|
+                    Q(terminalpreparation__account__owner__email__icontains=search)|Q(assignment__account__owner__email__icontains=search))
+            slot_page,slot_paging=paginate_ordered(request,inventory,prefix='slot_')
+        except ValueError:
+            return HttpResponse('Invalid table query', status=400)
+        context.update(slots=slot_inventory_rows(slot_page), slot_paging=slot_paging, slot_search=search)
+    elif section == 'recovery':
+        hosts = list(WorkerHost.objects.filter(name=settings.LOCAL_MT5_NODE, enabled=True))
+        for host in hosts:
+            host.can_reload = os.name == 'nt'
+        context['hosts'] = hosts
+    elif section in ('limits', 'pairing'):
+        if section == 'limits':
+            rows = machines_with_counts()
+        else:
+            rows = WorkerHost.objects.filter(enabled=True, mode='mt5_readonly').exclude(
+                name=settings.LOCAL_MT5_NODE).select_related('hostconnection')
+        if request.GET.get('machine'):
+            rows = rows.filter(name=request.GET['machine'])
+        try:
+            hosts, paging, headers = paginate(request, rows, {'name': 'name'}, 'name')
+        except ValueError:
+            return HttpResponse('Invalid table query', status=400)
+        context.update(hosts=hosts, paging=paging, headers=headers)
+        if section == 'limits':
+            for host in hosts:
+                host.counts = machine_counts(host)
+        else:
+            from operations.worker_release import compatible_presets
+            context['reference_host'] = settings.WORKER_REFERENCE_HOST
+            if settings.WORKER_RELEASE_DIR and settings.REMOTE_WORKER_ORIGIN:
+                context['installer_url'] = settings.REMOTE_WORKER_ORIGIN.rstrip('/') + '/setup/windows/'
+            for host in hosts:
+                host.remote_capable = True
+                if host.heartbeat_at and not settings.WORKER_REFERENCE_HOST:
+                    try:
+                        host.reviewed_presets = list(compatible_presets().exclude(template__host=host)
+                                                     .order_by('template__broker', 'pk')[:25])
+                    except ValidationError:
+                        host.reviewed_presets = []
+    return render(request, 'portal/host_setup.html', context)
 
 
 @never_cache
@@ -817,6 +1165,8 @@ def account_operations(request, account_id):
             try:
                 if request.POST.get('action') == 'relocate':
                     result = relocate_observer(request.user, account_id, request.POST.get('terminal_path', ''), source='web')
+                    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                        return JsonResponse({'message':'Replacement terminal verified. The next observer check will refresh its status.'})
                     messages.success(request, result['status']+'. The next observer check will refresh status.')
                     return redirect('account-operations', account_id=account_id)
                 receipt, created = control_observer(request.user, account_id, request.POST.get('action'),
@@ -824,6 +1174,8 @@ def account_operations(request, account_id):
                 messages.success(request, f'{receipt.result_code}. '+
                     ('Request recorded; status below shows subsequent observations.' if created else 'Existing request returned; no duplicate operation.'))
             except (ValidationError, PermissionDenied) as exc:
+                if request.POST.get('action') == 'relocate' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'error':' '.join(exc.messages) if isinstance(exc, ValidationError) else 'Owner access required.'},status=400)
                 messages.error(request, ' '.join(exc.messages) if isinstance(exc, ValidationError) else 'Owner access required')
             return redirect('account-operations', account_id=account_id)
         status = account_status(request.user, account_id)
@@ -878,8 +1230,11 @@ def action(request, action):
 
 
 @never_cache
-@require_http_methods(["GET"])
+@require_http_methods(["GET","POST"])
 def workspace(request,page='overview',account_id=None,customer_id=None):
+    if request.method == 'POST' and page != 'profile':
+        from django.http import HttpResponseNotAllowed
+        return HttpResponseNotAllowed(['GET'])
     if not allowed(request):return redirect('/login/')
     if page not in PAGES:raise Http404
     root=request.user.is_superuser
@@ -909,6 +1264,16 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
        'mobile_nav':[(p,PAGES[p]) for p in menu[:3]]+[('more','More')]}
     c['selected_customer']=selected_customer
     c['account_scope']=request.GET.get('scope','')
+    if page == 'profile':
+        name_form = forms.ProfileNameForm(request.POST if request.method == 'POST' else None,
+            initial={'first_name':request.user.first_name, 'last_name':request.user.last_name})
+        if request.method == 'POST' and name_form.is_valid():
+            request.user.first_name = name_form.cleaned_data['first_name']
+            request.user.last_name = name_form.cleaned_data['last_name']
+            request.user.save(update_fields=['first_name', 'last_name'])
+            messages.success(request, 'Profile name updated.')
+            return redirect('/profile/')
+        c['name_form'] = name_form
     try:
         metadata_request=copy.copy(request)
         if page!='accounts' or account_id:
@@ -958,13 +1323,28 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                     row['activated']=True
                 if (row['access_notice'] or {}).get('unselected'):
                     row['activated']=False
-        if page=='accounts' and not account_id:
+        if page=='accounts':
             from operations.models import BrokerEnrollment, TerminalCleanup
-            c['terminal_cleanups'] = TerminalCleanup.objects.filter(owner=selected_customer or request.user).order_by('label')
-            # Limit this lookup to accounts already selected by tenant-scoped pagination.
-            states = {str(key):code for key,code in BrokerEnrollment.objects.filter(pk__in=[row['id'] for row in c['accounts']]).values_list('pk','code')}
-            for row in c['accounts']:
-                row['connection_code'] = states.get(row['id'])
+            if not account_id:
+                subject = selected_customer or request.user
+                from .tables import paginate_ordered
+                try:
+                    c['terminal_cleanups'], c['cleanup_page'] = paginate_ordered(request,
+                        TerminalCleanup.objects.filter(owner=subject).order_by('label','pk'),prefix='cleanup_')
+                except ValueError:
+                    return HttpResponse('Invalid cleanup page', status=400)
+                if not subject.is_superuser:
+                    from billing.customer_access import REGISTRATION_ACCESS_STATES, trading_access
+                    from billing.models import Subscription
+                    from trading.models import TradingAccount
+                    sub = Subscription.objects.select_related('package').filter(owner=subject).first()
+                    entitlement = trading_access(subject, sub)
+                    limit = entitlement['slots'] if entitlement['state'] in REGISTRATION_ACCESS_STATES else 0
+                    added = TradingAccount.objects.filter(owner=subject).count()
+                    c['account_usage'] = {'added':added, 'remaining':max(0, limit-added), 'limit':limit}
+            states = {str(key):code for key,code in BrokerEnrollment.objects.filter(pk__in=keys).values_list('pk','code')}
+            for row in displayed:
+                row['connection_code'] = states.get(str(row['id']))
         if page=='trades':
             from reporting import outcome_views
             from .tables import link
@@ -972,7 +1352,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             if mode not in ('accounting','allocations','signals'):raise Http404('Unknown report')
             c['report_mode']=mode
             c['report_tabs']=[dict(label=label,active=mode==key,url=link(request,view=key,page=1,sort=None,state=None))
-                for key,label in [('accounting','Broker accounting'),('allocations','TP1 / TP2 outcomes'),('signals','Signal outcomes')]]
+                for key,label in [('accounting','Broker accounting'),('allocations','Take-profit outcomes'),('signals','Signal outcomes')]]
             c['report']=read(request,reporting.reports if mode=='accounting' else outcome_views.outcomes)
             c['query']=request.GET.urlencode()
             selected_scope=reporting.scope(request)
@@ -1015,7 +1395,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 forms.field('slots','Account slots','number',1),forms.field('days','Trial days (blank uses owner default)','number',required=False)])
             for customer in c['customers']:
                 sub=customer['subscription']
-                if sub:customer['form']=forms.form('extend','Grant extension',[forms.field('days','Extension days','number'),forms.field('reason','Extension reason'),forms.field('expected_revision','','hidden',sub['revision'])],target=sub['id'],note='Trial days add to its end. Paid extensions are the total days beyond original expiry.')
+                if sub and not sub.get('awaiting_activation'):customer['form']=forms.form('extend','Grant extension',[forms.field('days','Extension days','number'),forms.field('reason','Extension reason'),forms.field('expected_revision','','hidden',sub['revision'])],target=sub['id'],note='Trial days add to its end. Paid extensions are the total days beyond original expiry.')
             for item in c['requests']:
                 item['form']=forms.form('extension_decision','Save decision',[forms.field('approve','Decision','select',options=[('false','Decline'),('true','Approve within policy')]),forms.field('reason','Decision reason')],target=item['id'])
     except PageError as exc:
@@ -1160,7 +1540,8 @@ def signal_history(request,account_id):
     from operations.models import LiveSignalDelivery
     from .tables import paginate
     account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
-    query=LiveSignalDelivery.objects.filter(account=account).select_related('receipt')
+    query=LiveSignalDelivery.objects.filter(account=account).select_related(
+        'receipt__fallback_review' if request.user.is_superuser else 'receipt')
     if request.GET.get('state') in ('queued','claimed','done'):query=query.filter(state=request.GET['state'])
     mid=request.GET.get('message','').strip()
     if mid:

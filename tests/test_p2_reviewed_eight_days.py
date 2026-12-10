@@ -16,6 +16,19 @@ class ReviewedLanguageTests(TestCase):
     def intent(self,text):
         return understand(self.f.event(text,99),'fxtradingvision_vip')
 
+    def test_december_management_keeps_scope_and_conditions(self):
+        for suffix in ('We continue tomorrow', 'We try again later'):
+            op, = self.intent('Close here at entry\n\n' + suffix).operations
+            self.assertEqual((op.action, op.condition), ('CLOSE', 'ENTRY_AT_OR_BETTER'))
+        stop = 'I am moving SL to 3683 to be safe from wicks.\n\nI don’t like how gold is moving.'
+        op, = self.intent(stop).operations
+        self.assertEqual((op.action, op.scope, op.price), ('AMEND_SL', 'CONTEXT', '3683'))
+        for claim in ('TP 1 & 2 are BOTH hit ✅', 'TP 1 & 2 & 3 are ALL hit ✅'):
+            text = claim + '\n\n+ 90 pips profit secured 🔥🔥🔥\n\nMove your SL back to entry.'
+            ops = self.intent(text).operations
+            self.assertEqual([o.action for o in ops], ['CLAIM','CLAIM','MOVE_SL_TO_ENTRY'])
+            self.assertEqual(self.intent(text + '\nOnly if I confirm').operations, ())
+
     def test_reviewed_open_variants_and_annotations(self):
         for text in ('OPEN AGAIN NEW GOLD SELLS','OPEN NEW GOLD ZELLS',
                      'OPEN NEE GOLD SELLS','OPEN NEW GOLD BUYSSS','OK.\nOPEN GOKD SELLS',
@@ -23,11 +36,26 @@ class ReviewedLanguageTests(TestCase):
                      'OPEN EXTRA GOLD BUYS\nEXPECTING A PUSH','OPEN ALSO EXTRA GOLD SELLS',
                      'OPEN MORE SELLS','OPEN EXTRA GOLD BUYS\nDOUBLE LOTSIZE\nWE GONNA PUMP',
                      'ANYONE WITH BALLS\nOPEN EXTRA GOLD SELLS','OPEN GOLD SELLS!!! 🚀',
-                     'FUCK IT OPEN GOLD SELLS AGAIN'):
+                     'FUCK IT OPEN GOLD SELLS AGAIN','Open extra gold sella','OPEN GOLD SELLE',
+                     'I see bearish volume gonna shoot it\nOpen gold selle'):
             with self.subTest(text=text):
                 intent=self.intent(text)
                 self.assertEqual(intent.status,'INTERPRETED',intent)
                 self.assertEqual(sum(o.action in ('PRECURSOR','ADD') for o in intent.operations),1)
+
+    def test_group_close_side_close_and_short_limit_remove(self):
+        for text,scope,side,condition in [
+            ('Close here','CONTEXT',None,None),
+            ('Close now at entry wait for my next trade','CONTEXT',None,'ENTRY_AT_OR_BETTER'),
+            ('Close the sells here','SIDE','SELL',None),
+            ('Close all buy trades','SIDE','BUY',None),
+        ]:
+            op,=self.intent(text).operations
+            self.assertEqual((op.action,op.scope,op.side,op.condition),('CLOSE',scope,side,condition))
+        event=self.f.event('Remove sell-limit.',4,reply_to_message_id=2)
+        parsed=parse_observation(event,'fxtradingvision_vip','a'*64)
+        self.assertEqual((parsed.action,parsed.side),('CANCEL','SELL'))
+        self.assertEqual(parse_observation(replace(event,reply_to_message_id=None),'fxtradingvision_vip','a'*64).status,'UNPARSED')
 
     def test_negations_unknown_conditions_and_other_instruments_never_become_orders(self):
         for text in ('DO NOT OPEN GOLD SELLS','OPEN GOLD SELLS IF IT DROPS',
@@ -97,6 +125,18 @@ class ReviewedLanguageTests(TestCase):
         f.emit('CLOSE GOLD BUYS AROUND ENTRY',4,reply_to_message_id=1)
         self.assertEqual(self.h.protection(),before)
         self.assertFalse(f.c.engine.read()['halted'])
+
+    def test_close_here_targets_current_group_and_remaining_runner(self):
+        f=self.f;f.emit('OPEN GOLD SELLS',1);original=self.h.protection()
+        f.emit('OPEN EXTRA GOLD SELLS',2)
+        f.m.raw.bid=2994;f.m.raw.ask=2994.2
+        f.emit('Close TP1 here',3,reply_to_message_id=2)
+        self.assertEqual(len(f.n.positions),3)
+        f.emit('Close here',4)
+        self.assertEqual(self.h.protection(),original)
+        f.emit('OPEN EXTRA GOLD SELLS',5)
+        f.emit('Close the sells here',6)
+        self.assertFalse(f.n.positions)
 
     def test_reentry_size_typo_remains_owner_sized(self):
         f=self.f;self.h.details(1)

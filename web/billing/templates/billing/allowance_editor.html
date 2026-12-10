@@ -1,0 +1,10 @@
+{% if request.user.is_superuser and access_state.state == 'paid' and sub.package.billing_type == 'monthly' and sub.package.mode != 'fixed' and not sub.cancelled_at %}
+<details data-edit-modal data-heading="Trading account allowance" data-subject="{{ billing_owner.email }}" class="seat-editor"><summary class="panel-action strong">Edit account allowance</summary>
+  <form method="post" data-billing-form class="billing-form">{% csrf_token %}
+    <input type="hidden" name="action" value="allowance"><input type="hidden" name="previous_slots" value="{{ sub.slots }}">
+    <p>The allowance changes immediately. The next monthly invoice uses {{ sub.package.currency }} {{ renewal_unit }} per {{ sub.package.bundle_size }} account{{ sub.package.bundle_size|pluralize }}. Settled invoices keep their original amount.</p>
+    <label>Trading accounts allowed<input type="number" name="slots" min="{{ sub.package.bundle_size }}" max="1000" step="{{ sub.package.bundle_size }}" value="{{ sub.slots }}" required></label>
+    <label>Reason for change<input name="reason" maxlength="300" required></label><button class="primary" type="submit">Save allowance</button>
+  </form>
+</details>
+{% endif %}

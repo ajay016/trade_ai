@@ -1,6 +1,6 @@
 {% load presentation %}
 <section class="broker-reports" aria-label="Broker reports">
-  <div class="section-heading"><div><h2>Broker account reports</h2><p>Saved account snapshots. Live worker status is shown in Operations.</p></div></div>
+  <div class="section-heading"><div><h2>Broker account reports</h2><p>Balances, positions and deals as of the capture time shown below.</p></div></div>
   {% for snapshot in broker_data.snapshots %}
   <article class="panel broker-report {% if not snapshot.available %}capture-empty{% endif %}">
     <div class="section-heading"><h3>{{ snapshot.label }}</h3>{% if snapshot.available %}<span class="badge {% if snapshot.stale %}paused{% else %}ready{% endif %}">{% if snapshot.stale %}Stale capture{% else %}Recent capture{% endif %}</span>{% endif %}</div>

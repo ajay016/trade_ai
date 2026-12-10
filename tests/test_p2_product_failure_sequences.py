@@ -64,6 +64,8 @@ class ProductFailureSequences(TestCase):
     def outage_sequence(self, iterations):
         self.p.send('OPEN GOLD BUYS',20)
         original_ids={p.identifier for p in self.f.n.positions}
+        tp1 = next(a['position_id'] for a in self.f.b.read()['attempts'].values()
+                   if a['request']['allocation'] == 1)
         sends=len(self.f.n.sends)
         with patch.object(self.f.b.source,'check_identity',side_effect=AccountInfoUnavailable()):
             self.c.last_reconciled=None
@@ -72,7 +74,8 @@ class ProductFailureSequences(TestCase):
                 self.assertIsNone(self.c.execution_error)
                 self.assertIsNotNone(self.c.broker_error)
                 if index==5:
-                    self.f.n.close(0,5);self.f.n.deals[-1].magic=0
+                    self.f.n.close(next(i for i,p in enumerate(self.f.n.positions) if p.identifier==tp1),5)
+                    self.f.n.deals[-1].magic=0
                     self.f.n.deals[-1].time_msc=int(self.f.clock.now().timestamp()*1000)
                 if index==10:self.a.send('OPEN EXTRA GOLD BUYS',21,20)
         self.assertEqual(len(self.f.n.sends),sends)

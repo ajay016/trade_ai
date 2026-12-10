@@ -87,10 +87,25 @@ class RuntimeControlTests(NativeAuthorizationFixtures,TestCase):
         from .models import AccountProcess
         AccountProcess.objects.create(account=self.a,host=self.approval.slot.host,supervisor=uuid4(),state='BLOCKED',revision=0)
         preset=SimpleNamespace(template=SimpleNamespace(host=self.approval.slot.host),actor=self.root)
-        with override_settings(WORKER_GATEWAY_ENABLED=True),patch('operations.automation.preset_for',return_value=preset),patch('operations.automation.ensure_host') as host,patch('operations.managed_host.observed',return_value={'account_resume_supported':True}),patch('operations.account_activity.activities',return_value={str(self.a.pk):{'state':'Needs attention'}}),patch('operations.automation.config.reconcile') as broker:
+        with override_settings(WORKER_GATEWAY_ENABLED=True),patch('operations.automation.preset_for',return_value=preset),patch('operations.automation.ensure_host') as host,patch('operations.managed_host.observed',return_value={'account_resume_supported':True}),patch('operations.automation.config.reconcile') as broker:
             message=resume_automation(self.user,self.a.pk,uuid4())
             self.assertIn('Resume requested',message);host.assert_called_once();broker.assert_not_called()
+            self.assertIn('already requested',resume_automation(self.user,self.a.pk,uuid4()))
         self.assertEqual(RuntimeControlEvent.objects.get().action,'resume')
+
+    def test_resume_remains_pending_until_host_observes_new_revision(self):
+        from .account_activity import activities
+        from .models import AccountProcess
+        process=AccountProcess.objects.create(account=self.a,host=self.approval.slot.host,supervisor=uuid4(),
+                                              state='BLOCKED',revision=0)
+        event=self.command('resume',actor=self.user,own_account=True)
+        def snapshot():
+            return activities([self.a],include_access=False)[str(self.a.pk)]
+        self.assertTrue(snapshot()['resume_pending'])
+        process.revision=event.revision
+        process.save(update_fields=['revision'])
+        self.assertFalse(snapshot()['resume_pending'])
+        self.assertEqual(snapshot()['state'],'Needs attention')
 
     def test_customer_resume_still_requires_subscription(self):
         self.sub.trial_end=self.now;self.sub.save()
@@ -109,6 +124,11 @@ class RuntimeControlTests(NativeAuthorizationFixtures,TestCase):
         AccountRuntimeControl.objects.update_or_create(account=self.b,defaults={'desired':'running'})
         with self.assertRaisesMessage(ValidationError,'ACCOUNT_CAPACITY_REQUIRES_REVIEW'):
             self.command('start')
+        from billing.commercial import configure_policy
+        from .entry_access import subscription_access
+        configure_policy(self.root, trial_account_limit=2)
+        self.assertTrue(subscription_access(self.a)['eligible'])
+        configure_policy(self.root, trial_account_limit=1)
         AccountRuntimeControl.objects.update_or_create(account=self.a,defaults={'desired':'running'})
         self.command('restart')
         self.assertEqual(AccountRuntimeControl.objects.get(account=self.a).desired,'running')

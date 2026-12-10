@@ -11,6 +11,7 @@ from django.utils import timezone
 from .models import PackageVersion, Invoice, CryptoCheckout, CryptoPayment, CryptoEvent
 from .commercial import choose_plan, record_payment, payment_balance
 from .nowpayments import checkout, verify_payment, decode_signed
+from .nowpayments import minimum_payment
 from .services import entitlement
 
 
@@ -19,6 +20,8 @@ from .services import entitlement
     REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CryptoTests(TestCase):
     def setUp(self):
+        self.enterContext(override_settings(NOWPAYMENTS_USDT_NETWORKS='usdtbsc'))
+        self.enterContext(patch('billing.nowpayments.minimum_payment', return_value=Decimal('1')))
         U=get_user_model()
         self.owner=U.objects.create_superuser('root','root@example.test','fixture-password')
         self.user=U.objects.create_user('customer','customer@example.test','fixture-password')
@@ -48,6 +51,142 @@ class CryptoTests(TestCase):
             self.assertEqual(checkout(self.user,self.invoice.pk).pk,item.pk);call.assert_not_called()
         self.assertEqual(item.amount,100)
 
+    @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
+    def test_can_pay_with_no_windows_hosts_and_add_account_waits(self):
+        from operations.models import CapacityNotice, WindowsSeat
+        from trading.services import create_draft_account
+        from trading.tests import KEY, paid_payload
+        item = self.create()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.verify(item)
+        self.invoice.refresh_from_db()
+        self.assertIsNotNone(self.invoice.paid_at)
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
+        self.assertTrue(CapacityNotice.objects.filter(owner=self.user, stage='payment').exists())
+        with self.settings(ACCOUNT_FINGERPRINT_KEY=KEY), self.assertRaises(ValidationError) as wait:
+            create_draft_account(self.user, paid_payload())
+        self.assertEqual(wait.exception.message, 'We’ll email you as soon as you can add your MT5 account. There’s nothing you need to do in the meantime.')
+        self.assertTrue(CapacityNotice.objects.filter(owner=self.user, stage='account').exists())
+
+    def test_hosted_result_urls_and_customer_return_after_sign_in(self):
+        url = f'/billing/invoices/{self.invoice.pk}/result/'
+        with patch('billing.nowpayments.api', return_value={'id':'1001','invoice_url':'https://nowpayments.io/payment/?iid=1001'}) as api:
+            checkout(self.user, self.invoice.pk)
+        payload = api.call_args.args[2]
+        self.assertEqual(payload['success_url'], 'https://billing.example.test'+url)
+        self.assertEqual(payload['cancel_url'], payload['success_url']+'?cancelled=1')
+        self.assertRedirects(self.client.get(url+'?cancelled=1'), '/login/', fetch_redirect_response=False)
+        result = self.client.post('/login/', {'email':self.user.email,'password':'fixture-password'})
+        self.assertRedirects(result, url+'?cancelled=1')
+        self.assertContains(self.client.get(result.url), 'Checkout cancelled')
+        self.assertContains(self.client.get(url+'?status=finished'), 'Awaiting payment confirmation')
+        self.invoice.refresh_from_db()
+        self.assertIsNone(self.invoice.paid_at)
+        self.verify(CryptoCheckout.objects.get(invoice=self.invoice))
+        self.assertContains(self.client.get(url+'?cancelled=1'), 'Payment successful')
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_return_to_subscription_after_handoff_shows_result_once(self):
+        self.create()
+        self.client.force_login(self.user)
+        checkout_url = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        handoff = self.client.post(checkout_url, {'action':'pay'})
+        self.assertEqual(handoff.url, 'https://nowpayments.io/payment/?iid=1001')
+        self.assertRedirects(self.client.get('/billing/'), f'/billing/invoices/{self.invoice.pk}/result/')
+        self.assertEqual(self.client.get('/billing/').status_code, 200)
+
+    def test_gateway_receives_the_invoiced_discount_after_the_offer_ends(self):
+        from .commercial import revise_package
+        revise_package(self.owner, self.package.pk, {
+            'discount_percent':Decimal('25'), 'discount_reason':'black_friday',
+            'discount_end':(timezone.now()+timedelta(days=1)).date(),
+        })
+        bill = choose_plan(self.other, self.package.pk, slots=4).invoices.get()
+        revise_package(self.owner, self.package.pk,
+                       {'discount_percent':None, 'discount_end':None, 'discount_reason':''})
+        with patch('billing.nowpayments.api', return_value={
+                'id':'1002','invoice_url':'https://nowpayments.io/payment/?iid=1002'}) as provider:
+            item = checkout(self.other, bill.pk)
+        self.assertEqual(item.amount, 75)
+        self.assertEqual(Decimal(provider.call_args.args[2]['price_amount']), 75)
+        bill.refresh_from_db()
+        self.assertIsNone(bill.paid_at)
+
+    @override_settings(NOWPAYMENTS_ENVIRONMENT='sandbox', NOWPAYMENTS_PUBLIC_URL='https://tunnel.example.test', PUBLIC_WEB_URL='http://localhost:8000')
+    def test_sandbox_warns_before_external_handoff_with_separate_callback_origin(self):
+        from .nowpayments import configuration
+        self.assertEqual(configuration(), ('sandbox','https://tunnel.example.test'))
+        self.client.force_login(self.user)
+        url = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        with patch('billing.nowpayments.api') as api:
+            response = self.client.post(url, {'action':'pay'}, follow=True)
+            self.assertContains(response, 'NOWPayments sandbox')
+            self.assertContains(response, 'Continue to test checkout')
+            api.assert_not_called()
+
+    def test_sandbox_requests_identify_the_billing_client(self):
+        from .nowpayments import api
+        with override_settings(NOWPAYMENTS_ENVIRONMENT='sandbox'), patch('billing.nowpayments.build_opener') as opener:
+            transport = opener.return_value.open
+            transport.return_value.__enter__.return_value.read.return_value = b'{"message":"OK"}'
+            self.assertEqual(api('GET', '/status', environment='sandbox'), {'message':'OK'})
+            request = transport.call_args.args[0]
+            self.assertEqual(request.full_url, 'https://api-sandbox.nowpayments.io/v1/status')
+            self.assertEqual(request.get_header('User-agent'), 'TradeHum-Billing/1.0')
+
+    def test_network_choice_binds_hosted_invoice_and_receipt(self):
+        path = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        self.client.force_login(self.user)
+        with override_settings(NOWPAYMENTS_USDT_NETWORKS='usdtbsc,usdttrc20'):
+            self.assertRedirects(self.client.post(path, {'action':'pay'}), path)
+            self.assertContains(self.client.get(path), 'Tron (TRC20)')
+            with patch('billing.nowpayments.api') as api:
+                for network in ('', 'btc', 'usdterc20'):
+                    response = self.client.post(path, {'action':'create', 'network':network})
+                    self.assertContains(response, 'Choose an available USDT network', status_code=400)
+                api.assert_not_called()
+                api.return_value = {'id':'1001','invoice_url':'https://nowpayments.io/payment/?iid=1001'}
+                self.client.post(path, {'action':'create', 'network':'usdttrc20'})
+                self.assertEqual(api.call_args.args[2]['pay_currency'], 'usdttrc20')
+        item = CryptoCheckout.objects.get(invoice=self.invoice)
+        self.assertEqual(item.pay_currency, 'usdttrc20')
+        self.assertEqual(self.verify(item).state, 'review')
+        self.invoice.refresh_from_db()
+        self.assertIsNone(self.invoice.paid_at)
+        self.assertFalse(CryptoPayment.objects.get().credited)
+
+    def test_small_bill_offers_manual_and_later_retry(self):
+        self.client.force_login(self.user)
+        path = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        with patch('billing.nowpayments.minimum_payment', return_value=Decimal('100.01')), patch('billing.nowpayments.api') as api:
+            response = self.client.post(path, {'action':'pay'})
+            self.assertContains(response, 'at least USD 100.01', status_code=400)
+            self.assertContains(response, 'manual payment', status_code=400)
+            api.assert_not_called()
+        self.assertFalse(CryptoCheckout.objects.exists())
+        self.assertEqual(self.create().state, 'ready')
+
+    def test_minimum_uses_invoice_units_and_fails_closed(self):
+        with patch('billing.nowpayments.api', return_value={'min_amount':4, 'fiat_equivalent':'4.02'}) as api:
+            self.assertEqual(minimum_payment('usdtbsc','USD','sandbox'), Decimal('4.02'))
+            self.assertIn('fiat_equivalent=usd', api.call_args.args[1])
+            self.assertEqual(minimum_payment('usdtbsc','USDT','sandbox'), Decimal('4'))
+            self.assertNotIn('fiat_equivalent', api.call_args.args[1])
+        for result in ({}, {'fiat_equivalent':'NaN'}, {'fiat_equivalent':0}):
+            with patch('billing.nowpayments.api', return_value=result), self.assertRaises(ValidationError):
+                minimum_payment('usdtbsc','USD','sandbox')
+
+    def test_legacy_checkout_keeps_receipt_for_review(self):
+        item = self.create()
+        item.pay_currency = ''
+        item.save(update_fields=['pay_currency'])
+        self.client.force_login(self.user)
+        page = self.client.get(f'/billing/invoices/{self.invoice.pk}/crypto/')
+        self.assertNotContains(page, item.url)
+        self.assertEqual(self.verify(item).state, 'review')
+        self.assertFalse(CryptoPayment.objects.get().credited)
+
     def test_timeout_is_durable_without_duplicate_creation(self):
         with patch('billing.nowpayments.api',side_effect=ValidationError('Timeout')) as call:
             item=checkout(self.user,self.invoice.pk)
@@ -66,6 +205,19 @@ class CryptoTests(TestCase):
         item=self.create()
         for status in ('waiting','confirming','confirmed','partially_paid','sending','expired','failed','refunded'):
             self.verify(item,payment_status=status);self.invoice.refresh_from_db();self.assertIsNone(self.invoice.paid_at)
+
+    def test_pay_click_after_network_confirmation_opens_local_status(self):
+        item = self.create()
+        self.verify(item, payment_status='confirming')
+        with patch('billing.nowpayments.api', return_value=self.receipt(item, payment_id='202',
+                payment_status='expired', actually_paid='0')):
+            self.assertEqual(verify_payment(item.pk, '202').state, 'pending')
+        # Earlier checkouts could be marked ready by the last refreshed reference.
+        CryptoCheckout.objects.filter(pk=item.pk).update(state='ready')
+        self.client.force_login(self.user)
+        url = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        self.assertRedirects(self.client.post(url, {'action':'pay'}), url)
+        self.assertNotContains(self.client.get(url), 'Open secure crypto checkout')
 
     def test_finished_underpayment_and_zero_do_not_settle(self):
         item=self.create()
@@ -92,6 +244,43 @@ class CryptoTests(TestCase):
         self.verify(item,updated_at=paid.isoformat())
         self.invoice.refresh_from_db();self.assertEqual(self.invoice.paid_at,paid)
 
+    def test_verified_provider_receipt_before_downgrade_start_schedules_one_cycle(self):
+        from .transitions import request_change
+        record_payment(self.owner, self.invoice.pk, amount=Decimal(100), currency='USD',
+                       paid_at=timezone.now(), method='bank', reference='initial')
+        self.sub.refresh_from_db()
+        boundary = self.sub.paid_through
+        smaller = PackageVersion.objects.create(name='Small', mode='fixed', price=50, bundle_size=2)
+        change = request_change(self.user, self.sub.pk, smaller.pk)
+        self.invoice = change.invoice
+        checkout_item = self.create()
+        paid = timezone.now()
+        for _ in range(2):
+            self.verify(checkout_item, updated_at=paid.isoformat())
+        change.refresh_from_db()
+        self.sub.refresh_from_db()
+        self.assertEqual((change.state, change.invoice.paid_at), ('scheduled', paid))
+        self.assertEqual((self.sub.paid_through, self.sub.slots), (boundary, 4))
+        self.assertEqual(entitlement(self.sub, boundary)['slots'], 2)
+        self.assertEqual(CryptoPayment.objects.filter(credited=True).count(), 1)
+
+    def test_verified_upgrade_receipt_is_credited_once_and_keeps_renewal_date(self):
+        from .transitions import request_change
+        paid = timezone.now()
+        record_payment(self.owner,self.invoice.pk,amount=Decimal(100),currency='USD',
+                       paid_at=paid,method='bank',reference='paid-current')
+        self.sub.refresh_from_db()
+        end = self.sub.paid_through
+        larger = PackageVersion.objects.create(name='Eight',mode='fixed',price=150,bundle_size=8)
+        change = request_change(self.user,self.sub.pk,larger.pk,8)
+        self.invoice = change.invoice
+        item = self.create()
+        for _ in range(2):
+            self.verify(item)
+        self.sub.refresh_from_db()
+        self.assertEqual((self.sub.slots,self.sub.paid_through),(8,end))
+        self.assertEqual(CryptoPayment.objects.filter(credited=True).count(),1)
+
     def test_sandbox_receipt_never_grants_operational_access(self):
         with override_settings(NOWPAYMENTS_ENVIRONMENT='sandbox'):
             item=self.create();self.assertEqual(self.verify(item).state,'sandbox_verified')
@@ -102,6 +291,11 @@ class CryptoTests(TestCase):
         record_payment(self.owner,self.invoice.pk,amount=Decimal(40),currency='USD',paid_at=timezone.now(),method='bank',reference='partial')
         item=self.create();self.assertEqual(item.amount,60)
         self.verify(item);self.invoice.refresh_from_db();self.assertEqual(payment_balance(self.invoice),0)
+        self.client.force_login(self.user)
+        document = self.client.get(f'/billing/invoices/{self.invoice.pk}/')
+        self.assertContains(document, 'Bank transfer')
+        self.assertContains(document, 'nowpayments · 101')
+        self.assertEqual([row['amount'] for row in document.context['receipts']], [60, 40])
 
     def test_manual_payment_race_preserves_receipt_without_double_access(self):
         item=self.create()
@@ -114,8 +308,34 @@ class CryptoTests(TestCase):
     def test_partial_manual_after_checkout_requires_review(self):
         item=self.create()
         record_payment(self.owner,self.invoice.pk,amount=Decimal(20),currency='USD',paid_at=timezone.now(),method='bank',reference='partial-later')
+        self.client.force_login(self.user)
+        url = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        with patch('billing.nowpayments.api') as api:
+            page = self.client.get(url)
+            self.assertContains(page, 'The invoice balance has changed')
+            self.assertContains(page, 'Check payment status')
+            self.assertNotContains(page, item.url)
+            for action in ('pay', 'create'):
+                page = self.client.post(url, {'action': action, 'open_provider': '1'})
+                self.assertContains(page, 'The invoice balance has changed', status_code=400)
+                self.assertNotContains(page, item.url, status_code=400)
+            api.assert_not_called()
         self.assertEqual(self.verify(item).state,'review')
         self.invoice.refresh_from_db();self.assertIsNone(self.invoice.paid_at)
+
+    def test_manual_receipt_during_provider_creation_stops_redirect(self):
+        def create_at_provider(*args, **kwargs):
+            record_payment(self.owner,self.invoice.pk,amount=Decimal(20),currency='USD',
+                           paid_at=timezone.now(),method='bank',reference='received-while-creating')
+            return {'id':'1001', 'invoice_url':'https://nowpayments.io/payment/?iid=1001'}
+        self.client.force_login(self.user)
+        with patch('billing.nowpayments.api', side_effect=create_at_provider) as api:
+            page = self.client.post(f'/billing/invoices/{self.invoice.pk}/crypto/', {'action':'pay'})
+        self.assertContains(page, 'The invoice balance has changed', status_code=400)
+        self.assertNotContains(page, 'https://nowpayments.io/payment/', status_code=400)
+        api.assert_called_once()
+        self.assertEqual(CryptoCheckout.objects.get().provider_invoice_id, '1001')
+        self.assertEqual(payment_balance(self.invoice), 80)
 
     def test_unauthorized_customer_cannot_read_or_pay_another_invoice(self):
         with self.assertRaises(PermissionDenied):checkout(self.other,self.invoice.pk)
@@ -133,10 +353,25 @@ class CryptoTests(TestCase):
         item=self.create();body={'order_id':str(item.pk),'payment_id':101,'payment_status':'finished'}
         raw=json.dumps(body).encode()
         signature=hmac.new(b'fixture-secret',json.dumps(body,sort_keys=True,separators=(',',':')).encode(),hashlib.sha512).hexdigest()
+        self.assertEqual(entitlement(self.sub)['state'], 'expired')
         with patch('billing.nowpayments.api',return_value=self.receipt(item)) as call:
             result=self.client.post('/payments/nowpayments/ipn/',data=raw,content_type='application/json',HTTP_X_NOWPAYMENTS_SIG=signature)
             self.assertEqual(result.status_code,200);self.assertEqual(call.call_args.args[:2],('GET','/payment/101'))
         self.invoice.refresh_from_db();self.assertIsNotNone(self.invoice.paid_at)
+        self.sub.refresh_from_db()
+        self.assertEqual(payment_balance(self.invoice), Decimal('0'))
+        self.assertEqual(entitlement(self.sub)['state'], 'paid')
+        self.client.force_login(self.user)
+        page = self.client.get(f'/billing/invoices/{self.invoice.pk}/crypto/')
+        self.assertContains(page, 'Payment confirmed. Your billing access has been updated.')
+        expiry = self.sub.paid_through
+        with patch('billing.nowpayments.api', return_value=self.receipt(item)):
+            duplicate = self.client.post('/payments/nowpayments/ipn/', data=raw,
+                content_type='application/json', HTTP_X_NOWPAYMENTS_SIG=signature)
+        self.assertEqual(duplicate.status_code, 200)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.paid_through, expiry)
+        self.assertEqual(CryptoPayment.objects.filter(credited=True).count(), 1)
 
     def test_invalid_signature_duplicate_keys_and_nonfinite_rejected(self):
         for raw in (b'{}',b'{"a":1,"a":2}',b'{"value":NaN}',b'[]',b'invalid'):
@@ -166,6 +401,12 @@ class CryptoTests(TestCase):
         self.invoice=other_sub.invoices.get();self.user=self.other
         item=self.create();self.verify(item);other_sub.refresh_from_db()
         self.assertIsNotNone(other_sub.profit_started_at)
+        from trading.services import create_draft_account
+        from trading.tests import KEY, paid_payload
+        with self.settings(ACCOUNT_FINGERPRINT_KEY=KEY, CAPACITY_HOSTLESS_FIXTURE=False), self.assertRaisesMessage(
+            ValidationError, 'We’ll email you as soon as you can add your MT5 account.'
+        ):
+            create_draft_account(self.other, paid_payload())
         now=timezone.now()
         self.invoice=Invoice.objects.create(subscription=other_sub,kind='profit',amount=10,currency='USD',period_start=now-timedelta(days=1),period_end=now,
             access_end=now,maximum_access_end=now,due_at=now)

@@ -9,6 +9,15 @@ from trading_app.p2.storage.journal import status_json
 
 
 class RuntimeClient(MessageClient):
+    def claim(self, account_id):
+        target = f'/v1/accounts/{UUID(account_id)}/message-claim/'
+        result = self.post(target, {'epoch':self.epoch, 'wait':True}, limit=131072)
+        if result.get('status') == 'WAKE':
+            # A notification carries no delivery or authority. Claim again with
+            # a new nonce and the normal route/lease checks.
+            return super().claim(account_id)
+        return result
+
     def with_rollover(self, lease, binding, now):
         value = lease.get('credential_rollover')
         if value is None:return self
@@ -30,10 +39,11 @@ class RuntimeClient(MessageClient):
     def close_claim(self,binding):
         return self.post(f'/v1/accounts/{binding.account_id}/close-claim/',{'epoch':self.epoch})
 
-    def close_grant(self,binding,account_key,settings_digest,command_id,effect_id,request_digest,request):
+    def close_grant(self,binding,account_key,settings_digest,command_id,effect_id,request_digest,request,*,limit_type=None):
         return self.post(f'/v1/accounts/{binding.account_id}/close-grant/',dict(epoch=self.epoch,
             account_key=account_key,settings_digest=settings_digest,identity=binding.identity_fingerprint,
-            terminal_path=binding.terminal_path,command_id=command_id,effect_id=effect_id,request_digest=request_digest,request=request))
+            terminal_path=binding.terminal_path,command_id=command_id,effect_id=effect_id,request_digest=request_digest,request=request,
+            **({'limit_type':limit_type} if limit_type is not None else {})))
 
     def close_ack(self,binding,command_id,snapshot):
         return self.post(f'/v1/accounts/{binding.account_id}/close-ack/',dict(epoch=self.epoch,
@@ -56,11 +66,13 @@ class AccountRuntime:
     Every iteration renews the *same* lease epoch before touching the controller.
     A lost lease requires a new explicit session, not an automatic takeover.
     """
-    def __init__(self, session, client, *, sleep=time.sleep):
+    def __init__(self, session, client, *, sleep=time.sleep, monotonic=time.monotonic):
         if not session.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
         self.session=session;self.client=client;self.sleep=sleep
         self.status_path=session.controller.broker.workspace/'runtime.json'
         self.failures=0
+        self.monotonic = monotonic
+        self.last_maintenance_ms = self.last_sleep_ms = None
 
     def report(self,state,**details):
         status_json(self.status_path,dict(account_id=self.session.binding.account_id,
@@ -72,6 +84,7 @@ class AccountRuntime:
         if controller.stopping() or controller.expired():
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
+        started = self.monotonic()
         lease=self.client.lease(self.session.binding,controller.settings.digest,
                                 controller.broker.account_key(),self.client.epoch)
         if lease.get('status')=='RUNTIME_STOP_REQUESTED' and lease.get('account_id')==self.session.binding.account_id:
@@ -87,11 +100,14 @@ class AccountRuntime:
             if expiry<=controller.clock():
                 raise ValueError('PRODUCT_POLICY_EXPIRED')
             controller.expires_at=expiry.isoformat()
+        controller.broker.trades_per_group = lease.get('trades_per_group', 2)
         controller.broker.lot_overrides = lease.get('lot_overrides', [])
         controller.broker.channel_lot_increases = lease.get('channel_lot_increases', False) is True
-        job=self.client.close_claim(self.session.binding)
+        lease_done = self.monotonic()
+        job = ({'status':'EMPTY'} if lease.get('close_pending') is False
+               else self.client.close_claim(self.session.binding))
         if job.get('status')!='EMPTY':
-            if job.get('status')!='OWNER_CLOSE_ALL':raise ValueError('OWNER_CLOSE_CLAIM_INVALID')
+            if job.get('status') not in ('OWNER_CLOSE_ALL','OWNER_CLOSE_SCOPED'):raise ValueError('OWNER_CLOSE_CLAIM_INVALID')
             from .account_close_all import CloseAllExecutor
             if not self.session.delivery_lock.acquire(blocking=False):raise ValueError('PRODUCT_OPERATION_BUSY')
             try:
@@ -101,11 +117,17 @@ class AccountRuntime:
             except (ValueError,OSError) as error:
                 self.report('OWNER_CLOSE_ALL_BLOCKED',last_error=safe_error(error),orders_enabled=False)
             finally:self.session.delivery_lock.release()
-            return 'OWNER_CLOSE_ALL'
+            if job.get('status')=='OWNER_CLOSE_ALL':return 'OWNER_CLOSE_ALL'
+            # Scoped actions take one bounded step per poll while ordinary
+            # signal and protection processing continues on the account.
         # The status monitor handles TP1 runner protection and conditional exits
         # even on quiet channels. Its existing per-send grants remain mandatory.
         controller.last_roundtrip=controller.clock().isoformat()
+        controller.poll_timings = dict(lease_ms=round(1000*(lease_done-started)),
+            close_check_ms=round(1000*(self.monotonic()-lease_done)),
+            previous_maintenance_ms=self.last_maintenance_ms, previous_sleep_ms=self.last_sleep_ms)
         result=process_once(self.session,self.client)
+        maintenance = self.monotonic()
         controller.status('CONNECTED_IDLE')
         if controller.broker_error and not controller.execution_error and controller.broker_unavailable_since:
             from trading_app.p2.shadow.inputs import timestamp
@@ -116,6 +138,7 @@ class AccountRuntime:
         self.report('EXECUTION_PAUSED' if controller.execution_error else 'RUNNING',
                     last_delivery=result['status'],last_error=controller.execution_error,
                     orders_enabled=False,interpretation='READ_CONTROLLER_REPORT_FOR_EXECUTION_READINESS')
+        self.last_maintenance_ms = round(1000*(self.monotonic()-maintenance))
         return result['status']
 
     def run(self,*,max_steps=None):
@@ -126,6 +149,7 @@ class AccountRuntime:
             while max_steps is None or steps<max_steps:
                 steps+=1
                 outcome=None
+                started = self.monotonic()
                 try:
                     outcome=self.step()
                     if outcome=='STOPPED':return
@@ -137,9 +161,16 @@ class AccountRuntime:
                     self.failures+=1
                     self.report('WAITING_FOR_GATEWAY',orders_enabled=False,last_error=safe_error(error))
                     if self.failures>=5:raise
-                # Drain bursts without adding two seconds per channel message;
-                # idle polling stays below the gateway's existing rate limit.
-                self.sleep(0 if outcome=='PROCESSING_RECORDED' else min(2**max(1,self.failures),15))
+                # Pace the whole idle cycle. Expensive protection checks already
+                # consumed the interval. A 0.8s idle cycle stays within the per-scope request budget.
+                delay = max(0, 0.8 - (self.monotonic()-started))
+                if self.failures:
+                    delay = min(2**self.failures, 15)
+                elif outcome == 'PROCESSING_RECORDED':
+                    delay = 0
+                sleep_started = self.monotonic()
+                self.sleep(delay)
+                self.last_sleep_ms = round(1000*(self.monotonic()-sleep_started))
         except BaseException as error:
             self.report('STOPPED' if isinstance(error,KeyboardInterrupt) else 'FAILED',
                         orders_enabled=False,last_error=safe_error(error))

@@ -21,7 +21,7 @@ def digest(value):
 
 
 @transaction.atomic
-def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command=None,*,at=None):
+def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command=None,*,at=None,additional_digests=()):
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
     control=AccountRuntimeControl.objects.filter(pk=account_id).first()
     emergency=bool(close_command and control and control.desired=='close_only')
@@ -50,11 +50,16 @@ def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings
     expires=min(now+timedelta(seconds=3),lease.expires_at,approval.expires_at)
     NativeGrantEvent.objects.create(account=account,worker=worker,epoch=epoch,operation=operation,
         request_digest=request_digest,code='NATIVE_SEND_GRANT_ISSUED',expires_at=expires)
+    if additional_digests:
+        NativeGrantEvent.objects.bulk_create([
+            NativeGrantEvent(account=account, worker=worker, epoch=epoch, operation=operation,
+                             request_digest=d, code='NATIVE_SEND_GRANT_ISSUED', expires_at=expires)
+            for d in additional_digests])
     return dict(account_id=str(account.pk),account_key=account_key,settings_digest=settings_digest,
         operation=operation,request_digest=request_digest,expires_at=expires.isoformat())
 
 
-def authorize(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,*,at=None,close_command=None):
+def authorize(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,*,at=None,close_command=None,additional_digests=()):
     """Trusted worker service only; authenticated transport must bind the caller.
 
     Denials persist separately from rolled-back authorization transactions.
@@ -69,7 +74,7 @@ def authorize(account_id,worker,epoch,operation,request_digest,account_key,setti
         raise ValidationError('INVALID_NATIVE_GRANT_REQUEST')
     worker=UUID(str(worker));account_id=UUID(str(account_id))
     try:
-        return _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command,at=at)
+        return _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command,at=at,additional_digests=additional_digests)
     except ValidationError as error:
         if TradingAccount.objects.filter(pk=account_id).exists():
             # Preserve the actionable reason without persisting exception text,
@@ -79,6 +84,17 @@ def authorize(account_id,worker,epoch,operation,request_digest,account_key,setti
             NativeGrantEvent.objects.create(account_id=account_id,worker=worker,epoch=epoch,
                 operation=operation,request_digest=request_digest,code=code)
         raise
+
+
+def authorize_entry_group(account_id, worker, *, request_digests, operation, **binding):
+    if (operation != 'entry' or not isinstance(request_digests, list) or len(request_digests) not in (2, 3)
+            or not all(digest(d) for d in request_digests) or len(set(request_digests)) != len(request_digests)):
+        raise ValidationError('INVALID_NATIVE_GRANT_REQUEST')
+    # All approval, slot, lease, billing and stop checks bind the same account
+    # under its row lock. Audit every leg, giving each the same expiry.
+    first = authorize(account_id, worker, operation='entry', request_digest=request_digests[0],
+                      additional_digests=request_digests[1:], **binding)
+    return {'grants':[dict(first, request_digest=d) for d in request_digests]}
 
 
 def approval_status(account_id):

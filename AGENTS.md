@@ -31,6 +31,7 @@ Use `docs/trading_system_blueprint.tex` as the authoritative product and enginee
 8. Add BTCUSD, then ETHUSD, one at a time.
 
 ## Coding expectations
+- For owner and customer directories, queues and histories that can grow, apply permissions and filters before server-side pagination. Use stable ordering and continuous row numbers. Give each independent list on a page its own pagination parameters. Keep older records reachable and use paged search for large selectors. Check a later page with more records than fit on the first page.
 - Make small, reviewable changes.
 - Add or update tests for any runtime code.
 - Never commit secrets, broker credentials, API keys, account numbers, or tokens.
@@ -67,6 +68,14 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
 - Update `docs/project_commands.md`, `docs/project_file_map.md`, and
   `docs/xauusd_research_plan.md` whenever commands, files/functions, current
   status, results, or the next plan change.
+- For a new or changed feature, maintain its change-impact entry in the file map:
+  identify the rule owner, callers, customer and owner screens, background jobs,
+  existing-data effects and regression tests that apply. Link detailed maps
+  such as `docs/billing_change_impact.md` and record what was verified in the handoff.
+  For trading or billing rule changes, update the affected row in
+  `docs/trading_billing_audit_20261126.md`. Count the distinct call sites
+  and screens checked when the change adds or removes a consumer. Record which
+  paths need edits, which were tested, and any live acceptance still outstanding.
 - Clearly distinguish code implemented, automated tests passed, operator command
   run, artifact inspected, and research conclusion reached.
 - Add concise comments around non-obvious safety, chronology, leakage,

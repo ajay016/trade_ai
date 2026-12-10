@@ -1,1 +1,23 @@
-{% include 'portal/icons.html' %}<aside class="sidebar" id="panel-navigation"><a class="brand" href="/overview/"><span class="brand-symbol" aria-hidden="true">↗</span><span>SignalDesk<small>TRADING WORKSPACE</small></span></a><p class="nav-label">{% if panel_owner %}OWNER WORKSPACE{% else %}YOUR WORKSPACE{% endif %}</p><nav aria-label="Workspace" class="side-nav">{% for item in panel_nav %}<a href="{{ item.url }}" {% if item.active %}class="active" aria-current="page"{% endif %}><span class="nav-glyph" aria-hidden="true"><svg class="desk-icon" aria-hidden="true"><use href="#desk-{{ item.key }}"></use></svg></span><span>{{ item.label }}</span>{% if item.active %}<i class="nav-dot" aria-hidden="true"></i>{% endif %}</a>{% endfor %}</nav><div class="sidebar-foot"><span class="avatar">{{ request.user.email|first|upper }}</span><div><strong>{% if panel_owner %}Owner workspace{% else %}Personal workspace{% endif %}</strong><small>{{ request.user.email }}</small></div></div></aside>
+{% load static %}{% include 'portal/icons.html' %}
+<aside class="sidebar" id="panel-navigation">
+  <a class="brand" href="/overview/"><img src="{% static 'portal/public/tradehum-logo.svg' %}" alt="TradeHum" width="142" height="34"></a>
+  <p class="nav-label">{% if panel_owner %}OWNER WORKSPACE{% else %}YOUR WORKSPACE{% endif %}</p>
+  <nav aria-label="Workspace" class="side-nav">
+    {% regroup panel_nav by group as groups %}
+    {% for group in groups %}
+      {% if group.grouper %}
+      <details class="sidebar-group" name="workspace-submenus"{% if group.grouper == panel_active_group %} open{% endif %}>
+        <summary><span class="nav-glyph" aria-hidden="true"><svg class="desk-icon"><use href="#desk-{{ group.list.0.key }}"></use></svg></span>{{ group.grouper }}</summary>
+        <div class="sidebar-children">
+      {% endif %}
+      {% for item in group.list %}
+        <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
+          {% if not group.grouper %}<span class="nav-glyph" aria-hidden="true"><svg class="desk-icon"><use href="#desk-{{ item.key }}"></use></svg></span>{% endif %}
+          <span>{{ item.label }}</span>
+        </a>
+      {% endfor %}
+      {% if group.grouper %}</div></details>{% endif %}
+    {% endfor %}
+  </nav>
+  <div class="sidebar-foot"><span class="avatar">{{ request.user.workspace_name|first|upper }}</span><div><strong>{{ request.user.workspace_name }}</strong><small>{% if panel_owner %}Owner{% else %}Customer{% endif %}</small></div></div>
+</aside>

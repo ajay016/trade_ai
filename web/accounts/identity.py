@@ -15,9 +15,10 @@ from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 from django.urls import reverse
+from django.template.loader import render_to_string
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
-from .models import User, AuthenticationAudit
+from .models import User, Country, AuthenticationAudit
 from .admin_throttle import reserve_attempt
 
 
@@ -33,25 +34,31 @@ GENERIC = {"status":"If this email is eligible, a verification or recovery email
 
 
 def mail_ready():
-    parsed = urlsplit(settings.PUBLIC_WEB_URL)
+    origin = settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL
+    parsed = urlsplit(origin)
     if not settings.IDENTITY_EMAIL_ENABLED or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/"):
         raise ImproperlyConfigured("Identity email delivery is not configured")
     if parsed.scheme != "https" and not (settings.DEBUG and parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost")):
         raise ImproperlyConfigured("Identity links require HTTPS outside local development")
     if not settings.DEBUG and (not settings.EMAIL_HOST or not settings.EMAIL_USE_TLS or settings.DEFAULT_FROM_EMAIL.endswith(".invalid")):
         raise ImproperlyConfigured("Production identity email requires an explicit TLS mail service")
+    return origin.rstrip('/')
 
 
 def send_identity(user, purpose):
-    mail_ready()
+    origin = mail_ready()
     generator = verification_token if purpose == "verify" else default_token_generator
     query = urlencode({"uid":urlsafe_base64_encode(force_bytes(user.public_id)), "token":generator.make_token(user)})
     route = "verify-email" if purpose == "verify" else "reset-password"
-    link = settings.PUBLIC_WEB_URL.rstrip("/") + reverse(route) + "?" + query
-    subject = "Verify your SignalDesk email" if purpose == "verify" else "Reset your SignalDesk password"
-    text = f"{subject}\n\n{link}\n\nThis link expires in 30 minutes. If you did not request this, ignore it. Never share the link."
+    link = origin + reverse(route) + "?" + query
+    subject = "Verify your TradeHum email" if purpose == "verify" else "Reset your TradeHum password"
+    minutes = settings.PASSWORD_RESET_TIMEOUT // 60
+    text = f"{subject}\n\n{link}\n\nThis link expires in {minutes} minutes. If you did not request this, ignore it. Never share the link."
     try:
-        if send_mail(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False) != 1:
+        html = render_to_string('accounts/identity_email.html', {
+            'subject':subject, 'link':link, 'verify':purpose == 'verify', 'name':user.first_name,
+            'minutes':minutes})
+        if send_mail(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False, html_message=html) != 1:
             raise OSError("Email was not accepted")
     except (OSError, smtplib.SMTPException):
         # Preserve the same public response for known/unknown addresses even when
@@ -87,21 +94,39 @@ def lookup(uid):
 
 @require_POST
 @never_cache
-def register(request):
+def register(request, *, web_signup=False):
     try:
         mail_ready()
-        body=payload(request,{"username","email","password"})
+        body=payload(request,{"username","email","password","confirm_password","first_name","last_name","country"})
+        if "confirm_password" in body and body["confirm_password"] != body["password"]:
+            raise ValidationError("Your passwords don’t match.")
         email=email_address(body)
         username=body.get("username",'user_'+uuid.uuid4().hex).strip()
         User._meta.get_field("username").clean(username,None)
-        candidate=User(username=username,email=email)
+        first_name = body.get("first_name", "").strip()
+        last_name = body.get("last_name", "").strip()
+        if not first_name or len(first_name) > 150 or len(last_name) > 150:
+            raise ValidationError("Enter your first name and keep each name within 150 characters.")
+        country = Country.objects.filter(pk=body.get("country", "").strip().upper()).first()
+        if country is None:
+            raise ValidationError("Choose a country from the list.")
+        candidate=User(username=username,email=email,first_name=first_name,last_name=last_name)
         validate_password(body["password"],candidate)
         if not reserve_attempt(request,email,"identity"):
             return JsonResponse({"error":"identity_rate_limited","detail":"Too many identity requests. Wait 15 minutes."},status=429)
         with transaction.atomic():
-            user=User.objects.create_user(username,email,body["password"],is_active=False,signup_pending=True)
+            user=User.objects.create_user(username,email,body["password"],is_active=False,signup_pending=True,
+                                          first_name=first_name,last_name=last_name,country=country)
             AuthenticationAudit.objects.create(user=user,action="signup_requested")
-        send_identity(user,"verify")
+            from operations.capacity import check_signup
+            check_signup(user)
+        if web_signup:
+            # A verified mailbox alone must never endorse a password chosen by somebody else.
+            request.session.cycle_key()
+            request.session['signup_proof'] = [str(user.public_id), user.get_session_auth_hash()]
+        sent = send_identity(user,"verify")
+        if web_signup and not sent:
+            request.session['signup_mail_failed'] = True
     except IntegrityError:
         # Do not reveal whether an address/username is already registered or change
         # an existing pending user's password. They can explicitly resend a link.
@@ -127,7 +152,10 @@ def request_link(request, purpose):
         user=User.objects.filter(email__iexact=email).first()
         if user and (user.is_active or user.signup_pending) and user.has_usable_password():
             if purpose=="reset" or not user.email_verified_at:
-                send_identity(user,purpose)
+                sent = send_identity(user,purpose)
+                if (not sent and purpose == 'verify' and
+                        request.session.get('signup_proof') == [str(user.public_id), user.get_session_auth_hash()]):
+                    request.session['signup_mail_failed'] = True
     except ImproperlyConfigured:
         return JsonResponse({"error":"identity_delivery_unavailable","detail":"Email delivery is not configured yet. Contact the owner."},status=503)
     except (OSError,smtplib.SMTPException):
@@ -139,9 +167,12 @@ def request_link(request, purpose):
 
 @require_POST
 @never_cache
-def confirm_link(request, purpose):
+def confirm_link(request, purpose, *, web_flow=False):
     try:
-        body=payload(request,{"uid","token","password"})
+        allowed = {"uid","token","password"}
+        if purpose == 'reset':
+            allowed.add('confirm_password')
+        body=payload(request,allowed)
         if not reserve_attempt(request,body["uid"],"identity-confirm"):
             return JsonResponse({"error":"identity_rate_limited","detail":"Too many attempts. Wait 15 minutes."},status=429)
         user=lookup(body["uid"])
@@ -155,10 +186,16 @@ def confirm_link(request, purpose):
             if purpose=="verify":
                 # Knowing the verification link alone must not activate an account
                 # someone else pre-registered with their own password.
-                if not user.check_password(body["password"]) or user.email_verified_at:
+                same_signup = web_flow and request.session.get('signup_proof') == [str(user.public_id), user.get_session_auth_hash()]
+                if user.email_verified_at or (not same_signup and not user.check_password(body.get("password", ""))):
                     raise ValueError
             else:
-                validate_password(body["password"],user)
+                if 'confirm_password' in body and body['confirm_password'] != body['password']:
+                    return JsonResponse({'error':'invalid_password','detail':'Your passwords don’t match.'},status=400)
+                try:
+                    validate_password(body["password"],user)
+                except ValidationError as exc:
+                    return JsonResponse({'error':'invalid_password','detail':' '.join(exc.messages)},status=400)
                 user.set_password(body["password"])
             user.email_verified_at=timezone.now()
             if user.signup_pending:
@@ -166,6 +203,12 @@ def confirm_link(request, purpose):
                 user.signup_pending=False
             user.save()
             AuthenticationAudit.objects.create(user=user,action="email_verified" if purpose=="verify" else "password_reset")
+            if purpose == 'verify' and web_flow:
+                from .web_login import begin_authenticated
+                from billing.catalogue import after_login
+                request.session.pop('signup_proof', None)
+                ready = begin_authenticated(request, user)
+                return JsonResponse({'next':after_login(request) if ready else '/login/verify/'})
     except (ValueError,KeyError,TypeError,ValidationError):
         return JsonResponse({"error":"invalid_identity_link","detail":"The link or password is invalid, expired or already used. Request a new link if needed."},status=400)
     return JsonResponse({"status":"Email verified. Sign in with your password." if purpose=="verify" else "Password updated. Sign in again; owners still need their authenticator."})

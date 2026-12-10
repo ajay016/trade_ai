@@ -5,6 +5,8 @@ Use --run-demo only for separately authorized order-enabled acceptance.
 Only the two stopped, flat, enrolled owner demo accounts can be used. The separate
 test database, terminal folders and evidence are retained so failures can be audited.
 """
+from contextlib import contextmanager, nullcontext
+import hashlib
 import argparse
 import base64
 from datetime import datetime, timezone
@@ -30,6 +32,50 @@ def source_workers_idle(account_ids):
                 or AccountLease.objects.filter(account_id__in=account_ids,expires_at__gt=timezone.now()).exists())
 
 
+@contextmanager
+def isolate_source_demo(account_id):
+    """Hold the terminal/reporting exclusion before pausing a running source demo."""
+    import django
+    django.setup()
+    from django.db import connection
+    from operations.automation import set_automation
+    from operations.models import AccountConfiguration, AccountRuntimeControl, ParkedTerminal
+
+    config = AccountConfiguration.objects.select_related('account__owner','account__terminalpreparation__slot').get(
+        account_id=account_id, state='APPROVED', account__environment='demo', account__owner__username='platformowner')
+    account = config.account
+    slot = account.terminalpreparation.slot
+    if ParkedTerminal.objects.filter(pk=slot.pk).exists():
+        raise RuntimeError('The demo slot is released. Restore it before testing.')
+    # A separate session is essential: the normal stop path also tries this lock.
+    # Pausing fleet history collection prevents another MT5 client attaching
+    # while the test owns the terminal. Native signal dispatch stays independent.
+    key = int.from_bytes(hashlib.sha256(('fleet-reports:'+str(slot.host_id)).encode()).digest()[:8], 'big', signed=True)
+    guard = connection.copy(alias='demo_acceptance_guard')
+    try:
+        with guard.cursor() as cursor:
+            until = time.monotonic()+45
+            while True:
+                cursor.execute('SELECT pg_try_advisory_lock(%s)', [key])
+                if cursor.fetchone()[0]:break
+                if time.monotonic() >= until:raise RuntimeError('Fleet is still collecting history.')
+                time.sleep(0.5)
+        restore = AccountRuntimeControl.objects.filter(account=account, desired='running').exists()
+        try:
+            if restore:
+                set_automation(account.owner,account.pk,False)
+            until=time.monotonic()+70
+            while not source_workers_idle([account.pk]):
+                if time.monotonic()>=until:raise RuntimeError('Demo lease is still active')
+                time.sleep(1)
+            yield
+        finally:
+            if restore:
+                set_automation(account.owner,account.pk,True)
+    finally:
+        guard.close()
+
+
 def isolated_gateway():
     if not os.environ.get('WEB_DB_NAME','').startswith('acceptance_demo_') or os.environ.get('WEB_DB_PORT')!='55438':
         raise RuntimeError('Isolated acceptance database required for test gateway')
@@ -40,12 +86,14 @@ def isolated_gateway():
     folder=directory();status(folder)
     port=int(os.environ['SIGNALDESK_ACCEPTANCE_GATEWAY_PORT'])
     if not 1024<=port<=65535:raise RuntimeError('Invalid test gateway port')
-    uvicorn.run('worker_gateway.api:app',host='127.0.0.1',port=port,
+    from worker_gateway.api import app, configure_private_server
+    configure_private_server()
+    uvicorn.run(app,host='127.0.0.1',port=port,
                 ssl_certfile=str(folder/'server.pem'),ssl_keyfile=str(folder/'server-key.pem'),
                 ssl_keyfile_password=settings.WORKER_ENCRYPTION_KEY,proxy_headers=False,access_log=False)
 
 
-def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0,lost_pending_responses=False,acceptance_broker=None,partial_reduction=False,network_outage=False):
+def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=False, clean_base=None, execution=False,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0,lost_pending_responses=False,acceptance_broker=None,partial_reduction=False,network_outage=False,source_demo=None,three_targets=False):
     from demo_gateway_recovery import validate_outage
     validate_outage(gateway_outage_seconds,setup_only)
     import django
@@ -57,7 +105,13 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     from operations.account_configuration import reconcile
     accounts=list(AccountConfiguration.objects.filter(state='APPROVED',account__environment='demo',
                  account__owner__username='platformowner').select_related('account__owner'))
-    if len(accounts)!=2 or {c.account.broker for c in accounts}!={'Exness','IC Markets'}:
+    if source_demo is not None:
+        if not entry_stop_only or retry or acceptance_broker:
+            raise ValueError('A single source demo requires a fresh entry-stop pair test.')
+        accounts = [cfg for cfg in accounts if cfg.account_id == source_demo]
+        if len(accounts) != 1:
+            raise ValueError('Expected exactly one approved owner demo with the selected ID.')
+    elif len(accounts)!=2 or {c.account.broker for c in accounts}!={'Exness','IC Markets'}:
         raise RuntimeError('Expected one approved Exness and one approved IC Markets owner demo.')
     if acceptance_broker:
         if not (lost_pending_responses or partial_reduction or network_outage) or acceptance_broker not in ('Exness','IC Markets'):
@@ -67,9 +121,20 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
         raise RuntimeError('Stop only the selected source demo workers before isolated acceptance.')
     items=[]
     for cfg in accounts:
-        proof={} if clean_base else reconcile(cfg.account.owner,cfg.account_id,cfg.pk).recovery_result
+        proof = {}
+        if not clean_base:
+            # A disabled source worker can still be releasing its process lock.
+            # Only a fresh, successful, flat reconciliation permits sharing the demo terminal.
+            for attempt in range(5):
+                if not source_workers_idle([cfg.account_id]):
+                    raise RuntimeError('Source demo worker resumed before acceptance')
+                proof = reconcile(cfg.account.owner, cfg.account_id, cfg.pk, activate_terminal=three_targets).recovery_result
+                if proof.get('status') == 'ACCOUNT_RECONCILED_START_SEPARATELY' or not three_targets:
+                    break
+                if attempt < 4:
+                    time.sleep(2)
         if not clean_base and (proof.get('open_position_count')!=0 or proof.get('pending_order_count')!=0 or proof.get('orders_sent')!=0):
-            raise RuntimeError(f'{cfg.account.broker}: fresh flat reconciliation required.')
+            raise RuntimeError(f'{cfg.account.broker}: fresh flat reconciliation required ({proof.get("failure_code", proof.get("status"))}).')
         enrollment=cfg.account.brokerenrollment
         items.append(dict(use_existing=use_existing,broker=cfg.account.broker,server=cfg.account.server,id=str(cfg.account_id),
                           host=str(enrollment.host_id),version=str(enrollment.version),
@@ -97,8 +162,15 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     if clean_base and not execution:
         env.update(WEB_WORKER_GATEWAY_ENABLED='0',WEB_LIVE_SIGNALS_ENABLED='0',WEB_NATIVE_GRANTS_ENABLED='0')
     subprocess.run([sys.executable,str(ROOT/'web/manage.py'),'migrate','--noinput','--verbosity','0'],env=env,check=True)
-    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--setup-only'] if setup_only else [])+(['--gateway-outage-seconds',str(gateway_outage_seconds)] if gateway_outage_seconds else [])+(['--test-recovery'] if recovery_test else [])+(['--terminal-recovery'] if terminal_recovery else [])+(['--full-sequence'] if full_sequence else [])+(['--lost-responses'] if lost_responses else [])+(['--lost-pending-responses'] if lost_pending_responses else [])+(['--partial-reduction'] if partial_reduction else [])+(['--network-outage'] if network_outage else [])+(['--broker-read-outage-seconds',str(broker_read_outage_seconds)] if broker_read_outage_seconds else [])+(['--pending-sequence'] if pending_sequence else [])+(['--entry-stop-only','--entry-stop-side',entry_stop_side] if entry_stop_only else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
+    result=subprocess.run([sys.executable,__file__,'--isolated']+(['--three-targets'] if three_targets else [])+(['--setup-only'] if setup_only else [])+(['--gateway-outage-seconds',str(gateway_outage_seconds)] if gateway_outage_seconds else [])+(['--test-recovery'] if recovery_test else [])+(['--terminal-recovery'] if terminal_recovery else [])+(['--full-sequence'] if full_sequence else [])+(['--lost-responses'] if lost_responses else [])+(['--lost-pending-responses'] if lost_pending_responses else [])+(['--partial-reduction'] if partial_reduction else [])+(['--network-outage'] if network_outage else [])+(['--broker-read-outage-seconds',str(broker_read_outage_seconds)] if broker_read_outage_seconds else [])+(['--pending-sequence'] if pending_sequence else [])+(['--entry-stop-only','--entry-stop-side',entry_stop_side] if entry_stop_only else [])+(['--pending-replacement'] if pending_replacement else [])+(['--natural-pending','--natural-side',natural_side] if natural_pending else [])+(['--base-terminal',str(clean_base)] if clean_base else [])+(['--execution'] if execution else []),input=json.dumps(items),env=env,text=True)
     print('Acceptance evidence:',work,flush=True)
+    if source_demo and three_targets:
+        # The normal worker must recognize the isolated broker deals before it
+        # reconciles. The importer verifies each closed trade and account identity.
+        journals = list((work / 'runtime' / 'workspaces').glob('*/native.json'))
+        if any(json.loads(journal.read_text())['attempts'] for journal in journals):
+            from django.core.management import call_command
+            call_command('product_demo_test_evidence', owner='platformowner', run=name)
     return result.returncode
 
 
@@ -204,7 +276,7 @@ def read_demo(manifest, *, inspect_exposure=False):
     return json.loads(child.stdout)
 
 
-def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0,lost_pending_responses=False,partial_reduction=False,network_outage=False):
+def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence=False,pending_sequence=False,pending_replacement=False,natural_pending=False,natural_side="SELL",gateway_outage_seconds=0,terminal_recovery=False,entry_stop_only=False,entry_stop_side="BUY",lost_responses=False,broker_read_outage_seconds=0,lost_pending_responses=False,partial_reduction=False,network_outage=False,three_targets=False):
     if not os.environ['WEB_DB_NAME'].startswith('acceptance_demo_') or os.environ['WEB_DB_PORT']!='55438':
         raise RuntimeError('Dedicated local acceptance database required')
     import django
@@ -228,6 +300,9 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
     runtime.mkdir(parents=True,exist_ok=True)
     users=get_user_model()
     root=users.objects.filter(username='pair_owner').first() or users.objects.create_superuser(username='pair_owner',email='owner@example.test',password=None)
+    if three_targets:
+        from operations.entry_control import group_size, set_group_size
+        set_group_size(root, '3', str(group_size()))
     customer=users.objects.filter(username='pair_customer').first() or users.objects.create_user(username='pair_customer',email='customer@example.test')
     package,_=PackageVersion.objects.get_or_create(name='Demo acceptance',defaults={'mode':'per_account','price':'25'})
     if not hasattr(customer,'subscription'):grant_trial(root,customer,package)
@@ -454,14 +529,35 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             return 2
         stream=LiveSignalRoute.objects.get(account=accounts[0],enabled=True).stream
         publisher=uuid4()
+        if three_targets:
+            import ssl
+            from urllib.request import Request, urlopen
+            from operations.gateway_tls import directory
+            from worker_gateway.models import Worker
+            from worker_gateway.security import issue_key, signature
+            fixture_publisher = Worker.objects.create(id=publisher, label='Isolated demo latency test')
+            fixture_publisher.streams.add(stream)
+            key, secret = issue_key(fixture_publisher, ['signals.publish'])
+            route = f'/v1/streams/{stream.pk}/receipts/'
+            endpoint = 'https://localhost:' + os.environ['SIGNALDESK_ACCEPTANCE_GATEWAY_PORT'] + route
+            tls = ssl.create_default_context(cafile=str(directory()/'ca.pem'))
         def send(mid,text,reply=None):
             at=clock.now().isoformat()
             payload=dict(event_key=str(uuid4()),message_id=mid,kind='new',reply_to=reply,
                  reply_to_chat_id=None,text=text,published_at=at,observed_at=at,edited_at=None,capture_mode='LIVE_CAPTURE')
-            ack=ingest(stream.pk,publisher,payload)
+            if three_targets:
+                body = json.dumps(payload).encode()
+                stamp, nonce = str(int(time.time())), uuid4().hex
+                headers = {'Content-Type':'application/json', 'X-Worker-Key':str(key.pk),
+                           'X-Worker-Timestamp':stamp, 'X-Worker-Nonce':nonce,
+                           'X-Worker-Signature':signature(secret,key.pk,'POST',route,stamp,nonce,body)}
+                with urlopen(Request(endpoint, data=body, headers=headers), context=tls, timeout=4) as response:
+                    ack = json.load(response)
+            else:
+                ack=ingest(stream.pk,publisher,payload)
             wait_for(lambda:LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key'],state='done').count()==len(accounts),30)
             decisions=list(LiveSignalDelivery.objects.filter(receipt__event_key=payload['event_key']).values('account__broker','state','outcome','decision'))
-            record('test instruction',message=mid,text=text,deliveries=ack['deliveries'],decisions=decisions)
+            record('test instruction',message=mid,text=text,captured_at=at,deliveries=ack['deliveries'],decisions=decisions)
             return decisions
         def current_attempts(account):
             attempts=json.loads((runtime/'workspaces'/str(account.pk)/'native.json').read_text())['attempts']
@@ -489,6 +585,11 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             finally:
                 if outage is not None:outage.close()
             terminal_states={'CANCELED'}
+        elif three_targets:
+            from demo_pending_acceptance import exercise_three_targets
+            expected = exercise_three_targets(accounts=accounts, send=send, attempts=current_attempts,
+                record=record, wait_for=wait_for, mid=mid, snapshot=lambda a:read_demo(
+                    AccountConfiguration.objects.get(account=a,state='APPROVED').manifest,inspect_exposure=True))
         elif entry_stop_only:
             from demo_pending_acceptance import exercise_entry_stop
             expected=exercise_entry_stop(accounts=accounts,send=send,attempts=current_attempts,record=record,
@@ -651,12 +752,19 @@ if __name__=='__main__':
     parser.add_argument('--full-sequence',action='store_true',help='Opt-in OPEN/EXTRA/details/SL/TP/wrong-target/close/consecutive-entry demo sequence.')
     parser.add_argument('--entry-stop-only',action='store_true',help='One bounded market pair per broker to verify TP1 close, entry SL and TP2 close.')
     parser.add_argument('--entry-stop-side',choices=('BUY','SELL'),default='BUY')
+    from uuid import UUID
+    parser.add_argument('--source-demo',type=UUID,help='Exact approved owner demo for a single-account entry-stop test.')
     parser.add_argument('--pending-sequence',action='store_true',help='Pending placement, wrong-target cancellation, worker recovery, cancellation and bounded break-even acceptance.')
     parser.add_argument('--pending-replacement',action='store_true',help='Replace and cancel resting pending pairs on both demo brokers; no planned market entry.')
     parser.add_argument('--natural-pending',action='store_true',help='One natural pending pair, bounded entry-stop observation and isolated gateway disconnect; sends demo orders.')
     parser.add_argument('--natural-side',choices=('BUY','SELL'),default='SELL',help='Side of the one bounded natural pending test pair.')
     parser.add_argument('--gateway-outage-seconds',type=int,choices=(0,90,180),default=0,help='Flat --setup-only isolated gateway outage; no signal orders.')
+    parser.add_argument('--three-targets', action='store_true', help='Exercise one three-target BUY on the selected demo in the isolated database.')
     options=parser.parse_args()
+    if options.three_targets and not (options.entry_stop_only and (options.source_demo or options.isolated)):
+        parser.error('--three-targets requires a single-demo entry-stop test')
+    if options.source_demo and not (options.run_demo and options.entry_stop_only):
+        parser.error('--source-demo requires --run-demo and --entry-stop-only')
     from demo_gateway_recovery import validate_outage
     try:validate_outage(options.gateway_outage_seconds,options.setup_only)
     except ValueError as error:parser.error(str(error))
@@ -687,6 +795,8 @@ if __name__=='__main__':
     if options.execution and not options.isolated:parser.error('Internal option')
     if options.isolated and options.base_terminal and not options.execution:
         raise SystemExit(clean_login(json.load(sys.stdin),options.base_terminal))
-    raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
-                              clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds,lost_pending_responses=options.lost_pending_responses,acceptance_broker=options.acceptance_broker,partial_reduction=options.partial_reduction,network_outage=options.network_outage) if options.run_demo else
-                     exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds,lost_pending_responses=options.lost_pending_responses,partial_reduction=options.partial_reduction,network_outage=options.network_outage))
+    guard = isolate_source_demo(options.source_demo) if options.run_demo and options.three_targets else nullcontext()
+    with guard:
+        raise SystemExit(bootstrap(options.existing_terminals,options.retry_run,options.setup_only,options.test_recovery,
+                                  clean_base=options.base_terminal,execution=True,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds,lost_pending_responses=options.lost_pending_responses,acceptance_broker=options.acceptance_broker,partial_reduction=options.partial_reduction,network_outage=options.network_outage,source_demo=options.source_demo,three_targets=options.three_targets) if options.run_demo else
+                         exercise(json.load(sys.stdin),options.setup_only,options.test_recovery,base=options.base_terminal,full_sequence=options.full_sequence,pending_sequence=options.pending_sequence,pending_replacement=options.pending_replacement,natural_pending=options.natural_pending,natural_side=options.natural_side,gateway_outage_seconds=options.gateway_outage_seconds,terminal_recovery=options.terminal_recovery,entry_stop_only=options.entry_stop_only,entry_stop_side=options.entry_stop_side,lost_responses=options.lost_responses,broker_read_outage_seconds=options.broker_read_outage_seconds,lost_pending_responses=options.lost_pending_responses,partial_reduction=options.partial_reduction,network_outage=options.network_outage,three_targets=options.three_targets))

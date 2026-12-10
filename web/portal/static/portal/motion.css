@@ -1,0 +1,75 @@
+/* The public pages and both panel appearances share disclosure timing. */
+.check-feedback {
+  display:grid; grid-template-rows:0fr; opacity:0; min-width:0;
+  flex:1 0 100%; grid-column:1/-1; width:100%;
+  transition:grid-template-rows 190ms ease, opacity 160ms ease;
+}
+.account-automation > form[data-partner-recheck] { flex-basis:100%; min-width:0; }
+.actions:has(> .check-feedback) { flex-wrap:wrap; }
+.check-feedback-body > button[hidden] { display:none; }
+.check-feedback.is-open { grid-template-rows:1fr; opacity:1; }
+.check-feedback > div { min-height:0; overflow:hidden; }
+.check-feedback-body {
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+  padding:.7rem .8rem; margin-bottom:.35rem; border-radius:.6rem;
+  background:var(--desk-soft,#ecebdc); color:var(--desk-ink,#171719);
+}
+.check-feedback[data-tone=error] .check-feedback-body,
+.check-feedback[data-tone=warning] .check-feedback-body { background:#fff1dc; color:#50320b; }
+.check-feedback[data-tone=success] .check-feedback-body { background:#e3efce; color:#284420; }
+.check-feedback .check-feedback-body button { flex:none; padding:.3rem .6rem; background:transparent; color:inherit; }
+:where(a, button, input, select, textarea, summary) {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
+  details:not(.appearance-menu, [data-edit-modal])::details-content {
+    interpolate-size: allow-keywords;
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size 320ms cubic-bezier(.25,.72,.25,1),
+                opacity 240ms ease, content-visibility 320ms allow-discrete;
+  }
+  details:not(.appearance-menu, [data-edit-modal])[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+    /* Open forms may contain dropdowns and focus rings outside their bounds. */
+    overflow: visible;
+    transition-property: block-size, opacity, content-visibility, overflow;
+    transition-behavior: normal, normal, allow-discrete, allow-discrete;
+    transition-delay: 0s, 0s, 0s, 320ms;
+    transition-duration: 320ms, 240ms, 320ms, 0s;
+  }
+}
+.rate-fee summary::before { transition: transform 240ms ease; }
+
+.app :is(.panel-action, .overview-links a, .overview-tools a, a.account-card, .offers-hero a, .button, button:not(:disabled)) {
+  transition: translate 170ms ease-out, box-shadow 170ms ease-out,
+              background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+@media (hover: hover) {
+  .app :is(.panel-action, .overview-links a, .overview-tools a, a.account-card, .offers-hero a, .button, button):not(:disabled, [aria-disabled="true"]):hover {
+    translate: 0 -2px;
+    box-shadow: 0 3px 8px rgb(18 20 23 / 12%);
+  }
+}
+.app :is(.panel-action, .overview-links a, .overview-tools a, a.account-card, .offers-hero a, .button, button):not(:disabled, [aria-disabled="true"]):active {
+  translate: 0 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  details:not(.appearance-menu, [data-edit-modal])::details-content,
+  details:not(.appearance-menu, [data-edit-modal])[open]::details-content {
+    transition-duration: 180ms, 120ms, 180ms, 0s;
+  }
+  details:not(.appearance-menu, [data-edit-modal])[open]::details-content {
+    transition-delay: 0s, 0s, 0s, 180ms;
+  }
+  .app :is(a, button):is(:hover, :active) { translate: none; }
+  dialog {
+    opacity: 0;
+    transition: opacity 160ms ease, display 160ms allow-discrete, overlay 160ms allow-discrete;
+  }
+  dialog[open] { opacity: 1; }
+  @starting-style { dialog[open] { opacity: 0; } }
+}

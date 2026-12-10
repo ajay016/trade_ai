@@ -1,17 +1,20 @@
-{% if page == 'users' %}
+{% load presentation %}{% if page == 'users' %}
   {% include 'portal/customers_table.html' %}
   <div class="card-row access-desk" data-card-row>
-    <section class="panel"><h2>Grant a trial</h2>{% include 'portal/form.html' with form=trial_form %}</section>
+    <section class="panel"><h2>Grant a trial</h2><details data-edit-modal><summary>Set trial access</summary>{% include 'portal/form.html' with form=trial_form %}</details></section>
     <section class="panel"><h2>Extension requests</h2>
       {% for item in requests %}
-        <article class="package-row"><h3>{{ item.username }} · {{ item.days }} days</h3><p>{{ item.reason }}</p>{% include 'portal/form.html' with form=item.form %}</article>
-      {% empty %}<p>No pending extension requests.</p>{% endfor %}
+        <article class="package-row"><h3>{% row_number request_page forloop.counter0 %}. {{ item.username }} · {{ item.days }} days</h3><p>{{ item.reason }}</p><details data-edit-modal><summary>Review extension request</summary>{% include 'portal/form.html' with form=item.form %}</details></article>
+      {% empty %}<p>No pending extension requests.</p>{% endfor %}{% include "portal/pagination.html" with paging=request_page %}
     </section>
   </div>
 {% elif page == 'profile' %}
   <div class="card-row identity-desk" data-card-row>
-    <section class="panel identity-card"><span class="identity-initial" aria-hidden="true">{{ request.user.email|first|upper }}</span>
-      <h2>Your profile</h2><strong>{{ request.user.email }}</strong>
+    <section class="panel identity-card"><span class="identity-initial" aria-hidden="true">{{ request.user.workspace_name|first|upper }}</span>
+      <h2>Your profile</h2><strong>{{ request.user.workspace_name }}</strong><p>{{ request.user.email }}</p>
+      <details data-edit-modal {% if name_form.errors %}open{% endif %}><summary>Edit name</summary>
+        <form method="post" action="/profile/">{% csrf_token %}{{ name_form.as_p }}<button class="primary" type="submit">Save name</button></form>
+      </details>
       <dl class="details"><dt>Username</dt><dd>{{ request.user.username }}</dd><dt>Timezone</dt><dd>{{ request.user.timezone }}</dd><dt>Role</dt><dd>{% if root %}Owner{% else %}Customer{% endif %}</dd></dl>
     </section>
     <nav class="panel link-menu" aria-label="Account workspace"><h2>Account workspace</h2>
@@ -30,11 +33,11 @@
   {% load static %}
   <section class="panel"><h2>Exness partner connection</h2>
     <p>Check whether this Django server can read the partner report used to verify customer MT5 accounts.</p>
-    <form id="exness-access-check" method="post" action="{% url 'partner-readiness' %}">{% csrf_token %}
+    <form id="exness-access-check" data-inline-check method="post" action="{% url 'partner-readiness' %}">{% csrf_token %}
       <button type="submit" class="primary">Check Exness connection</button>
-      <p role="status" aria-live="polite" hidden></p>
+
     </form>
-  </section><script defer src="{% static 'portal/partner_readiness.js' %}"></script>
+  </section>
   <section class="panel"><header class="list-heading"><h2>Release readiness</h2><span class="badge">Release ready: {{ readiness.release_ready|yesno:'Yes,No' }}</span></header>
     <div class="checks-grid" data-card-row>{% for check in readiness.checks %}<article><h3>{{ check.name }}</h3><span class="badge">{{ check.status }}</span><p>{{ check.detail }}</p></article>{% endfor %}</div>
   </section>

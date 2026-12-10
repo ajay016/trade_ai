@@ -49,11 +49,28 @@ def seed_audit(test):
     ops.RuntimeControlEvent.objects.create(account=test.account,actor=test.owner,request_id=uuid.uuid4(),action='stop',reason='Synthetic record only',source='web',revision=1)
     ops.TerminalResourceSample.objects.create(actor=test.owner,request_id=uuid.uuid4(),report={'machine':'Synthetic Windows host','terminal_count':1,'logical_processors':8,'elapsed_seconds':2,'available_bytes':8000000000,'physical_bytes':16000000000,'terminals':[{'pid':321,'rss_bytes':200000000,'private_bytes':180000000,'handles':140,'machine_cpu_percent':2.5,'matching_slots':[{'host':host.label,'slot':slot.name}]}]})
     # Include maintenance lists and real populated detail forms, not only its landing page.
-    paths=['/admin/']
+    from django.test import RequestFactory
+    from django.contrib.admin.models import CHANGE, LogEntry
+    request=RequestFactory().get('/admin/')
+    request.user=test.owner
+    paths=['/admin/', '/admin/password_change/']
     for model, model_admin in admin.site._registry.items():
+        app_path=f'/admin/{model._meta.app_label}/'
+        if app_path not in paths:
+            paths.append(app_path)
         stem=f'/admin/{model._meta.app_label}/{model._meta.model_name}/'
         paths.append(stem)
         obj=model.objects.first()
-        if obj:paths.append(stem+str(obj.pk)+'/change/')
-        if model._meta.model_name in ('user','packageversion','billingpolicy'):paths.append(stem+'add/')
+        if obj:
+            if model._meta.model_name in ('user','packageversion','invoice'):
+                LogEntry.objects.log_actions(user_id=test.owner.pk,queryset=model.objects.filter(pk=obj.pk),
+                    action_flag=CHANGE,change_message='Updated in the isolated panel review.')
+            detail=stem+str(obj.pk)+'/'
+            paths.extend([detail+'change/',detail+'history/'])
+            if model_admin.has_delete_permission(request,obj):
+                paths.append(detail+'delete/')
+            if model._meta.model_name=='user':
+                paths.append(detail+'password/')
+        if model_admin.has_add_permission(request):
+            paths.append(stem+'add/')
     return paths

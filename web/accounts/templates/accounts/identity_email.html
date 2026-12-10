@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><body style="margin:0;background-color:#f1eedb;color:#17191b;font:16px/1.6 Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;text-align:left;background:#dedfca;border-radius:16px;overflow:hidden">
+<tr><td style="padding:24px 30px;background:#121417;color:#f1eedb;font-size:24px;font-weight:bold;border-bottom:4px solid #ff5a1f">TradeHum</td></tr>
+<tr><td style="padding:28px 30px">
+<h1 style="margin:0 0 12px;font-size:27px;line-height:1.2">{% if code %}Your sign-in code{% elif verify %}Verify your email{% else %}Reset your password{% endif %}</h1>
+{% if name %}<p>Hello {{ name }},</p>{% endif %}
+{% if code %}<p>Enter this code in the TradeHum sign-in window you just opened.</p>
+<p style="font:700 34px monospace;letter-spacing:6px;color:#121417">{{ code }}</p>
+<p>The code expires with your sign-in request, within five minutes. Keep it private.</p>
+{% else %}
+<p>{% if verify %}Confirm this email address to finish creating your TradeHum account.{% else %}Choose a new password for your TradeHum account.{% endif %}</p>
+<p style="margin:24px 0"><a href="{{ link }}" style="display:inline-block;background:#ff5a1f;color:#121417;padding:12px 22px;border-radius:9px;font-weight:bold;text-decoration:none">{% if verify %}Verify email{% else %}Reset password{% endif %}</a></p>
+<p>This link expires in {{ minutes }} minutes. If the button doesn’t open, copy this address into your browser:</p>
+<p style="font-size:13px;overflow-wrap:anywhere;word-break:break-all"><a style="color:#743219" href="{{ link }}">{{ link }}</a></p>
+{% endif %}</td></tr>
+<tr><td style="padding:17px 30px;border-top:1px solid #b5b7a2;font-size:13px">If you didn’t request this email, you can ignore it.</td></tr>
+</table></td></tr></table></body></html>

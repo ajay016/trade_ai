@@ -1,24 +1,34 @@
 {% extends 'billing/shell.html' %}{% load presentation %}
+{% block billing_header %}<nav class="invoice-back" aria-label="Billing"><a href="{{ billing_summary.url }}">← Billing &amp; invoices</a></nav>{% endblock %}
 {% block billing_body %}
-<a class="text-link" href="{{ billing_summary.url }}">← All billing &amp; invoices</a>
-<section class="bill-detail panel" aria-label="Invoice details">
-<div class="bill-detail-heading"><div><p class="eyebrow">{{ invoice.get_kind_display }}</p><h2>{% if invoice.kind == 'profit' or invoice.kind == 'profit_adjustment' %}Daily profit-sharing bill{% elif invoice.kind == 'joining' %}Lifetime joining fee{% else %}{{ invoice.get_kind_display }} bill{% endif %}</h2><p>{{ invoice.subscription.package.name }}</p></div><span class="bill-status" data-tone="{{ state_key }}">{{ state_label }}</span></div>
-<div class="bill-amount"><small>Remaining to pay</small><strong>{{ invoice.currency }} {{ remaining|money }}</strong><span>Original amount: {{ invoice.currency }} {{ invoice.amount|money }}</span></div>
-<dl class="bill-facts"><div><dt>Billing period (UTC)</dt><dd>{{ invoice.period_start|utcstamp }} → {{ invoice.period_end|utcstamp }}</dd></div><div><dt>Payment / access deadline</dt><dd>{{ deadline|utcstamp }}</dd></div><div><dt>Bill reference</dt><dd class="bill-reference">{{ invoice.pk }}</dd></div>{% if invoice.paid_at %}<div><dt>Payment confirmed</dt><dd>{{ invoice.paid_at|utcstamp }}</dd></div>{% endif %}</dl>
-{% if daily %}<p>UTC trading day <strong>{{ daily.day }}</strong> &middot; Daily net {{ daily.currency }} {{ daily.net|money }} &middot; Platform share {{ daily.rate }}%</p>
-{% if daily.explanation %}<p>{{ daily.explanation }}</p>{% endif %}
-<a class="button" href="#invoice-trades">View included trades ({{ evidence.paginator.count }})</a>{% endif %}
-</section>
-<div class="billing-columns">
-<section class="panel bill-payment" id="pay-this-bill"><h2>{% if invoice.paid_at %}Payment confirmed{% else %}Pay this bill{% endif %}</h2>
-{% if invoice.review_required %}<p class="error">This bill is under review. Payment is unavailable until the administrator resolves it.</p>
-{% elif invoice.paid_at %}<p class="notice">This bill is settled. No further payment is needed.</p><p>All applicable overdue bills must be settled before new trading can resume. Account connection and risk checks still apply.</p><a class="button primary" href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/accounts/{% else %}/accounts/{% endif %}">Check trading accounts</a>
-{% else %}<p>Only confirmed payments restore access. A partial payment reduces the balance but does not settle the bill.</p>
-{% if online_payment_available %}<a class="button primary" href="/billing/invoices/{{ invoice.pk }}/crypto/">Continue to secure payment</a>{% else %}<div class="payment-method-pending"><strong>Online payment is not enabled yet</strong><p>Arrange payment with the administrator and quote the bill reference above. The administrator can record the amount after verifying receipt.</p></div>{% endif %}
-{% if request.user.is_superuser %}<a class="button primary" href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% else %}<p class="muted">Already paid? Ask the administrator to confirm your payment against this bill. Do not pay it again while confirmation is pending.</p>{% endif %}
-{% endif %}</section>
-<section class="panel"><h2>Trading access</h2><span class="bill-status" data-tone="{% if billing_summary.blocked %}overdue{% else %}paid{% endif %}">{{ billing_summary.title }}</span><p>{{ billing_summary.message }}</p><p>Payment does not close positions or reset your lot and risk rules. Accounts you disabled yourself stay disabled.</p><a class="button" href="{{ billing_summary.url }}">Review all outstanding bills</a></section>
-</div>
+<article class="invoice-paper" aria-label="Invoice details">
+  <header class="invoice-mast">
+    <div class="invoice-brand">TradeHum</div><span class="bill-status" data-tone="{{ state_key }}">{{ state_label }}</span>
+    <h1>Invoice</h1><p class="bill-reference">{{ invoice.pk }}</p>
+    {% if invoice.test_settlement %}<p>Sandbox subscription payment · No money collected.</p>{% endif %}
+  </header>
+  <div class="invoice-body">
+    <dl class="invoice-meta">
+      <div><dt>Billed to</dt><dd>{{ invoice.subscription.owner.email }}</dd></div>
+      {% if invoice.issued_at %}<div><dt>Issued (UTC)</dt><dd>{{ invoice.issued_at|utcstamp }}</dd></div>{% endif %}
+      <div><dt>{% if invoice.paid_at %}Paid (UTC){% elif invoice.withdrawn %}Original deadline (UTC){% elif deadline %}Due (UTC){% else %}Payment terms{% endif %}</dt><dd>{% if invoice.paid_at %}{{ invoice.paid_at|utcstamp }}{% elif deadline %}{{ deadline|utcstamp }}{% else %}Pay before activation{% endif %}</dd></div>
+    </dl>
+    {% include "billing/invoice_charges.html" %}
+    {% if daily %}<div class="invoice-evidence"><p>Daily net {{ daily.currency }} {{ daily.net|money }} · Platform share {{ daily.rate }}%</p>{% if daily.explanation %}<p>{{ daily.explanation }}</p>{% endif %}<a href="#invoice-trades">View included trades ({{ evidence.paginator.count }})</a></div>{% endif %}
+    {% if invoice.package_change.state == "scheduled" %}<p class="notice">{{ invoice.package_change.explanation }}</p>{% endif %}
+    <div class="invoice-total" id="pay-this-bill"><div><small>Remaining to pay</small><strong>{{ invoice.currency }} {{ remaining|money }}</strong></div>
+      <div class="invoice-pay-actions">
+      {% if invoice.withdrawn %}<p>{{ invoice.review_reason }}</p>
+      {% elif state_label == 'Refund under review' %}<p>The payment provider reported a refund. Billing needs to reconcile the original receipt.</p>
+      {% elif invoice.review_required %}<p>This bill is under review. Payment is paused.</p>
+      {% elif invoice.paid_at %}<strong>{% if invoice.promotion_covered %}No payment required{% else %}Payment confirmed{% endif %}</strong><a href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/accounts/{% else %}/accounts/{% endif %}">Check trading accounts →</a>
+      {% elif invoice.track_checkout %}<a class="button" href="{% url 'invoice-checkout' invoice.pk %}">View payment status</a>
+      {% else %}{% include "billing/pay_button.html" with pay_invoice_id=invoice.pk pay_label="Continue to secure payment" pay_class="checkout-action" %}
+      {% if request.user.is_superuser %}<a href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% endif %}{% endif %}
+      </div>
+    </div>
+  </div>
+</article>
 {% if daily %}{% include 'billing/positions.html' with day=daily %}{% endif %}
-{% if receipts %}<section class="panel"><h2>Latest confirmed receipts</h2><div class="table-scroll"><table><thead><tr><th>#</th><th>Received (UTC)</th><th>Amount</th><th>Method</th></tr></thead><tbody>{% for receipt in receipts %}<tr><td>{{ forloop.counter }}</td><td>{{ receipt.paid_at|utcstamp }}</td><td>{{ receipt.currency }} {{ receipt.amount|money }}</td><td>{{ receipt.get_method_display }}</td></tr>{% endfor %}</tbody></table></div><p class="muted">Latest 10 receipts. The remaining balance includes every confirmed receipt.</p></section>{% endif %}
+{% if receipts %}<section class="panel"><h2>Latest confirmed receipts</h2><div class="table-scroll"><table><thead><tr><th>#</th><th>Receipt time (UTC)</th><th>Amount</th><th>Method or provider reference</th></tr></thead><tbody>{% for receipt in receipts %}<tr><td>{{ forloop.counter }}</td><td>{{ receipt.at|utcstamp }}</td><td>{{ invoice.currency }} {{ receipt.amount|money }}</td><td>{{ receipt.method }}</td></tr>{% endfor %}</tbody></table></div><p class="muted">Latest 10 receipts. The remaining balance includes every confirmed receipt.</p></section>{% endif %}
 {% endblock %}

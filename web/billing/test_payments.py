@@ -31,6 +31,11 @@ class PaymentFixtures:
 
 @override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
 class ManualPaymentTests(PaymentFixtures,TestCase):
+    @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
+    def test_manual_quote_available_when_all_windows_capacity_is_unavailable(self):
+        quote = quote_invoice(self.root,self.invoice.pk,self.route.pk,'25.50',timezone.now()+timedelta(hours=1))
+        self.assertTrue(quote.active)
+
     def test_claim_never_grants_access_until_root_verifies(self):
         claim=submit_claim(self.owner,self.quote.pk,'customer-says-paid')
         sub=Subscription.objects.get(owner=self.owner)
@@ -168,8 +173,18 @@ class ManualPaymentTests(PaymentFixtures,TestCase):
         self.assertEqual(invoice.currency,'USDT')
         with self.assertRaises(ValidationError):quote_invoice(self.root,invoice.pk,self.route.pk,'24',timezone.now()+timedelta(hours=1))
         quote=quote_invoice(self.root,invoice.pk,self.route.pk,'25',timezone.now()+timedelta(hours=1))
+        from decimal import Decimal
+        from .commercial import record_payment
+        from .payment_views import quote_data
+        record_payment(self.root,invoice.pk,amount=Decimal('5'),currency='USDT',paid_at=timezone.now(),method='cash',reference='first-five')
+        self.assertFalse(quote_data(quote)['can_pay'])
+        previous_claim = submit_claim(self.other,quote.pk,'old-quote')
+        with self.assertRaisesMessage(ValidationError,'balance changed'):
+            review_claim(self.root,previous_claim.pk,**self.evidence(received_amount='25'))
+        quote=quote_invoice(self.root,invoice.pk,self.route.pk,'20',timezone.now()+timedelta(hours=1))
+        self.assertTrue(quote_data(quote)['can_pay'])
         claim=submit_claim(self.other,quote.pk,'usdt-native')
-        result=review_claim(self.root,claim.pk,**self.evidence(received_amount='25'))
+        result=review_claim(self.root,claim.pk,**self.evidence(received_amount='20'))
         self.assertEqual(result.status,'approved')
 
 

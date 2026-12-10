@@ -1,11 +1,16 @@
 {% load presentation %}{% if panel_billing.visible %}
 <aside class="billing-access-banner" data-tone="{{ panel_billing.tone }}" aria-label="Subscription notice" role="status">
-<div><strong>{{ panel_billing.title }}</strong><p>{{ panel_billing.message }}</p>
+<strong class="billing-notice-title">{{ panel_billing.title }}</strong>
+<div class="billing-notice-details"><p>{{ panel_billing.message }}</p>
+{% if panel_billing.renewal_message %}<p><strong>{{ panel_billing.renewal_message }}</strong></p>{% endif %}
+<div class="billing-notice-facts">
 {% for total in panel_billing.outstanding %}<small>Outstanding: <b>{{ total.currency }} {{ total.amount|money }}</b></small>{% endfor %}
-{% if panel_billing.deadline %}<small>Deadline (UTC): {{ panel_billing.deadline|utcstamp }}</small>{% endif %}</div>
+{% for total in panel_billing.upcoming %}<small>Upcoming renewal: <b>{{ total.currency }} {{ total.amount|money }}</b></small>{% endfor %}
+{% if panel_billing.deadline %}<small>Deadline (UTC): {{ panel_billing.deadline|utcstamp }}</small>{% endif %}</div></div>
 <div class="billing-notice-actions">
-{% if panel_billing.can_prepare_renewal %}
-<form method="post" action="{{ panel_billing.url }}">{% csrf_token %}<button class="primary" type="submit" name="action" value="open_renewal">Renew package</button></form>
-{% else %}<a class="button primary" href="{{ panel_billing.pay_url }}">{{ panel_billing.action }}</a>{% endif %}
+{% if panel_billing.renew_via_subscription %}
+<a class="button primary" href="{{ panel_billing.url }}">{% if panel_billing.subscription.payment_hold or panel_billing.track_checkout %}View subscription{% else %}Renew package{% endif %}</a>
+{% elif panel_billing.action == 'Pay now' %}{% include "billing/pay_button.html" with pay_target=panel_billing.pay_url pay_label=panel_billing.payment_label %}{% else %}<a class="button primary" href="{{ panel_billing.pay_url }}">{{ panel_billing.action }}</a>{% endif %}
+{% if panel_billing.renewal_reminder and not panel_billing.renew_via_subscription %}<a class="button" href="{{ panel_billing.url }}">View subscription</a>{% endif %}
 {% if panel_billing.show_monthly_choices %}<a class="button" href="{% url 'customer-offers' %}">Choose another package</a>{% endif %}
 </div></aside>{% endif %}

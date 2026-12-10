@@ -54,4 +54,7 @@ class SetupStatusTests(TestCase):
         self.assertNotContains(response,'Account 001')
         self.assertContains(response,'Account 149')
         self.assertEqual(self.client.get('/controllers/setup/',{'sort':'password'}).status_code,400)
-        self.assertContains(self.client.get('/controllers/setup/',{'search':'Setup demo'}),'1</strong> records')
+        filtered=self.client.get('/controllers/setup/',{'search':'Setup demo'})
+        self.assertEqual(filtered.context['paging']['count'],1)
+        self.assertContains(filtered,'<strong>Setup demo</strong>',html=True)
+        self.assertNotContains(filtered,'Account 149')

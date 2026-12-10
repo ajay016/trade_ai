@@ -3,16 +3,20 @@ from uuid import UUID
 from django.contrib import messages
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from portal.tables import paginate
+from accounts.views import session_denial
 from trading.models import TradingAccount
-from .commercial import choose_plan, request_paid_access, trial_available
+from .commercial import choose_plan, request_paid_access, request_renewal_invoice, trial_available
 from .models import BillingPolicy, PackageVersion, SalesEnquiry, Subscription
+from .presentation import first_payment_invoice
 from .portal import access
+from .public_offers import align_terms
 from .transitions import request_change
 
 
@@ -32,16 +36,48 @@ def published():
     return PackageVersion.objects.filter(active=True).order_by('billing_type', 'price', 'name', 'pk')
 
 
-def public_context():
+def trial_unavailable_reason(user, sub, policy):
+    if user.is_superuser:
+        return 'Included with owner access'
+    if trial_available(user, sub, policy):
+        return ''
+    if user.ever_paid_at or (sub and (sub.paid_through or sub.profit_started_at)):
+        return 'Unavailable after paid membership'
+    if sub and sub.trial_end:
+        return 'Trial active' if sub.trial_end > timezone.now() else 'Trial already used'
+    return 'Trial unavailable'
+
+
+def first_invoice_context(sub):
+    invoice = first_payment_invoice(sub)
+    if not invoice:
+        return {}
+    package = invoice.billed_package or sub.package
+    return {'initial_checkout':invoice, 'initial_package_key':package.catalogue_key or package.pk}
+
+
+def public_context(request):
+    from .public_offers import catalogue
     policy = BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
     plans = list(published())
-    return {'choices': [(p, p.price) for p in plans], 'public_catalogue': True,
-            'trial_days': policy.trial_days if policy.trial_enabled and plans else None}
+    trial_days = policy.trial_days if policy.trial_enabled and plans else None
+    # The public homepage and /pricing/ display only published catalogue terms (see public_offers).
+    workspace_url = landing(request) if session_denial(request) is None else None
+    trial_label = ''
+    sub = Subscription.objects.select_related('package').filter(owner=request.user).first() if workspace_url else None
+    if workspace_url and trial_days:
+        trial_label = trial_unavailable_reason(request.user, sub, policy)
+    return {'workspace_url': workspace_url, 'trial_label': trial_label,
+            'active_package_key': sub.active_catalogue_key() if sub else None,
+            'choices': [(p, p.effective_price) for p in plans], 'public_catalogue': True,
+            'trial_description':policy.trial_description, 'enterprise_description':policy.enterprise_description,
+            'trial_account_limit': policy.trial_account_limit, **first_invoice_context(sub), **catalogue(plans, trial_days)}
 
 
+@never_cache
 @require_http_methods(['GET'])
 def pricing(request):
-    return render(request, 'billing/pricing.html', public_context())
+    return render(request, 'billing/pricing.html', {**public_context(request), 'public_page': 'pricing'})
 
 
 @never_cache
@@ -53,11 +89,25 @@ def select_offer(request, choice):
             choice = str(UUID(choice))
         except ValueError:
             return HttpResponseBadRequest('Choose an available package.')
-        if not published().filter(pk=choice).exists():
+        offer = published().filter(pk=choice).first()
+        if offer is None:
             messages.info(request, 'That offer is no longer available. Choose a current package.')
             return redirect('public-pricing')
+        if session_denial(request) is None:
+            sub = Subscription.objects.select_related('package').filter(owner=request.user).first()
+            if sub and sub.active_catalogue_key() == (offer.catalogue_key or offer.pk):
+                return redirect('/billing/')
     request.session['preferred_offer'] = choice
-    return redirect('customer-offers' if request.user.is_authenticated else '/login/')
+    return redirect('customer-offers' if session_denial(request) is None else '/login/')
+
+
+def after_login(request, owner_only=False):
+    destination = request.session.pop('payment_result_return', None)
+    if destination and not owner_only:
+        from django.urls import reverse
+        url = reverse('invoice-result', args=[destination['invoice']])
+        return url + ('?cancelled=1' if destination['cancelled'] else '')
+    return landing(request, owner_only)
 
 
 def landing(request, owner_only=False):
@@ -66,9 +116,12 @@ def landing(request, owner_only=False):
     if request.session.get('preferred_offer'):
         return '/billing/offers/'
     if not request.user.is_superuser:
-        from .services import entitlement
         sub = Subscription.objects.filter(owner=request.user).select_related('package').first()
-        if not sub or entitlement(sub)['state'] not in ('paid', 'grace'):
+        from .customer_access import trading_access
+        access = trading_access(request.user, sub)
+        if access['state'] not in ('paid', 'grace', 'complimentary'):
+            if access['state'] == 'expired' and first_payment_invoice(sub):
+                return '/billing/'
             return '/billing/offers/'
     return '/overview/'
 
@@ -76,13 +129,24 @@ def landing(request, owner_only=False):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def offers(request):
+    if request.method == 'POST':
+        with transaction.atomic():
+            return _offers(request)
+    return _offers(request)
+
+
+def _offers(request):
     denied = access(request)
     if denied:
         return denied
     preview = request.user.is_superuser
     if preview and request.method == 'POST':
         return HttpResponseBadRequest('Customer preview is read-only.')
-    sub = Subscription.objects.select_related('package').filter(owner=request.user).first()
+    subscriptions = Subscription.objects.select_related('package')
+    if request.method == 'POST':
+        subscriptions = subscriptions.select_for_update(of=('self',))
+    sub = subscriptions.filter(owner=request.user).first()
+    active_package_key = sub.active_catalogue_key() if sub else None
     current_count = TradingAccount.objects.filter(owner=request.user).count()
     suggested = current_count + 1 if request.GET.get('upgrade') else 1
     data = request.POST if request.method == 'POST' else request.GET
@@ -96,13 +160,39 @@ def offers(request):
         request.session.pop('preferred_offer', None)
         preference = None
     choices = []
+    paid_monthly = bool(sub and sub.paid_through and sub.package.billing_type == 'monthly')
+    open_bill = sub.invoices.filter(kind__in=('monthly','joining'), review_required=False, paid_at__isnull=True).order_by('period_start').first() if sub else None
+    current_price = None
+    if paid_monthly:
+        current_price = sub.package.price if sub.package.mode == 'fixed' else sub.package.list_cost(sub.slots)
     if form.is_valid():
         count = form.cleaned_data['accounts']
+        now = timezone.now()
         for offer in published():
             try:
-                total = offer.cost(count)
+                list_total = offer.list_cost(count)
             except ValueError:
                 continue
+            offer.card_slots = count
+            offer.card_at = now
+            if paid_monthly and offer.billing_type == 'monthly':
+                offer.same_allowance = offer.mode == 'fixed' or list_total == current_price or ('accounts' not in data and 'upgrade' not in data)
+                if offer.pk == sub.package_id and offer.same_allowance and not sub.cancelled_at:
+                    offer.card_slots = 1 if offer.mode == 'fixed' else sub.slots
+                    offer.card_at = max(now, sub.paid_through)
+                elif offer.currency == sub.package.currency and now < sub.paid_through:
+                    seats = offer.bundle_size if offer.mode == 'fixed' else ((count + offer.bundle_size - 1) // offer.bundle_size) * offer.bundle_size
+                    if list_total < current_price or (list_total == current_price and seats < sub.slots):
+                        offer.switch_label = 'Downgrade to'
+                        offer.card_at = sub.paid_through
+                    elif list_total == current_price and seats == sub.slots:
+                        offer.switch_label = 'Resume' if offer.pk == sub.package_id else 'Switch to'
+                        offer.card_at = sub.paid_through
+                    elif seats >= sub.slots and (list_total > current_price or seats > sub.slots):
+                        offer.switch_label = 'Upgrade to'
+            total = offer.cost(offer.card_slots, offer.card_at)
+            if open_bill and open_bill.billed_package_id == offer.pk and open_bill.amount != total:
+                offer.existing_quote = open_bill
             choices.append((offer, total))
         if request.method == 'POST':
             if data.get('package') == 'trial':
@@ -120,32 +210,39 @@ def offers(request):
                 chosen = next((p for p, _ in choices if str(p.pk) == data.get('package')), None)
                 if chosen is None:
                     form.add_error(None, 'Choose a published package that covers the requested accounts.')
+                elif active_package_key == (chosen.catalogue_key or chosen.pk):
+                    request.session.pop('preferred_offer', None)
+                    messages.info(request, 'Your package is active. Manage it in Subscription.')
+                    return redirect('/billing/')
                 else:
                     try:
                         if sub is None:
-                            choose_plan(request.user, chosen.pk, slots=count)
+                            selected = choose_plan(request.user, chosen.pk, slots=count)
+                            invoice = selected.invoices.get(kind='joining' if chosen.billing_type == 'profit_share' else 'monthly')
+                        elif sub.package_id == chosen.pk and paid_monthly and chosen.same_allowance and not sub.cancelled_at:
+                            invoice = request_renewal_invoice(request.user, sub.pk)
                         elif sub.package_id == chosen.pk and not sub.paid_through and not sub.profit_started_at:
-                            request_paid_access(request.user, sub.pk, count)
+                            invoice = request_paid_access(request.user, sub.pk, count)
                         else:
-                            request_change(request.user, sub.pk, chosen.pk, count)
+                            change = request_change(request.user, sub.pk, chosen.pk, count)
                             request.session.pop('preferred_offer', None)
+                            if change.state == 'payment' and change.invoice_id:
+                                return redirect('invoice-checkout', change.invoice_id)
                             return redirect(f'/billing/subscriptions/{sub.pk}/change/')
                         request.session.pop('preferred_offer', None)
-                        return redirect('/billing/')
+                        return redirect('invoice-checkout', invoice.pk)
                     except PackageVersion.DoesNotExist:
                         form.add_error(None, 'This package is no longer available. Refresh to see current offers.')
                     except (ValueError, ValidationError) as exc:
                         form.add_error(None, ' '.join(exc.messages) if isinstance(exc, ValidationError) else str(exc))
-    trial_label = ''
-    if not can_trial:
-        if request.user.ever_paid_at:
-            trial_label = 'Unavailable after paid membership'
-        elif sub and sub.trial_end:
-            trial_label = 'Trial active' if sub.trial_end > timezone.now() else 'Trial already used'
-        else:
-            trial_label = 'Trial unavailable'
-    return render(request, 'billing/offers.html', {'title':'Choose a package', 'form':form, 'choices':choices,
+    trial_label = trial_unavailable_reason(request.user, sub, policy) if not can_trial else ''
+    profit_offer = next((offer for offer, _ in choices if offer.billing_type == 'profit_share'), None)
+    return render(request, 'billing/offers.html', {'title':'Choose a package', 'form':form,
+                  'active_package_key': active_package_key, **first_invoice_context(sub), 'align':align_terms(profit_offer) if profit_offer else None,
+                  'monthly_choices':[(offer, total) for offer, total in choices if offer.billing_type == 'monthly'],
                   'count':form.cleaned_data.get('accounts'), 'sub':sub, 'preview':preview,
+                  'trial_account_limit':policy.trial_account_limit, 'trial_description':policy.trial_description,
+                  'enterprise_description':policy.enterprise_description,
                   'trial_days':policy.trial_days if policy.trial_enabled and trial_plan else None,
                   'trial_label':trial_label, 'preferred_offer':preference})
 

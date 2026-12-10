@@ -6,7 +6,7 @@ import json
 from time import perf_counter_ns
 
 from trading_app.p2.demo.delivery import delivery_blocker
-from trading_app.p2.demo.engine import candidate, plans
+from trading_app.p2.demo.engine import allocation_targets, candidate, plans
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.signals.management import conflicting_management_revision
 from trading_app.p2.signals.parser import PARSER_VERSION, parse_observation
@@ -18,11 +18,17 @@ from trading_app.p2.demo.stop_distance import POLICY as DISTANCE_RISK, select as
 from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, management_stop
 
 VERSION = 'PROVISIONAL_ENTRY_1'
+# Protection details for an executed short call can legitimately arrive later
+# than an add-on. Never implicitly tie a fresh full contract to it indefinitely.
+EXECUTED_DETAILS_WINDOW = timedelta(minutes=30)
 
 
-def preceding_stop(row):
+def preceding_stop(row, intent=None):
     """Only the reviewed immediate SL + new directional entry combination."""
-    intent = understand(observation_from_row(row), row['provider_id'])
+    if intent is None:
+        intent = understand(observation_from_row(row), row['provider_id'])
+    if intent.reason == 'STOP_THEN_ADD':
+        return True
     ops = [o for o in intent.operations if o.action != 'SIZE']
     return (intent.status == 'INTERPRETED' and len(ops) == 2
             and ops[0].action == 'AMEND_SL' and ops[0].condition is None
@@ -30,12 +36,15 @@ def preceding_stop(row):
             and ops[1].side in ('BUY', 'SELL'))
 
 
-def short_call(row):
-    intent = understand(observation_from_row(row), row['provider_id'])
+def short_call(row, intent=None):
+    if intent is None:
+        intent = understand(observation_from_row(row), row['provider_id'])
     ops = [o for o in intent.operations if o.action != 'SIZE']
     if intent.status != 'INTERPRETED':
         return None
-    if preceding_stop(row):
+    if preceding_stop(row, intent):
+        return ops[1]
+    if intent.reason == 'CLOSE_THEN_SHORT_CALL':
         return ops[1]
     # A hedge is an explicit new direction plus retained opposite exposure.
     # Do not strip closes, conditions or arbitrary management clauses to enter.
@@ -97,7 +106,10 @@ def envelope(row, snapshot, settings, max_groups):
         return (value/tick).to_integral_value(rounding=ROUND_CEILING if up else ROUND_FLOOR)*tick
     sl = rounded(entry-sign*distance, sign == 1)  # Round towards entry, never enlarge risk.
     distance = sign*(entry-sl)
-    targets = [[i, str(rounded(entry+sign*(target_distances[i-1] if target_distances else distance*i), sign == 1))] for i in (1, 2)]
+    triple = snapshot.get('trades_per_group') == 3
+    if triple:
+        target_distances = tuple(map(Decimal, ('2.5', '3.5', '20')))
+    targets = [[i, str(rounded(entry+sign*(target_distances[i-1] if target_distances else distance*i), sign == 1))] for i in range(1, 4 if triple else 3)]
     parsed = dict(parser_version=PARSER_VERSION, provider_id=row['provider_id'],
         source_key=row['key'], source_revision=row['revision'], status='PARSED',
         action='NEW_SIGNAL', symbol='XAUUSD', side=op.side, entry_kind='PROVIDER_PRICE',
@@ -105,6 +117,8 @@ def envelope(row, snapshot, settings, max_groups):
         expires_at=None, reason=VERSION)
     provenance = dict(version=VERSION, source_revision=row['revision'], role=op.action,
                       budget=None if budget is None else str(budget), parsed=parsed)
+    if triple:
+        provenance['trades_per_group'] = 3
     if settings.max_combined_risk_usd in PRICE_POLICIES:
         from .equity_sizing import freeze_entry
         from .channel_sizing import requested
@@ -180,16 +194,26 @@ def restore_context(controller, workflow, event_record, *, records=None, details
             node['targets'] = [target]
 
 
-def parent(controller, row, side, role='ADDON'):
-    from trading_app.p2.demo.workflow_execution import context
-    from trading_app.p2.demo.workflow_binding import capture
+def require_linked_entry(controller, role):
     broker = controller.broker
     if not getattr(broker, 'linked_entries_enabled', False) or getattr(broker, 'max_active_groups', 1) < 2:
         raise ValueError('P2_WORKFLOW_HEDGE_NOT_ENABLED' if role == 'HEDGE' else 'P2_WORKFLOW_ADDON_NOT_ENABLED')
     broker.concurrency_guard()
-    if not controller.engine.read()['signals']:
+
+
+def parent(controller, row, side, role='ADDON', *, protection_first=False, account_snapshot=None, workflow_context=None):
+    from trading_app.p2.demo.workflow_execution import context
+    from trading_app.p2.demo.workflow_binding import capture
+    if not protection_first:
+        require_linked_entry(controller, role)
+    signals = controller.engine.read()['signals']
+    # A freshly observed flat account and only settled groups cannot have an
+    # open parent. The ordinary standalone/explicit-reply rules still apply.
+    if not signals or (account_snapshot and account_snapshot.get('positions') == []
+                       and account_snapshot.get('pending_orders') == []
+                       and all(r.get('state') == 'SETTLED' for r in signals.values())):
         raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
-    workflow, record = context(controller, row)
+    workflow, record = workflow_context if workflow_context is not None else context(controller, row)
     owned = capture(controller, workflow)['allocations']
     candidates = {a['idea_id'] for a in owned if a['state'] == 'OPEN' and not a.get('deleted_source')
                   and (a['side'] != side if role == 'HEDGE' else a['side'] == side)}
@@ -218,12 +242,12 @@ def parent(controller, row, side, role='ADDON'):
                 marker_revision=row['revision'], marker_message_id=event.message_id)
 
 
-def entry_lineage(controller, row, op, derived):
+def entry_lineage(controller, row, op, derived, snapshot):
     """A standalone EXTRA is an entry request, not permission to retarget management."""
     if op.action not in ('ADD', 'HEDGE'):
         return None
     try:
-        return parent(controller, row, op.side, 'HEDGE' if op.action == 'HEDGE' else 'ADDON')
+        return parent(controller, row, op.side, 'HEDGE' if op.action == 'HEDGE' else 'ADDON', account_snapshot=snapshot)
     except ValueError as error:
         # Preserve explicit reply, hedge, ownership and approval failures. Only
         # a self-contained unscoped OPEN may proceed without an existing parent;
@@ -240,6 +264,11 @@ def entry_lineage(controller, row, op, derived):
         derived['provisional_entry']['entry_link'] = dict(
             mode='INDEPENDENT_EXTRA', reason=str(error))
         return None
+
+
+# Only produced by the same-row, broker-ledger no-send check below. Keep the
+# decision local to this delivery, including through the ordinary entry gates.
+FRESH_AFTER_STANDALONE_EXTRA = object()
 
 
 def detail_target(controller, row, parsed):
@@ -280,12 +309,33 @@ def detail_target(controller, row, parsed):
             age = (timestamp(obs['published_at']) -
                    timestamp(anchor['observation']['published_at'])).total_seconds()
             anchor_key = fingerprint(anchor['key'])
-            if (age > CONTEXT_SECONDS
-                    and not records.get(anchor_key, {}).get('provisional_entry')):
-                return None  # An old unexecuted call cannot poison future signals.
+            prior_record = records.get(anchor_key,{})
+            max_age = EXECUTED_DETAILS_WINDOW.total_seconds() if prior_record.get('provisional_entry') else CONTEXT_SECONDS
+            if age > max_age:
+                return None
             if call.side != parsed['side']:
                 raise ValueError('P2_PROVISIONAL_DETAILS_AMBIGUOUS')
             selected = anchor_key
+            # Only an independently complete signal can enter this branch.
+            # Require a recorded timeout AND absence of any engine/native intent.
+            expired_without_intent = (selected not in records and
+                (anchor.get('demo_decision') or {}).get('outcome') in
+                ('P2_PROVISIONAL_STALE_MESSAGE','P2_DEMO_STALE_SIGNAL','PROVISIONAL_P2_DEMO_STALE_SIGNAL'))
+            expired_before_send = (expired_without_intent or (
+                prior_record.get('state') == 'SETTLED' and not prior_record.get('legs')
+                and prior_record.get('allocations', [1, 2]) in ([1, 2], [1, 3], [1, 2, 3])
+                and prior_record.get('unsent_allocations') == prior_record.get('allocations', [1, 2])
+                and prior_record.get('retry_rejection') in (
+                    'P2_DEMO_STALE_SIGNAL', 'PAIR_AUTHORIZATION_OR_ENTRY_WINDOW_EXPIRED')))
+            # A standalone EXTRA can have its own group. A linked add-on or
+            # hedge must retain its parent even when none of its orders fired.
+            link = prior_record.get('provisional_entry', {}).get('entry_link', {})
+            independent_extra = (call.action == 'ADD' and link.get('mode') == 'INDEPENDENT_EXTRA'
+                                 and not prior_record.get('entry_lineage'))
+            if ((call.action == 'PRECURSOR' or independent_extra) and expired_before_send and
+                    not any(a['request']['signal_key'] == selected
+                                for a in controller.broker.read()['attempts'].values())):
+                return FRESH_AFTER_STANDALONE_EXTRA if independent_extra else None
             if not records.get(selected, {}).get('provisional_entry'):
                 raise ValueError('P2_PROVISIONAL_DETAILS_CALL_NOT_EXECUTED')
     consumed = {d['target_key'] for d in state['details'].values()}
@@ -302,6 +352,9 @@ def detail_target(controller, row, parsed):
                 raise ValueError('P2_PROVISIONAL_DETAILS_SIDE_MISMATCH')
         original = verify(controller, record)
         o = original['observation']
+        if (obs.get('reply_to_message_id') is None and
+                timestamp(obs['published_at']) - timestamp(o['published_at']) > EXECUTED_DETAILS_WINDOW):
+            continue
         if (original['provider_id'] != row['provider_id'] or o['chat_id'] != obs['chat_id']
                 or timestamp(o['observed_at']) > timestamp(obs['observed_at'])
                 or timestamp(o['published_at']) > timestamp(obs['published_at'])
@@ -346,10 +399,6 @@ def amend_details(controller, row, parsed, target):
     record = controller.engine.read()['signals'][target]
     original = verify(controller, record)
     workflow, _ = context(controller, row)
-    owned = [a for a in capture(controller, workflow)['allocations']
-             if a['idea_id'] == str(original['observation']['message_id'])]
-    if any(a['state'] != 'OPEN' for a in owned):
-        raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
     deadline = min(timestamp(row['observation']['observed_at']) + timedelta(
         seconds=float(controller.settings.max_processing_age_seconds)),
         timestamp(row['observation']['published_at']) + timedelta(
@@ -369,11 +418,48 @@ def amend_details(controller, row, parsed, target):
         return retry_unsent_check(check, validate_preview, controller.engine.retry_sleep,
                                   controller.clock, quote_rejections, stage)
 
+    # A broker TP can fill while the two position snapshots are being read.
+    # Retry only the reads, with the original message deadline and identity checks.
+    for attempt in range(3):
+        validate_preview()
+        try:
+            owned = [a for a in capture(controller, workflow)['allocations']
+                     if a['idea_id'] == str(original['observation']['message_id'])]
+            if any(a['state'] not in ('OPEN', 'CLOSED') for a in owned):
+                raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
+            break
+        except ValueError as exc:
+            if str(exc) not in ('P2_BINDING_SNAPSHOT_CHANGED', 'P2_PROVISIONAL_POSITION_UNRESOLVED') or attempt == 2:
+                raise
+            controller.engine.retry_sleep(0.1)
+
     requests = {leg['request']['client_key']: leg['request'] for leg in record['legs']}
     operations = []
     before_snapshot = perf_counter_ns()
     snapshot = checked_preview(controller.broker.snapshot, 'DETAILS_SNAPSHOT')
     after_snapshot = perf_counter_ns()
+    def reject_targets():
+        # Ownership was verified above. A rejected price batch must not detach a
+        # later reply from this group or imply that any protection was changed.
+        reason = 'P2_PROVISIONAL_DETAILS_TARGETS_INVALID'
+        state['details'][row['key']] = dict(target_key=target, target_message_id=original['observation']['message_id'],
+            revision=row['revision'], status='REJECTED', reason=reason, at=started_at,
+            deadline=deadline, operations=[], outcomes={})
+        atomic_json(path(controller), state)
+        raise ValueError(reason)
+
+    targets = allocation_targets(parsed['targets'])
+    if record.get('trades_per_group') == 3:
+        raw = dict(parsed['targets'])
+        if sorted(raw) not in ([1, 2], [1, 2, 3]) or len(raw) != len(parsed['targets']):
+            reject_targets()
+        prices = [number(raw[i], positive=True) for i in sorted(raw)]
+        direction = 1 if parsed['side'] == 'BUY' else -1
+        tick = number(snapshot['tick_size'], positive=True)
+        if any(v % tick for v in prices) or any(direction*(b-a) <= 0 for a,b in zip(prices,prices[1:])):
+            reject_targets()
+        targets = raw if len(raw) == 3 else {1: raw[1], 2: raw[1], 3: raw[2]}
+    owned = [a for a in owned if a['state'] == 'OPEN']
     for a in owned:
         sl, audit = parsed['stop_loss'], None
         if controller.settings.max_combined_risk_usd == EQUITY_STOP:
@@ -381,11 +467,30 @@ def amend_details(controller, row, parsed, target):
         elif controller.settings.max_combined_risk_usd == DISTANCE_RISK:
             sl, audit = select_stop(sl, a['entry'], parsed['side'], snapshot['tick_size'],
                                     management=True)
+        direction = 1 if parsed['side'] == 'BUY' else -1
+        current_sl = number(a['sl'])
+        if record.get('trades_per_group') == 3 and current_sl > 0 and direction * (current_sl - number(a['entry'])) >= 0:
+            if direction * (number(sl) - current_sl) < 0:
+                sl = a['sl']
+                if controller.settings.max_combined_risk_usd == EQUITY_STOP:
+                    sl, audit = management_stop(controller.broker, requests[a['client_key']], sl, snapshot)
         op = dict(action='AMEND_PROTECTION', allocation=a['allocation'], sl=str(sl),
-                  tp=dict(parsed['targets'])[a['allocation']],
+                  tp=targets[a['allocation']],
                   expected_position={k:a[k] for k in ('position_id', 'ticket', 'volume', 'entry')})
         if audit:
             op['stop_distance_audit'] = audit
+        if record.get('trades_per_group') == 3:
+            if direction * (number(op['tp']) - number(a['entry'])) <= 0:
+                reject_targets()
+            op['provider_target'] = (a['allocation'] if len(raw) == 3 else
+                                     2 if a['allocation'] == 3 else 1)
+            quote = number(snapshot['bid' if direction == 1 else 'ask'])
+            distance = number(snapshot['stops_distance'])
+            current = (number(a['sl']), number(a['tp']))
+            proposed = (number(op['sl']), number(op['tp']))
+            if proposed != current and (direction * (quote-proposed[0]) <= distance
+                                        or direction * (proposed[1]-quote) <= distance):
+                reject_targets()
         key = fingerprint([VERSION, row['key'], row['revision'], a['client_key']])
         operations.append(dict(key=key, client_key=a['client_key'], operation=op))
     saved = dict(target_key=target, target_message_id=original['observation']['message_id'],
@@ -407,7 +512,11 @@ def amend_details(controller, row, parsed, target):
         # An unsent timing failure belongs to its allocation, not the whole
         # account. Keep the alias and per-target result so later instructions
         # still address the right pair; never replay an expired detail batch.
-        for item in operations:
+        # The product broker runs the complete preflight inside manage, with
+        # fresh authorization. A separate preview of both legs consumes their
+        # shared signal deadline before either amendment reaches the terminal.
+        previews = () if getattr(controller.broker, 'protection_preflight_at_send', False) else operations
+        for item in previews:
             preview_started = perf_counter_ns()
             try:
                 checked_preview(lambda: controller.preview_management(
@@ -449,12 +558,15 @@ def amend_details(controller, row, parsed, target):
 
 def handle(controller, row):
     """Route before the complete-envelope rehearsal gate; never loosen its guards."""
-    op = short_call(row)
+    intent = understand(observation_from_row(row), row['provider_id'])
+    op = short_call(row, intent)
     parsed = parse_observation(observation_from_row(row), row['provider_id'], row['revision']).to_dict()
     target = None
     try:
         if not op and parsed['status'] == 'PARSED' and parsed['action'] == 'NEW_SIGNAL':
             target = detail_target(controller, row, parsed)
+        if target is FRESH_AFTER_STANDALONE_EXTRA:
+            return target
         if not op and target is None:
             return False
         fresh(controller, row)
@@ -467,17 +579,58 @@ def handle(controller, row):
             controller.record_decision(row, 'PROVISIONAL_DUPLICATE')
             return True
         broker = controller.broker
-        if preceding_stop(row):
+        lineage = None
+        if intent.reason == 'CLOSE_THEN_SHORT_CALL':
+            from .workflow_execution import process
+            from .management_execution import read as read_management
+            from trading_app.p2.signals.management import management_event_id
+            controller.guard(require_entry_proof=False)
+            controller.reconcile()
+            controller.arm(require_entry_proof=False)
+            process(controller, row)
+            saved = read_management(broker)['events'][management_event_id(observation_from_row(row))]
+            closes = [item for item in saved['plan']['operations'] if item['operation']['action'] == 'CLOSE']
+            if len(closes) != 1 or (not closes[0]['targets'] and closes[0]['reason'] != 'ALREADY_CLOSED'):
+                raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
+            attempts = broker.read()['attempts']
+            for target, key in zip(closes[0]['targets'], closes[0]['action_keys'], strict=True):
+                request = attempts[target['client_key']]['request']
+                evidence = broker.evidence(request)
+                if (saved['target_outcomes'].get(key) not in ('CONFIRMED', 'ALREADY_CLOSED')
+                        or evidence.get('status') != 'CLOSED' or not evidence.get('history_verified')
+                        or evidence.get('position_id') != target['position_id']):
+                    raise ValueError('P2_ENTRY_PRIOR_CLOSE_NOT_CONFIRMED')
+            fresh(controller, row)
+        if preceding_stop(row, intent):
             from trading_app.p2.demo.workflow_execution import process, SUCCESS
             from trading_app.p2.demo.management_execution import read as read_management
             controller.guard(require_entry_proof=False); controller.reconcile(); controller.arm(require_entry_proof=False)
-            process(controller, row)
+            # Reconstruct the historical message ledger once. Each native capture
+            # and each send still verifies current ownership and protection.
+            from trading_app.p2.demo.workflow_execution import context
+            workflow_context = context(controller, row)
+            basket = op.action == 'ADD' and intent.operations[0].scope == 'BASKET'
+            if op.action == 'ADD' and not basket:
+                lineage = parent(controller, row, op.side, protection_first=True, workflow_context=workflow_context)
+            process(controller, row, stop_parent=lineage['parent'] if lineage else None, workflow_context=workflow_context)
             events = [e for e in read_management(broker)['events'].values() if e['revision'] == row['revision']]
             amendments = [key for e in events for item in e['plan']['operations']
                           if item['operation']['action'] == 'AMEND_SL' for key in item['action_keys']]
+            accepted = {'CONFIRMED', 'ALREADY_PROTECTED'} if lineage or basket else SUCCESS
             if (len(events) != 1 or not amendments
-                    or any(events[0]['target_outcomes'].get(key) not in SUCCESS for key in amendments)):
+                    or lineage and fingerprint(events[0].get('linked_source')) != lineage['parent']
+                    or any(events[0]['target_outcomes'].get(key) not in accepted for key in amendments)):
                 raise ValueError('P2_PROVISIONAL_PRECEDING_SL_NOT_CONFIRMED')
+            if basket:
+                # A basket remains a basket even when no unique add-on parent exists.
+                # After protection, require positive proof for the selected parent.
+                lineage = parent(controller, row, op.side, protection_first=True, workflow_context=workflow_context)
+                protected = {fingerprint(t['source_key']) for item in events[0]['plan']['operations']
+                             if item['operation']['action'] == 'AMEND_SL' for t in item['targets']}
+                if lineage['parent'] not in protected:
+                    raise ValueError('P2_PROVISIONAL_PRECEDING_SL_NOT_CONFIRMED')
+            if lineage:
+                require_linked_entry(controller, 'ADDON')
         from trading_app.p2.demo.quote_guard import retry_unsent_check, require_fresh_snapshot
         rejections = broker.last_preflight_quote_rejections = []
         def validate():
@@ -496,7 +649,8 @@ def handle(controller, row):
                                       controller.clock, rejections, stage)
         snapshot = checked(broker.snapshot, 'PROVISIONAL_SNAPSHOT')
         derived = envelope(row, snapshot, controller.settings, getattr(broker, 'max_active_groups', 1))
-        lineage = entry_lineage(controller, row, op, derived)
+        if lineage is None:
+            lineage = entry_lineage(controller, row, op, derived, snapshot)
         if op.action == 'HEDGE' and any(
                 o.action == 'HOLD' for o in understand(observation_from_row(row), row['provider_id']).operations):
             # Retain is a real workflow instruction: cancel older unsent exits

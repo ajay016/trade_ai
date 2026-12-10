@@ -1,5 +1,5 @@
 {% extends 'portal/panel_base.html' %}{% load static %}
-{% block title %}Exness demo controller · SignalDesk{% endblock %}
+{% block title %}Exness demo controller · TradeHum{% endblock %}
 {% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/legacy_console.css' %}">{% endblock %}
 {% block panel_body %}
 <main id="content" class="legacy-console">
@@ -37,5 +37,5 @@
 <section class="panel"><h2>Recent controller evidence</h2><p>Newest 100 saved events. A handled error alone does not prove a crash. If no cause was recorded, the cause is unknown.</p>{% for warning in warnings %}<p>{{ warning }}</p>{% endfor %}
 {% for kind,at,record in logs %}<details><summary>{{ at|date:'Y-m-d H:i:s' }} UTC · {{ kind }} · {% firstof record.reason record.error_type record.result record.state 'Recorded event' %}</summary><dl>{% for name,value in record.items %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></details>{% empty %}<p>No events available.</p>{% endfor %}</section>
 {% endif %}
-</main>{% if tab == 'control' %}<script src="{% static 'portal/legacy_console.js' %}" defer></script>{% endif %}
+</main>{% if tab == 'control' %}<script src="{% static 'portal/legacy_console.js' %}?v=inline-check1" defer></script>{% endif %}
 {% endblock %}

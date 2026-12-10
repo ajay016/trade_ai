@@ -1,0 +1,17 @@
+{% load presentation %}
+<section class="customer-identity package-overview" aria-labelledby="billing-plan-name">
+  <div>
+    <div class="plan-heading"><p class="plan-kind">{% if access_state.state == 'trial' %}Trial package{% else %}{{ pending_package_type|default:sub.package.get_billing_type_display }} package{% endif %}</p>{% if not awaiting_activation %}<span class="plan-status">{{ subscription_label }}</span>{% endif %}</div>
+    <h2 id="billing-plan-name">{% if access_state.state == 'trial' %}Free trial{% else %}{{ pending_package_name|default:billing_summary.current_package.name|default:sub.package.name }}{% endif %}</h2>
+    {% if selected_customer %}<p class="plan-customer">{{ billing_owner.email }}</p>{% endif %}
+  </div>
+  <div class="plan-terms">
+    {% if renewal_price != None %}<strong>{{ billing_summary.current_package.currency|default:sub.package.currency }} {{ renewal_price|money }} / month</strong>{% endif %}
+    <p>{% if awaiting_activation %}{{ pending_slots }} account{{ pending_slots|pluralize }} after activation{% else %}{{ billing_summary.account_count }} registered / {{ access_state.slots }} allowed{% endif %}</p>
+  </div>
+  <nav aria-label="Customer records">
+    <a href="{% if selected_customer %}{% url 'customer-accounts' selected_customer.public_id %}{% else %}/accounts/{% endif %}">Trading accounts</a>
+    <a href="/trades/?kind=trade{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Trading history</a>
+    {% if selected_customer and request.user.is_superuser and request.user.is_staff %}<a href="{% url 'admin:accounts_user_change' selected_customer.pk %}">Edit customer profile</a>{% endif %}
+  </nav>
+</section>

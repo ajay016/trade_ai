@@ -93,22 +93,23 @@ class GroupReservations:
             unknown=any(l['state'] == 'UNKNOWN' for l in legs))
 
     def reserve(self, group_id, *, role, parent, side, legs, snapshot, now, persist=True, replacing_pending=None):
-        """Persist BOTH allocations before any possible submission. No send here."""
+        """Reserve the complete group before any submission."""
         if role not in ('ORIGINAL', 'HEDGE', 'ADDON') or side not in ('BUY', 'SELL'):
             raise ValueError('P2_GROUP_INVALID_ROLE')
-        if not isinstance(group_id, str) or not group_id or len(legs) != 2:
+        if not isinstance(group_id, str) or not group_id or len(legs) not in (2, 3):
             raise ValueError('P2_GROUP_INVALID_PAIR')
         contracts = {}
         for leg in legs:
             key = leg['client_key']
-            if not isinstance(key, str) or not key or key in contracts or leg['allocation'] not in (1, 2):
+            if not isinstance(key, str) or not key or key in contracts or leg['allocation'] not in (1, 2, 3):
                 raise ValueError('P2_GROUP_INVALID_ALLOCATION')
             risk, margin = money(leg['risk']), money(leg['margin'])
             if not risk or not leg['request_digest']:
                 raise ValueError('P2_GROUP_INVALID_ALLOCATION')
             contracts[key] = dict(allocation=leg['allocation'], request_digest=leg['request_digest'],
                                   risk=str(risk), margin=str(margin))
-        if {l['allocation'] for l in contracts.values()} != {1, 2}:
+        from .group_sizing import valid_group
+        if not valid_group(l['allocation'] for l in contracts.values()):
             raise ValueError('P2_GROUP_INVALID_PAIR')
         contract = dict(role=role, parent=parent, side=side, legs=contracts)
         with WriterLock(self.path.with_suffix('.lock')):

@@ -1,6 +1,6 @@
 """Explicit account-specific launch configuration; never reads owner demo policy."""
 from dataclasses import dataclass,fields
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from contextlib import ExitStack
 from datetime import datetime
 import json
@@ -49,7 +49,7 @@ def load_config(path):
         if value['settings_digest']!=settings.digest:raise ValueError
         binding=AccountBinding(**value['binding'])
         workspace=Path(value['workspace'])
-        if not workspace.is_absolute():raise ValueError
+        if not (workspace.is_absolute() or PureWindowsPath(value['workspace']).is_absolute()):raise ValueError
         providers={int(k):v for k,v in value['providers'].items()}
         if len(providers)!=len(value['providers']):raise ValueError
         validate_providers(providers)
@@ -78,7 +78,7 @@ def native_source(config):
 
 
 def run(config,identity_secret,transport_secret,*,source_factory=native_source,client_factory=RuntimeClient,
-        clock=utcnow,max_steps=None,prepare_only=False,reconcile_only=False,close_command=None):
+        clock=utcnow,max_steps=None,prepare_only=False,reconcile_only=False,close_command=None,identity_proof=None):
     if sum((bool(prepare_only),bool(reconcile_only),bool(close_command)))>1:raise ValueError('PRODUCT_ACTION_INVALID')
     if len(identity_secret)<32:raise ValueError('PRODUCT_IDENTITY_SECRET_REQUIRED')
     if datetime.fromisoformat(config.expires_at)<=clock():raise ValueError('PRODUCT_LAUNCH_EXPIRED')
@@ -106,8 +106,11 @@ def run(config,identity_secret,transport_secret,*,source_factory=native_source,c
                 if prepare_only or reconcile_only:
                     from .recovery_inspection import ReadOnlyModule
                     source.module=ReadOnlyModule(source.module)
+                elif (folder / 'no-orders.acceptance').is_file():
+                    from .recovery_inspection import AcceptanceModule
+                    source.module = AcceptanceModule(source.module, folder / 'no-orders.acceptance')
                 broker=AccountNativeBroker(source,config.settings,config.binding,config.workspace,
-                                           identity_secret,client,clock=clock)
+                                           identity_secret,client,clock=clock,**({'identity_proof':identity_proof} if identity_proof is not None else {}))
                 return AccountController(None,Journal(folder/'messages.jsonl',config.providers),
                     folder/'recorder.json',config.retention_days,broker=broker,settings=config.settings,
                     report_path=folder/'controller.json',proof_path=folder/'proof.json',

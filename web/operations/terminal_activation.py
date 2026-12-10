@@ -12,7 +12,12 @@ from django.utils import timezone
 
 from .account_supervisor import private_env
 from .models import AccountConfiguration, AccountExecutionApproval, TerminalPreparation
-from .provisioning import safe_path
+from .provisioning import safe_path, template_path
+
+
+def accepts_vendor_update(account_id):
+    allowed = settings.MT5_AUTO_UPDATE_ACCOUNTS
+    return '*' in allowed or str(account_id).lower() in allowed
 
 
 def probe_outcome(result, account_id):
@@ -68,6 +73,8 @@ def prepare_terminal(account_id, manifest, *, recovery=False):
                    protected_secret=base64.b64encode(bytes(enrollment.protected_secret)).decode(),
                    key=settings.ACCOUNT_FINGERPRINT_KEY, existing_observer=prep.code=='EXISTING_OBSERVER_PREPARED',
                    recovery=recovery)
+    if not payload['existing_observer'] and accepts_vendor_update(account_id):
+        payload['update_reference'] = str(template_path(prep.template))
     try:
         result = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'), '-m',
                                  'operations.trading_terminal_probe'], cwd=settings.BASE_DIR, env=private_env(),

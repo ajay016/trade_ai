@@ -1,0 +1,14 @@
+{% extends 'portal/public_base.html' %}{% load static %}
+{% block title %}{{ title }}{% if policy.slug != 'about' %} · TradeHum{% endif %}{% endblock %}
+{% block description %}{{ summary }}{% endblock %}
+{% block page_assets %}<link rel="stylesheet" href="{% static 'portal/public/policies.css' %}?v=tradehum-1">{% endblock %}
+{% block content %}
+<header class="policy-hero"><div class="wrap policy-masthead"><div><h1>{{ title }}</h1><p>{{ summary }}</p>{% if policy.slug != 'about' %}<small>Updated {{ policy.updated_at|date:"j F Y" }}</small>{% endif %}</div>
+{% if policy.slug == 'about' %}<svg class="about-monogram" viewBox="0 0 40 40" aria-hidden="true"><use href="{% static 'portal/public/tradehum-logo.svg' %}#monogram"/></svg>{% endif %}</div></header>
+{% if policy.slug != 'exness-partner' %}<div class="page-index"><nav class="policy-nav" aria-label="Company pages">{% for item in links %}<a href="{{ item.url }}" {% if item.slug == policy.slug %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav></div>{% endif %}
+<div class="policy-layout">
+  <article class="policy-prose" aria-label="{{ title }}">{{ body|safe }}
+    {% if operator %}<section class="policy-contact"><h2>Contact the operator</h2><p>{{ operator.name }} · {{ operator.country }}</p><a href="mailto:{{ operator.email }}">{{ operator.email }}</a></section>
+    {% elif policy.slug != 'about' and policy.slug != 'exness-partner' %}<section class="policy-contact"><h2>Operator contact</h2><p>TradeHum’s public contact details are awaiting publication.</p></section>{% endif %}
+  </article>
+</div>{% endblock %}

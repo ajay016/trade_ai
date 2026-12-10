@@ -16,7 +16,8 @@ from . import close_all
 class CloseOnlyTests(NativeAuthorizationFixtures,TestCase):
     def setUp(self):
         super().setUp()
-        self.batch,_=close_all.request(self.root,uuid4(),'Closure fixture',confirmed=True,at=self.now)
+        from .legacy_close_fixture import historical_close
+        self.batch,_=historical_close(self.root,uuid4(),'Closure fixture',confirmed=True,at=self.now)
         self.command=self.batch.commands.get(account=self.a)
         AccountRuntimeControl.objects.filter(pk=self.a.pk).update(desired='stopped')
         AccountLease.objects.filter(pk=self.a.pk).update(expires_at=self.now)

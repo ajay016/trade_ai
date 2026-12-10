@@ -2,7 +2,8 @@ from pathlib import Path
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
-from django.test import override_settings
+from django.test import Client, override_settings
+from django.urls import reverse
 from playwright.sync_api import sync_playwright,expect
 from . import test_commercial_browser as browser_helpers
 from .models import PackageVersion
@@ -11,12 +12,211 @@ from .commercial import choose_plan
 
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
     NOWPAYMENTS_ENABLED=True,NOWPAYMENTS_ENVIRONMENT='production',NOWPAYMENTS_API_KEY='fixture',
-    NOWPAYMENTS_IPN_SECRET='fixture',PUBLIC_WEB_URL='https://billing.example.test',
+    NOWPAYMENTS_IPN_SECRET='fixture',NOWPAYMENTS_USDT_NETWORKS='usdttrc20',PUBLIC_WEB_URL='https://billing.example.test',
     PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CryptoBrowserTests(StaticLiveServerTestCase):
     db=browser_helpers.BillingBrowserTests.db
 
+    def test_verified_transfer_states_across_billing_invoice_and_checkout(self):
+        from billing.crypto import verify_payment
+        from billing.models import CryptoCheckout
+        user = get_user_model().objects.create_user('payer', 'payer@example.test')
+        plan = PackageVersion.objects.create(name='Portfolio', mode='fixed', bundle_size=8, price=150)
+        invoice = choose_plan(user, plan.pk).invoices.get()
+        item = CryptoCheckout.objects.create(invoice=invoice, amount=invoice.amount, currency='USD',
+            environment='production', state='ready', pay_currency='usdttrc20', provider_invoice_id='201')
+        self.client.force_login(user)
+        invoice_path = f'/billing/invoices/{invoice.pk}/'
+        stages = [
+            ('301', 'waiting', '0', 'Awaiting transfer'),
+            ('301', 'failed', '0', 'Payment attempt failed'),
+            ('302', 'expired', '0', 'Payment attempt expired'),
+            ('303', 'confirming', '150', 'Confirming payment'),
+            ('301', 'failed', '0', 'Confirming payment'),
+            ('303', 'confirmed', '150', 'Payment confirmed by network'),
+            ('303', 'sending', '150', 'Processing payment'),
+            ('303', 'partially_paid', '50', 'Partial transfer received'),
+            ('303', 'finished', '50', 'Payment under review'),
+            ('303', 'finished', '150', 'Paid'),
+            ('303', 'finished', '150', 'Paid'),
+            ('303', 'refunded', '150', 'Refund under review'),
+            ('302', 'expired', '0', 'Refund under review'),
+        ]
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.context.add_cookies([{'name':'sessionid', 'value':self.client.cookies['sessionid'].value,
+                                       'url':self.live_server_url}])
+            for reference, status, received, label in stages:
+                with self.subTest(status=status, received=received):
+                    receipt = {'payment_id':reference, 'invoice_id':'201', 'order_id':str(item.pk),
+                        'payment_status':status, 'price_amount':'150', 'price_currency':'usd',
+                        'pay_amount':'150', 'actually_paid':received, 'pay_currency':'usdttrc20'}
+                    with patch('billing.nowpayments.api', return_value=receipt):
+                        self.db(lambda: verify_payment(item.pk, reference))
+                    for path, selector in [('/billing/', '#invoices tbody'), (invoice_path, '.invoice-mast'),
+                                           (invoice_path + 'crypto/', '.checkout-heading')]:
+                        page.goto(self.live_server_url + path)
+                        expect(page.locator(selector).get_by_text(label, exact=True)).to_be_visible(timeout=2500)
+                    settled = label in ('Paid', 'Refund under review')
+                    result_label = {'Paid':'Payment successful', 'Payment attempt failed':'Payment failed'}.get(label, label)
+                    page.goto(self.live_server_url + invoice_path + 'result/')
+                    expect(page.get_by_role('heading', name=result_label, exact=True)).to_be_visible()
+                    if label == 'Paid':
+                        expect(page.get_by_role('link', name='Set up your Exness partner link')).to_be_visible()
+                    self.assertEqual(self.db(lambda: item.payments.filter(credited=True).count()), int(settled))
+                    self.assertEqual(self.db(lambda: type(invoice).objects.get(pk=invoice.pk).paid_at is not None), settled)
+            browser.close()
+
+    @override_settings(NOWPAYMENTS_ENVIRONMENT='sandbox', NOWPAYMENTS_PUBLIC_URL='https://sandbox.example.test')
+    def test_unfunded_sandbox_checkout_owner_simulation_expiry_and_renewal(self):
+        from billing.crypto import checkout, verify_payment
+        from billing.customer_access import set_membership
+        from billing.services import entitlement
+        from django.utils import timezone
+        users = get_user_model().objects
+        owner = users.create_superuser('sandbox-owner', 'owner@example.test')
+        customer = users.create_user('sandbox-member', 'member@example.test', email_verified_at=timezone.now())
+        set_membership(owner, 'sandbox', customer.email, add=True)
+        plan = PackageVersion.objects.create(name='Portfolio', mode='fixed', bundle_size=8, price=150)
+        sub = choose_plan(customer, plan.pk)
+        invoice = sub.invoices.get()
+        with patch('billing.nowpayments.minimum_payment', return_value=1), patch('billing.nowpayments.api',
+                return_value={'id':'401', 'invoice_url':'https://sandbox.nowpayments.io/payment/?iid=401'}):
+            item = checkout(customer, invoice.pk, network='usdttrc20')
+        with patch('billing.nowpayments.api', return_value={'invoice_id':'401', 'payment_id':'501',
+                'order_id':str(item.pk), 'price_amount':'150', 'price_currency':'usd', 'pay_amount':'150',
+                'actually_paid':'0', 'pay_currency':'usdttrc20', 'payment_status':'finished'}):
+            verify_payment(item.pk, '501')
+        cookies = []
+        for user in (customer, owner):
+            client = Client()
+            client.force_login(user)
+            cookies.append(client.cookies['sessionid'].value)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            customer_page, owner_page = [browser.new_page() for _ in cookies]
+            for page, cookie in zip((customer_page, owner_page), cookies):
+                page.context.add_cookies([{'name':'sessionid', 'value':cookie, 'url':self.live_server_url}])
+            customer_page.goto(self.live_server_url + '/billing/')
+            expect(customer_page.locator('.billing-summary')).to_contain_text('Sandbox payment unfunded')
+            folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/customer-billing'
+            folder.mkdir(parents=True, exist_ok=True)
+            for width in (1440, 390):
+                customer_page.set_viewport_size({'width':width, 'height':900})
+                self.assertTrue(customer_page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                customer_page.locator('.billing-overview').screenshot(path=str(folder / f'unfunded-{width}.png'),
+                                                                     animations='disabled')
+            customer_page.locator('.billing-summary').get_by_role('link', name='View payment status').click()
+            expect(customer_page.locator('.checkout-method')).to_contain_text('Reported amount received: 0')
+            customer_page.goto(self.live_server_url + f'/billing/invoices/{invoice.pk}/result/')
+            expect(customer_page.get_by_role('heading', name='Sandbox payment unfunded')).to_be_visible()
+            owner_page.goto(self.live_server_url + '/billing/customer-access/')
+            owner_page.on('dialog', lambda dialog: dialog.accept())
+            owner_page.get_by_role('button', name='Simulate full payment').click()
+            expire = owner_page.get_by_role('button', name='End test period now')
+            expect(expire).to_be_visible()
+            expect(customer_page.get_by_role('heading', name='Sandbox payment successful')).to_be_visible(timeout=18000)
+            customer_page.goto(self.live_server_url + '/accounts/')
+            expect(customer_page.locator('[data-account-usage] dd')).to_have_text(['0', '8'])
+            for width in (390, 1440):
+                customer_page.set_viewport_size({'width':width, 'height':900})
+                expect(customer_page.get_by_text('Slots left', exact=True)).to_be_visible()
+                self.assertTrue(customer_page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+                customer_page.locator('.account-banner').screenshot(path=str(folder / f'account-usage-{width}.png'))
+            from billing.services import next_month
+            def paid_term():
+                invoice.refresh_from_db()
+                sub.refresh_from_db()
+                return invoice.paid_at, sub.paid_through, invoice.service_end
+            start, end, receipt_end = self.db(paid_term)
+            self.assertEqual((end, receipt_end), (next_month(start, start.day, 'UTC'),) * 2)
+            for path in ('/pricing/', '/billing/offers/'):
+                customer_page.goto(self.live_server_url + path)
+                expect(customer_page.get_by_role('button', name='Current package')).to_be_disabled()
+            expire.click()
+            expect(expire).to_have_count(0)
+            self.assertEqual(self.db(lambda: entitlement(type(sub).objects.get(pk=sub.pk))['state']), 'expired')
+            customer_page.goto(self.live_server_url + '/billing/offers/')
+            expect(customer_page.get_by_role('button', name='Choose Portfolio')).to_be_enabled()
+            customer_page.goto(self.live_server_url + '/billing/')
+            expect(customer_page.locator('.billing-summary')).to_contain_text('expired')
+            customer_page.get_by_role('button', name='Renew package', exact=True).first.click()
+            customer_page.wait_for_url('**/crypto/')
+            self.assertNotIn(str(invoice.pk), customer_page.url)
+            browser.close()
+
+    def test_billing_layout_with_first_payment_under_review(self):
+        from billing.models import CryptoCheckout
+        user = get_user_model().objects.create_user('layout', 'preview@example.test')
+        plan = PackageVersion.objects.create(name='Duo', mode='fixed', bundle_size=2, price=75)
+        invoice = choose_plan(user, plan.pk).invoices.get()
+        CryptoCheckout.objects.create(invoice=invoice, environment='sandbox', state='review',
+                                      amount=invoice.amount, currency=invoice.currency)
+        self.client.force_login(user)
+        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/customer-billing'
+        folder.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            page = browser.new_page(reduced_motion='reduce')
+            page.context.add_cookies([{'name':'sessionid', 'value':self.client.cookies['sessionid'].value,
+                                       'url':self.live_server_url}])
+            for width in (1440, 390):
+                page.set_viewport_size({'width':width, 'height':900})
+                page.goto(self.live_server_url + '/billing/')
+                overview = page.locator('.billing-overview')
+                expect(overview.get_by_role('heading', name='Duo')).to_be_visible()
+                expect(overview.get_by_role('heading', name='Payment under review')).to_be_visible()
+                expect(overview.get_by_text('After payment confirmation', exact=True)).to_be_visible()
+                expect(overview.get_by_role('link', name='View payment status')).to_have_attribute(
+                    'href', f'/billing/invoices/{invoice.pk}/crypto/')
+                expect(page.get_by_role('heading', name='Continue with paid access')).to_have_count(0)
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                identity = overview.locator('.package-overview').bounding_box()
+                status = overview.locator('.billing-summary').bounding_box()
+                if width > 930:
+                    self.assertAlmostEqual(identity['y'], status['y'], delta=2)
+                else:
+                    self.assertGreaterEqual(status['y'], identity['y'] + identity['height'])
+                page.screenshot(path=str(folder / f'billing-{width}.png'), full_page=width > 930, animations='disabled')
+            browser.close()
+
+    def test_invoice_visibility_in_independent_customer_and_owner_sessions(self):
+        users = get_user_model().objects
+        first = users.create_user('first', 'first@example.test')
+        second = users.create_user('second', 'second@example.test')
+        owner = users.create_superuser('owner', 'owner@example.test')
+        plan = PackageVersion.objects.create(name='Monthly', mode='fixed', price=25)
+        invoices = [choose_plan(user, plan.pk).invoices.get() for user in (first, second)]
+        sessions = []
+        for user in (first, second, owner):
+            client = Client()
+            client.force_login(user)
+            sessions.append(client.cookies['sessionid'].value)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            for index, cookie in enumerate(sessions):
+                context = browser.new_context()
+                context.add_cookies([{'name':'sessionid', 'value':cookie, 'url':self.live_server_url}])
+                page = context.new_page()
+                for width in (1440, 390):
+                    page.set_viewport_size({'width':width, 'height':900})
+                    for account, invoice in enumerate(invoices):
+                        for suffix in ('', 'crypto/', 'result/'):
+                            result = page.goto(f'{self.live_server_url}/billing/invoices/{invoice.pk}/{suffix}')
+                            if index == 2 or index == account:
+                                self.assertEqual(result.status, 200)
+                                expect(page.get_by_text(str(invoice.pk), exact=True).first).to_be_visible()
+                                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+                            else:
+                                self.assertEqual(result.status, 404)
+                                self.assertNotIn((first, second)[account].email, page.locator('body').inner_text())
+                context.close()
+            browser.close()
+
     def test_customer_checkout_and_owner_processing_at_three_widths(self):
+        from .test_website_policies import seed
+        seed()
         U=get_user_model()
         root=U.objects.create_superuser('checkout-owner','checkout-owner@example.test','fixture-password')
         user=U.objects.create_user('checkout-customer','checkout-customer@example.test','fixture-password')
@@ -25,28 +225,70 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/nowpayments-20261114'
         folder.mkdir(parents=True,exist_ok=True)
         with sync_playwright() as p:
-            browser=p.chromium.launch();page=browser.new_page();errors=[]
+            browser=p.chromium.launch();page=browser.new_context().new_page();errors=[]
             page.on('pageerror',lambda error:errors.append(str(error)))
             def go(path):page.goto(self.live_server_url+path)
             def login(email):
                 go('/login/');page.get_by_label('Email',exact=True).fill(email)
                 page.get_by_label('Password',exact=True).fill('fixture-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
-                expect(page.get_by_role('heading',name='Overview' if email == root.email else 'Compare packages',exact=True)).to_be_visible()
+                expect(page.get_by_role('heading',name='Overview' if email == root.email else 'My billing',exact=True)).to_be_visible()
             def widths(name):
                 for width in (1440,768,390):
                     page.set_viewport_size({'width':width,'height':960})
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
                     page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True,animations='disabled')
-            login(user.email);go('/billing/')
-            page.locator('.billing-summary').get_by_role('link',name='Pay now',exact=True).click()
-            expect(page.get_by_role('heading',name='Monthly subscription bill',exact=True)).to_be_visible()
-            page.get_by_role('link',name='Continue to secure payment',exact=True).click()
-            page.evaluate('window.paymentMarker=17')
-            with patch('billing.nowpayments.api',return_value={'id':'201','invoice_url':'https://nowpayments.io/payment/?iid=201'}):
+            login(user.email)
+            expect(page).to_have_url(self.live_server_url + '/billing/')
+            provider_url = 'https://nowpayments.io/payment/?iid=201'
+            with override_settings(NOWPAYMENTS_USDT_NETWORKS='usdtbsc,usdttrc20'), patch('billing.nowpayments.minimum_payment',return_value=101):
+                page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
+                dialog = page.get_by_role('dialog', name='Verify your Exness partner link')
+                expect(dialog).to_be_visible()
+                with page.expect_popup() as popup:
+                    dialog.get_by_role('link', name='How to link your Exness account').click()
+                expect(popup.value).to_have_url(self.live_server_url + reverse('website-exness-partner'))
+                expect(popup.value.get_by_role('heading', name='Link your Exness account to TradeHum', exact=True)).to_be_visible()
+                popup.value.close()
+                page.keyboard.press('Escape')
+                expect(dialog).to_be_hidden()
+                self.assertFalse(self.db(lambda: type(invoice).objects.filter(pk=invoice.pk, crypto_checkout__isnull=False).exists()))
+                page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
+                dialog.get_by_role('button', name='Skip for now and continue to payment').click()
+                selector = page.get_by_label('USDT payment network')
+                expect(selector).to_be_visible()
+                selector.select_option('usdtbsc')
                 page.get_by_role('button',name='Continue to crypto payment').click()
-                expect(page.get_by_role('link',name='Open secure crypto checkout')).to_be_visible()
-            self.assertEqual(page.evaluate('window.paymentMarker'),17)
+                expect(page.get_by_role('alert').filter(has_text='at least USD 101')).to_be_visible()
+                expect(page.get_by_text('For manual payment',exact=False)).to_be_visible()
+                widths('network-minimum')
+            go('/billing/')
+            # Chromium follows redirects within a single request chain. Block the provider
+            # at the network layer and verify the local POST hands off the expected URL.
+            network = page.context.new_cdp_session(page)
+            network.send('Network.enable')
+            network.send('Network.setBlockedURLs', {'urls': ['*://*.nowpayments.io/*', '*://nowpayments.io/*']})
+            with patch('billing.nowpayments.minimum_payment',return_value=1), patch('billing.nowpayments.api',return_value={'id':'201','invoice_url':provider_url}):
+                with page.expect_response(lambda res: res.request.method == 'POST' and res.url.endswith('/crypto/')) as handoff:
+                    page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
+                self.assertEqual(handoff.value.status, 302)
+                self.assertEqual(handoff.value.headers['location'], provider_url)
+            go(f'/billing/invoices/{invoice.pk}/crypto/')
+            expect(page.get_by_role('heading', name='Awaiting payment confirmation')).to_be_visible()
+            page.get_by_role('link', name='View checkout').click()
+            expect(page.get_by_role('link', name='Open secure crypto checkout')).to_be_visible()
+            # A customer can also arrive directly at an existing checkout in a fresh tab.
+            fresh = page.context.new_page()
+            fresh.set_viewport_size({'width':390, 'height':844})
+            fresh.goto(page.url)
+            fresh.get_by_role('link', name='Open secure crypto checkout').click()
+            fresh_dialog = fresh.get_by_role('dialog', name='Verify your Exness partner link')
+            expect(fresh_dialog).to_be_visible()
+            self.assertLessEqual(fresh_dialog.bounding_box()['width'], 390)
+            fresh_dialog.get_by_role('button', name='Close', exact=True).click()
+            expect(fresh_dialog).to_be_hidden()
+            fresh.close()
+            page.evaluate('window.paymentMarker=17')
             self.assertEqual(page.get_by_label('Provider payment reference (optional)').count(),0)
             widths('checkout')
             page.get_by_role('button',name='Check payment status').click()

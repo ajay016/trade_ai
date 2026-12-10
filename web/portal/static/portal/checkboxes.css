@@ -1,0 +1,96 @@
+/* Keep native form, label and keyboard behaviour. Switches draw their own track. */
+:root input[type="checkbox"]:not(.switch input, .switch-control input, [hidden]) {
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-content: center;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  flex: 0 0 24px;
+  vertical-align: middle;
+  border: 1.5px solid var(--desk-muted, var(--ink-2, #52534e));
+  border-radius: 7px;
+  background: var(--desk-sunken, var(--surface, #dedfca));
+  color: #121417;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+:root input[type="checkbox"]:not(.switch input, .switch-control input)::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  clip-path: polygon(4% 50%, 18% 36%, 40% 58%, 82% 13%, 97% 27%, 40% 87%);
+  transform: scale(.65);
+  opacity: 0;
+  transition: transform 160ms ease-out, opacity 120ms ease-out;
+}
+:root input[type="checkbox"]:not(.switch input, .switch-control input):is(:checked, :indeterminate) {
+  background: var(--desk-on-dark-accent, #cdf22b);
+  border-color: #52534e;
+}
+:root input[type="checkbox"]:not(.switch input, .switch-control input):is(:checked, :indeterminate)::before { transform: scale(1); opacity: 1; }
+:root input[type="checkbox"]:not(.switch input, .switch-control input):indeterminate::before { clip-path: inset(40% 6% round 2px); }
+@media (hover: hover) {
+  :root input[type="checkbox"]:not(.switch input, .switch-control input):enabled:hover {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--desk-muted, currentColor) 18%, transparent);
+  }
+}
+:root input[type="checkbox"]:not(.switch input, .switch-control input):focus-visible {
+  outline: 2px solid var(--desk-accent-ink, var(--focus, #883819));
+  outline-offset: 3px;
+}
+label:has(input[type="checkbox"]:enabled),
+label[for]:has(+ input[type="checkbox"]:enabled),
+input[type="checkbox"]:enabled + label[for] { cursor: pointer; }
+:root input[type="checkbox"]:disabled,
+label:has(input[type="checkbox"]:disabled),
+label[for]:has(+ input[type="checkbox"]:disabled),
+input[type="checkbox"]:disabled + label[for] { cursor: not-allowed; }
+:root input[type="checkbox"]:not(.switch input, .switch-control input):disabled { opacity: .55; cursor: not-allowed; }
+
+/* Give the first line of a caption the same height as the box. Longer
+   captions wrap in the text column and keep the first line aligned. */
+.app label:has(> input[type="checkbox"]):not(.switch),
+.app .billing-workspace form p > label[for]:has(+ input[type="checkbox"]) {
+  line-height: max(24px, 1.5em);
+}
+.app label:has(> input[type="checkbox"]):not(.switch) {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  column-gap: .65rem;
+}
+.app label > input[type="checkbox"]:not(.switch input) {
+  margin: 0;
+  line-height: inherit;
+  margin-block-start: calc((1lh - 24px) / 2);
+}
+
+/* Django's as_p renders the label before a separate input. Align these
+   with wrapped labels, keeping field help underneath the label. */
+.app .billing-workspace form p:has(> label[for] + input[type="checkbox"]) {
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: .3rem .6rem;
+}
+.app .billing-workspace form p > label[for]:has(+ input[type="checkbox"]) { grid-area: 1 / 2; }
+.app .billing-workspace form p > label[for] + input[type="checkbox"] { grid-area: 1 / 1; margin: 0; }
+.app .billing-workspace form p:has(> label[for] + input[type="checkbox"]) > .helptext { grid-column: 2; }
+@media (prefers-reduced-motion: reduce) {
+  :root input[type="checkbox"]:not(.switch input, .switch-control input),
+  :root input[type="checkbox"]:not(.switch input, .switch-control input)::before { transition: none; }
+}
+@media (forced-colors: active) {
+  :root input[type="checkbox"]:not(.switch input, .switch-control input, [hidden]) {
+    appearance: auto;
+    background: revert;
+    border: revert;
+    box-shadow: none;
+  }
+  :root input[type="checkbox"]:not(.switch input, .switch-control input)::before { content: none; }
+}

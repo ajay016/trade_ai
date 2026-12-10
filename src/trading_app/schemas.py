@@ -37,6 +37,97 @@ class SourceTimestampStatus(StrEnum):
     FUTURE_ADJUSTED = "FUTURE_ADJUSTED"
 
 
+class AvailabilityState(StrEnum):
+    """Read-only broker-history availability state."""
+
+    AVAILABLE = "AVAILABLE"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+@dataclass(frozen=True, slots=True)
+class MT5DemoIdentity:
+    """Non-secret identity fields for the connected MT5 demo terminal."""
+
+    observed_at: datetime
+    server: str | None
+    company: str | None
+    currency: str | None
+    trade_mode: int | None
+
+    def __post_init__(self) -> None:
+        _require_aware(self.observed_at, "observed_at")
+
+
+@dataclass(frozen=True, slots=True)
+class BrokerSymbolMetadata:
+    """Safe symbol-catalog fields; no quotes or account identifiers."""
+
+    observed_at: datetime
+    broker_symbol: str
+    path: str | None
+    description: str | None
+    currency_base: str | None
+    currency_profit: str | None
+    digits: int
+    point: Decimal
+    trade_mode: int | None
+    visible: bool
+    selected: bool
+    custom: bool
+    start_time: datetime | None = None
+    expiration_time: datetime | None = None
+
+    def __post_init__(self) -> None:
+        _require_aware(self.observed_at, "observed_at")
+        if not self.broker_symbol.strip():
+            raise ValueError("broker_symbol must not be empty")
+        if self.digits < 0 or self.point < 0:
+            raise ValueError("symbol digits and point must be non-negative")
+        for name in ("start_time", "expiration_time"):
+            value = getattr(self, name)
+            if value is not None:
+                _require_aware(value, name)
+        if (
+            self.start_time is not None
+            and self.expiration_time is not None
+            and self.start_time > self.expiration_time
+        ):
+            raise ValueError("symbol start_time must not follow expiration_time")
+
+
+@dataclass(frozen=True, slots=True)
+class BarHistoryAvailability:
+    """Count and boundary metadata from a capped MT5 bar-history probe."""
+
+    observed_at: datetime
+    broker_symbol: str
+    timeframe: str
+    state: AvailabilityState
+    bar_count: int
+    first_bar_time: datetime | None
+    last_bar_time: datetime | None
+    requested_max_bars: int
+    cap_reached: bool
+
+    def __post_init__(self) -> None:
+        _require_aware(self.observed_at, "observed_at")
+        if not self.broker_symbol.strip() or not self.timeframe.strip():
+            raise ValueError("availability symbol and timeframe must not be empty")
+        if self.bar_count < 0 or self.requested_max_bars <= 0:
+            raise ValueError("availability bar counts are invalid")
+        for name in ("first_bar_time", "last_bar_time"):
+            value = getattr(self, name)
+            if value is not None:
+                _require_aware(value, name)
+        if self.state == AvailabilityState.AVAILABLE:
+            if self.bar_count == 0 or self.first_bar_time is None or self.last_bar_time is None:
+                raise ValueError("available history requires count and boundaries")
+        elif self.bar_count or self.first_bar_time is not None or self.last_bar_time is not None:
+            raise ValueError("unavailable history cannot contain bars")
+        if self.cap_reached and self.bar_count < self.requested_max_bars:
+            raise ValueError("history cap cannot be reached below the requested count")
+
+
 @dataclass(frozen=True, slots=True)
 class SymbolSpecification:
     """Broker-observed contract and trading rules at a point in time."""
@@ -186,6 +277,7 @@ class MarketBar:
     tick_volume: int
     spread_points: int
     real_volume: Decimal
+    source_time_raw: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         _require_aware(self.start_time, "start_time")

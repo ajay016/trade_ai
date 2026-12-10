@@ -1,0 +1,17 @@
+{% load presentation static %}
+<section class="panel"><h2 id="section-worker-connection">Private local worker connection</h2>
+<p>The local HTTPS gateway provides a secure connection for account workers.</p>
+{% if tls %}
+{% if tls.expired %}
+<p class="notice">The local certificate expired. Account workers can reconnect after the gateway renews it.</p>
+{% else %}
+<p class="notice">Certificate configured until {{ tls.expires_at }}. Automatic renewal begins seven days before expiry.</p>
+{% endif %}
+<p>Worker trust file: <code>{{ tls.ca_file }}</code>. Set this path once in <code>WEB_WORKER_CA_FILE</code>.</p>
+{% else %}
+<p>No usable local certificate is configured.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="gateway_tls_init"><button>Create local HTTPS certificate</button></form>
+{% endif %}
+<details><summary>Gateway commands</summary><pre>.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls init
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls status
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve</pre><p>Run init once. Serve stays in its own terminal; Ctrl+C stops only the gateway. This local gateway listens on 127.0.0.1:8443. Live servers need their own transport configuration.</p></details></section>

@@ -21,19 +21,60 @@ class SnapshotRaceTests(TestCase):
         self.account = self.f.m.account_info
         self.f.m.account_info = lambda: deepcopy(self.account())
 
+    def test_engine_reuses_only_verified_closures_from_the_current_snapshot(self):
+        self.f.close(0, 2)
+        with patch.object(self.b, 'evidence', wraps=self.b.evidence) as seen:
+            state = self.f.engine.reconcile(self.b, monitoring=True)
+        record, = state['signals'].values()
+        for leg in record['legs']:
+            reads = [call for call in seen.call_args_list if call.args[0] == leg['request']]
+            self.assertEqual(len(reads), 1 if leg['status'] == 'CLOSED' else 2)
+        self.f.close(0, 3)
+        self.assertEqual(next(iter(self.f.engine.reconcile(self.b, monitoring=True)['signals'].values()))['state'], 'SETTLED')
+
+    def test_previously_closed_positions_share_one_exposure_read_in_a_snapshot(self):
+        self.f.close(0, 2)
+        self.f.close(0, 3)
+        self.b.reconcile()
+        with patch.object(self.b, 'evidence', wraps=self.b.evidence) as reads:
+            result = self.b.snapshot()
+        self.assertEqual(result['positions'], [])
+        self.assertEqual(reads.call_count, 2)
+        positions = [call.kwargs['snapshot_positions'] for call in reads.call_args_list]
+        self.assertIsNotNone(positions[0])
+        self.assertIs(positions[0], positions[1])
+
+    def test_closed_history_reuse_requires_identical_current_deals_and_no_exposure(self):
+        self.f.close(0, 2)
+        self.b.reconcile()
+        state = self.b.read()
+        attempt = next(a for a in state['attempts'].values() if a['status'] == 'CLOSED')
+        pos = attempt['position_id']
+        deals = {pos:[d for d in self.f.deals if d.position_id == pos]}
+        with patch.object(self.b, 'evidence', wraps=self.b.evidence) as reads:
+            proof = self.b._ledger_evidence(attempt, state, [], deals)
+            self.assertEqual(proof, self.b._ledger_evidence(attempt, state, [], deals))
+            self.assertEqual(reads.call_count, 1)
+            deals[pos][-1].commission -= 1
+            changed = self.b._ledger_evidence(attempt, state, [], deals)
+            self.assertNotEqual(changed['net_realized_usd'], proof['net_realized_usd'])
+            self.assertEqual(reads.call_count, 2)
+            self.b._ledger_evidence(attempt, state, [Bag(identifier=pos)], deals)
+            self.assertEqual(reads.call_count, 3)
+
     def during_evidence(self, action, *, after=False):
         original = self.b.evidence
         fired = []
-        def evidence(request):
+        def evidence(request, **kwargs):
             if fired:
-                return original(request)
+                return original(request, **kwargs)
             fired.append(True)
             if after:
-                result = original(request)
+                result = original(request, **kwargs)
                 action()
                 return result
             action()
-            return original(request)
+            return original(request, **kwargs)
         return patch.object(self.b, 'evidence', side_effect=evidence)
 
     def assert_recovered(self, remaining):
@@ -45,6 +86,16 @@ class SnapshotRaceTests(TestCase):
         self.assertFalse(self.f.engine.read()['halted'])
         self.assertEqual(self.b.last_snapshot_diagnostics['outcome'], 'RECOVERED')
         return result
+
+    def test_account_scan_retries_if_native_ledger_changes_during_broker_reads(self):
+        from trading_app.p2.storage.journal import atomic_json
+        def change_ledger():
+            state = self.b.read()
+            first = next(iter(state['attempts'].values()))
+            first['evidence_checked_at'] = self.f.clock.now().isoformat() + ' (updated)'
+            atomic_json(self.b.path, state)
+        with self.during_evidence(change_ledger):
+            self.assert_recovered(2)
 
     def test_tp_close_between_balance_and_history(self):
         with self.during_evidence(lambda: self.f.close(0, 6)):
@@ -169,11 +220,11 @@ class PendingSnapshotTests(TestCase):
         broker = f.f.broker
         original = broker.evidence
         fired = []
-        def evidence(request):
+        def evidence(request, **kwargs):
             if not fired:
                 fired.append(True)
                 f.fill(f.pending[0])
-            return original(request)
+            return original(request, **kwargs)
         with patch.object(broker, 'evidence', side_effect=evidence), \
                 patch('trading_app.p2.demo.native_broker.time.sleep'):
             facts = broker.snapshot()

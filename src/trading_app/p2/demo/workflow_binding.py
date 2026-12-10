@@ -48,11 +48,16 @@ def capture(controller, workflow):
     broker=controller.broker; start=controller.clock()
     broker.source.check_identity()
     account=broker.account_key(); engine=controller.engine.read(); attempts=broker.read()['attempts']
+    if (engine['account_key'] is None and engine['settings_digest']==controller.settings.digest
+            and not engine['signals'] and not attempts):
+        raise ValueError('P2_BINDING_NO_OWNED_ENTRY')
     if engine['account_key'] != account or engine['settings_digest'] != controller.settings.digest:
         raise ValueError('P2_BINDING_ACCOUNT_MISMATCH')
     before=broker.source.module.positions_get()
     if before is None:raise ValueError('P2_BINDING_EXPOSURE_UNKNOWN')
     positions=[position_contract(p) for p in before]; allocations=[]; closed_clients=set()
+    target_aliases = None
+    source_rows = None
     for record in engine['signals'].values():
         for leg in record.get('legs',[]):
             request=leg['request']; client=request['client_key']
@@ -68,7 +73,11 @@ def capture(controller, workflow):
             if finished(request,evidence):
                 if evidence['status']=='CLOSED':closed_clients.add(client)
                 continue
-            originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==request['signal_key']]
+            if source_rows is None:
+                source_rows = {}
+                for row in controller.journal.rows.values():
+                    source_rows.setdefault(fingerprint(row['key']), []).append(row)
+            originals = source_rows.get(request['signal_key'], [])
             deleted=deleted_reference(controller,workflow,request) if not originals else None
             if not originals and not deleted:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
             if deleted:
@@ -96,9 +105,21 @@ def capture(controller, workflow):
                 elif conflicting_revision(controller.journal,original):raise ValueError('P2_BINDING_SOURCE_CHANGED')
                 source_key,mid=original['key'],str(obs['message_id'])
             item=dict(idea_id=mid,source_key=source_key,deleted_source=bool(deleted),
+                      extra_group=((record.get('entry_lineage') or {}).get('role') == 'ADDON'
+                                   or (record.get('provisional_entry') or {}).get('role') == 'ADD'),
                       client_key=client,allocation=request['allocation'],
                       side=request['side'],symbol=request['symbol'],state='UNRESOLVED',
                       request_digest=fingerprint(request))
+            if record.get('trades_per_group') == 3 and record.get('provisional_entry'):
+                if target_aliases is None:
+                    from .provisional import read as read_details
+                    target_aliases = {}
+                    for detail in sorted(read_details(controller)['details'].values(), key=lambda v:v.get('at','')):
+                        for item_plan in detail['operations']:
+                            alias = item_plan['operation'].get('provider_target')
+                            if alias and detail['outcomes'].get(item_plan['key']) in ('CONFIRMED', 'ALREADY_PROTECTED'):
+                                target_aliases[item_plan['client_key']] = alias
+                item['provider_target'] = target_aliases.get(client, request['allocation'])
             if confirmed(request,evidence):
                 matches=[p for p in positions if p['position_id']==evidence.get('position_id')]
                 if len(matches)!=1:raise ValueError('P2_BINDING_POSITION_MISSING')
@@ -130,9 +151,9 @@ def capture(controller, workflow):
     # of a position alone cannot prove closure or turn a rejected entry into one.
     closed_ideas=[]
     for mid,idea in workflow.state['ideas'].items():
-        legs=engine['signals'].get(fingerprint(idea['source_key']),{}).get('legs',[])
-        if (not idea.get('invalidated') and len(legs)==2
-                and {l['request']['allocation'] for l in legs}=={1,2}
+        group = engine['signals'].get(fingerprint(idea['source_key']), {})
+        legs = group.get('legs', [])
+        if (not idea.get('invalidated') and sorted(l['request']['allocation'] for l in legs)==group.get('allocations', [1, 2])
                 and all(l['request']['client_key'] in closed_clients for l in legs)):
             closed_ideas.append(mid)
     return dict(account_key=account,settings_digest=controller.settings.digest,
@@ -156,7 +177,7 @@ def bind(workflow, record, snapshot, settings, now):
     for r in rows:
         idea=workflow.state['ideas'].get(r['idea_id'])
         if ((not r.get('deleted_source') and (not idea or idea.get('invalidated') or idea['side']!=r['side'])) or
-            r['allocation'] not in (1,2) or r['state'] not in ('OPEN','CLOSED','UNRESOLVED')):
+            r['allocation'] not in (1,2,3) or r['state'] not in ('OPEN','CLOSED','UNRESOLVED')):
             raise ValueError('P2_BINDING_ALLOCATION_INVALID')
         if r['state']=='OPEN' and (r['ticket']<=0 or r['position_id']<=0 or number(r['volume'])<=0):
             raise ValueError('P2_BINDING_POSITION_INVALID')
@@ -181,9 +202,14 @@ def bind(workflow, record, snapshot, settings, now):
             continue
         # Claims, incomplete entries, corrections and price conditions are not
         # executable commands. The future executor must explicitly support them.
+        extra_only = (op['action'] == 'CLOSE' and op['scope'] == 'SIDE' and op['side'] in ('BUY','SELL')
+                      and op.get('condition') == 'EXTRA_GROUPS_ONLY')
+        replied_extra = (op['action'] == 'MOVE_SL_TO_ENTRY' and op['scope'] == 'CONTEXT'
+                         and op.get('condition') == 'REPLIED_EXTRA_ONLY'
+                         and node.get('reply') is not None)
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
             reason='CONTEXT_OR_DEPENDENCY_ONLY'
-        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None:
+        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None and not (extra_only or replied_extra):
             # Recognizing a conditional exit is not permission to drop its
             # trigger/tolerance. No new price or risk policy is inferred here.
             reason='PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY'
@@ -193,7 +219,10 @@ def bind(workflow, record, snapshot, settings, now):
             reason='ALREADY_CLOSED'
         else:
             candidates=[r for r in rows if r['idea_id'] in link['targets'] and
-                        (op['allocation']=='OPEN' or r['allocation']==int(op['allocation'])) and
+                        (not (extra_only or replied_extra) or r.get('extra_group') is True) and
+                        (op['allocation']=='OPEN' or
+                         (r['allocation'] != 1 if op.get('condition')=='CONFIRMED_TP1_CLOSE' else
+                          r.get('provider_target', r['allocation']) == int(op['allocation']))) and
                         (op['side'] is None or r['side']==op['side'])]
             if any(r['state']=='UNRESOLVED' for r in candidates):reason='OWNERSHIP_OR_FILL_UNRESOLVED'
             elif any(timestamp(r['opened_at'])>timestamp(record['received_at']) for r in candidates if r['state']=='OPEN'):
@@ -207,8 +236,14 @@ def bind(workflow, record, snapshot, settings, now):
         conditional_close=op['action']=='CLOSE' and (exit_band is not None or op.get('condition') in ('ENTRY_AT_OR_BETTER','ENTRY_REFERENCE_AT_OR_BETTER'))
         operation_deadline=(timestamp(record['source_at'])+timedelta(seconds=float(settings.max_signal_age_seconds))
                             if conditional_close else deadline)
+        # Once multiple owned tickets have been bound in time, give the group
+        # one processing interval for execution. Never renew it on a retry.
+        group_protection = len(targets) > 1 and op['action'] in ('MOVE_SL_TO_ENTRY', 'AMEND_SL', 'AMEND_TP')
+        if group_protection:
+            operation_deadline = min(now + timedelta(seconds=float(settings.max_processing_age_seconds)),
+                                     timestamp(record['source_at']) + timedelta(seconds=float(settings.max_signal_age_seconds)))
         result['operations'].append(dict(index=index,operation=op,reason=reason,source_reason=link['reason'],targets=targets,
-            deadline=operation_deadline.isoformat(),
+            deadline=operation_deadline.isoformat(), group_protection=group_protection,
             action_keys=[fingerprint([snapshot['account_key'],workflow.provider,workflow.chat_id,
                                     record['message_id'],index,t['client_key']]) for t in targets]))
     return result

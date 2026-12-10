@@ -49,7 +49,7 @@ class HomeTests(TestCase):
         self.client.post('/verify-email/',{'password':'wrong'})
         self.assertIn('identity_link_verify-email',self.client.session)
         response=self.client.post('/verify-email/',{'password':'fixture-strong-password'})
-        self.assertRedirects(response,'/login/')
+        self.assertRedirects(response,'/billing/offers/')
         self.assertNotIn('identity_link_verify-email',self.client.session)
         user.refresh_from_db();self.assertFalse(user.signup_pending)
 
@@ -66,7 +66,9 @@ class HomeBrowserTests(StaticLiveServerTestCase):
             for width in [390,768,1440]:
                 page.set_viewport_size({"width":width,"height":900})
                 page.goto(self.live_server_url+'/')
-                expect(page.get_by_role('heading',name='Your trading activity. A clearer picture.')).to_be_visible()
+                expect(page.get_by_role('heading',name='Gold trading across your MT5 accounts.')).to_be_visible()
+                expect(page.locator('.hero [data-flow] [data-acct]')).to_have_count(3)
+                expect(page.locator('.hero [data-hero-img]')).to_have_class('is-loaded')
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                 folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
                 folder.mkdir(parents=True,exist_ok=True)

@@ -28,6 +28,34 @@ class RuntimeTests(TestCase):
         self.assertEqual(status.call_count,2)
         self.assertFalse(self.f.f.n.sends)
 
+    def test_pacing_counts_work_time_and_preserves_transport_backoff(self):
+        for cost, result, expected in ((0.25,'EMPTY',0.55),(2.5,'EMPTY',0),(0.25,'PROCESSING_RECORDED',0),
+                                       (2.5,'PRODUCT_GRANT_UNAVAILABLE',2)):
+            with self.subTest(result=result,cost=cost):
+                now = [0.]
+                def step():
+                    now[0] += cost
+                    if result == 'PRODUCT_GRANT_UNAVAILABLE':
+                        raise ValueError(result)
+                    return result
+                self.runtime.monotonic = lambda: now[0]
+                self.runtime.sleep = Mock()
+                with patch.object(self.runtime,'step',side_effect=step):
+                    self.runtime.run(max_steps=1)
+                self.runtime.sleep.assert_called_once_with(expected)
+
+    def test_empty_close_hint_skips_one_roundtrip_and_pending_close_has_priority(self):
+        lease = self.client.lease.side_effect
+        self.client.lease.side_effect = lambda *a: dict(lease(*a),close_pending=False)
+        self.runtime.step()
+        self.client.close_claim.assert_not_called()
+        self.client.claim.assert_called_once()
+        self.client.reset_mock()
+        self.client.lease.side_effect = lambda *a: dict(lease(*a),close_pending=True)
+        self.runtime.step()
+        names = [call[0] for call in self.client.mock_calls]
+        self.assertLess(names.index('close_claim'), names.index('claim'))
+
     def test_channel_option_comes_from_account_lease_defaults_off(self):
         original=self.client.lease.side_effect
         self.client.lease.side_effect=lambda *args:dict(original(*args),channel_lot_increases=True)
@@ -266,6 +294,23 @@ class RuntimeTests(TestCase):
         with self.assertRaises(ValueError):self.recover()
         self.assertTrue(self.c.engine.read()['halted']);self.assertTrue(self.c.engine.path.with_suffix('.stop').exists())
         self.assertEqual(self.f.f.n.sends,before)
+
+    def test_payment_acceptance_hold_blocks_cached_mt5_calls_until_released(self):
+        from trading_app.p2.demo.recovery_inspection import AcceptanceModule
+        hold = self.s.root / 'no-orders.acceptance'
+        hold.touch()
+        native = Mock()
+        module = AcceptanceModule(native, hold)
+        send = module.order_send
+        for operation in (send, module.order_check):
+            with self.assertRaisesRegex(ValueError, 'ACCEPTANCE_ORDERS_BLOCKED'):
+                operation({})
+        native.order_send.assert_not_called()
+        native.order_check.assert_not_called()
+        self.assertIs(module.account_info(), native.account_info.return_value)
+        hold.unlink()
+        send({})
+        native.order_send.assert_called_once_with({})
 
     def test_prepare_defence_refuses_accidental_native_send(self):
         path=self.s.root/'config.json';path.write_text(json.dumps(self.config()));config=load_config(path)

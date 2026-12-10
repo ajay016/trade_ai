@@ -23,8 +23,7 @@ terms. Bundle/per-account pricing and subscription/grace rules are unchanged.
    Each route is immutable; publish a new route and retire the old one to change it.
    Retirement disables new payment QR display and preserves historical records.
 5. Create an invoice for the customer, package and number of account slots.
-   Existing subscribers must retain their current package/slots in this workflow;
-   plan changes/proration are not implemented. An invoice alone grants no access.
+   For an existing monthly subscription, use the renewal invoice to extend the same package or the package-change invoice to prepay a downgrade. Verify the receipt against that invoice. The receipt date records when payment arrived. The invoice period shows when the purchased service begins.
 6. Publish a USDT quote for each receiving route you want that customer to use.
    Set an explicit expiry. USDT invoices require the exact invoiced USDT amount.
    A USD invoice requires an explicit USDT quote; there is no assumed exchange rate.

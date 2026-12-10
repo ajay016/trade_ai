@@ -40,6 +40,31 @@ class NativeAuthorizationFixtures(EntryAccessFixtures):
 
 
 class NativeAuthorizationTests(NativeAuthorizationFixtures,TestCase):
+    def test_expired_customer_deliveries_never_wait_for_renewal(self):
+        from .interpretation import bind
+        from .live_signals import configure_route, ingest, retire_expired_permission_deliveries
+        from .models import LiveSignalDelivery, SignalStream
+        from .test_live_signals import payload
+        stream = SignalStream.objects.create(name='expiry-check')
+        bind(self.root, stream.name, 'fxtradingvision_vip', -100123)
+        configure_route(self.root, stream.pk, self.a.pk, True)
+        ingest(stream.pk, self.worker, payload(1))
+        first = LiveSignalDelivery.objects.get(account=self.a)
+        self.approval.expires_at = first.receipt.received_at + timedelta(microseconds=1)
+        self.approval.save()
+        ingest(stream.pk, self.worker, payload(2))
+        second = LiveSignalDelivery.objects.get(receipt__sequence=2)
+        self.assertEqual((second.state, second.outcome, second.attempts), ('done','TRADING_PERMISSION_EXPIRED',0))
+        LiveSignalDelivery.objects.filter(pk=second.pk).update(state='queued', outcome='', completed_at=None)
+        self.assertEqual(retire_expired_permission_deliveries(self.a.pk), 1)
+        self.assertEqual(retire_expired_permission_deliveries(self.a.pk), 0)
+        first.refresh_from_db()
+        self.assertEqual(first.state, 'queued')
+        self.a.owner = self.root
+        self.a.save(update_fields=['owner'])
+        ingest(stream.pk, self.worker, payload(3))
+        self.assertEqual(LiveSignalDelivery.objects.get(receipt__sequence=3).state, 'queued')
+
     def test_legacy_customer_exness_account_requires_verification_for_new_entries_only(self):
         self.a.environment, self.a.broker = 'live', 'Exness'
         self.a.save(update_fields=['environment', 'broker'])

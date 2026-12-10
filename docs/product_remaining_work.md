@@ -1,3 +1,15 @@
+## December 9 | Windows hosting
+
+The [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan) tracks open FIX-1 to FIX-5, physical LAN acceptance, native staging, capacity sizing, and payment/email evidence. PC2 enrollment is complete. A waiting customer submitting once and receiving a verified terminal remains open.
+
+November 18, 01:19 Dhaka — Existing 8.6e–f / 8.8c requested TP1-race/standalone-Now/manual-stop recovery repair completed: 265 regressions passed, actual demo evidence verified read-only, real recovered and both workers Listening with preserved positions/settings. No new phase. Fresh natural broker race observation and the separate earlier demo detail-amendment rejection remain distinct follow-up evidence; historical gaps/fleet capacity unchanged. [Full report](product_tp1_closure_race_20261118.md). Live server and Payment + email scope unchanged.
+
+November 18 — Existing 8.6e–f / 8.8c incident repair completed locally: [closed-pair SL-to-entry report](product_closed_entry_stop_link_20261118.md). Demo history proves its runner SL had already moved and both trades closed before the later message. Reporting fixed and loaded on demo; 205 distinct tests passed after targeted rerun. Real worker left uninterrupted on its existing code; load reporting-only repair at next authorized reload. No additional feature phase or risk change.
+
+November 17, 21:03 Dhaka — Existing 8.6e–f / 8.8c: [entry-stop fallback repair](product_entry_stop_fallback_20261117.md) implemented and loaded. New valid move-to-entry instructions close only the owned allocation when fresh Bid (BUY) / Ask (SELL) has crossed its actual fill adversely; otherwise amend/retry within the original deadline. Native preflight detail retained, unknown sends never blindly retried, old instructions not upgraded/replayed, explicit pending favorable-exit instructions win over automatic runner fallback. 225 distinct selected tests passed after targeted reruns; no real-money test orders. Both workers verified Listening with new processes. Two real / three demo positions and all SL/TP unchanged before/after reload; original3859.578 SELL remains open. Policy/lot digests and preferences unchanged; ML untouched. No environment changes. Future natural-market fallback observation remains separate from implementation/testing. Live server and Payment + email unchanged.
+
+November 17, 13:01 Dhaka — Existing 8.6e–f / 8.8c: [MT5 update-handover repair](product_mt5_update_recovery_20261117.md) implemented, 126 regression tests passed, fixes loaded and both Ajay Real 1 / Ajay Dmo 3 verified Listening. Missed messages skipped; no test orders, risk or ML changes. This incident is resolved. Future changed-binary updates still require existing build verification; deployed acceptance and previously recorded evidence limits remain. Live server and Payment + email scope unchanged; no new phase.
+
 November 17 — Supersedes the PC-restart instruction: owner panel now provides Operations → Reload trading services with scoped Windows task/Python-tree checks, confirmation and inline feedback. Account recovery is a prominent red alert; progress/listening have distinct states. 25 isolated tests and the harmless Windows task reload/preservation test passed. No operational trading reload, orders, risk or ML changes; owner executes next. [Panel steps and results](product_panel_service_reload_20261117.md). No new environment variables.
 
 November 17 — Recovery warnings now explain stopped trading, the Resume trading action and conditional success. Resume acknowledgement survives the immediate status poll. 15 isolated tests passed, plus the expanded progress/failure browser regression. No trading reload/resume, orders, risk or ML changes. Owner steps and tests: [recovery UI repair](product_recovery_message_ui_20261117.md). No new environment variables.
@@ -197,18 +209,20 @@ Next: evidence-backed operational acceptance and representative load measurement
 
 No new environment variables for this continuation. Existing IC Markets/Exness examples are preserved. Risk settings and account lot rules match the pre-test snapshot. Authorized demo test orders were sent, closed and reconciled; all three regular workers were restored with tested code. ML remains with the other chat; MetaApi and native Android are deferred.
 
+
+
 2026-11-19 — Local PC · 8.4f partner onboarding implementation complete. Live server · 8.4f deploy configuration and migration, verify from the hosting IP. Payment + email · existing deployment scope. [Phase 8.4f runbook](product_exness_partner_verification.md)
 
 2026-11-19 — Local PC 8.4f / 8.7: owner-panel and CLI host check available; signed local request and 20 tests passed. Live server: repeat from the selected VPS and complete referred-customer onboarding. Payment + email deployment unchanged. Local 8.6e–f / 8.8c: message 21147 demo runner diagnosed as expired before send. Later demo details also hit freshness/deadline checks; dispatch timing remains an operational acceptance item. [Verification runbook](product_exness_partner_verification.md) 8.8c / 8.6g: offline per-allocation amendment timing implemented and checked against real and demo evidence. Representative peak-load measurement still requires a suitable observation window.
 
 2026-11-19 — Local PC 8.6g / 8.8c historical timing baseline and stage instrumentation implemented. Fresh busy-window evidence and sustained capacity acceptance remain. Live server and payment/email deployment retain their existing phases. [Amendment timing runbook](product_amendment_latency.md)
 
-## Local PC — open package implementation, November 21
+## Local PC — November 21 package checklist, completed November 21–22
 
-- [ ] **8.3 / 8.4** — Fixed monthly tier limits and the upgrade path when a customer exceeds their chosen tier.
-- [ ] **8.2 / 8.3** — Customer-facing **Contact sales** option for custom packages.
+- [x] **8.3 / 8.4** — Fixed monthly tier limits and the upgrade path when a customer exceeds their chosen tier.
+- [x] **8.2 / 8.3** — Customer-facing **Contact sales** option for custom packages.
 
-- [ ] **8.2 / 8.3** — Make paid monthly and profit-sharing offers directly accessible across the customer panel during and after the free trial, including when no invoice exists.
+- [x] **8.2 / 8.3** — Make paid monthly and profit-sharing offers directly accessible across the customer panel during and after the free trial, including when no invoice exists.
 - [x] **8.2 / 8.3** - Separate owner screens for free trial availability and duration, monthly plan/grace management, and profit-sharing terms.
 
 See the [billing plan](product_billing_profit_sharing_plan.md#local-pc--open-package-work-november-21) for the current behavior and acceptance criteria.
@@ -224,3 +238,24 @@ See the [billing plan](product_billing_profit_sharing_plan.md#local-pc--open-pac
 **8.3 / 8.6 / 8.8c update — paid activation.** The Windows scheduled entry point now consumes the first paid start on an idle host and checks further starts alongside worker supervision. The two designated real Exness logins verified but both reported broker trading disabled. The customer card and automatic retry were observed after each test receipt. Local operational acceptance still needs a broker-permitted customer account, a loaded host and a fresh listening heartbeat after settlement. Deployment and merchant acceptance above remain open.
 
 2026-11-23 · 8.4 / 8.6e–f / 8.8c. **Local PC** — dedicated terminal deletion and durable slot cleanup implemented. **Live server** — apply operations.0027, load the updated host and verify scheduled cleanup under its Windows identity. **Payment + email** — existing scope. Account deletion retains unpaid customer invoices. [Runbook](product_account_self_service.md#terminal-cleanup-and-retry).
+
+## November 23 status after the manual payment test
+
+Local PC has no identified feature coding outstanding in the agreed scope. Under 8.3 / 8.6 / 8.8c the one-account manual payment test passed in the operational local product. The customer card showed automation off before payment and Listening for signals afterward. The host attributed exactly one start to payment, with a fresh heartbeat and zero native send grants or order attempts. This closes the earlier one-worker acceptance item. The corresponding two-worker test on one customer still requires two eligible accounts and a package that covers both. Multi-account allocation and downgrade behavior have isolated test coverage.
+
+Existing evidence limits remain under 8.6e–f / 8.8c (fresh market activity and amendment timing), 2.1–2.2 / 8.5e (unattributed historical rows without receipts), and 8.6g (representative load on the intended Windows hardware). One stopped legacy demo was last documented pending safe retirement after a fresh exposure check. Live-server and production payment/email acceptance remain separate.
+
+### November 23 follow-up
+
+**8.3 / 8.4 trial allowance.** Administrators can edit **Maximum trading accounts per trial** under **Plans & payments → Free trial**. Its default is 1 and its range is 1–1000. The saved policy governs registration and new-entry capacity for active and future trials. A paid subscription uses its own purchased allowance. The local paid test customer received an audited second seat with owner approval. Its next bundle quote is 2.00 USDT. Partner verification, broker trading permission and the two-worker listening check are still required.
+
+- **8.3 / 8.6 / 8.8c.** Isolated payment dispatch passed for two accounts on separate hosts. Partial payment queued zero starts. Full payment dispatched one request per account even after a duplicate receipt and repeated host polls. The test substitutes the worker start call. Two actual listening workers after settlement remain unverified. The signed Exness report matched real logins ending 8885 and 6848 to the Client ID of the working account ending 2786. Fresh MT5 logins succeeded on both candidates, but both returned broker trading permission disabled. Both had zero positions and pending orders. The operational customer has two paid seats and one registered account. The second worker test requires another eligible account.
+- **8.6e–f / 8.8c.** The read-only latency report found no amendment batches across eight retained workspaces for November 20–23 through the check. Repeat after the next amendment. A separate read-only login for stopped demo 9859 returned a broker rejection, so its present exposure is unknown and retirement remains pending.
+- **8.4 / 8.6e–f.** All six terminal cleanup tests passed, including the opt-in Windows test on a running disposable MT5 copy. No real orders were submitted by these checks.
+
+November 23 · 8.2 / 8.3 / 8.6 customer terminal follow-up. The two-seat customer has registered the second account. The shared base was present but all five machine slots were assigned. With owner approval the host limit was raised to six and the sixth account terminal was prepared. Customer credential enrollment, real login, partner and broker permission checks remain pending for this registration before two-worker payment acceptance.
+
+
+## 23 November 2026 · Local host capacity (existing 8.6e–f)
+
+Stopped account-owned terminals release capacity after active checks finish. Reactivation restores the original slot binding, subject to current machine capacity. Owner inventory and limit controls are available from Accounts. Ajay Real 2 has a prepared terminal and still needs the customer's MT5 credentials and connection verification. Preparing its terminal does not authorize execution.

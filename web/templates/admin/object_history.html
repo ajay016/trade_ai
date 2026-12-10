@@ -1,0 +1,11 @@
+{% extends "admin/object_history.html" %}
+{% load admin_urls %}
+{% block title %}{{ opts.verbose_name|capfirst }} change history · TradeHum{% endblock %}
+{% block content_title %}<h1>{{ opts.verbose_name|capfirst }} change history</h1>{% endblock %}
+{% block breadcrumbs %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <a href="{% url 'admin:index' %}">Maintenance</a> ›
+  <a href="{% url opts|admin_urlname:'changelist' %}">{{ module_name }}</a> ›
+  <a href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}">View {{ opts.verbose_name }}</a> › History
+</nav>
+{% endblock %}

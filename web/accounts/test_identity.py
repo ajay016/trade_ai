@@ -19,8 +19,13 @@ NEW_PASSWORD='fixture-Replacement-strong-password-5192'
 
 @override_settings(DEBUG=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL='http://127.0.0.1:5178',REQUIRE_VERIFIED_EMAIL=True,REQUIRE_ROOT_MFA=False)
 class IdentityFlowTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from accounts.models import Country
+        Country.objects.get_or_create(code='BD', defaults={'name': 'Bangladesh'})
+
     def register(self, **changes):
-        return self.client.post('/api/v1/register/',{'username':'new-user','email':'new@example.test','password':PASSWORD,**changes},content_type='application/json')
+        return self.client.post('/api/v1/register/',{'first_name':'Rina','country':'BD','username':'new-user','email':'new@example.test','password':PASSWORD,**changes},content_type='application/json')
 
     def link(self):
         link=re.search(r'https?://\S+',mail.outbox[-1].body).group()
@@ -32,6 +37,7 @@ class IdentityFlowTests(TestCase):
     def test_signup_stays_inactive_until_email_and_password_confirmed(self):
         self.assertEqual(self.register().status_code,202)
         user=get_user_model().objects.get(username='new-user')
+        self.assertEqual((user.first_name, user.last_name, user.country_id), ('Rina', '', 'BD'))
         self.assertFalse(user.is_active);self.assertTrue(user.signup_pending)
         self.assertFalse(user.is_superuser);self.assertIsNone(user.email_verified_at)
         self.assertEqual(self.post('login/',{'email':'new@example.test','password':PASSWORD}).status_code,401)
@@ -52,12 +58,12 @@ class IdentityFlowTests(TestCase):
         self.assertFalse(Subscription.objects.exists())
 
     def test_mail_contains_no_password_and_uses_fixed_origin(self):
-        response=self.client.post('/api/v1/register/',{'username':'new-user','email':'new@example.test','password':PASSWORD},content_type='application/json',HTTP_HOST='attacker.example')
+        response=self.client.post('/api/v1/register/',{'first_name':'Rina','country':'BD','username':'new-user','email':'new@example.test','password':PASSWORD},content_type='application/json',HTTP_HOST='attacker.example')
         self.assertEqual(response.status_code,400)
         self.assertEqual(len(mail.outbox),0)
         # Even a secondary allowed host must not become the emailed link origin.
         with override_settings(ALLOWED_HOSTS=['testserver','attacker.example']):
-            self.client.post('/api/v1/register/',{'username':'new-user','email':'new@example.test','password':PASSWORD},content_type='application/json',HTTP_HOST='attacker.example')
+            self.client.post('/api/v1/register/',{'first_name':'Rina','country':'BD','username':'new-user','email':'new@example.test','password':PASSWORD},content_type='application/json',HTTP_HOST='attacker.example')
         self.assertNotIn(PASSWORD,mail.outbox[-1].body)
         self.assertNotIn('attacker.example',mail.outbox[-1].body)
         self.assertIn('http://127.0.0.1:5178/verify-email/?',mail.outbox[-1].body)
@@ -82,6 +88,8 @@ class IdentityFlowTests(TestCase):
         self.assertTrue(get_user_model().objects.get().check_password(PASSWORD))
 
     def test_registration_rejects_privilege_fields_and_weak_password(self):
+        for invalid in ({'first_name': '   '}, {'country': ''}, {'country': 'XX'}, {'last_name': 'x' * 151}):
+            self.assertEqual(self.register(**invalid).status_code,400)
         self.assertEqual(self.register(is_superuser='true').status_code,400)
         self.assertEqual(self.register(password='123').status_code,400)
         self.assertEqual(get_user_model().objects.count(),0)

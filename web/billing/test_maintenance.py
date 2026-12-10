@@ -26,13 +26,22 @@ class RenewalMaintenanceTests(TransactionTestCase):
             paid_through=expiry,anchor_day=12)
 
     def test_ahead_of_expiry_exact_boundary_and_duplicate_tick(self):
-        self.assertEqual(renewals(at=NOW-timedelta(hours=25))["issued"],0)
-        self.assertEqual(renewals(at=NOW-timedelta(hours=24))["issued"],1)
+        self.assertEqual(renewals(at=NOW-timedelta(days=10,microseconds=1))["issued"],0)
+        self.assertEqual(renewals(at=NOW-timedelta(days=10))["issued"],1)
         self.assertEqual(renewals(at=NOW)["issued"],0)
         self.assertEqual(Invoice.objects.count(),1)
         self.assertEqual(entitlement(self.sub,NOW-timedelta(seconds=1))["state"],"paid")
         self.assertEqual(entitlement(self.sub,NOW)["state"],"grace")
         self.assertEqual(entitlement(self.sub,NOW+timedelta(days=1))["state"],"expired")
+
+    def test_only_monthly_renewal_intervals_grant_grace(self):
+        end = NOW + timedelta(days=1)
+        other = Invoice.objects.create(subscription=self.sub, kind='package_change', period_start=NOW,
+            period_end=end, access_end=end, maximum_access_end=end, amount=25, currency='USD')
+        other.access_intervals.create(start=NOW, end=end)
+        self.assertEqual(entitlement(self.sub, NOW)['state'], 'expired')
+        issue_invoice(self.sub.pk, at=NOW)
+        self.assertEqual(entitlement(self.sub, NOW)['state'], 'grace')
 
     def test_late_within_grace_deducts_only_actual_available_time(self):
         invoice=issue_invoice(self.sub.pk,at=NOW+timedelta(hours=12))
@@ -59,6 +68,14 @@ class RenewalMaintenanceTests(TransactionTestCase):
         self.sub.owner.is_active=False;self.sub.owner.save()
         self.assertEqual(renewals(at=NOW)["issued"],0)
         self.assertFalse(Invoice.objects.exists())
+
+    def test_job_skips_held_subscriptions_and_existing_review_invoices(self):
+        invoice = issue_invoice(self.sub.pk, at=NOW)
+        Invoice.objects.filter(pk=invoice.pk).update(review_required=True, review_reason='Receipt disputed')
+        held = self.create_sub('held', NOW)
+        Subscription.objects.filter(pk=held.pk).update(payment_hold=True)
+        self.assertEqual(renewals(at=NOW)['selected'], 0)
+        self.assertEqual(Invoice.objects.count(), 1)
 
     def test_pending_invoices_do_not_starve_bounded_batch(self):
         issue_invoice(self.sub.pk,at=NOW)
@@ -95,6 +112,6 @@ class RenewalMaintenanceTests(TransactionTestCase):
         out=StringIO();call_command("billing_tick",stdout=out)
         result=json.loads(out.getvalue())
         self.assertEqual((result["status"],result["payments_sent"],result["orders_sent"]),("BILLING_MAINTENANCE_COMPLETE",0,0))
-        for kwargs in ({"limit":0},{"limit":1001},{"ahead_hours":169}):
+        for kwargs in ({"limit":0},{"limit":1001},{"ahead_hours":241}):
             with self.assertRaises(CommandError):call_command("billing_tick",**kwargs,stdout=StringIO())
         with self.assertRaises(ValueError):renewals(at=NOW.replace(tzinfo=None))

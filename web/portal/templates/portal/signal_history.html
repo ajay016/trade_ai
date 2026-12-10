@@ -1,10 +1,20 @@
 {% extends 'portal/panel_base.html' %}{% load presentation %}{% block title %}Signal history · {{ account.label }}{% endblock %}
-{% block panel_body %}<main id="content"><a href="/accounts/{{ account.pk }}/">← {{ account.label }}</a><h1>Signal history</h1>
-<p>Delivery confirms message processing, not a broker fill. These results were saved at processing time; collected trade reports may contain later changes.</p><section class="panel"><h2>{{ account.label }}</h2><form method="get" class="table-filters"><label>Telegram message number<input name="message" inputmode="numeric" value="{{ request.GET.message }}"></label>
+{% block panel_body %}<main id="content" class="signal-records">
+<a class="account-return" href="/accounts/{{ account.pk }}/">← {{ account.label }}</a>
+<header class="page-heading"><div><h1>Signal history</h1><p>{{ account.label }} · {{ account.broker }}</p></div>
+<a class="panel-action" href="/trades/?account={{ account.pk }}">View collected broker deals →</a></header>
+<section class="panel"><h2>Channel messages</h2>
+<p>Each row shows what happened when the worker processed the message. Later fills and changes appear in the broker deals report.</p><form method="get" class="table-filters"><label>Telegram message number<input name="message" inputmode="numeric" value="{{ request.GET.message }}"></label>
 <label>Delivery<select name="state"><option value="">All states</option>{% for state in states %}<option value="{{ state }}" {% if request.GET.state == state %}selected{% endif %}>{{ state|activity_label }}</option>{% endfor %}</select></label>
 {% include 'portal/page_size.html' %}<button class="primary">Apply filters</button></form>
 <div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th>Message</th><th>Received (UTC)</th><th>Delivery</th><th>Decision at processing</th><th>Broker evidence at processing</th></tr></thead>
-<tbody>{% for row in rows %}<tr><td>{% row_number paging forloop.counter0 %}</td><td>{{ row.receipt.payload.message_id }} · {{ row.receipt.payload.kind|activity_label }}</td><td>{{ row.receipt.received_at|utcstamp }}</td><td>{{ row.state|activity_label }}</td>
-<td>{{ row.decision.outcome|activity_label }}{% if row.decision.reason %}<small>{{ row.decision.reason|activity_label }}</small>{% endif %}{% if request.user.is_superuser %}<details><summary>Technical details</summary><p>{{ row.decision.outcome }} · {{ row.decision.reason }}</p>{% for result in row.decision.management %}<div>{{ result }}</div>{% endfor %}</details>{% endif %}</td><td>{% for leg in row.decision.legs %}<div>TP{{ leg.allocation }} · {{ leg.state|activity_label }}{% if leg.order %} · order {{ leg.order }}{% endif %}</div>{% endfor %}
+<tbody>{% for row in rows %}<tr><td>{% row_number paging forloop.counter0 %}</td><td>{{ row.receipt.payload.message_id }} · {{ row.receipt.payload.kind|activity_label }}</td><td>{{ row.receipt.received_at|utcstamp }}</td><td><span class="badge">{{ row.state|activity_label }}</span></td>
+<td>{% if row.outcome == 'TRADING_PERMISSION_EXPIRED' %}{{ row.outcome|activity_label }}{% else %}{{ row.decision.outcome|activity_label }}{% endif %}{% if row.decision.reason %}<small>{{ row.decision.reason|activity_label }}</small>{% endif %}{% if request.user.is_superuser %}<details><summary>Technical details</summary><p>{{ row.decision.outcome }} · {{ row.decision.reason }}</p>{% for result in row.decision.management %}<div>{{ result }}</div>{% endfor %}</details>{% endif %}
+{% if request.user.is_superuser and row.receipt.fallback_review %}{% with review=row.receipt.fallback_review %}
+<details><summary>Channel interpretation · {{ review.explanation }}</summary>
+{% if review.model %}<p>{{ review.model }}{% if review.elapsed_ms != None %} · {{ review.elapsed_ms }} ms{% endif %}</p>{% endif %}
+{% for action in review.proposed_actions %}<p><strong>{{ action.label }}</strong><br>“{{ action.evidence }}”{% if action.condition %}<br>Condition · {{ action.condition }}{% endif %}</p>{% endfor %}
+</details>{% endwith %}{% endif %}</td>
+<td>{% for leg in row.decision.legs %}<div>TP{{ leg.allocation }} · {{ leg.state|activity_label }}{% if leg.order %} · order {{ leg.order }}{% endif %}</div>{% endfor %}
 {% for result in row.decision.management %}<div>{{ result|activity_label }}</div>{% endfor %}{% if not row.decision.legs and not row.decision.management %}No broker evidence recorded{% endif %}</td></tr>{% empty %}<tr><td colspan="6">No matching channel messages for this account.</td></tr>{% endfor %}</tbody></table></div>
-{% include 'portal/pagination.html' %}<p><a class="panel-action" href="/trades/?account={{ account.pk }}">View collected broker deals →</a></p></section></main>{% endblock %}
+{% include 'portal/pagination.html' %}</section></main>{% endblock %}

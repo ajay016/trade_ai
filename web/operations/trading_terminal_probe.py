@@ -10,6 +10,7 @@ import time
 
 from operations.enrollment_probe import identity_matches, wait_config, deferred_startup_update
 from operations.provisioning_files import verify_launch_file, close_terminal_window as close_flat_terminal
+from operations.provisioning_files import verify_managed_release
 from operations.windows_secrets import unseal
 from trading_app.p2.demo.account_session import terminal_session_lock
 
@@ -53,8 +54,10 @@ def inspect(mt5, path, job, *, portable, startup_credentials=None):
             account, info = mt5.account_info(), mt5.terminal_info()
         if not info or not info.connected or not identity_matches(account, job) or job.get('environment','demo') not in ('demo','live') or account.trade_mode != (2 if job.get('environment','demo')=='live' else 0):
             raise ValueError('ACCOUNT_TERMINAL_IDENTITY_MISMATCH')
-        if not account.trade_allowed or not account.trade_expert:
-            raise ValueError('ACCOUNT_BROKER_TRADING_DISABLED')
+        from operations.mt5_permissions import permission_error, permission_facts
+        restriction = permission_error(permission_facts(account))
+        if restriction:
+            raise ValueError(restriction)
         positions, orders = mt5.positions_get(), mt5.orders_get()
         final = mt5.account_info()
         if (positions is None or orders is None or not identity_matches(final, job)
@@ -100,10 +103,19 @@ def enable_stopped_terminal(data_folder):
         temporary.unlink(missing_ok=True)
 
 
+def verify_account_executable(path, job):
+    reference = job.get('update_reference')
+    if reference and not job['existing_observer']:
+        verify_managed_release(path, job['sha256'], reference)
+    else:
+        verify_launch_file(path, job['sha256'])
+
+
 def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=start_terminal):
-    path = Path(job['terminal_path']).resolve()
+    path = Path(job['terminal_path'])
     portable = not job['existing_observer']
-    verify_launch_file(path, job['sha256'])
+    verify_account_executable(path, job)
+    path = path.resolve()
     with terminal_session_lock(job['workspace'], path), TemporaryDirectory(dir=path.parent,prefix='signaldesk-') as folder:
         config = Path(folder)/'start.ini'
         from operations.terminal_start_file import login_config
@@ -144,7 +156,7 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
                         wait_config(path,process,secured)
                     else:
                         await_start(process,path,running)
-                    verify_launch_file(path, job['sha256'])
+                    verify_account_executable(path, job)
                     info, has_exposure = inspect(mt5,path,job,portable=portable,startup_credentials=credentials)
         if info.trade_allowed and not info.tradeapi_disabled:
             return 'ACCOUNT_TERMINAL_TRADING_READY'
@@ -167,7 +179,7 @@ def prepare_terminal(job, mt5, running, *, close=close_flat_terminal, start=star
             # discard the temporary login config, leaving a blocking login dialog.
             with deferred_startup_update(process):
                 wait_config(path,process,secured,log_root=info.data_path)
-                verify_launch_file(path, job['sha256'])
+                verify_account_executable(path, job)
                 info,_=inspect(mt5,path,job,portable=portable,startup_credentials=credentials)
         if not info.trade_allowed or info.tradeapi_disabled:
             raise ValueError('ACCOUNT_TERMINAL_PERMISSION_UNCONFIRMED')

@@ -39,6 +39,45 @@ class EntryLinkingTests(TestCase):
         self.assertEqual(self.f.decision(2)['outcome'],'PROVISIONAL_DETAILS_UPDATED')
         self.f.c.persist([event]);self.assertEqual(len(self.f.n.sends),2)
 
+    def test_old_open_call_is_not_an_implicit_details_target(self):
+        f=self.f
+        f.emit('OPEN GOLD SELLS',1)
+        before=self.protection()
+        f.n.clock.sleep(73*60)
+        self.details(2)
+        self.assertNotIn(self.row(2)['key'], read(f.c)['details'])
+        self.assertEqual({k:self.protection()[k] for k in before},before)
+
+    def test_fresh_full_signal_after_unsent_stale_short_call(self):
+        f=self.f
+        event=f.event('OPEN GOLD SELLS',1)
+        f.n.clock.sleep(20)
+        f.c.persist([event])
+        self.assertEqual(f.decision(1)['outcome'],'P2_PROVISIONAL_STALE_MESSAGE')
+        self.assertFalse(f.n.sends)
+        full=self.details(2)
+        self.assertEqual(len(f.n.sends),2,f.decision(2))
+        f.c.persist([full])
+        self.assertEqual(len(f.n.sends),2)
+
+    def test_december_updates_only_manage_the_replied_pair(self):
+        f=self.f
+        f.emit('OPEN GOLD SELLS',1)
+        first=self.protection()
+        f.emit('Open more gold sells',2)
+        self.assertEqual(len(f.n.positions),4)
+        f.emit('I am moving SL to 3013 to be safe from wicks.\nI don’t like how gold is moving.',
+               3,reply_to_message_id=2)
+        child=[p for p in f.n.positions if p.identifier not in first]
+        self.assertEqual([p.sl for p in child],[3013,3013],f.decision(3))
+        f.m.raw.bid=2998;f.m.raw.ask=2998.2
+        f.emit('TP 1 & 2 are BOTH hit ✅\n+ 90 pips profit secured 🔥🔥🔥\nMove your SL back to entry.',
+               4,reply_to_message_id=2)
+        self.assertEqual(len(f.n.positions),4,f.decision(4))
+        self.assertTrue(all(p.sl==p.price_open for p in child),f.decision(4))
+        f.emit('Close here at entry\nWe continue tomorrow',5,reply_to_message_id=2)
+        self.assertEqual(self.protection(),first,f.decision(5))
+
     def test_now_does_not_make_unknown_or_conditional_clauses_executable(self):
         from trading_app.p2.signals.workflow import understand
         for text in ('Now','Triple lot\nNow','Open again gold sells\nNow\nIf price drops',

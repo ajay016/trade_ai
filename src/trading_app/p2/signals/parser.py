@@ -13,7 +13,7 @@ from decimal import Decimal
 from trading_app.p2.schemas import MessageEventKind, MessageObservation
 from trading_app.p2.signals.updates import provider_update
 
-PARSER_VERSION = "gold-explicit-1.4.5"
+PARSER_VERSION = "gold-explicit-1.4.6"
 PROFILES = {"fxtradingvision": "gold-explicit-v1",
             "fxtradingvision_vip": "gold-explicit-vip-v1"}
 SIGNAL_HEADING = "NEW TRADE IDEA"
@@ -125,6 +125,10 @@ def parse_observation(event: MessageObservation, provider_id: str, source_revisi
             return result('UNPARSED', 'INVALID_PENDING_REPLACEMENT_CONTRACT')
         return replace(parsed, action='REPLACE_PENDING', reason='EXPLICIT_PENDING_REPLACEMENT')
 
+    limit_cancel = re.fullmatch(r'CLOSE (BUY|SELL) LIMIT[.!]?', '\n'.join(lines))
+    if limit_cancel:
+        return result('PARSED', 'EXPLICIT_LIMIT_CANCEL', action='CANCEL', side=limit_cancel[1],
+                      entry_kind='LIMIT', link_status='REFERENCE_ONLY_UNRESOLVED' if reply else 'UNIQUE_PENDING_REQUIRED')
     fields = provider_update(lines, NUMBER)
     if fields is not None:
         reason = fields.pop("reason_override", None)

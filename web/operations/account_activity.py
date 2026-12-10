@@ -17,7 +17,12 @@ def activities(accounts, *, viewer=None, include_access=True):
     accounts=list(accounts)
     keys=[a.pk for a in accounts]
     now=timezone.now()
-    desired=dict(AccountRuntimeControl.objects.filter(account_id__in=keys).values_list('pk','desired'))
+    from django.db.models import Exists, OuterRef
+    from .models import RuntimeControlEvent
+    current_resume = RuntimeControlEvent.objects.filter(account_id=OuterRef('pk'), revision=OuterRef('revision'), action='resume')
+    controls = {key: (state, revision, resumed) for key, state, revision, resumed in
+                AccountRuntimeControl.objects.filter(pk__in=keys).annotate(resumed=Exists(current_resume))
+                .values_list('pk', 'desired', 'revision', 'resumed')}
     leases=dict(AccountLease.objects.filter(account_id__in=keys,expires_at__gt=now).values_list('pk','epoch'))
     processes={p.account_id:p for p in AccountProcess.objects.filter(account_id__in=keys)}
     from django.db.models import Count
@@ -29,15 +34,31 @@ def activities(accounts, *, viewer=None, include_access=True):
     except ValidationError:publisher={}
     stamp=timestamp(publisher.get('heartbeat_at'))
     publisher_read_at=timezone.now()
-    healthy=(stamp and timezone.is_aware(stamp) and timedelta(0)<=publisher_read_at-stamp<timedelta(seconds=45)
-             and publisher.get('state')=='COLLECTING' and isinstance(publisher.get('routes'),dict))
+    publisher_fresh=stamp and timezone.is_aware(stamp) and timedelta(0)<=publisher_read_at-stamp<timedelta(seconds=45)
+    healthy=publisher_fresh and publisher.get('state')=='COLLECTING' and isinstance(publisher.get('routes'),dict)
     try:_,routes,_,_=reviewed_routes(keys)
     except ValidationError:routes={}
     # Collector routes and reviewed DB routes both use positive integer stream
     # IDs. Do not treat arbitrary strings or booleans as a subscribed stream.
     published={value for value in publisher['routes'].values() if type(value) is int and value>0} if healthy else set()
-    results = {str(a.pk):activity(a,now,desired.get(a.pk)=='running',a.pk in leases,processes.get(a.pk),deliveries.get(a.pk,0),
-            routes.get(a.pk,set()),published,desired_state=desired.get(a.pk,'stopped'),expected_epoch=leases.get(a.pk)) for a in accounts}
+    results = {}
+    for account in accounts:
+        key = account.pk
+        desired, revision, resumed = controls.get(key, ('stopped', 0, False))
+        process = processes.get(key)
+        result = activity(account, now, desired == 'running', key in leases, process, deliveries.get(key, 0),
+                          routes.get(key, set()), published, desired_state=desired, expected_epoch=leases.get(key))
+        # A blocked observation from the previous worker cannot settle the new request.
+        result['resume_pending'] = bool(desired == 'running' and resumed and
+            (not process or process.revision < revision or process.state in ('STARTING', 'STOPPING')))
+        if result['state'] == 'Waiting for Telegram publisher':
+            result['message'] = 'Your account worker is running. The shared signal feed is unavailable. Delivery can resume when the feed reconnects.'
+            if publisher_fresh and publisher.get('state') == 'WAITING_FOR_GATEWAY':
+                result['message'] = 'Your account worker is running. The shared signal feed is waiting for the gateway to accept its next message.'
+                count = publisher.get('pending')
+                if type(count) is int and count > 0:
+                    result['message'] += f' Messages queued: {count}.'
+        results[str(key)] = result
     if include_access:
         from .account_access_status import access_status
         for account in accounts:

@@ -1,0 +1,34 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}">{% endblock %}
+{% block panel_body %}<main id="content" class="capacity-page">
+<header class="page-heading"><div><h1>Servers &amp; waiting customers</h1>
+<p>Workspace database <strong>{{ database_name }}</strong> · Checked {{ checked|date:"d M Y H:i:s T" }}</p></div>
+<div><a class="button" href="{{ request.get_full_path }}">Refresh status</a>
+<a class="button primary" href="{% url 'host-pairing' %}">Connect a Windows server</a></div></header>
+<section class="capacity-summary" aria-label="Hosting totals"><div class="capacity-metrics">
+<div><span>Servers online</span><strong>{{ totals.online }} / {{ totals.registered }}</strong><small>Reported within 90 seconds.</small></div>
+<div><span>Customers waiting</span><strong>{{ counts.waiting }}</strong><small>Customers with an open hosting request.</small></div>
+<div><span>Paid and waiting for slots</span><strong>{{ counts.paid }}</strong><small>Settled package invoice and an open package capacity request.</small></div>
+</div></section>
+<section class="panel" id="waiting-customers"><h2>Customers waiting for hosting</h2>
+<form method="get" class="table-filters"><label>Email<input type="search" name="email" maxlength="254" value="{{ email }}"></label>
+<label>Show<select name="queue"><option value="all">All open requests</option><option value="paid" {% if scope == 'paid' %}selected{% endif %}>Paid and waiting for slots</option></select></label>
+<button class="button primary">Apply filters</button><a class="button" href="{% url 'hosting-overview' %}">Reset</a></form>
+<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Customer / current package</th><th>Last settled package invoice</th><th>Hosting request</th><th>Slot allocation</th></tr></thead><tbody>
+{% for row in customers %}<tr><td class="serial-cell" data-label="#">{% row_number customer_page forloop.counter0 %}</td><td data-label="Customer / current package"><strong>{{ row.email }}</strong><small>{{ row.subscription.package.name|default:"No package" }}</small></td>
+<td data-label="Last settled package invoice">{% if row.receipt %}<strong>{{ row.receipt.currency }} {{ row.receipt.amount }}</strong>
+<small>{% if row.receipt.test_settlement %}Sandbox simulation{% else %}Settled{% endif %} · {{ row.receipt.paid_at|date:"d M Y H:i T" }}</small>{% else %}No settled package charge{% endif %}</td>
+<td data-label="Hosting request">{{ row.request_label }}<small>Waiting since {{ row.waiting_since|date:"d M Y H:i T" }}</small></td>
+<td data-label="Slot allocation">{% if row.needed != None %}<strong>{{ row.needed }} more slot{{ row.needed|pluralize }} needed</strong><br>{% endif %}{{ row.in_use }} in use · {{ row.reserved }} reserved</td></tr>
+{% empty %}<tr><td colspan="5">No waiting customers match this view.</td></tr>{% endfor %}</tbody></table></div>
+{% include 'portal/pagination.html' with paging=customer_page page_anchor='waiting-customers' %}</section>
+<section class="panel" id="servers"><h2>Windows servers</h2>
+<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Server</th><th>Connection</th><th>Latest heartbeat</th><th>Customer slots</th><th>Controls</th></tr></thead><tbody>
+{% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><strong>{{ server.label }}</strong><small>{{ server.name }}</small></td>
+<td data-label="Connection"><span class="badge">{{ server.connection_status }}</span></td>
+<td data-label="Latest heartbeat">{{ server.heartbeat_at|date:"d M Y H:i:s T"|default:"Never reported" }}</td>
+<td data-label="Customer slots">{{ server.counts.installed }} in use · {{ server.counts.reserved }} reserved · {{ server.counts.available }} available
+{% if not server.counts.accepts_bookings %}<small>Outside customer booking pool</small>{% endif %}</td>
+<td data-label="Controls"><a class="button" href="{% url 'host-setup' %}?machine={{ server.name|urlencode }}#section-machines">Manage server</a></td></tr>
+{% empty %}<tr><td colspan="6">No Windows servers registered.</td></tr>{% endfor %}</tbody></table></div>
+{% include 'portal/pagination.html' with paging=server_page page_anchor='servers' %}</section></main>{% endblock %}

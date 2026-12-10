@@ -75,6 +75,11 @@ def stopped(account,now,*,recovery=False):
         raise ValidationError('ACCOUNT_MUST_BE_STOPPED')
 
 
+def manifest_workspace(account):
+    from .remote_runtime import WORKSPACE, connection
+    return WORKSPACE if connection(account.pk) else str(runtime_root()/'workspaces')
+
+
 def binding(account,value,now):
     try:
         enrollment=BrokerEnrollment.objects.get(account=account,enabled=True,code=verified_code(account))
@@ -87,7 +92,7 @@ def binding(account,value,now):
             or PureWindowsPath(value['binding']['terminal_path'])!=PureWindowsPath(slot.terminal_path)
             or value['settings']['expected_server']!=account.server
             or value['settings']['broker_name']!=account.broker
-            or Path(value['workspace'])!=runtime_root()/'workspaces'):
+            or value['workspace']!=manifest_workspace(account)):
             raise ValueError
         expiry=datetime.fromisoformat(value['expires_at'])
         if timezone.is_naive(expiry) or expiry<=now:raise ValueError
@@ -132,6 +137,9 @@ def read_only_prepare(value,secret):
 
 def read_only_command(action,value,secret):
     if action not in ('prepare','reconcile'):raise ValidationError('READ_ONLY_ACTION_REQUIRED')
+    from .remote_runtime import check, connection
+    if connection(value['binding']['account_id']):
+        return check(action,value)
     root=runtime_root();root.mkdir(parents=True,exist_ok=True)
     with TemporaryDirectory(dir=root) as folder:
         path=Path(folder)/'manifest.json';path.write_bytes(encoded(value))
@@ -226,6 +234,8 @@ def approve(actor,account_id,configuration_id,reviewed_digest):
     issues=[x for x in operational_issues(account,timezone.now(),None,None) if x!='EXECUTION_LEASE_REQUIRED']
     if issues:raise ValidationError(issues[0])
     # An approval is permission for later explicit start, never a start command.
+    from .live_signals import retire_expired_permission_deliveries
+    retire_expired_permission_deliveries(account.pk, at=timezone.now())
     AccountExecutionApproval.objects.update_or_create(account=account,defaults=dict(actor=actor,slot=slot,
         terminal_path=slot.terminal_path,enrollment_version=row.enrollment_version,
         identity_fingerprint=account.identity_fingerprint,account_key=row.account_key,
@@ -285,10 +295,15 @@ def reconcile(actor,account_id,configuration_id,*,runner=None,activate_terminal=
         value=row.manifest;account_key=row.account_key
     result={};code='ACCOUNT_RECONCILIATION_BLOCKED'
     try:
-        if activate_terminal:
+        from .remote_runtime import connection
+        if activate_terminal and not connection(account_id):
             from .terminal_activation import prepare_terminal
             prepare_terminal(account_id, value)
-        result=(runner or (lambda value,secret:read_only_command('reconcile',value,secret)))(value,secret)
+        if activate_terminal and connection(account_id) and runner is None:
+            from .remote_runtime import check
+            result=check('activate',value)
+        else:
+            result=(runner or (lambda value,secret:read_only_command('reconcile',value,secret)))(value,secret)
         from .recovery_evidence import validate_closes
         validate_closes(account_id,result)
         if (result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'

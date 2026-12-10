@@ -30,6 +30,46 @@ class WorkflowTests(TestCase):
     def setUp(self):self.ledger=WorkflowLedger(PROVIDER,-100123)
     def add(self,e):return self.ledger.apply(e,e.observed_at)
 
+    def test_december_management_and_entry_wording(self):
+        cases = [
+            ('Close - 50 pips\n\nWait for new entry', ['CLOSE']),
+            ('Close!', ['CLOSE']),
+            ('OPEN EXTRA GOLD BUYS\nFIRE', ['ADD']),
+            ('Move your gold stoploss to 3665\nWe will open a nice counter trade soon for the jackpot, be ready.\nToday will be BIG GLORY! \U0001f44f\nTrust the plan.', ['AMEND_SL']),
+            ('I am opening more gold sells here and changing the SL to 3675 one last time.\nIt\u2019s either jackpot or big hit.', ['AMEND_SL', 'ADD']),
+            ('Running + 30 pips profit.\nMove SL back to entry and ride it out risk free.', ['MOVE_SL_TO_ENTRY']),
+            ('Now make sure to have your stoplosses at entry.. market is gonna shake in 15 minutes.\nHigh impact news incoming.', ['MOVE_SL_TO_ENTRY']),
+            ('ENTER GOLD BUYS\nDOUBLE LOT', ['PRECURSOR', 'SIZE']),
+            ('MOVE ALL SL TO 3785\nBIG DROP ONCOMING', ['AMEND_SL']),
+        ]
+        for body, actions in cases:
+            with self.subTest(body=body):
+                self.assertEqual([op.action for op in understand(event(1, body), PROVIDER).operations], actions)
+                self.assertFalse(understand(event(2, body + '\nOnly if it breaks resistance'), PROVIDER).operations)
+        invalid = event(4, 'MOVE ALL SL TO 0\nBIG DROP ONCOMING')
+        self.assertEqual(understand(invalid, PROVIDER).reason, 'INVALID_PRICE')
+        self.assertEqual(self.add(invalid)['intent']['reason'], 'INVALID_PRICE')
+        for body in ('IF IT HITS SL OPEN GOLD BUYS DOUBLE LOT', 'RESISTANCE HERE'):
+            self.assertFalse(understand(event(3, body), PROVIDER).operations)
+
+    def test_stop_then_add_connectors_preserve_both_instructions(self):
+        for separator in ('\n\n&\n\n', '\n& ', ' & ', ' and ', '\n'):
+            with self.subTest(separator=separator):
+                msg = 'Move SL to 3670' + separator + 'Open extra gold sells.'
+                intent = understand(event(1, msg), PROVIDER)
+                self.assertEqual(intent.reason, 'STOP_THEN_ADD')
+                self.assertEqual([(op.action, op.side, op.price) for op in intent.operations],
+                                 [('AMEND_SL', 'SELL', '3670'), ('ADD', 'SELL', None)])
+                self.assertIn('Open extra', intent.evidence[intent.operations[1].evidence_line])
+        intent = understand(event(1, 'Move your stop loss to 3001 and open one more gold buy position'), PROVIDER)
+        self.assertEqual([(op.action, op.side) for op in intent.operations], [('AMEND_SL', 'BUY'), ('ADD', 'BUY')])
+        for msg in ('Do not move SL to 3670 & open extra gold sells',
+                    'Move SL to 3670 & if price drops open extra gold sells',
+                    'Move SL to 3670 & open extra gold sells\nOnly if gold breaks support',
+                    'Move SL to 3670\n&\n&\nOpen extra gold sells', 'Move SL to 3670 &'):
+            with self.subTest(msg=msg):
+                self.assertEqual(understand(event(1, msg), PROVIDER).operations, ())
+
     def test_reply_selects_older_buy_not_latest_sell(self):
         self.add(entry(1));self.add(entry(2,'SELL'))
         r=self.add(event(3,'Close this here with - 20 pips',reply_to_message_id=1))

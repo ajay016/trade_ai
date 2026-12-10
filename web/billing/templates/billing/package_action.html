@@ -1,7 +1,7 @@
 {% extends 'billing/shell.html' %}
 {% block billing_body %}
-<section class="panel"><h2>{{ package.name }} · v{{ package.version }}</h2>
+<section class="panel billing-compact"><h2>{{ package.name }}</h2>
 <p>{{ explanation }}</p>
-<form method="post">{% csrf_token %}<a class="button" href="/packages/">Cancel</a>
-<button type="submit">{{ verb }} package</button></form></section>
+<form method="post" class="actions">{% csrf_token %}<a class="button" href="/packages/">Cancel</a>
+<button type="submit" class="{% if verb == 'Delete' %}panel-action danger{% else %}primary{% endif %}">{{ verb }} package</button></form></section>
 {% endblock %}

@@ -29,6 +29,19 @@ class BindingTests(TestCase):
         return self.w.apply(event,event.observed_at)
 
     def snapshot(self):return capture(self.c,self.w)
+
+    def test_empty_execution_ledger_distinguished_from_wrong_account(self):
+        empty=dict(self.c.engine.read(),account_key=None,signals={})
+        with patch.object(self.c.engine,'read',return_value=empty):
+            with self.assertRaisesRegex(ValueError,'ACCOUNT_MISMATCH'):
+                self.snapshot()  # Native attempts still exist.
+            native=dict(self.native.broker.read(),attempts={})
+            with patch.object(self.native.broker,'read',return_value=native):
+                with self.assertRaisesRegex(ValueError,'NO_OWNED_ENTRY'):
+                    self.snapshot()
+                empty['account_key']='foreign'
+                with self.assertRaisesRegex(ValueError,'ACCOUNT_MISMATCH'):
+                    self.snapshot()
     def bind(self,r,s=None):return bind(self.w,r,s or self.snapshot(),self.c.settings,self.c.clock())
 
     def terminal_without_source(self, verified):
@@ -55,10 +68,10 @@ class BindingTests(TestCase):
         engine,attempts=self.terminal_without_source(False)
         native=dict(self.native.broker.read(),attempts=attempts)
         original=self.native.broker.evidence
-        def evidence(request):
+        def evidence(request, **kwargs):
             if request['client_key']=='expired-client':
                 return attempts['expired-client']['evidence']
-            return original(request)
+            return original(request, **kwargs)
         with patch.object(self.c.engine,'read',return_value=engine), patch.object(
                 self.native.broker,'read',return_value=native), patch.object(
                 self.native.broker,'evidence',side_effect=evidence):
@@ -86,10 +99,40 @@ class BindingTests(TestCase):
         self.assertEqual(op['targets'][0]['entry'],str(self.native.positions[0].price_open))
         self.assertFalse(r['execution_eligible'])
 
+    def test_partial_quantity_never_closes_and_break_even_requires_proven_extra_reply(self):
+        record = self.event('Take little profit of extra trade here\n+ 240 pips profit\nMove SL back to entry')
+        snapshot = self.snapshot()
+        first, second = self.bind(record, snapshot)['operations']
+        self.assertFalse(first['targets'])
+        self.assertFalse(second['targets'])
+        for a in snapshot['allocations']:
+            a['extra_group'] = True
+        first, second = self.bind(record, snapshot)['operations']
+        self.assertFalse(first['targets'])
+        self.assertEqual(len(second['targets']), 2)
+        self.assertEqual(second['operation']['action'], 'MOVE_SL_TO_ENTRY')
+
     def test_whole_trade_freezes_two_allocations(self):
         r=self.bind(self.event('Close this here'))
         self.assertEqual(len(r['operations'][0]['targets']),2)
         self.assertEqual(len(set(r['operations'][0]['action_keys'])),2)
+
+    def test_group_protection_has_bounded_time_after_fresh_acceptance(self):
+        from trading_app.p2.shadow.inputs import timestamp
+        record = self.event('Move SL to 2997')
+        self.native.clock.sleep(8)
+        settings = replace(self.c.settings, max_signal_age_seconds='15')
+        snapshot = self.snapshot()
+        snapshot['settings_digest'] = settings.digest
+        plan = bind(self.w, record, snapshot, settings, self.c.clock())
+        item, = plan['operations']
+        self.assertEqual(len(item['targets']), 2)
+        self.assertEqual(timestamp(item['deadline']), timestamp(record['source_at']) + timedelta(seconds=15))
+        self.assertGreater(timestamp(item['deadline']), timestamp(plan['deadline']))
+        self.native.clock.sleep(3)
+        snapshot = self.snapshot()
+        snapshot['settings_digest'] = settings.digest
+        self.assertFalse(bind(self.w, record, snapshot, settings, self.c.clock())['operations'])
 
     def test_conditional_close_does_not_extend_amendment_in_same_message(self):
         from trading_app.p2.shadow.inputs import timestamp
@@ -158,8 +201,8 @@ class BindingTests(TestCase):
 
     def test_snapshot_change_during_evidence_read_rejected(self):
         original=self.c.broker.evidence
-        def evidence(request):
-            e=original(request);self.native.positions[0].tp+=1;return e
+        def evidence(request, **kwargs):
+            e=original(request, **kwargs);self.native.positions[0].tp+=1;return e
         with patch.object(self.c.broker,'evidence',side_effect=evidence):
             with self.assertRaisesRegex(ValueError,'SNAPSHOT_CHANGED|POSITION_CHANGED'):self.snapshot()
 

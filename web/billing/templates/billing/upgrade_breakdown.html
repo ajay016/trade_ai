@@ -1,0 +1,19 @@
+{% load presentation %}
+<section class="upgrade-breakdown" aria-label="Upgrade calculation">
+  <header><span>Monthly upgrade</span><h3>{{ terms.old_name }} → {{ terms.new_name }}</h3>
+    <p>{{ terms.old_slots }} → {{ terms.new_slots }} trading account{{ terms.new_slots|pluralize }}</p></header>
+  <dl class="upgrade-facts">
+    <div><dt>Current billing cycle (UTC)</dt><dd>{{ terms.cycle_start|utcstamp }} – {{ terms.cycle_end|utcstamp }}</dd></div>
+    <div><dt>Calculated at (UTC)</dt><dd>{{ terms.quoted_at|utcstamp }}</dd></div>
+    <div><dt>Time in cycle (rounded to 0.01 day)</dt><dd>{{ terms.used_days|floatformat:"-2" }} days used · {{ terms.left_days|floatformat:"-2" }} of {{ terms.total_days|floatformat:"-2" }} days remaining</dd></div>
+    <div><dt>Previously paid invoice</dt><dd><a href="{% url 'billing-invoice' terms.source %}">View receipt{% if terms.source_amount %} · {{ currency }} {{ terms.source_amount }}{% endif %}</a></dd></div>
+    <div><dt>Current full-cycle value used for credit</dt><dd>{{ currency }} {{ terms.old_rate }}</dd></div>
+    <div><dt>Value already used</dt><dd>{{ currency }} {{ terms.used_value }}</dd></div>
+  </dl>
+  {% if terms.discount %}<p>{{ terms.discount.reason }} · {{ terms.discount.percent }}% off the new full-cycle price. {{ currency }} {{ terms.discount.original }} less {{ currency }} {{ terms.discount.saving }} gives {{ currency }} {{ terms.discount.total }}. Offer valid through {{ terms.discount.ends }} UTC when invoiced.</p>{% endif %}
+  <div class="invoice-ledger-row"><div><strong>New package for remaining time</strong><small>{{ currency }} {{ terms.new_rate }} × remaining share of cycle</small></div><strong>{{ currency }} {{ terms.charge }}</strong></div>
+  <div class="invoice-ledger-row"><div><strong>Unused credit applied</strong><small>{{ currency }} {{ terms.old_rate }} × remaining share of cycle{% if terms.unused_credit and terms.unused_credit != terms.credit %}. Available credit {{ currency }} {{ terms.unused_credit }}, applied up to the new charge{% endif %}</small></div><strong>−{{ currency }} {{ terms.credit }}</strong></div>
+  <div class="invoice-ledger-row"><strong>Upgrade invoice total</strong><strong>{{ currency }} {{ terms.total }}</strong></div>
+  {% if terms.numerator %}<details><summary>Exact time calculation</summary><p>The remaining share of the billing cycle was {{ terms.numerator }} / {{ terms.denominator }} when this invoice was issued. Both amounts use this exact fraction and are rounded to the nearest cent.</p></details>{% endif %}
+  <p>Confirmed payment applies the new allowance through {{ terms.cycle_end|utcstamp }} UTC.{% if terms.prepaid_end != terms.cycle_end %} Your prepaid package then resumes through {{ terms.prepaid_end|utcstamp }} UTC.{% endif %}</p>
+</section>

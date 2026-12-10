@@ -45,6 +45,25 @@ def check(controller, row):
     next complete entry after a close, within the existing source-age bound; an
     old rejected replacement must not poison every later independent idea.
     """
+    # Only a close inside the existing source-age window can be a dependency.
+    # Use the same intent parser as WorkflowLedger.apply. If any close could
+    # qualify, retain the full causal replay and all its broker evidence checks.
+    from trading_app.p2.signals.pipeline import observation_from_row
+    from trading_app.p2.signals.workflow import understand
+    current = row['observation']
+    published = timestamp(current['published_at'])
+    for prior in controller.journal.rows.values():
+        obs = prior['observation']
+        if (prior['provider_id'] != row['provider_id'] or obs['chat_id'] != current['chat_id']
+                or obs['capture_mode'] != 'LIVE_CAPTURE' or not obs.get('published_at')):
+            continue
+        age = (published - timestamp(obs['published_at'])).total_seconds()
+        if 0 <= age <= float(controller.settings.max_signal_age_seconds):
+            intent = understand(observation_from_row(prior), prior['provider_id'])
+            if any(operation.action == 'CLOSE' for operation in intent.operations):
+                break
+    else:
+        return
     workflow, record = context(controller, row)
     management = read(controller.broker)
     saved = management['events']

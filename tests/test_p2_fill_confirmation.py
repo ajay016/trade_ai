@@ -132,9 +132,11 @@ class PartialRecoveryTests(TestCase):
 
     def test_open_partial_pair_cannot_resume(self):
         self.partial()
-        with self.assertRaisesRegex(ValueError, 'FLAT_ACCOUNT'):
+        with self.assertRaisesRegex(ValueError, 'P2_DEMO_RECONCILIATION_REQUIRED'):
             self.t.recover()
         self.assertTrue(self.t.controller.engine.read()['halted'])
+        self.assertEqual(len(self.f.sends), 1)
+        self.assertEqual(len(self.f.positions), 1)
 
     def test_missing_native_leg_mapping_cannot_resume(self):
         self.partial(); self.f.close(0, -20)

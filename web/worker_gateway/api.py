@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import DatabaseError, connections
+from django.db import DatabaseError, close_old_connections, connections
 from .security import verify, Rejected
 
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,redirect_slashes=False)
@@ -27,8 +27,19 @@ async def private_response_headers(request,call_next):
 
 def database_call(fn,*args):
     # Each worker thread owns its DB connection; no ORM operations in the async loop.
-    try:return fn(*args)
-    finally:connections.close_all()
+    close_old_connections()
+    try:
+        return fn(*args)
+    except DatabaseError:
+        connections.close_all()
+        raise
+    finally:
+        close_old_connections()
+
+
+def configure_private_server():
+    """Called only on startup of a dedicated gateway process, before request threads exist."""
+    connections.settings['default'].update(CONN_MAX_AGE=30, CONN_HEALTH_CHECKS=True)
 
 
 def commands(account_id,worker_id,body):
@@ -71,11 +82,21 @@ def native_grant(account_id,worker_id,body):
     from operations.native_authorization import authorize
     if not settings.NATIVE_GRANTS_ENABLED:raise Rejected('NATIVE_AUTHORIZATION_DISABLED',503)
     data=json_object(body)
-    if set(data)!={'epoch','operation','request_digest','account_key','settings_digest','identity','terminal_path'}:
+    grouped = 'request_digests' in data
+    digest_key = 'request_digests' if grouped else 'request_digest'
+    if set(data)!={'epoch','operation',digest_key,'account_key','settings_digest','identity','terminal_path'}:
         raise Rejected('INVALID_GRANT_REQUEST',400)
     # Worker and account scope come from authenticated credentials and URL, never
     # from caller-selected JSON fields. No caller-controlled clock is accepted.
-    return authorize(account_id,worker_id,**data)
+    try:
+        if grouped:
+            from operations.native_authorization import authorize_entry_group
+            return authorize_entry_group(account_id,worker_id,**data)
+        return authorize(account_id,worker_id,**data)
+    except ValidationError as error:
+        if data['operation']=='entry' and 'OWNER_ENTRIES_STOPPED' in error.messages:
+            raise Rejected('OWNER_ENTRIES_STOPPED',409) from None
+        raise
 
 
 def publish_signal(stream_id,worker_id,body):
@@ -88,7 +109,8 @@ def claim_signal(account_id,worker_id,body):
     from operations.live_signals import claim
     if not settings.LIVE_SIGNALS_ENABLED:raise Rejected('LIVE_SIGNALS_DISABLED',503)
     data=json_object(body)
-    if set(data)!={'epoch'}:raise Rejected('INVALID_CLAIM_REQUEST',400)
+    wait = data.pop('wait', False)
+    if type(wait) is not bool or set(data)!={'epoch'}:raise Rejected('INVALID_CLAIM_REQUEST',400)
     return claim(account_id,worker_id,**data)
 
 
@@ -132,15 +154,126 @@ async def handle(request,account_id,scope,operation):
         def authenticated_operation():
             # Nonce verification commits before business work. Both use one thread-local connection.
             worker_id=verify(headers,request.method,target,payload,account_id,scope)
-            if operation in (runtime_lease,close_lease):
+            if operation in (runtime_lease,close_lease) or scope=='host.sync':
                 return operation(account_id,worker_id,payload,credential_id=headers['x-worker-key'])
             return operation(account_id,worker_id,payload)
-        result=await run_in_threadpool(database_call,authenticated_operation)
+        if operation is claim_signal:
+            from .signal_wakeup import waiting
+            import asyncio
+            with waiting(account_id) as event:
+                result = await run_in_threadpool(database_call, authenticated_operation)
+                if result.get('status') == 'EMPTY' and json_object(payload).get('wait') is True:
+                    try:
+                        await asyncio.wait_for(event.wait(), timeout=0.55)
+                    except asyncio.TimeoutError:
+                        pass
+                    else:
+                        result = {'status':'WAKE'}
+        else:
+            result=await run_in_threadpool(database_call,authenticated_operation)
         return JSONResponse(result,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
     except Rejected as exc:return JSONResponse({'error':exc.code},status_code=exc.status,headers={'Cache-Control':'no-store'})
     except ValidationError:return JSONResponse({'error':'COMMAND_NOT_READY'},status_code=409)
     except DatabaseError:return JSONResponse({'error':'STORAGE_UNAVAILABLE'},status_code=503)
     except UnicodeError:return JSONResponse({'error':'INVALID_TARGET'},status_code=400)
+
+
+def setup_https(request):
+    return (settings.WORKER_GATEWAY_ENABLED and request.url.scheme == 'https'
+            and request.url.hostname in settings.WORKER_ALLOWED_HOSTS)
+
+
+@app.get('/setup/windows/')
+async def download_windows_setup(request:Request):
+    from fastapi.responses import Response
+    from operations.worker_release import pairing_installer
+    if not setup_https(request):
+        return JSONResponse({'error':'PRIVATE_HTTPS_REQUIRED'}, status_code=403)
+    try:
+        content = await run_in_threadpool(pairing_installer)
+    except ValidationError:
+        return JSONResponse({'error':'RELEASE_UNAVAILABLE'}, status_code=503)
+    return Response(content, media_type='application/zip', headers={
+        'Content-Disposition':'attachment; filename="TradeHum-Windows-Setup.zip"'})
+
+
+@app.post('/v1/setup/approval/')
+async def poll_setup(request:Request):
+    from operations.remote_hosts import claim_pairing
+    if not setup_https(request):
+        return JSONResponse({'error':'PRIVATE_HTTPS_REQUIRED'}, status_code=403)
+    if request.headers.get('content-type') != 'application/json':
+        return JSONResponse({'error':'JSON_REQUIRED'}, status_code=415)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 256:
+            return JSONResponse({'error':'BODY_TOO_LARGE'}, status_code=413)
+        body.extend(chunk)
+    try:
+        data = json_object(bytes(body))
+        if set(data) != {'device_secret'}:
+            raise Rejected('INVALID_DEVICE_REQUEST', 400)
+        return await run_in_threadpool(database_call, claim_pairing, data['device_secret'])
+    except Rejected as error:
+        return JSONResponse({'error':error.code}, status_code=error.status)
+    except DatabaseError:
+        return JSONResponse({'error':'STORAGE_UNAVAILABLE'}, status_code=503)
+
+
+@app.get('/v1/hosts/{host_id}/installer/{digest}/')
+async def worker_installer(host_id:UUID, digest:str, request:Request):
+    from starlette.responses import FileResponse
+    from operations.remote_hosts import validate_invitation
+    from operations.worker_release import current_release
+    from .models import HostConnection
+    if not settings.WORKER_GATEWAY_ENABLED or request.url.scheme != 'https' or request.url.hostname not in settings.WORKER_ALLOWED_HOSTS:
+        return JSONResponse({'error':'PRIVATE_HTTPS_REQUIRED'},status_code=403)
+    headers = request.headers.getlist('authorization')
+    if len(headers) != 1 or not headers[0].startswith('Bearer '):
+        return JSONResponse({'error':'INVITATION_REQUIRED'},status_code=401)
+    def authorized_file():
+        row = HostConnection.objects.filter(host_id=host_id, host__enabled=True).first()
+        validate_invitation(row, headers[0][7:])
+        current, path = current_release()
+        if digest != current:
+            raise Rejected('RELEASE_CHANGED',409)
+        return path
+    try:
+        path = await run_in_threadpool(database_call, authorized_file)
+    except Rejected as error:
+        return JSONResponse({'error':error.code},status_code=error.status)
+    except ValidationError:
+        return JSONResponse({'error':'RELEASE_UNAVAILABLE'},status_code=503)
+    return FileResponse(path, media_type='application/zip', filename='TradeHum-Worker.zip')
+
+
+@app.post('/v1/hosts/{host_id}/enroll/')
+async def enroll_remote(host_id:UUID, request:Request):
+    from operations.remote_hosts import enroll_host
+    if not settings.WORKER_GATEWAY_ENABLED or request.url.scheme != 'https' or request.url.hostname not in settings.WORKER_ALLOWED_HOSTS:
+        return JSONResponse({'error':'PRIVATE_HTTPS_REQUIRED'},status_code=403)
+    if request.headers.get('content-type') != 'application/json':
+        return JSONResponse({'error':'JSON_REQUIRED'},status_code=415)
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > 512:
+            return JSONResponse({'error':'BODY_TOO_LARGE'},status_code=413)
+        raw.extend(chunk)
+    try:
+        data = json_object(bytes(raw))
+        if set(data) != {'token'}:
+            raise Rejected('INVALID_INVITATION',400)
+        return await run_in_threadpool(database_call,enroll_host,host_id,data['token'])
+    except Rejected as error:
+        return JSONResponse({'error':error.code},status_code=error.status)
+
+
+@app.post('/v1/hosts/{host_id}/sync/')
+async def remote_status(host_id:UUID, request:Request):
+    from operations.remote_hosts import sync
+    if request.url.scheme != 'https':
+        return JSONResponse({'error':'HTTPS_REQUIRED'},status_code=400)
+    return await handle(request,host_id,'host.sync',sync)
 
 
 @app.get('/v1/accounts/{account_id}/commands/')
@@ -188,6 +321,7 @@ def close_operation(action,account_id,worker_id,body):
     fields={'claim':{'epoch'},'acknowledge':{'epoch','command_id','snapshot'},'grant':{
         'epoch','command_id','effect_id','request_digest','request','account_key','settings_digest','identity','terminal_path'}}
     data=json_object(body)
+    if action=='grant' and 'limit_type' in data:fields['grant'].add('limit_type')
     if set(data)!=fields[action]:raise Rejected('INVALID_CLOSE_REQUEST',400)
     return getattr(close_all,action)(account_id,worker_id,**data)
 

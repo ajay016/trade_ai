@@ -1,7 +1,7 @@
 {% extends 'billing/shell.html' %}{% load presentation %}
 {% block billing_body %}
 <section class="panel"><h2>{{ day.day }} · Daily profit</h2><p>{{ day.get_status_display }} · {{ day.explanation }}</p>
-<p><strong>Net: {{ day.currency }} {{ day.net|money }}</strong> · Share: {{ day.rate }}% · Minimum profit: {{ day.currency }} {{ day.threshold|money }}</p>
-{% if day.invoice %}<p>Amount due: {{ day.invoice.currency }} {{ day.invoice.amount|money }} · Due {{ day.invoice.due_at|utcstamp }}</p><a class="button primary" href="/billing/invoices/{{ day.invoice.pk }}/">{% if day.invoice.paid_at %}View paid bill{% elif request.user.is_superuser %}Review bill{% else %}Pay now{% endif %}</a>{% else %}<p>No payment requested for this calculation.</p>{% endif %}</section>
+<dl class="statement-figures"><div><dt>Closed trading profit</dt><dd>{{ day.currency }} {{ day.net|money }}</dd></div><div><dt>Service share</dt><dd>{{ day.rate }}%</dd></div><div><dt>Minimum daily profit</dt><dd>{{ day.currency }} {{ day.threshold|money }}</dd></div></dl>
+{% if day.invoice %}<p>Amount due: {{ day.invoice.currency }} {{ day.invoice.amount|money }} · Due {{ day.invoice.due_at|utcstamp }}</p>{% if not request.user.is_superuser and not day.invoice.paid_at and not day.invoice.review_required %}{% include "billing/pay_button.html" with pay_invoice_id=day.invoice.pk %}{% else %}<a class="button primary" href="{% if day.invoice.paid_at or day.invoice.review_required or request.user.is_superuser %}{% url 'billing-invoice' day.invoice.pk %}{% else %}{% url 'invoice-checkout' day.invoice.pk %}{% endif %}">{% if day.invoice.review_required %}View bill{% elif day.invoice.paid_at %}View paid bill{% elif request.user.is_superuser %}Review bill{% else %}Pay now{% endif %}</a>{% endif %}{% else %}<p>No payment requested for this calculation.</p>{% endif %}</section>
 {% include 'billing/positions.html' %}
 {% endblock %}

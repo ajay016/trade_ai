@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeHum package descriptions</title>
+<style>
+:root { color-scheme: light; font: 100%/1.55 system-ui, sans-serif; background:#f1eedb; color:#121417 }
+* { box-sizing:border-box }
+body { max-width:76rem; margin:auto; padding:clamp(1rem,4vw,3rem) }
+main { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap:1rem }
+h1,h2 { line-height:1.18; margin:0 }
+article { padding:1.25rem; border:1px solid #c5c2b1; border-radius:1rem; background:#e5e3d1 }
+header { display:flex; align-items:center; justify-content:space-between; gap:1rem }
+button { cursor:pointer; font:inherit; font-weight:600; background:#121417; color:#f1eedb; border:1px solid transparent; border-radius:.5rem; min-height:2.75rem; padding:.4rem 1rem; transition:background .16s,color .16s }
+button:hover,button:focus-visible { background:#cdf22b; color:#121417; border-color:#121417 }
+button:focus-visible { outline:2px solid #121417; outline-offset:3px }
+p { margin:.75rem 0 } ul { padding-left:1.25rem; margin-bottom:0 } li+li { margin-top:.35rem }
+[role=status] { min-height:1.55em; margin:.25rem 0 .5rem; font-weight:600 }
+@media(prefers-reduced-motion:reduce){button { transition:none }}
+</style>
+<h1>Package descriptions</h1>
+<p>Choose Copy, then paste into the package’s <strong>Card description</strong> editor.</p>
+<div role="status" aria-live="polite"></div>
+<main>
+<article id="solo"><header><h2>Solo</h2><button type="button" aria-label="Copy Solo description">Copy</button></header><div class="description"><p>Follow one MT5 account from the first signal to the final fill.</p><ul><li>Choose lot sizes for each equity range.</li><li>Check whether your account is listening for the next signal.</li><li>Open a skipped signal to see what kept it from trading.</li><li>Look up an entry by date and check the broker&#x27;s recorded fill.</li></ul></div></article>
+<article id="duo"><header><h2>Duo</h2><button type="button" aria-label="Copy Duo description">Copy</button></header><div class="description"><p>See how the same gold signal played out on two accounts with different lot rules.</p><ul><li>Set position sizes independently for each MT5 login.</li><li>Pause new entries on one account while the other keeps listening.</li><li>Filter by account to compare fill prices and trade sizes.</li><li>Review first- and second-target outcomes for each account.</li></ul></div></article>
+<article id="desk"><header><h2>Desk</h2><button type="button" aria-label="Copy Desk description">Copy</button></header><div class="description"><p>Start your session with a clear view of which accounts are ready to trade.</p><ul><li>See connection and listening status on each account card.</li><li>Give each account a label you&#x27;ll recognize in reports.</li><li>Trace a signal to the accounts that filled it or skipped it.</li><li>Export a date range of broker activity for your session review.</li></ul></div></article>
+<article id="studio"><header><h2>Studio</h2><button type="button" aria-label="Copy Studio description">Copy</button></header><div class="description"><p>Run different sizing rules across your accounts and see what each setup actually traded.</p><ul><li>Set an equity-based lot schedule for each account.</li><li>Pause individual accounts between sessions.</li><li>Review target outcomes alongside the original signal.</li><li>Filter the broker report by account and date before exporting it.</li></ul></div></article>
+<article id="portfolio"><header><h2>Portfolio</h2><button type="button" aria-label="Copy Portfolio description">Copy</button></header><div class="description"><p>Bring your accounts into one trading history and drill down when a result needs a closer look.</p><ul><li>Size trades against each account&#x27;s own equity.</li><li>Separate trading activity from deposits and withdrawals.</li><li>Look up a trade by symbol or broker reference.</li><li>Export the filtered records for your own reconciliation.</li></ul></div></article>
+<article id="fleet"><header><h2>Fleet</h2><button type="button" aria-label="Copy Fleet description">Copy</button></header><div class="description"><p>Keep a larger group of MT5 accounts organized from the first status check to the end-of-day review.</p><ul><li>Identify each login by its account label and broker server.</li><li>Spot accounts waiting for a connection or a trading permission.</li><li>Inspect an individual account&#x27;s signal history when a fill is missing.</li><li>Export broker activity across the accounts in your review.</li></ul></div></article>
+<article id="account-bundle"><header><h2>Account bundle</h2><button type="button" aria-label="Copy Account bundle description">Copy</button></header><div class="description"><p>Add capacity in bundles as you bring more MT5 accounts into the same workspace.</p><ul><li>Set lot sizes for each account using its own equity.</li><li>Pause one account while the others keep listening.</li><li>Compare filled and skipped signals by account.</li><li>Check the account allowance and its monthly cost on your invoice.</li></ul></div></article>
+<article id="tradehum-align"><header><h2>TradeHum Align</h2><button type="button" aria-label="Copy TradeHum Align description">Copy</button></header><div class="description"><p>Follow each day&#x27;s result from closed positions to the amount you owe.</p><ul><li>Review each UTC trading day across your linked accounts.</li><li>Only fully closed system positions count toward the daily net result.</li><li>Open the daily invoice to check the percentage and the amount due.</li></ul></div></article>
+<article id="free-trial"><header><h2>Free trial</h2><button type="button" aria-label="Copy Free trial description">Copy</button></header><div class="description"><p>Try the daily workflow on an eligible account before choosing a paid plan.</p><ul><li>Connect MT5 and check the verification result in the account panel.</li><li>Set the lot sizes you&#x27;d use at different equity levels.</li><li>Follow a signal through to its fill or the reason it was skipped.</li><li>Revisit your account history when you move to a paid package.</li></ul></div></article>
+<article id="enterprise"><header><h2>Enterprise</h2><button type="button" aria-label="Copy Enterprise description">Copy</button></header><div class="description"><p>Plan around the accounts you run today and the ones you expect to add next.</p><ul><li>Tell us how many MT5 accounts need to listen at the same time.</li><li>Include your expected account growth in the enquiry.</li><li>Request a quote for that allowance and review the terms before choosing.</li><li>Explain whether you&#x27;ll bring your accounts online together or in stages.</li></ul></div></article>
+</main>
+<script>
+const status = document.querySelector('[role=status]');
+document.querySelector('main').addEventListener('click', async event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const card = button.closest('article');
+  const description = card.querySelector('.description');
+  const name = card.querySelector('h2').textContent;
+  const plain = description.querySelector('p').textContent + '\n\n' +
+    [...description.querySelectorAll('li')].map(li => '• ' + li.textContent).join('\n');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/plain': new Blob([plain], {type:'text/plain'}),
+      'text/html': new Blob([description.innerHTML], {type:'text/html'})
+    })]);
+  } catch {
+    // Local-file clipboard permissions vary. The selection also supports manual copy.
+    const range = document.createRange();
+    range.selectNodeContents(description);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    if (!document.execCommand('copy')) {
+      status.textContent = name + ' selected. Press Ctrl+C (⌘C on Mac) to copy.';
+      return;
+    }
+    selection.removeAllRanges();
+    button.focus({preventScroll:true});
+  }
+  status.textContent = name + ' copied.';
+});
+</script>
+</html>

@@ -13,6 +13,7 @@ document.querySelectorAll('[data-recovery-check]').forEach(form => {
     result.className = 'notice';
     result.setAttribute('role', 'status');
     result.textContent = 'Checking the account with MT5. This may take up to a minute. No orders are being sent.';
+    TradeHumCheckFeedback.show(button, result, 'pending', false);
     result.focus({preventScroll: true});
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 100000);
@@ -41,6 +42,7 @@ document.querySelectorAll('[data-recovery-check]').forEach(form => {
         error instanceof TypeError ? 'The connection was interrupted. The check may have finished; refresh this page before retrying. No result was confirmed.' : error.message;
     } finally {
       clearTimeout(timeout); button.disabled = false; button.textContent = original; form.dataset.busy = 'false';
+      TradeHumCheckFeedback.show(button, result, result.getAttribute('role') === 'alert' ? 'error' : 'success');
       result.focus({preventScroll: true});
     }
   });

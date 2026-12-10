@@ -7,22 +7,30 @@ from .models import Subscription, Invoice
 from .services import issue_invoice
 
 
-def renewals(*, at=None, limit=100, ahead_hours=24):
+RENEWAL_AHEAD_HOURS = Subscription.RENEWAL_NOTICE_DAYS * 24
+
+
+def renewals(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
     now = at or timezone.now()
-    if timezone.is_naive(now) or type(limit) is not int or not 1 <= limit <= 1000 or type(ahead_hours) is not int or not 0 <= ahead_hours <= 168:
-        raise ValueError("Use an aware timestamp, limit 1..1000 and ahead-hours 0..168")
+    if timezone.is_naive(now) or type(limit) is not int or not 1 <= limit <= 1000 or type(ahead_hours) is not int or not 0 <= ahead_hours <= RENEWAL_AHEAD_HOURS:
+        raise ValueError(f"Use an aware timestamp, limit 1..1000 and ahead-hours 0..{RENEWAL_AHEAD_HOURS}")
     cutoff = now + timedelta(hours=ahead_hours)
-    unpaid = Invoice.objects.filter(subscription_id=OuterRef("pk"),paid_at__isnull=True,review_required=False)
-    candidates = list(Subscription.objects.filter(owner__is_active=True,paid_through__lte=cutoff,cancelled_at__isnull=True,package__billing_type='monthly')
-        .annotate(has_unpaid=Exists(unpaid)).filter(has_unpaid=False)
-        .order_by("paid_through","pk").values_list("pk",flat=True)[:limit])
+    unpaid = Invoice.objects.filter(subscription_id=OuterRef("pk"),paid_at__isnull=True).exclude(review_required=True, review_reason__in=Invoice.WITHDRAWN_REASONS)
+    def eligible(subscriptions):
+        return subscriptions.filter(
+            owner__is_active=True, payment_hold=False, paid_through__lte=cutoff,
+            cancelled_at__isnull=True, package__billing_type='monthly',
+        ).filter(~Exists(unpaid))
+
+    candidates = list(eligible(Subscription.objects).order_by('paid_through','pk').values_list('pk', flat=True)[:limit])
     issued=skipped=0
     for sub_id in candidates:
         with transaction.atomic():
             # Competing jobs skip a leased row; recheck after locking because a
             # payment may have advanced the period since the candidate query.
-            sub=Subscription.objects.select_for_update(skip_locked=True).filter(pk=sub_id).first()
-            if sub is None or not sub.owner.is_active or not sub.paid_through or sub.paid_through>cutoff or sub.invoices.filter(paid_at__isnull=True,review_required=False).exists():
+            locked = Subscription.objects.select_for_update(skip_locked=True, of=('self',))
+            sub = eligible(locked).filter(pk=sub_id).first()
+            if sub is None:
                 skipped+=1
                 continue
             issue_invoice(sub.pk,at=now)

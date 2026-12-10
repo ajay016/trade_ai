@@ -21,6 +21,14 @@ class Command(BaseCommand):
                 close_old_connections()
                 try:self.stdout.write(json.dumps(tick(),sort_keys=True))
                 except Exception:self.stderr.write('Billing run failed; retrying at the next interval. Check database connectivity.')
+                # Remote agents never receive the Exness reporting credentials.
+                try:
+                    from operations.models import WorkerHost
+                    from trading.partner_verification import retry_due_partner_check
+                    for host in WorkerHost.objects.filter(enabled=True,hostconnection__worker__active=True).iterator():
+                        retry_due_partner_check(host)
+                except Exception:
+                    self.stderr.write('Remote partner checks deferred until the next interval.')
                 count+=1
                 if options['iterations'] and count>=options['iterations']:break
                 time.sleep(options['interval'])

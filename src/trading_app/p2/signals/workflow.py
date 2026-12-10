@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-14'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-18'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -35,7 +35,7 @@ class Operation:
             raise ValueError('P2_WORKFLOW_ACTION')
         if self.scope not in {'CONTEXT','SIDE','BASKET','NONE'} or self.side not in (None,'BUY','SELL'):
             raise ValueError('P2_WORKFLOW_SCOPE')
-        if self.allocation not in ('OPEN','1','2'):
+        if self.allocation not in ('OPEN','1','2','3'):
             raise ValueError('P2_WORKFLOW_ALLOCATION')
         if self.price is not None and (not re.fullmatch(NUMBER,self.price) or Decimal(self.price)<=0):
             raise ValueError('P2_WORKFLOW_PRICE')
@@ -51,6 +51,19 @@ class Intent:
 
 
 def understand(event, provider):
+    return _understand(event, provider)
+
+
+def _understand(event, provider, parsed=None):
+    try:
+        return _parse_intent(event, provider, parsed)
+    except ValueError as exc:
+        if str(exc) != 'P2_WORKFLOW_PRICE':
+            raise
+        return Intent('UNSUPPORTED', reason='INVALID_PRICE')
+
+
+def _parse_intent(event, provider, parsed):
     body=event.text or event.caption or ''
     if provider not in PROFILES or event.text and event.caption or len(body)>8192:
         return Intent('UNSUPPORTED',reason='INVALID_SCOPE_OR_TEXT')
@@ -58,7 +71,10 @@ def understand(event, provider):
         return Intent('REMOVED',reason='SOURCE_REMOVED')
     if any(unicodedata.category(c).startswith('C') and c not in '\r\n\t' for c in body):
         return Intent('UNSUPPORTED',reason='CONTROL_CHARACTER')
-    parsed=parse_observation(event,provider,digest(asdict(event)))
+    if parsed is None:
+        parsed=parse_observation(event,provider,digest(asdict(event)))
+    if parsed.status == 'PARSED' and parsed.reason == 'EXPLICIT_LIMIT_CANCEL':
+        return Intent('PENDING_CANCEL', reason=parsed.reason, evidence=(body,))
     if parsed.status=='PARSED' and parsed.action in ('NEW_SIGNAL','REPLACE_PENDING'):
         if parsed.reason=='EXPLICIT_CLOSE_THEN_ENTRY':
             from trading_app.p2.signals.compound import parts
@@ -70,6 +86,58 @@ def understand(event, provider):
     if len(evidence)>32:return Intent('UNSUPPORTED',reason='LINE_LIMIT')
     lines=[re.sub(r'\s+',' ',unicodedata.normalize('NFKC',x).upper()).replace('\u2019',"'").strip(' .!') for x in evidence]
     from trading_app.p2.signals.reviewed_language import lines_for_workflow,extra_clause
+    # Match the entire stop-and-add message. A connector inside a TP claim,
+    # negation or conditional sentence cannot become an independent order.
+    joined = '\n'.join(lines)
+    reversal = re.fullmatch(r'CLOSE WITH LOSS\nOPEN GOLD (BUYS|SELLS)(?:\n(DOUBLE LOT))?', joined)
+    if reversal:
+        ops = (Operation('CLOSE'), Operation('PRECURSOR', scope='NONE',
+               side='BUY' if reversal[1] == 'BUYS' else 'SELL',
+               condition='MISSING_COMPLETE_CONTRACT', evidence_line=1))
+        if reversal[2]:
+            ops += (Operation('SIZE', scope='NONE', condition='DOUBLE_REQUEST_ONLY', evidence_line=2),)
+        return Intent('INTERPRETED', ops, reason='CLOSE_THEN_SHORT_CALL', evidence=evidence)
+    # These complete forms explicitly request a stop change with an additional
+    # entry. Preserve whether the stop refers to all gold positions or one parent.
+    if (event.reply_to_message_id and event.reply_to_chat_id in (None, event.chat_id)
+            and len(lines) == 3 and lines[0] == 'TAKE LITTLE PROFIT OF EXTRA TRADE HERE'
+            and re.fullmatch(r'\+ ?' + NUMBER + r' PIPS? PROFIT', lines[1])
+            and lines[2] == 'MOVE SL BACK TO ENTRY'):
+        return Intent('INTERPRETED', (
+            Operation('CLOSE', condition='PARTIAL_VOLUME_UNSPECIFIED'),
+            Operation('MOVE_SL_TO_ENTRY', condition='REPLIED_EXTRA_ONLY', evidence_line=2),
+        ), evidence=evidence)
+    basket_add = re.fullmatch(r'OPEN EXTRA GOLD (BUYS|SELLS) FUCK IT\nMOVE ALL SL TO (' + NUMBER
+                              + r')\nBIG DROP ONCOMING', joined)
+    prior_basket = re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO (' + NUMBER
+                                + r') TO BE SAFE FROM WICKS\n&\nOPEN EXTRA GOLD (BUYS|SELLS) HERE', joined)
+    parent_add = re.fullmatch(r"I AM OPENING MORE GOLD (BUYS|SELLS) HERE AND CHANGING THE SL TO (" + NUMBER
+                              + r") ONE LAST TIME\nIT'S EITHER JACKPOT OR BIG HIT", joined)
+    basket_stop_first = re.fullmatch(r'MOVE ALL (?:GOLD )?SL TO (' + NUMBER +
+                                     r')(?:\s+ONE LAST TIME)?\s*&\s*OPEN EXTRA (?:GOLD )?(BUYS|SELLS)(?: HERE)?:?', joined)
+    stop_first = prior_basket or basket_stop_first
+    if basket_add or stop_first or parent_add:
+        side, price = stop_first.group(2, 1) if stop_first else (basket_add or parent_add).groups()
+        if Decimal(price) <= 0:
+            return Intent('UNSUPPORTED', reason='INVALID_STOP_PRICE', evidence=evidence)
+        basket = bool(basket_add or stop_first)
+        direction = 'BUY' if side == 'BUYS' else 'SELL'
+        return Intent('INTERPRETED', (
+            Operation('AMEND_SL', scope='BASKET' if basket else 'CONTEXT',
+                      side=None if basket else direction, price=price),
+            Operation('ADD', scope='NONE', side=direction, condition='UNSPECIFIED_SIZE_AND_COUNT',
+                      evidence_line=joined.count('\n', 0, stop_first.start(2)) if stop_first else 0),
+        ), reason='STOP_THEN_ADD', evidence=evidence)
+    stop_add = re.fullmatch(r'MOVE (?:YOUR )?(?:SL|STOP LOSS) TO (' + NUMBER + r')'
+                            r'(?:\s*&\s*|\s+AND\s+|\n)([^\n]+)', joined)
+    if stop_add and Decimal(stop_add[1]) > 0:
+        add_lines = lines_for_workflow([stop_add[2]])
+        addition = reviewed_clause(add_lines[0], add_lines) if len(add_lines) == 1 else None
+        if addition and len(addition) == 1 and addition[0]['action'] == 'ADD' and addition[0].get('side'):
+            return Intent('INTERPRETED', (
+                Operation('AMEND_SL', side=addition[0]['side'], price=stop_add[1]),
+                Operation(**addition[0], evidence_line=joined.count('\n', 0, stop_add.start(2))),
+            ), reason='STOP_THEN_ADD', evidence=evidence)
     lines=lines_for_workflow(lines)
     # A reviewed close followed by an entry announcement still lacks a full
     # contract. Execute the close; the later complete signal must verify it.
@@ -181,11 +249,18 @@ def understand(event, provider):
     return Intent('INTERPRETED' if ops else 'ANNOTATION',tuple(ops),evidence=evidence)
 
 
+ENTRY_MARKER_SECONDS = 300
+
+
+def is_entry_marker(action, condition):
+    return action in ('HEDGE', 'ADD') or condition == 'HEDGE_MISSING_COMPLETE_CONTRACT'
+
+
 def entry_marker(events, at):
     """Latest explicit, unconsumed hedge/add context; never supplies order fields."""
-    recent=[x for x in events if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=300]
-    hedge=next((x for x in reversed(recent) if any(o['action'] in ('HEDGE','ADD') or
-                o.get('condition')=='HEDGE_MISSING_COMPLETE_CONTRACT' for o in x['intent']['operations'])),None)
+    recent=[x for x in events if 0<(at-datetime.fromisoformat(x['context_at'])).total_seconds()<=ENTRY_MARKER_SECONDS]
+    hedge=next((x for x in reversed(recent) if any(is_entry_marker(o['action'], o.get('condition'))
+                for o in x['intent']['operations'])),None)
     prior_entries=[x for x in recent if hedge and x['context_at']>=hedge['context_at'] and x['intent']['status']=='ENTRY']
     return hedge if hedge and not prior_entries else None
 
@@ -210,13 +285,16 @@ class WorkflowLedger:
         from trading_app.p2.storage.journal import atomic_json
         atomic_json(path,self.state)
 
-    def apply(self,event,at):
+    def apply(self,event,at,*,reviewed_intent=None):
         if event.chat_id!=self.chat_id:raise ValueError('P2_WORKFLOW_CHANNEL')
         if at.utcoffset() is None:raise ValueError('P2_WORKFLOW_TIME')
         identity=digest(asdict(event));s=self.state
         if identity in s['seen']:return None
         if s['last_at'] and at<datetime.fromisoformat(s['last_at']):raise ValueError('P2_WORKFLOW_OUT_OF_ORDER')
-        intent=understand(event,self.provider);key=str(event.message_id)
+        parsed = parse_observation(event,self.provider,identity)
+        intent=_understand(event,self.provider,parsed);key=str(event.message_id)
+        if reviewed_intent is not None and intent.status == 'UNSUPPORTED':
+            intent = reviewed_intent
         result=dict(event_id=identity,message_id=event.message_id,source_at=str(event.published_at),received_at=str(event.observed_at),
                     edited_at=event.edited_at.isoformat() if event.edited_at else None,
                     context_at=at.isoformat(),capture_mode=str(event.capture_mode),kind=str(event.kind),intent=asdict(intent),
@@ -239,8 +317,7 @@ class WorkflowLedger:
             result['resolution']='SOURCE_REMOVED'
             s['nodes'][key]=dict(semantic=semantic,reply=None,at=at.isoformat(),targets=[],invalidated=True)
         else:
-            self._resolve(event,at,intent,result)
-            parsed=parse_observation(event,self.provider,identity)
+            self._resolve(event,at,intent,result,parsed)
             if parsed.reason=='INVALID_PRICE_GEOMETRY':
                 s['rejected_contracts'][key]=json.loads(json.dumps(asdict(event),default=str))
             if (event.reply_to_chat_id in (None,event.chat_id) and event.reply_to_message_id is not None
@@ -290,13 +367,12 @@ class WorkflowLedger:
             return [],'REPLY_UNRESOLVED'
         return [],'REPLY_DEPTH_LIMIT'
 
-    def _resolve(self,event,at,intent,result):
+    def _resolve(self,event,at,intent,result,parsed):
         s=self.state;key=str(event.message_id);result['resolution']=intent.status
         ideas={k:v for k,v in s['ideas'].items() if not v.get('invalidated')}
         for op in intent.operations:
             targets=[];reason='NO_TRADE_REFERENCE';extra={}
             if op.action=='ENTRY':
-                parsed=parse_observation(event,self.provider,result['event_id'])
                 # Context marker is bounded and never fills missing order fields.
                 mode=entry_mode(s['events'],at)
                 s['ideas'][key]=dict(side=parsed.side,at=at.isoformat(),source_key=parsed.source_key,sl=parsed.stop_loss,

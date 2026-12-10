@@ -139,7 +139,7 @@ def attribute_verified_ledger(account,capture,ledger,payloads,*,engine=None):
         position=evidence.get('position_id')
         ids=evidence.get('deal_tickets')
         signal=req.get('signal_key')
-        if type(position) is not int or position<=0 or type(req.get('allocation')) is not int or req.get('allocation') not in (1,2) or not isinstance(ids,list) or \
+        if type(position) is not int or position<=0 or type(req.get('allocation')) is not int or req.get('allocation') not in (1,2,3) or not isinstance(ids,list) or \
                 not isinstance(signal,str) or not 1<=len(signal)<=160 or any(ord(c)<32 for c in signal):
             raise ValidationError('Invalid verified execution evidence')
         for ticket in ids:

@@ -30,7 +30,7 @@ class CloseOnlyRuntime:
             self.b.authorize_product=self.client
         job=self.client.close_claim(binding)
         if job.get('status')=='EMPTY':return 'STOPPED'
-        if job.get('status')!='OWNER_CLOSE_ALL' or job.get('command_id')!=self.command:
+        if job.get('status') not in ('OWNER_CLOSE_ALL','OWNER_CLOSE_SCOPED') or job.get('command_id')!=self.command:
             raise ValueError('OWNER_CLOSE_COMMAND_CHANGED')
         if not self.session.delivery_lock.acquire(blocking=False):raise ValueError('PRODUCT_OPERATION_BUSY')
         try:
@@ -48,7 +48,7 @@ class CloseOnlyRuntime:
                 steps+=1
                 try:
                     state=self.step();failures=0
-                    if state in ('STOPPED','FLAT','EXPIRED','BLOCKED'):
+                    if state in ('STOPPED','FLAT','COMPLETE','EXPIRED','BLOCKED'):
                         self.report(state);return state
                 except (ValueError,OSError) as error:
                     if str(error) not in ('PRODUCT_GRANT_UNAVAILABLE','OWNER_CLOSE_STALE_QUOTE',

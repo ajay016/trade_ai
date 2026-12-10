@@ -1,0 +1,79 @@
+/* Contrasting mastheads in the light edition. Account cards retain their own surface colours. */
+[data-theme="light"] :is(.site-header, .hero__copy, .page-hero) {
+  --ink: var(--ivory);
+  --ink-2: #deded4;
+  --ink-3: #b7b9b3;
+  --line: rgba(241, 238, 219, .15);
+  --line-strong: rgba(241, 238, 219, .42);
+  --surface-2: #303439;
+  --glass: rgba(29, 32, 35, .92);
+  --focus: var(--lime);
+  color: var(--ink);
+}
+
+[data-theme="light"] :is(.site-header, .page-hero) {
+  background-color: var(--gunmetal);
+}
+
+[data-theme="light"] .site-header.is-scrolled {
+  background-color: rgba(18, 20, 23, .96);
+}
+
+.page-hero {
+  background: var(--gunmetal);
+  color: var(--ivory);
+}
+.page-hero::before {
+  background: linear-gradient(90deg, #121417 8%, rgba(18,20,23,.89) 48%, rgba(18,20,23,.38)),
+    url("hero-chart-study.jpg") 70% 50% / cover;
+}
+.pricing-intro { display: grid; gap: 14px; }
+.pricing-intro .lede { max-width: 50ch; color: #deded4; }
+.pricing-intro .display { max-width: 17ch; }
+#plans { padding-block-start: clamp(24px, 4vw, 48px); }
+.pricing-group-title {
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  letter-spacing: -.045em;
+  margin-bottom: 16px;
+}
+#plans .pkgs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+[data-theme="light"] .hero__media {
+  --bg-sunken: var(--gunmetal);
+}
+
+[data-theme="light"] .hero__overlay {
+  --bg: var(--gunmetal);
+  --hero-overlay-strong: rgba(18, 20, 23, .93);
+  --hero-overlay-mid: rgba(18, 20, 23, .64);
+  --hero-overlay-soft: rgba(18, 20, 23, .12);
+}
+
+.hero .flow__label {
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: rgba(18, 20, 23, .88);
+  color: var(--ivory);
+}
+.hero .flow__label::before, .hero .flow__label::after { display: none; }
+@media (max-width: 639px) {
+  .hero .flow__label { margin-inline: auto; }
+}
+
+.no-js .hero__media img { opacity: 1; }
+
+.site-footer {
+  --ink: var(--ivory);
+  --ink-2: #deded4;
+  --ink-3: #b8babd;
+  --surface: #1e2125;
+  --line: #41454b;
+  --focus: var(--lime);
+  color: var(--ink);
+  background-color: var(--gunmetal);
+}
+
+.site-footer .footer__col h4 { color: #ffab82; }

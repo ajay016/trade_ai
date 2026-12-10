@@ -10,7 +10,6 @@ import time
 from contextlib import contextmanager
 from threading import Event, Thread, RLock
 from uuid import uuid4
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -80,7 +79,15 @@ def require_execution_services():
 
 def ensure_host(host,actor):
     require_execution_services()
-    gateway_tls.status()
+    from worker_gateway.models import HostConnection
+    if HostConnection.objects.filter(host=host).exists():
+        from datetime import timedelta
+        host.refresh_from_db(fields=['heartbeat_at'])
+        if not host.heartbeat_at or host.heartbeat_at<timezone.now()-timedelta(seconds=90):
+            raise ValidationError('The assigned Windows worker is offline.')
+        return
+    # Startup owns renewal, including when the machine was off past expiry.
+    gateway_tls.status(allow_expired=True)
     previous=observed(host.pk)
     if previous.get('state') in ('STARTING','SERVING'):
         return
@@ -175,6 +182,8 @@ def paid_activation_checks(host):
                     close_old_connections()
                     if WorkerHost.objects.filter(pk=host.pk, enabled=True).exists():
                         process_cleanup(host)
+                        from .terminal_capacity import release_stopped
+                        release_stopped(host)
                         check_customer_accounts(host)
                 except Exception as exc:
                     logging.getLogger(__name__).warning('Paid account activation check deferred (%s)', type(exc).__name__)
@@ -201,7 +210,7 @@ def check_customer_accounts(host):
 
 
 def _serve_locked(host,actor,supervisor):
-    gateway=source=None
+    gateway=source=fallback=None
     try:
         save_status(host.pk,'STARTING')
         with (runtime_root()/'gateway.log').open('ab') as log:
@@ -210,12 +219,23 @@ def _serve_locked(host,actor,supervisor):
                     creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         idle_since=None
         source_retry=0
+        fallback_retry=0
         inspect_routes_at=0
         publisher_issue=None
         while True:
             if gateway.poll() is not None:
                 raise ValidationError('Managed HTTPS gateway exited; inspect gateway.log.')
             active=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped').exists()
+            if (active and settings.SIGNAL_FALLBACK_MODE in {'observe','demo','execute'}
+                    and (fallback is None or fallback.poll() is not None) and time.monotonic()>=fallback_retry):
+                fallback_retry=time.monotonic()+30
+                try:
+                    with (runtime_root()/'signal-fallback.log').open('ab') as log:
+                        fallback=subprocess.Popen([sys.executable,str(settings.BASE_DIR/'manage.py'),'product_signal_fallback'],
+                            cwd=settings.BASE_DIR.parent,stdin=subprocess.DEVNULL,stdout=log,stderr=log,
+                            creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                except (OSError,subprocess.SubprocessError):
+                    logging.getLogger(__name__).warning('Signal interpreter startup deferred')
             if active and (source is None or source.poll() is not None) and time.monotonic()>=source_retry:
                 try:
                     source,source_path,source_mapping,source_expiry=publisher(actor)
@@ -233,6 +253,7 @@ def _serve_locked(host,actor,supervisor):
             tick(host.pk)
             supervisor.step()
             save_status(host.pk,'SERVING',publisher_alive=bool(source and source.poll() is None),
+                        fallback_alive=bool(fallback and fallback.poll() is None),fallback_mode=settings.SIGNAL_FALLBACK_MODE,
                         worker_count=len(supervisor.children),publisher_issue=publisher_issue,account_resume_supported=True)
             if active or supervisor.children:
                 idle_since=None
@@ -243,7 +264,7 @@ def _serve_locked(host,actor,supervisor):
             time.sleep(2)
     finally:
         supervisor.fence_owned()
-        for process in (source,gateway):
+        for process in (source,gateway,fallback):
             if process is not None and process.poll() is None:
                 process.terminate()
                 process.wait(timeout=10)

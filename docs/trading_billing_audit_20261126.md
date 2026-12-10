@@ -1,0 +1,194 @@
+## December 7 | Close here around entry
+
+December 8 follow-up: simulated worker execution and gateway delivery cover the [six audited messages and broken reply link](signal_audit_20261207_08.md#december-8-repair). Native ownership, stop confirmation, sizing, freshness, and broker target checks continue to apply.
+
+Telegram 22972 exposed missing HERE wording in the shared conditional-exit parser. The routing and worker regressions exercise a group-scoped close at each leg’s entry or better, with an existing deadline. See the [December 7 handoff](current_project_handoff.md).
+
+## December 7 | Verified MT5 terminal updates
+
+The optional MT5 update rule covers four launch and verification paths on the existing account controls. Exact reference bytes and matching trusted signing certificate are required. The account identity, terminal path, execution approval, broker reconciliation and message-expiry checks still apply. No billing changes. The 56 web tests and 17 terminal startup tests passed.
+
+## December 7 | Channel management and flat-account recovery
+
+Verified the spread-wick stop and risk close on three connected demo positions. Simulated cases cover incomplete closure before a new entry, side-specific limit cancellation and individual protection retries. See the [incident follow-up](signal_loss_review_20261203_04.md#december-7-fixes-and-verification).
+
+## December 7 | Interpretation routing
+
+Unrecognized live channel text is eligible during the regular gold trading week. The interpreter checks both revision time and dispatch time. The [fallback runbook](openai_signal_fallback_plan.md#december-7--open-session-routing-and-measured-cost) records historical inputs and actual API usage. An interpretation still needs independent validation before it can affect an account.
+
+## December 5 | Remote Windows worker
+
+The [Phase 2 change map](remote_windows_phase2.md#change-map) adds the remote credential-delivery and runtime path. Subscription and per-send authorization still run on the central server.
+
+## December 4 | Signal and worker audit
+
+See the [December 4 audit](signal_audit_20261204.md) for expiry-aware signal routing, audited skips, renewed approval handling and trade-group protection.
+
+## December 3 | Entry dispatch and close instruction
+
+Changed trading paths: one collector ingestion endpoint, one account claim endpoint, one native-grant endpoint and the shared demo/live worker. The two target and three target modes keep distinct per-leg authorizations, a checked deadline and positive native evidence before reporting submission. An exact CLOSE NOW followed by RESISTANCE HERE uses the existing group-target resolver. Unmatched conditions do not become unconditional closes. Regression checks exercise negative authorization, duplicate digests, mutated native evidence, conditional close text and channel scope. No billing consumer or customer/owner screen changed. Fresh real-channel and fleet load acceptance remain open.
+
+## December 3 | OPEN EXTRA GOLD BUYS and the 3767 follow-up
+
+22705 was independently admitted and expired with all allocations unsent. The 22707 details previously tried to amend the empty group. The worker now carries the proven-independent classification to normal entry validation, with duplicate and parent isolation coverage. Verified closures share one positions read within a snapshot with account, ledger and exposure checks. No change to trading deadlines, pricing or billing.
+
+## December 3 | Missed OPEN GOLD BUYS at 19:35 Dhaka
+
+| Incident | Validation | Acceptance |
+| --- | --- | --- |
+| Short call expires with every allocation unsent, then a fresh complete signal arrives | Verify the full intended allocation set, zero submitted legs, no native attempts and fresh independent risk checks; duplicate receipts cannot open another group | Simulated broker coverage, natural timing and broker outcome pending |
+| History queries before entries | Replay full dependencies whenever a fresh close could matter; reuse only exact already-closed evidence from this snapshot | Snapshot race and prior-close regressions |
+
+## December 3 | Global two- or three-trade signal groups
+
+| Rule | Coverage | Remaining verification |
+| --- | --- | --- |
+| Global size and group volume | Owner-only UI and CLI, stale form rejection, saved selection, independence from the new-entry stop, broker minimum and step, upcoming vs existing groups | Host reloaded; all three activated workers listening |
+| Provisional and complete signals | Both sides, same total lot budget, smallest-tier TP1/TP3, distinct or shared profit targets, malformed updates, acknowledged TP1 closure and remaining stop updates | Exness demo confirmed three fills, three amendments, three closes and flat reconciliation. Natural broker TP1 protection of both survivors was exercised only in simulation. |
+
+## December 3 | Missed short call and fresh 3679 signal
+
+The December 3 15:51 entry audit matched two Telegram messages to the engine and native journals. Covered paired quote age and distance, expired precursor followed by independently complete details, duplicate delivery, and continued protection of a filled or ambiguous group. Product demo and real order paths share this logic.
+
+## Channel interpretation · December 3
+
+### Windows capacity and paid subscriptions
+
+Hosted invoices and manual quotes are available when zero machines are eligible, or when paid demand exceeds capacity. Customer identity, verified settlement, entitlement dates and amount checks continue to apply. Account admission enforces the actual reservation under the pool lock. Refunds, account moves and time extensions are separate operations. The ten-account regression verifies that adding a three-slot host covers three seats while earlier reservations remain on the original host.
+
+Enrolling all eligible accounts via `*` preserves route, permission, freshness, scope and per-send checks. Equivalent collector redeliveries preserve the original proposal. A later distinct message invalidates it. The worker can skip a close-command HTTP request only when its signed lease explicitly reports no pending close work. Older gateways retain the original behavior.
+
+OpenAI receives eligible channel wording through a separate interpreter. The gateway checks shared enrollment. Both demo and real workers independently validate the source and use the same execution path. Audit tests cover account isolation, duplicate delivery, API failure, credit exhaustion, stale responses, superseding messages, interrupted calls and scope or price mismatch. See the [pilot runbook](openai_signal_fallback_plan.md) for the connected demo and live-server acceptance still open.
+
+## Owner package removal
+
+Catalogue removal now preserves historical billing references and existing entitlements. The owner can view retained versions under Status → Removed. See the [change map](billing_change_impact.md).
+
+## Billing acceptance · November 27
+
+The [November 27 follow-up](billing_acceptance_20261127.md) records two invoice presentation fixes, concurrent payment and role checks, and the result of a real sandbox notification through ngrok.
+
+# Trading, recovery and billing audit · 26 November 2026
+
+## Findings and decisions
+
+Monthly package review found that a higher-tier customer could be told to wait until their existing term ended, and a repeated renewal action after payment could reference another period. Upgrade invoices now retain their original time fraction, two financial lines and receipt basis. The renewal form identifies the period being purchased. Settlement checks the original receipt, refunds, current package, account allowance and paid term under the subscription lock. Expired or changed terms require recalculation or billing review. The [change map](billing_change_impact.md#monthly-upgrade-invoice) lists implementation locations, affected pages and test coverage.
+
+Monthly and profit-sharing edits keep one catalogue entry. Existing agreements retain their original financial terms. The four owner forms (monthly creation, monthly editing, profit settings and profit editing) use a USD-only dropdown. Both catalogue write services enforce USD. Migration 0035 preserves invoice amounts, currencies and subscription references. The [change map](billing_change_impact.md) identifies the five owner entry points and three reader routes.
+
+The [customer access pilot](billing_customer_access_pilot.md) introduces two audited exceptions. Only a verified, currently listed customer can settle a newly eligible sandbox checkout. Owner simulations use a separate test reference. Ordinary sandbox receipts remain uncredited and real receipts retain their original verification. Complimentary trading is checked on registration, account selection, activation and per-entry access; normal paid access and debt checks take precedence.
+
+| Finding | Effect | Correction and evidence |
+| --- | --- | --- |
+| The first local monthly receipt predates invoice issue timestamps. Its original account allowance also differs from today's grant. | Using the current allowance would credit the customer for a second seat they received free. | Migration 0030 reconstructs the purchased allowance only when the package selection and the settled receipt match. The local 1.00 USDT receipt now records one purchased seat. The customer's current allowance is two. The regression checks a mismatched receipt and repeated migration execution. |
+| An edit missing its edit time or a new receipt missing publication time could reach the live publisher. | The gateway would reject the immutable message on every attempt, blocking fresh messages behind it. | The publisher archives incomplete timestamps locally and continues with valid receipts. Startup preserves an interrupted backlog for review. Temporary gateway errors still retry with the original receipt ID. |
+| A successful read-only worker process could return valid JSON of the wrong shape. | Recovery produced an attribute error instead of identifying invalid broker evidence. | Reject a non-object result with `RECOVERY_BROKER_PROOF_INVALID`. No launch can follow that result. |
+| A verified position close could be attributed to an outstanding close instruction even when the broker executed an SL or the customer closed manually. | A TP1 close attributed to TradeHum could trigger an unwanted move to entry on TP2. | Reconciliation compares the exact position, client key, closing volume, and the returned broker deal/order or the order's management comment and magic number. A proven external exit supersedes the pending command. Both the automatic runner and conditional workflow check attribution before acting, including when reading old journals. See `test_external_close_during_lost_reply_does_not_trigger_runner`. |
+| A partial manual payment could leave a hosted checkout offering the old amount. | A customer could follow an oversized payment link even though settlement would later send the receipt to review. | Check the balance when creating or reusing checkout, after provider creation and on the checkout page. Preserve the status check for money already sent. TradeHum cannot revoke a provider URL a customer copied earlier. Receipts against a changed balance require reconciliation. |
+| Manual wallet quotes used the full invoice after a partial receipt. | The owner could quote too much or give the customer a QR for an obsolete amount. | Store the quoted invoice balance separately from the converted USDT amount. Check it on the quote, QR and owner approval. Earlier quotes are interpreted as full-face quotes. Preserve earlier claims for review. Verified claim and settlement commit in the same transaction. |
+| The overdue daily-invoice check depended on the current package type. | A late correction to the earlier profit-sharing period could leave new entries eligible under a paid monthly plan. | Evaluate overdue collectible daily invoices before current-plan access. Prioritize the blocking bill in the panel. The deadline and its settlement have separate regression assertions. |
+| A trial end without a start could raise an exception during an entitlement check. | Legacy or incomplete data could break a panel or worker access check. | Treat an incomplete trial interval as expired. A paid interval still follows its own rule. |
+| The grace-period lookup did not restrict the invoice kind. | Another invoice with the same start could mask the renewal or supply an unrelated interval. | Only the monthly renewal for the paid-through boundary supplies grace. |
+| The account form sent a customer with overdue daily profit to the package chooser or returned a generic subscription error. | Buying another package would leave the earlier invoice outstanding. | Account registration and activation direct the customer to billing. Inline requests identify the overdue charge. The original-profile and duplicate-profile regression includes settling the synthetic 150 USD invoice and successfully adding the original customer's account. |
+
+## Where a change must be checked
+
+The counts here are named integration points to inspect for each change. A pricing-only change and a database change do not inherently require the same number of file edits. Update the affected row when adding a caller, route, job, persistent field or alternate payment path.
+
+| Change | Points | Rule owner and downstream checks |
+| --- | ---: | --- |
+| Owner permission continuity | 3 renewal callers, 2 account surfaces | Verify the worker lease heartbeat, start/resume controls and supervisor cold start. Check the account card and owner configuration diagnostics. Test unchanged account bindings and risk settings, explicit disable, worker key expiry, and customer expiry when viewed by an owner. |
+| Package discount and expiry | 3 invoice creation sites, 3 customer catalogue surfaces | Verify monthly, joining and change invoices against the saved offer. Recheck the original receipt after a discount edit, prorated upgrade credit, prepaid renewal and downgrade boundaries, partial payments, and both zero and positive balances. The home page, pricing and panel share the same price component. See [package discounts](billing_change_impact.md#package-discounts). |
+| Worker, terminal or shared-feed recovery | 6 | Collector spool and fresh-only delivery (`account_publisher`), terminal update handling, account supervisor, read-only recovery proof, execution lease, account card/operations diagnostics. See [recovery](product_emergency_recovery.md). |
+| Close instruction or SL/TP amendment | 8 | Message parser, workflow target binding, conditional workflow, native preflight, native send, broker-history reconciliation, automatic runner protection, per-account decision reporting. Entry stop fallback uses bid for buys and ask for sells. A lost reply cannot authorize a retry by itself. |
+| Trading access or overdue debt | 8 | `billing.services.entitlement`, invoice issuance/final profit corrections, customer billing summary, original Exness profile debt lookup, account registration, activation/slot assignment, worker dispatch gate, scheduled enforcement/restoration. Protective management has its own authorization checks. |
+| Invoice balance or paid status | 9 | Issued invoice snapshot, ledger balance, remaining-balance query projection, hosted checkout, signed receipt verification, manual payment entry/void, wallet quotes/claims/QR, customer/owner billing screens, settlement and account allocation. Exercise provider progress, zero-funded sandbox, refund evidence and a repeated Pay click during confirmation. Check the ten-day issuance boundary, the disabled active card across catalogue revisions, and the full calendar month on accepted first sandbox settlement. See [billing rule map](billing_change_impact.md). |
+| Checkout provider or network | 7 | Provider adapter/configuration, FX/minimum/network quote, hosted checkout UI, webhook authentication, independent receipt fetch and deduplication, manual exception/review path, customer payment result after the provider return. The result checks invoice ownership and reads recorded evidence. Only verification and settlement paths can credit a payment. |
+
+## Existing data and operational boundaries
+
+### Direct Python call sites
+
+Run `web/scripts/audit_change_impact.py` with the project Python interpreter to regenerate the list, including each matching file and line. For example, pass `entitlement payment_balance` when changing overdue invoice behavior.
+
+Counts below are from parsing the production Python syntax trees under `src` and `web`, excluding tests and migrations. They count calls spelled with the given function name, including attribute calls. Indirect callbacks, aliases, templates, HTTP clients and background jobs still require the integration checks above. Recount after moving a rule or adding a caller.
+
+| Rule | Files containing calls | Call sites |
+| --- | ---: | ---: |
+| `entitlement` | 11 | 16 |
+| `settle_verified_invoice` | 3 | 3 |
+| `payment_balance` | 7 | 17 |
+| `subscription_access` | 8 | 10 |
+| `require_dispatch_checks` | 2 | 2 |
+| `protect_runner` | 1 | 2 |
+| `close_attributed` | 1 | 2 |
+| `recoverable_exit` | 1 | 1 |
+| `recover_expired_update_launch` | 1 | 1 |
+
+### Local database verification
+
+The checkout in the customer's screenshot (reference ending `526d4d35`) is a withdrawn monthly invoice with original price 2.00 USDT and remaining balance zero. At the time of the read-only check the customer had two paid slots through 22 December 2026, 21:39 UTC. Both accounts passed the billing prerequisite. This check does not establish either account's broker permission or worker heartbeat.
+
+Billing migration `0026_paymentquote_quoted_balance` adds one nullable column. Existing quotes retain the original full-face interpretation. Existing provider and broker receipts are retained. New code may suppress a stale payment action when an older invoice is opened. No repair rewrites historical trading decisions or resubmits old signals.
+
+An issued renewal can be payable while its preceding paid service period is still active. An overdue daily profit charge pauses new entries. Existing positions retain the authorized management path. A stopped worker, an unpaid invoice and a revoked broker trading permission are different conditions and need separate evidence.
+
+The product UI inventory in `portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit` visits owner, customer and public routes at 1440, 768 and 390 pixels with synthetic data. It opens available row editors and checks geometry and script errors. Dedicated browser tests exercise named form submissions. Screenshots alone cannot prove settlement, worker startup or broker execution.
+
+## Verification on this PC
+
+| User operation | Regression paths |
+| --- | --- |
+| Move SL to entry for a buy or sell | `tests/test_p2_entry_stop_recovery.py` checks bid/ask, actual fill per allocation, preserved TP, crossed entry, a quote changing during preflight, a too-close stop that later becomes valid, and permanent rejection. |
+| Close TP1 or TP2 early, close losing positions on instruction, or receive an edit | `tests/test_p2_management_execution.py`, `tests/test_p2_workflow_execution.py` and `tests/test_p2_linked_entries.py` cover linked positions, duplicate or stale edits, restarts, broker/manual exits and the remaining leg. |
+| Recover after a feed interruption or a worker error | `tests/test_p2_account_publisher.py`, `tests/test_p2_controller_stream.py` and `web/operations/test_account_auto_recovery.py` cover held receipts, fresh delivery, lost acknowledgements, timeouts, identity and heartbeat proof. |
+| Pay, renew or change packages | `web/billing/test_nowpayments.py`, `test_payments.py` and `test_prepaid_cycles.py` cover network and receipt verification, partial collections, competing settlement paths, early renewals and scheduled downgrades. |
+| Register or release a slot while owing daily profit | `web/trading/test_partner_verification.py` covers both profiles, verification and payment. `web/billing/test_account_choices.py` covers selection, disabling an account and restoration requests. |
+
+- Parsed all 120 first-party Django templates, checked 26 first-party web JavaScript files with Node, and enumerated 198 Django route patterns. A Python compiler pass traversed 1,349 repository Python files (204,659 lines in that pass). These checks detect syntax or template errors. They do not constitute a human semantic review of every line.
+- The responsive Chromium inventory wrote 453 screenshots across 151 distinct role-and-route combinations (113 owner, 25 customer, 13 public) at three widths. All image paths existed and the fresh `issues.json` was empty. The [local browser index](../data/product_platform/browser/full-ui-audit/index.html) includes the captures. Submission and recovery assertions have separate results.
+- Billing plus worker entry access passed 242 tests. The focused billing deadline, supervisor and account access run passed 159. A subsequent three-case check passed for malformed broker proof, incomplete trial and monthly grace. These suites overlap.
+- The 141-test native trading regression passed. Dedicated tests also passed for the provider-rewritten exit comment and a lost acknowledgement racing a broker SL. The 17-test workflow run included a signal closing two losing allocations before their broker stop. The ten publisher tests used a mocked source and delivery client. Windows asyncio needed its normal local event-loop sockets.
+- The first full product run exposed eight failing assertions. Two browser fixtures read an empty authenticator key during its reveal animation. They now wait for the visible key before generating the code. Route heading, theme, alert-role, single-page pagination and terminal-retry assertions follow the rendered UI. The automation fixture records the simulated worker intent so heartbeat polling can verify the action. The retry test checks the original terminal path after failure and the new path after success.
+- Native fixtures cover both sides of the entry-stop boundary. When the remaining short position can still protect entry, a TP1 close and one SL amendment survive a lost acknowledgement. When price has already crossed entry, the permitted close fallback leaves no runner for the subsequent TP2 message to close again. A separate regression confirms that a flat account can recover its listener with negative equity while the next entry is rejected and the loss history is retained.
+- **Full native result** — All 324 test modules under `tests/` ran in three disjoint groups on the final code. All 3,398 passed (1,143 + 1,040 + 1,215), with zero skips. The recorder isolation assertion permits only the four named native submission methods and the owner-authorized emergency close method, with at most one submission site in each. The initial native discovery run also exposed four missing test-helper imports; the documented PowerShell command now supplies their path.
+- **Full product result** — One serial run of all eight Django test labels on local PostgreSQL completed in 1,645.189 seconds. Out of 1,184 discovered cases, 1,183 passed and only the opt-in Windows portable terminal test was skipped. The final browser inventory had 453 existing image files and zero reported layout or script issues. The model migration check reported no changes.
+- **Windows acceptance** — The one skipped case was then enabled using the existing `SIGNALDESK_TEST_MT5_BASE` test setting and passed in 22.860 seconds. A separate credential-free portable MT5 process stopped on disable, released its slot, and relaunched under a new PID. Deletion stopped it. An intentionally held file lock left a retryable cleanup record. A fresh management-command process removed the disposable directory and released its slot while preserving the shared template and base executable. This exercises a fresh process, not a Windows reboot. These results account for every case reported by the native and product test runners.
+
+## External acceptance still open
+
+- **Local PC, 8.4f / 8.6** — Real two-account automatic startup after one verified customer payment requires two partner-affiliated, broker-enabled logins. Mocked broker and worker tests cover the local rules. Keep this acceptance open until the second eligible account is available.
+- **Live server, 8.6** — Verify deployment configuration, supervised restart, fresh receipt/heartbeat, exclusive terminal ownership and HTTPS callback routing on the deployed host. Uncertain broker effects require reconciliation. A revoked permission requires broker or operator action.
+- **Payment and email, 8.3 / 8.4** — A funded provider settlement, network-specific reconciliation, and actual email delivery require separate external acceptance. No customer money or real orders are used in the automated audit.
+
+First-payment display was checked in the register, summary, invoice document and checkout. The initial access boundary was incorrectly presented as overdue. Focused regression tests cover initial payment, genuine renewal deadlines, explicit due dates, sandbox receipts and pilot settlement.
+
+Checkout review visibility was verified on a local enrolled tester invoice. Status, action, positive remaining balance and tester eligibility were checked together. No settlement or activation was requested.
+
+Checked both billing views for an initial payment under review, including an invoice list filtered to paid items. A prior paid period that expired keeps package-change controls. An active trial can request a first invoice until one exists.
+
+Rechecked the boundary between a billing label and trading permission. Initial payment review now uses the same invoice in the subscription information API, owner directory and public and panel package cards. A read-only query verified the customer’s displayed status, remaining balance and invoice target.
+
+## December 3 | Product pair dispatch
+
+Both product account modes use one coordinated entry decision for market and limit pairs. Verified delayed MT5 responses, per-leg denial, uncertain acknowledgements, restart and two pending tickets with isolated adapters. [Implementation and broker acceptance](trade_controls_and_signal_dispatch_20261202.md#account-worker).
+
+## Signal execution repair · December 1
+
+The [December 2 follow-up](trade_controls_and_signal_dispatch_20261202.md) documents per-account send authorization, broker evidence after ambiguous responses and ticket selection for the two owner actions.
+
+The [December 1 execution change map](signal_repair_plan_20261201.md) records the account-scoped authorization checks, native evidence and regressions for entry and management messages.
+
+December 2 entry permissions. Checked four command paths (entry stop/resume, close positions, cancel limits, simulation), grant issuance, worker startup and progress reporting. Updated the Trade controls screen and shared trading-page notice. At deployment the historical stop was preserved. [Evidence and impact](trade_controls_and_signal_dispatch_20261202.md#independent-entry-permissions--december-2).
+
+December 2. [Three-target gold signals](trade_controls_and_signal_dispatch_20261202.md#three-target-gold-signals) records the exact 50-pip boundary and both worker consumers. The journal retains the full source signal. Orders and protective amendments use the two selected prices.
+
+December 2. [Stop change followed by extra entries](trade_controls_and_signal_dispatch_20261202.md#stop-change-followed-by-extra-entries) records the dependency between a broker-confirmed stop change and additional entries. Both simulated demo and live-mode account paths, source scope and Signal history evidence are covered.
+## December 3 demo execution and reconciliation audit
+
+The isolated Ajay Demo 3 paired fill, subsequent exits and broker-flat reconciliation are documented in the current handoff. A native snapshot now verifies its starting ledger still matches disk on completion. No authorization, executable quote, time limit or billing rule was relaxed. The original worker was reactivated.
+
+
+December 3: removed an extra account snapshot used for controller status during reconciliation. Final MT5 submission checks still run. No target selection or volume policy change in this patch.
+
+Hosting admission now checks a remote heartbeat before a reserved slot can be used or a readiness email sent. Existing paid reservations survive a temporary outage. Entry and settlement rules are unaffected. Main-project PC2 enrollment and actual customer notification remain separate acceptance checks.

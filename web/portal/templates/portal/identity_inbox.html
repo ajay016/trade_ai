@@ -1,0 +1,11 @@
+{% extends 'portal/auth_shell.html' %}
+{% block title %}Check your email · TradeHum{% endblock %}
+{% block auth_content %}
+<div class="auth-kicker">{% if reset %}PASSWORD RECOVERY{% else %}EMAIL VERIFICATION{% endif %}</div>
+<h1 id="access-heading">{% if failed %}Email couldn’t be sent.{% else %}Check your inbox.{% endif %}</h1>
+<p class="auth-intro" role="status">{% if failed %}We couldn’t send the verification email to <strong>{{ email }}</strong>. You can request another copy below.{% elif reset %}If a TradeHum login exists for <strong>{{ email }}</strong>, we’ve sent a password reset link to that address.{% else %}If <strong>{{ email }}</strong> is awaiting verification, we’ve sent a verification link to that address. Open the TradeHum email and choose <strong>Verify email</strong> to continue.{% endif %}</p>
+<p class="auth-help">Check your spam or junk folder if the email hasn’t arrived.</p>
+<form method="post" class="auth-fields" action="{% if reset %}{% url 'forgot-password' %}{% else %}{% url 'resend-verification' %}{% endif %}">{% csrf_token %}
+<input type="hidden" name="email" value="{{ email }}"><button class="btn btn--primary btn--lg auth-submit" type="submit">{% if reset %}Resend reset email{% else %}Resend verification email{% endif %}</button></form>
+<p class="auth-switch"><a href="{% if reset %}{% url 'forgot-password' %}{% else %}{% url 'resend-verification' %}{% endif %}">Use a different email</a> · <a href="{% url 'login' %}">Sign in</a></p>
+{% endblock %}

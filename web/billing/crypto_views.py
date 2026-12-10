@@ -1,28 +1,88 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_http_methods
-from .models import Invoice, CryptoCheckout
+from .models import Invoice, CryptoCheckout, WebsiteOperator, DailyProfit
 from .portal import access, response
+from .payment_providers import get_provider
 from . import crypto
+from .nowpayments import USDT_NETWORKS, enabled_networks
+from .presentation import can_open_hosted_checkout, with_payment_deadline
+
+
+@never_cache
+@require_http_methods(['GET'])
+def payment_result(request, invoice_id):
+    cancelled = request.GET.get('cancelled') == '1'
+    denied = access(request)
+    if denied:
+        # Store only the typed invoice ID. Ownership is checked again after login.
+        request.session['payment_result_return'] = {'invoice':str(invoice_id), 'cancelled':cancelled}
+        return denied
+    from .presentation import invoice_rows, payment_outcome
+    invoices = Invoice.objects.select_related('subscription__owner','billed_package','crypto_checkout')
+    if not request.user.is_superuser:
+        invoices = invoices.filter(subscription__owner=request.user)
+    invoice = get_object_or_404(invoice_rows(invoices), pk=invoice_id)
+    if request.session.get('hosted_checkout_invoice') == str(invoice_id):
+        request.session.pop('hosted_checkout_invoice')
+    outcome = payment_outcome(invoice, cancelled=cancelled)
+    template = ('billing/payment_result_card.html' if request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+                else 'billing/payment_result.html')
+    return render(request, template, {'invoice':invoice, 'outcome':outcome, 'title':'Payment result',
+                                      'is_payment_checkout':True})
 
 
 @never_cache
 @require_http_methods(['GET','POST'])
 def payment(request, invoice_id):
+    # Older hosted invoices retain the checkout URL supplied at creation.
+    if request.method == 'GET' and (
+            request.headers.get('Sec-Fetch-Site') == 'cross-site'
+            or request.session.get('hosted_checkout_invoice') == str(invoice_id)):
+        return redirect('invoice-result', invoice_id)
     denied=access(request)
-    if denied:return denied
+    if denied:
+        if request.method == 'GET':
+            request.session['payment_result_return'] = {'invoice':str(invoice_id), 'cancelled':False}
+        return denied
     invoices=Invoice.objects.select_related('subscription__owner')
     if not request.user.is_superuser:invoices=invoices.filter(subscription__owner=request.user)
     invoice=get_object_or_404(invoices,pk=invoice_id)
     error='';notice=''
     if request.method=='POST':
         try:
-            if request.POST.get('action')=='create':
-                item=crypto.checkout(request.user, invoice.pk)
+            action = request.POST.get('action')
+            if action == 'pay':
+                # A direct click can arrive after settlement or while the gateway is offline.
+                if invoice.review_required or invoice.paid_at:
+                    return redirect('invoice-checkout', invoice.pk)
+                provider = CryptoCheckout.objects.filter(invoice=invoice).values_list('provider', flat=True).first()
+                try:
+                    environment, _ = get_provider(provider or settings.CRYPTO_PROVIDER).configuration()
+                except ValidationError:
+                    return redirect('invoice-checkout', invoice.pk)
+                from .customer_access import tester_for_invoice
+                tester = tester_for_invoice(invoice, environment)
+                if provider and tester and not CryptoCheckout.objects.filter(invoice=invoice,tester_grant=tester).exists():
+                    tester = None
+                if (environment == 'sandbox' and not tester) or (not provider and settings.CRYPTO_PROVIDER == 'nowpayments' and len(enabled_networks()) > 1):
+                    return redirect('invoice-checkout', invoice.pk)
+            if action in ('create', 'pay'):
+                item=crypto.checkout(request.user, invoice.pk, network=request.POST.get('network', ''))
+                if (action == 'pay' or request.POST.get('open_provider')) and item.url and item.state in ('ready', 'pending') and (item.pay_currency or item.provider != 'nowpayments'):
+                    if not can_open_hosted_checkout(with_payment_deadline(invoices).get(pk=invoice.pk)):
+                        return redirect('invoice-checkout', invoice.pk)
+                    environment, _ = get_provider(item.provider).configuration()
+                    if environment != item.environment:
+                        return redirect('invoice-checkout', invoice.pk)
+                    request.session['hosted_checkout_invoice'] = str(invoice.pk)
+                    return redirect(item.url)
                 notice=item.explanation or 'Checkout is being prepared. Check again shortly.'
             elif request.POST.get('action')=='check':
                 item=get_object_or_404(CryptoCheckout,invoice=invoice)
@@ -37,11 +97,49 @@ def payment(request, invoice_id):
             else:raise ValidationError('Choose a payment action.')
         except ValidationError as exc:error='; '.join(exc.messages)
         except IntegrityError:error='A payment update is already being processed. Refresh its status before trying again.'
-    invoice.refresh_from_db()
+    invoice = with_payment_deadline(invoices).get(pk=invoice.pk)
     item=CryptoCheckout.objects.filter(invoice=invoice).first()
+    available = False
+    environment = None
+    if not invoice.paid_at and not invoice.review_required:
+        try:
+            environment, _ = get_provider(item.provider if item else settings.CRYPTO_PROVIDER).configuration()
+            available = not item or item.environment == environment
+        except ValidationError:
+            pass
     from .commercial import payment_balance
-    return response(request,'billing/crypto.html',{'title':'Pay with crypto','invoice':invoice,
-        'checkout':item,'balance':payment_balance(invoice),'error':error},notice,400 if error else 200)
+    from .presentation import invoice_state
+    invoice.remaining = payment_balance(invoice)
+    stale_quote = item and not crypto.quote_matches(item, invoice, invoice.remaining)
+    state, label = invoice_state(invoice)
+    expired_upgrade = bool(invoice.upgrade_terms and not invoice.paid_at and
+                           not invoice.review_required and timezone.now() >= invoice.period_end)
+    if expired_upgrade:
+        state, label = 'review', 'Upgrade quote expired'
+    daily = None
+    if invoice.kind in ('profit', 'profit_adjustment'):
+        days = DailyProfit.objects.filter(subscription_id=invoice.subscription_id).values('day', 'net', 'rate', 'currency')
+        daily = days.filter(pk=invoice.correction_day_id).first() if invoice.kind == 'profit_adjustment' else days.filter(invoice=invoice).first()
+    networks = enabled_networks() if available and settings.CRYPTO_PROVIDER == 'nowpayments' and not item else {}
+    from .customer_access import tester_for_invoice
+    tester = tester_for_invoice(invoice, environment)
+    if item and item.tester_grant_id != getattr(tester, 'pk', None):
+        tester = None
+    return response(request,'billing/crypto.html',{'title':'Payment checkout','invoice':invoice,'is_payment_checkout':True,
+        'sandbox_tester':bool(tester),
+        'sandbox_receipt':(item.payments.filter(provider_status='finished').order_by('-verified_at', '-pk')
+                           .values_list('evidence', flat=True).first() if item and item.environment == 'sandbox' and item.state == 'review' else None),
+        'networks':networks, 'selected_network':USDT_NETWORKS.get(item.pay_currency) if item else '',
+        'legacy_checkout':bool(item and item.provider == 'nowpayments' and not item.pay_currency),
+        'expired_upgrade':expired_upgrade,
+        'stale_quote_message':('The upgrade period ended. Contact billing with this invoice reference if you sent funds.'
+                               if expired_upgrade else crypto.STALE_CHECKOUT if stale_quote else ''),
+        'offer_manual_payment':bool(error and available and not item),
+        'checkout':item,'contact_email':WebsiteOperator.objects.filter(pk=1).values_list('email', flat=True).first(),
+        'gateway_available':available, 'can_open_provider':can_open_hosted_checkout(invoice),
+        'sandbox_checkout':available and environment == 'sandbox',
+        'balance':invoice.remaining, 'credited_amount':invoice.amount-invoice.remaining,
+        'state_key':state, 'state_label':label, 'daily':daily, 'deadline':invoice.deadline,'error':error},notice,400 if error else 200)
 
 
 @csrf_exempt

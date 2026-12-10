@@ -1,0 +1,37 @@
+<article class="th-card th-card--{{ kind }} th-card--fest th-fest--{{ price.occasion }}" data-season="{{ price.discount.event }}" aria-label="{{ price.package.name }}"{% if kind == 'profit' %} id="align-card"{% elif plan %} data-plan="{{ plan.pk }}"{% endif %}>
+  {% include price.scene %}
+  <div class="th-card__top">
+    <p class="th-eyebrow">{% if kind == 'profit' %}Profit sharing{% else %}Monthly package{% endif %}</p>
+    {% if active_package_key == price.package.catalogue_key|default:price.package.pk %}<span class="th-status">Your package</span>{% endif %}
+  </div>
+  <h3 class="th-name">{{ price.package.name }}</h3>
+  <div class="th-deal" data-occasion="{{ price.discount.event }}">
+    <p class="th-sr">{{ price.label }}{% if price.occasion != 'other' %} offer{% endif %}, {{ price.discount.percent }}% off. Was {{ price.currency }} {{ price.discount.original }}, now {{ price.currency }} {{ price.discount.total }} {{ price.unit }}. You save {{ price.currency }} {{ price.discount.saving }}. Last day {{ price.end|date:'j F Y' }} UTC.</p>
+    <div class="th-deal__was" aria-hidden="true"><span class="th-was-lbl">Was</span><span class="th-was">{{ price.currency }} {{ price.original_whole }}<small>.{{ price.original_cents }}</small></span><span class="th-off">−{{ price.discount.percent }}%</span></div>
+    <div class="th-price" aria-hidden="true"><span class="th-amt"><span class="th-cur">{{ price.currency }}</span><span class="th-int">{{ price.display_whole }}</span><span class="th-cents">.{{ price.cents }}</span></span><span class="th-unit">{{ price.unit_label }}</span></div>
+    <p class="th-deal__save" aria-hidden="true">You save <strong>{{ price.currency }} {{ price.discount.saving }}</strong></p>
+  </div>
+  {% if kind == 'profit' %}<p class="th-scope">Discount applies to the joining fee only.</p>{% endif %}
+  <hr class="th-divider">
+  <dl class="th-rows">
+    {% if kind == 'profit' %}
+      <div class="th-row"><dt>Trading accounts</dt><dd>Up to {{ align.accounts }}</dd></div>
+      <div class="th-row"><dt>Monthly fee</dt><dd>None</dd></div>
+      <div class="th-row"><dt>Platform share</dt><dd>{{ align.share }}%</dd></div>
+    {% else %}
+      <div class="th-row"><dt>{% if price.package.mode == 'bundle' %}Accounts per bundle{% else %}Trading accounts{% endif %}</dt><dd>{% if price.package.mode == 'fixed' %}Up to {{ price.package.bundle_size }}{% elif price.package.mode == 'bundle' %}{{ price.package.bundle_size }}{% else %}Billed individually{% endif %}</dd></div>
+      {% if plan.per_account %}<div class="th-row"><dt>Unit price</dt><dd>{{ plan.symbol }}{{ plan.per_account }} per account</dd></div>{% endif %}
+    {% endif %}
+  </dl>
+  <div class="th-copy">{% include 'billing/card_copy.html' with description=price.package.description kind=kind only %}</div>
+  {% if kind == 'profit' %}
+    <details class="th-example"><summary>See a fee example</summary><div class="th-example__body">
+      <dl class="th-rows"><div class="th-row"><dt>Day’s net profit</dt><dd>{{ align.symbol }}{{ align.example_net }}</dd></div><div class="th-row"><dt>Platform share ({{ align.share }}%)</dt><dd>{{ align.symbol }}{{ align.example_fee }}</dd></div></dl>
+      <p>We count fully closed positions across your accounts. Above {{ align.symbol }}{{ align.minimum }}, the share applies to the full daily net profit. At or below that amount, the fee is zero.</p>
+      {% if public_catalogue %}<a href="{% if pricing_detail %}#align{% else %}{% url 'public-pricing' %}#align{% endif %}">Try the fee calculator</a>{% endif %}
+    </div></details>
+  {% endif %}
+  {% with invoice=quoted_invoice %}{% if invoice %}<p class="th-note">Your issued invoice keeps its quoted price of {{ invoice.currency }} {{ invoice.amount }}. <a href="{% url 'billing-invoice' invoice.pk %}">View invoice</a></p>{% endif %}{% endwith %}
+  {% if preferred_offer == price.package.pk|stringformat:'s' %}<strong class="th-note">Your selection</strong>{% endif %}
+  <div class="th-foot">{% include action_template with payment_button_class="th-btn" %}</div>
+</article>

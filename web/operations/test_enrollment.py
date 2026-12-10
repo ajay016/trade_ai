@@ -39,6 +39,53 @@ class WindowsSecretTests(SimpleTestCase):
 
 
 class LaunchGuardTests(SimpleTestCase):
+    def test_managed_update_requires_same_signer_and_a_newer_terminal(self):
+        from . import provisioning_files as files
+        original = ('same-signer', (5,0,0,6306))
+        for successor, accepted in [
+            (('same-signer',(5,0,0,6380)), True),
+            (original, False),
+            (('same-signer',(5,0,0,6200)), False),
+            (('other-signer',(5,0,0,6380)), False),
+        ]:
+            with self.subTest(successor=successor), patch.object(files,'launch_digest',side_effect=['new','pin','pin']), \
+                    patch.object(files,'_terminal_release',side_effect=[original,successor]), \
+                    patch.object(files,'verify_launch_file',side_effect=[ValueError('TERMINAL_BUILD_CHANGED'),None]) as check:
+                if accepted:
+                    files.verify_managed_release('target','pin','reference')
+                    self.assertEqual(check.call_args.args,('target','new'))
+                else:
+                    with self.assertRaisesMessage(ValueError,'TERMINAL_BUILD_CHANGED'):
+                        files.verify_managed_release('target','pin','reference')
+                    self.assertEqual(check.call_count,1)
+
+    def test_missing_reference_or_changed_baseline_cannot_authorize_an_update(self):
+        from . import provisioning_files as files
+        for ref in (None, 'reference'):
+            with self.subTest(ref=ref), patch.object(files,'verify_launch_file',side_effect=ValueError('TERMINAL_BUILD_CHANGED')), \
+                    patch.object(files,'launch_digest',return_value='different'), patch.object(files,'_terminal_release') as inspect:
+                with self.assertRaisesMessage(ValueError,'TERMINAL_BUILD_CHANGED'):
+                    files.verify_managed_release('target','pin',ref)
+                inspect.assert_not_called()
+
+    def test_foreign_product_or_invalid_signature_rejected(self):
+        from . import provisioning_files as files
+        info = dict(status='Valid',signer='MetaQuotes Ltd.',product='MetaTrader 5 Client Terminal',
+                    original='terminal64.exe',certificate='signer',version=[5,0,0,6380])
+        for field,value in [('original','metaeditor64.exe'),('product','MetaEditor'),('signer','Unknown'),
+                            ('status','HashMismatch'),('certificate',''),('version',[5,0])]:
+            result = SimpleNamespace(returncode=0,stdout=json.dumps({**info,field:value}).encode())
+            with self.subTest(field=field), patch.object(files.subprocess,'run',return_value=result):
+                with self.assertRaisesMessage(ValueError,'UNTRUSTED_TERMINAL_SIGNATURE'):
+                    files._terminal_release('target','pin')
+
+    def test_update_permission_is_account_scoped(self):
+        from .terminal_activation import accepts_vendor_update
+        account,other = uuid.uuid4(),uuid.uuid4()
+        for allowed,targets in [(set(),(False,False)),({str(account)},(True,False)),({'*'},(True,True))]:
+            with override_settings(MT5_AUTO_UPDATE_ACCOUNTS=allowed):
+                self.assertEqual((accepts_vendor_update(account),accepts_vendor_update(other)),targets)
+
     def test_hash_and_valid_publisher_required_before_launch(self):
         import tempfile
         from .provisioning_files import verify_launch_file
@@ -90,7 +137,11 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         row=BrokerEnrollment.objects.get(pk=self.a.pk)
         self.assertNotIn(b'fixture-private-password',bytes(row.protected_secret))
         self.assertNotIn('protected_secret',str(status(self.user,self.a.pk)))
-        self.assertNotIn('123',str(status(self.user,self.a.pk)['events']))
+        events = status(self.user,self.a.pk)['events']
+        self.assertEqual([event['code'] for event in events], ['CREDENTIALS_ENROLLED'])
+        for event in events:
+            self.assertEqual(set(event), {'code', 'recorded_at'})
+            self.assertTrue(timezone.is_aware(event['recorded_at']))
         self.assertFalse(status(self.user,self.a.pk)['trading_enabled'])
 
     def test_saved_indicator_uses_the_secret_record_not_the_check_result(self):
@@ -174,12 +225,12 @@ class EnrollmentTests(PreparationFixtures,TestCase):
     def test_activation_rechecks_broker_restriction_before_starting_services(self):
         from .automation import set_automation
         self.save()
-        restricted={**READY,'capabilities':{'broker_trading_allowed':False}}
+        restricted={**READY,'capabilities':{'broker_trading_allowed':False,'trade_allowed':False,'trade_expert':True}}
         connect_once(self.root,self.a.pk,runner=Mock(return_value=restricted))
         with patch('operations.automation.subscription_access',return_value={'eligible':True,'code':'OK'}), \
              patch('operations.enrollment.run_connection',return_value=restricted) as probe, \
              patch('operations.automation.require_execution_services',side_effect=ValidationError('next readiness check')) as services:
-            with self.assertRaisesMessage(ValidationError,'ACCOUNT_BROKER_TRADING_DISABLED'):
+            with self.assertRaisesMessage(ValidationError,'ACCOUNT_MT5_TRADE_DISABLED'):
                 set_automation(self.user,self.a.pk,True)
             services.assert_not_called()
             probe.return_value={**READY,'capabilities':{'broker_trading_allowed':True}}
@@ -436,13 +487,16 @@ class ConnectionProbeTests(SimpleTestCase):
             self.job['environment'] = mode
             self.mt5.ACCOUNT_TRADE_MODE_REAL = 2
             self.account.trade_mode = 2 if mode=='live' else 0
-            for allowed, expert in [(False,True),(True,False),(True,True)]:
+            from .mt5_permissions import permission_error
+            for allowed, expert, reason in [(False,True,'ACCOUNT_MT5_TRADE_DISABLED'),(True,False,'ACCOUNT_MT5_EXPERT_DISABLED'),
+                                          (False,False,'ACCOUNT_MT5_BOTH_DISABLED'),(True,True,None)]:
                 with self.subTest(mode=mode,allowed=allowed,expert=expert):
                     self.account.trade_allowed, self.account.trade_expert = allowed, expert
                     self.mt5.account_info.side_effect = [None,self.account,self.account]
                     result = self.check()
                     self.assertEqual((result['status'],result['orders_sent']),(code,0))
                     self.assertEqual(result['capabilities']['broker_trading_allowed'],allowed and expert)
+                    self.assertEqual(permission_error(result['capabilities']),reason)
 
     def test_wrong_existing_account_does_not_switch_login(self):
         self.mt5.account_info.side_effect=[SimpleNamespace(login=999,server='Demo',trade_mode=0,trade_allowed=True,trade_expert=True,currency='USD',margin_mode=2)]

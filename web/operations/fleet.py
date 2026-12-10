@@ -53,7 +53,8 @@ def register_slot(host, name, path, broker, server, fingerprint=''):
         if any(getattr(old, key) != value for key, value in values.items()):
             raise ValidationError('Slot already registered with different settings')
         return old
-    if host.slots.count() >= host.capacity or host.slots.filter(terminal_path=path).exists():
+    from .capacity import occupied
+    if occupied(host) >= host.capacity or host.slots.filter(terminal_path=path).exists():
         raise ValidationError('Host capacity exhausted or terminal already registered')
     return TerminalSlot.objects.create(host=host, name=name, **values)
 

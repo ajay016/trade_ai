@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 
-def verify_launch_file(path, expected):
+def launch_digest(path):
     path = Path(path)
     for item in [path, *path.parents]:
         if item.is_symlink() or getattr(item.stat(), 'st_file_attributes', 0) & 0x400:
@@ -14,8 +14,11 @@ def verify_launch_file(path, expected):
     if not path.is_file() or path.name.casefold() != 'terminal64.exe' or path.stat().st_size > 256*1024*1024:
         raise ValueError('INVALID_TERMINAL_FILE')
     with path.open('rb') as stream:
-        actual = hashlib.file_digest(stream, 'sha256').hexdigest()
-    if actual != expected:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def verify_launch_file(path, expected):
+    if launch_digest(path) != expected:
         raise ValueError('TERMINAL_BUILD_CHANGED')
     env = {k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','TEMP','TMP'}}
     env['SIGNALDESK_EXECUTABLE'] = str(path)
@@ -26,6 +29,56 @@ def verify_launch_file(path, expected):
     value = json.loads(result.stdout.decode('utf-8-sig'))
     if result.returncode or value.get('status') != 'Valid' or 'CN=MetaQuotes Ltd.' not in value.get('subject',''):
         raise ValueError('UNTRUSTED_TERMINAL_SIGNATURE')
+
+
+_RELEASE_INFO = r"""
+$ErrorActionPreference = 'Stop'
+$file = [IO.File]::Open($env:SIGNALDESK_EXECUTABLE, 'Open', 'Read', 'Read')
+try {
+if ((Get-FileHash -InputStream $file -Algorithm SHA256).Hash -ne $env:SIGNALDESK_EXPECTED) { exit 2 }
+$s = Get-AuthenticodeSignature -LiteralPath $env:SIGNALDESK_EXECUTABLE
+$v = (Get-Item -LiteralPath $env:SIGNALDESK_EXECUTABLE).VersionInfo
+@{status=[string]$s.Status; signer=$s.SignerCertificate.GetNameInfo('SimpleName',$false);
+  certificate=$s.SignerCertificate.Thumbprint; product=$v.ProductName; original=$v.OriginalFilename;
+  version=@($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart)} | ConvertTo-Json -Compress
+} finally { $file.Dispose() }
+"""
+
+
+def _terminal_release(path, digest):
+    result = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',_RELEASE_INFO],
+        env={**{k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','TEMP','TMP'}},
+             'SIGNALDESK_EXECUTABLE':str(path),'SIGNALDESK_EXPECTED':digest}, capture_output=True, timeout=15,
+        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    if result.returncode:
+        raise ValueError('UNTRUSTED_TERMINAL_SIGNATURE')
+    info = json.loads(result.stdout.decode('utf-8-sig'))
+    version = info.get('version')
+    if (info.get('status') != 'Valid' or info.get('signer') != 'MetaQuotes Ltd.'
+            or info.get('product') != 'MetaTrader 5 Client Terminal' or info.get('original') != 'terminal64.exe'
+            or not info.get('certificate') or not isinstance(version,list) or len(version) != 4
+            or any(type(part) is not int or part < 0 for part in version)):
+        raise ValueError('UNTRUSTED_TERMINAL_SIGNATURE')
+    return info['certificate'], tuple(version)
+
+
+def verify_managed_release(path, expected, template):
+    """Allow a newer vendor terminal only against a byte-pinned reference installation."""
+    try:
+        verify_launch_file(path, expected)
+        return
+    except ValueError as error:
+        if str(error) != 'TERMINAL_BUILD_CHANGED' or not template:
+            raise
+    updated = launch_digest(path)
+    if launch_digest(template) != expected:
+        raise ValueError('TERMINAL_BUILD_CHANGED')
+    signer, baseline = _terminal_release(template, expected)
+    updated_signer, version = _terminal_release(path, updated)
+    if signer != updated_signer or version <= baseline or launch_digest(template) != expected:
+        raise ValueError('TERMINAL_BUILD_CHANGED')
+    # Verify the exact bytes inspected above again at the ordinary launch boundary.
+    verify_launch_file(path, updated)
 
 
 CLOSE_TERMINAL = """

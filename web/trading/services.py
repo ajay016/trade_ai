@@ -7,12 +7,25 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import IntegrityError, transaction
 from billing.models import Subscription
-from billing.services import entitlement, owner_plan_exempt
+from billing.services import owner_plan_exempt
 from .models import TradingAccount
 
 
-@transaction.atomic
 def create_draft_account(owner, data, at=None):
+    from operations.capacity import notice
+    from django.utils import timezone
+    try:
+        return _create_draft_account(owner, data, at)
+    except ValidationError as exc:
+        if getattr(exc, 'code', '') == 'windows_capacity_full':
+            # Keep the incident after the rejected registration transaction rolls back.
+            with transaction.atomic():
+                notice(owner.pk, 'account', 1, at or timezone.now())
+        raise
+
+
+@transaction.atomic
+def _create_draft_account(owner, data, at):
     """Reserve subscription capacity only; no terminal, credentials or orders."""
     expected={"label","broker","server","login","environment","request_id"}
     if not isinstance(data,dict) or set(data)!=expected:
@@ -35,6 +48,8 @@ def create_draft_account(owner, data, at=None):
     canonical["login"]=str(int(canonical["login"]))
     digest=hmac.new(key.encode(),json.dumps(canonical,sort_keys=True).encode(),hashlib.sha256).hexdigest()
     # Serialize retries and read the current role even when no subscription exists.
+    from operations.capacity import lock_pool
+    lock_pool()
     owner=get_user_model().objects.select_for_update().get(pk=owner.pk)
     if not owner.is_active:
         raise ValidationError('The account owner is inactive')
@@ -49,23 +64,35 @@ def create_draft_account(owner, data, at=None):
     previous=TradingAccount.objects.filter(owner=owner,creation_request_id=request_id).first()
     if previous:
         if previous.creation_digest != digest:
-            raise ValidationError("Request identifier already used with different details")
+            raise ValidationError("Request identifier already used with different details", code="registration_request_used")
         return previous,False
     import re
     if canonical['broker'] != REGISTRATION_BROKER.casefold():
         raise ValidationError('Only Exness accounts can be added at this time.')
     if not re.fullmatch(r'exness-[a-z0-9-]+', canonical['server'], re.ASCII):
         raise ValidationError('Enter the exact Exness MT5 server from your broker account.')
+    paid_subscription = None
     if not owner_plan_exempt(owner):
         sub=Subscription.objects.select_for_update().filter(owner=owner).first()
-        access = entitlement(sub, at) if sub else {}
+        from billing.customer_access import REGISTRATION_ACCESS_STATES, trading_access
+        access = trading_access(owner, sub, at)
         state = access.get("state")
-        if state not in ("trial","paid","grace"):
+        if state == 'paid':
+            paid_subscription = sub
+        if access.get('reason') == 'overdue_profit':
+            from billing.services import OVERDUE_PROFIT_MESSAGE
+            raise ValidationError(OVERDUE_PROFIT_MESSAGE)
+        if state not in REGISTRATION_ACCESS_STATES:
             raise ValidationError("An active subscription or trial is required")
         if state != "trial" and canonical["environment"] != "live":
             raise ValidationError("Paid packages accept real Exness MT5 accounts only.")
-        if TradingAccount.objects.filter(owner=owner).count() >= access["slots"]:
-            raise ValidationError("All subscribed account slots are already in use. Choose a larger package to add another account.")
+        registered = TradingAccount.objects.filter(owner=owner).count()
+        if registered >= access["slots"]:
+            plan = 'One free account' if state == 'complimentary' else ('Free trial' if state == 'trial' else sub.package.name)
+            seats = access["slots"]
+            raise ValidationError(f"{plan} covers {seats} trading account{'s' if seats != 1 else ''}. "
+                                  f"You already have {registered}. Choose a package covering at least "
+                                  f"{registered + 1} accounts to add another.")
     # The administered catalogue controls broker names. Legacy server choices
     # must not silently override the server supplied for this account.
     identity=json.dumps([canonical[k] for k in ("broker","server","login")])
@@ -74,6 +101,8 @@ def create_draft_account(owner, data, at=None):
             TradingAccount.objects.filter(owner=owner,pending_fingerprint=fingerprint).exists()):
         raise ValidationError("Account identity is already registered")
     from .identity_claims import reserve_key, assign
+    from operations.capacity import seat_for_registration
+    seat = seat_for_registration(owner, at, paid_subscription=paid_subscription)
     claim_key=reserve_key(canonical['server'],canonical['login'],now=at)
     try:
         with transaction.atomic():
@@ -82,6 +111,9 @@ def create_draft_account(owner, data, at=None):
                 partner_status='pending' if data['environment']=='live' and not owner.is_superuser else '',
                 pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest,identity_claim_key=claim_key)
             assign(claim_key,account,now=at)
+            if seat:
+                seat.account = account
+                seat.save(update_fields=['account'])
     except IntegrityError:
         raise ValidationError("Account identity is already registered; ownership must be reviewed")
     # Registration in either mode does not grant execution; activation and

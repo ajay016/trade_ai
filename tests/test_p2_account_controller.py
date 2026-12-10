@@ -46,6 +46,7 @@ class AccountControllerTests(TestCase):
                 self.n.positions[index].sl=request['sl'];self.n.positions[index].tp=request['tp']
             else:
                 self.n.close(index,5)
+                self.n.deals[-1].comment=request['comment']
                 self.n.deals[-1].time_msc=int(self.clock.now().timestamp()*1000)
                 self.n.deals[-1].reason=0
             if self.management_behavior=='lost':raise TimeoutError('synthetic acknowledgement loss')
@@ -96,10 +97,11 @@ class AccountControllerTests(TestCase):
         self.assertTrue(self.c.proof_valid());self.assertIsNone(self.b.permit)
         self.detail(2,1)
         self.assertEqual([p.sl for p in self.n.positions],[2998,2998],self.decision(2))
-        self.assertEqual([p.tp for p in self.n.positions],[3010,3020])
+        self.assertCountEqual([p.tp for p in self.n.positions],[3010,3020])
         self.m.raw.bid=3007;self.m.raw.ask=3007.2
         self.emit('Close TP1 here and move SL to entry',3,reply_to_message_id=2)
         self.assertEqual(len(self.n.positions),1,self.decision(3))
+        self.assertEqual(self.n.positions[0].tp,3020)
         self.assertEqual(self.n.positions[0].sl,self.n.positions[0].price_open)
         self.emit('Close TP2 here',4,reply_to_message_id=2)
         self.assertEqual(self.n.positions,[],self.decision(4))
@@ -139,10 +141,10 @@ class AccountControllerTests(TestCase):
         self.assertTrue(all(a['send_count']==1 for a in amendments))
         self.assertIsNone(self.b.permit)
 
-    def test_detail_preview_margin_rejection_is_not_retried_or_bypassed(self):
+    def test_detail_native_margin_rejection_is_not_retried_or_bypassed(self):
         self.emit('OPEN GOLD BUYS',1)
         before=[(p.identifier,p.sl,p.tp) for p in self.n.positions]
-        with patch.object(self.c,'preview_management',side_effect=ValueError(
+        with patch('trading_app.p2.demo.amendment_risk.check',side_effect=ValueError(
                 'P2_MANAGEMENT_AGGREGATE_MARGIN_LIMIT')) as preview:
             self.detail(2,1)
         self.assertEqual(preview.call_count,1)
@@ -182,19 +184,19 @@ class AccountControllerTests(TestCase):
         self.assertEqual(self.n.sends,[])
         self.assertIsNone(self.b.permit)
 
-    def test_grant_denial_between_allocations_never_sends_second(self):
+    def test_denied_second_grant_withholds_both_orders(self):
         self.f.deny_second=True
         self.emit('OPEN GOLD BUY',60)
-        self.assertEqual(len(self.n.sends),1,self.decision(60))
+        self.assertEqual(len(self.n.sends),0,self.decision(60))
         self.assertIsNone(self.b.permit)
 
     def test_unknown_ack_is_not_replayed_after_restart(self):
         self.n.behaviors=['lost_ack']
         event=self.emit('OPEN GOLD BUY',70)
-        self.assertEqual(len(self.n.sends),1)
+        self.assertEqual(len(self.n.sends),2)
         self.b=self.f.make();self.c=self.make();self.c.persist([event])
         self.emit('OPEN NEW GOLD BUY',71)
-        self.assertEqual(len(self.n.sends),1)
+        self.assertEqual(len(self.n.sends),2)
 
     def test_private_paths_and_settings_are_required(self):
         for option,value in [('proof_path',self.n.root/'outside.json'),('report_path',self.b.path),

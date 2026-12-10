@@ -1,0 +1,15 @@
+{% load static %}
+<form method="post" {% if not plan %}action="/actions/package/"{% endif %} class="billing-form" data-monthly-plan>
+  {% csrf_token %}{{ form.non_field_errors }}
+  {% if plan %}<p>Changes update this package for new purchases. Existing subscriptions keep their agreed terms.</p>{% endif %}
+  {% for field in form %}
+    {% if field.name == 'description' %}
+      {% include 'billing/card_editor.html' with name=field.name value=field.value|default_if_none:'' %}{{ field.errors }}
+    {% else %}
+      <label for="{{ field.id_for_label }}"><span {% if field.name == 'bundle_size' %}data-size-label{% endif %}>{{ field.label }}</span>{{ field }}{{ field.errors }}</label>
+    {% endif %}
+    {% if field.name == 'discount_end' %}{% include 'billing/discount_preview.html' %}{% endif %}
+  {% endfor %}
+  <button type="submit" class="primary">{% if plan %}Save revised package{% else %}Publish plan{% endif %}</button>
+</form>
+<script defer src="{% static 'billing/monthly-plan.js' %}"></script>

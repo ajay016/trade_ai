@@ -9,7 +9,8 @@
 <a href="#section-requests">Requests</a>
 <a href="#section-worker-events">Worker events</a></nav>
 
-  {% for message in messages %}<div class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}" role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}
+  {% for message in messages %}<div class="{% if message.level >= 40 %}error{% else %}notice{% endif %}" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}
+  <div id="observer-status">
   <div class="metrics worker-metrics" data-card-row>
     <section class="metric"><span>Observer</span><strong>{{ worker.enabled|yesno:'Enabled,Stopped' }}</strong><small>Controls connection checks only</small></section>
     <section class="metric"><span>Connection</span><strong>{{ worker.connection_confirmed|yesno:'Confirmed,Unconfirmed' }}</strong><small>Historical success alone is insufficient</small></section>
@@ -20,9 +21,10 @@
     <p><span class="badge">{{ worker.code }}</span> · {{ worker.state }}</p>
     <dl class="details"><dt>Read in progress</dt><dd>{{ worker.read_in_progress|yesno:'Yes,No' }}</dd><dt>Failures</dt><dd>{{ worker.failures }}</dd><dt>Last successful check</dt><dd>{{ worker.last_success_at|default:'None' }}</dd><dt>Next scheduled check</dt><dd>{{ worker.next_attempt_at|default:'Awaiting assignment or host tick' }}</dd><dt>Last recorded positions</dt><dd>{{ worker.snapshot.positions|default_if_none:'Unknown' }}</dd><dt>Last recorded pending orders</dt><dd>{{ worker.snapshot.pending|default_if_none:'Unknown' }}</dd></dl>
     <p>Position counts are a saved snapshot, not a fresh broker query.</p>
-    <a class="button" href="">Refresh status</a>
+    <a class="button" href="" data-check-refresh data-check-fragment="#observer-status">Refresh status</a>
     <details><summary>Equivalent server status command</summary><p>Run from the repository folder in PowerShell.</p><pre><code>{{ status_command }}</code></pre></details>
   </section>
+  </div>
   <section class="panel"><h2 id="section-controls">Connection-check controls</h2>
     <p>Start and Resume enable scheduled reads. Restart requests a fresh read; wait for any current read to finish first. Stop prevents new reads; a bounded read already running may finish. None of these actions closes MT5 or changes trading.</p>
     <div class="card-row observer-actions" data-card-row>{% for control in controls %}<article class="package-row">
@@ -35,7 +37,7 @@
     </article>{% endfor %}</div>
   </section>
   <section class="panel"><h2>Replacement MT5 installation</h2><p>For an already assigned demo account, enter the new terminal path after reinstalling MT5. The terminal must already be running and connected to the same account. A read-only identity check must pass before its binding changes.</p>
-    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="relocate"><label>New terminal64.exe path<input name="terminal_path" maxlength="500" required placeholder="C:\TradingTerminals\Account-1\terminal64.exe"></label><button type="submit">Verify replacement terminal</button></form>
+    <details data-edit-modal data-subject="{{ account.label }}"><summary>Change terminal path</summary><form method="post">{% csrf_token %}<input type="hidden" name="action" value="relocate"><label>New terminal64.exe path<input name="terminal_path" maxlength="500" required placeholder="C:\TradingTerminals\Account-1\terminal64.exe"></label><button data-inline-check type="submit">Verify replacement terminal</button></form></details>
     <details><summary>Equivalent replacement command</summary><pre><code>{{ relocate_command }}</code></pre><p>Replace the example path. This does not log in, switch accounts, or start trading. Verification may take up to 35 seconds.</p></details>
   </section>
   <section class="panel"><h2>Trading controls</h2><p>These observer controls manage connection checks. Open the trading workspace for requested state, current worker evidence, recovery and lifecycle controls.</p><a class="button primary" href="/controllers/accounts/{{ worker.account }}/runtime/">Open trading controls</a></section>

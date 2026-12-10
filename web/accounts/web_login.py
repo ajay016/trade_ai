@@ -35,16 +35,22 @@ def begin(request, email, password, *, owner_only=False):
         raise ValidationError('Check your email and password, then try again.')
     if settings.REQUIRE_VERIFIED_EMAIL and not user.is_superuser and not user.email_verified_at:
         raise ValidationError('Verify your email before signing in.')
+    return begin_authenticated(request, user, owner_only=owner_only)
+
+
+def begin_authenticated(request, user, *, owner_only=False):
+    """Start sign-in after the password or same-browser signup proof was checked."""
+    from uuid import uuid4
     if settings.REQUIRE_ROOT_MFA:
         # Rotate before creating an unauthenticated challenge. No password or
         # authenticator secret is stored; password changes invalidate the hash.
         request.session.cycle_key()
         request.session[PENDING]=dict(user=user.pk,hash=user.get_session_auth_hash(),
             expires=timezone.now().timestamp()+300,owner_only=owner_only,
-            mfa_version=device_version(user))
+            mfa_version=device_version(user), challenge_id=uuid4().hex, email=user.email)
         return False
     login(request,user,backend=BACKEND)
-    clear_attempts(request,email,namespace='web_login')
+    clear_attempts(request,user.email,namespace='web_login')
     return True
 
 
@@ -59,7 +65,7 @@ def pending_user(request):
         request.session.pop(PENDING,None)
         return None
     user=User.objects.filter(pk=challenge.get('user'),is_active=True).first()
-    if not user or (challenge.get('owner_only') and not user.is_superuser) or not constant_time_compare(user.get_session_auth_hash(),challenge.get('hash','')) or challenge.get('mfa_version') != device_version(user):
+    if not user or challenge.get('email',user.email) != user.email or (challenge.get('owner_only') and not user.is_superuser) or not constant_time_compare(user.get_session_auth_hash(),challenge.get('hash','')) or challenge.get('mfa_version') != device_version(user):
         request.session.pop(PENDING,None)
         return None
     return user
@@ -120,5 +126,5 @@ def complete(request, code):
     request.session['root_mfa_version']=version
     clear_attempts(request,user.email,namespace='web_login')
     clear_attempts(request,user.email,namespace='web_mfa')
-    from billing.catalogue import landing
-    return landing(request, owner_only)
+    from billing.catalogue import after_login
+    return after_login(request, owner_only)

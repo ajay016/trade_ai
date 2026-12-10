@@ -59,6 +59,7 @@ Final product regression: 239 tests passed in 164.608 seconds, including 14 brow
 Product 8.5b implemented: bounded MT5 capture, exact account fingerprint import, append-only snapshot/history and responsive views. Actual 177 row source imported/replayed/reconciled;222 tests passed.8.5c controller heartbeat/incident adapter is next;8.5d scheduling and 8.5e full coverage/ledger attribution still partial. Existing risk/controller/ML unchanged. Current product phase table updated in docs/p 2_product_platform_plan.md.
 <!-- product-broker-reports-20261102-end -->
 
+
 <!-- native-android-roadmap-20261102-start -->
 Product Phase8 roadmap expanded into explicit lettered subphases in docs/p2_product_platform_plan.md section10. Android8.2e–g/native acceptance8.8f planned; Capacitor superseded. Immediate work8.5b–e real read-only reporting, then8.4e–f/8.6c–g worker integration,8.7 deployment,8.8 real acceptance and9 launch. Existing demo and MetaApi gates retained; ML separate.
 <!-- native-android-roadmap-20261102-end -->
@@ -91,7 +92,6 @@ See docs/product_manual_payments.md for setup, review and limitations; docs/prod
 
 Phase 8.4 manual payment code is implemented locally; Phase 8 customer release remains incomplete. Phase 7 MetaApi and other-chat ML are unchanged.
 <!-- product-payments-20261101-end -->
-
 
 <!-- product-final-20261101-start -->
 ## Final Phase 8 local checkpoint (November 1)
@@ -3180,6 +3180,7 @@ copy or overwrite the dirty working tree.
 - [Bot FAQ](https://core.telegram.org/bots/faq): bot visibility depends on chat access.
 
 Recheck the applicable terms and adapter documentation before enabling real access.
+
 
 <!-- management-unsent-20261030-start -->
 ## October 30: management timing repair status

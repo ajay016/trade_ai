@@ -1,6 +1,8 @@
 from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
-from django.shortcuts import get_object_or_404
+from django.http import HttpResponseBadRequest
+from portal.tables import paginate_ordered
+from django.shortcuts import get_object_or_404, redirect
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
@@ -36,10 +38,19 @@ def maintenance(request):
                 notice='Email queued for the next enabled billing run. A previous uncertain delivery may already have arrived.'
             else:raise ValidationError('Choose a billing action.')
         except (ValidationError,ValueError) as exc:error='; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Choose a valid statement.'
+    sections = {
+        'notices': BillingNotice.objects.select_related('invoice__subscription__owner').order_by('-pk'),
+        'runs': BillingRun.objects.order_by('-pk'),
+        'reviews': ProfitReview.objects.filter(resolved_at__isnull=True).select_related('day__subscription__owner','day__invoice').order_by('pk'),
+    }
+    context = {}
+    try:
+        for name, records in sections.items():
+            context[name], context[name+'_page'] = paginate_ordered(request,records,prefix=name+'_')
+    except ValueError:
+        return HttpResponseBadRequest('Invalid billing page.')
     return response(request,'billing/maintenance.html',{'title':'Billing processing','error':error,
-        'schedule':schedule,'notices':BillingNotice.objects.select_related('invoice__subscription__owner').order_by('-pk')[:20],
-        'runs':BillingRun.objects.order_by('-pk')[:10],
-        'reviews':ProfitReview.objects.filter(resolved_at__isnull=True).select_related('day__subscription__owner','day__invoice')[:50]},notice,400 if error else 200)
+        'schedule':schedule, **context},notice,400 if error else 200)
 
 
 @never_cache
@@ -60,8 +71,12 @@ def refund(request,invoice_id):
                 reason=request.POST.get('reason',''),refunded_at=paid,revoke_access=request.POST.get('hold')=='on')
             notice='Refund evidence recorded. No money was transferred by this action.'
         except (ValidationError,InvalidOperation) as exc:error='; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Enter a valid refund amount.'
+    try:
+        refunds, paging = paginate_ordered(request, invoice.adjustments.order_by('-pk'), prefix='refund_')
+    except ValueError:
+        return HttpResponseBadRequest('Invalid refund page.')
     return response(request,'billing/refund.html',{'title':'Record a verified refund','invoice':invoice,'error':error,
-        'refunds':invoice.adjustments.order_by('-pk')[:50]},notice,400 if error else 200)
+        'refunds':refunds, 'paging':paging},notice,400 if error else 200)
 
 
 @never_cache
@@ -77,19 +92,42 @@ def change(request,subscription_id):
         try:
             if request.POST.get('action')=='release' and request.user.is_superuser:
                 release_hold(request.user,sub.pk,request.POST.get('reason',''));notice='Billing hold released; normal entitlement checks still apply.'
+            elif request.POST.get('action') == 'keep_and_renew':
+                from .transitions import keep_current_and_renew
+                bill = keep_current_and_renew(request.user, sub.pk, int(request.POST.get('change_id','')))
+                return redirect('billing-invoice' if request.user.is_superuser else 'invoice-checkout', bill.pk)
             elif request.POST.get('action')=='refresh':
                 item=get_object_or_404(sub.package_changes,state__in=('waiting','payment'))
-                notice=prepare_change(item.pk).explanation
+                prepare_change(item.pk)
+                notice = 'Readiness checked.'
             else:
                 target=get_object_or_404(PackageVersion,pk=request.POST.get('package'),active=True)
-                notice=request_change(request.user,sub.pk,target.pk,int(request.POST.get('slots','1'))).explanation
+                slots = int(request.POST.get('slots', sub.slots))
+                target.cost(slots)
+                if target.pk == sub.package_id and sub.paid_through and not sub.cancelled_at and (
+                        target.mode == 'fixed' or target.list_cost(slots) == target.list_cost(sub.slots)):
+                    return redirect(f'/users/{sub.owner.public_id}/billing/' if request.user.is_superuser else '/billing/')
+                change_item = request_change(request.user, sub.pk, target.pk, slots)
+                if request.POST.get('action') == 'select_package' and change_item.state == 'payment':
+                    return redirect('invoice-checkout', change_item.invoice_id)
+                notice = change_item.explanation
         except ValidationError as exc:
             error='; '.join(exc.messages)
         except ValueError as exc:
             error=str(exc) if str(exc).startswith('This plan allows') else 'Choose a valid account allowance.'
     sub.refresh_from_db()
+    changes = sub.package_changes.exclude(state='prepaid_return').order_by('-pk')
+    change_item = changes.filter(state__in=('waiting','payment','scheduled')).first() or changes.filter(state='prepaid_switch').first() or changes.first()
+    can_keep = bool(change_item and change_item.state in ('waiting','payment') and sub.paid_through
+                    and not sub.payment_hold and not changes.filter(state='prepaid_switch').exists())
+    if can_keep and change_item.invoice_id:
+        bill = change_item.invoice
+        can_keep = not (bill.paid_at or bill.review_required or hasattr(bill,'crypto_checkout')
+                        or bill.manual_payments.exists() or bill.payment_quotes.exists())
+    if change_item and change_item.state == 'waiting' and change_item.explanation.startswith('Your existing monthly access continues until ') and sub.paid_through:
+        change_item.explanation = f'Your existing monthly access continues until {sub.paid_through:%d %b %Y at %H:%M UTC}. The new package can begin afterward.'
     return response(request,'billing/change.html',{'title':'Change package','sub':sub,'error':error,
-        'offers':PackageVersion.objects.filter(active=True),'change':sub.package_changes.order_by('-pk').first()},notice,400 if error else 200)
+        'offers':PackageVersion.objects.filter(active=True),'change':change_item,'can_keep':can_keep},notice,400 if error else 200)
 
 
 @never_cache
@@ -106,6 +144,7 @@ def activation(request,invoice_id):
             results=activate_selected(request.user,invoice.pk,request.POST.getlist('accounts'))
         except ValidationError as exc:error='; '.join(exc.messages)
     from trading.models import TradingAccount
+    accounts=list(TradingAccount.objects.filter(owner=invoice.subscription.owner).order_by('label','pk')[:26])
     return response(request,'billing/activation.html',{'title':'Activate paid customer accounts','invoice':invoice,
-        'accounts':TradingAccount.objects.filter(owner=invoice.subscription.owner),'error':error,'results':results},
+        'accounts':accounts[:25],'search_accounts':len(accounts)>25,'error':error,'results':results},
         'Account activation results are shown below.' if results else '',400 if error else 200)

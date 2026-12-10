@@ -11,9 +11,54 @@ def size_note(line):
 
 
 def lines_for_workflow(lines):
+    if (len(lines) == 2 and lines[0] == 'IF YOU HAVE BALLS'
+            and re.fullmatch(r'OPEN MORE GOLD (BUYS|SELLS)', lines[1])):
+        return [lines[1]]
+    if lines == ["CLOSE NOW", "DON'T WANNA RISK"]:
+        return ['CLOSE HERE']
+    if len(lines) == 3 and lines[1:] == ['BE READY FOR THE JACKPOT! ☕️', "REMEMBER YESTERDAY... LET'S DO THE SAME BABY"]:
+        stop = re.fullmatch(r'MOVE SL TO ([0-9]+(?:[.][0-9]+)?) AS WE OPENED A COUNTER TRADE', lines[0])
+        if stop:
+            return ['MOVE SL TO ' + stop[1]]
+    if (len(lines) == 3 and lines[0] == 'TP 1 ISHIT HIT ✅'
+            and re.fullmatch(r'\+ ?[0-9]+ PIPS PROFIT SECURED(?: *🔥)+', lines[1])
+            and lines[2] == 'MOVE YOUR SL BACK TO ENTRY'):
+        return ['TP1 HIT', 'MOVE SL TO ENTRY']
+    # Accept the observed rationale only with the exact unconditional instruction.
+    # Markdown hard breaks may survive copying from the channel as literal slashes.
+    if lines in (['CLOSE NOW', 'RESISTANCE HERE'], ['CLOSE NOW \\', '\\', 'RESISTANCE HERE']):
+        return ['CLOSE HERE']
+    # Keep qualifiers attached to their entire instruction. Never discard arbitrary
+    # commentary, especially conditions that would otherwise become market entries.
+    if lines == ['CLOSE']:
+        return ['CLOSE HERE']
+    if len(lines) == 2:
+        first, second = lines
+        if re.fullmatch(r'CLOSE [+-] ?[0-9]+ PIPS?', first) and second == 'WAIT FOR NEW ENTRY':
+            return ['CLOSE HERE']
+        if re.fullmatch(r'OPEN EXTRA GOLD (?:BUYS|SELLS)', first) and second == 'FIRE':
+            return [first]
+        if re.fullmatch(r'MOVE ALL (?:GOLD )?SL TO [0-9]+(?:[.][0-9]+)?', first) and second == 'BIG DROP ONCOMING':
+            return [first]
+        if (re.fullmatch(r'RUNNING [+-] ?[0-9]+ PIPS? PROFIT', first)
+                and second == 'MOVE SL BACK TO ENTRY AND RIDE IT OUT RISK FREE'):
+            return ['MOVE SL TO ENTRY']
+        if (first == 'NOW MAKE SURE TO HAVE YOUR STOPLOSSES AT ENTRY.. MARKET IS GONNA SHAKE IN 15 MINUTES'
+                and second == 'HIGH IMPACT NEWS INCOMING'):
+            return ['MOVE ALL SL TO ENTRY']
+    if (len(lines) == 4 and lines[1] == 'WE WILL OPEN A NICE COUNTER TRADE SOON FOR THE JACKPOT, BE READY'
+            and lines[2].rstrip(' .!👏') == 'TODAY WILL BE BIG GLORY' and lines[3] == 'TRUST THE PLAN'):
+        stop = re.fullmatch(r'MOVE YOUR GOLD STOPLOSS TO ([0-9]+(?:[.][0-9]+)?)', lines[0])
+        if stop:
+            return ['MOVE SL TO ' + stop[1]]
     result=[]
     for line in lines:
         line=size_note(line).strip(' .!;🚀✅❤️')
+        line=re.sub(r'^OPE\. EXTRA GOLD (BUYS|SELLS)$', r'OPEN EXTRA GOLD \1', line)
+        line=re.sub(r'^(OPEN NEW GOLD (?:BUYS|SELLS)) HERE$', r'\1', line)
+        line=re.sub(r'^ENTER GOLD (BUYS|SELLS)$', r'OPEN GOLD \1', line)
+        if line=='OPEN EXTRA GOLD SELLA':line='OPEN EXTRA GOLD SELLS'
+        if line=='OPEN GOLD SELLE':line='OPEN GOLD SELLS'
         # Only these observed misspellings in an otherwise complete OPEN clause.
         if re.fullmatch(r'OPEN (?:NEW |NEE )?(?:GOLD|GOKD) (?:BUYS{1,3}|SELLS{1,3}|ZELLS)',line):
             line=line.replace('NEE ','NEW ').replace('GOKD','GOLD').replace('ZELLS','SELLS')
@@ -40,7 +85,12 @@ def lines_for_workflow(lines):
         if line in ('LETS HEDGE',"LET'S HEDGE",'WE GONNA HEDGEE'):line='WE GONNA HEDGE'
         line=re.sub(r'^OPEN ADDITIONAL GOLD ', 'OPEN EXTRA GOLD ',line)
         if line=='CLOSE AT ENT RY':line='CLOSE AT ENTRY'
-        if line=='CLOSE ENTRY':line='CLOSE AT ENTRY'
+        if line=='CLOSE NOW AT ENTRY WAIT FOR MY NEXT TRADE':line='CLOSE AT ENTRY'
+        side_close=re.fullmatch(r'CLOSE (?:ALL (?:THE )?|THE )?(BUYS|SELLS|BUY TRADES|SELL TRADES)(?: HERE)?',line)
+        if side_close:
+            line='CLOSE GOLD '+('BUYS' if side_close[1].startswith('BUY') else 'SELLS')
+        if line in ('CLOSE ENTRY', 'CLOSE HERE AT ENTRY'):line='CLOSE AT ENTRY'
+        if line=='MOVE YOUR SL BACK TO ENTRY':line='MOVE SL TO ENTRY'
         if line=='CLOSE AROUND ENTRY ZONES':line='CLOSE AROUND ENTRY'
         line=re.sub(r'^(CLOSE (?:THIS(?: ONE)? )?(?:AT|AROUND) ENTRY) FOR NOW$',r'\1',line)
         line=re.sub(r'^CLOSE THIS NOW AT ENTRY$', 'CLOSE THIS ONE NOW AT ENTRY',line)
@@ -53,6 +103,8 @@ def lines_for_workflow(lines):
     # become an unconditional close merely because the first line matched.
     if len(result)==2 and re.fullmatch(r'CLOSE GOLD (?:BUYS|SELLS)',result[0]) and result[1]=='ENTRY':
         return [result[0]+' AT ENTRY']
+    if len(result)==2 and result[0]=='CLOSE HERE' and re.fullmatch(r'TP ?[123]',result[1]):
+        return ['CLOSE TP'+result[1][-1]+' HERE']
     if result==['KEEP GOLD BUYS OPEN','AND SELLS']:
         return ['KEEP GOLD BUYS OPEN','KEEP GOLD SELLS OPEN']
     return result
@@ -60,6 +112,20 @@ def lines_for_workflow(lines):
 
 def extra_clause(line,lines,number):
     """Return explicit operation dictionaries, annotation [], or None."""
+    if line=='I SEE BEARISH VOLUME GONNA SHOOT IT' and 'OPEN GOLD SELLS' in lines:
+        return []
+    if line in ('WE CONTINUE TOMORROW', 'WE TRY AGAIN LATER','WAIT FOR MY NEXT TRADE') and 'CLOSE AT ENTRY' in lines:
+        return []
+    if line=="I DON'T LIKE HOW GOLD IS MOVING" and any(
+            re.fullmatch(r'I AM MOVING SL TO '+number+r' TO BE SAFE FROM WICKS', x) for x in lines):
+        return []
+    if line in ('TP 1 & 2 ARE BOTH HIT', 'TP 1 & 2 & 3 ARE ALL HIT'):
+        # The raw evidence retains all claimed targets. Only two allocations
+        # exist in this system. Claims never authorize closing either one.
+        return [dict(action='CLAIM', allocation=a, condition='TP_HIT') for a in ('1','2')]
+    if re.fullmatch(r'\+ ?'+number+r' PIPS PROFIT SECURED(?: *🔥)+', line) and any(
+            x in ('TP 1 & 2 ARE BOTH HIT', 'TP 1 & 2 & 3 ARE ALL HIT') for x in lines):
+        return []
     if line in ('DOUBLE LOTS','USE DOUBLE LOTSIZE'):
         return [dict(action='SIZE',scope='NONE',condition='DOUBLE_REQUEST_ONLY')]
     if line in ('HIGH LOTSIZE',):
@@ -77,11 +143,17 @@ def extra_clause(line,lines,number):
                 "LET'S GO AND HIT THE JACKPOT") and any(re.match(r'(?:I AM )?(?:MOVE|MOVING|KEEP) .*\b(?:SL|STOPLOSS)',x) for x in lines):
         return []
     if line=='NO NEED TO TISK' and 'MOVE SL TO ENTRY' in lines:return []
-    stop=re.fullmatch(r'(?:I AM )?(?:MOVE|MOVING|KEEP) (?:(?:ALL(?: YOUR| MY)?|YOUR|MY) )?(?:GOLD )?(?:SL|STOPLOSS(?:ES)?) (?:LAST TIME )?(?:TO|AT) ('+number+r')(?:(?: ONE LAST TIME)| TO BE SAFE FROM (?:ANY KIND OF LIQUIDITY )?WICKS)?',line)
+    stop=re.fullmatch(r'(?:I AM )?(?:MOVE|MOVING|KEEP) (?:(?:ALL(?: YOUR| MY)?|YOUR|MY) )?(?:GOLD )?(?:SL|STOPLOSS(?:ES)?) (?:LAST TIME )?(?:TO|AT) ('+number+r')(?:(?: ONE LAST TIME)| TO BE SAFE FROM (?:ANY KIND OF LIQUIDITY |ANY SPREAD )?WICKS)?',line)
     if stop:
         return [dict(action='AMEND_SL',price=stop[1],scope='BASKET' if re.search(r'\bALL\b',line) or 'STOPLOSSES' in line else 'CONTEXT')]
-    target=re.fullmatch(r'MOVE TP ?([12]) TO ('+number+r') INSTEAD OF ('+number+r')',line)
+    target=re.fullmatch(r'MOVE TP ?([123]) TO ('+number+r') INSTEAD OF ('+number+r')',line)
     if target:return [dict(action='AMEND_TP',allocation=target[1],price=target[2])]
+    if line == 'MOVE ALL SL TO ENTRY':
+        return [dict(action='MOVE_SL_TO_ENTRY', scope='BASKET')]
+    extra = re.fullmatch(r'CLOSE EXTRA GOLD (BUYS|SELLS) HERE WITH [+] ?' + number + r' PIPS? PROFIT', line)
+    if extra:
+        return [dict(action='CLOSE', scope='SIDE', side='BUY' if extra[1]=='BUYS' else 'SELL',
+                     condition='EXTRA_GROUPS_ONLY')]
     close=re.fullmatch(r'CLOSE (?:ALL )?GOLD (BUYS|SELLS)(?: ALSO)?(?: (?:HERE )?(AT|AROUND) ENTRY)?',line)
     if close:return [dict(action='CLOSE',scope='SIDE',side='BUY' if close[1]=='BUYS' else 'SELL',condition='ENTRY_AT_OR_BETTER' if close[2] else None)]
     close=re.fullmatch(r'CLOSE AROUND ('+number+r')\s*[-–]\s*('+number+r')',line)

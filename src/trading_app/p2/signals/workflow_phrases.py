@@ -81,7 +81,7 @@ def reviewed_clause(line, lines):
     held = re.fullmatch(r'LET THE (BUY|SELL) OF ('+NUMBER+r') RUN', line)
     if held:
         return [dict(action='HOLD', side=held[1], price=held[2], condition='ENTRY_REFERENCE')]
-    close = re.fullmatch(r'TP ?([12]) CLOSE(?: HERE| NOW)?', line)
+    close = re.fullmatch(r'TP ?([123]) CLOSE(?: HERE| NOW)?', line)
     if close:
         return [dict(action='CLOSE', allocation=close[1])]
     close = re.fullmatch(r'CLOSE (BUY|SELL) HERE', line)
@@ -93,8 +93,8 @@ def reviewed_clause(line, lines):
     if line in ('MMOVE SL TO ENTRY', 'MOVE SL TO ENTEY'):
         return [dict(action='MOVE_SL_TO_ENTRY')]
     if line == 'CLOSE HERE':
-        return [dict(action='CONDITION', condition='ALLOCATION_UNSPECIFIED')]
-    fragment = re.fullmatch(r'TP ?([12])', line)
+        return [dict(action='CLOSE')]
+    fragment = re.fullmatch(r'TP ?([123])', line)
     if fragment:
         return [dict(action='CONTINUE_CLOSE', allocation=fragment[1], condition='ALLOCATION_FRAGMENT')]
     if re.fullmatch(r'TP ?1 HERE', line) and any(x in ('MOVE SL TO ENTRY','MOVE SL TO BREAKEVEN') for x in lines):
@@ -109,7 +109,7 @@ def reviewed_clause(line, lines):
                      scope='BASKET' if line.startswith('MOVE ALL ') else 'CONTEXT')]
     # Owner-approved: AT/AROUND ENTRY both use the actual fill or better.
     # A supplied but incomplete numeric band still needs explicit interpretation.
-    close = re.fullmatch(r'CLOSE (?:(BUY|SELL|THIS ONE) )?(?:ALSO )?(?:NOW )?'
+    close = re.fullmatch(r'CLOSE (?:(BUY|SELL|THIS ONE) )?(?:ALSO )?(?:(?:NOW|HERE) )?'
                          r'(AT|AROUND) ENTRY(?: NOW)?(?: BETWEEN ('+NUMBER+r'))?', line)
     if close:
         return [dict(action='CLOSE', side=close[1] if close[1] in ('BUY','SELL') else None,

@@ -94,26 +94,29 @@ class NativeGroups:
         margin=m.order_calc_margin(side,request['symbol'],volume,float(start))
         if loss is None or margin is None:raise ValueError('P2_GROUP_BROKER_CALCULATION_UNAVAILABLE')
         from trading_app.p2.demo.native_broker import signed
-        risk=max(Decimal(0),-signed(loss))+number(b.settings.cost_buffer_usd)/2
+        legs = len(request.get('group_layout', {}).get('allocations', [1, 2]))
+        risk=max(Decimal(0),-signed(loss))+number(b.settings.cost_buffer_usd)/legs
         # Some broker leverage schedules legitimately require zero margin.
         # Keep risk/funding checks; only missing, negative or nonfinite margin fails.
         return dict(risk=str(risk),margin=str(number(margin)))
 
     def capture(self, requests=()):
         b=self.broker;store=self.store();state=store.read();at=b.clock()
-        account=b.source.check_identity();native=b.read()
-        engine=json.loads(b.engine_path.read_text()) if b.engine_path.exists() else {'signals':{}}
+        account=b.source.check_identity()
+        native_bytes=b.path.read_bytes()
+        native=b._decode_ledger(native_bytes)
+        engine_bytes=b.engine_path.read_bytes() if b.engine_path.exists() else None
+        engine=json.loads(engine_bytes) if engine_bytes is not None else {'signals':{}}
         if engine.get('account_key') not in (None,b.account_key()):raise ValueError('P2_GROUP_ACCOUNT_CHANGED')
         m=b.source.module
-        def positions():
-            rows=m.positions_get()
-            if rows is None:raise ValueError('P2_GROUP_EXPOSURE_UNKNOWN')
-            return sorted((p.identifier,p.ticket,p.symbol,p.type,str(p.volume),str(p.price_open),str(p.sl),str(p.tp)) for p in rows)
-        def orders():
-            rows=m.orders_get()
-            if rows is None:raise ValueError('P2_GROUP_EXPOSURE_UNKNOWN')
-            return sorted((o.ticket,o.symbol,str(o.volume_current),str(o.price_open),str(o.sl),str(o.tp)) for o in rows)
-        before=positions(),orders();evidence={};owned_positions=set();owned_orders=set()
+        def exposure():
+            positions, orders = m.positions_get(), m.orders_get()
+            if positions is None or orders is None:
+                raise ValueError('P2_GROUP_EXPOSURE_UNKNOWN')
+            version = b._exposure_version(positions), b._exposure_version(orders)
+            return positions, orders, version
+        positions, orders, before = exposure()
+        evidence={};owned_positions=set();owned_orders=set()
         incoming={r['client_key']:r for r in requests}
         for group_id,group in state['groups'].items():
             record=engine['signals'].get(group_id,{})
@@ -129,7 +132,7 @@ class NativeGroups:
                 if request and contract(request)!=leg['request_digest']:
                     raise ValueError('P2_GROUP_REQUEST_CHANGED')
                 if attempt:
-                    e=b.evidence(request)
+                    e=b.evidence(request, ledger=native, snapshot_positions=positions)
                     if confirmed(request,e):
                         owned_positions.add(e['position_id'])
                         proof.update(state='OPEN',verified=True,**self.amounts(request,e))
@@ -152,13 +155,19 @@ class NativeGroups:
                     proof.update(state='RESERVED',verified=True,**self.amounts(request))
                 evidence[key]=proof
         from trading_app.p2.demo.manual_exposure import observe
-        manual=observe(b,m.positions_get(),m.orders_get(),owned_positions,owned_orders)
-        if before!=(positions(),orders()) or b.read()!=native:
+        manual=observe(b,positions,orders,owned_positions,owned_orders)
+        # With no current exposure or active reservation, historical ledger
+        # checks do not supply any current price or margin calculation. Date
+        # the flat proof from the independent final broker read. Slow or changed
+        # final reads still fail the normal freshness and stability checks.
+        if not positions and not orders and all(p['verified'] and p['state'] in TERMINAL for p in evidence.values()):
+            at = b.clock()
+        if before!=exposure()[2] or b.path.read_bytes()!=native_bytes:
             raise ValueError('P2_GROUP_EXPOSURE_CHANGED')
         fresh_account=b.source.check_identity()
         if fresh_account.login!=account.login or b.account_key()!=store.binding['account_key']:
             raise ValueError('P2_GROUP_ACCOUNT_CHANGED')
-        if b.engine_path.exists() and json.loads(b.engine_path.read_text())!=engine:
+        if (b.engine_path.read_bytes() if b.engine_path.exists() else None)!=engine_bytes:
             raise ValueError('P2_GROUP_ENGINE_CHANGED')
         from .native_broker import signed
         snapshot=dict(account_key=b.account_key(),demo=getattr(account,'trade_mode',None)==0,
@@ -183,6 +192,8 @@ class NativeGroups:
         from trading_app.p2.demo.equity_stop import POLICY as EQUITY_STOP, entry_stop
         if b.settings.max_combined_risk_usd not in (POLICY,EQUITY_STOP):
             return
+        if [r['client_key'] for r in old_pair] != [r['client_key'] for r in pair]:
+            raise ValueError('P2_GROUP_REQUEST_CHANGED')
         if all(contract(old) == contract(new) for old, new in zip(old_pair, pair)):
             return
         # Use the same locks as send admission. A missing native attempt alone
@@ -203,10 +214,10 @@ class NativeGroups:
                     raise ValueError('P2_GROUP_REQUEST_CHANGED')
                 first_unsent = (record.get('state') == 'PREPARED'
                     and not record.get('legs') and any(
-                        q.get('allocation') == 1 and q.get('native_send_attempted') is False
+                        (q.get('allocation') == 1 or q.get('allocations') == record.get('allocations', [1, 2])) and q.get('native_send_attempted') is False
                         for q in record.get('quote_rejections', [])))
                 if first_unsent:
-                    indices = (0, 1)
+                    indices = range(len(pair))
                 elif (record.get('state') == 'SUBMITTING'
                         and len(record.get('legs', [])) == 1
                         and pair[0] == old_pair[0]
@@ -239,7 +250,7 @@ class NativeGroups:
                         # independently checks current broker funding before sending.
                         snapshot=dict(b.snapshot(),equity_usd=new['stop_audit']['equity_usd'])
                         sl,audit=entry_stop(previous['provider_sl'],new['price'],new['side'],
-                                            snapshot,new['volume'],b.settings)
+                                            snapshot,new.get('equity_sizing', {}).get('lots_per_allocation', new['volume']),b.settings)
                     else:
                         sl, audit = select(previous['provider_sl'], new['price'], new['side'],
                                            str(spec.trade_tick_size))
@@ -262,10 +273,11 @@ class NativeGroups:
                 # still re-evaluate account exposure and funding before a send.
                 atomic_json(store.path, state)
 
-    def admit(self, pair, request):
+    def admit(self, pair, request, *, require_pair_reserved=False):
         """Under native writer lock before send intent; final native checks follow."""
         b=self.broker
-        if (len(pair)!=2 or {r['allocation'] for r in pair}!={1,2} or request not in pair
+        from .group_sizing import valid_group
+        if (not valid_group(r['allocation'] for r in pair) or request not in pair
                 or any(r['signal_key']!=request['signal_key'] or r['side']!=request['side'] for r in pair)):
             raise ValueError('P2_GROUP_INVALID_PAIR')
         store,evidence,snapshot=self.capture(pair)
@@ -284,7 +296,8 @@ class NativeGroups:
             for r in pair:
                 leg=existing['legs'].get(r['client_key'])
                 if not leg or leg['request_digest']!=contract(r):raise ValueError('P2_GROUP_REQUEST_CHANGED')
-            if existing['legs'][request['client_key']]['state']!='RESERVED':
+            required = pair if require_pair_reserved else (request,)
+            if any(existing['legs'][r['client_key']]['state']!='RESERVED' for r in required):
                 raise ValueError('P2_GROUP_ALREADY_ATTEMPTED')
             totals=store.exposure(store.read())
             if totals['unbooked_margin']+totals['risk']>number(snapshot['free_margin']):

@@ -8,6 +8,12 @@ class DecisionRejected(ValueError):
         self.diagnostics=diagnostics
 
 
+class OwnerEntriesStopped(ValueError):
+    """The gateway explicitly refused this entry before a native send."""
+    def __init__(self):
+        super().__init__('OWNER_ENTRIES_STOPPED')
+
+
 class NoSendQuoteMove(ValueError):
     """Native adapter proof: price check failed before its durable send intent."""
     def __init__(self, diagnostics=None):

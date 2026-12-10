@@ -1,25 +1,23 @@
 {% load presentation %}
 <div class="account-automation" aria-label="Automation for {{ account.label }}">
-<nav data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %} class="account-action-row" aria-label="Manage {{ account.label }}">
-  <a class="panel-action" href="{% url 'account-lots' account.id %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h9m4 0h5M3 17h3m4 0h11"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Lot rules</a>
-  <a class="panel-action" href="{% url 'account-signals' account.id %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.5-6L3 8m0-5v5h5m4-1v5l3 2"/></svg>Signal history</a>
-  <a class="panel-action danger account-delete" href="{% url 'account-removal' account.id %}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>Delete account</a>
-</nav>
+{% if not detail_view %}{% include 'portal/account_management_links.html' %}{% endif %}
 <section class="account-access-notice" data-account-access data-tone="{{ account.access_notice.tone|default:'neutral' }}" {% if not account.access_notice.title %}hidden{% endif %} aria-label="Trading access">
 <strong data-access-title>{{ account.access_notice.title }}</strong>
 <p data-access-message>{{ account.access_notice.message }}</p>
 <small data-access-deadline {% if not account.access_notice.deadline %}hidden{% endif %}>Deadline: {{ account.access_notice.deadline }}</small>
 <a class="button primary" data-access-action href="{{ account.access_notice.action_url|default:'#' }}" {% if not account.access_notice.action_url %}hidden{% endif %}>{{ account.access_notice.action }}</a>
 </section>
+{% if not partner_check_in_steps %}{% include 'portal/partner_recheck.html' %}{% endif %}
 <section class="account-health" data-account-health data-tone="neutral" role="status" aria-live="polite" aria-atomic="true" {% if account.access_notice.blocked %}hidden{% endif %}>
 <span class="account-health-icon" data-health-icon aria-hidden="true">i</span>
 <div><strong data-health-title>{% if account.activated %}Checking trading status{% else %}Automation is off{% endif %}</strong>
 <p data-account-heartbeat="{{ account.id }}">{% if account.activated %}Checking worker status…{% else %}Activate trading when you are ready.{% endif %}</p></div>
 </section>
 <div class="trading-action-row" role="group" aria-label="Trading controls">
-<form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated or account.access_notice.pending_activation or account.access_notice.blocked and not account.access_notice.can_resume %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume" {% if not account.activated %}disabled{% endif %}>{{ account.access_notice.resume_label|default:'Resume trading' }}</button></form>
+<form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated or account.access_notice.pending_activation or account.access_notice.blocked and not account.access_notice.can_resume %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume" disabled>Checking status…</button><noscript><button type="submit" class="button primary" name="action" value="resume">{{ account.access_notice.resume_label|default:'Resume trading' }}</button></noscript></form>
 <form method="post" action="{% url 'account-automation' account.id %}" data-account-automation>{% csrf_token %}
 <button class="{% if account.activated %}button{% else %}button primary{% endif %}" name="action" value="{% if account.activated %}disable{% else %}activate{% endif %}" {% if not account.activated and account.access_notice.blocked and not account.access_notice.can_resume and not account.access_notice.can_select %}disabled{% endif %}>{% if account.activated %}Disable automation{% else %}Activate trading{% endif %}</button></form>
 </div>
 <p class="automation-feedback" aria-live="polite"></p>
+{% if detail_view %}{% include 'portal/account_management_links.html' %}{% endif %}
 </div>

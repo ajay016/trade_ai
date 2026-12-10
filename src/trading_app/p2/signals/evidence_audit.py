@@ -142,6 +142,7 @@ def build(rows,native,management,provisional,dates,*,before=(),review_notes=None
         attempts[req['signal_key']].append(dict(client_key=key,allocation=req['allocation'],
             side=req['side'],volume=req['volume'],status=a['status'],retcode=a.get('retcode'),
             sl=req['sl'],tp=req['tp'],attempted_at=a.get('attempted_at'),
+            native_started_at=a.get('native_started_at'),native_returned_at=a.get('native_returned_at'),
             stop_policy=req.get('stop_audit',{}).get('policy'),evidence=ev))
     events=defaultdict(list)
     for event in values(management.get('events',{})):

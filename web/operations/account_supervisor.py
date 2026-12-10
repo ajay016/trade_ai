@@ -19,7 +19,7 @@ from tempfile import TemporaryFile
 import re
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection, connections, close_old_connections
+from django.db import connection, connections, close_old_connections, transaction
 from django.utils import timezone
 from worker_gateway.models import Credential
 from worker_gateway.security import cipher
@@ -63,12 +63,15 @@ def recovery_failure_code(error, account_id=None):
 def private_env():
     allowed={'SYSTEMROOT','WINDIR','PATH','TEMP','TMP','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMDATA'}
     env={**{k:v for k,v in os.environ.items() if k.upper() in allowed},'PYTHONUTF8':'1'}
+    if os.name!='nt':env['PYTHONPATH']=str(settings.BASE_DIR.parent/'src')
     if settings.WORKER_CA_FILE:env['PRODUCT_WORKER_CA_FILE']=str(settings.WORKER_CA_FILE)
     return env
 
 
 def worker_command(action,path):
-    return [str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'),'-m',
+    import sys
+    python=sys.executable if os.name!='nt' and action=='validate' else str(settings.BASE_DIR.parent/'venv/Scripts/python.exe')
+    return [python,'-m',
             'trading_app.services.p2_account_worker',action,'--config',str(path)]
 
 
@@ -197,7 +200,21 @@ class Supervisor:
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')
         if not (settings.WORKER_GATEWAY_ENABLED and settings.NATIVE_GRANTS_ENABLED and (close_only or settings.LIVE_SIGNALS_ENABLED)):
             raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
-        approval=AccountExecutionApproval.objects.select_related('account','actor','slot').filter(pk=account_id).first()
+        approval_query=AccountExecutionApproval.objects.select_related('account__owner','actor','slot')
+        approval=approval_query.filter(pk=account_id).first()
+        # A host may have been offline when the worker would normally refresh
+        # its certificate. Renew under the same account lock as heartbeat and stop.
+        from billing.services import owner_plan_exempt
+        if (approval and approval.enabled and approval.slot.host_id==host.pk and
+                approval.expires_at<=now and owner_plan_exempt(approval.account.owner)):
+            from trading.models import TradingAccount
+            from .approval_renewal import renew_bound_approval
+            with transaction.atomic():
+                account=TradingAccount.objects.select_for_update().get(pk=account_id)
+                approval=approval_query.filter(pk=account_id).first()
+                if (approval and approval.slot.host_id==host.pk and
+                        AccountRuntimeControl.objects.filter(account=account,desired='close_only' if close_only else 'running').exists()):
+                    renew_bound_approval(account,approval,approval.actor,now,owner_maintenance=True)
         if (not approval or not approval.enabled or approval.expires_at<=now or approval.slot.host_id!=host.pk
             or not approval.actor.is_active or not approval.actor.is_superuser or approval.account.environment not in ('demo','live')):
             raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')

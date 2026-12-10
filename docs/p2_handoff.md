@@ -61,6 +61,7 @@ Final product regression: 239 tests passed in 164.608 seconds, including 14 brow
 Product 8.5b now imports actual read-only MT5 balances/positions/history into platformowner dashboard.177 source rows imported, duplicate replay and overlapping recapture add 0 deals; captured totals independently matched.222 tests passed,13 browser journeys. No controller/order/risk/ML actions. Owner MFA setup remains user-private. Next 8.5c controller logs/heartbeat. Evidence/commands: docs/product_broker_reporting_20261102.md and docs/product_platform_commands.md.
 <!-- product-broker-reports-20261102-end -->
 
+
 <!-- native-android-roadmap-20261102-start -->
 Product roadmap now uses native Android Studio/Kotlin/Compose, not Capacitor. Full current Phase8 lettered status table: docs/p2_product_platform_plan.md section10. Next8.5b read-only source ingestion; real worker and production gates remain pending.196local tests are the previous verified result, not a new trading acceptance claim. Documentation only; demo/risk/ML unchanged.
 <!-- native-android-roadmap-20261102-end -->
@@ -93,7 +94,6 @@ See docs/product_manual_payments.md for setup, review and limitations; docs/prod
 
 This is product Phase 8.4, not Telegram execution or ML training. Existing trading acceptance evidence remains separate.
 <!-- product-payments-20261101-end -->
-
 
 <!-- product-final-20261101-start -->
 ## Final Phase 8 local checkpoint (November 1)
@@ -372,6 +372,22 @@ limits are in the audit document; these are not 8 operational passes.
 
 <!-- eight-day-audit-update-end -->
 
+## October 29: recent demo trading-day count checked
+
+Read saved native execution ledger and acceptance reports only. Confirmed fills
+occurred on eight UTC session dates in the current recent trial: October 20, 21,
+22, 23, 26, 27, 28 and 29. This is seven earlier dates plus today as the eighth
+activity date, not eight accepted uninterrupted/full trading days. Keep UTC session
+dates consistent with the previous five-date audit; overnight Dhaka fills must
+not be counted as a separate extra session. Older September/October fills exist
+but are outside this recent trial count.
+
+The acceptance_current report is stale: generated October 20 and has one sampled
+date. It does not substantiate a current formal pass count. Two more activity dates
+reach ten, but final acceptance still requires reviewing failures, gaps and fixes;
+previous failure days remain valid test evidence rather than disappearing/resetting.
+No MT5 connection, order, controller control, settings edit or code/test change.
+
 ## October 29: execution isolation and edited NEW delivery repair
 
 Current Telegram scope: Phase 2.3e/f reliability. TP-only differences on previously
@@ -397,6 +413,43 @@ trading. ML remains in the other chat. Do not claim all future messages are cove
 
 <!-- execution-isolation-update-end -->
 
+## October 29 21:00 Dhaka: new halt diagnosed as unexplained TP mismatch
+
+Inspected current saved failure, error log, execution/management ledgers, relevant
+channel journal sequence, and native MT5 position/order/deal history (read only).
+Controller started 09:46:59 Dhaka and halted 20:14:31 (last heartbeat20:14:32)
+with P2_DEMO_POSITION_PROTECTION_MISMATCH. A SELL TP1 allocation originally
+requested TP4016.488; original native order history agrees. The current native
+position has TP4015.923, with SL4041.488 unchanged and volume0.02 unchanged.
+No management action for that allocation and no matching modification in the
+local terminal log. Origin of TP change is NOT established; do not blame owner,
+broker or another program without evidence. This is not a failed SL modification.
+Another runner's SL-to-entry was confirmed20:12:41 with native10009 before the halt.
+Read-only native check20:59:08 found2openpositions and0pendingorders. No recovery,
+restart, orders, protection edits, risk/config edits or runtime code changes.
+
+Private evidence: data/p2/reports/protection_mismatch_20261029_audit.json and
+protection_mismatch_20261029_native.json (latter includes local terminal evidence;
+keep ignored/local). Global reconciliation currently halts on unexplained SL or TP
+drift. Next design decision: handling owner/external edits to bot-owned protection
+without stopping message ingestion, while retaining exact ownership and risk checks.
+Do not silently adopt unexplained TP values or overwrite current broker targets.
+Prior145tests cover the rejected-SLTP repair, not native provenance for this mismatch.
+
+
+## October 29 09:45 Dhaka: saved management halt reconciled, trading left stopped
+
+Owner reported startup blocked by the previous P2_MANAGEMENT_UNCONFIRMED halt.
+Ran the existing read-only p2_demo_run resume command with the configured MT5
+terminal. It returned P2_DEMO_RESTART_CHECK_PASSED at 03:45:53 UTC (09:45:53 Dhaka):
+balance/equity 448.19 USD, zero open positions, zero pending orders, reservations
+RECONCILED, zero orders sent. The old halt was cleared after flat reconciliation.
+No controller start/restart, native order, risk change, runtime edit or new tests.
+The next operator action is the normal run command, followed by status in another
+terminal. The prior retry patch remains backed by its 145 fake-broker tests; this
+recovery does not establish live retry effectiveness or completed operational acceptance.
+
+
 ## October 29: rejected SLTP retry repair (Phase 2.3e/f)
 
 Implemented exact-position proof for rejected SLTP changes, bounded three-send dispatches,
@@ -409,6 +462,142 @@ Final validation: 145 fake-broker/controller regression tests passed (0 failures
 log data/p2/management_retry_final.log. Native behavior after deployment is not yet observed.
 The saved incident halt remains untouched; no claim of complete operational acceptance.
 
+
+## October 29: hedge missed because controller halted before publication
+
+Read saved status/journal/native-management and fetched latest100VIP messages using
+existing Telegram adapter under exclusive process.lock. Private separate history
+only; no writes into live execution journal, no orders/recovery/restart/risk change.
+Found exact OPEN GOLD SELLS LETS HEDGE at00:04:45Dhaka October29, KEEP GOLD BUYS
+OPEN AND SELLS00:04:54, SELL4038 details00:05:39. Further OPEN AGAIN GOLD SELLS
+00:15:50 and SELL4031 details00:16:31. All occurred after controller halt00:00:06.971.
+Last saved live observation23:58:30October28; these new hedge instructions were
+not received/processed by the controller. Do not describe this incident as a parser
+rejection or group-cap rejection. Other historic parser gaps remain separate.
+
+Fatal action: automatic runner MOVE_SL_TO_ENTRY at00:00:03, TP2 BUY entry4041.861,
+targetSL4041.861/TP4060. MT5 returned10011 (installed SDK TRADE_RETCODE_ERROR).
+Managed action stayed ATTEMPTED after bounded verification; _manage raised
+P2_MANAGEMENT_UNCONFIRMED and persisted stop. Earlier group reconciliation diagnostic
+was caught. Native server protection after halt not independently inspected here.
+
+Next repair: management error outcome/confirmation handling and read-only recovery,
+with no blind resubmission of uncertain changes; sequence tests must include SL
+amendment failure followed by hedge messages, preservation of original BUY and correct
+opposite-entry lineage. This analysis did not implement a fix or verify that exact
+hedge wording would otherwise pass. Existing grammar/timeliness fixes remain pending.
+Evidence:data/p2/reports/hedge_audit_20261029.json and hedge_history_20261029.json.
+ML work untouched. Ten-day acceptance remains operational, not automatic pass.
+
+## October 28: reconciliation halt recovered, controller left stopped
+
+Owner reported startup P2_DEMO_RECONCILIATION_REQUIRED. Saved fatal event at
+October27 20:32:16UTC/October28 02:32Dhaka originated in native_broker._snapshot_once
+on UNKNOWN evidence; a subsequent AccountInfoUnavailable was logged. Original
+exception did not preserve affected client/reason, so precise initial cause remains
+unproven. Two previously filled SELL allocations became UNKNOWN during recovery.
+
+First sandbox recovery timed out; desktop-access recovery connected but was blocked
+by UNKNOWN evidence. Direct read-only exact-position broker history then verified
+both affected0.02SELL allocations closed byTP: gross1.74 and35.71, no current
+positions for either. A repeat native recovery succeeded09:57:16UTC/15:57Dhaka:
+P2_DEMO_RESTART_CHECK_PASSED, balance/equity467.00,0positions,0pending,0orders sent,
+reservations reconciled, saved halt cleared. No startup, liquidation or risk change.
+This is successful recovery, NOT a code fix or proof the intermittent history
+problem is eliminated. Possible availability/snapshot race needs reproduction;
+do not assert order=0 on closing deals caused this. Preserve ledgers.
+
+Private broker evidence:data/p2/reports/reconciliation_20261028_native.json;
+recovery:data/p2/reports/demo_restart.json. No new automated tests or runtime edits.
+Next Telegram maintenance: retain specific UNKNOWN reasons and test transient
+history/position races with bounded read-only retries while never resending unknown
+orders. Previously found message grammar/timeliness/pending amendments remain.
+ML remains owned by other chat. Owner starts trading using existing run command.
+
+## October 27 03:04 Dhaka: five recent execution dates; latest session stopped cleanly
+
+Saved ledger confirms fills on UTC October20,21,22,23,26 in the current recent
+trial: five trading dates with activity, not five accepted fault-free/full-day
+observations. Overnight Dhaka October24/27 fills belong to those preceding UTC
+sessions. Earlier September/October fills also exist. Acceptance_current report
+is stale (generatedOctober20, old settings); do not claim formal5/10 acceptance.
+
+Read-only status:STOPPED, stop_requested=true, last_error=null, engine halted=false.
+Stop request20:58:06UTC October26 followed by final heartbeat20:58:07UTC
+(02:58AM Dhaka October27). Latest start15:13UTC; earlier session09:05UTC. No saved
+fatal crash found for the reviewed day; cannot identify who issued stop from this
+record. Orders disabled.24 filled allocations/12 signal groups onUTC October26,
+21 closed and3 still open in last saved reconciliation, not a fresh MT5 position check.
+
+Six diagnostic events: one caught group exposure-change reconciliation error and
+five exit-comparison report refresh failures. These were non-fatal; execution
+continued. Day was not clean: earlier parser/timeliness misses plus later unparsed
+Close around4020-4021 and Change sell limit to this... wording, and removed-context
+entry blocking remain. Do not conflate commentary with actionable missed orders or
+PARTIAL_OR_BLOCKED labels with failure of every contained amendment.
+
+Evidence: data/p2/reports/session_check_20261027.json. No trading control, native
+MT5 connection, settings change, ML work, code fix or tests performed. Next remains
+Phase2.3e/f exact-sequence parser/admission/timeliness repairs and reporting diagnosis;
+Phase2.1-2.2 acceptance evidence must be refreshed separately.
+
+## October 26: running Telegram controller audit
+
+Read-only status and saved journal/native/management ledgers inspected; no MT5
+connection, process control, trading action, risk change or ML change. Session
+started09:05UTC/15:05Dhaka; fresh connected heartbeat, orders enabled, no last_error.
+Snapshot around14:09-14:14UTC records7 signal groups/14 allocations today,13 closed
+and1 open. This is saved broker reconciliation evidence, not a separate broker query.
+
+Not all instructions acted: OPEN NEW GOLD BUYS NOW, OPEN GOLD BUYS AGAIN NOW,
+OPEN ALSO EXTRA GOLD BUYS NOW, CLOSE AT ENTRY in surrounding text, CLOSE FOR NOW
+AND STAY READY, Close entry and Move sl to3984 one last time fell through as
+MISSING_SIGNAL_ENVELOPE. BUY4009 at17:21Dhaka rejected distance2.174>2.00.
+Several live messages received about1-2seconds after publication nevertheless
+received NOT_FRESH_LIVE_MESSAGE; root cause needs tracing before calling them stale.
+Deleted-context details also blocked. Do not treat all skips as deliberate or all
+past tests as complete grammar coverage. Next: reproduce these exact new sequences,
+trace grammar/admission/timeliness and targeting, repair confirmed defects without
+replaying old commands or restarting the controller. Current request is an audit.
+
+Automatic runner protection exists and worked: four MOVE_SL_TO_ENTRY actions
+confirmed today. Latest runner entry3990.58 protected20:00:07Dhaka, before channel
+reminder20:00:22; reminder returned ALREADY_PROTECTED. Trigger requires native TP1
+closure or bot-confirmed early TP1 close, not a mere channel TP1 claim. Broker
+preflight/confirmation still matters. No new tests run in this diagnostic turn.
+Private snapshot: data/p2/reports/signal_audit_20261026/report.json.
+Phase2.3e/f defects now evidenced; ten-day acceptance remains. ML stays other chat.
+
+## October 25: Telegram ownership and next verification work
+
+Owner assigns Telegram signal execution/reliability to this chat and ML market
+prediction to another chat. Do not edit ML experiments, collectors or scheduled
+tasks here without an explicit request. Preserve concurrent P1/ML changes.
+
+Documentation review only: latest notes report fixes for explicit EXTRA after a
+skipped parent, stale pre-send quote retries, verified partial-group admission,
+deleted-source ownership and explicit SL-to-entry. Do not repeat superseded
+incident notes as current confirmed defects. No current runtime/native account
+check or new tests were performed in this review.
+
+Remaining evidence gaps: ambiguous/missing references cannot safely be guessed;
+the documented 780-message replay has only 160 reviewed expectations (620 are
+unlabelled); several repaired sequences and manual/bot coexistence have synthetic
+rather than actual broker acceptance evidence. Unknown sends require reconciliation,
+not blind retry. Current owner capacity is THREE groups, not unlimited.
+
+Next Telegram implementation: complete the message-to-broker outcome audit and
+regression coverage using saved full sequences. Classify each actionable message
+as recognized, correctly linked, attempted, broker-confirmed or blocked with an
+exact reason; distinguish deliberate restrictions from defects. Independently
+review expected actions/targets, including the unlabelled actionable messages;
+fix reproducible defects found and test consecutive/overlapping OPEN/EXTRA,
+later details, TP1 close -> entry stop -> TP2 close, pending orders, deletion,
+duplicates, partial fills and disconnect/recovery. Preserve manual positions,
+existing risk settings and ledgers. No controller start/restart or real orders
+are authorized by this planning response. This is Phase 2.3e/f maintenance;
+Phase 2.1-2.2 ten-day operational acceptance remains. MetaApi migration follows
+that acceptance with separate tests. ML phases belong to the other chat.
 
 ## October 24: Windows Task Scheduler replaces Codex collection
 
@@ -618,6 +807,25 @@ owner-controlled restart to load it. No real orders sent by this work. Phase
 2.3e/f maintenance; missing/deleted-source isolation remains a separate unresolved
 binding issue. Ten-day acceptance and ML work are unchanged. See
 [p2_slippage_continuation.md](p2_slippage_continuation.md).
+
+
+## October 23: latest OPEN NEW SELL investigation
+
+Read-only journal/native/engine inspection confirmed this wording was recognized
+and one allocation filled. The second allocation was deliberately left unsent
+because actual adverse slippage exceeded the unchanged saved 0.10 threshold.
+This was partial execution, not a parser miss or controller crash. The separate
+2.00 entry-distance limit was not the rejection here.
+
+The later details message was blocked by P2_BINDING_SOURCE_UNAVAILABLE: an earlier
+still-open idea's source had a Telegram deletion notice, and global binding
+requires source rows for every open idea. This source-isolation limitation remains
+unfixed; do not claim all management is ready from a healthy heartbeat alone.
+Controller remained connected with no last_error at inspection. No settings,
+orders, process state or runtime code were changed. Next repair: isolate unrelated
+missing/deleted-source context for explicitly linked management without recreating
+deleted content or guessing targets; retain strict handling for ambiguous baskets.
+Private incident evidence: data/p2/reports/open_new_sell_20261023.json.
 
 
 ## October 23: manual and automated demo coexistence
@@ -1252,6 +1460,28 @@ it after caching ledger snapshots once per context reconstruction. The initial
 sandbox test invocation had temp-directory permission errors; tests were rerun
 using an ignored workspace temporary directory. No broker actions were taken.
 
+## October 20, 15:32 Dhaka: missed-entry diagnosis (read-only)
+
+Controller status was CONNECTED_IDLE, heartbeat age 0.6s, no last_error,
+no open/pending positions. It did not crash. Inspected current journal and code:
+14:59:51 Dhaka message 17415 OPEN GOLD SELLS had MISSING_SIGNAL_ENVELOPE;
+15:17:30 message 17416 was parsed as SELL 4122, TP1 4118, TP2 4100, SL 4139.
+Received at 15:17:31.722826; same-cycle validation rejected P2_DEMO_ENTRY_DISTANCE.
+Recorded bid/ask 4125.199/4125.439, quote age 0.856s. Current approved distance
+2.00 and slippage buffer 0.10 imply checked SELL entry 4125.099 and distance
+3.099. The current check is absolute distance; it also rejects a higher,
+favourable SELL entry. REHEARSAL_REJECTED is the wrapper, not evidence of an
+intentional first-signal sacrifice. At 15:28:48 OPEN EXTRA GOLD SELLS (17417)
+also had MISSING_SIGNAL_ENVELOPE; 17418 JUST DO IT had NO_SUPPORTED_INSTRUCTION.
+Workflow interpreter separately recognises 17415 as PRECURSOR and 17417 as ADD.
+However, persist_ready calls initial-signal check_rows before workflow routing
+while proof_valid is false; these short messages did not pass that entry gate.
+This is a routing/eligibility limitation, not proof the workflow grammar cannot
+recognise ADD. No new orders were submitted for these observations. Workflow
+routing and favourable/adverse entry-distance policy need follow-up; do not
+claim the existing controller follows every channel instruction. No runtime,
+risk, approval, broker, restart or trading changes were made in this diagnosis.
+
 ## October 20: Phase3.1–3.2 source catch-up and exit capacity
 
 Completed the original Oct4–14 Dhaka registered window:2880pages,1601715ticks,
@@ -1324,6 +1554,18 @@ Details, commands and test results: [p2_observation_readiness_20261020.md](p2_ob
 ACTUALLY RUN: 41/41 focused tests;119/119 fixed workflow cases;128/128 reviewed
 week expectations (780 total,652 unlabelled),0 halt rows. Fake execution only.
 Saved acceptance page refreshed; no trading/runtime policy changed.
+
+## October 20: owner startup check — controller not running
+
+Read-only host inspection found MT5 running but both Python processes belonged to
+`lsp_server.py`, not the demo controller. Two status reads returned the unchanged
+October16 13:19:53UTC failed snapshot (signal-risk-4); its account figures are historical.
+The new October20 00:15:33 Dhaka diagnostic points to p2_demo_run.py:306: startup
+refused the existing engine.stop marker before creating a worker. Saved restart
+report remains October9; no new successful production resume is evidenced.
+Next: owner runs resume, requires P2_DEMO_RESTART_CHECK_PASSED, then one run.
+No resume/start, halt clearing, orders or risk/settings changes performed by this check.
+Code readiness does not imply an active controller or current account health.
 
 ## October 19: first-signal correction — Phase 2.3f
 
@@ -2356,6 +2598,27 @@ Detailed functions, tests, actual results, start/recovery/stop instructions:
 Operational Phase 2 repair; research next remains Phase 4.1/4.2 bounded ML.
 No P1, strategy, risk/lot, ICMarkets/Exness configuration or profitability change.
 
+## Demo startup balance mismatch diagnosed — 28 September 2026
+
+Owner's run command blocked on a durable halt. Actually ran local status and a
+read-only MT5 demo account/history inspection; no orders, resume, controller
+start/stop, halt clearing or settings edits. Fault is
+P2_DEMO_UNRECONCILED_BALANCE_CHANGE at NativeBroker.snapshot, not a command typo.
+Saved ledger starts at $100 and has three CLOSED attempts totaling -$41.16.
+MT5 currently reports $390.46 balance/equity. Broker history outside this ledger
+contains a +$341.16 balance adjustment and an additional trade result of -$9.54:
+100 - 41.16 + 341.16 - 9.54 = 390.46. Do not infer who placed that trade.
+Private, account-number-free inspection: data/p2/reports/restart_balance_inspection.json.
+
+Cause: snapshot requires starting balance + controller-owned realized results to
+match current balance within $0.02; it does not account for these external events.
+Repeated run/resume cannot resolve that unsupported accounting by itself. Do not
+delete/reset ledger or loss anchors. Runtime correction remains to implement:
+account-bound, uniquely identified broker cashflow/external-deal reconciliation,
+with explicit loss-budget treatment and tests; explain the real saved cause at
+startup. No correction or test run claimed this diagnosis turn. No ML/P1 change;
+Phase4.1/4.2 research remains queued behind this operational issue.
+
 ## Independent market setup/outcome dataset built — 27 September 2026
 
 Phase 3.2 component completed: 2,708 broker-only breakout setups from saved
@@ -2500,6 +2763,18 @@ Next Phase3: verify broker timestamp/session alignment and usable coverage, then
 bind an explicitly revised exploratory feature protocol; do not relabel old
 inspected periods untouched test or merge P1 sealed outcomes. Phase2 Monday demo
 continues separately; no new training readiness/profitability conclusion.
+
+## Additional collection retry blocked by MT5 IPC — 27 September 2026
+
+Owner renewed collection authorization. Retried existing P2 M1 collector:
+P2_MT5_CONNECTION_FAILED; no new bars/fits/orders. Confirmed terminal64 process
+is running/responding at the configured path. Independent read-only initialization
+outside sandbox returned false, native error -10005 (IPC timeout). Did not close
+MT5, restart the controller, switch accounts or modify settings. Asked owner to
+inspect MT5 foreground/startup dialogs and connected Exness demo state. Collection
+is pending that connection repair; no automatic retry loop. Original request dates
+and failure history retained in exness_m1_extension_v1/manifest.json. No code/test
+changes or new strategy finding. P1 unchanged.
 
 ## Additional market-data request / P1 indicators — 27 September 2026
 
@@ -3275,6 +3550,37 @@ or error-free claim. A new real two-allocation execution remains unverified.
 Next: owner starts normal continuous run; inspect first eligible actual pair.
 P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
 
+## 21 September halt: first actual demo order filled, confirmation failed
+
+Read-only incident analysis: controller halted09:43:36 UTC with FILL_UNCONFIRMED,
+then RECONCILIATION_REQUIRED. Native ledger contains one attempt, retcode10009,
+order ticket present but evidence UNKNOWN. Actual MT5 inspection confirms demo
+account/server; ticket-based history_deals_get returns None/error-2 (invalid
+parameters). Bounded same-day history found the matching opening deal; position
+history also succeeds. Thus saved UNKNOWN did not mean no fill.
+Broker evidence: one0.01-lot SELL filled09:43:36 UTC; closed by original SL at
+11:44:20 UTC. Broker profit-20.47 USD, commission/swap/fee0 on these two deals;
+current balance/equity79.53, positions0. Second allocation was never submitted.
+Controller's saved100 balance was stale. No claim about later missed signal time.
+No restart/stop/approval/ledger changes or order calls during investigation.
+Fix needed: robust confirmed-order history lookup and terminal rejection/closed
+single-leg reconciliation, with offline regressions and actual read-only checks.
+Do not clear halt blindly or resend old signal. Owner controls all startup.
+This is one actual demo loss, not a conclusion about overall profitability.
+P1 next step unchanged. No software tests run for this read-only investigation.
+
+## 21 September 14:49 signal: rehearsal passed, no order
+
+Read-only inspection of retained journal and running status: signal published
+08:49:13 UTC (14:49:13 Dhaka), LIVE NEW receipt08:49:16.154360, parsed NEW_SIGNAL.
+Check08:49:16.617184 PASSED_REQUEST_CHECKS, blockers empty, orders_sent0.
+Decision REHEARSAL_PASSED_REQUEST_CHECKS08:49:16.643536. Existing first-rehearsal
+branch deliberately returns without submission; no latency/parser/risk rejection.
+Status09:37:25 UTC: CONNECTED_IDLE, DEMO_EXECUTION, fresh proof true, orders enabled,
+quote OK, zero attempts/open positions, no error. Next eligible fresh signal may
+execute under existing limits. No restart/stop/config/code changes or tests run.
+Owner controls startup. No profitability conclusion; P1 next step unchanged.
+
 ## Owner controls startup — 21 September 2026
 
 Owner clarified they will start P2 themselves from the VS Code terminal.
@@ -3462,6 +3768,18 @@ inspected. No orders/restart/.env changes. Continuous operation still pending;
 next is continuous controller/health and first inspected eligible demo pair.
 P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
 [Results, code, limits and commands](p2_entry_delay_correction.md).
+
+## Demo session ended without orders — 18 September 2026
+
+Status inspected at 11:02 UTC: the bounded controller stopped normally at
+09:20:12 UTC (15:20 Bangladesh). Two parsed initial-signal observations were
+rejected as P2_DEMO_REVISED_SIGNAL; 13 observations were not initial signals.
+Fresh rehearsal did not pass, submission attempts/fills were zero, no positions,
+and last observed balance/equity were $100. No runtime error. These are counts
+of observations, not a verified count of distinct tradable signals. Approval
+remains saved; controller is not running. Next: inspect the revised-signal
+chronology before deciding whether handling needs refinement, then resume a
+bounded session when requested. P1 next step remains unchanged. No tests rerun.
 
 ## Approved demo controller and connected run — 18 September 2026
 
@@ -4650,6 +4968,7 @@ configuration/doc changes are eligible for this task's commit. No push or PR.
 After a real owner run, record its command, permitted status evidence, artifact
 inspected locally, limitations and next action here and in the shared handoff.
 Never copy private raw channel content into these documents.
+
 
 <!-- management-unsent-20261030-start -->
 ## October 30: unsent management timing fix

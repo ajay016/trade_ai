@@ -25,10 +25,14 @@ def scoped_keys(account_id):
         expires_at__gt=timezone.now(),scopes=sorted(SCOPES)).order_by('-expires_at')
 
 
-def rows(actor,account_id):
+def credential_records(actor,account_id):
     _root(actor)
     TradingAccount.objects.get(pk=account_id)
-    return list(scoped_keys(account_id).values('id','expires_at','scopes','replaces_id','handover_at'))
+    return scoped_keys(account_id).values('id','expires_at','scopes','replaces_id','handover_at').order_by('-expires_at','pk')
+
+
+def rows(actor,account_id):
+    return list(credential_records(actor,account_id))
 
 
 @transaction.atomic
@@ -40,10 +44,15 @@ def create(actor,account_id):
         account=account,enabled=True,verified_at__isnull=False,code=verified_code(account)).exists():
         raise ValidationError('VERIFIED_DEMO_CONNECTION_REQUIRED')
     # Account locking makes repeated clicks/CLI retries return the same key.
-    key=scoped_keys(account.pk).filter(expires_at__gt=now+timedelta(minutes=5)).first()
+    from worker_gateway.models import HostConnection
+    connection = HostConnection.objects.filter(host_id=account.brokerenrollment.host_id).first()
+    if connection and not connection.worker_id:
+        raise ValidationError('Enroll the assigned Windows machine first.')
+    host_agent_id = connection.worker_id if connection else None
+    key=scoped_keys(account.pk).filter(worker__host_agent_id=host_agent_id, expires_at__gt=now+timedelta(minutes=5)).first()
     reused=key is not None
     if not reused:
-        worker=Worker.objects.create(label='Account '+str(account.pk))
+        worker=Worker.objects.create(label='Account '+str(account.pk), host_agent_id=host_agent_id)
         worker.accounts.add(account)
         key,_secret=issue_key(worker,SCOPES,days=30)
         BillingAudit.objects.create(actor=actor,action='account_worker_credential_created',

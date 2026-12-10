@@ -17,12 +17,14 @@
 .plan-register {container-type:inline-size;border:1px solid var(--desk-line);border-radius:var(--desk-radius);padding:10px;background:var(--desk-surface)}
 .app .plan-register table {width:100%;min-width:0;border-spacing:0 4px}
 .app .plan-register :is(th,td) {padding:10px 12px;vertical-align:middle;text-align:start}
+.app .plan-register .plan-record > :is(th,td) {padding-block:8px}
 .app .plan-columns th:first-child {width:3rem}
-.app .plan-columns th:last-child {width:12rem}
+.app .plan-columns th:last-child {width:18rem}
 .app .plan-record th[scope=row] {background:var(--desk-surface);font-size:1rem;line-height:1.35;letter-spacing:normal;text-transform:none;color:var(--desk-ink);white-space:normal;overflow-wrap:anywhere}
 .app .plan-record small {display:block;margin:2px 0 0;color:var(--desk-muted);font-size:.8rem;font-weight:400;letter-spacing:normal}
 .app .plan-record .plan-number {font-size:.8rem;color:var(--desk-muted)}
-.app .plan-record .plan-actions {flex-wrap:nowrap}
+.app .plan-record .plan-actions {flex-wrap:wrap}
+.plan-state-actions {display:inline-flex;gap:6px}
 .plan-label {display:none}
 .plan-badge { justify-self:start; border-radius:6px; background:var(--desk-band); padding:3px 8px; font-weight:600; }
 .plan-badge.active { background:var(--desk-success-bg); color:var(--desk-success); }
@@ -59,7 +61,7 @@
 .plan-actions {display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .app .plan-actions .button {background:var(--desk-accent-soft);color:var(--desk-accent-ink);font-weight:650}
 .app .plan-actions .danger {background:var(--desk-danger-bg);color:var(--desk-danger)}
-.app .plan-actions .destructive {background:var(--desk-danger);border-color:var(--desk-danger);color:white}
+
 .plan-feedback:not(:empty) {padding:10px 14px;background:var(--desk-success-bg);color:var(--desk-success);border-radius:8px}
 .plan-feedback:empty,#plan-action-dialog [role=alert]:empty {display:none}
 #plan-action-dialog {margin:auto}

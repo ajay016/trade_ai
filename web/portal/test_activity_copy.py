@@ -5,6 +5,15 @@ from portal.activity_copy import activity_label, activity_guidance
 
 
 class ActivityCopyTests(SimpleTestCase):
+    def test_position_receipt_identifies_group_leg_and_broker_result(self):
+        self.assertEqual(activity_label('GROUP_22662_TP3_MOVE_SL_TO_ENTRY_CONFIRMED'),
+                         'Signal 22662 · TP3 · Move stop to entry · Broker action confirmed')
+        self.assertIn('instruction expired', activity_label('GROUP_22662_TP2_AMEND_SL_P2_MANAGEMENT_EXPIRED'))
+    def test_compound_stop_and_entry_history(self):
+        self.assertIn('stop-loss change confirmed', activity_label('TP1_SL_CONFIRMED'))
+        self.assertIn('broker distance rules', activity_label('TP2_SL_P2_MANAGEMENT_STOP_DISTANCE'))
+        self.assertIn('New entry blocked', activity_label('P2_PROVISIONAL_PRECEDING_SL_NOT_CONFIRMED'))
+
     def test_closed_trade_message_explains_no_update_needed(self):
         self.assertIn('already closed; no update was needed',activity_label('ALREADY_CLOSED'))
 

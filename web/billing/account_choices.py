@@ -16,6 +16,9 @@ def allocate(sub, now):
     """Caller holds the subscription lock. A package change never deletes saved accounts."""
     if entitlement(sub, now)['state'] != 'paid':
         return
+    from .models import CustomerAccessGrant
+    CustomerAccessGrant.objects.filter(kind='free',email=sub.owner.email.lower(),ended_at=None,
+                                       selected_account__isnull=False).update(selected_account=None)
     accounts = list(TradingAccount.objects.filter(owner_id=sub.owner_id).values_list('pk', 'environment'))
     fits = len(accounts) <= sub.slots
     from operations.models import AccountRuntimeControl
@@ -45,6 +48,15 @@ def select_for_activation(account):
     if account.owner.is_superuser:
         return None
     sub = Subscription.objects.select_for_update().filter(owner_id=account.owner_id).first()
+    if sub:
+        from .transitions import restore_prepaid
+        restore_prepaid(sub, timezone.now())
+    if sub and sub.cancelled_at and sub.paid_through and sub.paid_through <= timezone.now():
+        due = sub.package_changes.filter(state__in=('scheduled','prepaid_switch'), invoice__period_start__lte=timezone.now()).first()
+        if due:
+            from .transitions import prepare_change
+            prepare_change(due.pk)
+            sub.refresh_from_db()
     if not sub or entitlement(sub)['state'] not in ('paid', 'grace'):
         return None
     choices = PackageAccountChoice.objects.filter(account__owner_id=account.owner_id)

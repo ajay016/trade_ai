@@ -9,7 +9,7 @@ from dataclasses import dataclass,field,asdict
 import hashlib
 import hmac
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import threading
 import uuid
 from trading_app.p2.demo.engine import Settings,validate_settings
@@ -67,7 +67,7 @@ class AccountBinding:
             raise ValueError('PRODUCT_ACCOUNT_ID_INVALID')
         if len(self.identity_fingerprint)!=64 or any(c not in '0123456789abcdef' for c in self.identity_fingerprint):
             raise ValueError('PRODUCT_ACCOUNT_FINGERPRINT_INVALID')
-        if not Path(self.terminal_path).is_absolute():raise ValueError('PRODUCT_TERMINAL_PATH_INVALID')
+        if not (Path(self.terminal_path).is_absolute() or PureWindowsPath(self.terminal_path).is_absolute()):raise ValueError('PRODUCT_TERMINAL_PATH_INVALID')
 
 
 @dataclass(frozen=True)
@@ -87,11 +87,14 @@ def identity_fingerprint(settings,login,secret):
 
 class AccountNativeBroker(NativeBroker):
     requires_100_start_balance = False
-    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow):
+    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow,identity_proof=None):
         if not isinstance(settings,AccountSettings) or not callable(authorize) or len(identity_secret)<32:
             raise ValueError('PRODUCT_ACCOUNT_ADAPTER_CONFIG_INVALID')
+        self.identity_proof=identity_proof
         self.product_binding=binding;self.product_settings=settings;self.identity_secret=identity_secret
+        self.paired_entries = True
         self.authorize_product=authorize;self.operation_context=threading.local()
+        self.protection_preflight_at_send=True
         self.operation_lock=threading.Lock()
         self._scope='product_demo:'+binding.account_id
         self._verify_identity(source)
@@ -156,17 +159,17 @@ class AccountNativeBroker(NativeBroker):
             or Path(getattr(terminal,'path','')).resolve()!=expected.parent):
             raise ValueError('PRODUCT_TERMINAL_BINDING_CHANGED')
         observed=identity_fingerprint(settings,actual.login,self.identity_secret)
-        if not hmac.compare_digest(observed,self.product_binding.identity_fingerprint):
+        if not hmac.compare_digest(observed,self.identity_proof or self.product_binding.identity_fingerprint):
             raise ValueError('PRODUCT_ACCOUNT_IDENTITY_CHANGED')
 
-    def read(self):
-        state=super().read()
+    def _decode_ledger(self, raw):
+        state=super()._decode_ledger(raw)
         if state.get('scope')!=self._scope:raise ValueError('PRODUCT_LEDGER_SCOPE_CHANGED')
         return state
 
-    def snapshot(self, *, require_fresh_quote=True):
+    def snapshot(self, *, require_fresh_quote=True, closed_proofs=None):
         self._verify_identity()
-        result=super().snapshot(require_fresh_quote=require_fresh_quote)
+        result=super().snapshot(require_fresh_quote=require_fresh_quote, closed_proofs=closed_proofs)
         self._verify_identity()
         if result['broker']!=execution_profile(self.settings.broker_name):
             raise ValueError('PRODUCT_BROKER_BINDING_CHANGED')
@@ -180,8 +183,26 @@ class AccountNativeBroker(NativeBroker):
                 evidence = {'status':'UNAVAILABLE'}
             self._verify_identity()
         return dict(result,broker=self.settings.broker_name,execution_environment=self.product_binding.environment,
+                    trades_per_group=getattr(self, 'trades_per_group', 2),
                     lot_overrides=getattr(self, 'lot_overrides', ()), channel_lot_increases=enabled,
                     channel_loss_evidence=evidence)
+
+    def _pair_deadlines(self, prepared):
+        from .account_authorization_client import GrantClient
+        from .quote_guard import NoSendQuoteMove
+        if not isinstance(self.authorize_product, GrantClient):
+            return super()._pair_deadlines(prepared)
+        requests = [req for req, _, _, _ in prepared]
+        try:
+            self.operation_context.entry_grants = self.authorize_product.entry_group(
+                self.product_binding, self.account_key(), self.settings.digest, requests)
+            return super()._pair_deadlines(prepared)
+        except ValueError as error:
+            if str(error) == 'PRODUCT_GRANT_UNAVAILABLE':
+                raise NoSendQuoteMove({'reason':str(error)}) from error
+            raise
+        finally:
+            self.operation_context.entry_grants = None
 
     def _fresh_authorization(self):
         self.permit=None
@@ -190,7 +211,9 @@ class AccountNativeBroker(NativeBroker):
         context=getattr(self.operation_context,'value',None)
         if context is None:raise ValueError('PRODUCT_OPERATION_CONTEXT_REQUIRED')
         operation,request=context
-        grant=self.authorize_product(self.product_binding,self.account_key(),self.settings.digest,operation,request)
+        grants = getattr(self.operation_context, 'entry_grants', None)
+        grant = (grants.get(fingerprint(request)) if grants is not None else
+                 self.authorize_product(self.product_binding,self.account_key(),self.settings.digest,operation,request))
         now=self.clock()
         if (not isinstance(grant,SendGrant) or grant.account_id!=self.product_binding.account_id
             or grant.account_key!=self.account_key() or grant.settings_digest!=self.settings.digest
@@ -213,6 +236,11 @@ class AccountNativeBroker(NativeBroker):
 
     def submit(self,request):
         with self._operation('entry',request):return super().submit(request)
+
+    def check_replacement_entry(self,signal):
+        # Replacing an entry can retire broker exposure before the new order is built.
+        with self._operation('entry',{'replacement_signal':signal['key']}):
+            self._fresh_authorization()
 
     def manage(self,request,operation,key,deadline):
         with self._operation('management',{'request':request,'operation':operation,'key':key,'deadline':deadline}):

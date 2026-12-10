@@ -17,7 +17,8 @@ class ActivityClockTests(SimpleTestCase):
                (True,0,'COLLECTING','Waiting for Telegram publisher'),
                (1,46,'COLLECTING','Waiting for Telegram publisher'),
                (1,-1,'COLLECTING','Waiting for Telegram publisher'),
-               (1,0,'FAILED','Waiting for Telegram publisher')]
+               (1,0,'FAILED','Waiting for Telegram publisher'),
+               (1,0,'WAITING_FOR_GATEWAY','Waiting for Telegram publisher')]
         for stream,age,state,expected in cases:
             with self.subTest(stream=stream,age=age,state=state), \
                  patch('operations.account_activity.AccountRuntimeControl.objects') as controls, \
@@ -28,16 +29,19 @@ class ActivityClockTests(SimpleTestCase):
                  patch('operations.account_activity.timezone.now',return_value=now), \
                  patch('operations.account_activity.runtime_root',return_value=Path('fixture')), \
                  patch('operations.account_activity.read_private',side_effect=[
-                     {'heartbeat_at':(now-timedelta(seconds=age)).isoformat(),'state':state,'routes':{'-123':stream}},
+                     {'heartbeat_at':(now-timedelta(seconds=age)).isoformat(),'state':state,'routes':{'-123':stream},'pending':215},
                      {'heartbeat_at':now.isoformat(),'state':'RUNNING','account_id':'fixture','epoch':2},
                      {'execution_paused':False}]):
-                controls.filter.return_value.values_list.return_value=[('fixture','running')]
+                controls.filter.return_value.annotate.return_value.values_list.return_value=[('fixture','running',8,True)]
                 leases.filter.return_value.values_list.return_value=[('fixture',2)]
-                processes.filter.return_value=[]
+                processes.filter.return_value=[SimpleNamespace(account_id='fixture',state='RUNNING',revision=8,code='PROCESS_ALIVE_READINESS_SEPARATE')]
                 deliveries.filter.return_value.values_list.return_value.annotate.return_value=[]
                 result=activities([account],include_access=False)['fixture']
                 self.assertEqual(result['state'],expected)
                 self.assertEqual(result['execution_connected'],expected=='Listening for signals')
+                self.assertFalse(result['resume_pending'])
+                if state=='WAITING_FOR_GATEWAY':
+                    self.assertIn('Messages queued: 215',result['message'])
 
     def status(self, heartbeat, *, paused=False, lease=True):
         started=datetime(2026,11,8,16,tzinfo=timezone.utc)

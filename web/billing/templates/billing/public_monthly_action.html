@@ -1,0 +1,4 @@
+{% if initial_checkout and initial_package_key == plan.quote_package.catalogue_key|default:plan.quote_package.pk %}<a class="{% if price.discount %}th-btn{% else %}btn btn--primary btn--block{% endif %}" href="{% url 'invoice-checkout' initial_checkout.pk %}">View payment status</a>
+    {% elif active_package_key == plan.quote_package.catalogue_key|default:plan.quote_package.pk %}
+    <button class="{% if price.discount %}th-btn{% else %}btn btn--secondary btn--block{% endif %}" type="button" disabled>Current package</button>
+    {% else %}<a class="{% if price.discount %}th-btn{% else %}btn {% if pricing_detail %}btn--primary{% else %}btn--secondary{% endif %} btn--block{% endif %}" href="{% url 'select-offer' plan.pk %}">Choose {{ plan.name }}</a>{% endif %}

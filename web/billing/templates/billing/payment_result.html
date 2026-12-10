@@ -1,0 +1,9 @@
+{% extends 'billing/shell.html' %}{% load static %}
+{% block billing_header %}{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/payment_result.css' %}">{% endblock %}
+{% block billing_body %}
+<div id="payment-result" aria-live="polite">
+  {% include 'billing/payment_result_card.html' %}
+</div>
+<script src="{% static 'billing/payment_result.js' %}" defer></script>
+{% endblock %}

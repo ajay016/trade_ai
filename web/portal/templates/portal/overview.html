@@ -1,0 +1,28 @@
+<header class="overview-hero">
+  <div class="overview-intro">
+    <p class="overview-role">{% if root %}Owner workspace{% else %}Customer workspace{% endif %}</p>
+    <h1>Overview</h1>
+    <div class="overview-links">
+      <a class="overview-primary" href="/accounts/">Manage accounts <span aria-hidden="true">↗</span></a>
+      <a href="/trades/">Trade reports <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <dl class="overview-totals">
+    <div><dt>Registered accounts</dt><dd>{{ account_count }}</dd></div>
+    <div><dt>Accounts with broker reports</dt><dd>{{ captured_accounts }} {% if account_count %}<small>/ {{ account_count }}</small>{% endif %}</dd></div>
+  </dl>
+</header>
+<nav class="overview-tools" aria-label="Workspace shortcuts">
+  {% if root %}
+  <a href="/controllers/setup/"><strong>Account setup</strong><span>Review connection readiness</span></a>
+  <a href="/users/"><strong>Customers</strong><span>Accounts, packages and payments</span></a>
+  {% else %}
+  <a href="/billing/offers/"><strong>Packages</strong><span>Compare prices and account limits</span></a>
+  {% endif %}
+  <a href="/subscription/"><strong>Subscription</strong><span>Access dates and invoices</span></a>
+  <a href="/{% if root %}incidents{% else %}notifications{% endif %}/"><strong>Activity</strong><span>Account events and service updates</span></a>
+</nav>
+<div class="overview-accounts">
+  <h2>Your accounts</h2><a href="/accounts/">{% if account_count %}View all {{ account_count }}{% else %}Open accounts{% endif %} <span aria-hidden="true">→</span></a>
+</div>
+{% include 'portal/account_cards.html' %}

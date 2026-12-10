@@ -1,6 +1,8 @@
 """Self-service MFA backup codes and bounded recovery challenge screens."""
 from django.core.exceptions import ValidationError, ImproperlyConfigured
 from django.shortcuts import render, redirect
+from django.http import HttpResponseBadRequest
+from .tables import paginate_ordered
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -35,10 +37,14 @@ def security(request):
         'mfa_codes_replaced':'Backup codes replaced', 'mfa_recovery_started':'Authenticator recovery started',
         'mfa_recovery_completed':'Replacement authenticator verified', 'mfa_verified':'Authenticator code verified',
         'mfa_rejected':'Authenticator code rejected', 'mfa_enrolled':'Authenticator enrolled', 'mfa_reset':'Authenticator reset'}
-    events=list(AuthenticationAudit.objects.filter(user=request.user).order_by('-recorded_at', '-pk')[:10])
+    try:
+        events, paging = paginate_ordered(request,AuthenticationAudit.objects.filter(user=request.user)
+                                         .order_by('-recorded_at','-pk'),prefix='security_')
+    except ValueError:
+        return HttpResponseBadRequest('Invalid security history page.')
     for event in events:event.display_label=labels.get(event.action,event.action.replace('_',' ').capitalize())
     return render(request, 'portal/security.html', dict(title='Security', page='profile', error=error, codes=codes,
-        remaining=remaining, device=device, events=events))
+        remaining=remaining, device=device, events=events, paging=paging))
 
 
 @never_cache

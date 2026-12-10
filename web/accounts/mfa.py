@@ -90,6 +90,11 @@ def verify_root_code(user, code, *, at=None, expected_version=None):
 def mfa_session_valid(request):
     if not settings.REQUIRE_ROOT_MFA:
         return True
+    email_proof = request.session.get('customer_email_mfa')
+    if email_proof and request.user.is_authenticated and not request.user.is_superuser and not request.user.is_staff and request.user.email_verified_at:
+        from .web_login import device_version
+        if email_proof == [str(request.user.public_id), request.user.email, device_version(request.user)]:
+            return True
     try:
         version = uuid.UUID(str(request.session.get("root_mfa_version", "")))
     except ValueError:

@@ -27,6 +27,7 @@ def write_diagnostic_report(
     if artifact_source not in {
         "xauusd_fixed_barrier_geometry_continuation_audit",
         "xauusd_generation2_lifecycle_60m_robustness_audit",
+        "xauusd_multitimeframe_regime_audit",
     }:
         raise ValueError("unsupported diagnostic artifact source")
     target = output_root / diagnostic_id

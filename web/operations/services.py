@@ -5,7 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
-from .models import PlatformControl, CommandBatch, ExecutionCommand, AccountLease, CommandTransition
+from .models import CommandBatch, ExecutionCommand, AccountLease, CommandTransition
 
 
 def _root(actor):
@@ -24,20 +24,14 @@ def request_simulation(actor, request_id, action, reason, account=None):
     if action == "close_all" and account is not None:
         raise ValidationError("Close all is a global operation")
     scope = str(account.pk) if account else "all"
-    # The singleton serializes batches and latching. Every future entry adapter must
-    # check this latch; today all commands are isolated simulations only.
-    PlatformControl.objects.get_or_create(pk=1)
-    control = PlatformControl.objects.select_for_update().get(pk=1)
+    # Serialize a runner's idempotency keys without touching live trading state.
+    actor._meta.model.objects.select_for_update().get(pk=actor.pk)
     old = CommandBatch.objects.filter(actor=actor, request_id=request_id).first()
     if old:
         if not old.simulated or (old.action, old.scope, old.reason) != (action, scope, reason.strip()):
             raise ValidationError("Request identifier reused with a changed command")
         return old, False
     batch = CommandBatch.objects.create(actor=actor, request_id=request_id, action=action, scope=scope, reason=reason.strip())
-    if action == "close_all":
-        control.entries_blocked = True
-        control.stop_epoch += 1
-        control.save()
     accounts = TradingAccount.objects.filter(pk=account.pk) if account else TradingAccount.objects.all()
     for target in accounts.order_by("pk"):
         command = ExecutionCommand.objects.create(batch=batch, account=target)

@@ -89,6 +89,36 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
         BrokerEnrollment.objects.filter(account=self.a).update(code='LIVE_LOGIN_VERIFIED')
         self.test_resume_renews_expired_exact_policy_once_without_starting_or_sending()
 
+    @override_settings(WORKER_GATEWAY_ENABLED=True,NATIVE_GRANTS_ENABLED=True,LIVE_SIGNALS_ENABLED=True)
+    def test_owner_cold_start_reissues_exact_expired_manifest_only_for_running_intent(self):
+        from .account_supervisor import Supervisor
+        self.a.owner=self.root
+        self.a.save(update_fields=['owner'])
+        row=self.approve(self.prepare(self.stage()))
+        expiry=self.now-timedelta(hours=1)
+        row.manifest['expires_at']=expiry.isoformat()
+        row.digest=service.digest(row.manifest)
+        row.save()
+        approval=AccountExecutionApproval.objects.get(pk=self.a.pk)
+        approval.expires_at=expiry
+        approval.manifest_digest=row.digest
+        approval.save()
+        control=AccountRuntimeControl.objects.create(account=self.a,desired='stopped')
+        def inspect(path):
+            value=json.loads(path.read_bytes())
+            return dict(account_id=str(self.a.pk),settings_digest=value['settings_digest'],
+                        identity=value['binding']['identity_fingerprint'],terminal_path=value['binding']['terminal_path'],
+                        expires_at=value['expires_at'],key_id=value['key_id'],manifest_digest=service.digest(value))
+        supervisor=Supervisor(self.h.pk,self.runtime/'configs',inspector=inspect)
+        with self.assertRaisesMessage(ValidationError,'ACCOUNT_EXECUTION_APPROVAL_REQUIRED'):
+            supervisor.prepared(self.a.pk,self.h,self.now)
+        control.desired='running';control.save()
+        path,_=supervisor.prepared(self.a.pk,self.h,self.now)
+        approval.refresh_from_db()
+        self.assertGreater(approval.expires_at,self.now)
+        self.assertEqual(json.loads(path.read_bytes()),{**row.manifest,'expires_at':approval.expires_at.isoformat()})
+        self.assertFalse(AccountProcess.objects.filter(account=self.a).exists())
+
     def test_opt_in_renewal_keeps_settings_and_pins_existing_worker_and_key(self):
         from .approval_renewal import renew_if_delegated
         from .models import BrokerAutomationPreset

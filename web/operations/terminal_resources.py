@@ -91,9 +91,13 @@ def collect(actor,request_id,*,sampler=None):
         with connection.cursor() as cursor:cursor.execute('SELECT pg_advisory_unlock(%s)',[key])
 
 
-def history(actor):
+def sample_history(actor):
     _root(actor)
-    return TerminalResourceSample.objects.order_by('-pk')[:20]
+    return TerminalResourceSample.objects.order_by('-pk')
+
+
+def history(actor):
+    return sample_history(actor)[:20]
 
 
 def baselines(samples):

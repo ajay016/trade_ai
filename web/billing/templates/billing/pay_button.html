@@ -1,0 +1,4 @@
+{% url 'invoice-checkout' pay_invoice_id as invoice_url %}
+<form method="post" action="{{ pay_target|default:invoice_url }}" class="direct-payment" data-partner-payment="{{ pay_target|default:invoice_url }}">
+  {% csrf_token %}<button type="submit" name="action" value="pay" class="button {{ pay_class|default:'primary' }}">{{ pay_label|default:"Pay now" }}</button>
+</form>

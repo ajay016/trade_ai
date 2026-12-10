@@ -23,6 +23,7 @@ def write_feature_dataset(
     request: Mapping[str, Any],
     rows: Iterable[Mapping[str, Any]],
     feature_names: Iterable[str],
+    source: str = "xauusd_m1_checkpoint_features",
 ) -> Path:
     """Atomically write one immutable compressed feature dataset."""
 
@@ -63,7 +64,7 @@ def write_feature_dataset(
                 handle.write(json.dumps(row, separators=(",", ":")) + "\n")
         manifest = {
             "schema_version": 1,
-            "source": "xauusd_m1_checkpoint_features",
+            "source": source,
             "dataset_id": dataset_id,
             "request_sha256": _sha256(request_path),
             "row_count": row_count,

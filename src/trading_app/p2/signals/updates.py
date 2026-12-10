@@ -7,6 +7,9 @@ def provider_update(lines, number):
     # Reviewed cancellation requires a native reply in parser.py. It cannot
     # cancel another pending order merely because its direction matches.
     cancel = [x.rstrip('.!') for x in lines]
+    if len(cancel)==1:
+        short=re.fullmatch(r'REMOVE (?:THE )?(BUY|SELL)[ -]LIMIT',cancel[0])
+        if short:return {'action':'CANCEL','side':short[1]}
     if cancel in (["REMOVE THE GOLD SELL LIMIT WHICH WE SET LAST NIGHT"],
                   ["REMOVE THE GOLD SELL LIMIT WHICH WE SET LAST NIGHT",
                    "GOLD IS FORMING HIGHER SUPPORT HERE"]):

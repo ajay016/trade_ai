@@ -3,6 +3,14 @@ from django.conf import settings
 from django.db import models
 
 
+class TradeGroupSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    trades_per_group = models.PositiveSmallIntegerField(default=2, choices=[(2, "2 trades"), (3, "3 trades")])
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(trades_per_group__in=(2, 3)), name="ops_valid_group_size")]
+
+
 class PlatformControl(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     entries_blocked = models.BooleanField(default=True)
@@ -89,9 +97,50 @@ class WorkerHost(models.Model):
     def label(self):
         return self.display_name or ('This Windows computer' if self.name=='local-pc' else self.name.replace('-',' ').title())
 
+    def used_slots(self):
+        return self.slots.filter(parked__isnull=True).count()
+
     class Meta:
         constraints = [models.CheckConstraint(condition=models.Q(capacity__gte=1, capacity__lte=300), name='fleet_host_capacity_bounds'),
                        models.CheckConstraint(condition=models.Q(concurrency__gte=1, concurrency__lte=16), name='fleet_host_concurrency_bounds')]
+
+
+class WindowsSeat(models.Model):
+    """One promised installation. A bound physical terminal consumes the same seat."""
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT, related_name='bookings')
+    account = models.OneToOneField('trading.TradingAccount', null=True, on_delete=models.SET_NULL)
+
+
+class CapacityNotice(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    stage = models.CharField(max_length=20)
+    required = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['owner', 'stage'], condition=models.Q(resolved_at=None),
+                                                name='one_open_capacity_notice')]
+
+
+class CapacityDelivery(models.Model):
+    notice = models.ForeignKey(CapacityNotice, on_delete=models.CASCADE, related_name='deliveries')
+    channel = models.CharField(max_length=12)
+    destination = models.CharField(max_length=254)
+    attempts = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(db_index=True)
+    sent_at = models.DateTimeField(null=True)
+    issue = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['notice', 'channel', 'destination'], name='capacity_delivery_once')]
+
+
+class CapacitySettings(models.Model):
+    extra_emails = models.TextField(blank=True)
+    telegram_enabled = models.BooleanField(default=True)
+    telegram_chat = models.CharField(max_length=32, blank=True)
 
 
 class TerminalSlot(models.Model):
@@ -109,6 +158,12 @@ class TerminalSlot(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['host', 'name'], name='fleet_slot_name_once'),
                        models.UniqueConstraint(fields=['host', 'terminal_path'], name='fleet_terminal_path_once')]
+
+
+class ParkedTerminal(models.Model):
+    """Retain the private installation and its original binding while releasing host capacity."""
+    slot = models.OneToOneField(TerminalSlot, primary_key=True, on_delete=models.CASCADE, related_name='parked')
+    was_enabled = models.BooleanField()
 
 
 class TerminalCleanup(models.Model):
@@ -258,6 +313,70 @@ class LiveSignalReceipt(models.Model):
     class Meta:
         constraints=[models.UniqueConstraint(fields=['stream','event_key'],name='live_event_once'),
                      models.UniqueConstraint(fields=['stream','sequence'],name='live_arrival_once')]
+
+
+class SignalFallbackReview(models.Model):
+    receipt = models.OneToOneField(LiveSignalReceipt, on_delete=models.CASCADE, related_name="fallback_review")
+    revision_key = models.CharField(max_length=64, db_index=True)
+    state = models.CharField(max_length=40)
+    model = models.CharField(max_length=100, blank=True)
+    deadline = models.DateTimeField()
+    proposal = models.JSONField(default=dict)
+    elapsed_ms = models.PositiveIntegerField(null=True)
+
+    @property
+    def proposed_actions(self):
+        names = {"close": "Close", "move_sl": "Move stop-loss", "move_sl_to_entry": "Move stop-loss to entry",
+                 "move_tp": "Move take-profit", "hold": "Hold"}
+        for action in self.proposal.get("actions", []):
+            scope = {"trade_group":"trade group", "all_on_side":"all groups on this side", "unclear":"unclear scope"}
+            allocation = {"all_open":"all open legs", "tp1":"TP1", "tp2":"TP2"}
+            details = [names[action["action"]], scope[action["scope"]], allocation[action["allocation"]]]
+            if action["side"] != "unspecified":
+                details.append(action["side"].upper())
+            if action["price"]:
+                details.append(action["price"])
+            yield dict(label=" · ".join(details), evidence=action["evidence"], condition=action["condition"])
+
+    @property
+    def explanation(self):
+        return {
+            "local_parser": "Handled by the local parser",
+            "gold_weekend_closed": "Skipped during the gold market weekend closure",
+            "candidate": "Eligible for interpretation",
+            "ineligible_source": "Source ineligible for interpretation",
+            "ineligible_text": "Text skipped by local checks",
+            "no_trade_instruction": "No actionable trade wording",
+            "report": "Channel result report",
+            "running": "Interpreting channel message",
+            "proposal": "Model proposed an instruction",
+            "unclear": "Model found the instruction unclear",
+            "no_instruction": "Model found no instruction",
+            "expired": "Interpretation window expired",
+            "duplicate": "Revision already considered",
+            "superseded": "A newer channel message arrived",
+            "cooldown": "API calls temporarily paused after a failure",
+            "timeout": "OpenAI did not respond in time",
+            "quota_or_rate_limit": "OpenAI quota or rate limit reached",
+            "insufficient_quota": "OpenAI reported insufficient API credit or quota",
+            "missing_key": "OpenAI key missing",
+            "invalid_key": "OpenAI rejected the key",
+            "permission_denied": "OpenAI denied the request",
+            "refusal": "Model declined to interpret the message",
+            "incomplete": "OpenAI returned an incomplete response",
+            "invalid_output": "Response failed validation",
+            "unavailable": "Could not reach OpenAI",
+            "service_error": "OpenAI service error",
+            "internal_error": "Interpreter failed",
+        }.get(self.state, "Interpretation unavailable")
+
+
+class SignalFallbackService(models.Model):
+    """Singleton used only by interpreter processes; never locked by trading workers."""
+    failures = models.PositiveIntegerField(default=0)
+    cooldown_until = models.DateTimeField(null=True)
+    busy_until = models.DateTimeField(null=True)
+    active_review = models.ForeignKey(SignalFallbackReview, null=True, on_delete=models.SET_NULL)
 
 
 class LiveSignalDelivery(models.Model):

@@ -10,6 +10,7 @@ import time
 from urllib.parse import urlsplit
 from uuid import UUID,uuid4
 from .account_adapter import SendGrant
+from .quote_guard import OwnerEntriesStopped
 from trading_app.p2.shadow.inputs import fingerprint
 
 
@@ -39,6 +40,19 @@ class GrantClient:
             return SendGrant(**data)
         except (ValueError,TypeError):raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
 
+    def entry_group(self, binding, account_key, settings_digest, requests):
+        digests = [fingerprint(r) for r in requests]
+        data = self.post(f'/v1/accounts/{binding.account_id}/native-grant/', dict(
+            epoch=self.epoch, operation='entry', request_digests=digests, account_key=account_key,
+            settings_digest=settings_digest, identity=binding.identity_fingerprint, terminal_path=binding.terminal_path))
+        try:
+            grants = [SendGrant(**row) for row in data['grants']]
+            if [g.request_digest for g in grants] != digests:
+                raise ValueError
+            return dict(zip(digests, grants))
+        except (KeyError, TypeError, ValueError):
+            raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
+
     def post(self,target,payload,*,limit=4096):
         body=json.dumps(payload,sort_keys=True,separators=(',',':')).encode()
         stamp=str(int(time.time()));nonce=uuid4().hex
@@ -61,6 +75,9 @@ class GrantClient:
         try:
             connection.request('POST',target,body=body,headers=headers)
             response=connection.getresponse();raw=response.read(limit+1)
+            if (response.status==409 and len(raw)<=limit and target.endswith('/native-grant/')
+                    and payload.get('operation')=='entry' and json.loads(raw)=={'error':'OWNER_ENTRIES_STOPPED'}):
+                raise OwnerEntriesStopped()
             if response.status!=200 or len(raw)>limit:raise ValueError
             def unique(pairs):
                 result={}
@@ -71,6 +88,8 @@ class GrantClient:
             data=json.loads(raw,object_pairs_hook=unique)
             if not isinstance(data,dict):raise ValueError
             return data
+        except OwnerEntriesStopped:
+            raise
         except (OSError,ValueError,TypeError,http.client.HTTPException):
             raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
         finally:connection.close()

@@ -1,5 +1,7 @@
 import uuid
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
+from datetime import timezone as utc
+from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -9,6 +11,14 @@ from django.db.models import Q, F
 
 
 class PackageVersion(models.Model):
+    EVENTS = [('halloween','Halloween'), ('christmas','Christmas'), ('new_year','New Year'),
+              ('black_friday','Black Friday'), ('anniversary','Anniversary'), ('other','Other')]
+    DISCOUNT_FIELDS = ('discount_percent', 'discount_reason', 'discount_end')
+    discount_percent = models.DecimalField('Discount (%)', max_digits=5, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal('0.01')), MaxValueValidator(100)])
+    discount_reason = models.CharField('Discount occasion', max_length=16, choices=EVENTS, blank=True)
+    discount_end = models.DateField('Last discount day (UTC)', null=True, blank=True)
+    description = models.TextField(blank=True, default='', max_length=24000)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=80)
     version = models.PositiveIntegerField(default=1)
@@ -20,39 +30,101 @@ class PackageVersion(models.Model):
     currency = models.CharField(max_length=4, default="USD", validators=[RegexValidator(r"^(?:[A-Z]{3}|USDT)$")])
     bundle_size = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(1000)])
     active = models.BooleanField(default=True)
+    catalogue_key = models.UUIDField(null=True, blank=True, editable=False, db_index=True)
+    historical_terms = models.BooleanField(default=False, editable=False)
+    removed_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    @classmethod
+    def catalogue_record(cls, identifier, *, lock=False):
+        rows = cls.objects.select_for_update() if lock else cls.objects.all()
+        requested = rows.get(pk=identifier)
+        if requested.historical_terms:
+            return rows.get(catalogue_key=requested.catalogue_key, historical_terms=False)
+        return requested
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["name", "version"], name="package_named_version"),
+        constraints = [models.UniqueConstraint(fields=["name", "version"], condition=Q(historical_terms=False), name="package_current_named_version"),
+                       models.UniqueConstraint(fields=["catalogue_key"], condition=Q(historical_terms=False), name="package_one_catalogue_record"),
+                       models.CheckConstraint(condition=Q(historical_terms=False) | Q(active=False), name="package_history_inactive"),
+                       models.CheckConstraint(condition=Q(removed_at__isnull=True) | Q(active=False), name="removed_package_inactive"),
+                       models.CheckConstraint(condition=(
+                           Q(discount_percent__isnull=True, discount_reason='', discount_end__isnull=True) |
+                           (Q(discount_percent__isnull=False, discount_percent__gt=0, discount_percent__lte=100,
+                              discount_end__isnull=False) & ~Q(discount_reason=''))), name='package_complete_discount'),
                        models.CheckConstraint(condition=Q(price__gt=0) & Q(bundle_size__gte=1) & Q(bundle_size__lte=1000), name="package_positive_terms"),
                        models.CheckConstraint(condition=Q(mode__in=("bundle", "fixed")) | Q(mode="per_account",bundle_size=1), name="package_mode_size"),
                        models.UniqueConstraint(fields=['billing_type'], condition=Q(billing_type='profit_share', active=True), name='one_active_profit_package'),
                        models.CheckConstraint(condition=Q(share_percent__gte=0, share_percent__lte=100, minimum_profit__gte=0), name='profit_terms_range')]
 
     def save(self, *args, **kwargs):
+        from .rich_text import clean_card
+        self.description = clean_card(self.description)
         if not self._state.adding:
             old = type(self).objects.get(pk=self.pk)
             if any(getattr(old,k) != getattr(self,k) for k in ["name","version","mode","price","currency","bundle_size","billing_type","share_percent","minimum_profit"]):
-                raise ValidationError("Published terms are immutable; create a new package version.")
+                raise ValidationError("Use the package editor to update published terms.")
         self.full_clean()
         return super().save(*args, **kwargs)
 
-    def cost(self, slots):
+    def clean(self):
+        super().clean()
+        supplied = (self.discount_percent is not None, bool(self.discount_reason), self.discount_end is not None)
+        if any(supplied) and not all(supplied):
+            raise ValidationError('Set the discount percentage, occasion and last day together, or clear all three.')
+        # Field validation also calls clean() on invalid input. Only perform
+        # currency arithmetic once both numbers fit the supported ranges.
+        valid_price = isinstance(self.price, Decimal) and self.price.is_finite() and 0 < self.price < 100000000
+        percent = self.discount_percent
+        if valid_price and isinstance(percent, Decimal) and percent.is_finite() and 0 < percent < 100:
+            unit = self.discounted_unit()
+            if unit >= self.price:
+                raise ValidationError('Choose a percentage that reduces the unit price by at least one cent.')
+            if unit == 0:
+                raise ValidationError('This price rounds to zero. Choose 100% to waive the fee, or leave at least one cent due.')
+
+    def discounted_unit(self):
+        return (self.price * (100 - self.discount_percent) / 100).quantize(Decimal('.01'), ROUND_HALF_UP)
+
+    def discount(self, slots=1, at=None):
+        """Freeze the unit price first so the displayed unit times the quantity reconciles."""
+        if not self.discount_percent or (at or timezone.now()).astimezone(utc.utc).date() > self.discount_end:
+            return None
+        units = self.billable_units(slots)
+        original = self.price * units
+        unit = self.discounted_unit()
+        total = unit * units
+        return dict(event=self.discount_reason, reason=self.get_discount_reason_display(),
+                    percent=format(self.discount_percent.normalize(), 'f'), ends=self.discount_end.isoformat(),
+                    unit=f'{unit:.2f}', original_unit=f'{self.price:.2f}', original=f'{original:.2f}',
+                    saving=f'{original-total:.2f}', total=f'{total:.2f}')
+
+    @property
+    def effective_price(self):
+        return self.cost(1)
+
+    def cost(self, slots, at=None):
+        promotion = self.discount(slots, at)
+        return Decimal(promotion['total']) if promotion else self.list_cost(slots)
+
+    def list_cost(self, slots):
+        return self.price * self.billable_units(slots)
+
+    def billable_units(self, slots):
         if type(slots) is not int or not 1 <= slots <= 1000:
             raise ValueError("Slots must be an integer from1 to1000")
         if self.billing_type == 'profit_share':
             if slots > self.bundle_size:
                 raise ValueError('This exceeds the profit-sharing account allowance')
-            return self.price
+            return 1
         if self.mode == 'fixed':
             if slots > self.bundle_size:
                 raise ValueError(f'This plan allows up to {self.bundle_size} accounts. Choose a larger package.')
-            return self.price
-        units = (slots + self.bundle_size - 1) // self.bundle_size
-        return self.price * units
+            return 1
+        return (slots + self.bundle_size - 1) // self.bundle_size
 
     def __str__(self):
-        return f"{self.name} v{self.version}"
+        return self.name
 
 
 class SalesEnquiry(models.Model):
@@ -68,18 +140,62 @@ class SalesEnquiry(models.Model):
 
 
 class BillingPolicy(models.Model):
+    trial_description = models.TextField(blank=True, default='', max_length=24000)
+    enterprise_description = models.TextField(blank=True, default='', max_length=24000)
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     trial_days = models.PositiveIntegerField(default=7)
+    trial_account_limit = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(1000)])
     trial_enabled = models.BooleanField(default=True)
     automatic_grace_days = models.PositiveIntegerField(default=1)
     max_extension_days = models.PositiveIntegerField(default=15)
 
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(id=1), name="single_billing_policy"),
+                       models.CheckConstraint(condition=Q(trial_account_limit__range=(1, 1000)), name="trial_account_limit_range"),
                        models.CheckConstraint(condition=Q(max_extension_days__gte=F("automatic_grace_days")), name="grace_within_ceiling")]
 
 
+class CustomerAccessGrant(models.Model):
+    SANDBOX = 'sandbox'
+    FREE = 'free'
+    KINDS = ((SANDBOX, 'Sandbox subscription testers'), (FREE, 'One free account'))
+    email = models.EmailField()
+    kind = models.CharField(max_length=12, choices=KINDS)
+    created_at = models.DateTimeField(auto_now_add=True)
+    ended_at = models.DateTimeField(null=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
+    ended_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name='+')
+    selected_account = models.ForeignKey('trading.TradingAccount', null=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['email','kind'], condition=Q(ended_at__isnull=True),
+                                               name='one_active_customer_email_grant')]
+
+
 class Subscription(models.Model):
+    RENEWAL_NOTICE_DAYS = 10
+
+    def active_catalogue_key(self, at=None):
+        """Paid coverage follows the package family even after a catalogue revision."""
+        now = at or timezone.now()
+        package = self.package
+        if package.billing_type == 'monthly':
+            if not self.paid_through:
+                return None
+            # A prepaid switch becomes effective at its boundary, even before the next billing tick.
+            effective = self.package_changes.filter(
+                state__in=('prepaid_return', 'scheduled', 'prepaid_switch'),
+                invoice__paid_at__isnull=False, invoice__review_required=False,
+                invoice__period_start__lte=now, invoice__service_end__gt=now,
+            ).select_related('target').first()
+            if effective:
+                package = effective.target
+            elif now >= self.paid_through:
+                return None
+        elif not self.profit_started_at or self.profit_started_at > now or self.cancelled_at:
+            return None
+        return package.catalogue_key or package.pk
+
     payment_hold = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
@@ -102,6 +218,34 @@ class Subscription(models.Model):
 
 
 class Invoice(models.Model):
+    REPLACED = 'Superseded by the requested package change. Do not pay this invoice.'
+    CANCELLED_RENEWAL = 'Renewal cancelled before the next billing period. No payment is due.'
+    WITHDRAWN_REASONS = (REPLACED, CANCELLED_RENEWAL)
+
+    @property
+    def test_settlement(self):
+        return (self.payment_reference or '').startswith('sandbox:')
+
+    @property
+    def promotion_covered(self):
+        return bool(self.paid_at and self.discount_terms and self.amount == 0)
+
+    @property
+    def withdrawn(self):
+        return self.review_required and self.review_reason in self.WITHDRAWN_REASONS
+
+    upgrade_terms = models.JSONField(null=True, editable=False)
+    discount_terms = models.JSONField(null=True, editable=False)
+    billed_package = models.ForeignKey(PackageVersion, null=True, editable=False, on_delete=models.PROTECT)
+    billed_slots = models.PositiveIntegerField(null=True, editable=False)
+
+    @property
+    def billed_units(self):
+        if self.billed_package_id and self.billed_slots:
+            size = self.billed_package.bundle_size
+            return (self.billed_slots + size - 1) // size
+
+    issued_at = models.DateTimeField(null=True, blank=True)
     correction_day=models.ForeignKey('DailyProfit',on_delete=models.PROTECT,null=True,related_name='correction_invoices')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     subscription = models.ForeignKey(Subscription, on_delete=models.PROTECT, related_name="invoices")
@@ -122,7 +266,8 @@ class Invoice(models.Model):
 
     class Meta:
         ordering = ["period_start"]
-        constraints = [models.UniqueConstraint(fields=["subscription","kind","period_start"],name="subscription_charge_period_once"),
+        constraints = [models.UniqueConstraint(fields=["subscription","kind","period_start"],name="subscription_charge_period_once",
+                       condition=~Q(review_required=True, review_reason__in=('Superseded by the requested package change. Do not pay this invoice.', 'Renewal cancelled before the next billing period. No payment is due.'))),
                        models.CheckConstraint(condition=Q(period_end__gt=F("period_start")),name="invoice_positive_period"),
                        models.CheckConstraint(condition=Q(access_end__lte=F("maximum_access_end")),name="invoice_access_ceiling")]
 
@@ -278,7 +423,7 @@ class PackageChange(models.Model):
     invoice=models.OneToOneField(Invoice,on_delete=models.PROTECT,null=True,related_name='package_change')
     completed_at=models.DateTimeField(null=True)
     class Meta:
-        constraints=[models.UniqueConstraint(fields=['subscription'],condition=Q(state__in=['waiting','payment']),name='one_pending_package_change')]
+        constraints=[models.UniqueConstraint(fields=['subscription'],condition=Q(state__in=['waiting','payment','scheduled']),name='one_pending_package_change')]
 
 
 class PackageAccountChoice(models.Model):
@@ -287,3 +432,16 @@ class PackageAccountChoice(models.Model):
     selected = models.BooleanField(default=False)
     retry_at = models.DateTimeField(null=True, db_index=True)
     generation = models.UUIDField(default=uuid.uuid4)
+
+
+class WebsitePolicy(models.Model):
+    slug = models.SlugField(primary_key=True)
+    body = models.TextField()
+    revision = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class WebsiteOperator(models.Model):
+    name = models.CharField(max_length=180)
+    country = models.CharField(max_length=100)
+    email = models.EmailField()

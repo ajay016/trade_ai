@@ -1,0 +1,17 @@
+.card-editor { grid-column: 1 / -1; min-width: 0; width: 100%; color: var(--desk-ink); }
+.card-editor > label { font-weight: 650; }
+.card-editor > small { display: block; margin: .25rem 0 .75rem; color: var(--desk-muted); }
+.card-editor [hidden] { display: none !important; }
+.card-editor textarea { width: 100%; }
+.card-editor .ql-toolbar.ql-snow { padding: .45rem; background: var(--desk-band); border-color: var(--desk-line); border-radius: .75rem .75rem 0 0; }
+.card-editor .ql-container.ql-snow { border-color: var(--desk-line); border-radius: 0 0 .75rem .75rem; height: auto; }
+.card-editor .ql-editor { min-height: 9rem; max-height: 20rem; overflow-y: auto; font: 400 .95rem/1.55 system-ui,sans-serif; }
+.app .card-editor .ql-toolbar button { min-width: 0; min-height: 0; margin: 0; border: 0; border-radius: .25rem; background: transparent; box-shadow: none; }
+.card-editor .ql-snow .ql-stroke { stroke: var(--desk-ink); }
+.card-editor .ql-snow .ql-fill { fill: var(--desk-ink); }
+.card-editor .ql-snow .ql-picker { color: var(--desk-ink); }
+.card-editor .ql-snow :is(.ql-picker-options,.ql-tooltip) { background: var(--desk-surface); color: var(--desk-ink); border-color: var(--desk-line); }
+.card-editor .ql-toolbar .ql-formats { margin-right: .4rem; }
+[data-discount-preview]:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem .8rem; border-radius: .75rem; padding: .8rem 1rem; background: #202520; color: #f1eedb; grid-column: 1 / -1; }
+[data-discount-preview] strong { color: #cdf22b; font-variant-numeric: tabular-nums; }
+[data-discount-preview] del { color: #c5c7b9; }

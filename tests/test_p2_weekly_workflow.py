@@ -108,34 +108,45 @@ class WeeklyNativeTests(TestCase):
         self.c.persist([first,last]);self.c.reconcile()
         self.assertEqual(len(self.f.calls),3)
 
-    def test_split_close_does_not_close_both_before_allocation_arrives(self):
+    def test_standalone_close_here_closes_group_and_later_fragment_is_inert(self):
         self.update('Close here')
-        self.assertFalse(self.f.calls)
+        self.assertEqual(len(self.f.calls),2)
+        self.assertFalse(self.f.f.f.positions)
         self.tick();last=self.update('Tp 1',mid=4)
         self.assertEqual(len(self.f.calls),2)
-        self.assertEqual(len(self.f.f.f.positions),1)
         self.c.persist([last]);self.assertEqual(len(self.f.calls),2)
+
+    def test_allocation_in_same_message_limits_the_close(self):
+        self.update('Close here\nTP 1')
+        self.assertEqual(len(self.f.f.f.positions),1)
 
     def test_backfill_first_half_cannot_enable_live_fragment(self):
         self.update('Close here',capture_mode=CaptureMode.BACKFILL)
         self.tick();self.update('Tp 1',mid=4)
         self.assertFalse(self.f.calls)
 
-    def test_intervening_command_breaks_fragment_reference(self):
+    def test_followup_fragment_never_reopens_completed_group_close(self):
         self.update('Close here');self.tick();self.update('Keep gold buys open',mid=4)
         self.tick();self.update('Tp 1',mid=5)
-        self.assertFalse(self.f.calls)
+        self.assertEqual([op['action'] for op in self.f.calls],[1,1])
+        self.assertFalse(self.f.f.f.positions)
 
-    def test_conditional_closes_report_block_without_immediate_send(self):
-        self.update('Close around entry now\nBad volume now')
-        self.assertFalse(self.f.calls)
-        events=list(read(self.f.b)['events'].values())
-        self.assertIn('PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY',events[-1]['outcomes'])
+    def test_around_entry_at_better_bid_closes_only_once(self):
+        targets = {p.ticket for p in self.f.f.f.positions}
+        event = self.update('Close around entry now\nBad volume now')
+        self.assertEqual({r['position'] for r in self.f.calls}, targets)
+        self.assertFalse(self.f.f.f.positions)
+        self.c.persist([event])
+        self.assertEqual(len(self.f.calls), 2)
 
-    def test_unspecified_tp_claim_cannot_protect_unconfirmed_runner(self):
-        self.update('TP HIT\n+ 40 pips\nMove sl to entry')
+    def test_tp_claim_alone_cannot_close_but_explicit_stop_is_honored(self):
+        self.f.m.raw.bid, self.f.m.raw.ask = 3005, 3005.2
+        self.update('TP HIT\n+ 40 pips')
         self.assertFalse(self.f.calls)
-        self.assertTrue(all(p.sl==2990 for p in self.f.f.f.positions))
+        self.tick()
+        self.update('TP HIT\n+ 40 pips\nMove sl to entry', mid=4)
+        self.assertEqual(len(self.f.f.f.positions), 2)
+        self.assertTrue(all(p.sl == p.price_open for p in self.f.f.f.positions))
 
     def test_corrected_sl_preserves_original_directive_and_risk_cap(self):
         self.f.m.raw.bid=3007;self.f.m.raw.ask=3007.2

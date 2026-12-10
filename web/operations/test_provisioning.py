@@ -125,7 +125,10 @@ class PreparationTests(PreparationFixtures, TestCase):
         prepare(self.root, self.a.pk, self.template.pk)
         prepare(self.root, self.b.pk, self.template.pk)
         c = account(self.user, 103); enqueue(c)
-        with self.assertRaisesMessage(ValidationError, 'WAITING_CAPACITY'):
+        from .provisioning import check_registration_capacity
+        with self.assertRaisesMessage(ValidationError, 'Please wait'):
+            check_registration_capacity(c.broker)
+        with self.assertRaisesMessage(ValidationError, 'Please wait'):
             prepare(self.root, c.pk, self.template.pk)
         self.a.broker = 'Other'; self.a.save()
         with self.assertRaises(ValidationError): prepare(self.root, self.a.pk, self.template.pk)

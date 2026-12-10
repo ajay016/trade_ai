@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "source": "xauusd_icmarkets_standard_research_registry",
+  "scope": "ICMARKETS_STANDARD_XAUUSD_INSPECTED_DEVELOPMENT_MODEL_AND_CANDIDATE_BRANCHES",
+  "instrument": "XAUUSD",
+  "broker": "ICMarkets Demo",
+  "pricing_type": "STANDARD",
+  "branches": [
+    {
+      "branch_id": "corrected_fixed_barrier_logistic",
+      "title": "Corrected Standard fixed-barrier logistic classifier",
+      "category": "ENTRY_BASELINE",
+      "artifact_id": "icmarkets-xauusd-standard-logistic-baseline-01",
+      "artifact_path": "data/models/xauusd/logistic/icmarkets-xauusd-standard-logistic-baseline-01",
+      "decision": "REJECTED",
+      "reason": "VALIDATION_AND_TEST_SCREENING_UTILITY_REMAINED_NEGATIVE"
+    },
+    {
+      "branch_id": "corrected_lifecycle_logistic",
+      "title": "Corrected Standard price-only lifecycle logistic",
+      "category": "LIFECYCLE_BASELINE",
+      "artifact_id": "icmarkets-xauusd-standard-lifecycle-logistic-01",
+      "artifact_path": "data/models/xauusd/lifecycle_logistic/icmarkets-xauusd-standard-lifecycle-logistic-01",
+      "decision": "REJECTED",
+      "reason": "POSITIVE_VALIDATION_UTILITY_REVERSED_TO_NEGATIVE_TEST_UTILITY_AT_ALL_HORIZONS"
+    },
+    {
+      "branch_id": "corrected_lifecycle_macro_logistic",
+      "title": "Corrected Standard price-plus-macro lifecycle logistic",
+      "category": "LIFECYCLE_MACRO_ABLATION",
+      "artifact_id": "icmarkets-xauusd-standard-lifecycle-macro-logistic-01",
+      "artifact_path": "data/models/xauusd/lifecycle_macro_logistic/icmarkets-xauusd-standard-lifecycle-macro-logistic-01",
+      "decision": "REJECTED",
+      "reason": "MACRO_IMPROVED_SOME_HORIZONS_BUT_TEST_UTILITY_REMAINED_NEGATIVE"
+    },
+    {
+      "branch_id": "corrected_lifecycle_boosted",
+      "title": "Corrected Standard nonlinear lifecycle tree",
+      "category": "LIFECYCLE_NONLINEAR_BASELINE",
+      "artifact_id": "icmarkets-xauusd-standard-lifecycle-boosted-01",
+      "artifact_path": "data/models/xauusd/lifecycle_boosted/icmarkets-xauusd-standard-lifecycle-boosted-01",
+      "decision": "REJECTED",
+      "reason": "FAILED_ALL_HORIZON_PROFITABILITY_REFERENCE_AND_STABILITY_GATE"
+    },
+    {
+      "branch_id": "generation2_lifecycle_logistic",
+      "title": "Generation-two price-only lifecycle logistic",
+      "category": "GENERATION2_LIFECYCLE_BASELINE",
+      "artifact_id": "icmarkets-xauusd-generation2-lifecycle-logistic-01",
+      "artifact_path": "data/models/xauusd/generation2_lifecycle_logistic/icmarkets-xauusd-generation2-lifecycle-logistic-01",
+      "decision": "REJECTED",
+      "reason": "ONE_OR_MORE_DEVELOPMENT_VALIDATIONS_FAILED_ALWAYS_CLOSE"
+    },
+    {
+      "branch_id": "generation2_lifecycle_macro_logistic",
+      "title": "Generation-two price-plus-macro lifecycle logistic",
+      "category": "GENERATION2_LIFECYCLE_MACRO_ABLATION",
+      "artifact_id": "icmarkets-xauusd-generation2-lifecycle-macro-logistic-01",
+      "artifact_path": "data/models/xauusd/generation2_lifecycle_macro_logistic/icmarkets-xauusd-generation2-lifecycle-macro-logistic-01",
+      "decision": "REJECTED",
+      "reason": "PAIRED_MACRO_DEVELOPMENT_GATE_FAILED"
+    },
+    {
+      "branch_id": "generation2_lifecycle_position_day_robustness",
+      "title": "Generation-two 60-minute position/day robustness audit",
+      "category": "GENERATION2_LIFECYCLE_ROBUSTNESS",
+      "artifact_id": "icmarkets-xauusd-generation2-lifecycle-60m-robustness-01",
+      "artifact_path": "data/research/xauusd/generation2_lifecycle_robustness/icmarkets-xauusd-generation2-lifecycle-60m-robustness-01",
+      "decision": "REJECTED",
+      "reason": "POSITION_DAY_OR_CONCENTRATION_REQUIREMENT_FAILED"
+    },
+    {
+      "branch_id": "generation2_entry_logistic",
+      "title": "Generation-two entry logistic",
+      "category": "GENERATION2_ENTRY_BASELINE",
+      "artifact_id": "icmarkets-xauusd-generation2-entry-logistic-01",
+      "artifact_path": "data/models/xauusd/generation2_entry_logistic/icmarkets-xauusd-generation2-entry-logistic-01",
+      "decision": "REJECTED",
+      "reason": "ENTRY_DEVELOPMENT_GATE_FAILED"
+    },
+    {
+      "branch_id": "generation2_entry_boosted",
+      "title": "Generation-two nonlinear entry tree",
+      "category": "GENERATION2_ENTRY_NONLINEAR_BASELINE",
+      "artifact_id": "icmarkets-xauusd-generation2-entry-boosted-01",
+      "artifact_path": "data/models/xauusd/generation2_entry_boosted/icmarkets-xauusd-generation2-entry-boosted-01",
+      "decision": "REJECTED",
+      "reason": "BOOSTED_ENTRY_DEVELOPMENT_GATE_FAILED"
+    },
+    {
+      "branch_id": "generation2_microstructure_expected_utility",
+      "title": "Generation-two M1 plus tick-microstructure expected utility",
+      "category": "GENERATION2_MICROSTRUCTURE_ABLATION",
+      "artifact_id": "icmarkets-xauusd-microstructure-expected-utility-01",
+      "artifact_path": "data/models/xauusd/microstructure_expected_utility/icmarkets-xauusd-microstructure-expected-utility-01",
+      "decision": "REJECTED",
+      "reason": "MICROSTRUCTURE_DEVELOPMENT_GATE_FAILED"
+    }
+  ],
+  "final_decision": {
+    "status": "NO_CURRENT_CANDIDATE_PROMOTED",
+    "reason": "ALL_INSPECTED_ICMARKETS_STANDARD_DEVELOPMENT_BRANCHES_FAILED_THEIR_PREDECLARED_GATE",
+    "allowed_next_action": "CONTINUE_OUTCOME_SEALED_RAW_PROSPECTIVE_TICK_COLLECTION",
+    "forbidden_next_actions": [
+      "OPEN_PROSPECTIVE_OUTCOME_LABELS",
+      "SCORE_MODELS_ON_PROSPECTIVE_OUTCOMES",
+      "START_SHADOW_OR_DEMO_OR_LIVE_EXECUTION",
+      "RETUNE_REJECTED_BRANCHES_ON_THE_SAME_INSPECTED_VALIDATION_DATA"
+    ]
+  }
+}

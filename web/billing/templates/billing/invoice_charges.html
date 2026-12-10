@@ -1,0 +1,25 @@
+{% load presentation %}
+    {% if invoice.discount_terms and not invoice.upgrade_terms %}<div class="invoice-ledger" aria-label="Package discount">
+      <div class="invoice-ledger-row"><span>Original package charge</span><strong>{{ invoice.currency }} {{ invoice.discount_terms.original }}</strong></div>
+      <div class="invoice-ledger-row"><div>{{ invoice.discount_terms.reason }} · {{ invoice.discount_terms.percent }}% off<small>Offer valid through {{ invoice.discount_terms.ends }} UTC when invoiced</small></div><strong>−{{ invoice.currency }} {{ invoice.discount_terms.saving }}</strong></div>
+      <div class="invoice-ledger-row"><span>Discounted package charge</span><strong>{{ invoice.currency }} {{ invoice.discount_terms.total }}</strong></div>
+    </div>{% endif %}
+    {% if invoice.upgrade_terms %}
+    {% include 'billing/upgrade_breakdown.html' with terms=invoice.upgrade_terms currency=invoice.currency %}
+    {% else %}<div class="invoice-ledger">
+      <div class="invoice-ledger-row invoice-ledger-label"><span>Description</span><span>Amount</span></div>
+      <div class="invoice-ledger-row"><div><strong>{{ invoice.get_kind_display }}</strong>
+      {% if invoice.billed_package and invoice.kind != 'profit' and invoice.kind != 'profit_adjustment' %}
+      <small>{{ invoice.billed_package.name }}</small>
+      {% if invoice.billed_package.billing_type == 'profit_share' %}<small>One-time joining fee · {{ invoice.currency }} {{ invoice.discount_terms.unit|default:invoice.billed_package.price|money }}</small>
+      {% elif invoice.billed_package.mode == 'fixed' %}<small>Fixed monthly price · up to {{ invoice.billed_package.bundle_size }} account{{ invoice.billed_package.bundle_size|pluralize }}</small>
+      {% elif invoice.billed_package.mode == 'per_account' or invoice.billed_package.bundle_size == 1 %}<small>{{ invoice.billed_slots }} account slot{{ invoice.billed_slots|pluralize }} × {{ invoice.currency }} {{ invoice.discount_terms.unit|default:invoice.billed_package.price|money }} per month</small>
+      {% else %}<small>{{ invoice.billed_units }} bundle{{ invoice.billed_units|pluralize }} × {{ invoice.currency }} {{ invoice.discount_terms.unit|default:invoice.billed_package.price|money }} per month · {{ invoice.billed_package.bundle_size }} accounts per bundle</small>{% endif %}
+      {% elif invoice.kind == 'package_change' %}<small>{{ invoice.package_change.target.name }}</small>{% endif %}
+      {% if daily %}<small>Trading day · {{ daily.day|date:"d M Y" }} UTC</small>
+      {% elif invoice.kind == 'monthly' or invoice.kind == 'package_change' and invoice.period_start < invoice.period_end and invoice.issued_at < invoice.period_start %}<small>{{ invoice.period_start|date:"d M Y" }} – {{ invoice.period_end|date:"d M Y" }} UTC</small>{% endif %}
+      </div><strong>{{ invoice.currency }} {{ invoice.amount|money }}</strong></div>
+      {% if invoice.withdrawn %}<div class="invoice-ledger-row"><span>Withdrawn charge</span><strong>−{{ invoice.currency }} {{ invoice.amount|money }}</strong></div>{% endif %}
+    </div>
+    {% endif %}
+    {% if credited_amount and not invoice.withdrawn %}<div class="invoice-ledger-row"><span>{% if invoice.test_settlement %}Sandbox credit applied{% else %}Payments received{% endif %}</span><strong>{{ invoice.currency }} {{ credited_amount|money }}</strong></div>{% endif %}

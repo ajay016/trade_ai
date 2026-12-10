@@ -1,0 +1,14 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'billing/checkout_partner.css' %}">
+<dialog id="checkout-partner" aria-labelledby="checkout-partner-title" aria-describedby="checkout-partner-info">
+  <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
+  <h2 id="checkout-partner-title">Verify your Exness partner link</h2>
+  <p id="checkout-partner-info">Before TradeHum can automate a real MT5 account, that account must appear in TradeHum’s Exness partner report.</p>
+  <a class="partner-setup" href="{% url 'website-exness-partner' %}" target="_blank" rel="noopener">How to link your Exness account <span aria-hidden="true">↗</span></a>
+  <div class="partner-later">
+    <p>You can pay now and finish setup afterward. We’ll check your partner link when you connect your real account.</p>
+    <button type="button" data-continue-payment>Skip for now and continue to payment</button>
+  </div>
+</dialog>
+{# Bind before the browser exposes the first payment control, including immediately after login. #}
+<script src="{% static 'billing/checkout_partner.js' %}"></script>

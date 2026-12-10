@@ -35,6 +35,7 @@ class ManagementExecutionTests(TestCase):
                 f.f.positions[index].sl=request['sl'];f.f.positions[index].tp=request['tp']
             else:
                 f.f.close(index,5)
+                f.f.deals[-1].comment=request['comment']
                 f.f.deals[-1].time_msc=int(f.f.clock.now().timestamp()*1000)
                 f.f.deals[-1].reason=0
             if self.behavior=='lost':raise TimeoutError('injected lost management response')
@@ -60,6 +61,40 @@ class ManagementExecutionTests(TestCase):
         self.assertEqual(p.tp,3020)
         self.c.reconcile()
         self.assertTrue(confirmed(self.requests[2],self.b.evidence(self.requests[2])))
+
+    def test_external_close_during_lost_reply_does_not_trigger_runner(self):
+        def external_close(request):
+            self.calls.append(dict(request))
+            self.f.f.close(0, -5)
+            self.f.f.deals[-1].reason = 4  # broker SL while the close request was outstanding
+            raise TimeoutError('lost reply')
+        self.m.order_send = external_close
+        self.update('Close TP1 here')
+        self.c.reconcile()
+        protect_runner(self.c)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.f.f.positions[0].sl, 2990)
+        self.assertIn('SUPERSEDED_CLOSED', [a['status'] for a in read(self.b)['actions'].values()])
+        state = read(self.b)
+        close = next(a for a in state['actions'].values() if a['kind'] == 'CLOSE')
+        close['status'] = 'CONFIRMED'  # journal produced before close attribution was required
+        atomic_json(path(self.b), state)
+        protect_runner(self.c)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_broker_order_identifies_close_when_comment_is_replaced(self):
+        send = self.m.order_send
+        def replaced_comment(request):
+            result = send(request)
+            if request['action'] != self.m.TRADE_ACTION_SLTP:
+                deal = self.f.f.deals[-1]
+                deal.comment = 'broker'
+                result.order = deal.order
+            return result
+        self.m.order_send = replaced_comment
+        self.update('Close TP1 here')
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(self.f.f.positions[0].sl, self.f.f.positions[0].price_open)
 
     def test_identical_edit_in_same_batch_does_not_suppress_original_close(self):
         original=replace(self.f.event(3),text='Close tp 1 \n\n+ 30 pips profit',reply_to_message_id=None)

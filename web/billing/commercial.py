@@ -21,14 +21,20 @@ def audit(actor, sub, action, **data):
 @transaction.atomic
 def configure_policy(actor, **changes):
     root_required(actor)
-    fields = ('trial_days','trial_enabled','automatic_grace_days','max_extension_days')
-    if not changes or changes.keys() - set(fields):
+    fields = ('trial_days','trial_enabled','automatic_grace_days','max_extension_days','trial_account_limit')
+    if not changes or changes.keys() - set(fields + ('trial_description', 'enterprise_description')):
         raise ValidationError('Choose a valid billing setting.')
     # Independent trial and grace forms merge only their fields under the same lock.
     policy, _ = BillingPolicy.objects.select_for_update().get_or_create(pk=1)
-    before = {field:getattr(policy,field) for field in fields}
-    trial_days, trial_enabled, automatic_grace_days, max_extension_days = (
+    from .rich_text import clean_card
+    for key in ('trial_description', 'enterprise_description'):
+        if key in changes:
+            changes[key] = clean_card(changes[key])
+    before = {field:getattr(policy,field) for field in (*fields, *changes)}
+    trial_days, trial_enabled, automatic_grace_days, max_extension_days, trial_account_limit = (
         changes.get(field,before[field]) for field in fields)
+    if type(trial_account_limit) is not int or not 1 <= trial_account_limit <= 1000:
+        raise ValidationError('Choose a trial account limit between 1 and 1000.')
     if type(trial_enabled) is not bool or any(type(v) is not int for v in (trial_days, automatic_grace_days, max_extension_days)):
         raise ValidationError('Use whole days and a valid trial setting.')
     if not 1 <= trial_days <= 366 or not 0 <= automatic_grace_days <= max_extension_days <= 366:
@@ -47,6 +53,10 @@ def publish_package(actor, **values):
     # Serialize profit-package replacement; historical versions remain immutable.
     policy, _ = BillingPolicy.objects.get_or_create(pk=1)
     BillingPolicy.objects.select_for_update().get(pk=policy.pk)
+    if values.get('currency', 'USD') != 'USD':
+        raise ValidationError('Package prices must be in USD.')
+    if PackageVersion.objects.filter(name__iexact=values['name'], historical_terms=False, removed_at__isnull=True).exists():
+        raise ValidationError('Another package already uses that name.')
     if values.get('billing_type') == 'profit_share':
         values['mode'] = 'bundle'
         PackageVersion.objects.filter(billing_type='profit_share', active=True).update(active=False)
@@ -54,6 +64,17 @@ def publish_package(actor, **values):
     package.save()
     audit(actor, None, 'package_created', package=str(package.pk), billing_type=package.billing_type)
     return package
+
+
+def _has_billing_history(package):
+    history = BillingAudit.objects.filter(subscription__isnull=False, after__package=str(package.pk))
+    # Older owner-issued subscriptions did not record their first package ID.
+    # After a switch, retain any version that could have been that original package.
+    uncertain = Subscription.objects.filter(created_at__gte=package.created_at,
+        package_changes__state='completed').exclude(pk__in=BillingAudit.objects.filter(
+            subscription__isnull=False, action__in=('plan_selected','trial_granted','package_assigned'),
+            after__has_key='package').values('subscription_id'))
+    return history.exists() or uncertain.exists()
 
 
 @transaction.atomic
@@ -64,30 +85,32 @@ def manage_package(actor, package_id, operation):
     # Use the same lock as publication so two admins cannot publish competing profit offers.
     BillingPolicy.objects.select_for_update().get_or_create(pk=1)
     try:
-        package = PackageVersion.objects.select_for_update().get(pk=package_id)
+        package = PackageVersion.catalogue_record(package_id, lock=True)
     except PackageVersion.DoesNotExist:
         raise ValidationError('This package no longer exists. Refresh the list.') from None
     identity = {'package':str(package.pk), 'name':package.name, 'version':package.version}
-    label = f'{package.name} (v{package.version})'
+    label = package.name
+    if package.removed_at:
+        if operation == 'delete':
+            return f'{label} has already been removed from the catalogue.'
+        raise ValidationError('This package has been removed from the catalogue.')
     if operation == 'delete':
-        history = BillingAudit.objects.filter(subscription__isnull=False, after__package=str(package.pk))
-        if history.exists():
-            raise ValidationError('This package has customer history. Deactivate it to close new signups.')
-        # Older owner-issued subscriptions did not record their first package ID.
-        # After a switch, retain any version that could have been that original package.
-        uncertain = Subscription.objects.filter(created_at__gte=package.created_at,
-            package_changes__state='completed').exclude(pk__in=BillingAudit.objects.filter(
-                subscription__isnull=False, action__in=('plan_selected','trial_granted','package_assigned'),
-                after__has_key='package').values('subscription_id'))
-        if uncertain.exists():
-            raise ValidationError('Older subscription records cannot rule out prior use. Deactivate this package to keep its history.')
-        try:
-            package.delete()
-        except ProtectedError:
-            raise ValidationError('This package has a signup, subscription or billing record. Deactivate it to close new signups.') from None
-        audit(actor, None, 'package_deleted', **identity)
-        return f'{label} deleted.'
+        prior_terms = package.catalogue_key and PackageVersion.objects.filter(
+            catalogue_key=package.catalogue_key, historical_terms=True).exists()
+        if not prior_terms and not _has_billing_history(package):
+            try:
+                package.delete()
+            except ProtectedError:
+                pass  # A signup or billing record still refers to this version.
+            else:
+                audit(actor, None, 'package_deleted', **identity)
+                return f'{label} deleted.'
+        PackageVersion.objects.filter(pk=package.pk).update(active=False, removed_at=timezone.now())
+        audit(actor, None, 'package_removed', **identity)
+        return f'{label} removed from the catalogue. Customer and billing history is preserved.'
     active = operation == 'activate'
+    if active and package.currency != 'USD':
+        raise ValidationError('Edit this package and save its price in USD before activating it.')
     if active != package.active:
         if active and package.billing_type == 'profit_share' and PackageVersion.objects.filter(
                 active=True, billing_type='profit_share').exclude(pk=package.pk).exists():
@@ -96,6 +119,89 @@ def manage_package(actor, package_id, operation):
         package.save(update_fields=['active'])
         audit(actor, None, 'package_activated' if active else 'package_deactivated', **identity)
     return f'{label} is now available for signup.' if active else f'{label} is closed to new signups. Existing subscriptions keep their terms.'
+
+
+@transaction.atomic
+def revise_package(actor, package_id, terms):
+    root_required(actor)
+    BillingPolicy.objects.select_for_update().get_or_create(pk=1)
+    try:
+        original = PackageVersion.catalogue_record(package_id, lock=True)
+    except PackageVersion.DoesNotExist:
+        raise ValidationError('This package is no longer in the catalogue.') from None
+    if original.removed_at:
+        raise ValidationError('This package has been removed from the catalogue.')
+    base_fields = ('name', 'mode', 'price', 'currency', 'bundle_size', 'share_percent', 'minimum_profit')
+    if terms.keys() - set((*base_fields, 'description', *PackageVersion.DISCOUNT_FIELDS)):
+        raise ValidationError('Unknown package field.')
+    if terms.get('currency', original.currency) != 'USD':
+        raise ValidationError('Package prices must be in USD.')
+    name = terms.get('name', original.name)
+    if name != original.name and PackageVersion.objects.filter(name__iexact=name, historical_terms=False, removed_at__isnull=True).exclude(pk=original.pk).exists():
+        raise ValidationError('Another package already uses that name.')
+    original_active = original.active
+    from .rich_text import clean_card
+    terms = {**terms, 'description': clean_card(terms.get('description', original.description))}
+    editable = ('description', *PackageVersion.DISCOUNT_FIELDS)
+    if all(getattr(original, key) == value for key, value in terms.items() if key not in editable):
+        campaign = {key:value for key,value in terms.items() if key in PackageVersion.DISCOUNT_FIELDS and getattr(original,key) != value}
+        if campaign:
+            before = {key:str(getattr(original,key)) for key in campaign}
+            for key,value in campaign.items():
+                setattr(original,key,value)
+            original.save(update_fields=list(campaign))
+            audit(actor, None, 'package_discount_updated', package=str(original.pk), previous=before,
+                  updated={key:str(value) for key,value in campaign.items()})
+        if original.description != terms['description']:
+            original.description = terms['description']
+            original.save(update_fields=['description'])
+            audit(actor, None, 'package_description_updated', package=str(original.pk))
+        return original
+    fields = (*base_fields, 'description', *PackageVersion.DISCOUNT_FIELDS)
+    values = {field: terms.get(field, getattr(original, field)) for field in fields}
+    if original.billing_type == 'profit_share':
+        values['mode'] = 'bundle'
+    # Agreements, selections and invoices keep the exact terms they reference.
+    used = any(rel.related_model.objects.filter(**{rel.field.attname: original.pk}).exists()
+               for rel in original._meta.related_objects)
+    used = used or _has_billing_history(original)
+    if used:
+        key = original.catalogue_key or original.pk
+        PackageVersion.objects.filter(pk=original.pk).update(active=False, historical_terms=True, catalogue_key=key)
+        saved = PackageVersion(version=original.version, catalogue_key=key, billing_type=original.billing_type,
+                               active=original_active, **values)
+        saved.save()
+    else:
+        for field, value in values.items():
+            setattr(original, field, value)
+        original.full_clean()
+        PackageVersion.objects.filter(pk=original.pk).update(**{f:getattr(original, f) for f in fields})
+        saved = original
+    audit(actor, None, 'package_updated', previous=str(original.pk), package=str(saved.pk))
+    return saved
+
+
+@transaction.atomic
+def edit_paid_allowance(actor, subscription_id, seats, expected, reason):
+    from trading.models import TradingAccount
+    from .services import entitlement
+    root_required(actor)
+    sub = Subscription.objects.select_for_update().select_related('package').get(pk=subscription_id)
+    if (sub.package.billing_type != 'monthly' or sub.package.mode == 'fixed' or
+            entitlement(sub)['state'] != 'paid' or sub.cancelled_at):
+        raise ValidationError('Choose a package change for this subscription.')
+    if expected != sub.slots:
+        raise ValidationError('The account allowance has changed. Reload before editing.')
+    if sub.invoices.filter(paid_at__isnull=True).exists() or sub.package_changes.filter(state__in=['waiting','payment','scheduled']).exists():
+        raise ValidationError('Resolve the pending invoice or package change before editing the allowance.')
+    if not 1 <= seats <= 1000 or not reason.strip() or len(reason) > 300:
+        raise ValidationError('Enter 1 to 1000 accounts and a reason of up to 300 characters.')
+    if seats % sub.package.bundle_size or seats < TradingAccount.objects.filter(owner=sub.owner).count():
+        raise ValidationError('Choose a whole bundle that covers every registered account.')
+    sub.slots = seats
+    sub.save(update_fields=['slots'])
+    BillingAudit.objects.create(actor=actor, subscription=sub, action='account_allowance_updated',
+                                reason=reason.strip(), before={'slots':expected}, after={'slots':seats})
 
 
 def trial_available(owner, sub, policy):
@@ -169,7 +275,7 @@ def set_customer_rate(actor, subscription_id, rate):
 
 
 def payment_balance(invoice):
-    if invoice.paid_at:
+    if invoice.paid_at or invoice.withdrawn:
         return Decimal(0)
     paid = invoice.manual_payments.filter(voided_at__isnull=True).aggregate(total=Sum('amount'))['total'] or Decimal(0)
     from .models import CryptoPayment
@@ -178,15 +284,27 @@ def payment_balance(invoice):
 
 
 @transaction.atomic
-def request_renewal_invoice(actor, subscription_id, *, at=None):
+def request_renewal_invoice(actor, subscription_id, *, at=None, expected_start=None):
     """Manual fallback for a delayed billing job; shares its invoice/grace rules."""
     from .services import issue_invoice
     sub=Subscription.objects.select_for_update().select_related('package').get(pk=subscription_id)
     if not actor.is_active or (actor.pk!=sub.owner_id and not actor.is_superuser):
         raise PermissionDenied('You cannot update this subscription.')
     now=at or timezone.now()
-    if (sub.package.billing_type!='monthly' or not sub.paid_through or sub.paid_through>now+timedelta(hours=24)
-            or sub.cancelled_at or sub.payment_hold or sub.invoices.filter(paid_at__isnull=True,review_required=True).exists()):
+    if expected_start and sub.paid_through and expected_start != sub.paid_through.isoformat():
+        from django.utils.dateparse import parse_datetime
+        try:
+            old_start = parse_datetime(expected_start)
+        except (TypeError, ValueError):
+            old_start = None
+        if old_start and timezone.is_aware(old_start):
+            previous = sub.invoices.filter(kind='monthly',period_start=old_start,paid_at__isnull=False).first()
+            if previous:
+                return previous
+        raise ValidationError('Your paid period changed. Open Subscription to review the next renewal.')
+    if (sub.package.billing_type!='monthly' or not sub.paid_through
+            or sub.cancelled_at or sub.payment_hold or sub.invoices.filter(paid_at__isnull=True,review_required=True)
+                .exclude(review_reason__in=Invoice.WITHDRAWN_REASONS).exists()):
         raise ValidationError('A renewal bill is not available yet, or this subscription needs administrator review.')
     invoice=issue_invoice(sub.pk,at=now)
     audit(actor,sub,'renewal_bill_requested',invoice=str(invoice.pk))
@@ -204,7 +322,10 @@ def request_paid_access(actor, subscription_id, slots=1):
     sub.package.cost(slots)
     if sub.package.billing_type=='profit_share' or sub.package.mode=='fixed':slots=sub.package.bundle_size
     elif sub.package.mode=='bundle':slots=((slots+sub.package.bundle_size-1)//sub.package.bundle_size)*sub.package.bundle_size
-    pending=sub.invoices.filter(paid_at__isnull=True).first()
+    if sub.cancelled_at or sub.payment_hold:
+        raise ValidationError('Review this subscription in billing before requesting payment.')
+    pending=sub.invoices.filter(kind__in=('monthly', 'joining'), paid_at__isnull=True).exclude(
+        review_required=True, review_reason__in=Invoice.WITHDRAWN_REASONS).first()
     if pending:
         if sub.slots!=slots:raise ValidationError('An invoice already exists for a different account allowance. It cannot be overwritten.')
         return pending
@@ -225,7 +346,7 @@ def record_payment(actor, invoice_id, *, amount, currency, paid_at, method, refe
     reference = reference.strip()
     if (not reference or len(reference)>120 or not amount.is_finite() or amount<=0 or
             amount != amount.quantize(Decimal('.01')) or currency != invoice.currency or
-            timezone.is_naive(paid_at) or paid_at>now or paid_at<invoice.period_start or
+            timezone.is_naive(paid_at) or paid_at>now or paid_at<(invoice.issued_at or invoice.period_start) or
             method not in dict(ManualPayment._meta.get_field('method').choices) or len(note)>300):
         raise ValidationError('Check payment amount, currency, reference and actual payment time. It cannot precede this invoice or be in the future.')
     previous = ManualPayment.objects.filter(reference=reference).first()
@@ -235,6 +356,10 @@ def record_payment(actor, invoice_id, *, amount, currency, paid_at, method, refe
         if (previous.invoice_id,previous.amount,previous.currency,previous.paid_at,previous.method,previous.note) != (invoice.pk,amount,currency,paid_at,method,note):
             raise ValidationError('That payment reference is already used with different details.')
         return previous
+    from .proration import check_upgrade_time
+    check_upgrade_time(invoice, paid_at)
+    if invoice.upgrade_terms and now >= invoice.period_end:
+        raise ValidationError('The upgrade cycle has ended. Reconcile this receipt before applying it.')
     if invoice.paid_at or invoice.review_required or amount>payment_balance(invoice):
         raise ValidationError('This invoice is paid or the amount exceeds its remaining balance.')
     payment = ManualPayment.objects.create(invoice=invoice,actor=actor,reference=reference,amount=amount,
@@ -274,6 +399,8 @@ def cancel_subscription(actor, subscription_id):
         sub.cancelled_at = timezone.now()
         sub.save(update_fields=['cancelled_at'])
         audit(actor,sub,'subscription_cancelled')
+    from .services import withdraw_unused_renewal
+    withdraw_unused_renewal(sub, Invoice.CANCELLED_RENEWAL)
     return sub
 
 

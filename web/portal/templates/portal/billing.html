@@ -2,22 +2,22 @@
 <p><a class="button primary" href="/billing/">Open billing &amp; invoices</a><a class="button" href="/subscribe/">Choose a package or trial</a></p>
 <div class="dashboard-grid billing-grid {% if package_form %}catalogue-editor{% else %}access-invoices{% endif %}" data-card-row>
   {% if package_form %}
-    <section class="panel"><h2>Package versions</h2>{% include 'portal/package_list.html' %}</section>
-    <section class="panel"><h2>Create a package version</h2>{% include 'portal/form.html' with form=package_form %}</section>
+    <section class="panel"><h2>Packages</h2>{% include 'portal/package_list.html' %}</section>
+    <section class="panel"><h2>Create a package</h2>{% include 'billing/monthly_plan_form.html' with form=package_form csrf_token=csrf_token only %}</section>
   {% else %}
     <section class="panel"><h2>Your access</h2>
       {% if root %}<p>Your own MT5 accounts have owner access without a subscription or billing slot limit.</p>{% elif subscription %}
-        <span class="badge">{{ subscription.state }}</span>
-        <dl class="details"><dt>Package</dt><dd>{{ subscription.package.name }}</dd>
-          <dt>Accounts allowed</dt><dd>{{ subscription.slots }}</dd>
+        <span class="badge">{{ subscription.subscription_label }}</span>
+        <dl class="details"><dt>Package</dt><dd>{{ subscription.pending_package_name|default:subscription.package.name }}</dd>
+          <dt>{% if subscription.awaiting_activation %}Accounts after activation{% else %}Accounts allowed{% endif %}</dt><dd>{{ subscription.pending_slots|default:subscription.slots }}</dd>
           <dt>Access until</dt><dd>{{ subscription.access_until|utcstamp|default:'Not active' }}</dd></dl>
-        {% include 'portal/form.html' with form=extension_form %}
-      {% else %}<p>No subscription yet. Ask the owner for an invoice and payment instructions.</p>{% endif %}
+        <details data-edit-modal><summary>Request more time</summary>{% include 'portal/form.html' with form=extension_form %}</details>
+      {% else %}<p>No subscription yet. Choose a package to see its price and payment options.</p>{% endif %}
     </section>
     <section class="panel"><h2>Invoices</h2>
       {% for invoice in subscription.invoices %}
-        <article class="package-row"><h3>{{ invoice.currency }} {{ invoice.amount }} <span class="badge">{{ invoice.paid_at|yesno:'Paid,Unpaid' }}</span></h3>
-          <p>{{ invoice.period_start }} → {{ invoice.period_end }}</p><p>Access deadline: {{ invoice.access_end }}</p></article>
+        <article class="package-row"><h3>{{ invoice.currency }} {{ invoice.amount }} <span class="badge">{{ invoice.payment_status }}</span></h3>
+          <p>{{ invoice.period_start|utcstamp }} → {{ invoice.period_end|utcstamp }} UTC</p>{% if invoice.deadline %}<p>Payment deadline: {{ invoice.deadline|utcstamp }} UTC</p>{% endif %}<a class="panel-action" href="/billing/invoices/{{ invoice.id }}/">{% if invoice.paid_at or invoice.review_required or invoice.payment_status == 'Payment under review' %}View invoice{% else %}Review and pay{% endif %}</a></article>
       {% empty %}<p>No invoices available.</p>{% endfor %}
       {% if subscription.invoice_pages %}{% include 'portal/pagination.html' with paging=subscription.invoice_pages %}{% endif %}
     </section>

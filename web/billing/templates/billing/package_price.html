@@ -1,0 +1,8 @@
+<div class="offer-pricing"{% if quote.discount %} data-occasion="{{ quote.discount.event }}"{% endif %}>
+  {% if quote.discount %}<div class="offer-ticket">
+    <span class="ticket-name">{% if quote.discount.event == 'other' %}Special offer{% else %}{{ quote.discount.reason }}{% endif %}{% if quote.discount.event == 'new_year' %} · {{ quote.end|date:"Y" }}{% endif %}</span>
+    <b{% if quote.discount.percent|length > 3 %} class="fractional-percent"{% endif %}>{{ quote.discount.percent }}% <small>off</small></b>
+  </div>{% endif %}
+  <p class="rate-price"><strong>{{ quote.symbol }}{{ quote.whole }}<small class="rate-cents">.{{ quote.cents }}</small></strong><span>{{ quote.unit }}</span></p>
+  {% if quote.discount %}<p class="offer-validity"><del>{{ quote.symbol }}{{ quote.discount.original }}</del><span>Ends {{ quote.end|date:"j M Y" }} UTC</span></p>{% endif %}
+</div>

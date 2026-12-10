@@ -6,7 +6,9 @@
     if (!response.ok || !section) throw new Error('Broker list unavailable. Check your session and try again.');
     if (target === dialog && !dialog?.open) return;
     if (target === dialog) target.replaceChildren(section); else target.replaceWith(section);
-    section.querySelector('.broker-feedback').textContent = message;
+    const feedback = section.querySelector('.broker-feedback');
+    feedback.textContent = message;
+    if (message) feedback.focus();
   }
   document.addEventListener('click', async event => {
     const link = event.target.closest('[data-broker-editor]');
@@ -30,9 +32,23 @@
     if (event.target.closest('[data-close-brokers]') && !dialog?.dataset.busy) dialog?.close();
     const edit = event.target.closest('[data-edit-broker]');
     if (edit) {
-      const form = edit.closest('[data-broker-panel]').querySelector('.broker-save-form');
+      const panel=edit.closest('[data-broker-panel]');
+      const form=panel.querySelector('.broker-save-form');
+      const editor=form.closest('dialog.panel-edit-dialog');
+      if (editor) {
+        editor.previousElementSibling.click();
+        editor.querySelector('h2').textContent='Edit broker availability';
+        editor.setAttribute('aria-label','Edit broker availability');
+        form.elements.broker.readOnly=true;
+        editor.addEventListener('close',()=>{
+          form.elements.broker.readOnly=false;
+          editor.querySelector('h2').textContent='Broker settings';
+          editor.setAttribute('aria-label','Add broker');
+          edit.focus();
+        },{once:true});
+      } else if (form.closest('details')) form.closest('details').open=true;
       form.elements.broker.value=edit.dataset.editBroker; form.elements.active.checked=edit.dataset.active==='true';
-      form.elements.broker.focus(); return;
+      form.elements.active.focus(); return;
     }
     const navigation = event.target.closest('.broker-modal .pagination a, .broker-modal th a');
     if (navigation) {
@@ -47,7 +63,7 @@
     if(!post && !dialog?.contains(panel))return;
     event.preventDefault();
     if(panel.dataset.busy)return; panel.dataset.busy='true'; if(dialog?.open)dialog.dataset.busy='true';
-    const feedback=panel.querySelector('.broker-feedback'); feedback.textContent=post?'Saving broker…':'Searching…';
+    const feedback=form.closest('.panel-edit-dialog')?.querySelector('[data-edit-feedback]') || panel.querySelector('.broker-feedback'); feedback.textContent=post?'Saving broker…':'Searching…';
     const button=form.querySelector('button[type=submit]');button.disabled=true;
     try {
       if(!post) {await load(form.action+'?'+new URLSearchParams(new FormData(form)));return;}
@@ -55,7 +71,7 @@
       const result=await response.json();if(!response.ok)throw new Error(result.error||'Broker could not be saved.');
       if(dialog?.contains(panel))await load(form.action,result.message);
       else {await load(form.action,result.message,panel);}
-    } catch(error) {feedback.textContent=error.message;}
+    } catch(error) {feedback.setAttribute('role','alert');feedback.textContent=error.message;}
     finally {delete panel.dataset.busy;if(dialog)delete dialog.dataset.busy;button.disabled=false;}
   });
 })();

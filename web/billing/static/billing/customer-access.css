@@ -1,0 +1,66 @@
+.access-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: clamp(1rem, 2vw, 1.75rem);
+  align-items: start;
+}
+.access-lists .access-list {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.65rem);
+  background: var(--desk-surface);
+}
+.access-list > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.access-list > header h2 { margin: 0; font-size: clamp(1.15rem, 1.7vw, 1.45rem); }
+.access-count {
+  display: inline-grid;
+  place-items: center;
+  padding: .25rem .6rem;
+  border-radius: 2rem;
+  background: var(--desk-sunken);
+  color: var(--desk-ink);
+  font-variant-numeric: tabular-nums;
+}
+.access-list > p, .access-list small, .access-members > p {
+  color: var(--desk-muted);
+  line-height: 1.55;
+}
+.access-list > p { margin: .65rem 0 1.3rem; }
+.access-form { display: grid; gap: .45rem; }
+.access-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .65rem; }
+.access-fields :is(input, select, .select2-container) { min-width: 0; width: 100%; }
+.access-fields button, .access-member button { white-space: nowrap; }
+.access-invite { margin: 1rem 0; }
+.access-invite summary { cursor: pointer; color: var(--desk-ink); text-decoration: underline; text-underline-offset: .22em; }
+.access-invite .access-form { margin-top: .8rem; }
+.access-members { border-top: 1px solid var(--desk-line); padding-top: 1rem; }
+.access-members h3 { margin: 0; font-size: 1rem; }
+.access-members > p { margin: .5rem 0 0; }
+.access-member {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .75rem; padding: .65rem 0; margin: 0;
+}
+.access-member + .access-member { border-top: 1px solid var(--desk-line-soft); }
+.access-member span { min-width: 0; overflow-wrap: anywhere; }
+.access-feedback:empty { display: none; }
+.access-feedback:not(:empty) {
+  margin: .5rem 0; border-radius: .65rem; padding: .7rem .85rem;
+  background: var(--desk-sunken); color: var(--desk-ink); overflow-wrap: anywhere;
+  animation: access-notice .18s ease-out;
+}
+.access-feedback[role=alert], .access-feedback:has([role=alert]) {
+  background: var(--desk-danger-bg); color: var(--desk-danger);
+}
+#access-controls:not(:empty) > section { margin-top: 1.25rem; }
+@keyframes access-notice { from { opacity: 0; transform: translateY(-.2rem); } }
+@media (max-width: 550px) {
+  .access-fields { grid-template-columns: minmax(0, 1fr); }
+  .access-fields button { justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-feedback:not(:empty) { animation: none; }
+}

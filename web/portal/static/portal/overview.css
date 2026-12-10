@@ -1,0 +1,33 @@
+.app .overview-hero {
+  display: flex; align-items: stretch; justify-content: space-between; flex-wrap: wrap;
+  gap: 24px; margin: 0 0 16px; padding: clamp(24px, 3vw, 44px); border-radius: 22px;
+  color: #f1eedb; background: linear-gradient(100deg, #121417 5%, rgb(18 20 23 / 93%) 48%, rgb(18 20 23 / 76%)),
+    url("public/hero-chart-study.jpg") center right / cover;
+}
+.overview-intro { align-self: center; }
+.app .overview-role { margin: 0; color: #d6daae; font-weight: 500; font-size: 15px; }
+.app .overview-hero h1 { margin: 3px 0 20px; color: inherit; font: 400 clamp(38px, 4.2vw, 64px)/1.05 Georgia, serif; letter-spacing: -.04em; }
+.overview-links { display: flex; gap: 10px; flex-wrap: wrap; }
+.app .overview-links a { display: inline-flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px 18px; border-radius: 24px; border: 1px solid #8c8e83; color: #f1eedb; font-weight: 500; }
+.app .overview-links .overview-primary { background: var(--desk-accent); border-color: var(--desk-accent); color: var(--desk-action-ink); }
+.app .overview-links a:hover { border-color: #d6daae; box-shadow: 0 0 0 1px #d6daae; }
+.overview-totals { display: flex; flex-wrap: wrap; gap: 18px 28px; align-self: flex-end; margin: 0; }
+.overview-totals > div { border-left: 1px solid #85877f; padding-left: 14px; }
+.app .overview-totals dt { color: #e3e1d2; font-size: 14px; }
+.app .overview-totals dd { margin: 3px 0 0; line-height: 1.15; font-size: clamp(27px, 3.3vw, 42px); font-weight: 500; }
+.overview-totals small { color: #d4d4c8; font-size: .55em; }
+.overview-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin-bottom: 28px; }
+.app .overview-tools a { display: grid; gap: 5px; padding: 17px 18px; background: var(--desk-surface); border: 1px solid var(--desk-line); border-radius: 14px; }
+.app .overview-tools a:hover { border-color: var(--desk-accent-ink); }
+.overview-tools strong { font-size: 16px; font-weight: 600; }
+.overview-tools span { color: var(--desk-muted); font-size: 13px; }
+.overview-accounts { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.app .overview-accounts h2 { margin: 0; font: 400 29px/1.2 Georgia, serif; }
+.app .overview-accounts a { color: var(--desk-accent-ink); font-weight: 500; }
+.app .workspace-overview .account-card { padding: 20px; background: var(--desk-band); }
+.app .workspace-overview .account-card h3 { font-size: 17px; }
+@media (max-width: 570px) {
+  .overview-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app .overview-tools a { padding: 14px; }
+  .overview-totals { gap: 16px; }
+}

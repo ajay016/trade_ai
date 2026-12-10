@@ -4,6 +4,7 @@ import secrets
 from pathlib import Path
 
 import psycopg
+from cryptography.fernet import Fernet
 from dotenv import dotenv_values
 from psycopg import sql
 
@@ -53,6 +54,20 @@ def main():
                 conn.execute(sql.SQL("CREATE DATABASE {} OWNER {} TEMPLATE template0")
                              .format(sql.Identifier(name), sql.Identifier(ROLE)))
             conn.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(sql.Identifier(name)))
+        # Repair older lab configs only when no existing authenticator needs the original key.
+        if "WEB_MFA_ENCRYPTION_KEY" in config:
+            try:
+                Fernet((config["WEB_MFA_ENCRYPTION_KEY"] or "").encode())
+            except (ValueError, TypeError):
+                raise SystemExit("Invalid lab MFA key. Restore the original key before signing in.") from None
+        else:
+            with psycopg.connect(**server, user=ROLE, password=password, dbname=DATABASES[0]) as lab:
+                if lab.execute("SELECT to_regclass('accounts_rootauthenticator')").fetchone()[0] and lab.execute(
+                    "SELECT EXISTS (SELECT FROM accounts_rootauthenticator)"
+                ).fetchone()[0]:
+                    raise SystemExit("Existing lab authenticators require the original WEB_MFA_ENCRYPTION_KEY.")
+            with env_path.open("a", encoding="utf-8") as env:
+                env.write("\nWEB_MFA_ENCRYPTION_KEY=" + Fernet.generate_key().decode("ascii") + "\n")
     print("Phase 1 login and isolated application/test databases ready on the existing PostgreSQL instance.")
 
 

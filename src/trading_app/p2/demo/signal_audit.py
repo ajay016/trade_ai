@@ -60,7 +60,7 @@ def signal_detail(row, parsed, engine, native, now):
         mapping=(request.get('client_key')==key and (key not in intended or request==intended[key]))
         amounts=realized(attempt,key) if attempt and mapping else None
         allocation=request.get('allocation')
-        legs.append({'allocation':allocation if allocation in (1,2) else None,
+        legs.append({'allocation':allocation if allocation in (1,2,3) else None,
                      'state':safe_code(attempt.get('status')) if attempt else 'NOT_SUBMITTED',
                      'attempted_at':attempt.get('attempted_at') if attempt else None,
                      'history_verified':bool(attempt and mapping and attempt.get('evidence',{}).get('history_verified') is True),

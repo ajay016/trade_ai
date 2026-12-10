@@ -80,6 +80,28 @@ This local adapter assumes Django and the account node share the same Windows
 service identity. Multi-host secret delivery, server ACLs and disaster recovery
 remain8.7 work. No claim of customer trading readiness follows from these tests.
 
+### Adding Windows execution hosts
+
+The proposed production layout uses one public panel and PostgreSQL database. The main server owns customer identity, billing, paid allowances, capacity reservations and signal collection. Each Windows execution host runs a versioned worker service and isolated MT5 installations for the accounts assigned to it.
+
+For each additional host, the intended onboarding sequence is to issue a unique machine identity, install the worker and approved broker template, and connect the worker to the main server over authenticated TLS. Verify its heartbeat, a demo account's full signal path and recovery after a reboot before enabling its measured slot limit. Keep billing credentials on the main server. An existing account stays on its assigned host unless explicitly migrated with its old worker fenced.
+
+Central capacity accounting already handles multiple eligible hosts. A repeatable remote worker installer, host-bound credential delivery and end-to-end acceptance across independently running Windows machines remain deployment work. Registering a database host record by itself does not perform those steps.
+
+### December 3 discussion points for the later deployment plan
+
+- Keep one public website, customer database, billing system, Telegram collector and interpretation service. Support a main server with zero terminals. Size execution capacity by concurrent MT5 accounts, including owner accounts and paid reservations. Model 50 customers with mixed package sizes and growth beyond that. Ten slots per Windows host is a load-test target.
+- Accept payment at every capacity level. Keep existing reservations, reserve additional seats for paid allowances as space appears, and show the shortage when the customer attempts to add an account. Include the existing owner-panel, email and Telegram notifications. Decide explicitly how waiting time affects the paid term.
+- Evidence so far covers reservation reconciliation with two host records in one test database. Use the owner's second Windows computer on the same LAN as the first physical remote-worker acceptance environment. Give each host its own identity. Today's gateway listens on loopback and its certificate covers localhost. Test a private authenticated endpoint, assigned demo account, signal and broker outcome, disconnection and reboot recovery, and isolation across hosts.
+- Proposed onboarding: a versioned Windows installer, expiring single-use enrollment token, outbound authenticated connection, host identity, verified MT5 template, startup and update automation. Admit measured slots only after readiness checks. Distinguish leasing the VPS from installing the agent. Evaluate provider provisioning automation separately and keep capacity headroom before customers have to wait.
+- The assigned Windows worker needs the MT5 login, broker server and trading password. Design authenticated encrypted delivery to that host, local protection under the worker identity, rotation and revocation. Existing Windows DPAPI ciphertext normally cannot be decrypted on another machine. Design migration of existing accounts and their execution journals with old-worker fencing and broker reconciliation before the new worker acts.
+- The owner selected native Linux for the main production server. Define the Linux release, Python and PostgreSQL versions, service commands, settings, permissions and HTTPS interface there first. Mirror those choices in local Docker on Windows for development and integration tests. Keep MT5 and its account workers native on Windows.
+- One physical Windows PC can host the Linux test services in Docker and a native Windows demo worker. Once remote enrollment, a reachable TLS gateway and host-specific credential delivery exist, exercise the real network interface between them using isolated test data. Keep worker communication independent of shared folders, direct database access and Docker-specific hostnames.
+- For a physical LAN test, keep the central test services on PC 1 and put a worker on PC 2. Two independently identified Windows workers can then exercise assignment, disconnection, reboot recovery and migration. Virtual machines can also supply independent OS identities. Verify native Linux service startup and boot recovery on a full Linux VM or staging VPS, and measure simultaneous account load on the intended Windows hosting tier.
+- Benchmark the existing PostgreSQL per-account delivery ledger and parallel workers during simultaneous signals, including tail latency, retries, and both trade legs. Consider Celery with one broker for asynchronous central jobs, or a notification mechanism to wake workers if polling is the bottleneck. Preserve original deadlines, account ownership and duplicate-order protection.
+
+These are inputs to the owner's requested future plan. Physical LAN acceptance, a production VPS rollout, unattended worker enrollment and broker selection for any new queue are still open.
+
 ## Test
 
 ```powershell

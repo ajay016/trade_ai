@@ -33,6 +33,28 @@ class ProductPendingSequences(TestCase):
         return ('NEW TRADE IDEA\nXAUUSD BUY LIMIT 3000\nTP 1 3005\nTP 2 3010\nSL @ 2982\n'
                 'Trade accordingly and only trade with money you can afford to LOSE')
 
+    def assert_overlapping_orders(self, text, action, expected_state):
+        from threading import Barrier
+        both_sends = Barrier(2, timeout=4)
+        original = self.f.m.order_send
+        targets = []
+        def delayed(request):
+            self.assertEqual(request['action'], action)
+            targets.append(request['tp'])
+            both_sends.wait()
+            return original(request)
+        with patch.object(self.f.m, 'order_send', side_effect=delayed):
+            self.send(text, 180)
+        self.assertEqual(len(set(targets)), 2)
+        attempts = self.f.b.read()['attempts']
+        self.assertEqual([item['status'] for item in attempts.values()], [expected_state] * 2)
+
+    def test_market_pair_dispatch_overlaps(self):
+        self.assert_overlapping_orders('OPEN NEW GOLD SELLS', self.f.m.TRADE_ACTION_DEAL, 'FILLED')
+
+    def test_limit_pair_dispatch_overlaps(self):
+        self.assert_overlapping_orders(self.idea(), 5, 'PENDING')
+
     def test_pending_duplicate_wrong_target_cancel_and_next_open(self):
         job=self.a.job(self.idea(),1);self.a.client.claim.return_value=job
         process_once(self.a.session,self.a.client)

@@ -1,0 +1,12 @@
+<button class="finder-launch" type="button" data-find-pages aria-haspopup="dialog" aria-label="Find a page"><span aria-hidden="true">⌕</span><span>Find a page</span></button>
+<dialog id="page-finder" aria-labelledby="finder-title">
+  <header><h2 id="finder-title">Find a page</h2><form method="dialog"><button aria-label="Close page finder">×</button></form></header>
+  <label>Search the panel<input type="search" autocomplete="off" placeholder="Accounts, invoices, reports…" data-page-query></label>
+  <section hidden data-finder-sections><h3>On this page</h3><div></div></section>
+  <h3>Pages</h3>
+  <nav aria-label="Page results">
+    {% for item in panel_nav %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
+    <a href="/billing/#invoices">Invoice history</a>{% if panel_owner %}<a href="/billing/offers/">Package catalogue</a>{% else %}<a href="/profile/security/">Sign-in security</a>{% endif %}
+    <a href="/trades/?kind=trade">Trading history</a>
+  </nav><p hidden data-no-pages role="status">No matching pages.</p>
+</dialog>

@@ -30,6 +30,21 @@ class NativeGroupTests(TestCase):
         self.assertEqual(NativeGroups(self.f.make_broker()).sync()['risk'],'0')
         self.assertEqual(len(self.f.sends),2)
 
+    def test_slow_history_check_requires_fresh_final_flat_observation(self):
+        from trading_app.p2.demo.manual_exposure import observe
+        def slow_history(*args):
+            result = observe(*args)
+            self.f.clock.sleep(65)
+            return result
+        self.f.execute()
+        with patch('trading_app.p2.demo.manual_exposure.observe', side_effect=slow_history):
+            with self.assertRaisesRegex(ValueError, 'STALE_SNAPSHOT'):
+                self.adapter.sync()
+            self.f.close(0, 5)
+            self.f.close(0, 5)
+            self.assertEqual(self.adapter.sync()['status'], 'RECONCILED')
+        self.assertEqual(len(self.f.sends), 2)
+
     def test_broker_amounts_not_contract_size_estimate(self):
         self.f.execute();requests=[a['request'] for a in self.b.read()['attempts'].values()]
         with patch.object(self.f.m,'order_calc_profit',return_value=-12.34),patch.object(self.f.m,'order_calc_margin',return_value=3.21):

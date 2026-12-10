@@ -14,6 +14,21 @@ from operations.enrollment_probe import deferred_startup_update
 
 
 class TerminalStartupTests(TestCase):
+    def test_verified_update_still_requires_account_and_exposure_inspection(self):
+        for mode in ('demo','live'):
+            with self.subTest(mode=mode), TemporaryDirectory() as folder:
+                path=Path(folder)/'terminal64.exe'
+                job=dict(terminal_path=str(path),existing_observer=False,sha256='pin',
+                         workspace=folder,environment=mode,recovery=True,update_reference='template')
+                broker=Mock()
+                with patch.object(probe,'verify_managed_release') as verify, \
+                     patch.object(probe,'terminal_session_lock',return_value=nullcontext()), \
+                     patch.object(probe,'inspect',side_effect=ValueError('ACCOUNT_TERMINAL_IDENTITY_MISMATCH')):
+                    with self.assertRaisesRegex(ValueError,'ACCOUNT_TERMINAL_IDENTITY_MISMATCH'):
+                        probe.prepare_terminal(job,broker,lambda p:True)
+                verify.assert_called_once_with(path,'pin','template')
+                broker.order_send.assert_not_called()
+
     def test_cold_recovery_runs_real_handoff_wait_and_keeps_config_until_inspection(self):
         # Exercise prepare_terminal AND wait_config: mocking both startup waits
         # concealed the PID-only precheck that killed actual update recovery.

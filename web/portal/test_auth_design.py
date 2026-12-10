@@ -6,6 +6,7 @@ from django.test import override_settings
 from django.contrib.auth import get_user_model
 from cryptography.fernet import Fernet
 import pyotp
+import re
 
 
 class AuthDesignTests(StaticLiveServerTestCase):
@@ -25,6 +26,7 @@ class AuthDesignTests(StaticLiveServerTestCase):
             expect(page.locator('.auth-setup img')).to_be_visible()
             page.wait_for_function("document.querySelector('.auth-setup img').complete && document.querySelector('.auth-setup img').naturalWidth > 0")
             page.get_by_text('Can’t scan? Enter a setup key').click()
+            expect(page.locator('.auth-setup code')).to_have_text(re.compile(r'^[A-Z2-7]{32}$'), use_inner_text=True)
             secret=page.locator('.auth-setup code').inner_text()
             self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             page.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(secret).now())
@@ -39,14 +41,16 @@ class AuthDesignTests(StaticLiveServerTestCase):
             browser=p.chromium.launch()
             page=browser.new_page()
             errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
-            for path,slug in [('/login/','signin'),('/admin/login/','owner-signin')]:
+            for path,slug in [('/login/','signin'),('/admin/login/','owner-signin'),('/register/','signup')]:
                 for width in (360,390,768,1440):
                     page.set_viewport_size({'width':width,'height':900})
                     self.assertEqual(page.goto(self.live_server_url+path).status,200)
-                    expect(page.get_by_role('heading',name='Welcome back.')).to_be_visible()
+                    heading = 'Create an account' if slug == 'signup' else 'Welcome back.'
+                    expect(page.get_by_role('heading',name=heading,exact=True)).to_be_visible()
                     expect(page.locator('input[name="otp"]')).to_have_count(0)
                     # Verifies the stylesheet was loaded, not just the template.
-                    self.assertEqual(page.locator('.auth-story').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(37, 46, 43)')
+                    self.assertEqual(page.locator('.site-footer').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(18, 20, 23)')
+                    self.assertEqual(page.locator('.auth-submit').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(255, 90, 31)')
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                     page.screenshot(path=str(folder/f'{slug}-{width}.png'),full_page=True)
                 password=page.locator('input[name="password"]')
@@ -59,7 +63,7 @@ class AuthDesignTests(StaticLiveServerTestCase):
             page.goto(self.live_server_url+'/login/')
             page.get_by_role('link',name='Forgot password?',exact=True).click()
             expect(page.get_by_role('heading',name='Reset your password')).to_be_visible()
-            page.get_by_role('link',name='Sign in',exact=True).click()
+            page.get_by_role('main').get_by_role('link',name='Sign in',exact=True).click()
             page.get_by_role('link',name='Create an account',exact=True).click()
             expect(page.get_by_role('heading',name='Create an account')).to_be_visible()
             expect(page.locator('input[name="password"]')).to_have_attribute('autocomplete','new-password')

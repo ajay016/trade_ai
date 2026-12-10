@@ -74,7 +74,12 @@ def enroll(actor, account_id, login, password):
         raise ValidationError('A connection check is running; retry after it finishes')
     version = uuid.uuid4()
     try:
-        protected = seal({'login':str(int(login)), 'password':password}, account.pk, prep.slot.host_id, version)
+        from worker_gateway.models import HostConnection
+        protect = seal
+        if HostConnection.objects.filter(host_id=prep.slot.host_id).exists():
+            from .remote_hosts import seal_remote
+            protect = seal_remote
+        protected = protect({'login':str(int(login)), 'password':password}, account.pk, prep.slot.host_id, version)
     except SecretUnavailable:
         raise ValidationError('Windows credential protection is unavailable under this service identity') from None
     row, _ = BrokerEnrollment.objects.update_or_create(account=account, defaults={
@@ -102,7 +107,7 @@ def status(actor, account_id):
 
 
 @transaction.atomic
-def _claim_with_reason(actor, account_id, *, activation=False):
+def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     _root(actor)
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
     row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
@@ -122,8 +127,13 @@ def _claim_with_reason(actor, account_id, *, activation=False):
     if row.code in PERMANENT:
         return None, 'Resolve the connection issue shown for this account before retrying.'
     prep = TerminalPreparation.objects.select_related('slot','template').get(pk=account_id)
+    if hasattr(prep.slot,'parked'):
+        return None, 'The terminal slot was released when automation stopped. Activate the account to reserve a slot again.'
+    from worker_gateway.models import HostConnection
+    if remote != HostConnection.objects.filter(host_id=row.host_id).exists():
+        return None, 'Verification runs on the assigned Windows machine.'
     existing=prep.code=='EXISTING_OBSERVER_PREPARED'
-    target = safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
+    target = prep.slot.terminal_path if remote else safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):
         raise ValidationError('Managed terminal identity or location changed')
@@ -140,11 +150,17 @@ def _claim_with_reason(actor, account_id, *, activation=False):
     initial_login = (not existing and worker.slot_id is None and not prep.slot.enabled
         and not row.verified_at and not EnrollmentEvent.objects.filter(enrollment=row,
             code__in=('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED')).exists())
+    update = {}
+    if not existing and row.verified_at and worker.slot_id == prep.slot_id:
+        from .terminal_activation import accepts_vendor_update
+        from .provisioning import template_path
+        if accepts_vendor_update(account_id):
+            update = {'accept_vendor_update': True} if remote else {'update_reference': str(template_path(prep.template))}
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
                 initial_login=initial_login,
                 terminal_path=str(target), existing_observer=existing, discover_server=not existing and prep.template.broker=='*', sha256=prep.template.sha256, broker=worker.account.broker,
                 server=worker.account.server, environment=worker.account.environment, fingerprint=worker.account.enrollment_fingerprint,
-                protected_secret=base64.b64encode(bytes(row.protected_secret)).decode()), None
+                protected_secret=base64.b64encode(bytes(row.protected_secret)).decode(), **update), None
 
 
 def claim(actor, account_id):
@@ -181,7 +197,11 @@ def alias_conflict(account, enrollment):
         broker__iexact=account.broker).exclude(pk=account.pk).values_list('broker','identity_fingerprint')
     peers=list(others)
     if not peers:return False
-    credentials=unseal(bytes(enrollment.protected_secret),account.pk,enrollment.host_id,enrollment.version)
+    from .remote_hosts import PREFIX, open_remote
+    if bytes(enrollment.protected_secret).startswith(PREFIX):
+        credentials=open_remote(enrollment)
+    else:
+        credentials=unseal(bytes(enrollment.protected_secret),account.pk,enrollment.host_id,enrollment.version)
     login=str(int(credentials['login']))
     for broker,identity in peers:
         canonical=json.dumps([broker.strip().casefold(),normalized,login]).encode()
@@ -250,6 +270,17 @@ def finish(job, result):
 
 
 def connect_once(actor, account_id, *, runner=None, activation=False):
+    from worker_gateway.models import HostConnection
+    if HostConnection.objects.filter(host__brokerenrollment__account_id=account_id).exists():
+        _root(actor)
+        row=BrokerEnrollment.objects.get(pk=account_id)
+        if not row.enabled or row.code in PERMANENT:
+            return {'status':'NOT_DUE_OR_BLOCKED','reason':'Review the saved credentials and connection status.','orders_sent':0}
+        if execution_busy(account_id):
+            return {'status':'NOT_DUE_OR_BLOCKED','reason':'The trading worker is using this terminal.','orders_sent':0}
+        if row.verified_at and not row.token:
+            BrokerEnrollment.objects.filter(pk=account_id,version=row.version,token__isnull=True).update(next_attempt_at=timezone.now())
+        return {'status':'REMOTE_VERIFICATION_PENDING','reason':'The assigned Windows worker will check this login.','orders_sent':0}
     job, reason = _claim_with_reason(actor, account_id, activation=activation)
     if job is None:
         return {'status':'NOT_DUE_OR_BLOCKED','reason':reason,'orders_sent':0}

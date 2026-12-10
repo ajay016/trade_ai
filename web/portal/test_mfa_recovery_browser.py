@@ -33,13 +33,53 @@ class RecoveryBrowserTests(StaticLiveServerTestCase):
                 page.get_by_label('Email',exact=True).fill(user.email)
                 page.get_by_label('Password',exact=True).fill('fixture-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
+                if not owner:
+                    field = page.get_by_label('Authenticator code', exact=True)
+                    expect(field).to_be_focused()
+                    page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=self.live_server_url)
+                    expect(page.locator('.otp-slots > span')).to_have_count(6)
+                    field.fill('919191')
+                    page.evaluate("navigator.clipboard.writeText('012 345')")
+                    field.press('Control+v')
+                    expect(field).to_have_value('012345')
+                    field.press('Backspace')
+                    expect(field).to_have_value('01234')
+                    # Reproducible preview of typing, using sample digits only.
+                    field.fill('012')
+                    expect(page.locator('.otp-slots > span').nth(3)).to_have_attribute('data-current', '')
+                    for width, theme in ((390, 'light'), (1440, 'dark')):
+                        page.set_viewport_size({'width': width, 'height': 900})
+                        page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
+                        if width == 1440:
+                            expect(page.locator('.auth-story')).to_be_visible()
+                        else:
+                            expect(page.locator('.auth-story')).to_be_hidden()
+                        expect(page.locator('.challenge-links')).to_be_in_viewport()
+                        self.assertTrue(page.locator('.otp-entry').evaluate("""group => {
+                            const bounds = group.getBoundingClientRect();
+                            return [...group.querySelectorAll('.otp-slots > span')].every(slot => {
+                                const box = slot.getBoundingClientRect();
+                                return box.left >= bounds.left && box.right <= bounds.right;
+                            });
+                        }"""))
+                        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                        page.screenshot(path=str(output/f'authenticator-split-{theme}-{width}.png'), animations='disabled')
                 page.get_by_role('link',name='Use a backup code').click()
+                if not owner:
+                    for width in (390, 1440):
+                        page.set_viewport_size({'width': width, 'height': 900})
+                        expect(page.get_by_label('Backup code', exact=True)).to_be_visible()
+                        self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                        page.screenshot(path=str(output / f'backup-code-{width}.png'), full_page=True)
                 page.get_by_label('Backup code',exact=True).fill('invalid')
                 page.get_by_role('button',name='Recover authenticator').click()
                 expect(page.get_by_role('alert')).to_contain_text('invalid or already used')
                 page.get_by_label('Backup code',exact=True).fill(codes[0])
                 page.get_by_role('button',name='Recover authenticator').click()
                 page.get_by_text('Can’t scan? Enter a setup key').click()
+                # The animated disclosure can be open before its key is painted.
+                # Wait for the same visible setup key a customer would enter.
+                page.wait_for_function("() => /^[A-Z2-7]{32}$/.test(document.querySelector('.auth-setup details[open] code')?.innerText || '')")
                 new_secret=page.locator('.auth-setup code').inner_text()
                 page.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(new_secret).now())
                 page.get_by_role('button',name='Verify and sign in',exact=True).click()

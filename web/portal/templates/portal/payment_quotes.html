@@ -1,1 +1,32 @@
-{% load presentation %}<div class="quote-grid" data-card-row>{% for quote in payments.quotes %}<section class="panel"><h3>{{ quote.route.label }} · {{ quote.amount_usdt|precise_number }} USDT</h3><p>Invoice {{ quote.invoice_currency }} {{ quote.invoice_amount }}</p><strong>{{ quote.route.network_label }}</strong><p>Valid until {{ quote.expires_at|utcstamp }} UTC</p>{% if quote.invoice_paid %}<div class="notice">Invoice settled. No further payment is required.</div>{% else %}{% if quote.can_pay %}<p>Send USDT only using these verified receiving instructions. A wallet QR encodes the address, not the network or amount.</p><code>{{ quote.route.destination }}</code>{% if quote.route.has_qr %}<img class="payment-qr" alt="Payment QR for {{ quote.route.label }}" src="/api/v1/payments/quotes/{{ quote.id }}/qr/">{% endif %}{% else %}<p>This quote cannot receive new payments. Request current instructions. Earlier receipts may still be submitted.</p>{% endif %}{% if not root %}<form method="post" action="/actions/claim/">{% csrf_token %}<input type="hidden" name="quote" value="{{ quote.id }}"><label>Transaction reference / Binance payment ID<input name="reference" maxlength="160" required></label><button>Submit payment reference</button></form>{% endif %}{% endif %}</section>{% empty %}<section class="panel"><p>No payment quotes available.</p></section>{% endfor %}</div>{% include 'portal/pagination.html' with paging=payments.quote_pages %}
+{% load presentation %}
+<div class="quote-grid" data-card-row>
+{% for quote in payments.quotes %}
+  <section class="panel">
+    <h3>{{ quote.route.label }} · {{ quote.amount_usdt|precise_number }} USDT</h3>
+    <p>Invoice total {{ quote.invoice_currency }} {{ quote.invoice_amount }} · Remaining {{ quote.invoice_currency }} {{ quote.remaining }}</p>
+    <strong>{{ quote.route.network_label }}</strong>
+    <p>Valid until {{ quote.expires_at|utcstamp }} UTC</p>
+    {% if quote.invoice_paid %}
+      <div class="notice">Invoice settled. No further payment is required.</div>
+    {% else %}
+      {% if quote.can_pay %}
+        <p>Send USDT only using these verified receiving instructions. A wallet QR encodes the address, not the network or amount.</p>
+        <code>{{ quote.route.destination }}</code>
+        {% if quote.route.has_qr %}<img class="payment-qr" alt="Payment QR for {{ quote.route.label }}" src="/api/v1/payments/quotes/{{ quote.id }}/qr/">{% endif %}
+      {% else %}
+        <p>This quote cannot receive new payments. Request current instructions. Earlier receipts may still be submitted.</p>
+      {% endif %}
+      {% if not root %}
+        <form method="post" action="/actions/claim/">{% csrf_token %}
+          <input type="hidden" name="quote" value="{{ quote.id }}">
+          <label>Transaction reference / Binance payment ID<input name="reference" maxlength="160" required></label>
+          <button>Submit payment reference</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  </section>
+{% empty %}
+  <section class="panel"><p>No payment quotes available.</p></section>
+{% endfor %}
+</div>
+{% include 'portal/pagination.html' with paging=payments.quote_pages %}

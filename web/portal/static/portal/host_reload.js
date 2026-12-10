@@ -28,3 +28,57 @@
     finally{busy=false;form.querySelectorAll('button').forEach(button=>button.disabled=false);}
   });
 })();
+document.addEventListener('submit', async event => {
+  const form = event.target;
+  if (!form.matches('[data-machine-edit]') || !form.closest('dialog')) return;
+  event.preventDefault();
+  if (form.getAttribute('aria-busy') === 'true') return;
+  const row = form.closest('[data-machine]');
+  const dialog = form.closest('dialog');
+  const feedback = dialog.querySelector('[data-edit-feedback]');
+  const button = form.querySelector('button');
+  button.disabled = true;
+  form.setAttribute('aria-busy','true');
+  feedback.textContent = 'Saving…';
+  try {
+    const response = await fetch(location.pathname, {method:'POST', credentials:'same-origin',
+      headers:{'X-Requested-With':'XMLHttpRequest'},body:new FormData(form)});
+    if (response.redirected || !response.headers.get('content-type')?.includes('application/json'))
+      throw new Error('Could not confirm the change. Check your session and refresh this page.');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not save the change.');
+    row.querySelector('[data-machine-label]').textContent = data.label;
+    row.querySelector('[data-machine-limit]').textContent = data.capacity;
+    row.querySelector('.slot-meter').max = data.capacity;
+    row.querySelector('.slot-meter').value = data.counts.committed;
+    for (const total of row.querySelectorAll('[data-slot-count]')) {
+      total.textContent = data.counts[total.dataset.slotCount];
+    }
+    row.querySelector('[data-bookings-unavailable]').hidden = data.counts.accepts_bookings;
+    row.querySelector('input[name=capacity][min]').min = data.counts.minimum;
+    for (const field of row.querySelectorAll('input[name=previous],input[name=capacity],input[name=label]')) {
+      field.defaultValue = field.value = field.name === 'label' ? data.label : data.capacity;
+    }
+    for (const subject of row.querySelectorAll('.edit-subject')) subject.textContent = data.label;
+    for (const label of document.querySelectorAll('[data-machine-display]')) {
+      if (label.dataset.machineDisplay === row.dataset.machine) label.textContent = data.label;
+    }
+    for (const reload of document.querySelectorAll('[data-machine-key]')) {
+      if (reload.dataset.machineKey === row.dataset.machine) {
+        reload.dataset.hostLabel = data.label;
+        reload.textContent = 'Reload trading services · ' + data.label;
+      }
+    }
+    dialog.close();
+    const notice = document.querySelector('[data-machine-feedback]');
+    notice.className = 'notice';
+    notice.hidden = false;
+    notice.textContent = data.message;
+  } catch (error) {
+    feedback.setAttribute('role','alert');
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    form.removeAttribute('aria-busy');
+  }
+});

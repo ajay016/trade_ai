@@ -16,16 +16,23 @@ from django.conf import settings
 from trading.models import TradingAccount
 
 
+def session_denial(request):
+    if not request.user.is_authenticated:
+        return "authentication_required"
+    if not mfa_session_valid(request):
+        return "root_mfa_required"
+    if settings.REQUIRE_VERIFIED_EMAIL and not request.user.is_superuser and not request.user.email_verified_at:
+        return "email_verification_required"
+    return None
+
+
 def authenticated(view):
     @wraps(view)
     @never_cache
     def wrapped(request, *args, **kwargs):
-        if not request.user.is_authenticated:
-            return JsonResponse({"error": "authentication_required"}, status=401)
-        if not mfa_session_valid(request):
-            return JsonResponse({"error": "root_mfa_required"}, status=401)
-        if settings.REQUIRE_VERIFIED_EMAIL and not request.user.is_superuser and not request.user.email_verified_at:
-            return JsonResponse({"error":"email_verification_required"}, status=401)
+        denial = session_denial(request)
+        if denial:
+            return JsonResponse({"error": denial}, status=401)
         return view(request, *args, **kwargs)
     return wrapped
 
@@ -49,9 +56,7 @@ def health(request):
 @require_GET
 @never_cache
 def session(request):
-    allowed=request.user.is_authenticated and mfa_session_valid(request)
-    if allowed and settings.REQUIRE_VERIFIED_EMAIL and not request.user.is_superuser and not request.user.email_verified_at:
-        allowed=False
+    allowed = session_denial(request) is None
     return JsonResponse({"user": user_data(request.user) if allowed else None,
                          "csrf_token": get_token(request)})
 
@@ -133,6 +138,8 @@ def accounts(request):
             obj,created=create_draft_account(request.user,data)
         except (ValueError,TypeError,ValidationError) as exc:
             detail="; ".join(exc.messages) if isinstance(exc,ValidationError) else "Invalid JSON account metadata"
+            if getattr(exc, 'code', '') == 'registration_request_used':
+                return JsonResponse({"error":"account_not_added","detail":detail,"check_registration":True},status=400)
             return JsonResponse({"error":"account_not_added","detail":detail},status=400)
         except ImproperlyConfigured:
             return JsonResponse({"error":"account_setup_unavailable"},status=503)

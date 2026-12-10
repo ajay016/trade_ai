@@ -68,7 +68,27 @@ try {
         catch [System.ArgumentException] { }
     }
     Write-ReloadEvent 'REQUESTED'
+    $collectorFolder = Join-Path $folder 'telegram_collector'
+    $collectorLock = Join-Path $collectorFolder 'collector.lock'
+    $collectorStop = Join-Path $collectorFolder 'collector.stop'
+    $ownedStop = $null
     try {
+        # A collector launched outside the scheduled task can own the same session.
+        # Let it finish its current publish while the gateway is still available.
+        if ([IO.File]::Exists($collectorLock) -and -not [IO.File]::Exists($collectorStop)) {
+            $ownedStop = [IO.File]::Open($collectorStop, 'CreateNew', 'Write', 'Read')
+            $releaseBy = [DateTimeOffset]::UtcNow.AddSeconds(8)
+            do {
+                try {
+                    $lockProbe = [IO.File]::Open($collectorLock, 'Open', 'Read', 'None')
+                    $lockProbe.Dispose()
+                    break
+                } catch [IO.IOException] {
+                    if ([DateTimeOffset]::UtcNow -ge $releaseBy) { throw 'RELOAD_COLLECTOR_BUSY' }
+                    Start-Sleep -Milliseconds 100
+                }
+            } while ($true)
+        }
         Stop-ScheduledTask -TaskName $taskName
         # Task Scheduler may stop only its launcher. Retained handles prevent PID reuse
         # from turning this into a kill of another application. No image-name-wide kill.
@@ -82,13 +102,24 @@ try {
         } while ([DateTimeOffset]::UtcNow -lt $deadline)
         if ($state -in @('Running','Queued') -or $alive.Count -gt 0) { throw 'RELOAD_STOP_UNCONFIRMED' }
         Write-ReloadEvent 'OLD_TASK_STOPPED'
+        if ($null -ne $ownedStop) {
+            $ownedStop.Dispose()
+            Remove-Item -LiteralPath $collectorStop
+            $ownedStop = $null
+        }
         Start-ScheduledTask -TaskName $taskName
         Write-ReloadEvent 'START_REQUESTED'
         'RELOAD_START_REQUESTED'
     } catch {
         Write-ReloadEvent 'FAILED_CHECK_STATUS'
         throw
-    } finally { foreach ($handle in $handles) { $handle.Dispose() } }
+    } finally {
+        if ($null -ne $ownedStop) {
+            $ownedStop.Dispose()
+            Remove-Item -LiteralPath $collectorStop
+        }
+        foreach ($handle in $handles) { $handle.Dispose() }
+    }
 } finally {
     if ($acquired) { $mutex.ReleaseMutex() }
     $mutex.Dispose()

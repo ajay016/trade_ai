@@ -1,0 +1,145 @@
+.app .panel-edit-dialog {
+  box-sizing:border-box; inline-size:min(29rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem);
+  padding:0; margin:auto; overflow:auto; overscroll-behavior:contain; text-align:start;
+  color:var(--desk-ink); background:var(--desk-surface); border:1px solid var(--desk-line);
+  border-radius:16px; box-shadow:0 18px 64px rgb(15 39 31 / .24);
+}
+.app .panel-edit-dialog::backdrop {background:rgb(15 32 27 / .5)}
+.app .panel-edit-dialog header {display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:1rem 1.25rem;background:var(--desk-sidebar);color:var(--desk-on-sidebar)}
+.app .panel-edit-dialog header h2 {font-size:1.2rem;margin:0;color:inherit}
+.app .panel-edit-dialog .edit-close {flex:none;width:2.5rem;height:2.5rem;padding:0;font-size:1.4rem;
+  border:0;background:var(--desk-sidebar-hover);color:inherit}
+.app .panel-edit-body {padding:1.25rem}
+.app .panel-edit-body .edit-subject {font-weight:650;margin:0 0 1rem}
+.app .panel-edit-body form {display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem;
+  margin:0;padding:0;max-width:none;background:transparent}
+.app .panel-edit-body form label {display:grid;gap:.3rem}
+.app .panel-edit-body form :is(input:not([type=checkbox]),textarea,select) {width:100%;max-width:none}
+.app .panel-edit-body form button[type=submit],.app .panel-edit-body form button.primary {justify-self:end}
+.app .machine-actions {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.app .machine-actions .edit-trigger {margin:0}
+.app .section-links {display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.app .section-links a {display:inline-flex;align-items:center;min-height:2.25rem;
+  padding:.4rem .75rem;border-radius:.6rem;background:var(--desk-accent-soft);color:var(--desk-accent-ink);font-weight:600}
+.app .section-links a:hover {text-decoration:underline;text-underline-offset:.2em}
+.app main .page-heading {align-items:center}
+.app .page-heading .subtitle:empty {display:none}
+.app main > .filter-bar {display:flex;align-items:end;gap:.7rem;flex-wrap:wrap;
+  padding:.85rem 1rem;border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-surface);margin:0 0 .9rem}
+.app main > .filter-bar label {flex:1 1 14rem;max-width:26rem}
+.app .billing-workspace > .billing-compact,.app .billing-workspace > .desk-editor,
+.app .focused-task {width:min(100%,48rem);margin-inline:auto}
+.app .billing-workspace > .billing-title {align-items:center}
+.app .hosting-page .table-scroll {padding:0;border:0}
+.app .hosting-page .data-table td {vertical-align:middle}
+.app .hosting-page .data-table td small {display:block}
+.app .hosting-page .section-intro {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.85rem}
+.app .hosting-page .section-intro h2 {margin:0}
+.app .hosting-page .machine-capacity {font-variant-numeric:tabular-nums;font-weight:650}
+.app .panel-edit-body [data-edit-feedback]:empty {display:none}
+.app .panel-edit-body [data-edit-feedback][role=alert] {color:var(--desk-danger);font-weight:600}
+.app .workspace .panel > .table-scroll {padding:0;border:0;border-radius:10px}
+.app .workspace .panel > .table-scroll table {margin-block:0}
+.app .workspace :is(.table-toolbar,.list-heading,.billing-title) {row-gap:.6rem}
+.app .statement-figures {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+  gap:.6rem;margin:1rem 0}
+.app .statement-figures div {padding:.9rem 1rem;background:var(--desk-sunken);border-radius:10px}
+.app .statement-figures dt {font-size:.85rem;color:var(--desk-muted)}
+.app .statement-figures dd {font-size:1.25rem;font-variant-numeric:tabular-nums;font-weight:650;margin:.25rem 0 0}
+.app .focused-pane {max-width:54rem;margin-inline:auto}
+.app .focused-pane > a:first-child {display:inline-flex;align-items:center;margin-bottom:.75rem;
+  min-height:2.25rem;color:var(--desk-accent-ink);font-weight:600}
+.app main > .section-links {margin-bottom:1rem}
+.app .report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 16px;
+}
+.app .billing-workspace :is(.billing-compact,.desk-editor) > h2 {margin-top:0}
+.app .workspace .link-menu a,.app .workspace .directory-link {transition:background-color .15s}
+.app .workspace .link-menu a:hover,.app .workspace .directory-link:hover {background:var(--desk-accent-soft)}
+.app .ops-reference summary {width:fit-content;font-weight:600;color:var(--desk-accent-ink);cursor:pointer}
+.app .ops-reference pre {max-height:24rem;overflow:auto}
+@media(prefers-reduced-motion:no-preference){
+  .panel-edit-dialog[open] {animation:panel-edit-in .16s ease-out}
+  @keyframes panel-edit-in {from {opacity:0;transform:translateY(6px)}to {opacity:1;transform:none}}
+}
+@media(max-width:600px){
+  .app .panel-edit-body {padding:1rem}
+  .app main > .filter-bar label {max-width:none}
+  .app .section-links a,.app .machine-actions button {min-height:2.6rem}
+}
+.app .processing-actions {align-items:stretch}
+.app .processing-actions > .billing-compact {max-width:none;width:auto;margin:0}
+@media(max-width:1100px){
+  .app .hosting-page .data-table:has(td[data-label]) {display:block;min-width:0;width:100%}
+  .app .hosting-page .data-table:has(td[data-label]) thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .app .hosting-page .data-table:has(td[data-label]) tbody {display:grid;gap:.7rem}
+  .app .hosting-page .data-table tr:has(td[data-label]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem .8rem;padding:.85rem;border:1px solid var(--desk-line);border-radius:10px}
+  .app .hosting-page .data-table tr:has(td[data-label]) td {display:block;padding:.18rem 0;border:0;overflow-wrap:anywhere}
+  .app .hosting-page .data-table td:is([data-label="Account"],[data-label="Configuration"]),
+  .app .hosting-page tr[data-machine] td[data-label="Machine"] {grid-column:1 / -1}
+  .app .hosting-page .data-table td[data-label]::before {content:attr(data-label);display:block;font-size:.78rem;color:var(--desk-muted)}
+  .app .hosting-page .data-table tr:has(td[data-label]) .serial-cell {
+    display:flex;align-items:baseline;gap:.15rem;grid-column:1 / -1;
+    width:auto!important;min-width:0;font-weight:700;color:var(--desk-ink)!important;
+  }
+  .app .hosting-page .data-table .serial-cell::before {content:"#";color:inherit;font:inherit}
+}
+.app .signal-records > .account-return {display:inline-flex;align-items:center;min-height:2.5rem;color:var(--desk-accent-ink)}
+.app .signal-records .page-heading {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.app .signal-records .page-heading p {margin:.3rem 0 0}
+.app .signal-records .table-filters {margin-block:1rem}
+.app .signal-records td small {display:block;color:var(--desk-muted)}
+.app .hosting-page .slot-meter {display:block;width:min(6rem,100%);height:.5rem;margin-top:.35rem;border:0;appearance:none;background:transparent}
+.app .slot-meter::-webkit-meter-bar {height:.4rem;border:0;background:var(--desk-sunken);border-radius:1rem}
+.app .slot-meter::-webkit-meter-optimum-value {background:var(--desk-accent);border-radius:1rem}
+.app .slot-meter::-moz-meter-bar {background:var(--desk-accent);border-radius:1rem}
+
+/* Keep short tasks aligned with their heading and return link. */
+.app .workspace main.focused-pane {
+  width: min(100%, 48rem);
+}
+.app .billing-workspace:has(> .billing-compact, > .desk-editor) > :is(.billing-title, [data-billing-feedback], .billing-compact, .desk-editor) {
+  width: min(100%, 48rem);
+  max-width: 100%;
+  margin-inline: auto;
+}
+.app .billing-workspace .billing-compact > form.actions,
+.app .focused-task form > .actions {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+
+.app .billing-access-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title actions" "details actions";
+  align-items: center;
+  gap: .2rem 1rem;
+}
+.billing-notice-title { grid-area: title }
+.billing-notice-details { grid-area: details }
+.billing-access-banner .billing-notice-actions { grid-area: actions }
+.billing-access-banner .billing-notice-details p { margin: 0 }
+.billing-notice-facts { display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-variant-numeric: tabular-nums }
+.billing-notice-facts:not(:empty) { margin-top: .25rem }
+@media (max-width: 700px) {
+  .app .billing-access-banner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas: "title actions" "details details";
+    gap: .4rem .65rem;
+    padding: .75rem;
+  }
+  .billing-access-banner .billing-notice-actions { justify-self: end }
+  .app .billing-access-banner:has(.billing-notice-actions > :nth-child(2)) {
+    grid-template-columns: 1fr;
+    grid-template-areas: "title" "actions" "details";
+  }
+  .billing-access-banner .billing-notice-actions:has(> :nth-child(2)) { justify-self: start }
+}

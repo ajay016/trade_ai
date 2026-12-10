@@ -8,14 +8,21 @@ from portal.activity_copy import activity_label, activity_guidance
 register.filter('activity_label', activity_label)
 register.filter('activity_guidance', activity_guidance)
 
+@register.simple_tag
+def exness_partner_summary():
+    from billing.website_policies import partner_summary
+    return partner_summary()
+
+
 ACCOUNT_ISSUES = {
     'CREDENTIALS_REQUIRED': 'Enter your MT5 login and trading password',
+    'REMOTE_VERIFICATION_PENDING': 'The assigned Windows worker will verify your saved MT5 login',
     'CREDENTIALS_ENROLLED': 'Credentials saved. Verify your MT5 login to check the connection.',
     'DEMO_LOGIN_CHECKING': 'Checking the MT5 login',
     'DEMO_LOGIN_VERIFIED': 'Demo login verified',
     'LIVE_LOGIN_VERIFIED': 'Real MT5 login verified',
     'MT5_SESSION_LOGIN_REQUIRED': 'MT5 could not sign in to its saved session. The new password has not been checked.',
-    'BROKER_LOGIN_REJECTED': 'MT5 rejected the sign-in after SignalDesk submitted your credentials. MT5 did not identify which detail caused the rejection',
+    'BROKER_LOGIN_REJECTED': 'MT5 rejected the sign-in after TradeHum submitted your credentials. MT5 did not identify which detail caused the rejection',
     'BROKER_LOGIN_FAILED': 'MT5 could not complete the login. Check the server connection and try again',
     'MT5_READ_FAILED': 'The terminal could not read the account. Check that MT5 is connected',
     'ACCOUNT_CHANGED': 'The MT5 account changed during verification. Check which account is signed in',
@@ -24,7 +31,7 @@ ACCOUNT_ISSUES = {
     'ENROLLMENT_TIMEOUT': 'The terminal took too long to respond',
     'ENROLLMENT_CHECK_FAILED': 'The verification service could not read the terminal',
     'MT5_DISCONNECTED': 'The terminal disconnected during verification',
-    'MT5_CONNECTION_FAILED': 'SignalDesk could not connect to the MT5 terminal',
+    'MT5_CONNECTION_FAILED': 'TradeHum could not connect to the MT5 terminal',
     'NOT_REAL': 'You selected Real, but MT5 reports a non-real account. Check the account type and use the matching server',
     'INVALID_RESULT': 'The terminal returned an incomplete verification result',
     'TERMINAL_BUILD_CHANGED': 'MT5 was updated. Ask the administrator to review the terminal version.',
@@ -46,7 +53,7 @@ ACCOUNT_ISSUES = {
     'CUSTOMER_DISABLED': 'Customer access is disabled.',
     'ACCOUNT_CAPACITY_REQUIRES_REVIEW': 'Review this account against the subscription’s account allowance.',
     'MANAGED_LOGIN_UNVERIFIED': 'Verify this account’s MT5 login and registered account type.',
-    'PARTNER_VERIFICATION_REQUIRED': 'SignalDesk needs a verified Exness partner match before trading can start.',
+    'PARTNER_VERIFICATION_REQUIRED': 'TradeHum needs a verified Exness partner match before trading can start.',
     'ORIGINAL_PROFILE_RECOVERY': 'Recover your original profile to resolve an outstanding payment.',
     'ACCOUNT_MODE_MISMATCH': 'MT5 reported a different account type from the registered account.',
     'ACCOUNT_MODE_INVALID': 'Choose a supported Demo or Real account type.',

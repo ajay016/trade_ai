@@ -19,6 +19,24 @@ class ReadOnlyModule:
         return getattr(self.module, name)
 
 
+class AcceptanceModule(ReadOnlyModule):
+    """Keep an account's MT5 connection observable during a no-order acceptance run."""
+    def __init__(self, module, hold):
+        super().__init__(module)
+        self.hold = hold
+
+    def __getattr__(self, name):
+        if name in {'order_send', 'order_check'}:
+            def guarded(*args, **kwargs):
+                try:
+                    self.hold.stat()
+                except FileNotFoundError:
+                    return getattr(self.module, name)(*args, **kwargs)
+                raise ValueError('PRODUCT_ACCEPTANCE_ORDERS_BLOCKED')
+            return guarded
+        return getattr(self.module, name)
+
+
 def inventory(directory):
     # All recovery sidecars share this account directory. Reject links rather
     # than copying a journal whose provenance escapes the locked source folder.

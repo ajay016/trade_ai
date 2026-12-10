@@ -1,0 +1,327 @@
+"""Windows agent. This process needs no access to PostgreSQL or the central .env."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+import base64
+import getpass
+import hashlib
+import http.client
+import json
+import logging
+import os
+from pathlib import Path
+import shutil
+import ssl
+import subprocess
+import sys
+import time
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
+
+from operations.windows_secrets import crypt, seal
+from trading_app.p2.demo.account_authorization_client import GrantClient
+
+ROOT = Path(r'C:\ProgramData\TradeHum\worker')
+TERMINALS = ROOT.parent / 'terminals'
+
+
+def trusted_origin(origin):
+    url = urlsplit(origin)
+    if (url.scheme != 'https' or not url.hostname or url.username or url.password or
+            url.query or url.fragment or url.path not in ('','/')):
+        raise ValueError('A verified HTTPS gateway origin is required')
+    return url
+
+
+def enroll(origin, invitation, ca):
+    url = trusted_origin(origin)
+    host, token = invitation.split('.',1)
+    host = str(UUID(host))
+    context = ssl.create_default_context(cafile=ca or None)
+    conn = http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=10,context=context)
+    try:
+        conn.request('POST',f'/v1/hosts/{host}/enroll/',json.dumps({'token':token}),
+                     {'Content-Type':'application/json'})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise ValueError('Enrollment rejected. Check the invitation and its expiry.')
+        data = json.loads(response.read(4097))
+        if data['host'] != host:
+            raise ValueError('Enrollment host mismatch')
+        GrantClient(origin,data['key_id'],data['secret'],1)
+        return {'host':host,'origin':origin,'ca':ca,**data}
+    finally:
+        conn.close()
+
+
+def save_state(path, data):
+    temporary=path.with_name(str(uuid4())+'.tmp')
+    try:
+        temporary.write_bytes(crypt(json.dumps(data).encode(),'tradehum-host-v1'))
+        os.replace(temporary,path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def assigned_path(account, terminal):
+    expected = TERMINALS / UUID(account).hex / 'terminal64.exe'
+    if (Path(terminal) != expected or expected.resolve()!=expected
+            or any(p.is_junction() or p.is_symlink() for p in [expected,*expected.parents])):
+        raise ValueError('Terminal is outside this account installation')
+    return expected
+
+
+def prepare_file(target, template, digest, *, accept_update=False):
+    from operations.provisioning_files import verify_launch_file, verify_managed_release
+    if not target.exists():
+        verify_launch_file(template,digest)
+        target.parent.mkdir(parents=True,exist_ok=True)
+        temporary=target.with_name(str(uuid4())+'.tmp')
+        try:
+            shutil.copyfile(template,temporary)
+            os.link(temporary,target)
+        finally:
+            temporary.unlink(missing_ok=True)
+        directory=template.parent/'config'/'servers.dat'
+        if directory.is_file():
+            (target.parent/'Config').mkdir(exist_ok=True)
+            shutil.copyfile(directory,target.parent/'Config'/'servers.dat')
+    verify_managed_release(target,digest,template if accept_update else None)
+
+
+def probe(job,template):
+    from operations.enrollment_probe import __file__ as script
+    target=assigned_path(job['account'],job['terminal_path'])
+    accept_update = job.pop('accept_vendor_update',False) is True
+    prepare_file(target,template,job['sha256'],accept_update=accept_update)
+    if accept_update:
+        job['update_reference'] = str(template)
+    credentials=job.pop('credentials')
+    job['protected_secret']=base64.b64encode(seal(credentials,job['account'],job['host'],job['version'])).decode()
+    result=subprocess.run([sys.executable,script],input=json.dumps(job),text=True,capture_output=True,
+                          timeout=115,creationflags=subprocess.CREATE_NO_WINDOW)
+    if result.returncode:
+        raise ValueError('Broker verification failed')
+    return json.loads(result.stdout)
+
+
+def native_snapshot(target):
+    import MetaTrader5 as mt5
+    from reporting.mt5_source import running_terminal
+    if not running_terminal(target):
+        return None
+    try:
+        if not mt5.initialize(str(target),portable=True,timeout=2000):
+            return None
+        info=mt5.terminal_info()
+        account=mt5.account_info()
+        if (not info or not info.connected or Path(info.path)!=target.parent or not account):
+            return None
+        positions=mt5.positions_get()
+        orders=mt5.orders_get()
+        again=mt5.account_info()
+        if positions is None or orders is None or not again or (again.login,again.server)!=(account.login,account.server):
+            return None
+        return dict(login=str(account.login),server=account.server,mode=account.trade_mode,
+                    terminal=str(target).casefold(),positions=len(positions),pending=len(orders))
+    finally:
+        mt5.shutdown()
+
+
+def snapshot(target):
+    # The MT5 Python module owns one IPC session per process.
+    proc=subprocess.run([sys.executable,'-m','operations.remote_agent','observe','--account',target.parent.name],
+        capture_output=True,text=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW)
+    return json.loads(proc.stdout) if proc.returncode==0 else None
+
+
+class Agent:
+    def __init__(self,data,state=None):
+        self.state=state
+        self.data=data
+        if data['ca']:
+            os.environ['PRODUCT_WORKER_CA_FILE']=data['ca']
+        self.client=GrantClient(data['origin'],data['key_id'],data['secret'],1)
+        self.target='/v1/hosts/'+str(UUID(data['host']))+'/sync/'
+        self.children={}
+        self.next_start={}
+        self.next_observe={}
+        self.checks={}
+        self.pool=ThreadPoolExecutor(max_workers=4)
+
+    def post(self,action,**fields):
+        return self.client.post(self.target,dict(action=action,**fields),limit=262144)
+
+    def check_login(self,account,job):
+        try:
+            result=probe(job,Path(self.data['template']))
+        except Exception:
+            result={'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+        self.post('observation',account=account,version=job['version'],token=job['token'],result=result)
+
+    def launch(self,account,job):
+        from operations.provisioning_files import verify_managed_release
+        manifest=job['manifest']
+        if (manifest['binding']['account_id']!=account or manifest['origin'].rstrip('/')!=self.data['origin'].rstrip('/')
+                or Path(manifest['workspace'])!=ROOT/'workspaces'):
+            raise ValueError('Native worker binding changed')
+        target=assigned_path(account,manifest['binding']['terminal_path'])
+        reference = self.data['template'] if job.get('accept_vendor_update') is True else None
+        verify_managed_release(target,job['sha256'],reference)
+        folder=ROOT/'configs'
+        folder.mkdir(exist_ok=True)
+        path=folder/(account+'.json')
+        temp=folder/(str(uuid4())+'.tmp')
+        try:
+            temp.write_text(json.dumps(manifest),encoding='utf-8')
+            os.replace(temp,path)
+        finally:
+            temp.unlink(missing_ok=True)
+        if 'activation' in job:
+            details=job.pop('activation')
+            if reference:
+                details['update_reference'] = reference
+            creds=details.pop('credentials')
+            details['protected_secret']=base64.b64encode(seal(creds,account,details['host'],details['version'])).decode()
+            details.update(recovery=job['action']!='activate',key=job['secrets']['identity'],fingerprint=job['secrets']['identity_proof'],
+                           terminal_path=str(target),workspace=manifest['workspace'],sha256=job['sha256'])
+            r=subprocess.run([sys.executable,'-m','operations.trading_terminal_probe'],
+                input=json.dumps(details),text=True,capture_output=True,timeout=95,creationflags=subprocess.CREATE_NO_WINDOW)
+            if r.returncode or json.loads(r.stdout).get('code')!='ACCOUNT_TERMINAL_TRADING_READY':
+                if 'job' in job:
+                    self.post('result',account=account,job=job['job'],result={'status':'ACCOUNT_TERMINAL_UNAVAILABLE'})
+                raise ValueError('Approved terminal unavailable')
+            if job['action']=='activate':
+                job['action']='reconcile'
+        cmd=[sys.executable,'-m','trading_app.services.p2_account_worker',job['action'],
+             '--config',str(path),'--secrets-stdin']
+        if job['action']=='close-all':
+            cmd.extend(['--close-command',str(UUID(job['close_command']))])
+        if job['action'] in ('prepare','reconcile'):
+            try:
+                r=subprocess.run(cmd,input=json.dumps(job['secrets']),text=True,capture_output=True,
+                                 timeout=45,creationflags=subprocess.CREATE_NO_WINDOW)
+                result=json.loads(r.stdout) if not r.returncode else {'status':'ACCOUNT_REMOTE_CHECK_FAILED'}
+            except (ValueError,OSError,subprocess.TimeoutExpired):
+                result={'status':'ACCOUNT_REMOTE_CHECK_FAILED'}
+            self.post('result',account=account,job=job['job'],result=result)
+        else:
+            # A native session must reconcile durable exposure after service or host loss.
+            check=[*cmd[:3],'reconcile',*cmd[4:]]
+            if '--close-command' in check:
+                check=check[:check.index('--close-command')]
+            verified=subprocess.run(check,input=json.dumps(job['secrets']),capture_output=True,text=True,
+                                    timeout=45,creationflags=subprocess.CREATE_NO_WINDOW)
+            report=json.loads(verified.stdout) if verified.returncode==0 else {}
+            if (report.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY' or report.get('orders_sent')!=0
+                    or report.get('account_key')!=job['account_key'] or report.get('account_id')!=account
+                    or report.get('settings_digest')!=manifest['settings_digest']):
+                raise ValueError('Remote worker restart requires reconciliation')
+            facts=snapshot(target)
+            if not facts:
+                raise ValueError('Broker observer unavailable')
+            self.post('heartbeat',account=account,observation=facts)
+            proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                  text=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            self.children[account]=(job['revision'],proc)
+            try:
+                proc.stdin.write(json.dumps(job['secrets']))
+            finally:
+                proc.stdin.close()
+
+    def cycle(self):
+        if self.state and datetime.fromisoformat(self.data['expires_at'])<=datetime.now(timezone.utc)+timedelta(days=13):
+            replacement=self.post('rotate')
+            updated={**self.data,**replacement}
+            client=GrantClient(updated['origin'],updated['key_id'],updated['secret'],1)
+            save_state(self.state,updated)
+            self.data,self.client=updated,client
+        accounts=self.post('list')['accounts']
+        for account in accounts:
+            try:
+                self.process(str(UUID(account)))
+            except Exception as exc:
+                logging.warning('Account %s: %s',account,type(exc).__name__)
+
+    def process(self,account):
+        future=self.checks.get(account)
+        if future:
+            if not future.done():
+                return
+            del self.checks[account]
+            future.result()
+        child=self.children.get(account)
+        if child and child[1].poll() is not None:
+            self.next_start[account]=time.monotonic()+15
+            del self.children[account]
+            child=None
+        job=self.post('work',account=account,running=child[0] if child else '')
+        if not child and job['action'] in ('run','close-all','prepare','reconcile','activate'):
+            if job['action'] in ('prepare','reconcile','activate'):
+                self.checks[account]=self.pool.submit(self.launch,account,job)
+            elif time.monotonic()>=self.next_start.get(account,0):
+                self.next_start[account]=time.monotonic()+15
+                self.checks[account]=self.pool.submit(self.launch,account,job)
+        if time.monotonic()<self.next_observe.get(account,0):
+            return
+        self.next_observe[account]=time.monotonic()+30
+        if not child and job['action']=='idle':
+            verify=self.post('credentials',account=account)
+            if verify.get('status')=='VERIFY':
+                self.checks[account]=self.pool.submit(self.check_login,account,verify)
+                return
+        target=TERMINALS/UUID(account).hex/'terminal64.exe'
+        if target.exists():
+            facts=snapshot(assigned_path(account,str(target)))
+            if facts:
+                self.post('heartbeat',account=account,observation=facts)
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe'])
+    p.add_argument('--state',type=Path,default=ROOT/'state'/'host.dpapi')
+    p.add_argument('--account')
+    p.add_argument('--origin')
+    p.add_argument('--ca')
+    p.add_argument('--template',type=Path)
+    args=p.parse_args()
+    if args.action=='observe':
+        target=TERMINALS/UUID(args.account).hex/'terminal64.exe'
+        print(json.dumps(native_snapshot(assigned_path(args.account,str(target)))))
+        return
+    path=args.state.with_name('enrollment.json')
+    if args.action=='bootstrap' or (args.action=='serve' and path.exists()):
+        request=json.loads(path.read_text(encoding='utf-8-sig'))
+        digest=hashlib.sha256(request['invitation'].encode()).hexdigest()
+        previous=json.loads(crypt(args.state.read_bytes(),'tradehum-host-v1',decrypt=True)) if args.state.exists() else {}
+        if previous.get('bootstrap_digest')!=digest:
+            data=enroll(request['origin'],request['invitation'],request.get('ca'))
+            data.update(template=request['template'],bootstrap_digest=digest)
+            save_state(args.state,data)
+        path.unlink()
+        if args.action=='bootstrap':
+            return
+    if args.action=='enroll':
+        if not args.template or not args.template.is_file() or args.template.name.lower()!='terminal64.exe':
+            p.error('Select a local broker terminal64.exe')
+        data=enroll(args.origin,getpass.getpass('One-time host invitation: ').strip(),args.ca)
+        data['template']=str(args.template.resolve())
+        args.state.parent.mkdir(parents=True,exist_ok=True)
+        save_state(args.state,data)
+        print('Windows host enrolled')
+        return
+    agent=Agent(json.loads(crypt(args.state.read_bytes(),'tradehum-host-v1',decrypt=True)),args.state)
+    if args.action=='once':
+        agent.cycle()
+        return
+    while True:
+        try:
+            agent.cycle()
+        except Exception as exc:
+            logging.warning('Gateway sync deferred: %s',type(exc).__name__)
+        time.sleep(2)
+
+
+if __name__=='__main__':
+    main()

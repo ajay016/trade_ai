@@ -28,12 +28,17 @@ def conflicting_management_revision(journal, row):
                if r['key'] == row['key'] and r['revision'] != row['revision'])
 
 
+def management_event_id(event):
+    key = ':'.join(map(str, event.message_key))
+    identity = [key, event.kind, str(event.edited_at), event.text, event.caption]
+    return hashlib.sha256(json.dumps(identity, ensure_ascii=True).encode()).hexdigest()
+
+
 def interpret(event, provider):
     """Full-message grammar: unknown clauses invalidate the whole proposal."""
     key = ':'.join(map(str, event.message_key))
-    identity = [key, event.kind, str(event.edited_at), event.text, event.caption]
     result = dict(version=VERSION, source_key=key,
-                  event_id=hashlib.sha256(json.dumps(identity, ensure_ascii=True).encode()).hexdigest(),
+                  event_id=management_event_id(event),
                   provider_id=provider, status='UNKNOWN', reason='UNSUPPORTED_WORDING',
                   operations=[], claims=[], execution_eligible=False)
     def reject(reason):
@@ -60,7 +65,7 @@ def interpret(event, provider):
         profit = re.fullmatch(rf'([+-]) ?({NUMBER}) (?:PIPS?|POPS)(?: PROFIT(?: SECURED)?)?', line)
         if profit:
             claims.append(dict(kind='PROFIT_CLAIM', value=profit[1]+profit[2])); continue
-        claim = re.fullmatch(r'TP ?([12])(?: & ?([12]))?(?: IS| ARE)?(?: BOTH)? HIT(?: ALSO| ASWELL)?', line)
+        claim = re.fullmatch(r'TP ?([123])(?: & ?([123]))?(?: IS| ARE)?(?: BOTH)? HIT(?: ALSO| ASWELL)?', line)
         if claim:
             claims.extend(dict(kind='TP_CLAIM', allocation=int(x)) for x in claim.groups() if x); continue
         # Accept explicit command conjunctions, never arbitrary sentence fragments.
@@ -68,14 +73,14 @@ def interpret(event, provider):
             if re.fullmatch(r'CLOSE [+-] ?'+NUMBER+r' PIPS?(?: PROFIT)?', clause):
                 ops.append(dict(action='CLOSE', allocation='OPEN')); continue
             if clause=='CLOSE AROUND ENTRY':return reject('ENTRY_PROXIMITY_UNSPECIFIED')
-            close = re.fullmatch(r'CLOSE (?:(?:THE )?(TP ?[12]|RUNNER|REMAINING (?:TRADE|POSITION)|TRADE|POSITION|THIS TRADE)(?: HERE| NOW)?|HERE|NOW)(?: \+ ?'+NUMBER+r' PIPS? PROFIT)?', clause)
+            close = re.fullmatch(r'CLOSE (?:(?:THE )?(TP ?[123]|RUNNER|REMAINING (?:TRADE|POSITION)|TRADE|POSITION|THIS TRADE)(?: HERE| NOW)?|HERE|NOW)(?: \+ ?'+NUMBER+r' PIPS? PROFIT)?', clause)
             if close:
                 scope = close[1] or 'TRADE'
-                scope = '1' if scope in ('TP1','TP 1') else '2' if scope in ('TP2','TP 2','RUNNER','REMAINING TRADE','REMAINING POSITION') else 'OPEN'
+                scope = scope[-1] if scope.startswith('TP') else '2' if scope in ('RUNNER','REMAINING TRADE','REMAINING POSITION') else 'OPEN'
                 ops.append(dict(action='CLOSE', allocation=scope)); continue
             if clause in ('MOVE SL TO ENTRY', 'MOVE SL BACK TO ENTRY', 'MOVE SL TO BREAKEVEN', 'MOVE STOP LOSS TO ENTRY'):
                 ops.append(dict(action='MOVE_SL_TO_ENTRY', allocation='OPEN')); continue
-            amend = re.fullmatch(r'(?:MOVE|SET|CHANGE) (SL|STOP LOSS|TP ?[12]) (?:TO|@) ('+NUMBER+r')', clause)
+            amend = re.fullmatch(r'(?:MOVE|SET|CHANGE) (SL|STOP LOSS|TP ?[123]) (?:TO|@) ('+NUMBER+r')', clause)
             if amend:
                 if Decimal(amend[2]) <= 0:
                     return reject('NONPOSITIVE_PRICE')
@@ -146,7 +151,7 @@ def link(event, provider, contexts, account_key, *, as_of, max_age_seconds, max_
         if (context.provider_id!=provider or context.account_key!=account_key or
                 context.chat_id!=event.chat_id or context.symbol!='XAUUSD' or
                 not context.open_allocations):continue
-        if any(x not in (1,2) for x in context.open_allocations) or len(set(context.open_allocations))!=len(context.open_allocations):
+        if any(x not in (1,2,3) for x in context.open_allocations) or len(set(context.open_allocations))!=len(context.open_allocations):
             return blocked('INVALID_ALLOCATION_CONTEXT')
         if (not context.signal_at<=event.published_at or not context.opened_at<=event.observed_at or
                 not context.opened_at<=context.snapshot_at<=as_of):continue

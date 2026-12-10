@@ -1,0 +1,64 @@
+{% load card_text %}
+{% comment %}
+Public package cards for the homepage and /pricing/. Every figure comes from the
+published catalogue. Choosing any offer goes through select-offer, which keeps the
+selection in the session across sign-in or registration.
+The customer panel keeps using billing/offer_cards.html.
+{% endcomment %}
+{% include 'billing/partner_notice.html' %}
+{% if trial_days %}
+<div class="trial reveal">
+  <div class="trial__price"><b>$0<small class="rate-cents">.00</small></b><span>for {{ trial_days }} day{{ trial_days|pluralize }}</span></div>
+  <div class="trial__body">
+    <h3 class="trial__title">{% if trial_label %}Free trial{% else %}Start with the free trial.{% endif %}</h3>
+    <ul class="trial__facts">
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ trial_account_limit }} account{{ trial_account_limit|pluralize }} running</li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Full workspace access</li>
+      <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One trial per customer</li>
+    </ul>
+    {% include 'billing/card_copy.html' with description=trial_description kind='trial' only %}
+  </div>
+  {% if trial_label %}<button class="btn btn--secondary" type="button" disabled>{{ trial_label }}</button>
+  {% else %}<a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Start the {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
+</div>
+{% endif %}
+
+{% if align or monthly_cards %}
+{% if pricing_detail %}<h2 class="pricing-group-title">{% if align %}Paid packages{% else %}Monthly packages{% endif %}</h2>{% endif %}
+<div class="pkgs">
+  {% if align %}{% include 'billing/profit_offer.html' %}{% endif %}
+  {% for plan in monthly_cards %}
+  {% package_price plan.quote_package 1 True as price %}
+{% if price.discount %}{% include 'billing/festival_card.html' with kind='monthly' action_template='billing/public_monthly_action.html' %}{% else %}
+<article class="pkg reveal" data-plan="{{ plan.pk }}" style="--d:{% cycle '0s' '.06s' '.12s' %}">
+    <header class="rate-head"><span class="rate-kind">Monthly package</span><h3 class="rate-name">{{ plan.name }}</h3></header>
+    {% include 'billing/package_price.html' with quote=price only %}
+    <dl class="rate-facts">
+      <div><dt>{% if plan.mode == 'bundle' %}Accounts per bundle{% else %}Trading accounts{% endif %}</dt><dd>{% if plan.mode == 'fixed' %}Up to {{ plan.size }}{% elif plan.mode == 'bundle' %}{{ plan.size }}{% else %}Billed individually{% endif %}</dd></div>
+      {% if plan.per_account %}<div><dt>Unit price</dt><dd>{{ plan.symbol }}{{ plan.per_account }} per account</dd></div>{% endif %}
+    </dl>
+    {% include 'billing/card_copy.html' with description=plan.description only %}
+{% include 'billing/public_monthly_action.html' %}
+  </article>
+{% endif %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-offers reveal"><h3 class="h3">Packages are being prepared.</h3><p>Published plans will appear here. You can still create an account or ask about Enterprise terms.</p></div>
+{% endif %}
+
+{% comment "Enterprise package temporarily hidden" %}
+<div class="offers offers--single">
+  <article class="offer offer--outline reveal" style="--d:.08s" data-ent>
+    <div class="offer__head"><h3 class="offer__name">Enterprise</h3><span class="fine">Custom terms</span></div>
+    <p>Need a larger account allowance? Talk to us about a custom package.</p>
+    {% include 'billing/card_copy.html' with description=enterprise_description kind='enterprise' only %}
+    <a class="btn btn--secondary" href="{% url 'select-offer' 'sales' %}">Contact sales <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </article>
+</div>
+{% endcomment %}
+<div class="pay-note">
+  <span><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>Payment methods are shown on your invoice.</span>
+  {% if not workspace_url %}<span>Choose a plan while signed out and you return to it after signing in.</span>{% endif %}
+  <span><a href="{% url 'website-terms' %}">Terms &amp; conditions</a> · <a href="{% url 'website-refunds' %}">Refund eligibility</a></span>
+</div>

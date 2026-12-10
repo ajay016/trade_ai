@@ -23,6 +23,12 @@ class LinkedTests(TestCase):
     def hedge(self,mid=10):
         self.f.enter(mid,text='SELL GOLD @ 3000-3002\nSL: 3010\nTP1: 2990\nTP2: 2980')
 
+    def test_independent_entry_skips_unrelated_historical_workflow(self):
+        from unittest.mock import patch
+        with patch('trading_app.p2.demo.linked_entries.context', side_effect=AssertionError('unexpected replay')):
+            self.hedge()
+        self.assertEqual(len(self.f.f.f.f.positions), 4)
+
     def test_explicit_hedge_retains_parent_and_persists_lineage(self):
         self.marker();self.hedge()
         self.assertEqual(len(self.f.f.f.f.positions),4)
@@ -129,8 +135,9 @@ class LinkedTests(TestCase):
         self.f.c=self.f.f.f.make_controller();self.c=self.f.c
         event=self.f.update('Close TP2 here',13,2);step('Restart then exact older BUY runner close',2)
         self.c.persist([event]);step('Duplicate has no additional effect',2)
-        self.f.update('Close TP1 here',14,10);step('Hedge TP1 closes; invalid entry-stop move cannot remove old SL',1)
-        self.assertGreater(self.f.f.f.f.positions[0].sl,0)
-        self.f.update('Close TP2 here',15,10);step('Hedge runner closes',0)
+        self.f.update('Close TP1 here',14,10);step('Hedge TP1 and crossed-entry runner close',0)
+        calls = len(self.f.f.calls)
+        self.f.update('Close TP2 here',15,10);step('Later TP2 close leaves the settled hedge flat',0)
+        self.assertEqual(len(self.f.f.calls), calls)
         self.f.enter(16);step('New independent group reuses released capacity',2)
         self.assertFalse(self.c.engine.read()['halted'])

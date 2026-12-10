@@ -61,11 +61,14 @@ class TableTests(TestCase):
         self.assertEqual(self.client.get('/workspace/options/customers/').status_code,200)
 
     def test_html_tables_and_page_bounds(self):
-        for path in ('/accounts/','/trades/','/notifications/'):
+        for path in ('/accounts/','/notifications/'):
             response=self.client.get(path)
-            self.assertEqual(response.status_code,200)
-            self.assertContains(response,'Table pagination')
+            self.assertNotContains(response,'class="pagination-bar"')
+        self.assertContains(self.client.get('/trades/'),'Table pagination')
         self.client.force_login(self.root)
+        customer_accounts=self.client.get(f'/users/{self.owner.public_id}/accounts/')
+        self.assertContains(customer_accounts,'Visible')
+        self.assertNotContains(customer_accounts,'class="pagination-bar"')
         self.assertContains(self.client.get('/users/'),'Customer directory')
         result=self.client.get('/api/v1/reports/',{'page':999999,'page_size':25}).json()
         self.assertEqual(result['paging']['number'],103)

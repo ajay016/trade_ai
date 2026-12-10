@@ -1,10 +1,13 @@
 from copy import deepcopy
 from dataclasses import replace
 from datetime import timedelta
+from decimal import Decimal
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 
 from trading_app.p2.demo.engine import Engine, candidate, plans
 from trading_app.p2.demo.fake import FakeBroker
@@ -33,8 +36,19 @@ class DemoTests(TestCase):
     def execute(self):
         return self.engine.execute(self.row,self.broker,self.settings.digest)
 
+    def test_pending_stop_has_distinct_rejection_and_no_order(self):
+        from trading_app.p2.demo.engine import candidate
+        self.row['signal_parse']['entry_kind'] = 'STOP'
+        for enabled in (True, False):
+            with self.assertRaisesRegex(ValueError, 'P2_PENDING_STOP_UNSUPPORTED'):
+                candidate(self.row, self.now, self.settings, pending_enabled=enabled)
+        self.assertFalse(self.broker.requests)
+
     def test_two_equal_allocations_original_stop_and_idempotence(self):
-        result=self.execute(); self.assertEqual(result['state'],'OPEN_PAIR')
+        with patch.object(self.broker, 'evidence', wraps=self.broker.evidence) as evidence:
+            result = self.execute()
+        self.assertEqual(result['state'], 'OPEN_PAIR')
+        evidence.assert_called_once_with(self.broker.requests[0])
         self.assertEqual(len(self.broker.requests),2)
         self.assertEqual([r['volume'] for r in self.broker.requests],['0.01','0.01'])
         self.assertEqual([r['tp'] for r in self.broker.requests],['3010','3020'])
@@ -49,6 +63,39 @@ class DemoTests(TestCase):
         self.execute()
         other=Engine(self.engine.path,replace(self.settings,max_combined_risk_usd='51'),lambda:self.now)
         with self.assertRaisesRegex(ValueError,'SETTINGS_CHANGED'): other.read()
+
+    def test_three_target_pair_keeps_chosen_prices_on_redelivery(self):
+        from trading_app.p2.signals.synthetic import envelope
+        journal = Journal(self.root/'three-target.jsonl', {CHAT: PROVIDER})
+        body = 'XAUUSD BUY 3001\nTP 1 3005\nTP 2 3006\nTP 3 3025\nSL @ 2991'
+        journal.commit([message(body=envelope(body))])
+        parse_journal(journal, PROVIDER)
+        row = next(iter(journal.rows.values()))
+        self.engine.execute(row, self.broker, self.settings.digest)
+        restarted = Engine(self.engine.path, self.settings, lambda: self.now)
+        restarted.execute(row, self.broker, self.settings.digest)
+        self.assertEqual([(r['allocation'], r['tp']) for r in self.broker.requests], [(1, '3005'), (2, '3025')])
+
+    def test_target_gap_only_selects_between_three_provider_targets(self):
+        from trading_app.p2.signals.synthetic import envelope
+        from trading_app.p2.signals.parser import parse_observation
+        cases = product(('BUY', 'SELL'), (2, 3, 4), map(Decimal, ('4.99', '5.00', '5.01')), ('MARKET', 'LIMIT'))
+        for side, count, gap, kind in cases:
+            with self.subTest(side=side, count=count, gap=gap, kind=kind):
+                entry, sign = (3000, 1) if side == 'BUY' else (3002, -1)
+                first = Decimal(entry + sign * 10)
+                levels = [first, first + sign * gap, first + sign * 20, first + sign * 30][:count]
+                header = side + (' LIMIT' if kind == 'LIMIT' else '') + f' GOLD {entry}'
+                lines = [header, f'SL: {entry - sign * 10}']
+                lines += [f'TP{i}: {value}' for i, value in enumerate(levels, 1)]
+                event = message(body=envelope('\n'.join(lines)))
+                parsed = parse_observation(event, PROVIDER, self.row['revision']).to_dict()
+                signal = candidate(dict(self.row, signal_parse=parsed), self.now, self.settings, pending_enabled=True)
+                requests = plans(signal, self.facts, self.settings, self.now)
+                self.assertEqual([r['allocation'] for r in requests], [1, 2])
+                expected = levels[2] if count == 3 and gap < 5 else levels[1]
+                self.assertEqual([Decimal(r['tp']) for r in requests], [first, expected])
+                self.assertEqual(len(parsed['targets']), count)
 
     def test_delivery_delay_is_distinct_from_processing_backlog(self):
         settings=replace(self.settings,max_signal_age_seconds='300')

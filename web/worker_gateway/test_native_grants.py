@@ -46,6 +46,14 @@ class NativeGrantGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
         self.assertEqual(AccountOrderIntent.objects.count(),0)
         self.assertEqual(NativeGrantEvent.objects.get().code,'NATIVE_SEND_GRANT_ISSUED')
 
+    def test_explicit_entry_stop_reaches_worker_and_keeps_management_available(self):
+        PlatformControl.objects.update(entries_blocked=True)
+        result=self.send()
+        self.assertEqual(result.status_code,409)
+        self.assertEqual(result.json(),{'error':'OWNER_ENTRIES_STOPPED'})
+        for operation in ('management','cancel'):
+            self.assertEqual(self.send(self.body(operation=operation)).status_code,200)
+
     def test_nonce_body_scope_and_account_binding(self):
         body=self.body();headers=self.headers(body)
         self.assertEqual(self.send(body,headers).status_code,200)
@@ -75,6 +83,50 @@ class NativeGrantGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
         PlatformControl.objects.update(entries_blocked=True)
         self.assertEqual(self.send().status_code,409)
         self.assertEqual(self.send(self.body(operation='management')).status_code,200)
+
+    def test_private_server_reuses_healthy_thread_connection_and_discards_failed_one(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import connections
+        from .api import configure_private_server, database_call
+
+        def check():
+            db = connections['default']
+            def connection():
+                with db.cursor() as cursor:
+                    cursor.execute('SELECT 1')
+                return db.connection
+            with patch.dict(connections.settings['default']):
+                configure_private_server()
+                try:
+                    first = database_call(connection)
+                    self.assertIs(first, database_call(connection))
+                    def failure():
+                        raise DatabaseError('test database interruption')
+                    with self.assertRaises(DatabaseError):
+                        database_call(failure)
+                    self.assertIsNone(db.connection)
+                    self.assertIsNot(database_call(connection), first)
+                finally:
+                    connections.close_all()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pool.submit(check).result()
+
+    def test_group_authorization_binds_every_leg_and_honors_stop(self):
+        value = json.loads(self.body())
+        value.pop('request_digest')
+        ds = value['request_digests'] = [c * 64 for c in 'cde']
+        def submit():
+            return self.send(json.dumps(value).encode())
+        result = submit()
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual([g['request_digest'] for g in result.json()['grants']], ds)
+        self.assertEqual(NativeGrantEvent.objects.filter(code='NATIVE_SEND_GRANT_ISSUED').count(), 3)
+        value['request_digests'] = [ds[0], ds[0]]
+        self.assertEqual(submit().status_code, 409)
+        value['request_digests'] = ds
+        PlatformControl.objects.update(entries_blocked=True)
+        self.assertEqual(submit().status_code, 409)
+        self.assertEqual(NativeGrantEvent.objects.filter(code='NATIVE_SEND_GRANT_ISSUED').count(), 3)
 
     def test_database_failure_never_returns_cached_grant(self):
         self.assertEqual(self.send().status_code,200)

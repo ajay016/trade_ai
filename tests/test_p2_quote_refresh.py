@@ -41,9 +41,9 @@ class QuoteRefreshTests(TestCase):
 
     def test_slow_reconciliation_refreshes_quote_at_snapshot_end(self):
         f=self.f;f.execute();original=f.broker.evidence
-        def slow(request):
+        def slow(request, **kwargs):
             f.clock.sleep(1.1); f.m.raw.time_msc=int(f.clock.now().timestamp()*1000)
-            return original(request)
+            return original(request, **kwargs)
         f.broker.evidence=slow
         facts=f.broker.snapshot()
         from trading_app.p2.shadow.inputs import timestamp

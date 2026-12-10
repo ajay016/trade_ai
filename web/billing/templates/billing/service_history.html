@@ -1,0 +1,12 @@
+{% load presentation %}
+<section class="panel" id="service-history">
+  <h2>Subscription history</h2>
+  <p>Customer since {{ billing_owner.date_joined|utcstamp }} UTC.</p>
+  <ol class="service-events">
+    {% for event in events %}<li><time>{{ event.recorded_at|utcstamp }} UTC</time><div><strong>{{ event.caption }}</strong>
+    {% if event.action == 'local_test_allowance' or event.action == 'account_allowance_updated' %}<small>Owner changed the allowance from {{ event.before.slots }} to {{ event.after.slots }} slots. No additional payment was collected for this change.</small>
+    {% elif event.after.slots %}<small>Account allowance · {{ event.after.slots }}</small>{% endif %}
+    </div></li>{% empty %}<li>No subscription changes recorded yet.</li>{% endfor %}
+  </ol>
+  {% if event_pages.total > 1 %}{% include 'portal/pagination.html' with paging=event_pages %}{% endif %}
+</section>

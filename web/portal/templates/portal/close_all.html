@@ -1,17 +1,52 @@
-{% extends 'portal/panel_base.html' %}{% block panel_body %}
-<div class="account-operations"><header class="contextbar"><a href="/controllers/">← Controllers</a><strong>Owner operations</strong></header><main id="content">
-{% for message in messages %}<section class="panel" role="status">{{ message }}</section>{% endfor %}
-<section class="panel"><p class="eyebrow">ALL REGISTERED ACCOUNTS</p><h1>Close all account exposure</h1>
-<p>This blocks new entries, closes every open position (including manual positions), and cancels pending orders on registered demo and real accounts. Real accounts use real funds. Only connected, approved account workers can execute it. Stopped or disconnected accounts remain pending; this button does not start them.</p>
-<p>New entries remain blocked after completion. A broker acknowledgement alone is not success: the worker must confirm broker history and zero remaining exposure. Uncertain submissions are investigated without blindly resending. The request allows sends for 30 minutes; unresolved accounts remain visible afterward.</p></section>
-{% if error %}<section class="panel" role="alert">{{ error }}</section>{% endif %}
-<div class="card-row closure-review" data-card-row>
-<section class="panel"><h2>Request closure</h2><form method="post">{% csrf_token %}<input type="hidden" name="request_id" value="{{ request_id }}">
-<label for="close-reason">Reason<input id="close-reason" name="reason" required maxlength="300"></label>
-<label><input type="checkbox" name="confirmed" value="yes" required> Close all manual and bot positions and cancel pending orders on all registered demo and real accounts</label>
-<button type="submit">Request Close all account exposure</button></form></section>
-<section class="panel"><h2>Account results</h2>{% for command in commands %}<article class="package-row"><h3>{{ command.account.label }}</h3><p>Account {{ command.account_id }} · Command {{ command.pk }}</p><p><strong>{{ command.state }}</strong> · {{ command.result_code|default:'Awaiting worker' }}</p>{% if command.result_snapshot %}<p>Positions: {{ command.result_snapshot.positions }} · Pending: {{ command.result_snapshot.pending }} · Unresolved sends: {{ command.result_snapshot.unresolved }}</p>{% else %}<p>Broker exposure not observed yet.</p>{% endif %}<p>Broker observation: {{ command.result_snapshot.observed_at|default:'Not observed' }}</p></article>{% empty %}<p>No real Close all requests recorded.</p>{% endfor %}</section>
-</div>
-<section class="panel"><h2>Equivalent server commands</h2><p>Run from the project folder. Replace OWNER and REQUEST_UUID. The request command can close demo and real positions; status is read-only.</p><pre><code>.\web\.venv\Scripts\python.exe web/manage.py product_close_all status --owner OWNER
-.\web\.venv\Scripts\python.exe web/manage.py product_close_all request --owner OWNER --request-id REQUEST_UUID --reason "Owner emergency closure" --confirm-all-account-exposure</code></pre></section>
-</main></div>{% endblock %}
+{% extends 'portal/panel_base.html' %}{% load static %}{% block panel_body %}
+<main id="content" class="account-operations owner-trade-controls">
+  <header><a href="/controllers/">← Controllers</a><h1>Trade controls</h1>
+  <p>Manage trading across demo and real accounts. Workers have 30 minutes to process a closure request for positions or orders present when you submitted it.</p></header>
+  <section class="panel entry-permission" aria-labelledby="entry-heading">
+    <div><h2 id="entry-heading">New entries</h2>
+    <strong data-entry-status data-stopped="{{ entry_control.entries_blocked|yesno:'true,false' }}">{{ entry_control.entries_blocked|yesno:'Stopped,Allowed' }}</strong>
+    <p>Controls permission to place new orders. Workers continue managing open positions. Existing pending orders can still fill at the broker.</p></div>
+    <form method="post" data-entry-permission>{% csrf_token %}
+      <input type="hidden" name="stop_epoch" value="{{ entry_control.stop_epoch }}">
+      <input type="hidden" name="target" value="{{ entry_control.entries_blocked|yesno:'resume_entries,stop_entries' }}">
+      <label class="control-confirm"><input type="checkbox" name="confirmed" value="yes" required> I confirm this change for all accounts.</label>
+      {% include 'portal/trade_notice.html' %}
+      <button type="submit" class="panel-action {% if not entry_control.entries_blocked %}danger{% endif %}" disabled>{{ entry_control.entries_blocked|yesno:'Resume new entries,Stop all new entries' }}</button>
+      <noscript>Enable JavaScript to change entry permissions.</noscript>
+    </form>
+  </section>
+  <section class="panel entry-permission" aria-labelledby="group-heading">
+    <div><h2 id="group-heading">Trades per signal group</h2>
+    <p>Applies to new groups on all demo and real accounts. Three-trade mode splits the same total lots across the targets. When only two minimum lots fit, it uses TP1 and TP3.</p></div>
+    <form method="post" data-group-size>{% csrf_token %}
+      <input type="hidden" name="target" value="group_size"><input type="hidden" name="previous" value="{{ group_size }}">
+      <label>Group size <select name="size"><option value="2" {% if group_size == 2 %}selected{% endif %}>2 trades</option><option value="3" {% if group_size == 3 %}selected{% endif %}>3 trades</option></select></label>
+      {% include 'portal/trade_notice.html' %}
+      <button type="submit" class="panel-action">Save group size</button>
+    </form>
+  </section>
+  <div class="trade-action-row" data-card-row>
+  {% for card in cards %}
+  <section class="panel trade-action-card"><header><h2>{{ card.title }}</h2><p>{{ card.description }}</p></header>
+    <form method="post" data-trade-control data-batch="{{ card.batch }}">
+      {% csrf_token %}<input type="hidden" name="request_id" value="{{ card.request_id }}"><input type="hidden" name="target" value="{{ card.target }}">
+      <label class="control-reason">Reason<input name="reason" required maxlength="300"></label>
+      <label class="control-confirm"><input type="checkbox" name="confirmed" value="yes" required> I confirm this action on demo and real accounts.</label>
+      {% include 'portal/trade_notice.html' %}
+      <button type="submit" class="panel-action danger" disabled>{{ card.title }}</button>
+      <noscript>Enable JavaScript to confirm this action and see its progress.</noscript>
+    </form>
+    <div class="trade-results" hidden>
+      <p><strong data-effects>0</strong> {% if card.target == 'positions' %}trades closed{% else %}limit orders canceled{% endif %}</p>
+      <dl>{% for key,label in result_labels %}<div><dt>{{ label }}</dt><dd data-count="{{ key }}">0</dd></div>{% endfor %}</dl>
+    </div>
+    <details data-command-details hidden><summary>Accounts awaiting attention</summary>
+      <ul></ul><button type="button" data-previous>Previous</button> <button type="button" data-next>Next</button>
+      <span aria-live="polite"></span>
+    </details>
+  </section>
+  {% endfor %}
+  </div>
+</main>
+<link rel="stylesheet" href="{% static 'portal/trade_controls.css' %}?v=trade-notice-1">
+<script defer src="{% static 'portal/trade_controls.js' %}?v=group-size-1"></script>{% endblock %}

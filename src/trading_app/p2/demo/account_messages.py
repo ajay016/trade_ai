@@ -64,9 +64,10 @@ def recorded_decision(controller,event):
     signal=controller.engine.read()['signals'].get(fingerprint(key),{})
     # A later edit of the same channel message must not inherit the original fills.
     if signal.get('revision')==revision:
+        attempts=broker.read()['attempts']
         for leg in signal.get('legs',[]):
             request=leg['request']
-            attempt=broker.read()['attempts'].get(request['client_key'],{})
+            attempt=attempts.get(request['client_key'],{})
             evidence=dict(allocation=request['allocation'],state=attempt.get('status',leg['status']),
                           order=attempt.get('order_ticket') or 0)
             try:stamp=datetime.fromisoformat(attempt.get('attempted_at') or '')
@@ -74,26 +75,80 @@ def recorded_decision(controller,event):
             if stamp and stamp.utcoffset() is not None:
                 evidence['attempted_at']=stamp.isoformat()
             result['legs'].append(evidence)
+        reported={leg['allocation'] for leg in result['legs']}
+        for allocation in signal.get('unsent_allocations',[]):
+            if allocation in (1,2,3) and allocation not in reported:
+                conflicting=any(a['request']['signal_key']==fingerprint(key) and
+                                a['request']['allocation']==allocation for a in attempts.values())
+                result['legs'].append(dict(allocation=allocation,state='UNKNOWN' if conflicting else 'UNSENT',order=0))
+                reported.add(allocation)
+        if {leg['state'] for leg in result['legs']} == {'FILLED','UNSENT'}:
+            result['reason']=signal.get('retry_rejection') or result['reason']
+            result['outcome']='PARTIAL_PAIR_FILLED'
     management=read(broker)
+    from . import provisional
+    if (result['outcome'].startswith(('PROVISIONAL_DETAILS_','P2_')) and provisional.path(controller).exists()):
+        details=provisional.read(controller)['details'].get(key,{})
+        if details.get('revision')==revision:
+            for item in details['operations']:
+                allocation=item['operation']['allocation']
+                outcome=details['outcomes'].get(item['key'],'UNCONFIRMED')
+                action=management['actions'].get(item['key'],{})
+                if action.get('client_key')==item['client_key'] and action.get('operation')==item['operation']:
+                    if action.get('status')=='CONFIRMED':outcome='CONFIRMED'
+                result['management'].append(f'TP{allocation}_PROTECTION_{outcome}')
     for saved in management['events'].values():
         if saved.get('source')==key and saved.get('revision')==revision:
+            parent_stop = next((item for item in saved.get('plan', {}).get('operations', [])
+                                if item.get('source_reason') == 'ADDON_PARENT'
+                                and item['operation']['action'] == 'AMEND_SL'), None)
+            if parent_stop:
+                for target, action_key in zip(parent_stop['targets'], parent_stop['action_keys'], strict=True):
+                    outcome = saved['target_outcomes'].get(action_key, 'UNCONFIRMED')
+                    result['management'].append(f"TP{target['allocation']}_SL_{outcome}")
+                if not parent_stop['targets']:
+                    result['management'].append(parent_stop['reason'])
+                continue
             result['management'].extend(saved.get('outcomes',[]))
             for item in saved.get('plan',{}).get('operations',[]):
+                action_name = item['operation']['action']
+                if action_name in ('AMEND_SL', 'MOVE_SL_TO_ENTRY', 'AMEND_TP', 'CLOSE'):
+                    for target, action_key in zip(item['targets'], item['action_keys'], strict=True):
+                        status = saved['target_outcomes'].get(action_key, 'UNCONFIRMED')
+                        result['management'].append(
+                            f"GROUP_{target['idea_id']}_TP{target['allocation']}_{action_name}_{status}")
                 for action_key in item['action_keys']:
                     action=management['actions'].get(action_key,{})
                     if (action.get('status')=='CONFIRMED' and action.get('kind')=='CLOSE'
                             and action.get('entry_stop_decision',{}).get('crossed') is True):
                         result['management'].append('ENTRY_STOP_CROSSED_CLOSE_CONFIRMED')
+    # The signed acknowledgment accepts at most 100 codes. Keep individual
+    # leg identities and deduplicate repeated aggregate statuses first.
+    if len(result['management']) > 100:
+        codes = list(dict.fromkeys(result['management']))
+        result['management'] = codes if len(codes) <= 100 else codes[:99] + ['MORE_TARGETS_IN_WORKER_JOURNAL']
     return result
 
 
 def process_once(session,client):
     if not session.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
+    from time import monotonic
+    started = monotonic()
     job=client.claim(session.binding.account_id)
     if job.get('status') in ('EMPTY','BUSY'):return {'status':job['status'],'message_processed':False}
     if job.get('status')!='CLAIMED':raise ValueError('PRODUCT_MESSAGE_RECEIPT_INVALID')
     event=observation(session,job)
-    session.deliver([event])
+    timings = getattr(session.controller, 'poll_timings', None)
+    if timings is not None:
+        timings.update(claim_ms=round(1000*(monotonic()-started)), gateway_received_at=job['server_received_at'],
+                       gateway_claimed_at=job.get('gateway_claimed_at'))
+    proposal = job.get("fallback_proposal")
+    if proposal is None and session.binding.environment == "demo":
+        proposal = job.get("demo_fallback")
+    if proposal:
+        session.deliver([event], fallback_proposal=proposal)
+    else:
+        session.deliver([event])
     # A lost HTTP acknowledgement can cause delivery again. The same original
     # receipt reaches the durable account journal; it cannot become a new entry.
     try:

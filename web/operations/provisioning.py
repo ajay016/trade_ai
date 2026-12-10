@@ -14,8 +14,19 @@ from django.utils import timezone
 from .models import (WorkerHost, TerminalSlot, AccountWorker, BrokerTerminalTemplate,
                      TerminalPreparation, PreparationEvent)
 from .services import _root
+from .capacity import FULL as FULL_HOST
 
 SHARED_BASE = '*'
+
+
+def check_registration_capacity(broker):
+    """A configured but full fleet cannot accept a new terminal. Reserve rechecks under the host lock."""
+    from .capacity import occupied
+    templates = BrokerTerminalTemplate.objects.filter(broker__in=(broker.casefold(), SHARED_BASE),
+        actor__is_active=True, actor__is_superuser=True)
+    hosts = WorkerHost.objects.filter(enabled=True, mode='mt5_readonly', pk__in=templates.values('host_id'))
+    if hosts.exists() and not any(occupied(host) < host.capacity for host in hosts):
+        raise ValidationError(FULL_HOST)
 
 
 def directory_server(account):
@@ -152,6 +163,10 @@ def template_path(template):
 
 
 def account_path(host_id, account_id):
+    from worker_gateway.models import HostConnection
+    if HostConnection.objects.filter(host_id=host_id).exists():
+        from pathlib import PureWindowsPath
+        return PureWindowsPath(r'C:\ProgramData\TradeHum\terminals') / uuid.UUID(str(account_id)).hex / 'terminal64.exe'
     prior=storage()/'accounts'/str(host_id)/str(account_id)/'terminal64.exe'
     if prior.exists():
         return prior
@@ -240,8 +255,8 @@ def reserve(actor, account_id, template_id):
         return old
     if worker.slot_id:
         raise ValidationError('Account already has a terminal; use verified replacement instead')
-    if host.slots.count() >= host.capacity:
-        raise ValidationError('WAITING_CAPACITY: host has no free terminal slots')
+    from .capacity import consume
+    consume(host, account)
     target = str(account_path(host.pk, account.pk)).casefold()
     if len(target) > 500:
         raise ValidationError('Prepared terminal path exceeds storage limit')
@@ -258,6 +273,13 @@ def prepare(actor, account_id, template_id, *, source='cli'):
     if source not in ('web', 'cli'):
         raise ValidationError('Invalid request source')
     reserved = reserve(actor, account_id, template_id)
+    from worker_gateway.models import HostConnection
+    if HostConnection.objects.filter(host_id=reserved.slot.host_id).exists():
+        # The enrolled agent verifies the local publisher and pinned hash before launch.
+        TerminalPreparation.objects.filter(pk=reserved.pk, code='PREPARATION_RESERVED').update(
+            code='PREPARED_AWAITING_VERIFIED_LOGIN')
+        reserved.refresh_from_db()
+        return {'status':reserved.code, 'detail':'Terminal reserved on the assigned Windows machine.', 'orders_sent':0}
     # Reservation commits before copying. The row lock serializes retries, and
     # a crash after publication can recover by verifying the same pinned bytes.
     with transaction.atomic():
@@ -310,5 +332,7 @@ def prepare_next(actor, host_id, *, source='cli'):
             workers=workers.filter(account__broker__iexact=template.broker)
         for worker in workers.select_related('account'):
             if template.broker==SHARED_BASE and not directory_server(worker.account):continue
+            from .capacity import fits
+            if not fits(template.host, worker.account):continue
             return prepare(actor, worker.pk, template.pk, source=source)
     return {'status':'NO_PENDING_PREPARATION', 'orders_sent':0}

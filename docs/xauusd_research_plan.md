@@ -1,3 +1,174 @@
+## December 9 | Windows fleet capacity audit
+
+Windows hosting and subscription capacity follow the [fleet fix register](windows_fleet_fix_register.md). The next fleet implementation is submit-once account registration and dispatch to an eligible worker. The first lifecycle repair is unconditional free-trial release. See the [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan). Two-machine broker verification and peak-load acceptance remain open.
+
+## December 8 | Windows worker rollout
+
+Deployment Phase 3 now uses the same release and owner enrollment commands intended for Phase 4 native staging. Physical second-host terminal login and reboot remain outstanding. This deployment test is independent of strategy performance. See the [worker rollout runbook](lan_worker_phase3.md).
+
+## December 7 | Close here around entry
+
+December 8 operational acceptance: the [retained receipt replay and worker tests](signal_audit_20261207_08.md#december-8-repair) cover the missed instructions. Naturally occurring broker outcomes on future instances remain to be observed.
+
+Operational acceptance for “Close here around entry” covers the actual new-call, details and unthreaded close sequence in the simulated broker. The next naturally occurring matching instruction can supply broker execution evidence.
+
+## December 7 | Verified MT5 terminal updates
+
+Operations follow-up: verify a connected recovery on an opted-in managed demo account after a vendor update. The executable check passed against the installed files. No broker action was taken in that test.
+
+## December 7 | Phase 3 LAN gateway address
+
+The next Phase 3 deployment check is PC2 enrollment against the reserved address followed by a controlled demo terminal test. See the [LAN test runbook](lan_worker_phase3.md).
+
+## December 7 | Channel management and flat-account recovery
+
+The [December management review](signal_loss_review_20261203_04.md#december-7-fixes-and-verification) separates historical realized outcomes, offline interpretation and connected demo verification. The changes apply to operational channel management.
+
+## December 7 | Local gateway renewal
+
+Gateway availability affects the Windows execution host. Certificate lifecycle acceptance is recorded in the [local TLS runbook](product_platform_commands.md#local-gateway-certificate-renewal).
+
+## December 7 | XAUUSD channel interpretation
+
+The [fallback runbook](openai_signal_fallback_plan.md#december-7--open-session-routing-and-measured-cost) records the weekly session rule, interpretation results and API cost for December 3–4.
+
+## December 5 | P1 missing chart-concept screen
+
+The active P1 prediction plan now includes bounded M1–M3 concept research,
+causal extraction and seven fixed forecasting comparisons. Definitions, sources,
+tests, result and stop rules are in [p1_chart_concept_screen.md](p1_chart_concept_screen.md).
+M1–M3 now completed:315 real fits; no feature family supported on the primary
+60-minute development comparison. Close this screen without retuning.24 focused
+tests pass; broad legacy tests have unresolved intermittent rename errors.
+This does not modify P2 plans or the frozen S2 sequence experiment. Actual orders,
+reserved test outcomes and Telegram-derived training inputs remain outside scope.
+
+## December 5 | Remote Windows worker
+
+The [deployment acceptance record](remote_windows_phase2.md#verification-record) records the two demo broker tickets and the close reply.
+
+## December 4 | Signal and worker audit
+
+The [December 4 signal audit](signal_audit_20261204.md) records demo P&L, group outcomes, protection evidence and the two measured latency exceptions.
+
+## December 3 | XAUUSD execution acceptance
+
+Local PC: benchmark identical fresh entries at increasing native history sizes and measure from capture through the last required native order call. A connected three-leg demo run on a fresh ledger measured 1.336 seconds. A natural group took 5.094 seconds on an intermediate build. A second intermediate native entry measured 4.358 seconds on the last leg. The final worker and collector started at 21:28 Dhaka. Record post-reload real-channel samples and amendment outcomes separately from simulated results. A full production-fleet latency guarantee remains unverified. Live-server capacity and payment/email rollout are outside this change.
+
+## December 3 | OPEN EXTRA GOLD BUYS and the 3767 follow-up
+
+The confirmed independent EXTRA no-send case now routes a later, independently complete signal through normal entry checks. Compare next eligible live-capture entry timings against the recorded 19:38:53 call. Never replay it to measure latency.
+
+## December 3 | Missed OPEN GOLD BUYS at 19:35 Dhaka
+
+Check the next fresh eligible signal on the loaded worker for receipt-to-dispatch latency. Compare the new preparation-stage timings with incident 22702. Offline matching and broker-fixture tests cannot establish live latency or execution price.
+
+## December 3 | Global two- or three-trade signal groups
+
+The owner's selection applies the same rules to demo and live workers. Simulated matching, allocation, concurrent submission and stop management have been exercised. Connected three-leg acceptance, two-target amendments, closure, and shared-service recovery passed. Broker-triggered TP1 protection of two survivors was verified in simulation. See [the handoff](current_project_handoff.md) for evidence.
+
+## December 3 | Missed short call and fresh 3679 signal
+
+The December 3 15:51 short-call incident exposed repeated stale quote checks and fresh details attached to an empty group. Check natural forward dispatch after the paired snapshot change. Use native timestamps for each allocation and distinguish preflight rejection from fill or rejection by the broker.
+
+## December 3 | Native worker acceptance
+
+Product market and limit pairs now share a coordinated dispatch decision for demo and real accounts. Validate actual broker timing from the next eligible natural pair, using both call timestamps and both tickets. A broker can process the orders at different times. Local adapter tests use injected MT5 responses.
+
+## Deployment Phase 1 · December 3
+
+The [local Linux central-service rehearsal](linux_central_phase1.md) exercises billing and signal processing against isolated databases on Windows PostgreSQL. Remote demo worker acceptance and terminal capacity measurement remain in the deployment plan.
+
+## Channel language pilot · December 3
+
+The [channel interpreter](openai_signal_fallback_plan.md) uses one execution policy for eligible demo and real accounts. Compare future natural instructions with broker outcomes and use the worker poll timings to measure delivery under load.
+
+## Shorter package cards · November 30
+
+The local package catalogue now uses short, owner-editable feature lists and four desktop columns. Remaining copy is available in docs/packages.md for future publication.
+
+## Catalogue maintenance · v4
+
+The discounted-package visual reference is now the owner-supplied tradehum-package-cards-v4 folder. The pricing and customer panels render its six scenes. The change is confined to package presentation.
+
+## Catalogue presentation · November 29
+
+Active discounts now use the supplied six-occasion artwork across public and panel package listings. Price and eligibility continue to come from the existing billing quote. This is a web presentation change.
+
+## Customer access maintenance
+
+The web identity flow now has dedicated inbox and link-recovery screens, password confirmation, branded email and optional customer email codes at sign-in. A real mailbox delivery and spam-placement check remains external to the local browser and SMTP tests.
+
+## Owner automation maintenance
+
+Owner accounts have ongoing trading permission while their approval is enabled. Worker credentials and per-order grants remain time-limited. Live acceptance across a renewal boundary requires the managed services to have loaded the current release.
+
+## Hosted checkout acceptance
+
+Customer checkout results and registration capacity have isolated browser coverage. A new externally hosted invoice is needed to confirm the redirect on the deployed HTTPS site. This is a web acceptance step and does not require a broker order.
+
+## Product billing verification
+
+The customer renewal window is ten days. Isolated billing and browser evidence is recorded in the [project handoff](current_project_handoff.md). The two-account listener acceptance still requires a second eligible broker account.
+
+## Owner package removal
+
+The local catalogue deletion regression and owner browser workflow passed. Trading acceptance and the separate two-account listener test retain their previous status.
+
+## Billing acceptance · November 27
+
+The [November 27 billing verification](billing_acceptance_20261127.md) records local role and subscription checks, a discounted external callback, owner simulation and expiry. The real two-account listener check remains open for an eligible second broker account.
+
+## Local billing acceptance · November 26
+
+Package promotion coverage belongs to the [billing change map](billing_change_impact.md#package-discounts). The external sandbox subscription journey and the two-account listener acceptance remain separate from the pricing tests.
+
+Subscription phases 1–8 passed local release verification. Billing migrations 0029–0030 are applied locally. The final full product run had 1,218 passes and one opt-in native terminal cleanup skip. Next: the customer/owner billing permissions review, followed by external sandbox acceptance with an enrolled tester. The [handoff](current_project_handoff.md) records the receipt reconciliation, browser evidence and remaining deployment checks.
+
+Local subscription phases 1–8 cover monthly upgrade calculation, saved invoice terms, renewal reminders, prepaid cycles and account eligibility. The independent user-role security review, deployment acceptance and real two-account listening test remain separate. See the [billing change map](billing_change_impact.md#monthly-upgrade-invoice).
+
+During the package-copy rollout, three Add account retries hit the new description column before local billing migration 0028 completed. Check the target schema before exposing the next release. The registration receipt and interrupted-response regression are documented in [project commands](project_commands.md#check-a-disputed-add-account-result). Live two-account payment acceptance remains a separate open test.
+
+Package descriptions and copy for all nine offers are ready for owner entry. The local catalogue uses billing migration 0028. Apply that migration with the web release on the deployment server.
+
+The owner can re-enrol the two requested customers from the registered-customer picker. Their local sandbox memberships were removed after the desktop, mobile and subscription tests passed. Testing checkout with those selected customers remains open.
+
+Track pilot invitation, signup, simulated settlement, expiry and complimentary access in the [subscription pilot plan](billing_customer_access_pilot.md). The open live two-account worker acceptance is independent of this billing test.
+
+The [sandbox checkout rerun](current_project_handoff.md) verified provider delivery through ngrok and zero credit for a zero-value receipt. A separate full-value fixture passed the subscription activation and duplicate delivery checks. Production settlement and the two-account live listener test remain open.
+
+Track the [trading, recovery and billing audit](trading_billing_audit_20261126.md) for changes to close attribution, partial receipts, trial dates and cross-package daily debt. Keep real two-account payment acceptance and deployed gateway/email delivery separate from local fixtures.
+
+The cancelled early-renewal correction and [billing change impact map](billing_change_impact.md) cover local subscription lifecycle and worker billing gates. The two-account worker activation acceptance still requires a second eligible customer account.
+
+Local checkout now shows the renewal calculation and identifies the sandbox before payment. The local two-account manual activation test still requires two eligible accounts. Payment acceptance still requires a fully funded provider receipt; deployment needs live credentials and a verified production callback.
+
+USDT payment networks and minimum checks are implemented. External sandbox acceptance and the separate two-worker manual payment test remain open. [Billing rollout](product_nowpayments_billing_20261114.md)
+
+## Local panel maintenance — report navigation
+
+Trades & reports now has measured spacing checks for all three views. See the report navigation entry in the project command reference.
+
+## Local UI review
+
+Checkbox caption alignment is covered by the local panel design tests, including the Lot rules editor. The reproduction and test command are recorded in the handoff and project command references.
+
+## Local panel maintenance
+
+The lot-rule editor layout check covers one-line Remove labels across its table and stacked mobile layouts. See the Lot-rule button layout entry in `project_commands.md`.
+
+## Product UI — shared checkboxes
+
+Checkbox presentation and interaction checks are documented under “Verify checkbox styling and behaviour” in `project_commands.md`. This change is confined to the web interface.
+
+## Local panel visual review
+
+This product UI review covers responsive billing notices, focused billing and account forms, and destructive actions. See `project_commands.md` for the reproducible browser inventory and the focused checks. Broker and strategy validation are tracked separately.
+
+## November 25 — Phase 8.4f customer guidance
+
+Completed the editable referral guide and linked it before signup and package selection, during real-account onboarding and on missing-affiliation feedback. Verified receipt of an unlisted report result keeps activation blocked and exposes the setup link. The local UI checks used desktop and mobile widths. External approval of partner changes remains Exness's responsibility.
+
 ## November 16 — zero-margin and recovery repair (existing 8.6c / 8.6e–f / 8.8c)
 
 Product execution repair only; no research/ML changes. See [implementation, tests and remaining deployment limits](product_zero_margin_recovery_20261116.md). No new research phase or changed risk rules.
@@ -248,6 +419,20 @@ Payment+email: Whop/crypto deferred to domain/hosting; secondary-email setup pen
 No ML/research conclusion, risk change, trading order or controller restart.
 
 
+November 2, 21:35 Dhaka: product reporting/fleet task launchers changed to pythonw
+plus CREATE_NO_WINDOW. Three launcher tests passed; installed fleet task exited
+0 and reporting exited 1 (invalid reporting configuration still unresolved).
+This is an operational UI-disruption fix, not research/ML or trading acceptance.
+Confirm subsequent silent cycles and diagnose reporting configuration separately.
+
+
+November 2, 21:24 Dhaka: operational console-flash diagnosis only. Minute-based
+product reporting/fleet task launches correlated with Windows Terminal starts.
+Reporting task exit failure also observed; cause unresolved. Next operational
+step is a windowless launcher and separate failure diagnosis. No research
+conclusion, model/data/risk changes, trading action, or new automated test result.
+See `docs/current_project_handoff.md` for observed evidence and limits.
+
 <!-- product-reporting-final-20261102-start -->
 Separate product8.5d/e reporting implementation only: read-only scheduled broker/history/diagnostics collection and owner-demo attribution.294captured accounting rows,282verified bot links,12unknown; no ML/model/dataset or trading-risk modifications.262product tests and107+275simulated controller tests passed. Read-only restart check passed; controller remains stopped. Research and ML work remain owned by the other chat. See docs/product_reporting_automation_20261102.md.
 <!-- product-reporting-final-20261102-end -->
@@ -264,6 +449,7 @@ Final product regression: 239 tests passed in 164.608 seconds, including 14 brow
 <!-- product-broker-reports-20261102-start -->
 Separate product 8.5b reporting checkpoint: read-only owner Exness history capture/import/UI verified (177 rows; duplicate-safe; captured totals match).222 product tests passed. This is reporting, not ML training or demo order execution. No research dataset/model/risk/controller changes. Next product 8.5c controller-log ingestion; details docs/product_broker_reporting_20261102.md.
 <!-- product-broker-reports-20261102-end -->
+
 
 <!-- native-android-roadmap-20261102-start -->
 Separate product-roadmap update only: Django website plus future native Android Studio app replaces Capacitor direction. Full lettered statuses in docs/p2_product_platform_plan.md section10. Next product work is read-only reporting integration8.5b; no research/ML/risk/controller changes.196product tests remain prior evidence, no new test claim.
@@ -297,7 +483,6 @@ See docs/product_manual_payments.md for setup, review and limitations; docs/prod
 
 This product billing work makes no market/research conclusion and does not change datasets, models, trading risk or research phase status.
 <!-- product-payments-20261101-end -->
-
 
 <!-- product-final-20261101-start -->
 ## Final Phase 8 local checkpoint (November 1)
@@ -704,6 +889,22 @@ no parameter search or further revision. Failure closes this hypothesis. Origina
 Phase3final evaluation/4rolling forecasts/5trading layer remain conditional.
 No automatic Telegram/P1 data join; P2's separate progress below is preserved.
 
+## October 29: recent demo trading-day count checked
+
+Read saved native execution ledger and acceptance reports only. Confirmed fills
+occurred on eight UTC session dates in the current recent trial: October 20, 21,
+22, 23, 26, 27, 28 and 29. This is seven earlier dates plus today as the eighth
+activity date, not eight accepted uninterrupted/full trading days. Keep UTC session
+dates consistent with the previous five-date audit; overnight Dhaka fills must
+not be counted as a separate extra session. Older September/October fills exist
+but are outside this recent trial count.
+
+The acceptance_current report is stale: generated October 20 and has one sampled
+date. It does not substantiate a current formal pass count. Two more activity dates
+reach ten, but final acceptance still requires reviewing failures, gaps and fixes;
+previous failure days remain valid test evidence rather than disappearing/resetting.
+No MT5 connection, order, controller control, settings edit or code/test change.
+
 ## October 29: Telegram reliability repair, Phase 2.3e/f
 
 The current implementation fixes TP-only mismatch handling, preserves collection
@@ -729,6 +930,43 @@ after that gate with separate migration validation. See [repair](p2_execution_is
 
 <!-- execution-isolation-update-end -->
 
+## October 29 21:00 Dhaka: new halt diagnosed as unexplained TP mismatch
+
+Inspected current saved failure, error log, execution/management ledgers, relevant
+channel journal sequence, and native MT5 position/order/deal history (read only).
+Controller started 09:46:59 Dhaka and halted 20:14:31 (last heartbeat20:14:32)
+with P2_DEMO_POSITION_PROTECTION_MISMATCH. A SELL TP1 allocation originally
+requested TP4016.488; original native order history agrees. The current native
+position has TP4015.923, with SL4041.488 unchanged and volume0.02 unchanged.
+No management action for that allocation and no matching modification in the
+local terminal log. Origin of TP change is NOT established; do not blame owner,
+broker or another program without evidence. This is not a failed SL modification.
+Another runner's SL-to-entry was confirmed20:12:41 with native10009 before the halt.
+Read-only native check20:59:08 found2openpositions and0pendingorders. No recovery,
+restart, orders, protection edits, risk/config edits or runtime code changes.
+
+Private evidence: data/p2/reports/protection_mismatch_20261029_audit.json and
+protection_mismatch_20261029_native.json (latter includes local terminal evidence;
+keep ignored/local). Global reconciliation currently halts on unexplained SL or TP
+drift. Next design decision: handling owner/external edits to bot-owned protection
+without stopping message ingestion, while retaining exact ownership and risk checks.
+Do not silently adopt unexplained TP values or overwrite current broker targets.
+Prior145tests cover the rejected-SLTP repair, not native provenance for this mismatch.
+
+
+## October 29 09:45 Dhaka: saved management halt reconciled, trading left stopped
+
+Owner reported startup blocked by the previous P2_MANAGEMENT_UNCONFIRMED halt.
+Ran the existing read-only p2_demo_run resume command with the configured MT5
+terminal. It returned P2_DEMO_RESTART_CHECK_PASSED at 03:45:53 UTC (09:45:53 Dhaka):
+balance/equity 448.19 USD, zero open positions, zero pending orders, reservations
+RECONCILED, zero orders sent. The old halt was cleared after flat reconciliation.
+No controller start/restart, native order, risk change, runtime edit or new tests.
+The next operator action is the normal run command, followed by status in another
+terminal. The prior retry patch remains backed by its 145 fake-broker tests; this
+recovery does not establish live retry effectiveness or completed operational acceptance.
+
+
 ## October 29: rejected SLTP retry repair (Phase 2.3e/f)
 
 Implemented exact-position proof for rejected SLTP changes, bounded three-send dispatches,
@@ -741,6 +979,111 @@ Final validation: 145 fake-broker/controller regression tests passed (0 failures
 log data/p2/management_retry_final.log. Native behavior after deployment is not yet observed.
 The saved incident halt remains untouched; no claim of complete operational acceptance.
 
+
+## October 29: hedge missed because controller halted before publication
+
+Read saved status/journal/native-management and fetched latest100VIP messages using
+existing Telegram adapter under exclusive process.lock. Private separate history
+only; no writes into live execution journal, no orders/recovery/restart/risk change.
+Found exact OPEN GOLD SELLS LETS HEDGE at00:04:45Dhaka October29, KEEP GOLD BUYS
+OPEN AND SELLS00:04:54, SELL4038 details00:05:39. Further OPEN AGAIN GOLD SELLS
+00:15:50 and SELL4031 details00:16:31. All occurred after controller halt00:00:06.971.
+Last saved live observation23:58:30October28; these new hedge instructions were
+not received/processed by the controller. Do not describe this incident as a parser
+rejection or group-cap rejection. Other historic parser gaps remain separate.
+
+Fatal action: automatic runner MOVE_SL_TO_ENTRY at00:00:03, TP2 BUY entry4041.861,
+targetSL4041.861/TP4060. MT5 returned10011 (installed SDK TRADE_RETCODE_ERROR).
+Managed action stayed ATTEMPTED after bounded verification; _manage raised
+P2_MANAGEMENT_UNCONFIRMED and persisted stop. Earlier group reconciliation diagnostic
+was caught. Native server protection after halt not independently inspected here.
+
+Next repair: management error outcome/confirmation handling and read-only recovery,
+with no blind resubmission of uncertain changes; sequence tests must include SL
+amendment failure followed by hedge messages, preservation of original BUY and correct
+opposite-entry lineage. This analysis did not implement a fix or verify that exact
+hedge wording would otherwise pass. Existing grammar/timeliness fixes remain pending.
+Evidence:data/p2/reports/hedge_audit_20261029.json and hedge_history_20261029.json.
+ML work untouched. Ten-day acceptance remains operational, not automatic pass.
+
+## October 28: reconciliation halt recovered, controller left stopped
+
+Owner reported startup P2_DEMO_RECONCILIATION_REQUIRED. Saved fatal event at
+October27 20:32:16UTC/October28 02:32Dhaka originated in native_broker._snapshot_once
+on UNKNOWN evidence; a subsequent AccountInfoUnavailable was logged. Original
+exception did not preserve affected client/reason, so precise initial cause remains
+unproven. Two previously filled SELL allocations became UNKNOWN during recovery.
+
+First sandbox recovery timed out; desktop-access recovery connected but was blocked
+by UNKNOWN evidence. Direct read-only exact-position broker history then verified
+both affected0.02SELL allocations closed byTP: gross1.74 and35.71, no current
+positions for either. A repeat native recovery succeeded09:57:16UTC/15:57Dhaka:
+P2_DEMO_RESTART_CHECK_PASSED, balance/equity467.00,0positions,0pending,0orders sent,
+reservations reconciled, saved halt cleared. No startup, liquidation or risk change.
+This is successful recovery, NOT a code fix or proof the intermittent history
+problem is eliminated. Possible availability/snapshot race needs reproduction;
+do not assert order=0 on closing deals caused this. Preserve ledgers.
+
+Private broker evidence:data/p2/reports/reconciliation_20261028_native.json;
+recovery:data/p2/reports/demo_restart.json. No new automated tests or runtime edits.
+Next Telegram maintenance: retain specific UNKNOWN reasons and test transient
+history/position races with bounded read-only retries while never resending unknown
+orders. Previously found message grammar/timeliness/pending amendments remain.
+ML remains owned by other chat. Owner starts trading using existing run command.
+
+## October 27 03:04 Dhaka: five recent execution dates; latest session stopped cleanly
+
+Saved ledger confirms fills on UTC October20,21,22,23,26 in the current recent
+trial: five trading dates with activity, not five accepted fault-free/full-day
+observations. Overnight Dhaka October24/27 fills belong to those preceding UTC
+sessions. Earlier September/October fills also exist. Acceptance_current report
+is stale (generatedOctober20, old settings); do not claim formal5/10 acceptance.
+
+Read-only status:STOPPED, stop_requested=true, last_error=null, engine halted=false.
+Stop request20:58:06UTC October26 followed by final heartbeat20:58:07UTC
+(02:58AM Dhaka October27). Latest start15:13UTC; earlier session09:05UTC. No saved
+fatal crash found for the reviewed day; cannot identify who issued stop from this
+record. Orders disabled.24 filled allocations/12 signal groups onUTC October26,
+21 closed and3 still open in last saved reconciliation, not a fresh MT5 position check.
+
+Six diagnostic events: one caught group exposure-change reconciliation error and
+five exit-comparison report refresh failures. These were non-fatal; execution
+continued. Day was not clean: earlier parser/timeliness misses plus later unparsed
+Close around4020-4021 and Change sell limit to this... wording, and removed-context
+entry blocking remain. Do not conflate commentary with actionable missed orders or
+PARTIAL_OR_BLOCKED labels with failure of every contained amendment.
+
+Evidence: data/p2/reports/session_check_20261027.json. No trading control, native
+MT5 connection, settings change, ML work, code fix or tests performed. Next remains
+Phase2.3e/f exact-sequence parser/admission/timeliness repairs and reporting diagnosis;
+Phase2.1-2.2 acceptance evidence must be refreshed separately.
+
+## October 26: running Telegram controller audit
+
+Read-only status and saved journal/native/management ledgers inspected; no MT5
+connection, process control, trading action, risk change or ML change. Session
+started09:05UTC/15:05Dhaka; fresh connected heartbeat, orders enabled, no last_error.
+Snapshot around14:09-14:14UTC records7 signal groups/14 allocations today,13 closed
+and1 open. This is saved broker reconciliation evidence, not a separate broker query.
+
+Not all instructions acted: OPEN NEW GOLD BUYS NOW, OPEN GOLD BUYS AGAIN NOW,
+OPEN ALSO EXTRA GOLD BUYS NOW, CLOSE AT ENTRY in surrounding text, CLOSE FOR NOW
+AND STAY READY, Close entry and Move sl to3984 one last time fell through as
+MISSING_SIGNAL_ENVELOPE. BUY4009 at17:21Dhaka rejected distance2.174>2.00.
+Several live messages received about1-2seconds after publication nevertheless
+received NOT_FRESH_LIVE_MESSAGE; root cause needs tracing before calling them stale.
+Deleted-context details also blocked. Do not treat all skips as deliberate or all
+past tests as complete grammar coverage. Next: reproduce these exact new sequences,
+trace grammar/admission/timeliness and targeting, repair confirmed defects without
+replaying old commands or restarting the controller. Current request is an audit.
+
+Automatic runner protection exists and worked: four MOVE_SL_TO_ENTRY actions
+confirmed today. Latest runner entry3990.58 protected20:00:07Dhaka, before channel
+reminder20:00:22; reminder returned ALREADY_PROTECTED. Trigger requires native TP1
+closure or bot-confirmed early TP1 close, not a mere channel TP1 claim. Broker
+preflight/confirmation still matters. No new tests run in this diagnostic turn.
+Private snapshot: data/p2/reports/signal_audit_20261026/report.json.
+Phase2.3e/f defects now evidenced; ten-day acceptance remains. ML stays other chat.
 
 ## October 25: P1 recency hypothesis tested; this family closed
 
@@ -817,6 +1160,37 @@ most one justified revision with four extra configurations; no endless tuning.
 The inherited history is inspected development only. Untouched final-test source
 provenance must be established separately; keep P2 collector/experiment outcomes
 reserved. No new model fitting, broker interaction or P2 changes in this delivery.
+
+## October 25: Telegram ownership and next verification work
+
+Owner assigns Telegram signal execution/reliability to this chat and ML market
+prediction to another chat. Do not edit ML experiments, collectors or scheduled
+tasks here without an explicit request. Preserve concurrent P1/ML changes.
+
+Documentation review only: latest notes report fixes for explicit EXTRA after a
+skipped parent, stale pre-send quote retries, verified partial-group admission,
+deleted-source ownership and explicit SL-to-entry. Do not repeat superseded
+incident notes as current confirmed defects. No current runtime/native account
+check or new tests were performed in this review.
+
+Remaining evidence gaps: ambiguous/missing references cannot safely be guessed;
+the documented 780-message replay has only 160 reviewed expectations (620 are
+unlabelled); several repaired sequences and manual/bot coexistence have synthetic
+rather than actual broker acceptance evidence. Unknown sends require reconciliation,
+not blind retry. Current owner capacity is THREE groups, not unlimited.
+
+Next Telegram implementation: complete the message-to-broker outcome audit and
+regression coverage using saved full sequences. Classify each actionable message
+as recognized, correctly linked, attempted, broker-confirmed or blocked with an
+exact reason; distinguish deliberate restrictions from defects. Independently
+review expected actions/targets, including the unlabelled actionable messages;
+fix reproducible defects found and test consecutive/overlapping OPEN/EXTRA,
+later details, TP1 close -> entry stop -> TP2 close, pending orders, deletion,
+duplicates, partial fills and disconnect/recovery. Preserve manual positions,
+existing risk settings and ledgers. No controller start/restart or real orders
+are authorized by this planning response. This is Phase 2.3e/f maintenance;
+Phase 2.1-2.2 ten-day operational acceptance remains. MetaApi migration follows
+that acceptance with separate tests. ML phases belong to the other chat.
 
 ## October 24: Windows Task Scheduler replaces Codex collection
 
@@ -1026,6 +1400,25 @@ owner-controlled restart to load it. No real orders sent by this work. Phase
 2.3e/f maintenance; missing/deleted-source isolation remains a separate unresolved
 binding issue. Ten-day acceptance and ML work are unchanged. See
 [p2_slippage_continuation.md](p2_slippage_continuation.md).
+
+
+## October 23: latest OPEN NEW SELL investigation
+
+Read-only journal/native/engine inspection confirmed this wording was recognized
+and one allocation filled. The second allocation was deliberately left unsent
+because actual adverse slippage exceeded the unchanged saved 0.10 threshold.
+This was partial execution, not a parser miss or controller crash. The separate
+2.00 entry-distance limit was not the rejection here.
+
+The later details message was blocked by P2_BINDING_SOURCE_UNAVAILABLE: an earlier
+still-open idea's source had a Telegram deletion notice, and global binding
+requires source rows for every open idea. This source-isolation limitation remains
+unfixed; do not claim all management is ready from a healthy heartbeat alone.
+Controller remained connected with no last_error at inspection. No settings,
+orders, process state or runtime code were changed. Next repair: isolate unrelated
+missing/deleted-source context for explicitly linked management without recreating
+deleted content or guessing targets; retain strict handling for ambiguous baskets.
+Private incident evidence: data/p2/reports/open_new_sell_20261023.json.
 
 
 ## October 23: manual and automated demo coexistence
@@ -1405,6 +1798,24 @@ Private audit/account/message artifacts remain local and excluded from commits.
 Details and commands: [p2_management_precision_fix.md](p2_management_precision_fix.md).
 Read-only status: `python -m trading_app.services.p2_demo_run status`.
 Focused tests: `python -m unittest discover -s tests -p test_p2_management_precision.py -v`.
+
+
+## October 21: actual-trade/message audit — new operational blocker
+
+Read-only broker snapshot23:14 Dhaka: two TP2 SELL allocations remain open,
+both SLs not at entry. Ten closed allocations today:5wins/2losses/3flat;
+realized-$16.76. Pair17610 lost-$54.24 after17611 AROUND ENTRY was blocked by
+old grammar7. Price opportunities at actual entry existed later; fills hypothetical.
+At18:15:25 auto-runner protection crashed with P2_MANAGEMENT_PRICE_STEP:
+4139.4890000000005 was rejected against0.001 tick step. Confirmed stack and
+Decimal reproduction. No controller process; fresh history165messages includes
+128after live journal stopped, including explicit TP2close17624 at18:25:50.
+Phase2.3f operational blocker reopened; fix normalization/unsent-error continuity
+before claiming readiness. Existing39f628f changes were not loaded by this run.
+No code/risk changes, orders, recovery or restart in this audit.
+See [p2_trade_message_audit_20261021.md](p2_trade_message_audit_20261021.md).
+Report: data/p2/reports/trade_message_audit_20261021/index.html.
+View: `Start-Process ".\data\p2\reports\trade_message_audit_20261021\index.html"`.
 
 
 ## P2 October21: execution verification; research scope unchanged
@@ -2789,6 +3200,52 @@ comparison. Explicit applicable provider closes never await predictive approval.
 Old market-direction experiment deferred, not rewritten; phases5–9 conditional
 and pending. P1 Phase1.4 assembly/context/whole-episode admission remains preserved.
 
+## Channel management / early-exit ML review — 29 September 2026
+
+Reviewed 90 available messages for 28 September and early 29 September Dhaka.
+Confirmed early-close, partial-close, stop and target-management instructions.
+Live message 14693 arrived in ~2.54 seconds but was skipped as
+NOT_PARSED_INITIAL_SIGNAL. Current controller does not execute CLOSE/SL/TP
+updates even when parsed. Six reviewed forms are unparsed. Proposed priority:
+message interpretation + validated position/allocation linkage + deterministic
+management execution, followed by separately evaluated pre-TP1 and post-TP1 ML.
+User-reported two profits / $100 avoided loss are not verified; returned price
+sequences do not show both examined ideas hitting original SL before TP1.
+No runtime/lot changes, model training, orders, start/stop or recovery this turn.
+Preserve earlier frozen ML experiment; this is a separately proposed expansion.
+Full evidence, limitations, plan and file map:
+[p2_dynamic_exit_message_review_20260929.md](p2_dynamic_exit_message_review_20260929.md).
+Private reviewed files: data/p2/reports/message_review_20260928.json and
+ early_exit_price_review_20260928.json. Next: management-event handling and replay
+tests, then causal exit data and shadow comparisons. Existing runtime commands
+unchanged; historical management messages must never be replayed into live orders.
+
+
+## Owner-requested demo position closed — 28 September 2026
+
+The owner explicitly requested closing the remaining open trade. Verified the
+configured Exness demo account and its HMAC ledger binding, then sent one FOK
+position-close request for the sole XAUUSDm SELL position, 0.01 lot. Broker
+retcode 10009; closing deal 3531682202, original position 3899639926, close price
+4136.502, reported closing profit $10.08, zero closing commission/swap/fee.
+Broker history confirmed the exit and a subsequent query returned zero open
+positions. No controller start/stop, risk-setting change, ledger reset or order
+retry. This is a point-in-time exposure check, not a guarantee the controller
+cannot open a later trade. No runtime code changes or tests in this operation.
+
+
+## Pending expiry-rounding fix and recovery completed — 28 September 2026
+
+A new pending order was incorrectly UNKNOWN because the broker floored expiry
+from 17:03:58 to 17:03:00 Dhaka. Fixed exact-or-minute-floor validation while
+preserving all other checks. Four regression tests reproduce the issue; 141
+focused tests passed. Actual resume passed at 14:40:19 UTC, zero orders sent,
+zero positions/pending, four tracked attempts. Status is READY_TO_START / STOPPED;
+owner may start the controller normally. No controller started; no missed signals
+replayed. Research priorities unchanged. Full cause, files, tests and commands:
+[p2_pending_expiry_recovery.md](p2_pending_expiry_recovery.md).
+
+
 ## Account movement restart fix completed — 28 September 2026
 
 Supersedes the earlier diagnosis-only notice. Added broker-evidenced, account-bound
@@ -2815,6 +3272,27 @@ Detailed functions, tests, actual results, start/recovery/stop instructions:
 
 Operational Phase 2 repair; research next remains Phase 4.1/4.2 bounded ML.
 No P1, strategy, risk/lot, ICMarkets/Exness configuration or profitability change.
+
+## Demo startup balance mismatch diagnosed — 28 September 2026
+
+Owner's run command blocked on a durable halt. Actually ran local status and a
+read-only MT5 demo account/history inspection; no orders, resume, controller
+start/stop, halt clearing or settings edits. Fault is
+P2_DEMO_UNRECONCILED_BALANCE_CHANGE at NativeBroker.snapshot, not a command typo.
+Saved ledger starts at $100 and has three CLOSED attempts totaling -$41.16.
+MT5 currently reports $390.46 balance/equity. Broker history outside this ledger
+contains a +$341.16 balance adjustment and an additional trade result of -$9.54:
+100 - 41.16 + 341.16 - 9.54 = 390.46. Do not infer who placed that trade.
+Private, account-number-free inspection: data/p2/reports/restart_balance_inspection.json.
+
+Cause: snapshot requires starting balance + controller-owned realized results to
+match current balance within $0.02; it does not account for these external events.
+Repeated run/resume cannot resolve that unsupported accounting by itself. Do not
+delete/reset ledger or loss anchors. Runtime correction remains to implement:
+account-bound, uniquely identified broker cashflow/external-deal reconciliation,
+with explicit loss-budget treatment and tests; explain the real saved cause at
+startup. No correction or test run claimed this diagnosis turn. No ML/P1 change;
+Phase4.1/4.2 research remains queued behind this operational issue.
 
 ## Independent market setup/outcome dataset built — 27 September 2026
 
@@ -3646,6 +4124,37 @@ or error-free claim. A new real two-allocation execution remains unverified.
 Next: owner starts normal continuous run; inspect first eligible actual pair.
 P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
 
+## 21 September halt: first actual demo order filled, confirmation failed
+
+Read-only incident analysis: controller halted09:43:36 UTC with FILL_UNCONFIRMED,
+then RECONCILIATION_REQUIRED. Native ledger contains one attempt, retcode10009,
+order ticket present but evidence UNKNOWN. Actual MT5 inspection confirms demo
+account/server; ticket-based history_deals_get returns None/error-2 (invalid
+parameters). Bounded same-day history found the matching opening deal; position
+history also succeeds. Thus saved UNKNOWN did not mean no fill.
+Broker evidence: one0.01-lot SELL filled09:43:36 UTC; closed by original SL at
+11:44:20 UTC. Broker profit-20.47 USD, commission/swap/fee0 on these two deals;
+current balance/equity79.53, positions0. Second allocation was never submitted.
+Controller's saved100 balance was stale. No claim about later missed signal time.
+No restart/stop/approval/ledger changes or order calls during investigation.
+Fix needed: robust confirmed-order history lookup and terminal rejection/closed
+single-leg reconciliation, with offline regressions and actual read-only checks.
+Do not clear halt blindly or resend old signal. Owner controls all startup.
+This is one actual demo loss, not a conclusion about overall profitability.
+P1 next step unchanged. No software tests run for this read-only investigation.
+
+## 21 September 14:49 signal: rehearsal passed, no order
+
+Read-only inspection of retained journal and running status: signal published
+08:49:13 UTC (14:49:13 Dhaka), LIVE NEW receipt08:49:16.154360, parsed NEW_SIGNAL.
+Check08:49:16.617184 PASSED_REQUEST_CHECKS, blockers empty, orders_sent0.
+Decision REHEARSAL_PASSED_REQUEST_CHECKS08:49:16.643536. Existing first-rehearsal
+branch deliberately returns without submission; no latency/parser/risk rejection.
+Status09:37:25 UTC: CONNECTED_IDLE, DEMO_EXECUTION, fresh proof true, orders enabled,
+quote OK, zero attempts/open positions, no error. Next eligible fresh signal may
+execute under existing limits. No restart/stop/config/code changes or tests run.
+Owner controls startup. No profitability conclusion; P1 next step unchanged.
+
 ## Monday startup halt recovered — 21 September 2026
 
 Owner's run command refused P2_DEMO_HALTED. Inspected prior status/error history:
@@ -3815,6 +4324,18 @@ next is continuous controller/health and first inspected eligible demo pair.
 P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
 [Results, code, limits and commands](p2_entry_delay_correction.md).
 
+## Demo session ended without orders — 18 September 2026
+
+Status inspected at 11:02 UTC: the bounded controller stopped normally at
+09:20:12 UTC (15:20 Bangladesh). Two parsed initial-signal observations were
+rejected as P2_DEMO_REVISED_SIGNAL; 13 observations were not initial signals.
+Fresh rehearsal did not pass, submission attempts/fills were zero, no positions,
+and last observed balance/equity were $100. No runtime error. These are counts
+of observations, not a verified count of distinct tradable signals. Approval
+remains saved; controller is not running. Next: inspect the revised-signal
+chronology before deciding whether handling needs refinement, then resume a
+bounded session when requested. P1 next step remains unchanged. No tests rerun.
+
 ## Approved demo controller and connected run — 18 September 2026
 
 Owner explicitly approved the recorded settings and requested autonomous continuation.
@@ -3925,7 +4446,501 @@ original-SL/moved-SL comparison, then Stage 3 demo execution. No ML/P1 rerun.
 [Evidence](p2_exness_history.md). P1 next unchanged:
 LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
 
-## Current P1/P2 coordination (6 September 2026)
+## Exness Stage 1 progress — 16 September 2026
+
+Actual Exness paired capture passed with 15 distinct quotes; 399 P2 tests pass.
+History request timed out: three-month coverage remains unverified. Telegram
+inventory: 846 messages/850 backfill revisions, Sep 4–16 publications, not signal
+counts. No new strategy outcome. Resolve bounded history retrieval for the fixed
+SL comparison, then verified demo execution. [Evidence](p2_exness_setup.md).
+P1 unchanged: LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+## P2 priority change — 16 September 2026
+
+Follow [p2_plan.md](p2_plan.md): Exness connection/history, one fixed <=3-month,
+<=500-signal comparison, then verified demo execution and first approved order.
+Compare original SL retained after TP1 against moving the remainder to actual
+entry, holding other assumptions constant. Distinguish original-SL failures from
+self-imposed moved-stop exits; no new results claimed. No ML/P1 work or profitability
+requirement is added to this bounded path. Prior ICMarkets findings cannot certify
+Exness performance. This update is documentation only; P1's next step remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+## P2 quote readiness — 15 September 2026
+
+389 tests pass for quote-readiness reporting and stop-on-bad-quotes rotation.
+MT5 connection timeout blocked the new short capture; prior saved segment has
+three quotes about 52 minutes old. No new strategy result. Restore connectivity,
+verify fresh quotes, finish shadow settings, then forward collection. No ML/P1 run;
+P1 next stays LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+[Commands and evidence](p2_capture_loop.md).
+
+## P2 operational update — 15 September 2026
+
+Automatic bounded capture rotation and explicit resume now pass 384 P2 tests.
+Real paired smoke produced six stale snapshots across two segments, excluded
+from shadow quotes; no new strategy evidence or change to historical findings.
+Next: fresh short capture, explicit shadow assumptions, then an extended forward
+trial and combined receipt-based evaluation. Rotation gaps must remain visible.
+Details: [p2_capture_loop.md](p2_capture_loop.md). P1 was not run; its next step
+remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Historical-context
+research remains parallel; no automatic Telegram-derived ML/P1 training join.
+
+## P2 receipt-based market-entry integration — 15 September 2026
+
+Prospective captured-live-data replay now accepts explicit market-on-availability
+with a slipped-fill distance cap; receipt+latency, freshness, spread, cancellation,
+broker geometry and combined-risk checks remain. Rejection never waits for a better
+quote. Legacy plans keep strict-zone; new fields freeze in the pre-capture binding.
+378 P2 tests passed (nine new). Actual local scenario check found the same nine
+unset operating values; file unchanged. No new market outcome, connection, orders,
+ML, P1 run or .env edit. Continuous capture/inline decisions are not implemented.
+Guide, exact already-run and future commands, files and limits:
+[p2_shadow_market_entry.md](p2_shadow_market_entry.md).
+Next: explicit settings plus capture rotation/recovery, then extended local shadow.
+Historical-context research remains parallel. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+
+## Latest P2 bounded market-entry comparison (15 September 2026)
+
+Implemented historical market-on-availability and compare-market with mandatory,
+repeatable max-entry-deviation-price-units. One first actionable quote attempt;
+BUY ask/SELL bid plus declared slippage, absolute distance from entry zone on both
+sides, terminal rejection if beyond cap. No waiting for a nicer price. Existing
+exact-touch policies remain; same-timestamp alternatives and SL/TP rules retained.
+Owner delegated exploratory cap selection; compared 1.00 and 2.00, not live defaults.
+Reused Sep 9 five-signal run 20260913T150809Z-2ce3bb73, fixed windows/delay/slippage.
+Strict: zero entries. Touch benchmark: two both-TP, two open, one no entry. Cap 1:
+one both-TP, one open, three rejected. Cap 2: two both-TP, one TP1-then-SL, two open.
+New stop on 17:00:58 BUY: entry +2.014s, TP1 +77.913s, SL-to-entry +78.951s,
+STOP +105.563s; later TP2 +284.569s is uncredited. No SL before TP1 observed here.
+This qualifies earlier no-stop findings; it is not a full losing signal before
+fees (TP1 gained 2.25 price units; remaining leg lost .10). Account net unknown.
+Three completed cap-2 paths are NOT three both-target completions. Same historical
+signals, no new independent sample. Two old-policy benchmark counts reproduced.
+369 P2 tests passed in 18.232s (ten new). Offline replay/build/check succeeded;
+saved JSON/HTML/five PNGs inspected, new stopped case visually checked. No MT5 or
+Telegram connection/download, new dollar calculation, orders, ML, P1 run or .env
+changes. Current signal_paths shows scenario 4, cap 2, without a money section.
+Guide with exact commands, tests, interpretation, changed functions and limits:
+[p2_market_entry.md](p2_market_entry.md). No optimal/live cap has been selected.
+Next: prospective shadow integration of explicit bounded entry policy and complete
+operating settings, then continuous capture/recovery trial. Historical pre-signal
+context research proceeds alongside that operational milestone, with no automatic
+Telegram-derived P1 training join. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Shared dirty work preserved.
+
+
+## Latest P2 September 9 sample and entry explanation (13 September 2026)
+
+Evaluated all six recognized September 9 initial signals in five-plus-one batches,
+keeping 5-minute pre/115-minute post windows, archive bid/ask, 1s delay and .10
+adverse slippage. A=20260913T150809Z-2ce3bb73 (five); B=20260913T151031Z-7988b630
+(one, skip 5). 720 pages, 384048 raw rows, 345917 globally unique timestamp/bid/ask
+tuples across overlapping windows. Both-policy replays and chart/money checks ran.
+Touch-market: two TP1/TP2 completions, three open at cutoff, one no-entry, zero
+stops. Two completed paths subtotal $17.20 gross / $16.92 published Raw commission
+only at .01 lot EACH leg; whole-day and account net unknown. Three morning signals
+overlap the original five-hour study, which documented later completion: do not
+count them twice or call shorter-window unknowns losses. Three afternoon signals
+are additional publications. The 17:00:58 BUY has no exact 4409 ask touch among
+43763 post-edit-plus-delay quotes despite range 4405.20–4421.60. Entry semantics
+matter; price bracketing is not proof of a recorded touch or an execution.
+Implemented entry_quote_summary and human-readable report explanation, version
+1.2.0. Quotes use BUY ask/SELL bid, scenario widening and edit+latency. Full-window
+counts do not imply permission after cancel/expiry/exit. Five new tests; 359 P2
+tests passed in 15.880s. Agent inspected saved JSON/HTML and all six PNGs; three
+charts visually checked. Latest verified managed report holds A's five cases;
+B's earlier chart was checked then replaced; no combined six-case HTML yet.
+History latest pointer remains B: use explicit run IDs. Raw pages are preserved.
+Full chronology, overlap, files, exact already-run/view/rebuild/test commands:
+[p2_september09_evidence.md](p2_september09_evidence.md).
+Next: explicit bounded market-on-availability entry-policy comparison on the same
+sample, preserving this exact-touch benchmark, then prospective receipt shadow.
+No orders, new Telegram collection, deal search, ML, P1 run, .env or dependency
+changes. P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+
+## Latest P2 date-selected evidence (13 September 2026)
+
+Implemented UTC publication-date selection, persisted through resume/extension,
+replay and charts; eight new tests, 354 P2 tests passed in 22.285s. Evaluated ALL
+five retained initial signals dated September 10 (four SELL, one BUY), fixed
+5-minute pre/115-minute post windows, 1s delay, 0.10 adverse slippage. Real run
+20260913T135915Z-df01da8f: 600 pages, 488981 raw rows, 488962 globally unique
+source-time/bid/ask tuples across five separate two-hour windows. Actual retrieval
+September 13 13:59:17.398614–14:01:08.924129 UTC. This adds a different date.
+Touch-market: five TP1/TP2 completions, zero stop exits; TP2 54.418–3494.424s after
+publication. Three stop amendments; two TP2 exits occurred before an amendment.
+Strict-zone: five slipped entry rejections, not losses. Same illustrative .01 lot
+EACH leg (.02 total/signal): $43 gross / $42.30 published Raw commission-only;
+actual account net unknown. All messages are backfill, not live entry receipts.
+Agent ran download/resume, offline replay, read-only money/chart build and offline
+check; saved_report_verified=true. Actual JSON/HTML and five PNGs inspected; BUY
+case 5 and SELL case 3 visually checked. Software tests are not trading evidence.
+Exact results, timestamps, changed functions, commands already run, viewing/test
+commands and failure meanings: [p2_date_cohort.md](p2_date_cohort.md).
+Managed signal_paths now shows this run; earlier derived charts are replaced,
+raw pages preserved. New source data can still invalidate source-bound runs.
+No orders, ML, P1 rerun, deal search, new Telegram collection or .env edits.
+Next: September 9 fixed-window evidence, all six signals in bounded five-plus-one
+batches, then explicit-policy live receipt shadow comparison. No demo execution.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+
+## Latest P2 expanded real signal evidence (13 September 2026)
+
+Priority shifted to more actual signal/price evidence following the owner's feedback.
+Downloaded/evaluated five newer SELL signals from 11 September 14:16:10–14:52:12 UTC,
+selected by recency before outcomes, with fixed 5-minute pre/115-minute post windows.
+Run 20260913T131639Z-63269a25: 600 pages, 550651 raw rows; 148792 unique timestamp/
+bid/ask tuples across overlapping windows, spanning 14:11:10–16:47:12 UTC that day.
+Touch-market, 1s delay, 0.10 adverse slippage: all five entry -> TP1 -> SL-to-entry
+-> TP2. TP1 120.608–1501.258s; TP2 129.278–1561.610s after publication. No stops.
+Strict-zone comparison: five quote touches but no entries due to slippage outside
+allowed entry geometry; policy rejections, not losses. Both results retained.
+Read-only broker money at 0.01 lot EACH leg (0.02 total/signal): $43 gross and
+$42.30 Raw published commission-only total; actual net unknown. Five correlated
+SELL messages from one afternoon, not independent regimes or a general win rate.
+Code: corrected multi-signal row budget within existing 1.25M absolute ceiling;
+added persisted elapsed-time summaries and all-signal HTML overview. 346 tests
+passed in 21.091s (five new). Initial run hit old ceiling after 274 pages; same
+selection/horizon resumed with 326 new pages. No outcome-based horizon extension.
+Agent ran real download, offline two-policy replay, money/chart build and offline
+check; actual JSON/HTML/all five PNGs verified, cases 1/2 visually inspected.
+Full chronology, exact commands, files and interpretation:
+[p2_expanded_signal_evidence.md](p2_expanded_signal_evidence.md).
+No new Telegram collection, orders, deal searches, ML, P1 runs or .env changes.
+Next prioritize fixed-cohort evidence on other dates, then actual live receipt
+shadow comparisons with an explicit entry policy. Rotation is a supporting task.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+## Latest P2 multi-capture continuity (13 September 2026)
+
+Implemented BUILD_P2_MULTI_CAPTURE_CONTINUITY: repeated --run-id selects an
+ordered series; full retained-input replay carries TP1/TP2/SL/pending operations
+and existing risk reservations across runs without re-entering a signal. Frozen
+settings and broker facts must match; missing windows/gaps remain explicit.
+341 P2 tests passed in 19.398s, including 15 new chronology/privacy/bounds tests.
+Agent ran build/check on saved runs 20260909T173019Z-78f0b0f6 and
+20260912T035949Z-4426957a; saved JSON/HTML and raw/combined hashes inspected.
+346 snapshots across only 90.01156 recorded seconds; 210516.426906 seconds of
+unrecorded downtime between them. 47 historical signals excluded, zero live
+signals/outcomes, stale second run, unknown dollars. No new market evidence.
+No new connection, orders, history queries, ML, P1 runs or .env changes. Guide:
+[p2_capture_series.md](p2_capture_series.md). Same managed live_shadow output
+now holds this series; raw data and unrelated dirty work remain preserved.
+Existing risk-reservation behavior was confirmed and its field documentation
+corrected; full account equity/margin/execution policy is still not implemented.
+Operational next: explicit settings and fresh paired captures. Next code:
+automatic bounded capture rotation in one foreground paired collector, then
+account-margin/equity checks. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No demo execution approved.
+
+## Latest P2 settings fixed before capture (12 September 2026)
+
+Implemented BUILD_P2_PRE_CAPTURE_SCENARIO_BINDING: explicit local draft/check,
+paired recorder --scenario, settings snapshot fsynced in START before quotes,
+provider/current symbol-fact checks and automatic snapshot reuse in reports.
+Later draft edits cannot rewrite a capture; report overrides are rejected.
+326 P2 tests passed in 12.635s (14 new tests). Agent created/reopened the actual
+ignored shadow_scenario.json from the saved measured broker facts; nine explicit
+risk/lot/cost/timing choices remain null. This is an incomplete draft, not an
+approved scenario or a precommit. No new connection, prices, orders or ML.
+Rebuilt/checked existing run 20260912T035949Z-4426957a successfully: 47 historical
+initial signals excluded, zero live signals/outcomes, stale quotes and unknown
+money. That old capture remains scenario_precommitted=false. No new market result.
+Guide with every field/function, exact commands and failures: [p2_scenario.md](p2_scenario.md).
+.env/example and both broker blocks unchanged. Pre-existing P1/dirty work preserved.
+Next operationally: complete settings and collect fresh paired data. Next code:
+multi-capture continuity for open allocations, followed by portfolio exposure/
+margin and approved risk policy. No demo execution approval. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no sealed outcomes opened.
+
+## Latest P2 live-capture shadow reporting (12 September 2026)
+
+Implemented BUILD_P2_CAPTURE_BOUND_LIVE_SHADOW_REPORT: verified capture-window
+selection of original live first receipts, optional explicit receipt replay,
+source/capture/scenario-bound JSON/HTML and separate TP1/TP2/TOTAL lot labels.
+312 P2 tests passed in 12.357s (ten new tests). Real paired 30-second run
+20260912T035949Z-4426957a finished 03:59:55-04:00:25 UTC: 116 stale snapshots,
+zero replay-ready quotes; 197 backfill revisions, zero live revisions in window.
+First quote source was Friday 11 September 20:56:57 UTC. New report build/check
+both verified successfully: all 47 recognized historical signals excluded from
+live selection; zero selected live signals/outcomes and null dollar results.
+No win/loss conclusion, orders, trade-history queries, ML, P1 runs or config changes.
+Actual JSON/HTML/hash chain/timestamps inspected; clients STOPPED. New observations
+invalidated the prior historical derived chart via its existing source rules;
+prior five-signal findings remain documented, not overturned. Unrelated work kept.
+Guide/functions/commands/limits: [p2_live_report.md](p2_live_report.md).
+Scenario choices are NOT precommitted; no full real-data risk/timing scenario was
+supplied. Next agree/save explicit settings before longer fresh-price collection,
+then multi-capture continuity and portfolio exposure/margin/risk controls. P1 next
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL is unchanged.
+
+## Latest P2 money attached to historical signals (12 September 2026)
+
+Implemented BUILD_P2_REPLAY_MONEY_REPORT, the historical slice of the planned
+replay/shadow binding. Existing source-bound HTML/JSON now accepts explicit lots
+and values simulated leg exits with read-only current ICMarkets broker calls.
+302 P2 tests passed in 11.854s (nine new tests). Real build on the same five-signal
+run 20260910T103112Z-598a3155 scenario 4 at 0.01 lot per allocation succeeded.
+All five still complete TP1/TP2: $8.60 gross / $8.46 after Raw published commission
+alone each; $43.00 / $42.30 total. Standard commission-only total $43.00. No actual
+account net, tariff confirmation or risk-budget approval. Original-SL gross-loss
+diagnostics range $46.20-$54.20, excluding additional adverse SL fill/gaps.
+Agent reopened JSON and verified all legs, five HTML money tables and five PNGs.
+Money is in the existing managed report so source deletion/expiry/replay changes
+invalidate it. Ambiguous/partial totals remain unknown; later target touches never
+resurrect a stopped allocation. No deal history, new signals/prices, orders or ML.
+Details, commands and limits: [p2_replay_money.md](p2_replay_money.md).
+.env/example and dependencies unchanged, both broker blocks preserved. P1 next
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL unchanged; pre-existing work kept.
+Remaining next: prospective paired shadow money reporting and portfolio exposure,
+margin reserve and explicit risk-policy integration. This is not yet completed.
+
+## Latest P2 published tariffs and broker feasibility (11 September 2026)
+
+Implemented BUILD_P2_BROKER_LOT_RISK_FEASIBILITY: explicit two-allocation
+hypothetical geometry, lot/tick/min-distance checks, read-only MT5 profit/margin
+calculations and conditional published Standard/Raw tariff comparison. No orders.
+Owner thinks account may be Raw Spread but is unsure; .env says STANDARD, so
+confirmed_pricing_type remains null. No more deal-history search for missed signals.
+Agent ran a real hypothetical BUY calculation and saved-file check successfully;
+293 P2 tests passed in 10.290s (11 new tests). Two 0.01-lot allocations, entry 3000,
+SL 2990, TP1 3005, TP2 3010: $20 gross SL exposure, $15 gross TP proceeds and $6
+standalone margin estimate. Raw published/prorated commission $0.14 total before
+broker rounding/other costs. HEDGING mode observed; pricing tier still unconfirmed.
+No declared risk budget; no execution approval, signal replay change or new sample.
+Full functions, commands actually run, saved findings and limits:
+[p2_broker_feasibility.md](p2_broker_feasibility.md). .env unchanged; example only
+adds clarifying comments and preserves both broker blocks. No ML/P1 reruns/orders.
+Next P2 BIND_P2_BROKER_FEASIBILITY_TO_REPLAY_AND_SHADOW, including source/privacy
+binding and remaining exposure/margin/risk inputs. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. Existing dirty work preserved.
+
+## Latest P2 account cost evidence (10 September 2026)
+
+Implemented BUILD_P2_ACCOUNT_COST_EVIDENCE: bounded read-only ICMarkets demo
+history, sanitized commission/fee/swap observations, entry-type summaries and
+atomic verified snapshot. 282 P2 tests passed in 11.919s (15 new tests).
+Agent ran seven-day and then 31-day real queries with the existing explicit P2
+terminal/server overrides. Both succeeded with zero deals. Latest requested
+window: 10 August 2026 17:55:10 UTC to 10 September 2026 17:55:10 UTC;
+31 successful empty pages. This is an account-history query, not new signal/price
+coverage. Reopened JSON, verified checksums/summary/specification and no identifiers.
+Current contract size 100; min/step 0.01; maximum 100; zero reported stop/freeze
+levels. These do not establish actual order acceptance or an approved lot size.
+Actual fees remain unknown, not zero; five prior TP1/TP2 paths are unchanged.
+No orders, ML, P1 runs or .env/example changes. Existing dirty work preserved.
+Details, functions, commands actually run, failures and limits: [p2_account_costs.md](p2_account_costs.md).
+Next P2: BUILD_P2_BROKER_LOT_RISK_FEASIBILITY, then prospective paired shadow.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest P2, 10 September: automatic signal-path report implemented; 267 tests pass.
+Real build/check independently reproduced the same five completed TP1/TP2 paths,
+with timestamp ledger, charts and source-bound report invalidation. No new price
+sample, actual execution or profitability finding. Full evidence/commands:
+p2_signal_report.md. Next BUILD_P2_ACCOUNT_COST_EVIDENCE, then broker/risk/lot
+binding and prospective shadow. The six-month research plan remains separate;
+no Telegram-derived training/P1 join. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No .env changes or P1 reruns.
+
+Owner's separate long-term proposal is now documented in
+[p1_p2_six_month_research_plan.md](p1_p2_six_month_research_plan.md): at least six
+months of chronological evidence toward an independent gold model, with explicit
+data provenance, permitted-use boundaries and later evaluation. This is a proposed
+program, not a collection/training launch. Immediate P2 next stays
+BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT; P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No new code/tests/data this turn.
+
+Latest P2 clarification, 10 September: verified and plotted five saved signal
+paths; all show entry -> TP1 -> moved SL -> TP2. Positive gross sample results do
+not establish account profitability; full initial-SL payoff asymmetry is recorded
+in p2_chronology_review.md. User prioritizes timestamped path/SL/TP visual analysis;
+TP3/4 later. Next: BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT with privacy invalidation,
+then actual cost evidence and prospective shadow. No Telegram-derived AI/ML/P1
+training join; premium onboarding reuses code but requires its own profile/evidence.
+No new runtime code or suite run; previous 251 tests remain. P1 next unchanged:
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest P2, 10 September: same five-signal history extended to five hours in a
+new bounded/resumable run; strict-zone vs touch-market entry policies now explicit.
+251 tests pass. Real 1525-page/535466-quote dataset independently verified, with
+175 original pages preserved byte-for-byte. All five show initial entry/TP1/TP2
+observations; gaps/ambiguities and incomplete historical evidence remain explicit.
+Managed touch-market replay with 0.10 extra slippage completes TP1/TP2 for all
+five; net remains unknown. Empty pages are outside the simulated holding periods.
+Full managed results, commands and limits: p2_extended_history.md. The horizon
+was chosen after observing later claims; this is exploratory, not untouched
+profitability evidence. Next cost evidence/broker mechanics/prospective coverage.
+P1 next LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no ML/orders/P1 rerun.
+
+Latest P2, 10 September: chronological batch offsets and bounded cost-scenario
+comparison implemented; 241 tests pass. Five more signals downloaded and eight
+archive scenarios inspected: four paths still open after 30 minutes, one no-entry
+at zero extra slippage. Linked target claims on four occur 38-244 minutes after
+publication; outside our window, not price-verified. Single-price entries explain
+why the unchanged strict fill-zone policy rejects positive slippage. No loss or
+profitability conclusion. Next: longer bounded coverage, explicit entry semantics,
+measured account costs and broker/risk rules. Full evidence: p2_sensitivity.md.
+No P1 runs/ML/orders; P1 next LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest P2, 10 September: managed historical source-time replay implemented and
+233 tests passed. Two equal allocations, delayed entry stop after TP1, provider
+updates, explicit spread/latency/slippage/cost choices and timestamp alternatives.
+Actual 3-signal sample with 1-second delay/zero extra slippage: both archive and
+reference-widened scenarios complete TP1/TP2 for 2 signals; 1 lacks entry. Gross
+9.0 equal-weight price units summed across completed cases, not dollars; unknown
+fees mean net remains null. This small conditional sample is not verified trading
+performance. Full evidence p2_historical_replay.md. Next costs/broader coverage/
+sensitivity and historical broker mechanics. P1 unchanged; next
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL. No model approval/ML/orders.
+
+Latest P2 result, 10 September: bounded history review implemented, 210 tests pass.
+Real latest-three-signal run saved 105 pages/74,383 ticks. All 3 now have preceding
+context (2 UP/1 DOWN); 2 show entry then TP1/TP2 observations before any later
+initial SL; 1 has no observed entry in 30 minutes, not a loss. No provider win rate.
+Reference minute: 172 timestamps/midpoints match live data, but live bid is 0.05
+lower and ask 0.05 higher than archive. Do not equate archive outcomes to account
+execution or assume the difference held historically. No adjustment/cost invented.
+Next: evidence-bounded spread/cost scenarios and update-aware historical two-leg
+reconstruction, then wider coverage. Full evidence/commands: p2_history.md.
+No P1 research/outcomes/ML/orders touched. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest P2, 10 September: descriptive pre-publication quote context implemented:
+direction/range/sampled volatility/spread/path efficiency and causally confirmed
+local extrema. Not P1 graph/setup semantics or an automatic signal-selection rule.
+190 software tests pass; real saved report examines 30 historical signals/173
+quotes, all with no matching pre-signal prices. Linked TP1 and TP2 claims each
+exist on 22 signals; these are channel claims, not independently verified hits.
+No win rate or P&L measured; unknown coverage is not treated as losses. Next is
+matching bounded broker history or longer prospective overlap, then broader
+context/TP chronology and pending explicit costs. See p2_context.md for evidence,
+commands and limits. No ML/P1 training join, P1 data/outcome access or orders.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest owner refinement (9 September 2026): extend the pending capture-bound
+cost/scenario replay with deterministic analysis of market movement preceding
+each signal. Explain TP1/TP2/SL chronology and distinguish software/input/coverage
+problems from simulated losses; unknown cases are neither wins nor losses.
+Do not automatically reject the provider or add context filters before evaluating
+its baseline, and do not force positive results. Separately labelled historical
+reconstruction remains possible with suitable broker data, without fresh-order
+eligibility or invented original receipts. Details: p2_plan.md, "Owner refinement".
+ML remains conditional future research under the existing independent/licensed
+data boundary; no Telegram-derived training or P1 join. This turn is documentation
+only: no new code, tests, collection or measured hit rate. Existing commands and
+171-test result are unchanged. P1 next remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest P2 result (9 September 2026, 23:32 Asia/Dhaka): bounded paired Telegram and
+read-only ICMarkets quote collection implemented; 171 P2 tests pass. After the
+owner fixed Windows Time, agent ran and inspected a clean minute: 230 snapshots,
+173 distinct quotes, 57 duplicates, spread 0.17-0.19, ages 0.170-0.423 seconds.
+No live signal revision in that clean interval. Saved-journal audit excludes all
+30 historical signals, with no P&L measured. Earlier clock-invalid runs preserved;
+27 journal keys are unavailable-or-deleted with unknown deletion time, not proven
+ID-gap deletions. Full evidence/commands: p2_quote_capture.md and p2_handoff.md.
+Next P2: COMPLETE_P2_CAPTURE_BOUND_COST_SCENARIO_AND_REPLAY, with actual cost
+evidence, declared assumptions and enough new signal/quote overlap. Software
+checks and sampled spreads do not establish provider profitability. No ML/orders.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; its graph/setup,
+causal swings, repeated levels/third-touch, channels, breakout/retest, independent
+LONG/SHORT and dynamic lifecycle plan are preserved. No P1 research rerun or
+sealed outcomes opened. Earlier P2 statuses below are historical.
+
+Latest 9 September P2: offline bid/ask replay slice implemented, 151 P2 tests
+passed (3.548s). Invented two-allocation cost accounting reconciles to 27.46 USD;
+this is not a strategy result. Agent ran and inspected actual saved replay:
+12 historical signals excluded as not fresh, zero quote inputs, no measured P&L.
+Source hashes/references/cursor preserved; derived replay shares source privacy
+invalidation. No P1 data/outcomes, MT5, ML, deployment or orders opened/run.
+Full instructions: p2_shadow_replay.md. Next P2:
+BUILD_P2_PAIRED_READ_ONLY_QUOTE_CAPTURE plus measured scenario assumptions.
+P1 next remains LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no approved model.
+Older price-replay-pending notices are historical.
+
+9 September latest P2 result: causal provider lifecycle implemented; 110 software
+tests pass. Agent replayed 200 saved historical revisions, linking 9 updates to
+12 signals. TP claims and symbolic actual-entry stop requests remain provider
+instructions, not verified broker outcomes. Ambiguous/unlinked messages retain
+reasons. Durable source/reference/chronology checks pass and repeat writes zero.
+No new collection, P1 artifact/outcome opening, MT5, ML or orders. Next P2:
+BUILD_P2_BID_ASK_SHADOW_REPLAY with bid/ask availability/costs and unresolved cases
+visible. Profitability remains unknown. P1 next stays
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+Latest 8 September P2 correction: explicit owner-requested review of representative
+signal bodies enabled exact heading/footer and SL @ support. Parser 1.1.0 extracts
+12 distinct saved signals; one SELL has SL below entry and is rejected. 83 software
+tests pass, repeat writes zero, three saved outputs checked against sources.
+This is sample extraction evidence, not full-channel accuracy/profitability.
+No runtime LLM/parser fallback, ML training, P1 join, MT5 or orders. Next P2:
+BUILD_P2_CAUSAL_SIGNAL_LIFECYCLE_AND_UPDATE_PARSING. P1 next/state unchanged.
+
+8 September later P2 structural finding: local deterministic inspection of 200
+saved revisions found 13 supported headers below the first line and none on the
+first line, explaining a concrete failure of the current grammar. Thirteen also
+have direction/gold/SL/target markers; this is not verified signal accuracy or
+performance. No raw Telegram content reached the model. Safe heading/boundary
+handling is next; no runtime/test changes or P1 work in this inspection.
+
+8 September latest P2 parser: strict explicit-field parsing and source-attached
+results implemented; 80 P2 tests pass and 16 invented selftest cases match expected
+classifications. Actual saved-data pass accepted zero of 200 historical revisions:
+60 unsupported formats, 39 media without usable text, 101 no supported instruction
+pattern. This measures coverage, not accuracy, verified irrelevance or profitability.
+Independent saved-file verification preserved source hashes, cursor and execution
+disabled flags. Next: synthetic-fixture grammar coverage before causal lifecycle
+and broker-price shadow. No Telegram content entered model context/P1 datasets.
+No collector/MT5/ML/orders were run. P1 remains untouched with next step
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL; no sealed outcomes reopened.
+
+8 September latest P2 evidence: owner login/history followed by agent-operated
+60-second Telegram connection succeeded. 200 historical revisions persisted;
+separate locked replay verified checkpoint and separate source/receipt metadata.
+No new live event arrived. 55 offline tests passed; this establishes bounded
+recorder operation, not signal quality, strategy performance or complete history.
+Next P2 build is deterministic parsing with synthetic fixtures and no LLM fallback.
+No raw Telegram content was exposed to the agent, joined to P1 or used for ML.
+No ongoing collector remains. P1 was untouched and its next step remains
+LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL.
+
+8 September later owner evidence: Telegram channel discovery succeeded and showed
+the selected FXTradingVision target. This is authenticated metadata-access evidence
+only, not a signal-quality or trading result. Next P2 action is configure the
+selected ID/remaining recording settings locally, then one-page history smoke.
+No P1 work, source/outcome inspection or model conclusion changed.
+
+8 September P2-only update: authentication/discovery now need API ID/hash only;
+recording still requires channel/retention/review configuration. Owner selected
+FXTradingVision's public link, with numeric ID/access unverified. 55 offline P2
+tests passed. Next is owner-local login/discovery; no P1 rerun, model or trading
+result changed. P1 next stays `LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`.
+
+## Current P1/P2 coordination (7 September 2026)
+
+P2's local recorder is now implemented/offline verified with Telethon 1.44.0:
+allowlisted history/live observations, revisions, durable raw-file checkpoints,
+privacy handling, reconnect and health/status. 51 P2 tests passed and the
+synthetic recorder selftest measured 1,000 revisions in ten durable commits.
+These are software checks, not provider win rate, P&L or strategy evidence.
+No real Telegram/MT5 connection, P1 rerun or sealed outcome read occurred.
+
+Next P2 operator step: privately authenticate/configure one channel and inspect
+one-page history plus 60-second capture. Next implementation after evidence:
+deterministic provider parsing. See `p2_handoff.md` and `p2_recorder.md`.
+No Telegram-derived ML/LLM use or automatic P1 dataset join is enabled.
+
+P1 is preserved: source-capacity pass and August graph/setup refinements below,
+independent LONG/SHORT and dynamic lifecycle; no model approved for trading.
+Its next remains `LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`. P1 profitability
+is not a prerequisite for constructing the separate P2 recorder or parser.
+
+## Historical coordination (6 September 2026; scaffold status superseded above)
 
 P1 is the graph-first research plan refined in the August sections below, with
 no model approved for trading. Its saved next implementation remains
@@ -3941,7 +4956,7 @@ join into P1 datasets is authorized. Future combined policies need their own
 terms review and comparison; agreement alone is not evidence of reliability.
 No P1 source outcomes or model artifacts were opened for this scaffold.
 
-Status date: 30 June 2026
+Status date: 17 July 2026
 
 This document is the plain-language operating plan for XAUUSD research. The
 authoritative engineering specification remains `trading_system_blueprint.tex`.
@@ -4618,6 +5633,99 @@ days and inspect operational status only. Collection minimums are necessary but
 not sufficient: a future candidate must be independently justified and frozen
 before prospective outcomes can ever be opened.
 
+Development engineering can continue without touching prospective outcomes.
+On 4 July the project built a past-only tick-microstructure feature family from
+all 40,117,559 locked ICMarkets Standard development ticks. It produced 60
+features at 17,490 checkpoints; 16,390 rows had complete prior-hour coverage
+and 1,100 were explicitly degraded. This adds genuinely new quote-level
+information—activity, bid/ask imbalance, spread dynamics, gaps, and duplicate
+behavior—instead of retuning a rejected M1-only model.
+
+The immutable no-training join is now implemented. It accepts only exact
+checkpoint matches with quality-OK M1 and microstructure inputs and complete
+tick-accurate LONG/SHORT outcomes. It records the two feature families
+separately so a later ablation cannot change dataset membership. Automated
+tests pass; the owner must build and inspect the real joined artifact before
+training because Codex could not access the generated local directories.
+
+Once real alignment and hashes pass, one fixed paired expected-net-ticks
+comparison is allowed: M1-only versus the identical rows with microstructure.
+It must preserve candidates and chronological folds, fit preprocessing on
+TRAIN only, and compare validation utility, coverage, month/side stability,
+and deterministic references. Prospective outcomes remain sealed. A failed
+paired comparison closes this branch; it does not authorize repeated model or
+threshold searches.
+
+The real joined microstructure dataset was built on 10 July with 27,924 rows,
+51 M1 features, and 60 tick-microstructure features. The fixed expected-
+net-ticks experiment then trained paired LONG/SHORT regressors for M1-only
+versus M1-plus-microstructure. It failed the gate:
+
+- fold 1, 15m/60m candidate: microstructure improved M1 by +0.8901 ticks per
+  row, but both utilities were still negative;
+- fold 1, 60m/240m candidate: microstructure was -8.1381 ticks per row worse;
+- fold 2, 15m/60m candidate: microstructure was -5.8559 ticks per row worse;
+- fold 2, 60m/240m candidate: microstructure was -5.6312 ticks per row worse.
+
+Status: `PROMOTION_NOT_ALLOWED`,
+reason: `MICROSTRUCTURE_DEVELOPMENT_GATE_FAILED`. This closes the
+development microstructure branch for the inspected ICMarkets Standard period.
+Do not run additional tree-size, threshold, side-filter, candidate-filter, or
+feature-subset searches on the same validation evidence.
+
+The next implementation should be a research-decision close-out report that
+summarizes all attempted ICMarkets Standard branches, artifact IDs, gates,
+rejection reasons, and current HOLDOUT status. Prospective raw tick collection
+can continue operationally, but no outcome labels should be opened until a new
+independently justified idea or materially different data/account source exists.
+
+The research-decision close-out was completed on 11 July 2026. It hash-verified
+ten substantive ICMarkets Standard candidate/model artifacts: all ten are
+rejected, nine performed ML training, and one was the no-training position/day
+robustness audit. The consolidated status is
+`NO_CURRENT_CANDIDATE_PROMOTED`; HOLDOUT outcomes, prospective labels/model
+scores, shadow/demo/live execution, and orders remain false.
+
+This closes model escalation on the inspected development evidence. It does
+not close the engineering project or claim that profitable XAUUSD trading is
+impossible. It says the currently tested hypotheses did not earn the right to
+see future outcomes. Continue raw prospective tick collection only. The next
+model hypothesis must be independently justified and frozen before those
+outcomes are opened, or it must use a materially different source/account.
+Repeated parameter, threshold, side, candidate, or feature-subset searches on
+the same validation period are prohibited because they would turn validation
+into hidden training data.
+
+## Tactical shift: multi-timeframe context
+
+The next tactic is no longer to rescue the rejected M1-only/small-barrier model
+family. The project now separates roles by timeframe:
+
+- M1 remains the precision sensor for entry detail, spread, volume, and
+  execution realism;
+- M5/M15/M30 represent lower-timeframe setup structure;
+- H1/H4 represent intraday and swing context;
+- D1 represents broad active-session market weather.
+
+The first implementation of this shift is the no-training multi-timeframe
+context dataset. It creates one row per completed M1 checkpoint and adds
+past-only M5, M15, M30, H1, H4, and D1 features. The usable real artifact is
+`icmarkets-xauusd-standard-mtf-context-20260711-02`, with 999,527 rows,
+818,149 quality-OK rows, 181,378 degraded rows, and 87 features. HOLDOUT,
+training, and orders remain false.
+
+The first artifact, `icmarkets-xauusd-standard-mtf-context-20260711-01`, is
+superseded because strict wall-clock D1 contiguity is incompatible with the
+XAUUSD trading schedule. D1 now uses the last 1,440 active M1 bars. Intraday
+M5/M15/M30/H1/H4 windows remain clock-contiguous to protect setup and entry
+features from hidden gaps.
+
+This layer is not a strategy and does not prove profitability. Its purpose is
+to support a genuinely different future hypothesis: trade rarely, only when
+multi-timeframe context indicates enough potential movement to justify broker
+cost and risk. That future hypothesis must be written and frozen before any
+prospective outcomes are opened.
+
 ## Why this process is necessary
 
 Trying many rules on a short history can select a lucky loser. Backtest
@@ -4637,6 +5745,2865 @@ References:
   https://www.mql5.com/en/docs/constants/chartconstants/enum_timeframes
 - MetaQuotes Python bar-history reference,
   https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
+
+## Multi-timeframe regime result and decision (11 July 2026)
+
+The pre-model regime audit is complete. It trained no ML. TRAIN+VALIDATION were
+calibration, TEST was chronological confirmation, and old/new HOLDOUT outcomes
+remain unopened.
+
+The 60-minute trend references were unstable and are not advanced. Two
+240-minute LONG references were positive in both periods:
+
+- all M15/M30/H1/H4/D1 trends upward: +124.54 calibration and +189.44
+  confirmation net ticks, with 55.08% and 50.95% selected-LONG positive rates;
+- H1/H4/D1 upward while lower context may differ: +143.52 calibration and
+  +252.38 confirmation net ticks, with 57.06% and 52.23% positive rates.
+
+This is hypothesis discovery, not proof of trading performance. The next phase
+freezes one exact 240-minute LONG protocol and gate before untouched outcomes
+are opened. It must define deterministic risk and costs and receive one
+tick-accurate evaluation. Failure closes it without threshold searching;
+success would lead only to shadow mode, never directly to order execution.
+
+## Frozen 240-minute LONG protocol
+
+The candidate is now locked as
+`icmarkets-xauusd-standard-mtf-long240-20260711-02`. H1/H4/D1 must all point
+upward; M15/M30 remain recorded subtypes. Decisions occur every 15 minutes,
+only one position may exist, spread must be at most 6 points, and entry includes
+250ms latency. The protective stop sits below H1 structure with noise and cost
+buffers, can tighten but never widen, and deterministic risk may reject it.
+There is no fixed target; the first evaluation stops out or closes at 240
+minutes. A future dynamic exit remains a separate model problem.
+
+The protocol and one-time gate were frozen before opening old or prospective
+HOLDOUT outcomes. The next engineering task builds and fake-tests a tick-accurate
+non-overlapping evaluator. Real untouched outcomes remain sealed until that
+evaluator and its gate calculations are inspected.
+
+## Tick evaluator engineering status
+
+The frozen evaluator core now passes fake-tick tests. It reproduces delayed
+ask entry, bid exits, dynamic initial stop, stop gaps, no target, maximum hold,
+non-overlap, spread/no-fill handling, quote-gap censoring, base/stressed costs,
+bootstrap uncertainty, and the entire frozen gate. Synthetic artifact storage
+refuses real outcome roles.
+
+No candidate performance conclusion changed because real untouched outcomes
+remain unopened. The next step is a metadata-only readiness adapter: verify the
+locked protocol's context/tick sources, hashes, identity, date coverage, gaps,
+and potential sample size. A one-time P&L evaluation is allowed only after that
+readiness report passes and is inspected.
+
+## Readiness result: do not open outcomes yet
+
+The corrected `...long240-02` protocol freezes the five-second quote-gap censor
+threshold. The real no-outcome readiness audit returned `NOT_READY`.
+
+All hashes, identity, pricing, and date coverage passed. The limitation is
+sample capacity and gap policy: 403 eligible signals collapse to 81 conservative
+non-overlapping four-hour windows, below the 100-position gate, and only 14 have
+no timestamp gap above five seconds. No price outcome or P&L was opened, so the
+candidate is not rejected.
+
+Next measure quote-gap distributions without outcomes and classify scheduled
+rollover/weekend versus unexplained gaps. Amend the gap rule only if operational
+evidence supports it. Do not lower the 100-position gate to fit existing data;
+continue prospective collection to increase untouched sample capacity.
+
+## Quote-gap feasibility status (12 July 2026)
+
+The timestamp-only feasibility audit is now implemented and tested. It compares
+complete candidate-window coverage at 5, 10, 30, 60, and 300 seconds and
+separates scheduled ICMarkets rollover/weekend closures from ordinary intraday
+quiet periods and unexplained outages. It also reports alignment-subtype and
+UTC-session concentration. Tick prices are not used, outcome labels remain
+sealed, no ML is trained, and no order functionality is enabled.
+
+The real immutable artifact
+`icmarkets-xauusd-standard-mtf-long240-gaps-20260712-01` was created and its
+operator output was inspected. Of 81 windows, 14 are safe at five seconds, 46
+at ten seconds, and 63 at thirty seconds. Excluding scheduled rollover/weekend
+closures raises thirty-second feed safety to 76. The dominant blocking class is
+ordinary intraday quietness (63 windows), followed by 11 scheduled rollovers,
+4 unexplained outages, and 3 weekends.
+
+Artifact caveat: this saved audit has no explicit `price_values_used`, outcome,
+HOLDOUT, training, or order flags in either its report or manifest. The current
+writer requires those flags for future artifacts, but immutability prevents
+silently editing this one. Its numerical timestamp-gap result remains usable;
+its missing provenance fields are documented as unavailable.
+
+This is useful operational evidence against applying one five-second maximum
+to every tick interval during an entire four-hour hold. It is not permission to
+choose whichever threshold produces attractive P&L: no prices or outcomes were
+used. The next design must separate entry quote freshness, scheduled-closure
+avoidance, and uncertainty around possible stop crossings inside longer gaps.
+It must be versioned and fake-tested before real evaluation.
+
+The minimum 100-position gate remains unchanged. Threshold redesign cannot
+create additional independent windows, so untouched prospective collection
+must continue. No candidate P&L evaluation is authorized yet.
+
+## Locked execution-aware gap policy
+
+Protocol `icmarkets-xauusd-standard-mtf-long240-20260712-03` supersedes `-02`.
+This is a pre-outcome engineering correction, not strategy tuning:
+
+- the LONG signal, stop formula, 240-minute hold, costs, and acceptance gates
+  remain unchanged;
+- entry quotes must be no more than five seconds late;
+- while open, unobserved intervals above 30 seconds are uncertain and censored;
+- known stop breaches after a gap use the first executable bid;
+- scheduled rollover/weekend gaps are identified separately;
+- no outcome prices selected the 30-second operational knee.
+
+The successor records that the source gap artifact lacks explicit provenance
+flags. Its report hash is bound, outcome-like fields are rejected, and real
+evaluation remains blocked. Fake tests and the complete suite pass.
+
+Next update readiness for this two-phase policy using timestamps only. Even
+perfect engineering coverage cannot satisfy the gate yet. Continue prospective
+collection and quantify safe versus merely potential windows; do not open P&L
+outcomes or lower the gate.
+
+## Execution-aware readiness result
+
+The schema-2 timestamp-only readiness audit is complete. The old blanket rule
+kept 14 windows; the execution-aware policy keeps 63 of 81 conservative
+four-hour windows. This is a 49-window increase and approximately 4.5 times the
+usable sample. All entries and terminal quotes exist. The remaining 18 blocked
+windows consist of 13 scheduled closures and 5 untrusted gaps.
+
+Both alignment subtypes and the principal Asia/London/overlap sessions remain
+represented. This supports the engineering policy, not the market hypothesis:
+no price values or P&L outcomes were opened.
+
+The prior statement that only 19 more windows were needed was incomplete.
+Nineteen would reach 100 potential windows, but only 63 are conservatively safe
+for the full hold. Plan for approximately 37 additional safe independent
+windows before one-time evaluation. Continue immutable prospective collection
+and recompute readiness from timestamps only; never lower the gate to fit the
+available sample.
+
+## Prospective context and progress result
+
+Timestamps alone cannot identify the frozen H1/H4/D1 signal. The implemented
+bridge therefore creates past-only price features after the candidate is
+frozen. At checkpoint `t`, only completed ticks/bars at or before `t` are used;
+no future path, label, or P&L is opened.
+
+The first real context contains 1,379 rows from 6 July: 1,020 quality-OK and 359
+degraded. Four rows meet the frozen LONG rule; non-overlap reduces them to one
+four-hour window. It crosses scheduled closure, so contributes zero safe
+positions.
+
+Combined readiness remains 63/100 and `NOT_READY_CONTINUE_COLLECTION`. This is
+not negative trading performance: there was no safe new independent test case
+and no outcome was calculated. The local prospective dataset contains only 6
+July. Collect completed 7-10 July, rebuild under new IDs, and never tune the
+signal or gap rule from the prospective count.
+
+## Five-day prospective progress
+
+The 6-10 July collection contains five quality-OK days and 2,464,332 ticks.
+Past-only context produced 16 eligible LONG signals and 7 non-overlapping
+four-hour windows. Six are conservatively safe; one crosses scheduled closure.
+The safe set contains both frozen alignment subtypes and Asia, overlap, and New
+York sessions.
+
+Combined readiness is now 69/100, leaving 31 safe independent windows. This is
+useful evidence that collection can produce evaluable cases, but still says
+nothing about wins, losses, or profitability. No outcomes or P&L were opened.
+
+The new readiness manager verifies whether collected chunks, context, and the
+latest report are synchronized, and creates the next immutable context/report
+pair with one refresh command. Current state is synchronized through 10 July
+with no missing completed weekday. Continue collection after each UTC trading
+day completes; never change the candidate or lower the gate from these counts.
+
+## Model conclusion and shadow-plumbing boundary
+
+The earlier ML branches remain rejected. The active research candidate is the
+frozen deterministic 240-minute LONG rule, not a trained predictive model.
+Readiness is 69/100 after six safe prospective windows. This demonstrates that
+the collection/context/execution-quality pipeline can produce evaluable cases;
+it does not demonstrate profitability because all future outcomes remain
+sealed.
+
+Synthetic shadow decisions are now engineered but real shadow activation is
+still prohibited twice: readiness is below 100 and the locked protocol has
+`shadow_mode_allowed=False`. A fake eligible LONG is blocked at the readiness
+gate; fake invalid contexts produce auditable NO_TRADE reasons. No real context,
+P&L, or order path is accepted.
+
+Continue prospective collection without changing the rule. In parallel, build
+only synthetic position-state and audit-ledger plumbing. One-time outcome
+evaluation remains the prerequisite for any explicit shadow promotion.
+
+## Synthetic position-state milestone (14 July 2026)
+
+The synthetic position-state and audit-ledger plumbing is complete. Six fake
+paths prove that a delivered synthetic LONG can move through pending entry and
+open state, then terminate by maximum hold, ordinary stop, gap-through stop,
+stale quote, excessive spread, or uncertain hidden path. Every transition is
+hash chained and immutable storage refuses real context/ticks, future outcomes,
+P&L, and orders.
+
+This milestone answers an engineering question only: can the application apply
+the frozen safety rules and leave an auditable history? Yes. It does not answer
+the market question: does the LONG rule make money? That remains unknown at
+69/100 safe independent windows. Earlier ML candidates remain rejected and the
+current candidate remains deterministic and unapproved for trading.
+
+Two immutable manager refreshes (`...20260714-01` and `...20260714-02`) cover
+the same five collected days. They are harmless duplicate snapshots and both
+correctly remain at 69/100. The next refresh must follow a newly collected day
+and use `...20260714-03`.
+
+The research sequence remains:
+
+1. Continue point-in-time prospective ticks and refresh past-only context.
+2. Reach at least 100 safe, non-overlapping candidate positions without
+   changing the signal or gate.
+3. Open the declared outcomes once and compute base/stressed expectancy, profit
+   factor, uncertainty, month stability, and subtype stability.
+4. Reject the rule if any frozen gate fails. If every gate passes, create a new
+   explicitly promoted protocol for real shadow mode; do not enable orders.
+5. Only after shadow evidence and a separate owner approval may MT5 demo order
+   execution be designed.
+
+Next engineering work may test synthetic ledger restart/recovery and duplicate
+event prevention while prospective collection continues. It must not consume
+the sealed outcomes or create an MT5 execution path.
+
+## 13 July readiness and recovery status (14 July 2026)
+
+The sixth prospective chunk extends verified ticks through 13 July and raises
+the total to 3,070,290. After the `...20260714-03` context/progress refresh,
+artifacts are synchronized. Context rows increased to 8,152 and quality-OK rows
+to 6,598, but eligible signals remain 16, non-overlapping windows remain 7, and
+safe windows remain 6. Combined readiness is therefore still 69/100.
+
+Interpretation: 13 July contained no additional occurrence of the exact frozen
+H1/H4/D1 LONG rule. No return, stop, or P&L path was inspected, so this day
+neither supports nor refutes profitability.
+
+The synthetic recovery milestone is complete. A fake OPEN ledger survives a
+serialization/restart round-trip, one fail-safe censor is applied exactly once,
+the repeated event key is ignored, and a later event cannot alter the terminal
+state. Hashes protect event order/content. No broker state, real ticks, outcomes,
+P&L, shadow activation, or orders are involved.
+
+Verification passed: 12 focused recovery/position tests, all 232 project tests,
+dependency consistency, compilation, and the no-order safety scan.
+
+Continue daily prospective collection without changing the rule. Parallel
+engineering may now build a fake-only session supervisor joining decisions,
+single-position ownership, periodic checkpoints, and recovery. Outcome opening
+still requires at least 100 safe independent positions; real shadow still
+requires a subsequent full gate pass and explicit protocol promotion.
+
+## Revised priority: two-sided expected utility (14 July 2026)
+
+The LONG-only aligned-timeframe candidate remains frozen and may continue its
+prospective count, but it is demoted to a narrow baseline. It cannot represent
+the final system because it never considers SHORT and rejects mixed-timeframe
+opportunities. The fake session supervisor is postponed rather than discarded;
+the existing position/recovery infrastructure will later consume the two-sided
+decision output.
+
+The blueprint-compatible destination is independent LONG and SHORT forecasting
+followed by deterministic arbitration. The synthetic contract and arbiter are
+now implemented. Each side carries expected movement, executable round-trip
+cost, uncertainty, after-cost positive probability, evidence, and quality. Each
+is gated independently. The arbiter opens only a clearly superior eligible side
+or abstains for quality, evidence, costs, no edge, or conflict. H1/H4/D1
+agreement is not mandatory.
+
+The seven-case synthetic artifact produced one LONG, one SHORT, and five
+different NO_TRADE results. This proves decision plumbing only. It does not
+prove market predictability: all values were fake, no model was trained, and no
+outcomes or P&L were opened.
+
+The owner-run `...two-sided-arbiter-smoke-20260714-02` reproduced the same
+result and safety flags, confirming the arbiter is deterministic before the
+real development labels are introduced.
+
+Verification passed: seven focused tests, all 239 project tests, dependency
+consistency, compilation, and the no-order scan.
+
+## Regime and relationship instability diagnosis (14 July 2026)
+
+The planned non-model stability audit is complete. Relative to April, May had
+14 severe feature shifts and 32.57% conditional relationship sign reversals;
+June had 20 severe shifts and 59.30% reversals; partial July had 34 severe
+shifts and 37.79% reversals. June's median frozen-bin relationship correlation
+was -0.1614, providing direct evidence that many April associations did not
+merely weaken but reversed.
+
+Monthly 240-minute constant outcomes also switched repeatedly: April SHORT,
+May LONG, June SHORT, partial July LONG. The magnitude expanded dramatically
+in June and two early-July days. This is not a constant-side trading rule; it is
+hindsight evidence that absolute horizon-close targets are dominated by regime,
+direction, and scale changes.
+
+Research conclusion:
+`DISTRIBUTION_AND_RELATIONSHIP_INSTABILITY_DETECTED`. The current 87-feature
+bar/session information plus raw horizon-close after-cost target does not
+support promotion through linear or fixed-complexity boosted models. More
+algorithm tuning on this exact contract is prohibited. No model, feature,
+candidate, P&L, prospective outcome, or order path was created by the audit.
+
+Next implementation: target-formulation audit before any new model. Using only
+the existing development rows, compare raw close utility, volatility-normalized
+utility, MFE/MAE, close-to-best capture, and protective-stop path behavior by
+month, side, and horizon. Determine whether a normalized opportunity target and
+separate continuation/exit target are more stable. This is measurement, not
+selection. If the target diagnosis supports a replacement contract, then audit
+and join additional point-in-time tick-microstructure information. A new model
+and a fresh prospective boundary come only after both contracts are frozen.
+
+Verification passed: three focused tests, all 254 project tests, dependency
+consistency, compilation, no-order scanning, and diff validation.
+
+## Dynamic-target quality gate result (16 July 2026)
+
+Controlling audit `icmarkets-xauusd-dynamic-target-quality-20260716-02` passed
+all hash, join, chronology, action-abstention, microstructure coverage, and
+same-minute ambiguity checks. Microstructure coverage is 100% for all entry and
+continuation feature references; ambiguity is 0.405%.
+
+The target geometry is not ready for model training. Both 1.5x and 2.0x
+`h1_avg_m1_range_ticks` hard-risk probes are crossed in 82.92%-89.52% of
+complete 240-minute paths, with median path endings of only 11-22 minutes.
+More than half of stopped paths stop within 15 minutes. This is consistent by
+month and session, proving a duration/scale mismatch rather than one unstable
+month.
+
+Path completeness is also operationally session-biased. Overall missingness is
+23.11%, but New York is 80.69% missing versus 1.52%-3.76% in London, Asia, and
+overlap. A 240-minute entry late in New York frequently crosses scheduled XAUUSD
+closure. The controlling conclusion is
+`RISK_PROBES_TOO_NARROW_AND_PATH_COVERAGE_SESSION_BIASED`.
+
+The next branch is not another model. Freeze version-three duration-aware risk
+geometry using completed past-only H1/H4-scale information and a deterministic
+eligibility rule that forbids entries whose declared horizon crosses known
+daily/weekend closure. Declare the small comparison grid before outcome access,
+rebuild development targets once, and rerun this same gate. Model training may
+resume only if geometry and coverage pass. Prospective outcomes stay sealed;
+P&L, shadow activation, and orders remain forbidden.
+
+## Real dynamic-target dataset result and controlling next step (16 July 2026)
+
+The version-two contract is now instantiated on the existing ICMarkets Standard
+development data. Artifact
+`icmarkets-xauusd-dynamic-targets-v2-development-20260716-01` stores 14,130
+quality-OK feature snapshots, 43,456 side/probe entry targets, and 481,294
+five-minute continuation targets. The build kept prospective outcomes sealed
+and performed no training, variant selection, P&L, shadow activation, or orders.
+
+This is progress in target correctness and research coverage, not evidence of a
+tradeable model. The 1.5x and 2.0x H1-average-M1-range risk probes were crossed
+in 82.92%-89.52% of complete 240-minute paths depending on side/probe. That
+high rate means these probes may be too narrow for four-hour exposure, but it
+cannot be interpreted as a loss rate because no entry policy or exit policy was
+applied. Both variants remain unselected.
+
+The controlling next task is a development-only target quality and point-in-time
+microstructure coverage audit. It must quantify path completeness bias, event
+ambiguity, stop-time concentration, label distributions/stability by month,
+side, session, fold, and risk probe, and exact feature coverage at every entry
+and continuation reference. Only after this audit may a revised predeclared
+risk grid or a simple side-specific entry/continuation baseline be proposed.
+Prospective outcomes remain sealed and live/demo order execution remains out of
+scope.
+
+## Dynamic target contract result and current controlling step (14 July 2026)
+
+The version-two target schema is locked after synthetic tests. It follows the
+blueprint rule that 15/60/240-minute horizons describe a path rather than force
+binary-expiry closure. LONG and SHORT entry opportunity remain independent;
+entry and continuation are different contracts; continuation labels carry no
+HOLD/CLOSE answer; and deterministic hard-stop censorship prevents any later
+recovery from rewriting a stopped path.
+
+The four synthetic paths proved the intended mechanics only. One path retained
+positive MFE separately from a later negative fixed close. One independent
+SHORT path was favorable. One path stopped and later recovered, with all data
+after the stop ignored. One flat path represented costs/no probe without an
+invented action. No real market data, target approval, model training, P&L, or
+orders were involved.
+
+Status: `SYNTHETIC_DYNAMIC_TARGET_CONTRACT_LOCKED`. The current next task is to
+build a version-two development dataset from existing verified ICMarkets tick
+paths and past-only context. Requirements:
+
+1. produce side-specific entry opportunity rows and repeated continuation rows;
+2. use executable ask/bid, spread, slippage, and commission assumptions;
+3. carry continuous normalized MFE/MAE and censored event timing rather than a
+   mandatory fixed-close class;
+4. emit declared risk-boundary probe variants without choosing the winner from
+   development outcomes;
+5. purge labels crossing chronological fold boundaries and keep the current
+   prospective outcomes sealed;
+6. train no model until dataset quality and point-in-time feature coverage are
+   audited.
+
+The synthetic probe numbers in the contract self-test are not approved trading
+settings. Deterministic risk remains outside future models.
+
+Verification passed: five focused tests, all 262 project tests, dependency
+consistency, compilation, no-order scanning, and diff validation.
+
+## Two-sided nonlinear comparison result (14 July 2026)
+
+The one permitted fixed-complexity nonlinear comparison is complete and failed
+promotion. May selection looked strong at +238.3159 overlapping-label utility
+ticks per row and beat the best constant reference of +49.5063. The frozen
+policy then produced -103.3786 on June through 2 July, below NO_TRADE (0), the
+linear baseline (+20.8968), and always SHORT (+205.1424). June was deeply
+negative while early July was extremely positive. The policy therefore failed
+positive confirmation, constant superiority, linear superiority, extra-cost,
+and month-stability gates.
+
+Interpretation: additional nonlinear capacity did not reveal a stable edge in
+the current past-only multi-timeframe features for the current horizon-close
+LONG/SHORT targets. It mainly increased selection-period fit. The branch status
+is `PROMOTION_NOT_ALLOWED`; no prospective outcome was opened and no P&L or
+orders were enabled.
+
+Research decision: stop model-family and threshold tuning on this exact
+dataset/target formulation. The next implementation is a development-only
+regime and feature-stability audit. For April, May, June, and early July it will
+measure feature drift and whether similarly ranked feature values map to
+different LONG/SHORT outcomes across months and horizons. It will not train a
+model or choose a candidate. Depending on its evidence:
+
+1. if the information distribution changed and existing features cannot mark
+   the regime, build a version-two point-in-time dataset with additional
+   tick-microstructure/session context;
+2. if the same features map inconsistently to horizon-close outcomes, change
+   the target/decision formulation rather than the algorithm;
+3. if a stable relationship exists only in a predeclared subset, define that
+   subset prospectively before any new model selection.
+
+This closes one failed branch, not the XAUUSD project. The current prospective
+outcomes remain sealed and cannot be used to design the replacement.
+
+Next build a development-only two-sided forecast dataset from executable tick
+paths and point-in-time M5/M15/M30/H1/H4/D1 features. Targets must be separate
+for LONG and SHORT and include multi-horizon after-cost return, MFE/MAE, and
+protective-stop feasibility. Train simple side-specific baselines in
+chronological folds, compare with no-trade/constant-side references, and select
+arbiter gates only from development. A new prospective boundary must be frozen
+after model/rules are complete; the current prospective outcomes remain sealed.
+
+## Two-sided target milestone and next model gate (14 July 2026)
+
+The development-only two-sided forecast dataset is complete. It contains
+10,867 quality-complete five-minute checkpoints from the locked pre-HOLDOUT
+period. Every row has the same past-only M5/M15/M30/H1/H4/D1 context for both
+directions and separate executable LONG and SHORT targets at 15, 60, and 240
+minutes. Spread/slippage, MFE/MAE, and H1-range protective-stop touches are
+explicit. No mandatory timeframe agreement exists.
+
+The class balance is usable rather than collapsed: LONG-only and SHORT-only
+positive outcomes both occur thousands of times at every horizon. The sample
+has a downward average drift, especially at 240 minutes, but hindsight direction
+counts and mean returns are not predictability. A useful model must identify
+the profitable side before the future quote path is known.
+
+Next research gate:
+
+1. Fit deliberately simple, separate LONG and SHORT expected-utility baselines
+   on each fold's TRAIN rows only.
+2. Select calibration/abstention thresholds from that fold's VALIDATION rows;
+   never use the current prospective outcome files.
+3. Pass the two side forecasts to the deterministic arbiter and report
+   LONG/SHORT/NO_TRADE coverage, after-cost utility, uncertainty, and drawdown-
+   aware sequential diagnostics.
+4. Compare every fold against constant LONG, constant SHORT, and NO_TRADE.
+5. Reject the approach if gains are merely the sample's downward drift, fail
+   under higher costs, or are unstable by month/session/horizon.
+6. If and only if the development candidate survives, freeze its complete
+   feature/model/threshold contract and create a fresh untouched prospective
+   boundary. The already-inspected development data can never become a final
+   test set.
+
+This milestone does not approve any model, shadow signal, demo order, or live
+trade. The older LONG-only aligned candidate remains a background baseline and
+does not constrain the two-sided model. Five focused tests and all 244 project
+tests passed after this implementation.
+
+## Two-sided linear result and bounded next experiment (14 July 2026)
+
+The independent two-sided linear baseline is complete and rejected for
+promotion. May selection chose the 240-minute horizon and produced +105.3456
+ticks of overlapping-label utility per row, beating the +49.5063 always-LONG
+reference. When frozen and carried into the later fold, it produced only
++20.8968 versus +205.1424 for always SHORT. June was negative and the first two
+July development days were extremely positive, so the aggregate was unstable.
+The positive selected-label fraction was approximately 50.25%, not evidence of
+reliable direction prediction.
+
+This is useful evidence: separate LONG/SHORT machinery works, both directions
+are emitted, and the model beats NO_TRADE in aggregate, but a straight-line
+relationship across the current features does not generalize robustly across
+the regime change. The current model must not enter shadow or demo execution.
+
+Next run exactly one bounded nonlinear comparison using fixed-complexity
+histogram gradient boosting regressors/classifiers on the same two-sided target
+dataset. Preserve the fold boundary: May may select the declared arbitration
+policy; June through 2 July confirms it without reselection. Keep the current
+prospective outcomes sealed. Require positive utility, superiority to the best
+constant action, both directions, extra-cost survival, and positive monthly
+results. If it fails, stop modifying this branch's thresholds/model family and
+change the information set or decision formulation before another candidate.
+
+Verification passed: four focused tests, all 248 project tests, dependency
+consistency, compilation, and the no-order scan.
+
+## Current controlling research step (updated 14 July 2026)
+
+Any earlier section naming the boosted comparison as the next task is now
+historical. That comparison has been run and rejected. The subsequent stability
+audit found 14/20/34 severe feature shifts in May/June/partial July and
+32.57%/59.30%/37.79% frozen-bin relationship sign reversals versus April.
+Status is `DISTRIBUTION_AND_RELATIONSHIP_INSTABILITY_DETECTED`.
+
+The current next task is the target-formulation audit described above: compare
+raw horizon-close utility with volatility-normalized utility, MFE/MAE,
+close-to-best capture, and protective-stop path behavior. No model or candidate
+may be selected in that audit. The current prospective outcomes remain sealed.
+
+## Target-formulation result and current controlling step (14 July 2026)
+
+The target audit is complete. Volatility normalization reduced monthly effect
+dispersion for only 15-minute LONG and SHORT (2 of 6 pairs), not for 60/240
+minutes. Therefore absolute scale is part of the problem but not the full cause.
+
+Every side/horizon showed material fixed-close path loss. Among paths with MFE
+at least twice round-trip cost, 45.28%-53.82% ended nonpositive at the fixed
+close. Median fixed-close capture of best hindsight exit was near zero or
+negative for LONG and only modestly positive for SHORT. Protective-stop range
+touches followed by a later positive fixed close were also material in all six
+pairs. These are hindsight diagnostics; they neither prove entry predictability
+nor justify removing deterministic hard stops.
+
+Status is `FIXED_HORIZON_CLOSE_LOSES_PATH_INFORMATION`. No replacement target
+is selected or approved. The current next implementation is a version-two
+target contract plus synthetic path tests:
+
+1. independent LONG/SHORT entry labels must preserve continuous normalized
+   favorable/adverse opportunity and event ordering after executable costs;
+2. entry labels must not encode mandatory fixed take-profit closure;
+3. repeated in-position labels must compare immediate executable close with
+   remaining path value, enabling future HOLD/CLOSE learning;
+4. deterministic risk keeps an always-present hard safety stop outside models;
+5. no real dataset rebuild or model training occurs until this contract and its
+   chronology/leakage invariants are tested and locked.
+
+After the contract is locked, build the version-two development dataset from
+verified tick paths, then audit point-in-time microstructure coverage before
+choosing a simple new baseline. Current prospective outcomes remain sealed.
+
+Verification passed: three focused tests, all 257 project tests, dependency
+consistency, compilation, no-order scanning, and diff validation.
+## Duration-aware target geometry gate passed (17 July 2026)
+
+The previously planned v3 repair is complete. Four variants were frozen before
+v3 outcome construction: completed trailing H1 range x1.0/x1.5 over 60 minutes,
+and completed trailing H4 range x1.0/x1.5 over 240 minutes. These are
+measurement variants, not owner risk settings and not selected trading stops.
+LONG and SHORT remain independent.
+
+The deterministic eligibility rule uses only checkpoint time, declared maximum
+horizon, and the ICMarkets broker clock. A checkpoint is excluded when the full
+240-minute comparison window reaches another broker-local date. This removes
+known rollover/weekend crossings without deciding eligibility from future quote
+presence or price outcomes.
+
+The controlling audit is
+`icmarkets-xauusd-dynamic-target-quality-v3-20260717-01`. All technical gates
+passed: eight side/probe stop rates are 5.9647%--17.1944%; eligible missing-path
+rate is 2.8960%; worst month/session missingness is 4.5576%; point-in-time
+microstructure coverage is 100%; ambiguity is 0/86,912. Therefore the old
+duration/scale mismatch and scheduled-closure bias are repaired sufficiently
+to design baselines.
+
+This result proves neither predictability nor profitability. It did not train a
+model, choose one risk variant, calculate P&L, open TEST/HOLDOUT/prospective
+outcomes, or enable shadow/demo/live execution.
+
+The next implementation is a frozen model-dataset contract and builder for
+simple side-specific entry and continuation baselines. All four variants remain
+separate. Training may use chronological TRAIN only; model/threshold/variant
+comparison may use the declared VALIDATION process; TEST remains sealed until a
+single specification passes the prior gates. HOLDOUT and prospective outcomes
+remain later one-time evidence.
+## Model-ready entry/continuation dataset completed (17 July 2026)
+
+The v3 target gate has now been converted into an immutable normalized
+model-ready dataset without training. It contains 14,130 point-in-time feature
+snapshots, 86,912 entry examples, and 2,388,476 continuation examples. Each
+feature snapshot contains 86 past-only multi-timeframe/context fields and 60
+checkpoint-exclusive microstructure fields; raw absolute `close_price` is
+excluded. All source examples survived the join.
+
+The entry task does not ask a model directly to BUY or SELL. LONG and SHORT are
+separate examples. For each retained H1/H4 risk variant, it records known
+geometry separately from future favourable/adverse excursion, path order,
+timing, and hard-stop state. The continuation task similarly keeps current
+elapsed time, executable net value, and stop headroom separate from future
+remaining path measurements. No best-exit or recommended-action label exists.
+
+This design lets later models estimate path opportunity and risk while a
+separate policy and deterministic risk service remain responsible for
+LONG/SHORT/NO_TRADE, position size, protective stop, HOLD/CLOSE, and rejection.
+The dataset itself proves alignment and leakage prevention only; it says
+nothing yet about predictability, after-cost utility, or profitability.
+
+Current status: `DYNAMIC_MODEL_DATASET_READY_FOR_BASELINE_PROTOCOL`. The next
+implementation must freeze one bounded baseline-training protocol before model
+fitting. It must declare separate LONG/SHORT entry objectives, continuation
+objectives, chronological TRAIN/VALIDATION use, class-imbalance handling,
+calibration/utility metrics, and rejection gates. All four risk variants remain
+visible; TEST/HOLDOUT/prospective outcomes remain sealed until a single
+specification earns their declared one-time evaluation.
+
+## Dynamic baseline protocol gate locked (17 July 2026)
+
+The pre-training protocol is now immutable and bound by hash to the normalized
+v1 dataset. This completes the design gate; it is not a model result.
+
+The experiment separates path opportunity from protective-stop risk. Entry
+path models are LONG/SHORT and 60/240-minute specific, with duplicate x1/x1.5
+path classes collapsed. Hard-stop and continuation models remain LONG/SHORT and
+variant-specific. Continuation weighting gives each entry equal total base
+weight across its repeated checkpoints.
+
+The bounded candidate is L2 logistic regression with two predeclared C values.
+Scaling and weights use TRAIN only. Both chronological VALIDATION folds must
+pass fixed discrimination, calibration, class-support, and favourable-lift
+gates. A coherent branch requires matching entry-path, hard-stop, and
+continuation groups to pass. At most one branch can earn the later one-time TEST
+gate. Failed groups are rejected without result-driven threshold rescue.
+
+Current status is `LOCKED_BEFORE_BASELINE_FIT`. No model, risk variant, target,
+P&L, shadow decision, or order was selected. TEST, HOLDOUT, and prospective
+outcomes remain sealed.
+
+The exact next implementation is the streaming offline baseline runner and its
+immutable result artifact. It may fit only the declared 20 model groups on
+TRAIN and score VALIDATION. It may not open later evidence or translate model
+probabilities into trading actions.
+
+## Dynamic baseline run interrupted; gate remains incomplete (17 July 2026)
+
+The runner implementation passed fake-data tests, but its first real-data run
+was interrupted before an immutable artifact was written. Consequently no
+entry, stop-risk, continuation, coherent-branch, or model-family conclusion is
+valid yet. The research state remains before the baseline-result gate.
+
+The next action is not to continue from partial work. Re-audit and, if needed,
+repair the runner; rerun all tests; then restart the entire real TRAIN/VALIDATION
+experiment. TEST, HOLDOUT, prospective outcomes, P&L, shadow mode, and orders
+remain sealed.
+
+## Dynamic linear baseline rejected on real development data (17 July 2026)
+
+The interrupted run was cleanly restarted and completed. All 20 groups and 80
+C/fold fits were evaluated. Zero groups passed; therefore zero coherent
+LONG/SHORT risk branches passed and no candidate earned TEST.
+
+The result rejects this exact class-balanced, multiclass/binary L2-logistic
+protocol. It does not reject every dynamic trading formulation. Convergence was
+poor, but it was not the sole cause: no candidate-fold evaluation passed the
+non-convergence gates either. Brier improvement versus TRAIN-prior probability
+was negative for every entry, stop, and continuation evaluation. Increasing
+iterations alone is therefore prohibited as a claimed rescue.
+
+There is bounded diagnostic signal worth reformulating rather than promoting:
+stop-risk AUC reached 0.60--0.77, and favourable top-decile lift often exceeded
+two for continuation. Those are ranking results, while probability calibration
+and proper scoring were poor. A useful trading decision needs both ranking and
+reliable probability/cost interpretation.
+
+Current controlling status is
+`NO_COHERENT_DYNAMIC_BASELINE_PASSED_VALIDATION`. TEST, HOLDOUT, prospective
+outcomes, P&L, shadow mode, and orders remain sealed.
+
+The next research implementation must be frozen before fitting: a nested,
+chronological calibration-aware ranking protocol. Earlier TRAIN rows fit
+separate binary LONG/SHORT opportunity, hard-stop, and continuation rankers;
+later TRAIN rows calibrate probabilities; existing VALIDATION rows evaluate
+both ranking and proper scoring. Compare unweighted versus bounded weighting
+without threshold search. Only a coherent branch that improves AUC/lift and
+Brier/log-loss in both folds may become eligible for a later one-time TEST.
+
+## Forecast-first calibration result and controlling next step (17 July 2026)
+
+The owner clarified the final decision order: first forecast direction,
+magnitude and path uncertainty; only afterward may a deterministic planner
+propose stop/target geometry. The original barrier, hard-stop and continuation
+questions remain valid as conditional plan-evaluation and position-management
+layers. They are not discarded.
+
+The forecast-first protocol and real run are complete. It used the existing
+10,867-row full executable-path development dataset rather than stop-truncated
+v3 labels. LONG and SHORT were independent at 15/60/240 minutes. Early TRAIN
+fit fixed histogram-gradient rankers/regressors; horizon-purged later TRAIN
+calibrated probability, bias and residual uncertainty; outer VALIDATION remained
+untouched. Absolute price was excluded. No stop, take profit, probability
+threshold, action policy, P&L or order was selected.
+
+Result: 0/6 complete side-horizon packages passed and no horizon had both LONG
+and SHORT forecasts. The 24 selected binary fold evaluations had AUC
+0.4432--0.5475; none passed the frozen 0.55 gate. Proper-score improvement was
+also insufficient. At 240 minutes the first validation fold was materially
+worse than random and less calibrated. Only two isolated 15-minute magnitude
+components passed one fold each; all complete packages failed comparison with
+TRAIN-median magnitude references.
+
+Status:
+`NO_COMPLETE_TWO_SIDED_CALIBRATED_PATH_FORECAST_PASSED`.
+
+This proves the earlier poor probabilities were not merely a missing sigmoid
+calibration step. On full paths, the current 86 multi-timeframe/context features
+do not provide stable enough direction and magnitude forecasts across the two
+development periods for a trade planner. The exact model/target/information
+combination is rejected. TEST, holdout, current prospective outcomes, P&L,
+shadow mode and orders remain closed.
+
+The controlling next implementation is one isolated information-set change:
+join already-built checkpoint-exclusive tick-microstructure features to the
+same full executable paths, creating forecast-first v2. Preserve target
+definitions, nested splits, calibration, fixed model family and gates so any
+difference is attributable to information rather than repeated tuning. This is
+the final justified technical-price information test because microstructure
+showed bounded ranking signal in the separate stop/continuation experiment.
+
+If forecast-first v2 also fails, stop changing technical model families and
+thresholds on these outcomes. The next strategic choice must be genuinely new
+point-in-time information such as event/news context, or a narrower use of ML
+for conditional risk/position management. The original barrier/continuation
+logic remains available only after a forecast or externally defined candidate
+creates a trade geometry to evaluate.
+
+## Forecast-first v2 paired microstructure decision (17 July 2026)
+
+Forecast-first v2 is complete and rejected. The paired design used the exact
+same 10,867 full-path rows, targets, folds, nested calibration, model family and
+gates for both runs. The control used 86 context predictors; the enriched run
+added 60 strictly pre-checkpoint tick-microstructure predictors.
+
+Both information sets passed integrity and chronology checks. Every forecast
+checkpoint had a quality-`OK` microstructure match and no tick at or after the
+checkpoint entered the features.
+
+Both runs rejected 6/6 complete side/horizon packages. Mean selected binary AUC
+changed from 0.497265 to 0.493229, and mean top-decile lift changed from
+0.980010 to 0.976973. Neither run had one of its 24 binary fold evaluations
+reach the frozen 0.55 AUC gate. Endpoint-direction AUC improved by only 0.004093
+while meaningful-path AUC fell by 0.012165. Regression error improved by only
+0.003057 relative-ratio units on average and still produced no complete
+package.
+
+Decision: `REJECT_TECHNICAL_ENTRY_PATH_FORECAST_V2`. The microstructure change
+did not produce stable new information and must not trigger algorithm,
+threshold, target, or fold retuning on these development outcomes. TEST,
+holdout, prospective outcomes, P&L, shadow mode and order execution remain
+sealed.
+
+This decision closes the current technical-price entry-forecast research
+branch; it does not declare all market prediction impossible and does not
+discard deterministic risk controls or the later conditional
+barrier/stop/continuation layer.
+
+The next research gate is an event-information feasibility and point-in-time
+availability audit. Before training anything, define official/free sources and
+arrival semantics for scheduled macro events relevant to gold, distinguish
+historically reconstructable values from prospectively collectible values, and
+reject any field that would be backdated or leak a revision. Existing
+FRED/ALFRED macro levels may be reused, but event timestamps and release
+surprises require their own provenance.
+
+If zero-paid event data cannot meet that gate, freeze the entry branch and
+limit the next ML experiment to a conditional risk/position-management
+screener using the previously measured stop/continuation ranking signal. Such
+a model may veto or manage an externally defined candidate; it may not be
+presented as a profitable or approved entry strategy. No deep learning,
+reinforcement learning, paid source, TEST/HOLDOUT opening, shadow promotion, or
+order submission is authorized by this result.
+
+## Event-information feasibility decision (17 July 2026)
+
+The zero-paid source and availability gate passed with explicit limitations.
+The reviewed source register contains BLS, BEA, Federal Reserve Board, Census,
+and FRED/ALFRED. All are free and authoritative for their own releases. Four
+provide historical schedules, all five can support prospective polling, and
+none provides a comprehensive official market-consensus forecast.
+
+The audit also verified the existing 2,478-row FRED/ALFRED vintage snapshot for
+`DFII10`, `DGS10`, `DGS2`, and `DTWEXBGS`. It remains valid for slow as-of
+dollar/yield levels. It is not an exact event schedule, historical arrival-time
+record, or consensus feed.
+
+Controlling status:
+`ZERO_PAID_EVENT_COLLECTION_FEASIBLE_WITH_LIMITS`.
+
+Allowed research path:
+
+- reconstruct official event identity, period, and scheduled time for
+  historical event-lockout research;
+- add release-specific archive parsers for selected first-release actual,
+  previous-as-known, and revision values;
+- prospectively collect provider publication metadata, raw payload hashes, and
+  local `system_received_at` timestamps;
+- derive official actual-minus-previous only from the same valid release
+  version.
+
+Prohibited path:
+
+- do not call a scheduled time an actual receive time;
+- do not backdate a currently retrieved page or revised series;
+- do not synthesize consensus from later market commentary;
+- do not calculate consensus surprise while consensus is absent;
+- do not train a new event model before normalized event storage and
+  point-in-time replay are implemented and audited.
+
+Initial priority is BLS CPI/employment/PPI, then Federal Reserve FOMC
+communications, BEA PCE/GDP, and Census retail sales/durable goods.
+
+No network source payload, market outcome, TEST/HOLDOUT, prospective outcome,
+model, P&L, or execution state was opened by this audit. The result establishes
+data-plumbing feasibility only; it does not rescue or approve the technical
+entry model.
+
+The next implementation is the normalized `MacroRelease` schema, immutable
+append-only storage, read-only gateway interface, and fake adapter tests. The
+first real adapter afterward should implement BLS schedule/release collection
+with local arrival stamping before parsing. Consensus remains nullable and
+blocked. Only after point-in-time replay proves exactly what was known may an
+event lockout or event-feature experiment be designed.
+
+## Normalized event-pipeline gate passed on fake data (17 July 2026)
+
+The schema/storage/interface gate is complete. A synthetic CPI event was
+observed first as scheduled and later as released. Both raw messages and both
+normalized versions were stored in one immutable batch with source hashes and
+separate revision IDs.
+
+The test intentionally placed false 2099 receive timestamps inside both
+provider payloads. The collector envelope ignored them and stamped trusted
+local 2026 arrival times before parsing. The released version recorded provider
+publication at 12:30:00 UTC and local receipt at 12:30:02 UTC, producing a
+measured two-second arrival lag. Consensus remained null.
+
+The normalized schema now enforces:
+
+- timezone-aware schedule/observation/publication/receipt/processing times;
+- publication, receipt, and processing chronology;
+- pre-release consensus provenance when consensus ever exists;
+- no consensus surprise without actual and consensus;
+- exact official actual-minus-previous arithmetic;
+- payload hash and source-message binding;
+- immutable event revision identities;
+- explicit legal retention mode.
+
+Storage is append-only by immutable collection batch. A collector adds a new
+batch ID; it never edits an older schedule or release. This preserves what the
+system knew at each observation time.
+
+Controlling engineering status:
+`FAKE_EVENT_PIPELINE_READY_FOR_ONE_REAL_SCHEDULE_ADAPTER`.
+
+This is not a research-edge status. No real provider, release outcome, market
+outcome, TEST/HOLDOUT, prospective outcome, model, P&L, shadow mode, demo, or
+live order path was opened. The event branch has working chronology and storage
+plumbing but zero evidence yet that event information improves XAUUSD
+decisions.
+
+The next implementation is restricted to the official BLS schedule adapter:
+
+1. dependency-injected read-only HTTP transport;
+2. official ICS calendar retrieval;
+3. local UTC receipt before parsing;
+4. CPI, PPI, and Employment Situation schedule normalization;
+5. schedule update/cancellation/reschedule versioning;
+6. metadata-only raw retention unless a separate legal review permits more;
+7. immutable new batch per collection cycle;
+8. fake HTTP tests for valid, duplicate, malformed, partial, and failed
+   responses.
+
+Do not collect BLS actual values, train event models, join market outcomes, or
+design event trading rules during that adapter step.
+
+## Official BLS schedule gate passed (17 July 2026)
+
+Status: `BLS_SCHEDULE_COLLECTION_READY`.
+
+The real official ICS endpoint was collected twice. Each response contained
+313 VEVENT records, of which 69 were the frozen CPI, PPI, or Employment
+Situation families. There were 244 intentionally ignored events, zero
+duplicate selected UIDs, and 69 scheduled normalized records.
+
+The second immutable observation used the first as comparison evidence:
+
+- new: 0;
+- unchanged: 69;
+- rescheduled: 0;
+- cancelled: 0;
+- reactivated: 0;
+- removed: 0;
+- other changed: 0.
+
+The result validates the source transport, calendar parsing, BLS Eastern-to-UTC
+policy, stable UID comparison, append-only history, metadata-only retention,
+and safe failure behavior. It does not validate any market prediction.
+
+No actual release numbers or consensus estimates were collected. No XAUUSD
+price outcome, TEST, HOLDOUT, prospective outcome, model training, P&L,
+shadow decision, demo order, or live order was opened. Consequently this
+result neither rescues nor further rejects the already rejected technical
+entry model.
+
+Controlling next gate:
+`BLS_RELEASE_VALUE_CONTRACT_REQUIRED`.
+
+Before parsing release numbers, freeze exactly which official measurements
+each family means:
+
+1. CPI: headline and core measures with explicit monthly/annual and
+   seasonal-adjustment identity;
+2. PPI: final-demand headline/core measures with explicit unit and adjustment;
+3. Employment Situation: nonfarm payroll change, unemployment rate, and any
+   chosen earnings measure with explicit units.
+
+Every normalized actual must identify event period, first release versus
+revision, official publication time when available, trusted local arrival,
+source message/hash, and unit. A later revised page must never be presented as
+the value known at the original release time. Consensus remains null and
+surprise remains prohibited.
+
+Implement and test that release-value contract and a fake-HTTP-first adapter
+before collecting real actuals. Do not reopen rejected technical outcomes or
+train an event model during the contract/adapter gate.
+
+## BLS release-value contract gate passed (17 July 2026)
+
+Status: `BLS_RELEASE_VALUE_CONTRACT_READY_FOR_PROSPECTIVE_COLLECTOR`.
+
+The 12-measurement meaning is frozen and hash-bound:
+
+- CPI headline/core monthly and annual percent changes;
+- PPI final-demand/core monthly and annual percent changes;
+- payroll change, unemployment-rate level, and hourly-earnings monthly/annual
+  changes.
+
+Each definition identifies BLS series, unit, adjustment, transformation, and
+revision policy. A release must provide all four measurements for its family
+or fail atomically.
+
+The fake-HTTP adapter gate passed for all three families. It verified correct
+positive, negative, zero, percentage, and thousand-person values; exact
+schedule/publication binding; UTC conversion; two-second local arrival;
+metadata-only retention; immutable first-release identity; and null consensus.
+
+A key anti-leakage rule is now enforced: a first-release snapshot must be
+received within 300 seconds of official publication. Therefore the already
+published July pages cannot now be downloaded and falsely treated as if this
+project had observed them at release time. Their values may only be used later
+under an explicitly historical/retrieval-time role, never as reconstructed
+prospective arrival evidence.
+
+The synthetic artifact contains no real BLS actuals and no XAUUSD outcomes.
+It does not change the rejected status of the technical model and does not
+show that economic releases predict gold. It proves only that the future
+collector will preserve value meaning and chronology correctly.
+
+Controlling next gate:
+`REAL_PROSPECTIVE_BLS_RELEASE_COLLECTOR_REQUIRED`.
+
+The next implementation must:
+
+1. load and hash-verify an immutable BLS schedule batch;
+2. select exactly one active CPI, PPI, or Employment Situation event;
+3. refuse requests before its scheduled publication time;
+4. poll only during a bounded five-minute first-release window;
+5. stamp every HTTP response with local UTC receipt before parsing;
+6. require all four contracted measurements;
+7. save one immutable real-provider release batch;
+8. keep consensus, XAUUSD outcomes, training, P&L, shadow mode, and orders
+   closed.
+
+No event-feature model should be trained until enough genuine prospective
+release snapshots exist and their point-in-time replay has passed audit.
+
+## Prospective BLS collector gate passed (17 July 2026)
+
+Status: `BLS_PROSPECTIVE_FIRST_RELEASE_COLLECTOR_READY`.
+
+The bounded collector is implemented and tested. It can list exact active
+events from the hash-verified real schedule and can collect one selected
+release only from its official publication second through 300 seconds later.
+It never waits across the embargo: an early invocation exits and performs no
+release-page request.
+
+At publication time, BLS may briefly serve the previous page or a partial
+update. The collector may retry inside the same five-minute window, retaining
+only response metadata. It writes an immutable release batch only after all
+four contracted family measurements parse together. Exhausting the window
+writes no partial artifact.
+
+The existing real schedule lists the next selected event:
+
+- Employment Situation;
+- event ID `BLS:93d74a64-1477-4579-b110-b4981fb17f32`;
+- 7 August 2026 at 12:30 UTC (18:30 Bangladesh time).
+
+No real future release value was available to collect on 17 July. Therefore
+this gate is positive chronology/collection evidence only. It does not improve
+forecast accuracy, demonstrate an XAUUSD edge, calculate P&L, or approve a
+model.
+
+Automated verification:
+
+- five prospective-collector tests passed;
+- 18 focused BLS tests passed;
+- all 319 project tests passed;
+- dependency and compilation checks passed.
+
+### Next event-research step
+
+Operate the collector for each future CPI, PPI, and Employment Situation
+release, beginning with the 7 August event. Each successful release requires a
+new immutable collection ID. Refresh and compare the official schedule shortly
+before each event so a stale calendar cannot authorize collection at an old
+time. Keep consensus null and keep XAUUSD outcomes sealed during collection.
+
+Engineering does not need to stop while waiting. The next safe implementation
+can add the second official event family, beginning with a fake-transport-first
+Federal Reserve FOMC schedule/statement metadata adapter. It must use the same
+trusted-arrival, immutable-storage, and no-outcomes rules. Do not train an
+event model until enough genuine prospective observations exist.
+
+## FOMC schedule and statement-metadata gate passed (19 July 2026)
+
+Status: `FOMC_METADATA_SOURCE_READY`.
+
+The second official zero-paid event source is connected. Production gateways
+and adapters were built against the official Federal Reserve meeting-calendar
+HTML and monetary-policy RSS formats, while automated tests use injected fake
+HTTP only.
+
+Real immutable results:
+
+- 56 regular meetings across 2021–2027;
+- 28 SEP-marked meetings;
+- one notation vote intentionally ignored;
+- 44 already-published statement links;
+- 15 current RSS items, of which four are exact 2026 FOMC statements and 11
+  unrelated monetary-policy releases were ignored.
+
+The next regular meeting is 28–29 July 2026. Its current conservative lockout
+timestamp is 29 July at 18:00 UTC, corresponding to the standard 2:00 p.m.
+Eastern release convention. This time is explicitly tentative because the
+calendar page provides the meeting dates but does not explicitly confirm the
+future statement time.
+
+Historical RSS statement rows preserve both:
+
+- the official statement `pubDate`; and
+- the actual 19 July local collection receipt.
+
+They do not pretend that the project received January–June statements at their
+original release times.
+
+This gate improves scheduled-event awareness and future collection readiness.
+It does not improve the rejected technical model, establish FOMC predictive
+value, extract sentiment, calculate P&L, or approve trading.
+
+Verification:
+
+- six focused FOMC tests passed;
+- 24 combined FOMC/BLS tests passed;
+- all 325 project tests passed;
+- dependency and compilation checks passed;
+- both real artifacts loaded through full hash verification.
+
+### Controlling next gate
+
+`PROSPECTIVE_FOMC_STATEMENT_COLLECTION_REQUIRED`.
+
+Before the 28–29 July meeting, implement a bounded prospective coordinator
+that:
+
+1. refreshes and hash-verifies the meeting schedule;
+2. selects exactly the 29 July statement event;
+3. treats 2:00 p.m. Eastern as a tentative polling anchor, not confirmed source
+   fact;
+4. polls official monetary-policy RSS only inside a bounded window;
+5. accepts the event only when an exact official statement item appears;
+6. uses the RSS `pubDate` as provider publication and local clock as arrival;
+7. stores metadata first and leaves statement-text extraction for a separate
+   reviewed contract;
+8. keeps XAUUSD outcomes, training, P&L, shadow mode, and orders closed.
+
+Normal non-event XAUUSD model work remains a parallel branch; FOMC metadata is
+additional context and a potential lockout, not the primary price model.
+
+## Prospective FOMC coordinator gate passed (19 July 2026)
+
+Status: `PROSPECTIVE_FOMC_COORDINATOR_READY_WAITING_FOR_EVENT`.
+
+The coordinator now proves, before any release polling, that:
+
+1. the selected event is exactly
+   `FED:FOMC:20260729:STATEMENT`;
+2. the event comes from a hash-verified real Federal Reserve schedule;
+3. its 18:00 UTC timestamp is visibly tentative;
+4. the target is absent from a hash-verified real RSS baseline;
+5. that baseline was captured before the polling window;
+6. network access is permitted only from 17:55 through 18:15 UTC;
+7. only the exact official RSS statement item can be persisted;
+8. a missing event produces no partial artifact.
+
+The real status command passed against the 19 July artifacts and returned
+`WAITING`. It made no network call. Twelve focused tests and all 331 project
+tests passed.
+
+Research conclusion: this gate neither rescues nor further rejects the
+technical model. It contributes point-in-time event context and a future
+deterministic safety input. No real July statement has been collected, no
+statement content was interpreted, and no XAUUSD outcome was opened.
+
+### Controlling next engineering gate
+
+`DETERMINISTIC_EVENT_REGIME_CONTEXT_REQUIRED`.
+
+Build a schedule-only context layer that combines hash-verified BLS and FOMC
+events and returns one of:
+
+- `NORMAL`;
+- `PRE_EVENT_LOCKOUT`;
+- `EVENT_WINDOW`;
+- `POST_EVENT_STABILIZATION`.
+
+This is not an event-direction predictor. It must ensure that ordinary
+non-news timestamps remain available to the normal price/microstructure branch
+while deterministic risk logic can block scheduled high-risk windows. Keep
+market outcomes, model training, P&L, shadow execution, and orders closed.
+
+Operationally, refresh the FOMC schedule and RSS baseline before 17:55 UTC on
+29 July, then run the prospective collector in the documented foreground
+window. The event collector does not run in the background.
+
+## Deterministic event-regime context gate passed (19 July 2026)
+
+Status: `DETERMINISTIC_EVENT_REGIME_CONTEXT_READY`.
+
+The project now has the blueprint's first-version scheduled-event role:
+official events become deterministic risk context before any attempt to use
+news as a directional signal.
+
+The fixed initial policies are:
+
+- CPI/PPI/Employment: 15-minute pre-lockout, 5-minute event window, then
+  30-minute stabilization;
+- FOMC: 30-minute pre-lockout, 15-minute event window, then 60-minute
+  stabilization.
+
+These durations are safety defaults, not optimized parameters and not
+profitability claims. A later approved research protocol may compare
+alternatives without rewriting historical results.
+
+Real schedule-only verification around the 29 July FOMC anchor produced:
+
+- `NORMAL` at 17:20 UTC;
+- `PRE_EVENT_LOCKOUT` at 17:45 UTC;
+- `EVENT_WINDOW` at 18:05 UTC;
+- `POST_EVENT_STABILIZATION` at 18:30 UTC;
+- `NORMAL` again at 19:15 UTC.
+
+Therefore the implementation does not eliminate ordinary technical trading or
+label all gold movement as news. It identifies only bounded scheduled-event
+intervals. The normal price/microstructure branch remains responsible outside
+them.
+
+The service also:
+
+- hash-verifies both official schedule snapshots;
+- rejects future schedule observations in historical classification;
+- selects a later known schedule revision when supplied;
+- ignores cancelled releases;
+- resolves overlap by the most restrictive state;
+- keeps every overlapping event in the audit explanation;
+- uses no prices, outcomes, training, P&L, MT5, or orders.
+
+Eight focused tests and all 339 project tests passed. The result is positive
+risk-engineering evidence only. It does not improve model accuracy or approve
+the current model.
+
+### Controlling next gate
+
+`REJECT_ONLY_EVENT_PROPOSAL_GATE_REQUIRED`.
+
+Implement a deterministic wrapper around a synthetic research/shadow
+LONG/SHORT/NO_TRADE proposal:
+
+1. load the event context;
+2. permit an existing proposal to remain eligible only in `NORMAL`;
+3. convert LONG or SHORT to `NO_TRADE_EVENT_LOCKOUT` in every non-normal state;
+4. preserve event IDs and reason codes in the decision explanation;
+5. never create a LONG or SHORT proposal from `NO_TRADE`;
+6. never alter direction, manage a position, open outcomes, train a model,
+   calculate P&L, contact MT5, or submit orders.
+
+This gate should use synthetic proposals and fake schedules first. It is a
+reject-only safety integration, not a trading implementation.
+
+## Reject-only event proposal gate passed (29 July 2026)
+
+Status: `REJECT_ONLY_EVENT_PROPOSAL_GATE_READY_SYNTHETIC`.
+
+The independent event-risk boundary now consumes an existing entry proposal
+without reading or changing model calculations. Its permitted transformations
+are intentionally asymmetric:
+
+- LONG may remain LONG or become NO_TRADE;
+- SHORT may remain SHORT or become NO_TRADE;
+- NO_TRADE may only remain NO_TRADE.
+
+It can never perform:
+
+- NO_TRADE to LONG/SHORT;
+- LONG to SHORT;
+- SHORT to LONG.
+
+In `NORMAL`, LONG and SHORT are preserved. In `PRE_EVENT_LOCKOUT`,
+`EVENT_WINDOW`, and `POST_EVENT_STABILIZATION`, both directions become
+`NO_TRADE_EVENT_LOCKOUT`. Original NO_TRADE decisions retain
+`PROPOSAL_ALREADY_NO_TRADE`.
+
+The synthetic gate result was:
+
+- seven scenarios;
+- two normal directional proposals preserved;
+- three event-risk directional proposals rejected;
+- no NO_TRADE escalation;
+- no direction reversal;
+- no real schedule, price, outcome, training, P&L, MT5, or order access.
+
+Eight focused tests and all 347 project tests passed.
+
+Research conclusion: this improves deterministic safety but supplies no
+forecasting edge and does not change the rejected/unapproved status of the
+current technical model. It provides a reusable proof that event risk can only
+remove, never manufacture, entry intent.
+
+### Controlling next gate
+
+`TWO_SIDED_DECISION_EVENT_GATE_ADAPTER_REQUIRED`.
+
+After completing the time-sensitive 29 July FOMC collection, implement a typed
+synthetic adapter that:
+
+1. accepts an existing `TwoSidedDecision`;
+2. copies its LONG/SHORT/NO_TRADE action into `EntryProposal` without changing
+   scores, probabilities, utility, or reason codes;
+3. applies the independent event gate;
+4. writes an immutable audit containing pre-gate and post-gate decisions;
+5. proves an event gate cannot promote a rejected model decision;
+6. keeps real outcomes, training, shadow activation, P&L, MT5, and orders
+   closed.
+
+The event-safety branch then has a complete research-to-risk boundary and can
+pause while the primary normal-market model research continues.
+
+## 30 July FOMC prospective observation disposition
+
+Status: `MISSED_PROSPECTIVE_WINDOW_NO_ARTIFACT_WRITTEN`.
+
+The refreshed Federal Reserve feed arrived at 18:20:32 UTC, after the 18:00
+publication and the 18:15 prospective close, and already contained the target.
+The collector failed safely. This sample must not be called pre-event or
+prospective and must not be backdated. It remains retrieval-time metadata only.
+
+This operational miss does not invalidate the event-regime or proposal-gate
+code. It reduces the prospective event sample count by one.
+
+## Two-sided decision/event-gate adapter gate passed (30 July 2026)
+
+Status: `TWO_SIDED_DECISION_EVENT_GATE_ADAPTER_READY_SYNTHETIC`.
+
+The complete synthetic research-to-event-risk boundary is now demonstrated:
+
+1. LONG and SHORT are assessed by the independent arbiter;
+2. its complete result is snapshotted before risk gating;
+3. only its action is copied into a non-execution proposal;
+4. normal context preserves LONG/SHORT;
+5. event context rejects both directions symmetrically;
+6. NO_TRADE remains NO_TRADE;
+7. scores, probabilities, utility, eligibility, and reasons remain unchanged;
+8. immutable hashes make later audit modification detectable.
+
+Six scenarios produced two normal directions preserved, two event directions
+rejected, zero source-decision changes, zero escalations, and zero reversals.
+No real schedule, price, outcome, training, shadow, P&L, MT5, or order path was
+opened.
+
+Research conclusion: this is positive safety/integration evidence, not a
+forecasting or profitability improvement. It closes the scheduled-event
+adapter task without approving a model for trading.
+
+Verification: six focused tests and all 353 project tests passed; the synthetic
+CLI audit reported no changed decisions, escalations, reversals, training, or
+orders; dependency and compilation checks passed.
+
+### Controlling next gate
+
+`NORMAL_MARKET_MODEL_EVIDENCE_REASSESSMENT_REQUIRED`.
+
+Pause event-safety implementation. Build one read-only, development-only
+inventory of the latest normal-market artifacts and exact rejection reasons.
+Use it to select one justified next model experiment. Do not open TEST,
+holdout, prospective outcomes, trade P&L, MT5 execution, or orders.
+
+## Normal-market evidence reassessment completed (30 July 2026)
+
+Status: `NORMAL_MARKET_MODEL_EVIDENCE_REASSESSMENT_COMPLETE`.
+
+The hash-verified inventory covered eight reviewed artifacts: six model
+experiments and two diagnostics. All six model experiments were rejected and
+zero were promoted:
+
+- two-sided linear failed confirmation against the best constant and failed
+  month positivity;
+- two-sided boosted was negative in confirmation, failed the constant and
+  linear references, failed cost stress, and failed month positivity;
+- dynamic entry/stop/continuation passed 0/20 model groups and no coherent
+  branch;
+- calibrated path v1 passed 0/6 complete side/horizon packages;
+- paired-context calibrated path v2 passed 0/6;
+- microstructure calibrated path v2 passed 0/6.
+
+The two diagnostics explain why another immediate retune is not justified:
+
+- month-to-month feature distributions shifted and feature/outcome
+  relationships frequently changed sign;
+- all six target/path pairs had high giveback and high stopped-winner
+  behavior, showing that fixed-horizon closes discard important path
+  information.
+
+Research conclusion:
+
+- `CURRENT_NORMAL_MARKET_MODEL_BRANCH_REJECTED`;
+- dead-end scope:
+  `CURRENT_TECHNICAL_INFORMATION_AND_MODEL_FORMULATIONS`;
+- project dead end: false;
+- approved trading model: none.
+
+The inventory performed no new training and opened no later outcomes. It
+selects no model. It justifies freezing a different protocol direction:
+`REGIME_ADAPTIVE_TWO_SIDED_FORECAST`.
+
+### Controlling next gate
+
+`REGIME_ADAPTIVE_TWO_SIDED_PROTOCOL_REQUIRED`.
+
+Before any training, freeze:
+
+1. independent LONG and SHORT forecasts;
+2. normal scheduled-event context for entry research;
+3. rolling chronological train/calibration/validation folds;
+4. TRAIN-only regime and feature-drift definitions;
+5. NO_TRADE outside training support;
+6. separate entry-path, hard-stop, and continuation targets;
+7. NO_TRADE and best-constant comparators;
+8. fixed discrimination, calibration, utility, coverage, drift, and
+   month/regime stability gates;
+9. sealed TEST, holdout, prospective outcomes, P&L, shadow, MT5, and orders.
+
+This next gate is protocol design only. It must not train or select another
+model before the rules are immutable.
+
+## Regime-adaptive two-sided protocol locked (30 July 2026)
+
+Status: `REGIME_ADAPTIVE_TWO_SIDED_PROTOCOL_LOCKED_NO_TRAINING`.
+
+The protocol asks whether recent-window fitting plus explicit regime/drift
+abstention generalizes better than rejected fixed-across-month formulations.
+
+Frozen folds:
+
+- April 6–30 fit, May 1–15 calibrate, May 16–31 validate;
+- May 1–31 fit, June 1–15 calibrate, June 16–30 validate;
+- partial July excluded and 240-minute boundary purges required.
+
+FIT only defines session/H1-volatility/H1-efficiency regimes, minimum support,
+1st–99th percentile row support, and PSI drift. Unknown event context,
+non-normal events, unsupported regimes, outliers, or PSI above `0.25` force
+NO_TRADE.
+
+This is not upward-only: LONG and SHORT are independent. Entry path, hard-stop
+risk, and continuation remain separate. Volatility stop probes are
+measurements, not chosen stops, and horizons are not forced exits.
+
+Histogram gradient boosting is fixed without search to isolate adaptation and
+abstention—not because the earlier boosted result succeeded. Every component
+must pass both folds, stable-regime and constant-action comparisons, coverage,
+calibration, utility, and cost stress without result-driven rescue.
+
+No model was trained. Five focused and all 364 tests passed.
+
+### Controlling next gate
+
+`REGIME_ADAPTIVE_DATASET_ADAPTER_REQUIRED`.
+
+The adapter must assign frozen roles, classify point-in-time event context,
+derive regime/support/drift values from FIT only, preserve side/task targets,
+and report quality/coverage before fitting. TEST, holdout, prospective,
+training, P&L, shadow, MT5, and orders stay closed.
+
+## Regime-adaptive adapter result (1 August 2026)
+
+The adapter implementation passed, but the experiment is not yet eligible to
+train.
+
+Measured result:
+
+- 14,130 source feature checkpoints;
+- 56,520 fold/horizon annotations;
+- 36,684 FIT/calibration/validation annotations;
+- 84 correctly purged boundary annotations;
+- fold 1: 19 supported regimes;
+- fold 2: 22 supported regimes;
+- 36,684 in-fold annotations with unknown as-of event context;
+- zero model-eligible annotations.
+
+This narrows the problem. There are enough FIT checkpoints to support many
+session/volatility/efficiency regimes. The rejection is not caused by a lack
+of regime cells. It is caused by schedule provenance: BLS and FOMC schedule
+snapshots were first retrieved in July, after the April-June development
+checkpoints. Backdating those retrievals would create future leakage.
+
+No outcomes were opened and no model was trained. Therefore this result says
+nothing new about forecast accuracy or profitability. It says the currently
+locked normal-event-only protocol cannot legally consume its historical rows
+until schedule coverage is resolved.
+
+### Controlling next gate
+
+`HISTORICAL_EVENT_SCHEDULE_RECONSTRUCTION_PROTOCOL_REQUIRED`.
+
+The next implementation is protocol/feasibility work, not model fitting:
+
+1. inventory official zero-paid BLS and Federal Reserve historical schedule
+   evidence;
+2. define what proves a release time was known before each checkpoint;
+3. keep local retrieval time distinct from official publication/effective
+   time;
+4. reconstruct only events with adequate official provenance;
+5. keep every unverifiable checkpoint as event-context unknown;
+6. forbid release values, outcomes, prices, TEST, holdout, prospective results,
+   and model metrics from influencing the reconstruction rule;
+7. rerun the adapter only after that protocol is frozen and reviewed.
+
+If official as-of schedule evidence is inadequate, the project must explicitly
+choose between a documented development-only historical calendar assumption
+or retaining NO_TRADE for affected history. That choice must be made before
+seeing new model results; the adapter must not silently weaken its own gate.
+
+## Historical schedule reconstruction protocol result (1 August 2026)
+
+Status: `HISTORICAL_EVENT_SCHEDULE_RECONSTRUCTION_RULES_LOCKED`.
+
+The project has not yet reconstructed the calendars. It has frozen what counts
+as valid evidence before any historical payload or model result is opened.
+
+Two modes are now explicit:
+
+1. `STRICT_ASOF` can authorize a historical model row only when official
+   provider metadata proves the complete relevant calendar was available
+   before that checkpoint.
+2. `RETROSPECTIVE_SAFETY_MASK` can remove eventual event windows for a
+   sensitivity diagnostic, but cannot authorize training, select a model, or
+   contribute to promotion evidence.
+
+FOMC feasibility is strong: a dated Federal Reserve press release from
+9 August 2024 announced the 2026 meeting dates and the ordinary statement time
+well before April-June 2026. Later dated official changes would supersede it
+only after their publication.
+
+BLS feasibility remains conditional: each April-July monthly official calendar
+must be downloaded and audited. Its visible last-modified date must precede the
+pre-event boundary, and the same page must contain complete CPI, PPI, and
+Employment Situation schedule information. The current ICS snapshot collected
+in July is prospective evidence from July onward, not proof of April knowledge.
+
+No new model evidence exists. The 36,684 adapter rows remain blocked and model
+status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`HISTORICAL_EVENT_SCHEDULE_EVIDENCE_COLLECTOR_AND_COVERAGE_AUDIT_REQUIRED`.
+
+The next implementation must:
+
+1. download the official dated FOMC schedule announcement read-only;
+2. download official BLS monthly schedule pages for every development month;
+3. stamp current retrieval time before parsing and retain payload hashes;
+4. parse provider publication/last-modified evidence independently;
+5. normalize selected event families and any dated revisions;
+6. calculate strict coverage intervals and checkpoint counts without prices,
+   targets, model metrics, or outcomes;
+7. write an immutable quality report showing known, unknown, conflicting, and
+   event-lockout coverage;
+8. leave the existing adapter untouched until the coverage report is reviewed.
+
+## Historical schedule evidence coverage result (2 August 2026)
+
+Status: `PARTIAL_STRICT_ASOF_EVENT_COVERAGE_AVAILABLE`.
+
+The collector/audit gate is complete. Five official pages were retained by
+SHA-256 and normalized to 20 scheduled events. Across 36,684 in-fold
+annotations, 29,340 (79.9804%) have strict schedule coverage, 29,076 are
+strict-normal, 264 are event lockouts, and 7,344 remain strict-unknown.
+
+The unknown rows are intentional. The BLS May page becomes conservatively
+effective on 7 May and the June page on 11 June, so earlier checkpoints cannot
+claim final-calendar knowledge. April is covered; partial July stays excluded.
+
+This clears the event-context blocker for about four-fifths of development
+annotations. It does not prove better predictions or profitability: no target,
+outcome, model, accuracy, utility, P&L, TEST, holdout, or prospective result was
+opened.
+
+### Controlling next gate
+
+`INTEGRATE_HASHED_EVIDENCE_WITH_REGIME_ADAPTER_AND_RERUN_ELIGIBILITY_WITHOUT_TRAINING`.
+
+The next adapter must consume the evidence artifact by hash, retain existing
+fold/purge/regime/support/drift rules, authorize only strict-normal rows, leave
+lockout and unknown rows NO_TRADE, and report eligibility by fold, horizon,
+month, and regime before targets or training are opened.
+
+## Evidence-backed adapter result (2 August 2026)
+
+Status: `BLOCKED_NO_ELIGIBLE_CALIBRATION_OR_VALIDATION_ROWS`.
+
+The strict event evidence integration is complete and hash-bound. It produced
+11,024 eligible annotations (5,512 unique checkpoints), but every one is FIT.
+Calibration and validation each have zero eligible rows.
+
+The event gate is no longer the only blocker:
+
+- 7,344 annotations remain event-context unknown;
+- 264 are scheduled-event lockouts;
+- 10,024 are outside FIT-derived feature support;
+- 7,734 are blocked by the frozen PSI drift rule;
+- 294 have insufficient/unknown drift evidence.
+
+Calibration is mostly blocked by unknown early-month schedules plus support
+and drift. Validation has known event context but is completely blocked by
+support and drift. Therefore opening targets or fitting on the available FIT
+rows would not create a valid chronological experiment: there would be no
+eligible later data on which to calibrate or validate it.
+
+The canonical artifact is
+`icmarkets-xauusd-regime-adaptive-event-evidence-v3-20260802-01`. The earlier
+v2 artifact is superseded because its summary did not separate eligible rows
+by role.
+
+### Controlling next gate
+
+`AUDIT_SUPPORT_AND_DRIFT_REJECTIONS_BY_ROLE_REGIME_AND_FEATURE_WITHOUT_OUTCOMES_OR_RETUNING`.
+
+The next diagnostic must use annotations and FIT references only. It will
+measure feature-level p01/p99 failures, PSI contributors, prior-window sample
+capacity, and independent gate survival by role/fold/regime. It cannot alter
+the frozen thresholds, inspect targets, train, calculate P&L, or open later
+outcomes. Its result will determine whether a new pre-registered support/drift
+protocol is justified or this regime-adaptive branch should be closed.
+
+## Regime support/drift bottleneck result (2 August 2026)
+
+Status: `BLOCKED_DRIFT_GATE_HAS_ZERO_EVENT_NORMAL_EVALUATION_SURVIVORS`.
+
+The no-outcome diagnostic proves support is not the zero-capacity gate. Of
+18,820 calibration/validation annotations, 13,226 pass normal-event context,
+11,686 pass row support independently, and 8,028 pass event plus support. Zero
+pass drift, so zero pass all gates.
+
+The frozen PSI uses the previous 24 hours within each fine regime. Evaluated
+windows contain only 1-38 observations, median 9, and all fewer than 100.
+Ten-bin PSI from those sparse samples produces minimum 2.58 and median 9.24
+against a 0.25 block threshold. All 13,978 calculable rows block and 4,842 are
+unknown.
+
+This is a methodology-capacity failure, not evidence that price behaviour is
+universally unpredictable. It also does not establish that a replacement
+drift method will rescue model performance. No target or outcome was opened.
+
+### Controlling next gate
+
+`LOCK_REVISED_REGIME_DRIFT_CAPACITY_PROTOCOL_BEFORE_ADAPTER_RERUN`.
+
+The next protocol must pre-register a sample-capacity-aware drift design. It
+must define grouping/window, minimum current sample, reference bins or an
+alternative distance measure, warning/block rules, insufficient-capacity
+action, and immutable evaluation criteria using metadata only. Event and row
+support stay unchanged. No threshold sweep, target access, training, P&L,
+TEST, holdout, prospective outcome, shadow, MT5, or order access is permitted
+before that protocol is locked.
+
+## Revised drift-capacity protocol decision (2 August 2026)
+
+Status: `REVISED_REGIME_DRIFT_CAPACITY_RULES_LOCKED`.
+
+The replacement protocol is now immutable and bound to the exact diagnostic
+that found 18,820 evaluation annotations, 8,028 normal-event plus row-support
+survivors, zero drift survivors, and previous-window samples with median 9 and
+maximum 38.
+
+The replacement changes only the capacity mechanics of the drift safety gate:
+
+1. Drift is grouped by trading session, not each fine regime.
+2. Current evidence uses the preceding 168 hours, strictly before checkpoint.
+3. Each session needs 500 FIT reference observations and 100 current rows.
+4. FIT-session quintiles create five bins.
+5. A 0.5 count is added per bin only to keep PSI logarithms finite.
+6. The original 0.10 warning and 0.25 block thresholds remain unchanged.
+7. Insufficient capacity is `NO_TRADE_DRIFT_CAPACITY_UNKNOWN`.
+
+Chronology, strict event context, fine-regime support definitions, p01-p99 row
+support, sides, tasks, 60/240-minute horizons, and risk probes do not change.
+Only one replacement may be evaluated; window/bin/threshold sweeps are
+forbidden. This prevents choosing a method merely because it gives a desired
+answer on already-seen evaluation rows.
+
+No predictive result exists from this step. No target, outcome, TEST, holdout,
+prospective outcome, feature value, model, P&L, shadow session, MT5 connection,
+or order was opened. The protocol proves only that the next capacity test was
+specified before its result.
+
+### Controlling next gate
+
+`BUILD_METADATA_ONLY_REVISED_DRIFT_ADAPTER_AND_AUDIT_CALIBRATION_VALIDATION_CAPACITY`.
+
+The next implementation must:
+
+1. consume the canonical protocol by manifest and internal hashes;
+2. preserve event, chronology, regime, support, side/task/horizon, and risk
+   metadata;
+3. calculate only the frozen session-level FIT/current drift metadata;
+4. fail closed when reference/current capacity is insufficient;
+5. report reference/current capacity, drift states and PSI drivers by fold,
+   role, session, and horizon;
+6. report combined event/support/drift eligibility;
+7. require at least 500 eligible rows in each FIT, calibration, and validation
+   fold/horizon before any later target join;
+8. keep targets, outcomes, TEST, holdout, prospective outcomes, training, P&L,
+   shadow, MT5, and orders closed.
+
+If this one pre-registered replacement fails the row-capacity gate, close this
+revised regime-adaptive branch rather than redesigning drift repeatedly around
+observed results.
+
+## Revised drift-capacity evaluation result (2 August 2026)
+
+Status: `REVISED_DRIFT_CAPACITY_GATE_FAILED_BRANCH_CLOSED`.
+
+The sample-capacity redesign succeeded at its narrow engineering purpose. All
+18,820 evaluation annotations now have enough recent same-session observations
+(generally 192-300), versus 1-38 under the old method. Sixteen of twenty
+reference cells are supported; the four unsupported cells are unused `OTHER`
+sessions. No evaluation row is capacity-unknown.
+
+The fixed-reference market-condition gate nevertheless fails:
+
+- 18,336 evaluation annotations are PSI `BLOCK`;
+- 484 are `WARNING`; none are `OK`;
+- only 22 annotations pass event, p01-p99 support, and drift together;
+- FIT retains 11,024 eligible annotations;
+- calibration retains zero;
+- validation retains 22 total, eleven per fold-2 horizon;
+- all eight required calibration/validation group-role checks are below 500.
+
+Average H1 spread is the largest PSI contributor in 10,884 rows. Tick
+intensity leads 4,784, 15-minute realized volatility 2,902, and H1 range 250.
+The result is therefore no longer an artifact of tiny PSI samples. It shows
+that these market-condition distributions moved too far from the fixed FIT
+references for this pre-registered formulation to provide a usable
+chronological calibration/validation experiment.
+
+This is not evidence that all gold prediction is impossible. It is evidence
+that a model trained against one fixed earlier reference and protected by this
+gate cannot be honestly calibrated or validated on the later periods. Per the
+locked failure action, no further PSI window, grouping, bin, smoothing, or
+threshold redesign is allowed within this branch.
+
+No targets, outcomes, TEST, holdout, prospective outcomes, model training,
+P&L, shadow mode, MT5 connection, or order path was opened. Current system
+status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`LOCK_ROLLING_WALK_FORWARD_ADAPTATION_PROTOCOL_AS_A_NEW_BRANCH_WITH_TARGETS_SEALED`.
+
+This must be a distinct research hypothesis, not a rescue edit. Before any
+label or outcome is opened, lock:
+
+1. trailing training lookback and refit cadence;
+2. strictly chronological FIT/calibration/validation windows and purge;
+3. minimum rows and market-session coverage per refit;
+4. independent LONG and SHORT forecast outputs plus NO_TRADE arbitration;
+5. probability calibration and ranking requirements;
+6. spread, commission, slippage, latency, hard-stop, and deterministic risk
+   assumptions;
+7. stability and utility failure gates;
+8. TEST, holdout, prospective, P&L, shadow, MT5, and order prohibitions during
+   protocol lock and metadata feasibility checks.
+
+## Weekly rolling adaptation protocol decision (2 August 2026)
+
+Status: `WEEKLY_ROLLING_ADAPTATION_RULES_LOCKED`.
+
+The fixed-reference regime branch remains closed. A separate hypothesis is now
+pre-registered: whether a complete weekly offline refit can adapt to changes in
+spread, quote activity, volatility, and price range without relaxing safety
+thresholds after seeing results.
+
+Seven folds cover complete development weeks through 29 June. Every fold uses:
+
+1. the immediately preceding 28 days for FIT;
+2. the next seven days for probability calibration only;
+3. the following seven days for frozen validation only;
+4. a seven-day advance before the next refit;
+5. 240-minute boundary purge and embargo;
+6. weekly clustering when interpreting overlapping-fold uncertainty.
+
+This is materially different from the failed branch's two broad fixed-period
+folds. It does not amend or reinterpret that failure.
+
+The information and model contract is frozen:
+
+- context plus tick-microstructure features available at checkpoint;
+- strict as-of normal-event entry context;
+- fold-local regime/support and session-level capacity-aware PSI;
+- independent LONG and SHORT path, hard-stop, and continuation outputs;
+- fixed histogram gradient boosting with logistic reference;
+- Platt calibration on calibration rows only;
+- LONG, SHORT, WAIT, and NO_TRADE final research decisions;
+- deterministic risk owns the hard stop, broker constraints, and sizing;
+- no automatic live retraining and no LLM order authority.
+
+Before targets may be joined, every fold/horizon needs at least 2,000 FIT, 500
+calibration, and 500 validation metadata-eligible rows. Future trained evidence
+would require six of seven folds and all final three folds to pass ranking,
+calibration, stability, and after-cost label-utility gates. These requirements
+were fixed without reading any feature value, target, outcome, model result, or
+P&L.
+
+The canonical protocol hash is
+`013c0d2a1a854a5bd4eb23dd982767a300bd30147da99672949dcf1cfd262345`.
+No model has been trained or approved.
+
+### Controlling next gate
+
+`BUILD_WEEKLY_ROLLING_METADATA_FEASIBILITY_WITH_TARGETS_SEALED`.
+
+The next implementation must:
+
+1. load the protocol and all bound sources by hash;
+2. open feature snapshots and strict event coverage only;
+3. assign FIT/calibration/validation/purge/embargo/excluded roles for all seven
+   folds and both horizons;
+4. derive each fold's regime tertiles, p01-p99 support, and session PSI from FIT
+   only;
+5. apply event, support, drift, and capacity gates chronologically;
+6. report eligibility by fold, horizon, role, session, and rejection reason;
+7. enforce every 2,000/500/500 minimum without labels;
+8. close the branch if metadata capacity fails;
+9. keep targets, outcomes, TEST, holdout, prospective outcomes, model training,
+   P&L, shadow, MT5, and orders closed.
+
+## Weekly rolling metadata result (2 August 2026)
+
+Decision: `WEEKLY_ROLLING_METADATA_GATE_FAILED_BRANCH_CLOSED`.
+
+The seven-fold weekly branch was tested at the metadata layer before opening
+any labels. It produced 197,820 fold/horizon annotations from 14,130 feature
+checkpoints. Across all duplicated fold/horizon roles, 35,678 FIT rows survived
+the event, support, and chronology rules, but only 650 calibration rows and 88
+validation rows survived. Thirty locked capacity cells fail.
+
+No fold reaches the required 500 validation rows; fold 2 is best with 44 per
+horizon. Folds 1-6 have at least 2,000 FIT rows, while fold 7 has 1,915. Later
+rows are mostly removed by strict unknown/lockout event context, movement
+outside fold-local FIT support, or blocked session drift. This is too little
+chronological evidence to fit, calibrate, and independently validate the weekly
+model contract without weakening rules after observing the result.
+
+Research interpretation:
+
+- weekly adaptation was a materially new hypothesis and has now been tested;
+- weekly adaptation did not solve the evidence-capacity problem;
+- no claim about target predictability, accuracy, utility, or profitability was
+  made because targets and outcomes stayed sealed;
+- no model was trained or approved;
+- changing the 2,000/500/500 minima, PSI limits, support percentiles, sessions,
+  or event policy now would be post-result tuning and is forbidden in this
+  branch;
+- current status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`RECORD_WEEKLY_ROLLING_BRANCH_CLOSEOUT_AND_REASSESS_RESEARCH_DIRECTION`.
+
+The next implementation must record an immutable closeout linked to the exact
+protocol and metadata hashes, preserve every unopened-data flag, and prevent
+this failed branch from being mistaken for a candidate awaiting training. A
+later branch must introduce materially different information or evidence—not
+merely looser versions of gates that failed here.
+
+## Weekly rolling branch formally closed (2 August 2026)
+
+Decision: `WEEKLY_ROLLING_BRANCH_CLOSED`.
+
+The failure is now recorded in an immutable, hash-bound closeout. It executes
+the protocol's original `CLOSE_WEEKLY_ROLLING_BRANCH_BEFORE_TARGET_JOIN`
+action. It does not add a new experiment or reinterpret the result.
+
+Locked consequences:
+
+- target joining is forbidden for this branch;
+- model training and scoring are forbidden for this branch;
+- the 2,000/500/500 row gates cannot be lowered after seeing the result;
+- PSI thresholds, support percentiles, and event policy cannot be relaxed to
+  rescue the same branch;
+- the branch cannot be promoted to shadow, demo, or live execution;
+- current status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+The closeout does not say that all XAUUSD forecasting is impossible. It says
+that the weekly refit plus current strict event/support/drift information set
+does not retain enough chronological calibration and validation evidence.
+
+### Controlling next gate
+
+`SELECT_MATERIALLY_DIFFERENT_INFORMATION_HYPOTHESIS_BEFORE_NEW_PROTOCOL`.
+
+Before another target join or model run, build a no-outcome feasibility
+inventory for genuinely different information sources or decision problems.
+The selection must state what new information changes, what point-in-time
+coverage exists, why it is not a relaxed copy of a rejected branch, and what
+minimum evidence would justify a new frozen protocol. If no option has adequate
+coverage, record `NO_NEW_BRANCH_READY` instead of training another weak model.
+
+## New-information feasibility decision (2 August 2026)
+
+Decision: `NO_NEW_MODEL_BRANCH_READY_CROSS_ASSET_PROBE_SELECTED`.
+
+The metadata-only comparison found:
+
+1. Event plus tick microstructure has 88 days, 79.9804% strict schedule
+   coverage, and 17,490 checkpoints. It does not meet the newly fixed 180-day,
+   95%, and 25,000-checkpoint evidence requirements.
+2. Prospective execution evidence has 6 safe non-overlapping windows versus the
+   existing locked minimum of 100.
+3. Two-year price and macro metadata are large enough, but reusing them is not
+   a new hypothesis: six prior price/microstructure branches and one paired
+   macro branch were already rejected.
+4. Broker-aligned intraday cross-asset information is blueprint-supported but
+   has no local availability artifact yet.
+
+No model protocol, target join, or training is authorized. The selected action
+is a read-only availability probe for intraday cross-asset context. XAUUSD
+remains the only instrument in trading scope; other symbols would be context
+inputs only.
+
+### Controlling next gate
+
+`BUILD_READ_ONLY_MT5_CROSS_ASSET_AVAILABILITY_PROBE`.
+
+The probe must search the local IC Markets demo terminal for aliases matching:
+
+- broad USD or DXY proxy;
+- US nominal-yield or real-yield proxy;
+- XAGUSD;
+- equity-risk proxy.
+
+For every candidate it must record symbol identity, visibility, trade/session
+metadata, available M1/M5/M15/H1 history boundaries and row counts, and local
+arrival timestamps. It must not download paid data, use account credentials,
+open targets/outcomes, train a model, calculate P&L, or add any order method.
+If no useful symbols exist, record `CROSS_ASSET_CONTEXT_NOT_AVAILABLE_FROM_THIS_BROKER`
+instead of forcing a new model branch.
+
+## Cross-asset broker availability result (3 August 2026)
+
+Decision: `CROSS_ASSET_AVAILABILITY_MEASURED_REVIEW_REQUIRED`.
+
+The corrected IC Markets Standard demo probe enumerated 7,423 broker symbols
+and found six exact, context-only candidates. All M1/M5/M15/H1 checks passed:
+
+- dollar context: `DXY_U6`;
+- rate context: `UST10Y_U6`, `UST30Y_U6` (Treasury prices, inversely related to
+  yields rather than direct yield percentages);
+- metals context: `XAGUSD`;
+- equity-risk context: `US500`, `US30`.
+
+The 20,000-row probe cap was reached in 21 of 24 arrays. It therefore proves
+minimum availability, not complete oldest-history coverage. `DXY_U6` and the
+Treasury `U6` contracts also require an explicit futures-roll policy; blindly
+joining an expiring symbol across time would create false discontinuities or
+missing future data.
+
+The first real probe selected false-positive stock symbols because matching
+was too broad. It is superseded by the corrected exact-root classifier and
+retained only for audit history. This correction happened before any context
+price dataset, target, or model was created.
+
+Research conclusion:
+
+- cross-asset context is operationally available from the selected free broker
+  source;
+- this is materially new information relative to the rejected XAUUSD-only and
+  macro branches;
+- availability alone does not establish as-of alignment, predictive value,
+  accuracy, utility, profitability, or permission to train;
+- current status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`REVIEW_CROSS_ASSET_COVERAGE_AND_LOCK_COLLECTION_PROTOCOL`.
+
+Before collecting any price values, freeze:
+
+1. the primary and fallback symbol for each context family;
+2. futures expiry/roll treatment for DXY and Treasury contracts;
+3. common UTC checkpoint and forward-fill/staleness limits;
+4. holiday, session, missing-bar, and source-failure rules;
+5. minimum common overlap with XAUUSD and chronology partitions;
+6. hashes and point-in-time arrival fields;
+7. explicit separation between context symbols and the only tradeable scope,
+   XAUUSD;
+8. no-target, no-outcome, no-training, no-P&L, no-shadow, and no-order gates.
+
+## Cross-asset collection contract (3 August 2026)
+
+Decision: `LOCKED_RAW_COLLECTION_ONLY_ROLL_AUDIT_REQUIRED`.
+
+The corrected broker availability evidence was sufficient to lock collection,
+but not sufficient to authorize features or training. Four feeds are required:
+`DXY_U6`, `UST10Y_U6`, `XAGUSD`, and `US500`. `UST30Y_U6` and `US30` are
+auxiliary diagnostics. None may be silently substituted for another semantic
+series, and all remain context-only; XAUUSD is still the only potential trading
+instrument.
+
+The canonical raw source is native M1. M5, M15, and H1 will be derived from the
+same M1 rows, which gives all instruments one UTC boundary rule and prevents
+native-timeframe revisions from creating contradictory inputs. Only completed
+bars may be joined backward as-of a five-minute checkpoint. Raw price levels
+cannot be forward-filled. Bar ages over 3/10/30/120 minutes for M1/M5/M15/H1
+are missing, with scheduled closure distinguished from an unexpected gap.
+
+The futures problem is explicitly contained rather than ignored. DXY and
+Treasury contracts are stored separately. Price levels cannot be spliced or
+back-adjusted before a continuity audit. The deterministic planned roll is five
+business days before broker-reported expiration, requires at least three
+overlapping trading days, and cannot use outcome data. Until that audit passes,
+only within-contract changes or returns may later be considered.
+
+The raw quality gate requires:
+
+- hash-verified immutable seven-day chunks;
+- unique, increasing, UTC-aligned M1 timestamps and valid OHLC;
+- no future as-of joins;
+- session-aware missingness;
+- at least 252 common trading days;
+- at least 90% coverage for each required source;
+- audited futures continuity.
+
+Failure stops the branch before feature joining or model training. These gates
+cannot be relaxed after seeing the result. No market prices, labels, outcomes,
+model, P&L, MT5 session, or order path was opened while locking this protocol.
+Current model status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`EXTEND_MT5_SYMBOL_METADATA_AND_BUILD_HASHED_CROSS_ASSET_M1_COLLECTOR`.
+
+The next implementation must add safe start/expiration metadata to the MT5
+symbol record, collect each of the six raw M1 streams separately over the
+locked development-discovery window, persist retrieval timestamps and raw
+server times in immutable seven-day chunks, and produce a collection summary.
+It must not align with XAUUSD features, open targets/outcomes, train a model,
+calculate P&L, or add trading functions. After collection, a separate audit
+will decide whether common overlap and futures continuity pass.
+
+## Cross-asset raw collector gate implemented (3 August 2026)
+
+Decision: `COLLECTOR_READY_FOR_CAPPED_REAL_MT5_SMOKE`.
+
+The raw collector now implements the locked contract without expanding model
+authority. It requests native M1 history for the six exact IC Markets aliases,
+keeps each contract separate, records broker contract dates and original MT5
+source epochs, normalizes bar boundaries to UTC, and persists immutable,
+hash-verified gzip chunks. Collection is date-major so the first bounded batch
+compares all six feeds over the same interval before deeper requests.
+
+The full requested range contains 94 seven-day periods and six symbols, or 564
+possible chunks. The first real run is capped at six new attempts. This quickly
+tests whether each currently named alias has history at the beginning of the
+range and avoids a full download before detecting the likely futures-specific
+issue: a dated `U6` contract may not contain 2024 history.
+
+No research conclusion changed merely because collector tests passed. There is
+still no approved model and no evidence yet that cross-asset context improves
+prediction. Real MT5 responses provide the next evidence:
+
+- `WRITTEN` establishes one immutable source/date chunk;
+- `UNAVAILABLE` establishes that the exact contract/date pair lacks history;
+- missing futures start/expiry stops before price collection;
+- saved chunks are never silently overwritten or spliced.
+
+Automated result: 34 focused tests and 432 full project tests pass. Dependency
+and compilation checks pass. They validate implementation behavior with fake
+and wrapper-level responses, not real historical coverage.
+
+### Controlling next gate
+
+`INSPECT_FIRST_CROSS_ASSET_M1_BATCH_AND_BUILD_RAW_COVERAGE_ROLL_AUDIT`.
+
+Run the six-request smoke batch for
+`icmarkets-xauusd-cross-asset-m1-development-01`. Then:
+
+1. inspect written/unavailable status by exact symbol;
+2. compare futures start/expiry with requested dates;
+3. discover historical exact-root contracts if current aliases cannot cover
+   the development period;
+4. build the session-aware common-overlap and roll audit;
+5. continue resumable collection only for a valid contract chain and feeds;
+6. keep targets, outcomes, training, TEST/holdout/prospective outcomes, P&L,
+   shadow mode, and orders sealed until this gate passes.
+
+## Zero-chunk result and futures inventory gate (6 August 2026)
+
+Decision: `WAITING_FOR_REAL_MT5_CONTRACT_INVENTORY`.
+
+The first canonical cross-asset collection request exists, but its inspected
+report has zero verified chunks and zero bars out of 564 possible chunks. This
+is not negative predictive evidence because no context prices were collected.
+It is an operational failure before the coverage experiment began.
+
+The original failure text was lost when the old `status` implementation wrote
+an empty last-run summary. That defect is fixed: future status refreshes retain
+the latest successful, unavailable, or failed attempt, and preflight failures
+are recorded before they are raised.
+
+The research sequence is now narrowed to the actual uncertainty. A metadata-
+only inventory must establish whether the MT5 catalog exposes enough dated
+`DXY`, `UST10Y`, and `UST30Y` contracts whose broker start/expiration periods
+could span 10 September 2024 through 30 June 2026. Exact-root matching prevents
+unrelated symbols from entering the inventory.
+
+This inventory cannot prove price coverage. Even a complete date chain only
+authorizes per-contract history probes. Actual M1 bars, at least three trading
+days of adjacent-contract overlap, session-aware gaps, and common overlap with
+spot/index feeds remain separate later gates. Price-level splicing and outcome-
+selected roll dates remain forbidden.
+
+Automated result: 38 focused tests and all 436 project tests pass. The real
+inventory was not run because MT5 was closed. No model result, accuracy,
+utility, or P&L changed. Current status remains
+`NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`INSPECT_REAL_CONTRACT_INVENTORY_AND_LOCK_HISTORY_SOURCE_DECISION`.
+
+After the operator runs
+`icmarkets-xauusd-contract-inventory-20260806-01`:
+
+1. if all three metadata chains cover the interval, implement bounded native
+   M1 availability probes for every dated contract;
+2. if historical chains are absent, stop the IC Markets futures-history branch
+   and compare zero-paid continuous/public context sources without changing
+   XAUUSD targets or opening outcomes;
+3. do not restart the 564-chunk collector until one of those source paths is
+   explicitly locked;
+4. keep training, model selection, TEST/holdout/prospective outcomes, P&L,
+   shadow mode, and orders sealed.
+
+## Real futures decision and hybrid-context gate (6 August 2026)
+
+Decision: `BUILD_HYBRID_MT5_SPOT_INDEX_M1_COLLECTOR_AND_QUALITY_AUDIT`.
+
+The real IC Markets catalog inventory returned
+`HISTORICAL_CONTRACT_CHAIN_NOT_DISCOVERED`. Although all six previously locked
+aliases are present, each of DXY, UST10Y, and UST30Y has only one `U6` contract,
+with no broker start/expiration metadata and no chain overlapping the September
+2024 through June 2026 development window. The old six-symbol collection plan
+is therefore superseded. Treating those `U6` aliases as continuous history or
+splicing unverified contracts is forbidden.
+
+This is an operational source conclusion, not a predictive-model conclusion.
+It prevents the project from training on mislabeled or discontinuous context
+data. No prices or outcomes were inspected and no accuracy, utility, or P&L
+changed.
+
+The replacement protocol
+`icmarkets-xauusd-hybrid-context-v1-20260806-01` is now locked:
+
+1. FRED `DTWEXBGS` and `DGS10` are required daily slow-regime context;
+2. FRED `DGS2` and `DFII10` are auxiliary daily slow-regime context;
+3. IC Markets `XAGUSD` and `US500` are required native M1 intraday context;
+4. IC Markets `US30` is auxiliary native M1 intraday context;
+5. M5, M15, and H1 will be derived deterministically from each MT5 M1 stream;
+6. FRED values become usable only according to their stored point-in-time
+   availability and can never serve as same-minute surprise triggers;
+7. DXY and Treasury futures remain excluded unless a future, separately locked
+   source supplies a verified historical chain.
+
+This does not assume that more features improve the model. FRED macro context
+has already been tested in earlier research and was insufficient by itself.
+The new hypothesis is narrower: slow dollar/yield regime plus synchronized
+intraday silver/equity context may explain some XAUUSD movement that price-only
+and macro-only branches missed. It must earn inclusion through development-only
+coverage and later predictive tests.
+
+The next implementation will collect only XAGUSD, US500, and US30 native M1
+history in resumable, hash-verified chunks and audit:
+
+- exact common trading-date coverage with XAUUSD;
+- missing/duplicate/misaligned M1 bars;
+- session-specific and long quote gaps;
+- deterministic M5/M15/H1 derivation;
+- FRED as-of age and missingness without forward filling across unavailable
+  releases;
+- the minimum 252 common-day and 90% required-MT5 coverage gates.
+
+Failure of the quality gate stops this branch without opening outcomes. Passing
+the gate would authorize a separate feature/dataset protocol; it would not
+automatically authorize training or trading. TEST, holdout, prospective
+outcomes, P&L, shadow mode, and all order paths remain sealed.
+
+Automated result: 41 focused tests and all 439 project tests pass. Dependency
+and compilation checks pass. The protocol lock read metadata and hashes only;
+it performed no model training and produced no profitability result.
+
+## Hybrid MT5 smoke collection result (6 August 2026)
+
+Decision: `CONTINUE_RESUMABLE_HYBRID_MT5_COLLECTION`.
+
+The restricted XAGUSD/US500/US30 collector and M5/M15/H1 quality derivation are
+implemented. A real date-matched seven-day smoke request succeeded for all
+three symbols and persisted 20,644 M1 bars in three immutable chunks. Every raw
+chunk has quality state `OK`, and complete higher-timeframe buckets were
+derived for every source.
+
+The smoke audit reports `PARTIAL_COLLECTION_QUALITY_NOT_DECIDABLE` because it
+contains 3/282 chunks, 1.0638% per-symbol coverage, and six common trading dates
+against the frozen 90% required-source coverage and 252 common-day gates. A
+partial result is prohibited from approving or rejecting predictive value.
+
+This is concrete progress:
+
+1. the replacement IC Markets spot/index aliases return real historical M1
+   prices for the requested development start;
+2. all three streams can be normalized, hash-verified, resumed, and converted
+   into complete M5/M15/H1 bars;
+3. the collector cannot request the rejected DXY/Treasury futures;
+4. the quality gate cannot be passed by a convenient small sample;
+5. no model conclusion has changed because no targets or outcomes were opened.
+
+The roughly 49-hour maximum gap in each seven-day chunk crosses the weekend.
+It is retained in the report and will be classified in the full session-aware
+audit; it is not currently treated as an unexplained outage.
+
+The collection must now resume under the same ID until 282/282 chunks are
+verified. Only then may a new full quality-audit ID be created. If full MT5
+coverage passes, the next implementation audits point-in-time FRED as-of age
+and missingness. Only that combined quality pass may authorize a separate
+development feature protocol. Training, outcomes, TEST, holdout, prospective
+outcomes, P&L, shadow mode, and orders remain sealed.
+
+Automated result: 44 focused tests and all 442 project tests pass. The real
+smoke result built raw and derived context prices only; training, model
+selection, P&L, and orders are all false.
+
+## Full hybrid source-quality decision (7 August 2026)
+
+Decision: `V1_SOURCE_CONTRACT_FAILED_ON_DTWEXBGS_FRESHNESS_ONLY`.
+
+The full MT5 branch passed: 282/282 chunks, 1,905,212 native M1 bars, 100%
+required-source chunk coverage, all raw chunks `OK`, and 562 common XAUUSD/
+XAGUSD/US500 trading dates. The data is sufficient for the frozen MT5 quality
+gate, but that gate alone cannot authorize features or training.
+
+The strict point-in-time FRED audit then evaluated the earliest XAUUSD M1
+checkpoint on each common date. All required series had a safely available
+historical version at all 562 checkpoints, proving chronology was not the
+problem. Freshness was mixed:
+
+- DGS10 required: 100%, maximum age seven days;
+- DGS2 auxiliary: 100%, maximum age seven days;
+- DFII10 auxiliary: 100%, maximum age seven days;
+- DTWEXBGS required: 64.7687%, 198 stale checkpoints, maximum age eleven days.
+
+DTWEXBGS contributed only 94 unique selected observation dates across 562
+trading checkpoints. It therefore behaves as weekly regime context in this
+snapshot, not as the required fresh daily context assumed by v1. The frozen
+eight-day/100% gate was not changed after the result, so v1 correctly failed
+before feature construction.
+
+This does not reject cross-asset information or the trading model. It rejects
+one source-role formulation. No targets or outcomes were examined, making a
+new source hypothesis legitimate without outcome leakage. The next protocol
+must be separately identified and must preserve v1 unchanged:
+
+1. XAGUSD and US500 remain required intraday sources;
+2. US30 remains auxiliary;
+3. DGS10 remains required fresh daily yield context;
+4. DGS2 and DFII10 remain auxiliary;
+5. DTWEXBGS becomes optional weekly regime context with explicit age and
+   missingness and can never be a same-minute trigger;
+6. the new protocol must pass its own source-only audit before feature work;
+7. no post-outcome threshold tuning is permitted.
+
+The proposed next gate is
+`LOCK_HYBRID_SOURCE_PROTOCOL_V2_WITH_EXPLICIT_WEEKLY_DOLLAR_SEMANTICS`.
+Passing v2 source quality would authorize only a paired development feature
+ablation protocol: XAUUSD-only versus XAUUSD plus hybrid context. It would not
+authorize model approval, TEST/holdout access, P&L, shadow mode, or orders.
+
+Automated result: 17 focused tests and all 445 project tests pass. The real
+audit persisted no selected FRED values and performed no model training.
+
+## Hybrid source protocol v2 decision (7 August 2026)
+
+Decision: `V2_SOURCE_QUALITY_PASSED_FEATURE_BUILD_ONLY`.
+
+V2 is a new immutable hypothesis rather than a rewrite of v1. The v1 failure
+remains preserved, and the eight-day DTWEXBGS threshold remains unchanged. The
+new roles are justified only by source-quality evidence collected before
+opening targets or outcomes.
+
+Required sources are XAGUSD, US500, and DGS10. US30, DGS2, DFII10, and DTWEXBGS
+are auxiliary. DTWEXBGS is explicitly a weekly slow-regime variable: when its
+latest safe version is more than eight days old, the value is missing and
+`available/age/stale` fields must record why. Stale forward filling and
+same-minute triggering are forbidden.
+
+The source-only evidence now supports feature construction:
+
+- MT5 required coverage: 100%;
+- common XAUUSD/XAGUSD/US500 dates: 562;
+- DGS10 strict and fresh coverage: 100%;
+- DTWEXBGS optional fresh coverage: 64.7687%;
+- outcome information used to choose source roles: false.
+
+The next experiment is frozen as a paired ablation, but it is not executable
+yet:
+
+- control rows: XAUUSD price, time, and cost features only;
+- treatment rows: the identical control rows plus v2 hybrid context;
+- both must later have identical checkpoints, chronology, targets, model
+  family, and tuning budget.
+
+The immediate next implementation is
+`BUILD_AND_AUDIT_V2_HYBRID_FEATURES_WITHOUT_LABELS_OR_OUTCOMES`. It must perform
+backward-as-of joins, build control and treatment columns at identical XAUUSD
+checkpoints, retain source ages/missingness, hash every source artifact, and
+produce a feature-only quality report. A successful feature-quality audit may
+then authorize a separate paired evaluation protocol. It does not authorize
+training, TEST/holdout access, P&L, shadow mode, or orders.
+
+Automated result: 20 focused tests and all 448 project tests pass. The real v2
+lock opened no price or macro values and built no features or model.
+
+## V2 paired feature-quality result (7 August 2026)
+
+Decision: `V2_FEATURE_QUALITY_PASSED_LOCK_ABLATION_PROTOCOL_NEXT`.
+
+The v2 builder produced 636,670 paired development checkpoints across all 562
+common trading dates. Every row contains the existing 51-feature XAUUSD control
+mapping exactly once and a separate 98-feature context mapping. The future
+treatment is defined as the control plus context, so control/treatment row or
+timestamp drift cannot occur.
+
+The market join is backward-as-of and complete-bar-only. M5/M15/H1 context is
+derived from the already verified native M1 sources; it is not fetched again.
+Staleness is explicit and values beyond three timeframe lengths are null. M5
+freshness is 99.649% for XAGUSD, 99.278% for required US500, and 99.356% for
+auxiliary US30.
+
+FRED uses the latest version genuinely available at each checkpoint. DGS10,
+DGS2, and DFII10 are fresh on every written row. DTWEXBGS is fresh on 485,428
+rows (76.245%) and stale/null on 151,242 (23.755%). This minute-weighted result
+is compatible with the earlier 64.7687% date-weighted audit because dates have
+unequal numbers of XAUUSD checkpoints.
+
+A real-run defect was caught before evaluation: freshness was initially
+measured from revision availability rather than economic observation date,
+making old weekly values look newly fresh. The invalid generated artifact was
+deleted, the rule was corrected to use observation age, a regression test was
+added, and the artifact was rebuilt. This is why feature quality is a separate
+gate before outcomes.
+
+What this result establishes:
+
+1. source hashes and identities are bound to v2;
+2. market bars and FRED revisions cannot travel backward in time;
+3. stale/missing context is represented honestly;
+4. control and treatment can be compared fairly at identical timestamps;
+5. there are more than 252 trading dates for a chronological development
+   comparison.
+
+What it does not establish:
+
+1. hybrid context predicts XAUUSD;
+2. accuracy, calibration, utility, or P&L improved;
+3. any model is approved;
+4. TEST, holdout, or prospective outcomes may be opened;
+5. shadow, demo execution, or live trading may start.
+
+No labels, targets, outcomes, model training/selection, or P&L were opened in
+this step. All 454 tests pass. Current status remains
+`NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`LOCK_PAIRED_HYBRID_ABLATION_EVALUATION_PROTOCOL`.
+
+Before outcomes are opened, freeze one immutable comparison contract that
+binds this exact feature artifact and requires:
+
+1. identical eligible checkpoints and chronological development splits;
+2. identical target definitions and missing-value preprocessing;
+3. identical model family, random seeds, and bounded search budget;
+4. a price-only control and control-plus-context treatment;
+5. predefined ranking, calibration, coverage, and utility pass/fail metrics;
+6. no TEST/holdout/prospective access or P&L during selection;
+7. a fail-closed result if treatment does not beat control robustly.
+
+Protocol locking itself must not open labels/outcomes or train a model. The
+subsequent separately authorized development evaluation will answer whether
+the 98 context features add useful information rather than merely adding
+complexity.
+
+## Paired hybrid ablation design locked (7 August 2026)
+
+Decision: `BUILD_SHARED_M1_PATH_TARGETS_AND_AUDIT_SUPPORT_NEXT`.
+
+The exact comparison is now immutable. The control uses 50 scale-safe XAUUSD
+price/time/cost inputs; the treatment uses the same 50 plus 98 hybrid-context
+inputs. Raw absolute `close_price` is excluded from both. No row, target,
+chronological fold, model setting, weighting/calibration option, random seed,
+or pass threshold may differ between arms.
+
+This experiment does not wait only for upward movement. LONG and SHORT are
+independent forecast packages at 15, 60, and 240 minutes. Each package asks:
+
+1. is the endpoint positive after spread/slippage costs;
+2. is favourable movement at least twice cost and larger than adverse movement;
+3. how large are endpoint net movement, MFE, and MAE relative to a past-only
+   volatility/range scale?
+
+These are forecasts, not preselected orders. No fixed take-profit is imposed,
+and the horizon is not a forced exit. If a later forecast passes, deterministic
+risk logic may use predicted path/risk to propose dynamic stop and management
+choices, subject to separate simulation and risk gates.
+
+The five expanding folds test different future quarters from March 2025
+through June 2026. A candidate must pass at least four folds, including the
+last two, so one favourable month or one old regime cannot rescue it. The
+branch needs at least one coherent LONG package and one coherent SHORT package.
+Absolute AUC/calibration/magnitude gates and paired treatment-over-control gates
+must both pass.
+
+Why M1 screening is used next: the hybrid context spans 562 dates, while
+historical bid/ask ticks do not cover the whole interval. M1 BID OHLC plus
+recorded spreads can cheaply test whether context adds any broad path
+information. This stage cannot resolve intraminute order, latency, rejection,
+or exact fills and therefore cannot approve profitability. A passing package
+must later survive tick-accurate confirmation before any trade-plan test.
+
+The protocol lock itself opened no feature rows or outcomes and trained no
+model. All 460 tests pass. There is still no evidence that hybrid features
+improve results, and status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`BUILD_AND_AUDIT_PAIRED_M1_PATH_SCREENING_TARGETS_WITHOUT_TRAINING`.
+
+The next implementation must:
+
+1. select five-minute, base-quality-OK checkpoints without looking at outcomes;
+2. join each checkpoint to the hash-verified XAUUSD M1 future path;
+3. generate one shared LONG/SHORT 15/60/240 target record for both arms;
+4. apply recorded spread, one-tick-per-side slippage, and zero Standard
+   commission;
+5. censor missing paths and scheduled-closure crossings identically;
+6. purge labels crossing fold boundaries;
+7. report row counts, class balance, path completeness, months/sessions, and
+   fold support;
+8. stop before model training if support is inadequate.
+
+Only a separate later step may fit paired control/treatment models after this
+target-quality gate passes. TEST, holdout, prospective outcomes, P&L, shadow
+mode, demo execution, and live trading remain sealed.
+
+## Paired M1 screening-target quality result (7 August 2026)
+
+Decision: `TARGET_SUPPORT_PASSED_RUN_LOCKED_PAIRED_MODELS_NEXT`.
+
+The target builder selected 104,121 five-minute/base-quality-OK checkpoints
+across 464 dates and generated one shared LONG/SHORT record for both experiment
+arms. It used only the locked IC Markets Standard M1 BID bars, recorded
+spreads, one tick of slippage per side, and zero separate Standard commission.
+
+Complete future paths are 102,703/104,121 at 15 minutes, 98,457/104,121 at 60
+minutes, and 81,589/104,121 at 240 minutes. The lower 240-minute ratio is mostly
+the deliberate broker-local-day crossing censor (21,618 rows), not unexplained
+missing data (914 rows). The closure rule is intentionally conservative so a
+four-hour target cannot pretend a normal daily closure was continuous trading.
+
+Target support passed before model fitting. All LONG and SHORT horizons have
+both classes in all five validation folds. The minimum observed fold support
+is 11,181 rows with at least 4,719 positives and 4,766 negatives, far above the
+locked 500/100/100 requirements. All six side/horizon packages may therefore
+enter the same frozen paired model comparison.
+
+This does not mean results improved. Balanced targets merely mean the model is
+not being asked to learn from an empty or one-class sample. No predictions,
+AUC, calibration, magnitude error, paired improvement, P&L, or profitability
+result exists yet. Current status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`RUN_LOCKED_PAIRED_CONTROL_TREATMENT_MODELS`.
+
+The next implementation must train control and treatment on exactly the same
+development rows and shared targets for each LONG/SHORT horizon. It must use
+the frozen five expanding folds, nested fit/calibration chronology, fixed
+histogram-gradient-boosting budget, identical seeds and weighting choices, and
+predeclared absolute plus paired gates. A failure closes this hybrid
+information hypothesis without threshold rescue. TEST, holdout, prospective
+outcomes, portfolio P&L, shadow mode, demo orders, and live orders remain
+forbidden.
+
+## Paired hybrid information-ablation result (7 August 2026)
+
+Decision: `REJECT_HYBRID_CONTEXT_HYPOTHESIS_AND_CLOSE_WITHOUT_RETUNING`.
+
+The full 50-feature price-control versus 148-feature hybrid-treatment
+comparison completed on the shared 104,121-row target set. All 300 frozen
+arm/fold/target units were executed with resumable hashes. The two arms used
+identical rows, targets, folds, model complexity, seeds, weighting choices,
+calibration rules, and validation gates.
+
+No side/horizon package passed. The result is not caused by an undersized or
+one-class dataset: all binary evaluations passed support. The models simply
+did not separate future outcomes reliably:
+
+- binary AUC gate: 0/60 passed;
+- Brier improvement over training prior: 0/60 passed;
+- log-loss improvement over training prior: 0/60 passed;
+- top-decile lift: 5/60 passed;
+- expected-calibration-error: 58/60 passed;
+- regression MAE improvement over training median: 8/90 passed;
+- regression residual-interval coverage: 90/90 passed;
+- complete fold packages: 0/30 passed.
+
+Calibration passing while Brier/log loss and AUC fail means the probabilities
+are mostly honest about uncertainty but contain no useful discrimination. The
+model generally behaves like a well-calibrated near-prior estimate, not a
+directional/path forecasting edge.
+
+Some 240-minute treatment comparisons improved AUC relative to control, but
+mean treatment AUC remained approximately 0.50--0.51. The protocol requires
+both absolute quality and paired improvement, so a small relative improvement
+over another weak model is correctly rejected.
+
+This result closes only the frozen hypothesis: XAGUSD, US500, US30 and the
+selected FRED context, encoded by the locked 98 fields and learned by the fixed
+histogram-gradient-boosting family for these targets. It does not prove all
+XAUUSD approaches impossible. It does prohibit post-result threshold rescue,
+greater complexity, or another seed/search variation under the same hypothesis.
+
+No deployment model was selected or persisted. TEST, holdout, prospective
+outcomes, portfolio P&L, trade-plan simulation, shadow mode, demo execution,
+and live trading remain sealed. Current status is still
+`NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`WRITE_IMMUTABLE_HYBRID_ABLATION_CLOSEOUT`.
+
+The next implementation must preserve this negative result as a hash-bound
+research decision and return to the information-direction gate. Any later
+experiment must be a genuinely new, predeclared information hypothesis. It
+cannot silently retune this feature set/model/target combination after seeing
+the failure.
+
+## Blueprint-aligned end-to-end research reset (9 August 2026)
+
+Decision: `LOCK_END_TO_END_DECISION_DESIGN_BEFORE_NEW_LABELS_OR_TRAINING`.
+
+The immutable protocol
+`data/research_protocols/xauusd/end_to_end_decision/`
+`icmarkets-xauusd-end-to-end-reset-v1-20260809-01` now replaces the fragmented
+sequence of isolated forecast-component experiments as the controlling research
+direction. It does not erase their negative evidence; it hash-binds and closes
+the latest hybrid branch without allowing post-result rescue.
+
+The corrected research question is no longer merely “will one predefined path
+component occur?” At each completed M5 flat-market checkpoint, independently
+estimate LONG and SHORT after-cost opportunity distributions and compare them
+against `WAIT` and `NO_TRADE`. If a simulated position exists, update evidence at
+completed M1 checkpoints and choose `HOLD`, `REDUCE`, or `EXIT` subject to a hard
+deterministic risk boundary.
+
+M1/M5 are the timing layers, M15/M30 describe local structure, and H1/H4/D1 are
+context. None of the higher timeframes must point in the same direction. Fixed
+2/5/10/15/30/60/240/1440-minute horizons describe a possible path; they are not
+automatic close times.
+
+The future model portfolio is explicitly specialist-based:
+
+1. market-state/liquidity/event/out-of-distribution context;
+2. independent LONG and SHORT probabilities plus return quantiles;
+3. MFE/MAE and stop-before-target path distributions;
+4. censored time-to-event and signal-decay estimates;
+5. spread, slippage, commission, and fill-risk estimates;
+6. a meta-policy trained only on out-of-fold specialist forecasts and compact
+   regime/quality/cost inputs.
+
+Forecast quality alone will not promote a candidate. Validation must also use
+the event-driven bid/ask simulator with spread, commission, slippage, latency,
+gaps, stops, and broker constraints. A complete candidate must be calibrated,
+have positive expectancy under stressed costs, remain within the owner-approved
+risk budget, survive across time/session/regime slices, avoid dependence on one
+month/event, and materially beat no-trade/naive/simple-rule references.
+
+No new model was trained by this reset. TEST, holdout, prospective outcomes,
+P&L, shadow mode, MT5, and orders remain closed. Therefore this is a design
+correction, not evidence that prediction or profitability improved.
+
+### Controlling next gate
+
+`BUILD_DECISION_EPISODE_DATASET_CONTRACT_WITHOUT_TRAINING`.
+
+Before opening new targets, freeze exactly how one candidate episode is created:
+decision timestamp, executable bid/ask entry, candidate stop/target references,
+waiting triggers, path/censoring rules, dynamic supervision rows, split/embargo
+boundaries, available feature families, and the simulator metrics. Only after its
+metadata and leakage audit passes may a separate implementation build development
+labels. Model fitting remains forbidden at the next gate.
+
+## Decision-episode dataset contract result (10 August 2026)
+
+Decision: `CONTRACT_LOCKED_RUN_SOURCE_CAPACITY_AUDIT_NEXT`.
+
+The contract
+`data/research_protocols/xauusd/decision_episode_contract/`
+`icmarkets-xauusd-decision-episode-contract-v1-20260810-01` is now immutable and
+bound to the end-to-end reset. This is the first artifact in the revised branch
+that defines entry and open-position research as one connected episode rather
+than unrelated model targets.
+
+The policy checkpoint is each completed M5 bar. Both sides receive identical
+available information, but LONG and SHORT executable paths are measured
+independently. LONG uses ask entry/bid exit; SHORT uses bid entry/ask exit. Open
+counterfactual episodes are re-evaluated on completed M1 checkpoints. M15/M30 and
+H1/H4/D1 remain features/context rather than mandatory directional filters.
+
+The contract teaches paths rather than a predetermined trade answer:
+
+- continuous endpoint, MFE, MAE, time, barrier, and waiting-probe outcomes;
+- structure and volatility stop references plus non-forced 1R/2R/3R zones;
+- no “best hindsight exit minute” label;
+- no preassigned `HOLD`, `REDUCE`, or `EXIT` action;
+- hard-stop touch ends an episode, so a later recovery cannot turn a stopped
+  counterfactual into a winner;
+- horizon-specific censoring preserves valid short paths while rejecting missing,
+  stale, crossed, ambiguous, closure-crossing, boundary-crossing, or financing-
+  incomplete paths.
+
+The Standard cost correction remains in force: separate commission is zero,
+recorded spread is charged, base slippage is one point per side, and later
+economic validation must use 1x/1.5x/2x cost stress. Tick confirmation is required
+before any economic promotion because M1 OHLC cannot always determine which
+intraminute barrier occurred first.
+
+No evidence about predictability or profitability was produced. No rows, prices,
+labels, models, TEST, holdout, prospective outcomes, P&L, shadow state, MT5
+connection, or orders were opened. Current status remains
+`NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`AUDIT_DECISION_EPISODE_SOURCE_CAPACITY_WITHOUT_TARGETS`.
+
+The next implementation will answer whether the existing immutable sources can
+actually support this contract before expensive label construction. It may count
+timestamps, completed M5 checkpoints, hourly/event seeds, months/folds, expected
+horizon completeness, scheduled closure exposure, and tick/M1 coverage using
+metadata only. Price fields and outcomes remain forbidden. If capacity fails,
+revise the contract before seeing labels; if it passes, separately authorize a
+development dataset builder.
+
+## Decision-episode source-capacity conclusion (10 August 2026)
+
+Result: `CAPACITY_PASSED_SOURCE_READY_FOR_DEVELOPMENT_BUILD_PROTOCOL`.
+
+The immutable result is
+`data/research/xauusd/decision_episode_capacity/`
+`icmarkets-xauusd-decision-episode-capacity-v1-20260810-02`. It is bound to the
+locked episode contract and hash-verifies 999,527 M1 timestamps plus 64
+compressed-tick chunks without decoding prices or tick payload records.
+
+All declared capacity gates passed: 197,006 M5 checkpoints, 15,946 hourly
+episode seeds, 33 complete months, 20 possible expanding folds, 16,959
+tick-covered checkpoints, and sufficient uninterrupted timestamp paths from 2
+through 240 minutes. The possible two-sided open-position supervision ceiling is
+7,090,640 rows.
+
+The data architecture is therefore:
+
+- long-history M1 is the broad development tier;
+- the 8.608% tick-overlap subset is the execution-fidelity tier used to measure
+  M1 proxy error and resolve intraminute ordering where possible;
+- horizons 2/5/10/15/30/60/240 are eligible for the first development build;
+- continuous 1,440-minute labels are excluded because the broker's daily metals
+  closure makes all such paths discontinuous;
+- a future overnight/D1 branch must explicitly model closure gaps and financing
+  instead of silently treating absent quotes as a continuous path.
+
+This result answers only “is there enough correctly ordered source coverage to
+build the revised experiment?” The answer is yes. It does not answer whether
+the paths are predictable or profitable. No price-derived labels, model,
+accuracy, TEST, holdout, prospective outcome, P&L, shadow decision, or order was
+opened. Status remains `NO_MODEL_APPROVED_FOR_TRADING`.
+
+### Controlling next gate
+
+`LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL`.
+
+The next protocol must freeze the actual development builder before targets are
+created: source hashes, M5 flat rows, hourly M1 supervision seeds, independent
+LONG/SHORT paths, 2-240-minute horizons, M1 proxy rules, tick-correction subset,
+censoring, expanding folds, feature families, row schemas, and quality gates.
+That protocol is still a no-training step. Only after it passes may a later
+builder decode development prices and construct labels.
+
+## Price-action and market-structure refinement (12 August 2026)
+
+The research direction is refined from generically “graph aware” to explicitly
+graph/price-action first. This aligns with the blueprint's compact feature
+starter set and market-structure sections; the authoritative blueprint does not
+need modification. The next gate and all safety boundaries remain unchanged.
+
+### Research hypothesis
+
+Previous candidates did not establish a tradeable edge using their limited
+target and feature formulations. The new, still-untested hypothesis is that
+causally encoded graph location and developing structure may add information
+beyond raw return/momentum/volatility features. In particular, the same movement
+may imply different risk near resistance, near support, in the middle of a
+range, at a third repeated touch, or after a failed breakout.
+
+This hypothesis is not yet supported by model results. It must be tested rather
+than assumed.
+
+### Frozen starter families for the next protocol
+
+1. **Raw path and candle state**: side-correct price/return, OHLC body/range/wick,
+   gaps, MFE/MAE-compatible path inputs, time, and completed-bar identity.
+2. **Volatility**: ATR/true-range and realized-volatility level, ratio,
+   expansion/contraction, and volatility-scaled distance.
+3. **Causal pivots and developing turns**: multi-scale confirmed pivots with
+   confirmation availability timestamps plus candidate-turn distance, approach,
+   slowing/acceleration, and early rejection state.
+4. **Structural sequence**: HH/HL/LH/LL, structural break, failed break,
+   weakening, and time/distance between swings.
+5. **Zones and repeated tests**: support/resistance clustering, equal highs/lows,
+   prior session/day/week references, touch count, age, reaction magnitude,
+   distance, double/triple-top/bottom and third-touch state.
+6. **Trendlines/channels**: causal pivot-fitted upper/lower boundaries, slope,
+   width, boundary distance, touch count, widening/narrowing, third touch,
+   rejection, breach, and return.
+7. **Range/breakout state**: range position, compression/expansion, breakout,
+   retest, failed breakout, and timed breach-and-reclaim proxy.
+8. **Compact transforms**: EMA/SMA distance/slope, RSI level/slope and causal
+   divergence, Bollinger width/position, and Donchian position/break. These are
+   measurements, never automatic trade rules.
+9. **Execution/context**: observed spread, estimated slippage, broker tick
+   activity/rate where available, session, market-hours/rollover, quote/data
+   quality, and event/macro context.
+10. **Multi-timeframe representation**: M1/M5 timing, M15/M30 local structure,
+    and H1/H4/D1 context with no forced directional agreement.
+
+### Pattern representation rule
+
+Do not create a large independent pattern-vote library. Named formations are
+derived explanations over shared measurements. A three-touch resistance setup,
+for example, requires past-only swing/zone/touch/pullback information and current
+rejection-versus-breakout evidence. The current third turn remains a prediction;
+future confirmation candles may be targets but never entry-time features.
+
+### Controlled ablation order
+
+Development evaluation must compare nested predeclared families:
+
+1. raw candle/path/time and executable-cost baseline;
+2. baseline plus pivots/zones/structure/channels/retests;
+3. previous stage plus compact technical transforms;
+4. previous stage plus execution/session/quality context;
+5. previous stage plus event/macro context.
+
+Lookbacks are a small declared grid. Correlated features are clustered or
+regularized, transformations are fitted on each training fold only, and a family
+is retained only for stable later-fold improvement. No family may be rescued by
+reading TEST, holdout, or prospective outcomes.
+
+### Explicit deferrals
+
+The first build does not include every named candlestick pattern, harmonic
+patterns, Elliott Wave, a broad Fibonacci grid, every technical indicator,
+volume-profile claims unsupported by CFD data, or chart-image deep learning.
+These require separate future hypotheses and ablations.
+
+### Unchanged next implementation
+
+`LOCK_DECISION_EPISODE_DEVELOPMENT_BUILD_PROTOCOL` must turn the starter families
+into exact versioned algorithms, schemas, timestamps, quality rules, source
+hashes, fidelity tiers, and folds. It remains a no-price-opening/no-target/no-
+training protocol lock. The subsequent dataset builder—not this planning change—
+will construct development features and two-sided path outcomes.
+
+## Setup-identification layer added to the graph-first plan (12 August 2026)
+
+The controlled graph registry alone is necessary but not sufficient for an
+explainable strategy. A setup-identification layer is now required between graph
+state and final policy evaluation. It must answer “what recognizable opportunity
+is forming and what evidence would trigger or invalidate it?” without turning
+that answer into an automatic order.
+
+### Initial setup families
+
+The next protocol must define causal algorithms for:
+
+1. trend pullback/continuation;
+2. repeated support/resistance or channel-boundary rejection;
+3. breakout/retest;
+4. failed breakout or breach-and-reclaim;
+5. range reversal;
+6. structural transition/reversal.
+
+Double/triple tops and bottoms and third-touch entries are representations within
+the repeated-zone specialist, not separate strategy votes. Likewise, channel
+touches use the shared causal pivot/boundary representation.
+
+### Setup lifecycle contract
+
+Every setup/side/checkpoint must produce causal strength measurements and exactly
+one state: `ABSENT`, `FORMING`, `TRIGGERED`, `FAILED`, `INVALIDATED`, or `EXPIRED`.
+The protocol must define the information required for every transition and when
+that information became available. A later candle may confirm an outcome but
+cannot be backdated into an earlier feature row.
+
+`TRIGGERED` means only that declared observable evidence exists. It does not
+authorize entry. `FORMING` may support `WAIT`. `FAILED` or `INVALIDATED` may
+support the opposite side or no trade, but never does so automatically.
+
+### Dual-path evaluation rather than a rigid setup gate
+
+The development experiment must retain both:
+
+- setup specialists that evaluate understandable opportunity families; and
+- a broad checkpoint model that evaluates every eligible M5 checkpoint.
+
+Consequently, `setup = ABSENT` cannot force `NO_TRADE`, and `setup = TRIGGERED`
+cannot force a trade. The eventual meta-policy compares out-of-fold specialist
+forecasts and broad-model forecasts with costs, uncertainty, quality, and risk.
+This tests whether setup knowledge adds value without preventing discovery of
+non-catalogued opportunities.
+
+Regime is also probabilistic context, not a rigid first gate. Trend, range,
+volatility-transition, liquidity, and event-state probabilities may influence
+specialists and the final policy, but one hard regime classification cannot
+silence every other hypothesis.
+
+### Forecast contract remains distributional
+
+For LONG and SHORT independently, the planned outputs remain:
+
+- endpoint net-return distributions across 2/5/10/15/30/60/240 minutes;
+- MFE and MAE distributions and times;
+- stop-before-zone probabilities across predeclared causal geometries;
+- continuation, reversal, failure, invalidation, and signal-decay probabilities;
+- waiting/pullback opportunity and expected entry improvement;
+- uncertainty and out-of-support state.
+
+Fixed TP-before-SL is retained as a specialist diagnostic, not elevated into the
+whole strategy. Targets remain optional zones, the hard stop remains
+deterministic, and open-position management remains dynamic.
+
+### Required setup ablations
+
+The development plan must compare chronologically:
+
+1. broad checkpoint model without setup features;
+2. each setup specialist as an explainable standalone reference;
+3. broad model plus out-of-fold setup strengths/states;
+4. leave-one-setup-family-out variants;
+5. setup layer before and after compact technical transforms;
+6. setup layer before and after execution/session/event context.
+
+The outcome is still unknown. This refinement supplies a clearer trading
+architecture; it is not evidence that any setup predicts XAUUSD or earns money.
+The next implementation remains the no-training development-build protocol lock.
+
+
+Private local October 23 audit note (exclude from publication): Unresolved P2 entry-linking case: a new EXTRA instruction can be blocked by a newer unexecuted signal even with an older same-side group open. Analyze entry eligibility separately from management ownership; no policy or runtime changes made. ML work is unrelated to this rejection. See current_project_handoff.md for evidence.
+
+
+## October 30: read-only investigation of management-expiry pause
+
+At 11:51 UTC (17:51 Dhaka), status showed EXECUTION_PAUSED,
+last_error P2_MANAGEMENT_EXPIRED, heartbeat age 0.2 seconds and Telegram
+collection active. No stop/restart/resume or broker mutation performed.
+The saved account/position snapshot is stale while execution is paused; it
+reports two positions, last reconciled 10:23:58 UTC, not a fresh MT5 inventory.
+
+Local provisional record for message 19323 links to OPEN 19322. Two 0.03 SELL
+allocations were filled at 10:23:20/22 UTC. Later details planned SL4000 and
+TP3980/3970, with deadline 10:24:06.069896 UTC. First SLTP intent was persisted
+ATTEMPTED/send_count=1 at 10:24:02.760110, quote time 10:24:01.272; no retcode
+or confirmed result and no second-allocation amendment exists. Detail batch
+is PARTIAL_OR_BLOCKED with P2_MANAGEMENT_EXPIRED and empty outcomes.
+
+Code inspection: NativeBroker._manage_once marks ATTEMPTED before its last
+deadline/quote-age check. That check can raise P2_MANAGEMENT_EXPIRED before
+order_send, but its exception handler still writes engine.stop, leaving an
+apparently uncertain attempt and pausing all execution. This code can confuse
+known-unsent expiry with actual send uncertainty. The saved error combines
+deadline and stale-quote conditions, so artifacts do not distinguish which
+clock condition fired. No evidence here of a parser failure or broker rejection.
+
+Next repair: distinguish pre-send expiration/quote staleness from submitted
+uncertainty, preserve durable evidence, and test delayed preflight/persistence
+with both allocations and subsequent signals. Do not change approved timing,
+risk settings, revive old instructions, or restart the controller implicitly.
+Diagnostic only this turn; no runtime fix or new test result claimed.
+
 
 <!-- management-unsent-20261030-start -->
 ## October 30: P2 execution timing repair, independent of ML
@@ -4659,6 +8626,7 @@ Product-only checkpoint (Nov 7) — The product account and two-broker acceptanc
 Telegram product handoff (November 7) — [Local PC, live server and payment/email status](product_remaining_work.md#november-7-customer-onboarding-and-worker-evidence--current-checklist). The Telegram acceptance audit and product tests are separate from research.
 
 Separate Telegram product checkpoint — [single-installation acceptance and remaining gates](product_remaining_work.md#shared-mt5-base-acceptance--november-7-current). No ML or strategy parameter changes.
+
 
 ## November 7 continuation — fresh terminals and worker recovery
 
@@ -4707,6 +8675,7 @@ Local PC 8.4f/8.6c.3b onboarding/activation passed for owner Exness, owner IC Ma
 
 Windows execution hosting is independent of web-server lifetime. Activated accounts restore approved terminals, reconcile and require fresh broker observations before replacing interrupted workers. Three-demo-account fault testing and focused regressions are documented in [recovery acceptance](product_recovery_20261108.md). This closes the earlier local host-lifetime/cold-recovery implementation gap; it does not complete market-open 8.6c.3c/8.8c sequence/open-exposure recovery acceptance, 8.5e attribution, 8.6g capacity or 2.1–2.2 trading-day audit. Live server 8.7–8.8 and Payment + email remain separate. Risk parameters, lot defaults/overrides and ML code/data are unchanged.
 
+
 2026-11-19 — Product track · 8.4f Exness referral verification is implemented locally. Next is host deployment and customer onboarding acceptance. [Phase 8.4f runbook](product_exness_partner_verification.md)
 
 2026-11-19 — Product plan 8.4f / 8.7: owner report-access deployment check verified locally. Next is Windows VPS acceptance. Operational 8.6e–f / 8.8c: demo runner amendment expiry confirmed; characterize timing before considering performance changes. [Verification runbook](product_exness_partner_verification.md)
@@ -4732,3 +8701,105 @@ Windows execution hosting is independent of web-server lifetime. Activated accou
 2026-11-22 - Product 8.4f / 8.3: first-submit duplicate rejection passed with a live referred pair and isolated test invoices. See the billing plan.
 
 2026-11-23 · Product account lifecycle only (8.4 / 8.6e–f / 8.8c). [Terminal cleanup and Windows acceptance](product_account_self_service.md#terminal-cleanup-and-retry).
+
+November 23, 2026 · Local PC, 8.6e–f / 8.8c. First setup with zero balance passed on one verified real account through the no-order preparation path. Payment-triggered worker start still requires a separate observed heartbeat. This repair changes no strategy parameters.
+
+November 23, 2026 · Local PC 8.3 / 8.6e–f / 8.8c. Customer manual package settlement from a confirmed off state to a listening real worker passed in the actual panel and backend, with zero native sends. This completes the local manual-payment acceptance case. It provides no external gateway or deployment evidence.
+
+November 23 · Local PC, existing phases 8.2 / 8.3 / 8.5e. Customer package identification, history, panel navigation and owner billing edits are product UI work. The trade report uses the existing broker accounting records and customer scope. These checks provide no additional broker-execution or research evidence.
+
+November 24 · Local PC, existing 8.2 panel review. Responsive panel and maintenance layouts, compact machine and billing edits, invoice navigation and signal history are covered in the UI audit and handoff. Browser scenarios use synthetic accounts and test services.
+
+November 24 · Local PC · 8.2 / 8.4f. All 84 panel, billing browser and host setup tests passed together in 606.082 seconds. The first rerun exposed a dropped status refresh after Exness verification. Overlapping requests now share a follow-up read and the regression holds the stale response until the decision changes. The visual audit rendered 420 views and recorded no issues. No known coding or testing items remain for this local panel review. Evidence: data/product_platform/browser/panel-full-after-refresh-fix.log and data/product_platform/browser/full-ui-audit/.
+
+November 24 · Local PC · 8.2 session navigation. The combined panel, customer billing, host setup and account identity suites passed all 173 tests in one run (754.704 seconds). The isolated browser checks covered both signed-in roles, signed-out routes, server-side expiry, incomplete MFA, cross-tab sign-out and a normal restart with the same Chromium profile. After reloading the local web process, anonymous HTTP checks confirmed private no-store responses on home and pricing and an Accounts redirect to login. Evidence: data/product_platform/browser/public-session-regression.log.
+
+
+November 25 · Local PC · 8.2 panel presentation. The owner and customer account detail view uses the selected account as its title and shows login verification separately from live automation status. The responsive inventory now includes the website content editors and public documents. See the November 25 account detail entry in current_project_handoff.md for the audit outcome.
+
+
+November 25 · Local PC · 8.6e–f shared-feed recovery. A persisted invalid timestamp no longer traps the collector in a restart loop. Verified archival of the 215-message backlog with zero database deliveries and restored the owner account to Listening for signals. The first natural post-recovery receipt remains an observation. See current_project_handoff.md for evidence.
+
+
+2026-11-25 · Existing 8.4f / 8.7 local panel verification. Manual affiliation checks show the result directly above their button. The local isolated tests cover a missing partner listing and a successful affiliation check. No new trading research phase or broker acceptance run was required.
+
+
+2026-11-25 · Existing local 8.4f / 8.7 panel work. The redesigned account connection page passed its isolated desktop, tablet and mobile checks, including the missing-affiliation and successful verification states.
+
+
+### 2026-11-25 · Billing overview and invoice checkout
+
+Existing phases 8.3 / 8.4 cover navigation from billing to an outstanding invoice and checkout. The no-gateway path, remaining balance and access checks have local test coverage. Collecting a live online payment still requires an enabled payment provider.
+
+
+### 2026-11-25 · Direct payment and renewal
+
+Existing billing phases 8.3 / 8.4 include direct customer checkout, renewal and scheduled-change navigation. Live money collection remains pending gateway configuration.
+
+
+### 2026-11-25 · Payment invoice and provider handoff
+
+Within 8.3 / 8.4, existing-invoice payments now hand off from one customer action when a provider is configured. The local invoice remains available to read or print, including while online payments are unavailable. Live payment acceptance still depends on gateway activation.
+
+
+### 2026-11-25 · Panel card and button colors
+
+The existing local panel UI checks now include rendered card and button colors for both appearances across the owner and customer route inventory.
+
+The same local UI check now covers links styled as buttons and flags action fills outside the selected palette. The directory interaction test checks Manage packages at rest, on hover and with keyboard focus.
+
+The local panel palette check covers error and destructive states, account notices and billing badges in both appearances.
+
+Local panel checks cover the account tool links in both appearances on cards and details, including hover and keyboard focus.
+
+Local UI acceptance now requires translucent scarlet error surfaces and destructive controls in both panel appearances, including the validation response and overdue-payment access block.
+
+## Local panel · Seasonal package presentation
+
+The six approved discount cards use isolated, catalogue-only styles on the public and panel screens. Deployed acceptance includes shipping the stylesheet and WebP files with billing migration 0033. The pending external sandbox checkout and the two-account worker-start acceptance remain separate from this UI change.
+
+Local billing maintenance on 27 November 2026 updated catalogue editing and USD pricing. Migration 0035 was applied locally. See [the catalogue handoff](billing_change_impact.md#editing-a-catalogue-package).
+
+Local panel verification on 27 November 2026 covered first-payment deadlines and sandbox settlement. See [the billing change map](billing_change_impact.md#invoice-deadline-and-first-payment).
+
+Local billing acceptance now includes an enrolled sandbox receipt under review and its customer-facing status. Production funding and the two-account activation test remain separate acceptance steps.
+
+Local billing UI coverage now distinguishes an initial unactivated purchase from an expired renewal and exercises the existing-checkout link from subscription settings.
+
+Local billing audit extended to catalogue choices, sign-in landing, renewal reminders and the customer directory. The local Duo invoice was inspected without settlement. The two-listener acceptance test still requires eligible broker accounts.
+
+Local panel verification includes desktop and mobile rendering of a first package payment under review. The two-account listener test still depends on two eligible trading accounts.
+
+Local panel acceptance covered the unpaid first-invoice registration gate and two available subscription slots after sandbox simulation. Live two-account activation remains a separate test.
+
+Local billing acceptance now covers switching packages before activation. This display fix does not settle invoices or qualify a trading account for the two-listener acceptance test.
+
+## Subscription acceptance follow-up · 27 November
+
+Local subscription and payment evidence is in [billing acceptance](billing_acceptance_20261127.md). The next external checks are a funded production receipt and the two-account listener acceptance when eligible Exness accounts are available. This work changes billing and its screens. It does not supply trading or research performance evidence.
+
+## Signal execution repair · December 1
+
+The [December 1 signal execution repair](signal_repair_plan_20261201.md) covers XAUUSD channel order handling. The per-message lookup measurement covers offline parsing. Broker dispatch throughput still needs a separate test.
+
+December 2 local execution controls: owner-managed entry stop and resume now act independently of exposure cleanup. Synthetic worker tests and panel browser coverage are recorded in the [trade controls handoff](trade_controls_and_signal_dispatch_20261202.md#independent-entry-permissions--december-2).
+
+December 2. [Three-target gold signals](trade_controls_and_signal_dispatch_20261202.md#three-target-gold-signals) documents the new forward execution rule. Historical research baselines keep their original policies.
+
+December 2. [Stop change followed by extra entries](trade_controls_and_signal_dispatch_20261202.md#stop-change-followed-by-extra-entries) covers deterministic handling of a compound channel message. The proposed model fallback remains a separate future change.
+## December 3 paired execution measurement
+
+Ajay Demo 3 confirmed two real demo fills from an isolated short buy instruction. The measured 91 ms native start gap proves overlapping submission at this terminal. A separate populated-ledger read-only profile measured the cost of reconciling 63 historical attempts. Production latency distributions and natural Telegram-entry latency need their own measurements. See the December 3 handoff.
+
+
+December 3 latency work: the monitoring pass now performs one fewer full account snapshot. Connected timing and fleet load acceptance remain open.
+## Deployment Phase 3 worker onboarding
+
+The LAN worker now supports installer download and owner code approval. Physical second-host heartbeat, demo login and boot recovery remain acceptance steps. [Deployment runbook](lan_worker_phase3.md)
+
+
+Deployment Phase 3 now targets the main customer queue. The private gateway, operating-system startup and reviewed broker inheritance were verified on the main PC. Physical PC2 pairing and MT5 login remain open. See docs/lan_worker_phase3.md.
+
+Deployment Phase 3 PC2 acceptance: the retired-worker archive retry passed local Windows lock tests. Physical enrollment and its first main-project heartbeat still require a fresh installer run on PC2.
+
+2026-12-09 panel update: the Windows terminal inventory was exercised with 500 test installations across hosts, including the last page in mobile Chromium. This verifies inventory browsing. Physical PC2 terminal launch and broker login remain separate deployment checks.

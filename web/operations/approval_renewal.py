@@ -2,20 +2,22 @@
 from copy import deepcopy
 from datetime import datetime, timedelta
 
+from billing.services import owner_plan_exempt
 from . import account_configuration as config
 from .models import AccountConfiguration, ConfigurationEvent, TerminalPreparation
 
 
-def renew_expired_for_resume(account, approval, actor, now):
-    """Explicit Resume only, under the runtime-control account lock.
-
-    Extend the last approved policy, never substitute a newer broker preset.
-    The supervisor still has to reconcile trades before launching the worker.
-    """
+def renew_bound_approval(account, approval, actor, now, *, owner_maintenance=False, worker_id=None):
+    """Under the account lock, reissue the exact approved manifest with a bounded deadline."""
     from django.core.exceptions import ValidationError
     from worker_gateway.models import Credential
     from .entry_access import subscription_access
-    if not approval or approval.expires_at > now:
+    if not approval:
+        return
+    if owner_maintenance and not owner_plan_exempt(account.owner):
+        return
+    horizon = now + timedelta(days=1) if owner_maintenance else now
+    if approval.expires_at > horizon:
         return
     if (not approval.enabled or not approval.actor.is_active or not approval.actor.is_superuser
             or not subscription_access(account, at=now)['eligible']):
@@ -33,10 +35,14 @@ def renew_expired_for_resume(account, approval, actor, now):
     except (KeyError,TypeError,ValueError):
         raise ValidationError('CONFIGURATION_CHANGED') from None
     key = Credential.objects.filter(pk=row.manifest.get('key_id'), active=True, worker__active=True).first()
+    if worker_id is not None and (not key or str(key.worker_id) != str(worker_id)):
+        raise ValidationError('ACCOUNT_CREDENTIAL_BINDING_CHANGED')
     if not key or key.expires_at <= now + timedelta(minutes=5):
         raise ValidationError('The secure worker connection has also expired. An administrator must renew the account connection before resuming.')
     manifest = deepcopy(row.manifest)
     expiry = min(key.expires_at, now + timedelta(days=7))
+    if expiry <= approval.expires_at:
+        return
     manifest['expires_at'] = expiry.isoformat()
     enrollment, slot, _, _ = config.binding(account, manifest, now)
     if (enrollment.version != approval.enrollment_version or slot.pk != approval.slot_id
@@ -48,19 +54,25 @@ def renew_expired_for_resume(account, approval, actor, now):
         prepared_at=row.prepared_at, account_key=row.account_key, recovery_result=row.recovery_result,
         renewal_preset=row.renewal_preset, renewal_policy_digest=row.renewal_policy_digest,
         code='ACCOUNT_PERMISSION_RENEWED')
+    if approval.expires_at <= now:
+        from .live_signals import retire_expired_permission_deliveries
+        retire_expired_permission_deliveries(account.pk, at=now)
     config.write_manifest(successor, f'{account.pk}.{successor.digest}.json')
     approval.manifest_digest = successor.digest
     approval.expires_at = expiry
     approval.save(update_fields=['manifest_digest', 'expires_at'])
     row.state = 'SUPERSEDED'
     row.save(update_fields=['state'])
-    ConfigurationEvent.objects.create(configuration=successor, actor=actor, action='resume_renew', code=successor.code)
+    ConfigurationEvent.objects.create(configuration=successor, actor=actor,
+                                      action='renew' if owner_maintenance else 'resume_renew', code=successor.code)
 
 
 def renew_if_delegated(account, approval, worker_id, now):
     # The caller holds the account lock and has validated the existing worker epoch.
     if not approval.enabled or account.environment not in ('demo','live') or not now < approval.expires_at <= now + timedelta(days=1):
         return
+    if owner_plan_exempt(account.owner):
+        return renew_bound_approval(account, approval, approval.actor, now, owner_maintenance=True, worker_id=worker_id)
     row = AccountConfiguration.objects.select_related('renewal_preset__actor').filter(
         account=account, state='APPROVED', digest=approval.manifest_digest).first()
     if not row or not row.renewal_preset_id:

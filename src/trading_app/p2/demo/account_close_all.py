@@ -157,6 +157,39 @@ class CloseAllExecutor:
             if job['ever_authorized']:raise ValueError('OWNER_CLOSE_JOURNAL_MISSING')
             state={'effects':[]};ledger['commands'][command]=state;atomic_json(self.path,ledger)
         positions,pending=self.snapshot()
+        scope=job.get('target','legacy')
+        if scope not in ('legacy','positions','limits') or (
+            (job.get('status')=='OWNER_CLOSE_SCOPED')!=(scope!='legacy')
+            or state.get('scope','legacy')!=scope and ('scope' in state or state['effects'])):
+            raise ValueError('OWNER_CLOSE_SCOPE_CHANGED')
+
+        def eligible(positions,pending):
+            if scope=='legacy':return [('cancel',p) for p in pending]+[('close',p) for p in positions]
+            if scope=='positions':return [('close',p) for p in positions]
+            return [('cancel',p) for p in pending if p.type in (2,3)]
+
+        def target_id(kind,p):
+            return [p.ticket,p.identifier if kind=='close' else p.type]
+
+        if scope!='legacy' and 'targets' not in state:
+            if deadline<=self.b.clock():
+                return dict(status='EXPIRED',positions=len(positions),pending=len(pending),unresolved=0,
+                            affected=0,matched=0,remaining=0,observed_at=self.b.clock().isoformat())
+            requested=timestamp(job['requested_at'])
+            cutoff=requested
+            if getattr(self.b.source,'source_clock','utc')=='icmarkets-server':
+                from trading_app.p2.shadow.quote_capture import icmarkets_us_dst_history_offset
+                cutoff+=icmarkets_us_dst_history_offset(requested)
+            targets=[]
+            for kind,p in eligible(positions,pending):
+                opened=p.time_msc if kind=='close' else p.time_setup_msc
+                if type(opened) is not int or opened<=0:raise ValueError('OWNER_CLOSE_TARGET_TIME_INVALID')
+                if opened<=int(cutoff.timestamp()*1000):targets.append(target_id(kind,p))
+            state.update(scope=scope,targets=targets)
+            atomic_json(self.path,ledger)
+        def candidates(positions,pending):
+            return [(k,p) for k,p in eligible(positions,pending)
+                    if scope=='legacy' or target_id(k,p) in state['targets']]
         for effect in state['effects']:
             if effect['state']=='SENT' and self.proven(effect,positions,pending):
                 effect['state']='PROVEN';atomic_json(self.path,ledger)
@@ -166,8 +199,7 @@ class CloseAllExecutor:
                 effect['state']='SENT';atomic_json(self.path,ledger)
         unresolved=[e for e in state['effects'] if e['state'] in ('SENT','INTENT')]
         if deadline>self.b.clock():
-            candidates=[('cancel',p) for p in pending]+[('close',p) for p in positions]
-            for kind,target in candidates:
+            for kind,target in candidates(positions,pending):
                 previous=[e for e in state['effects'] if (e['kind'],e['ticket'])==(kind,target.ticket)]
                 if any(e in unresolved for e in previous):continue
                 # Bounded retries of proven no-send rejection only. Do not loop
@@ -178,7 +210,8 @@ class CloseAllExecutor:
                 effect=dict(id=str(uuid4()),kind=kind,ticket=target.ticket,
                     identifier=getattr(target,'identifier',0),baseline=baseline,request=request,state='INTENT')
                 state['effects'].append(effect);atomic_json(self.path,ledger)
-                try:grant=self.client.close_grant(binding,self.b.account_key(),self.b.settings.digest,command,effect['id'],fingerprint(request),request)
+                try:grant=self.client.close_grant(binding,self.b.account_key(),self.b.settings.digest,command,effect['id'],fingerprint(request),request,
+                        **({'limit_type':target.type} if scope=='limits' else {}))
                 except Exception:
                     # No broker call was made. A lost grant response is not an
                     # unknown broker send. Preserve the attempt, don't reuse ID.
@@ -191,7 +224,7 @@ class CloseAllExecutor:
                     raise ValueError('OWNER_CLOSE_GRANT_INVALID')
                 fresh_positions,fresh_pending=self.snapshot()
                 fresh=next((p for p in (fresh_pending if kind=='cancel' else fresh_positions) if p.ticket==target.ticket),None)
-                if fresh is None or (kind=='close' and (fresh.identifier!=target.identifier or fresh.volume!=target.volume or fresh.type!=target.type)):
+                if fresh is None or (scope=='limits' and fresh.type!=target.type) or (kind=='close' and (fresh.identifier!=target.identifier or fresh.volume!=target.volume or fresh.type!=target.type)):
                     effect['state']='UNSENT';atomic_json(self.path,ledger);break
                 if kind=='close':
                     refreshed=self.native_request(kind,fresh)
@@ -228,6 +261,24 @@ class CloseAllExecutor:
                 break
         positions,pending=self.snapshot()
         unresolved=sum(e['state'] in ('INTENT','SENT') for e in state['effects'])
+        if scope!='legacy':
+            remaining=candidates(positions,pending)
+            completed=set()
+            for effect in state['effects']:
+                if effect['state']!='PROVEN':continue
+                if scope=='limits' and not any(o.ticket==effect['ticket'] and o.state==2 for o in
+                        rows(self.m.history_orders_get(ticket=effect['ticket']))):continue
+                if any(p.ticket==effect['ticket'] for _,p in remaining):continue
+                completed.add(effect['ticket'])
+            status='COMPLETE'
+            if unresolved or remaining:
+                status='UNCERTAIN' if unresolved else 'PENDING'
+                if deadline<=self.b.clock():status='EXPIRED'
+                elif not unresolved and all(sum(e['ticket']==p.ticket for e in state['effects'])>=3 for _,p in remaining):
+                    status='BLOCKED'
+            return dict(status=status,positions=len(positions),pending=len(pending),unresolved=unresolved,
+                        affected=len(completed),matched=len(state['targets']),remaining=len(remaining),
+                        observed_at=self.b.clock().isoformat())
         if not positions and not pending and not unresolved:
             # Empty snapshots cannot prove an earlier entry wasn't accepted.
             # Reconcile the account's ordinary send ledger before claiming flat.

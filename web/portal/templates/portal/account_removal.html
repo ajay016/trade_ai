@@ -1,6 +1,6 @@
-{% extends 'portal/panel_base.html' %}{% block panel_body %}<main id="content"><a href="/accounts/">← Accounts</a>
-<section class="panel" style="max-width:34rem"><h1>Delete {{ account.label }}?</h1><p>This permanently deletes this account’s saved credentials, trade reports, automation settings and history from SignalDesk. Your broker account stays with your broker.</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<p>SignalDesk closes and removes the terminal it created for this account, then releases the Windows slot. You can check cleanup on Accounts. Your invoices and unpaid dues stay on your profile.</p>
+{% extends 'portal/panel_base.html' %}{% block title %}Delete {{ account.label }} · TradeHum{% endblock %}{% block panel_body %}<main id="content" class="focused-pane"><a href="/accounts/">← Accounts</a>
+<section class="panel focused-task"><h1>Delete {{ account.label }}?</h1><p>This permanently deletes this account’s saved credentials, trade reports, automation settings and history from TradeHum. Your broker account stays with your broker.</p>
+<p>TradeHum closes and removes the terminal it created for this account, then releases the Windows slot. You can check cleanup on Accounts. Your invoices and unpaid dues stay on your profile.</p>
 <form method="post">{% csrf_token %}<label>Type {{ account.label }} to confirm<input name="confirmation" required autocomplete="off"></label>
-<button class="panel-action danger" type="submit">Permanently delete account</button> <a class="panel-action" href="/accounts/">Cancel</a></form></section></main>{% endblock %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="actions"><button class="panel-action danger" type="submit">Permanently delete account</button> <a class="panel-action" href="/accounts/">Cancel</a></div></form></section></main>{% endblock %}

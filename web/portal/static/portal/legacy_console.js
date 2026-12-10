@@ -2,11 +2,13 @@
   const root = document.querySelector('.legacy-console');
   const state = root.querySelector('[data-session-state]');
   if (!state) return;
-  let previous, advancing = false, checking = false;
+  let previous, advancing = false, currentPoll;
   const text = (name, value) => { root.querySelector('[data-field="'+name+'"]').textContent=value ?? 'None recorded'; };
-  async function poll() {
-    if (checking) return;
-    checking = true;
+  function poll() {
+    if (!currentPoll) currentPoll = readStatus().finally(() => { currentPoll = null; });
+    return currentPoll;
+  }
+  async function readStatus() {
     try {
       const response = await fetch('?poll=1', {cache:'no-store'});
       if (!response.ok) throw new Error();
@@ -23,11 +25,22 @@
       text('heartbeat',s.heartbeat); text('mode',s.mode); text('halt',s.halt?'Yes':'No');
       text('request',s.last_request?.result); text('error',s.error); text('recovery',s.recovery);
       text('decision',[s.decision?.message_id,s.decision?.outcome,s.decision?.parse_reason].filter(Boolean).join(' · ') || null);
+      return true;
     } catch {
       advancing=false; previous=null; state.textContent='Status unavailable — refresh to check';
-    } finally { checking=false; }
+      return false;
+    }
   }
-  root.querySelector('[data-refresh]').addEventListener('click', e=>{e.preventDefault();poll();});
+  root.querySelector('[data-refresh]').addEventListener('click', async event => {
+    event.preventDefault();
+    const link = event.currentTarget;
+    if (link.getAttribute('aria-busy') === 'true') return;
+    link.setAttribute('aria-busy', 'true');
+    TradeHumCheckFeedback.show(link, 'Checking controller status…', 'pending', false);
+    const ok = await poll();
+    link.removeAttribute('aria-busy');
+    TradeHumCheckFeedback.show(link, state.textContent, ok ? 'success' : 'error');
+  });
   root.addEventListener('submit', async e=>{
     const form=e.target.closest('.session-actions form');
     if (!form) return;

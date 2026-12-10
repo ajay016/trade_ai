@@ -9,9 +9,48 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .commercial import configure_policy, publish_package, choose_plan, record_payment, payment_balance, cancel_subscription, set_customer_rate, calculate_day, request_paid_access, void_partial_payment
-from .forms import PolicyForm, PackageForm, ProfitPackageForm, TrialForm, MonthlyGraceForm, PaymentForm, SelectionForm, RateForm
+from .forms import PolicyForm, PackageForm, ProfitPackageForm, TrialForm, MonthlyGraceForm, MonthlyPlanForm, PaymentForm, SelectionForm, RateForm
 from .models import BillingPolicy, PackageVersion, Subscription, Invoice, DailyProfit
 from .services import entitlement, extend_trial, subscription_revision
+from .commercial import edit_paid_allowance, revise_package
+
+
+@never_cache
+@require_http_methods(['GET', 'POST'])
+def edit_package(request, package_id):
+    from django.http import Http404
+    denied = access(request, True)
+    if denied:
+        return denied
+    try:
+        plan = PackageVersion.catalogue_record(package_id)
+    except PackageVersion.DoesNotExist:
+        raise Http404 from None
+    if plan.removed_at:
+        raise Http404
+    data = request.POST if request.method == 'POST' else None
+    if plan.billing_type == 'monthly':
+        form = MonthlyPlanForm(data, plan=plan)
+    else:
+        initial = {key:getattr(plan, key) for key in ProfitPackageForm.Meta.fields}
+        form = ProfitPackageForm(data, initial={**initial, 'currency':'USD'},
+                                 instance=PackageVersion(mode='bundle', billing_type='profit_share'))
+    if request.method == 'POST' and form.is_valid():
+        try:
+            terms = form.cleaned_data.copy()
+            if 'description' not in request.POST:
+                terms.pop('description')
+            if not any(key in request.POST for key in PackageVersion.DISCOUNT_FIELDS):
+                for key in PackageVersion.DISCOUNT_FIELDS:
+                    terms.pop(key, None)
+            revised = revise_package(request.user, plan.pk, terms)
+        except (ValidationError, IntegrityError) as exc:
+            form.add_error(None, ' '.join(exc.messages) if isinstance(exc, ValidationError) else 'The package has changed. Reload the catalogue.')
+        else:
+            messages.success(request, f'{revised.name} saved.')
+            return redirect('/packages/')
+    return render(request, 'billing/edit_package.html', {'title':'Edit package','plan':plan,'form':form},
+                  status=400 if form.errors else 200)
 
 
 def access(request, root=False):
@@ -58,7 +97,7 @@ def settings(request, section=None):
         initial = {}
         if active:
             initial = {key:getattr(active,key) for key in ProfitPackageForm.Meta.fields}
-            initial['version'] += 1
+            initial['currency'] = 'USD'
         form = ProfitPackageForm(data, initial=initial, instance=PackageVersion(mode='bundle',billing_type='profit_share'))
     else:
         form = (TrialForm if section == 'trial' else MonthlyGraceForm)(data, instance=policy)
@@ -73,16 +112,25 @@ def settings(request, section=None):
             try:
                 if isinstance(form, PackageForm):
                     terms = dict(form.cleaned_data)
+                    if section == 'profit' and active and 'description' not in data:
+                        terms['description'] = active.description
                     if not legacy:
                         terms.update(billing_type='profit_share', mode='bundle')
-                    publish_package(request.user, **terms)
-                    message = 'Package version published. Existing subscribers keep their terms.'
+                    if section == 'profit' and active:
+                        terms.pop('billing_type', None)
+                        revise_package(request.user, active.pk, terms)
+                    else:
+                        publish_package(request.user, **terms)
+                    message = 'Package saved. Existing subscribers keep their terms.'
                 else:
-                    configure_policy(request.user, **form.cleaned_data)
+                    changes = form.cleaned_data.copy()
+                    if 'trial_description' not in data:
+                        changes.pop('trial_description', None)
+                    configure_policy(request.user, **changes)
                     message = 'Trial settings saved.' if section == 'trial' else 'Monthly grace settings saved.'
             except (ValidationError, IntegrityError) as exc:
                 form.add_error(None, ' '.join(exc.messages) if isinstance(exc, ValidationError)
-                               else 'This package version already exists. Choose a new version.')
+                               else 'Another package already uses that name.')
                 status = 400
         else:
             status = 400
@@ -93,7 +141,7 @@ def settings(request, section=None):
             return redirect({'trial':'trial-settings','monthly':'monthly-settings','profit':'profit-settings'}[section])
         if status == 200 and section == 'profit':
             active = PackageVersion.objects.get(active=True,billing_type='profit_share')
-            initial = dict(form.cleaned_data, version=active.version+1)
+            initial = dict(form.cleaned_data, currency='USD')
             form = ProfitPackageForm(initial=initial,instance=PackageVersion(mode='bundle',billing_type='profit_share'))
 
     return response(request,'billing/settings.html', {'section':section, 'title':titles[section],
@@ -104,10 +152,32 @@ def settings(request, section=None):
         message,status)
 
 
+@never_cache
+@require_http_methods(['GET','POST'])
+def enterprise_card(request):
+    denied = access(request, True)
+    if denied:
+        return denied
+    policy = BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
+    value = policy.enterprise_description
+    error = ''
+    if request.method == 'POST':
+        value = request.POST.get('enterprise_description', '')
+        try:
+            configure_policy(request.user, enterprise_description=value)
+        except ValidationError as exc:
+            error = ' '.join(exc.messages)
+        else:
+            messages.success(request, 'Enterprise card saved.')
+            return redirect('enterprise-card')
+    return render(request, 'billing/enterprise_card.html', {'title':'Edit Enterprise card', 'value':value, 'error':error},
+                  status=400 if error else 200)
+
+
 PACKAGE_ACTIONS = {
-    'activate': ('Activate', 'Customers will be able to select this package at signup.'),
-    'deactivate': ('Deactivate', 'New signups will close. Existing customers keep their agreed terms.'),
-    'delete': ('Delete', 'This permanently removes an unused package. A package with customer or billing history must be kept.'),
+    'activate': ('Activate', 'Customers will see this package in their panel and can subscribe to it.'),
+    'deactivate': ('Deactivate', 'Customers will no longer be able to start a new subscription to this package. Existing customers keep their agreed terms.'),
+    'delete': ('Delete', 'Remove this package from the catalogue? Unused packages are permanently deleted. If it has customer history, existing subscriptions and invoices keep their original terms.'),
 }
 
 
@@ -135,7 +205,10 @@ def package_action(request, package_id, operation):
                 return JsonResponse({'message':message})
             messages.success(request, message)
         return redirect('/packages/')
-    package = get_object_or_404(PackageVersion, pk=package_id)
+    try:
+        package = PackageVersion.catalogue_record(package_id)
+    except PackageVersion.DoesNotExist:
+        raise Http404 from None
     return render(request, 'billing/package_action.html', {'title':f'{verb} package',
         'package':package, 'verb':verb, 'explanation':explanation})
 
@@ -150,8 +223,13 @@ def choose(request):
     form=SelectionForm(request.POST or None)
     if request.method=='POST' and form.is_valid():
         try:
-            choose_plan(request.user,form.cleaned_data['package'].pk,trial=form.cleaned_data['trial'],slots=form.cleaned_data['slots'])
-            messages.success(request,'Trial started.' if form.cleaned_data['trial'] else 'Package selected. Payment must be confirmed before paid access begins.')
+            chosen = choose_plan(request.user,form.cleaned_data['package'].pk,trial=form.cleaned_data['trial'],slots=form.cleaned_data['slots'])
+            if form.cleaned_data['trial']:
+                messages.success(request,'Trial started.')
+            elif chosen.invoices.filter(paid_at__isnull=False, amount=0).exists():
+                messages.success(request,'Your offer covers the package. Access is active.')
+            else:
+                messages.success(request,'Package selected. Payment must be confirmed before paid access begins.')
             return redirect('/billing/')
         except (ValidationError,ValueError) as exc:form.add_error(None,'; '.join(exc.messages) if isinstance(exc,ValidationError) else str(exc))
     policy=BillingPolicy.objects.filter(pk=1).first() or BillingPolicy()
@@ -165,6 +243,10 @@ def customer(request, customer_id=None):
     denied=access(request,customer_id is not None)
     if denied:return denied
     owner=get_object_or_404(get_user_model(),public_id=customer_id) if customer_id else request.user
+    if request.method == 'GET' and customer_id is None:
+        returning_invoice = request.session.pop('hosted_checkout_invoice', None)
+        if returning_invoice and Invoice.objects.filter(pk=returning_invoice, subscription__owner=owner).exists():
+            return redirect('invoice-result', returning_invoice)
     sub=Subscription.objects.select_related('package').filter(owner=owner).first()
     rate_form=RateForm(initial={'rate':sub.share_percent_override if sub else None})
     error=''; result=''
@@ -187,16 +269,22 @@ def customer(request, customer_id=None):
                         raise ValidationError('This subscription already has paid access.')
                     updated=extend_trial(request.user,trial.pk,int(days),reason)
                 result=updated.trial_end.strftime('Trial extended through %d %b %Y at %H:%M UTC.')
-            elif request.POST.get('action')=='invoice':
+            elif request.POST.get('action') == 'allowance' and request.user.is_superuser:
+                edit_paid_allowance(request.user, sub.pk, int(request.POST.get('slots','')),
+                                    int(request.POST.get('previous_slots','')), request.POST.get('reason',''))
+                result = 'Account allowance saved. The next renewal uses the updated allowance.'
+            elif request.POST.get('action') in ('invoice', 'open_first_payment'):
                 try:slots=int(request.POST.get('slots','1'))
                 except ValueError:raise ValidationError('Choose a whole account allowance.')
-                request_paid_access(request.user,sub.pk,slots)
+                invoice = request_paid_access(request.user,sub.pk,slots)
+                if request.POST['action'] == 'open_first_payment':
+                    return redirect('invoice-checkout', invoice.pk)
                 result='Invoice prepared. Paid access begins only after payment is verified.'
             elif request.POST.get('action') in ('renewal_invoice', 'open_renewal'):
                 from .commercial import request_renewal_invoice
-                invoice = request_renewal_invoice(request.user, sub.pk)
+                invoice = request_renewal_invoice(request.user, sub.pk, expected_start=request.POST.get('renew_period'))
                 if request.POST['action'] == 'open_renewal':
-                    return redirect('billing-invoice', invoice.pk)
+                    return redirect('billing-invoice' if request.user.is_superuser else 'invoice-checkout', invoice.pk)
                 result='Renewal bill prepared. Open the bill below to arrange payment.'
             elif request.POST.get('action')=='rate' and request.user.is_superuser:
                 rate_form=RateForm(request.POST)
@@ -223,33 +311,76 @@ def customer(request, customer_id=None):
         change=sub.rate_changes.filter(effective_day__lte=today).order_by('-effective_day').first()
         if change:current_rate=change.rate if change.rate is not None else sub.package.share_percent
         scheduled_rate=sub.rate_changes.filter(effective_day__gt=today).order_by('effective_day').first()
-        from .presentation import invoice_rows, invoice_state
-        query=invoice_rows(sub.invoices.all())
+        from .presentation import checkout_status, invoice_rows, invoice_state
+        query=invoice_rows(sub.invoices.select_related('billed_package'))
         state_filter=request.GET.get('payment','all');kind_filter=request.GET.get('charge','all')
-        if state_filter not in ('all','unpaid','paid','review') or kind_filter not in ('all','monthly','profit','joining','package_change'):
+        if state_filter not in ('all','unpaid','paid','review','withdrawn') or kind_filter not in ('all','monthly','profit','joining','package_change'):
             return HttpResponseForbidden('Choose a valid invoice filter.')
         if state_filter=='unpaid':query=query.filter(paid_at__isnull=True,review_required=False)
         elif state_filter=='paid':query=query.filter(paid_at__isnull=False)
-        elif state_filter=='review':query=query.filter(review_required=True)
+        elif state_filter=='review':
+            from django.db.models import Q
+            query=query.filter(Q(review_required=True) | Q(checkout_state='review')).exclude(review_reason__in=Invoice.WITHDRAWN_REASONS)
+        elif state_filter=='withdrawn':query=query.filter(review_required=True, review_reason__in=Invoice.WITHDRAWN_REASONS)
         if kind_filter=='profit':query=query.filter(kind__in=('profit','profit_adjustment'))
         elif kind_filter!='all':query=query.filter(kind=kind_filter)
         try:rows,paging,_=paginate(request,query,{'time':'period_start','amount':'amount'},'-time')
         except ValueError:return HttpResponseForbidden('Invalid table filter.')
         for inv in rows:
-            inv.balance=0 if inv.paid_at else inv.remaining
+            inv.track_checkout = bool(checkout_status(inv))
+            inv.balance=inv.remaining
             inv.state_key,inv.state_label=invoice_state(inv)
     from .presentation import billing_summary
     from .models import PackageAccountChoice
     from trading.models import TradingAccount
-    capacity_choice = (sub and entitlement(sub)['state'] in ('paid', 'grace') and
+    from .models import BillingAudit
+    timeline = BillingAudit.objects.filter(subscription=sub) if sub else BillingAudit.objects.none()
+    try:
+        events, event_pages, _ = paginate(request, timeline, {'date':'recorded_at'}, '-date', prefix='history_')
+        days, days_page = (), None
+        if sub:
+            days, days_page, _ = paginate(request, sub.profit_days.select_related('invoice'), {'day':'day'}, '-day', prefix='profit_')
+    except ValueError:
+        from django.http import HttpResponseBadRequest
+        return HttpResponseBadRequest('Choose a valid history page.')
+    for event in events:
+        event.caption = event.action.replace('_', ' ').capitalize()
+    from .customer_access import trading_access
+    from .presentation import first_payment_invoice, subscription_display
+    access_state = trading_access(owner, sub) if sub else None
+    summary = billing_summary(owner,viewer=request.user)
+    initial_invoice = first_payment_invoice(sub)
+    before_paid_access = bool(sub and not sub.paid_through and not sub.profit_started_at and not sub.cancelled_at)
+    display = subscription_display(sub, access_state, initial_invoice) if sub else {}
+    renewal_price = None
+    renewal_unit = None
+    if sub and sub.package.billing_type == 'monthly' and access_state['state'] in ('paid','grace'):
+        try:
+            renewal_plan = summary.get('current_package', sub.package)
+            price_at = max(timezone.now(), sub.paid_through) if sub.paid_through else timezone.now()
+            renewal_unit = renewal_plan.cost(1, price_at)
+            renewal_price = renewal_plan.cost(access_state['slots'], price_at)
+            quoted = sub.invoices.filter(kind='monthly', paid_at__isnull=True, review_required=False,
+                                         period_start=sub.paid_through).first()
+            if quoted:
+                renewal_price = quoted.amount
+        except ValueError:
+            # Older subscriptions can exceed a subsequently introduced fixed limit.
+            # Keep their invoices accessible without displaying an invalid quote.
+            pass
+    capacity_choice = (sub and access_state['state'] in ('paid', 'grace') and
                        PackageAccountChoice.objects.filter(account__owner=owner, selected=False).exists() and
-                       TradingAccount.objects.filter(owner=owner).count() > sub.slots)
+                       TradingAccount.objects.filter(owner=owner).count() > access_state['slots'])
     return response(request,'billing/customer.html',{'title':'Customer billing' if customer_id else 'My billing',
-        'billing_summary':billing_summary(owner,viewer=request.user),
-        'billing_owner':owner,'capacity_choice':capacity_choice,'sub':sub,'access_state':entitlement(sub) if sub else None,'invoices':rows,
+        'billing_summary':summary, 'is_billing_overview':True, **display,
+        'initial_invoice':initial_invoice, 'can_open_first_payment':before_paid_access and not initial_invoice and not sub.payment_hold,
+        'billing_owner':owner,'selected_customer':owner if customer_id else None,'events':events,'event_pages':event_pages,
+        'free_accounts':TradingAccount.objects.filter(owner=owner,environment='live') if summary.get('complimentary') and owner==request.user else (),
+        'free_selected':summary.get('free_selected'),
+        'capacity_choice':capacity_choice,'sub':sub,'access_state':access_state,'renewal_price':renewal_price,'renewal_unit':renewal_unit,'invoices':rows,
         'trial_revision':subscription_revision(sub) if request.user.is_superuser and sub and sub.trial_end
                         and not owner.ever_paid_at and not sub.paid_through and not sub.profit_started_at else None,
-        'paging':paging,'profit_days':sub.profit_days.select_related('invoice').order_by('-day')[:31] if sub else [],'error':error,'rate_form':rate_form,
+        'paging':paging,'profit_days':days,'days_page':days_page,'error':error,'rate_form':rate_form,
         'current_rate':current_rate,'scheduled_rate':scheduled_rate},result,400 if error else 200)
 
 
@@ -260,30 +391,23 @@ def invoice_detail(request, invoice_id):
     if denied:return denied
     permitted=Invoice.objects.select_related('subscription__owner','subscription__package')
     if not request.user.is_superuser:permitted=permitted.filter(subscription__owner=request.user)
-    invoice=get_object_or_404(permitted,pk=invoice_id)
-    from .presentation import invoice_state, billing_summary
-    from .payment_providers import get_provider
-    from django.conf import settings
+    from .presentation import checkout_status, invoice_state, billing_summary, confirmed_receipts, with_payment_deadline
+    invoice=get_object_or_404(with_payment_deadline(permitted),pk=invoice_id)
+    invoice.track_checkout = bool(checkout_status(invoice))
     invoice.remaining=payment_balance(invoice)
     state,label=invoice_state(invoice)
-    available=False
-    if not invoice.paid_at and not invoice.review_required:
-        try:
-            get_provider(settings.CRYPTO_PROVIDER).configuration()
-            available=True
-        except ValidationError:pass
     statement = DailyProfit.objects.filter(subscription_id=invoice.subscription_id).defer('evidence')
     if invoice.kind == 'profit_adjustment':
         daily = statement.filter(pk=invoice.correction_day_id).first()
     else:
         daily = statement.filter(invoice=invoice).first() if invoice.kind == 'profit' else None
     positions = statement_positions(request, daily) if daily else {}
-    return render(request,'billing/invoice.html',dict(title='Your bill',invoice=invoice,
-        remaining=invoice.remaining,state_key=state,state_label=label,
-        deadline=invoice.due_at or invoice.access_end,online_payment_available=available,
+    return render(request,'billing/invoice.html',dict(title='Invoice',invoice=invoice,is_invoice_document=True,
+        remaining=invoice.remaining, credited_amount=invoice.amount-invoice.remaining, state_key=state,state_label=label,
+        deadline=invoice.deadline,
         daily=daily, **positions,
         billing_summary=billing_summary(invoice.subscription.owner,viewer=request.user),
-        receipts=invoice.manual_payments.filter(voided_at__isnull=True).order_by('-paid_at')[:10]))
+        receipts=confirmed_receipts(invoice)))
 
 
 @never_cache

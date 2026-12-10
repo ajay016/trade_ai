@@ -31,6 +31,14 @@ class GrantClientTests(TestCase):
             self.assertEqual(context.verify_mode,ssl.CERT_REQUIRED)
             return result
 
+    def test_explicit_entry_denial_is_distinct_from_gateway_failure(self):
+        from trading_app.p2.demo.quote_guard import OwnerEntriesStopped
+        self.response.status=409
+        self.response.read.return_value=b'{"error":"OWNER_ENTRIES_STOPPED"}'
+        with self.assertRaises(OwnerEntriesStopped):self.call()
+        self.response.read.return_value=b'{"error":"COMMAND_NOT_READY"}'
+        with self.assertRaisesRegex(ValueError,'PRODUCT_GRANT_UNAVAILABLE'):self.call()
+
     def test_exact_signed_request_no_secret_or_clock_in_payload(self):
         self.assertIsInstance(self.call(),SendGrant)
         args=self.connection.request.call_args

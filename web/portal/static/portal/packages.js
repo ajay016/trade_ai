@@ -14,16 +14,16 @@
     const result = desk.querySelector('.plan-feedback');
     const errorMessage = form.querySelector('[data-action-error]');
     const descriptions = {
-      Activate: 'Customers will be able to select this package at signup.',
-      Deactivate: 'New signups will close. Existing subscribers keep their agreed terms.',
-      Delete: 'Permanently delete this unused package? Packages with customer or billing history are protected.',
+      Activate: 'Customers will see this package in their panel and can subscribe to it.',
+      Deactivate: 'Customers will no longer be able to start a new subscription to this package. Existing subscribers keep their agreed terms.',
+      Delete: 'Remove this package from the catalogue? Unused packages are permanently deleted. If it has customer history, existing subscriptions and invoices keep their original terms.',
     };
     desk.addEventListener('click', event => {
       const link = event.target.closest('[data-plan-action]');
       if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
       const verb = link.dataset.planAction;
-      actionDialog.querySelector('h2').textContent = verb + ' ' + link.parentElement.dataset.plan + '?';
+      actionDialog.querySelector('h2').textContent = verb + ' ' + link.closest('[data-plan]').dataset.plan + '?';
       form.action = link.href;
       form.querySelector('[data-description]').textContent = descriptions[verb];
       errorMessage.textContent = '';
@@ -70,26 +70,6 @@
       }
     });
   }
-  const planForm = desk.querySelector('#editor-plan form');
-  if (planForm) {
-    const mode = planForm.elements.mode;
-    const size = planForm.elements.bundle_size;
-    let bundleSize = size.value;
-    const sizeLabel = size.closest('label').firstChild;
-    const sync = () => {
-      sizeLabel.textContent = mode.value === 'fixed' ? 'Maximum accounts on this plan' : 'Accounts per bundle';
-      if (mode.value === 'per_account') {
-        if (!size.readOnly) bundleSize = size.value;
-        size.value = '1';
-        size.readOnly = true;
-      } else if (size.readOnly) {
-        size.value = bundleSize;
-        size.readOnly = false;
-      }
-    };
-    window.jQuery ? window.jQuery(mode).on('change', sync) : mode.addEventListener('change', sync);
-    sync();
-  }
   desk.addEventListener('click', event => {
     const link = event.target.closest('a[data-editor], a[data-dismiss]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -104,9 +84,10 @@
     event.preventDefault();
     if (form.dataset.pending) return;
     form.dataset.pending = 'true';
+    form.setAttribute('aria-busy', 'true');
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
-    const notice = editor.querySelector('[data-editor-feedback]');
+    const notice = editor.querySelector('[data-editor-feedback], [data-edit-feedback]');
     notice.textContent = 'Saving…';
     try {
       const response = await fetch(form.action, {method:'POST', body:new FormData(form),
@@ -120,6 +101,7 @@
         ? 'Save could not be confirmed. Check the records before submitting again.' : error.message;
       button.disabled = false;
       delete form.dataset.pending;
+      form.removeAttribute('aria-busy');
     }
   });
 })();

@@ -3,24 +3,57 @@ import hashlib
 import hmac
 import json
 import re
-from urllib.parse import urlsplit
+from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import URLError
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.urls import reverse
 
 BASES = {'production': 'https://api.nowpayments.io/v1', 'sandbox': 'https://api-sandbox.nowpayments.io/v1'}
+USDT_NETWORKS = {
+    'usdtbsc': 'BNB Smart Chain (BEP20)',
+    'usdttrc20': 'Tron (TRC20)',
+    'usdterc20': 'Ethereum (ERC20)',
+}
+
+
+def enabled_networks():
+    codes = [value.strip().lower() for value in settings.NOWPAYMENTS_USDT_NETWORKS.split(',')]
+    if any(code not in USDT_NETWORKS for code in codes):
+        raise ValidationError('USDT payment networks need administrator configuration.')
+    return {code: USDT_NETWORKS[code] for code in codes}
+
+
+def minimum_payment(network, currency, environment):
+    # Request the minimum for the merchant outcome wallet and the same fee policy as checkout.
+    params = {'currency_from': network, 'is_fixed_rate': 'true', 'is_fee_paid_by_user': 'false'}
+    field = 'min_amount'
+    if currency != 'USDT':
+        params['fiat_equivalent'] = currency.lower()
+        field = 'fiat_equivalent'
+    try:
+        result = api('GET', '/min-amount?' + urlencode(params), environment=environment)
+        minimum = Decimal(str(result[field]))
+        if not minimum.is_finite() or minimum <= 0 or result.get('currency_from', network) != network:
+            raise ValueError('Invalid minimum')
+        return minimum
+    except (ValidationError, KeyError, ValueError, TypeError, InvalidOperation) as exc:
+        raise ValidationError('The minimum for this USDT network is currently unavailable. Try again or arrange a manual payment.') from exc
 
 
 def configuration():
     env = settings.NOWPAYMENTS_ENVIRONMENT
-    origin = urlsplit(settings.PUBLIC_WEB_URL)
+    enabled_networks()
+    public_url = settings.NOWPAYMENTS_PUBLIC_URL or settings.PUBLIC_WEB_URL
+    origin = urlsplit(public_url)
     if (not settings.NOWPAYMENTS_ENABLED or env not in BASES or not settings.NOWPAYMENTS_API_KEY or
             not settings.NOWPAYMENTS_IPN_SECRET or origin.scheme != 'https' or not origin.hostname or
             origin.hostname in ('localhost', '127.0.0.1', '::1') or origin.username or origin.password or
             origin.query or origin.fragment or origin.path not in ('', '/')):
         raise ValidationError('Crypto checkout is not configured yet. Please arrange payment with the administrator.')
-    return env, settings.PUBLIC_WEB_URL.rstrip('/')
+    return env, public_url.rstrip('/')
 
 
 def api(method, path, payload=None, *, environment):
@@ -31,7 +64,8 @@ def api(method, path, payload=None, *, environment):
             def redirect_request(self, *args, **kwargs):return None
         request=Request(BASES[environment]+path, method=method,
             data=json.dumps(payload).encode() if payload is not None else None,
-            headers={'x-api-key': settings.NOWPAYMENTS_API_KEY, 'Content-Type':'application/json'})
+            headers={'x-api-key': settings.NOWPAYMENTS_API_KEY, 'Content-Type':'application/json',
+                     'Accept':'application/json', 'User-Agent':'TradeHum-Billing/1.0'})
         with build_opener(NoRedirect).open(request, timeout=20) as response:
             raw=response.read(65537)
         if len(raw)>65536:raise ValueError('Oversized response')
@@ -76,12 +110,20 @@ class NowPaymentsAdapter:
     configuration=staticmethod(configuration)
     identifier=staticmethod(identifier)
 
+    def prepare_payment(self, requested, currency, environment):
+        networks = enabled_networks()
+        network = requested or (next(iter(networks)) if len(networks) == 1 else '')
+        if network not in networks:
+            raise ValidationError('Choose an available USDT network to continue.')
+        return network, minimum_payment(network, currency, environment)
+
     def create_invoice(self,item,invoice,origin):
-        payload={'price_amount':str(item.amount),'price_currency':item.currency.lower(),
+        result_url = origin + reverse('invoice-result', args=[invoice.pk])
+        payload={'price_amount':str(item.amount),'price_currency':item.currency.lower(),'pay_currency':item.pay_currency,
             'order_id':str(item.pk),'order_description':invoice.get_kind_display(),
             'ipn_callback_url':origin+'/payments/nowpayments/ipn/',
-            'success_url':origin+f'/billing/invoices/{invoice.pk}/crypto/',
-            'cancel_url':origin+f'/billing/invoices/{invoice.pk}/crypto/',
+            'success_url':result_url,
+            'cancel_url':result_url+'?cancelled=1',
             'is_fixed_rate':True,'is_fee_paid_by_user':False}
         data=api('POST','/invoice',payload,environment=item.environment)
         return identifier(data.get('id')),str(data.get('invoice_url',''))

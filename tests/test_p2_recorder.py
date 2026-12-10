@@ -404,14 +404,26 @@ class RecorderTests(IsolatedAsyncioTestCase):
         root = Path(__file__).parents[1] / "src/trading_app/p2"
         forbidden = {"order_send", "send_message", "forward_messages", "download_media",
                      "JoinChannelRequest", "send_read_acknowledge", "buy", "sell", "close_position"}
+        native_methods = {
+            ('demo/native_broker.py', 'NativeBroker'): {'submit', 'submit_entry_pair', 'cancel', '_manage_once', 'close_for_replacement'},
+            ('demo/account_close_all.py', 'CloseAllExecutor'): {'step'},
+        }
         for path in root.rglob("*.py"):
             tree = ast.parse(path.read_text(encoding="utf-8"))
+            authorized = set()
+            for cls in (node for node in tree.body if isinstance(node, ast.ClassDef)):
+                methods = native_methods.get((path.relative_to(root).as_posix(), cls.name), set())
+                for method in (node for node in cls.body if isinstance(node, ast.FunctionDef) and node.name in methods):
+                    sends = [node for node in ast.walk(method) if isinstance(node, ast.Call)
+                             and isinstance(node.func, ast.Attribute) and node.func.attr == 'order_send']
+                    self.assertLessEqual(len(sends), 1, f'{cls.name}.{method.name}')
+                    authorized.update(sends)
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call):
                     name = getattr(node.func, "attr", getattr(node.func, "id", ""))
-                    # The explicit demo adapter is the sole submission boundary;
-                    # recorder/parser/shadow modules remain receive-only.
-                    if name == 'order_send' and path == root / 'demo' / 'native_broker.py':
+                    # Includes the separately granted, owner-only emergency close.
+                    # The recorder, parser and shadow modules remain receive-only.
+                    if node in authorized:
                         continue
                     self.assertNotIn(name, forbidden, str(path))
 

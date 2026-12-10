@@ -54,6 +54,21 @@ class OutcomeTests(TestCase):
         import_capture(self.account,self.capture)
         return attribute_product_capture(self.account,self.owner,self.capture,self.ledger,self.binding,b'f'*40)
 
+    def test_small_group_projects_tp1_and_tp3_without_a_missing_middle_trade(self):
+        for attempt in self.ledger['attempts'].values():
+            attempt['request']['group_layout'] = {'allocations':[1,3]}
+        self.ledger['attempts']['target-2']['request']['allocation'] = 3
+        self.apply()
+        summary = SignalOutcome.objects.get()
+        self.assertEqual(summary.allocations, {'1':['CLOSED'], '3':['CLOSED']})
+        self.assertEqual(summary.state, 'COMPLETED')
+
+    def test_missing_third_allocation_cannot_finalize_the_signal(self):
+        for attempt in self.ledger['attempts'].values():
+            attempt['request']['group_layout'] = {'allocations':[1,2,3]}
+        self.apply()
+        self.assertEqual(SignalOutcome.objects.get().state, 'INCOMPLETE')
+
     def test_full_pair_costs_and_idempotent_import(self):
         self.assertEqual(self.apply()['outcomes']['updated_allocations'],2)
         self.assertEqual(self.apply()['outcomes']['updated_allocations'],0)
@@ -299,6 +314,14 @@ class UnsentTargetOutcomeTests(TestCase):
         self.assertEqual(SignalOutcome.objects.get().state,'INCOMPLETE')
         record['unsent_allocations']=[2];record['legs'][0]['request']['volume']='.05';self.apply()
         self.assertEqual(SignalOutcome.objects.get().state,'INCOMPLETE')
+
+    def test_conflicting_engine_layout_cannot_hide_a_missing_third_leg(self):
+        record = self.engine['signals']['channel-001']
+        record['allocations'] = [1, 2]
+        self.ledger['attempts']['target-1']['request']['group_layout'] = {'allocations':[1, 2, 3]}
+        with self.assertRaises(ValidationError):
+            self.apply()
+        self.assertFalse(SignalOutcome.objects.exists())
 
     def test_wrong_account_epoch_rejected_without_projecting(self):
         self.engine['account_key']='wrong'

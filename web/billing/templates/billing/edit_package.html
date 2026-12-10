@@ -1,0 +1,19 @@
+{% extends 'billing/shell.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}{% if plan.billing_type == 'monthly' %}<link rel="stylesheet" href="{% static 'portal/packages.css' %}?v=catalogue-7">{% endif %}{% include 'billing/card_editor_assets.html' %}{% endblock %}
+{% block billing_body %}
+{% if plan.billing_type == 'monthly' %}
+<dialog open class="billing-editor" aria-labelledby="edit-plan-title" data-package-edit-dialog>
+  <header><h2 id="edit-plan-title">Edit monthly plan</h2><a href="/packages/" data-dismiss aria-label="Close editor">×</a></header>
+  <div class="editor-body">{% include 'billing/monthly_plan_form.html' %}</div>
+</dialog>
+{% else %}
+<section class="panel desk-editor">
+  <header><p class="eyebrow">{{ plan.get_billing_type_display }}</p><h2>{{ plan.name }}</h2>
+  <p>Changes update this package for new purchases. Existing subscriptions keep their agreed terms.</p></header>
+  <form method="post" class="billing-form">{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}{% if field.name == 'description' %}{% include 'billing/card_editor.html' with name=field.name value=field.value %}{{ field.errors }}{% else %}<label>{{ field.label }}{{ field }}{{ field.errors }}</label>{% endif %}{% if field.name == 'discount_end' %}{% include 'billing/discount_preview.html' %}{% endif %}{% endfor %}
+    <div class="actions"><button class="primary">Save revised package</button><a class="button" href="/packages/">Cancel</a></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

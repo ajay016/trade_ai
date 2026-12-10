@@ -1,0 +1,7 @@
+{% load card_text %}
+<div class="card-editor" data-card-editor>
+  <label id="label-{{ name }}" for="source-{{ name }}">Card description</label>
+  <small>Add a short paragraph, a feature list, or both. Leave empty to show the standard features.</small>
+  <textarea id="source-{{ name }}" name="{{ name }}" maxlength="24000" rows="5">{{ value|card_html|force_escape }}</textarea>
+  <div data-quill-host hidden></div>
+</div>

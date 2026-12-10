@@ -20,9 +20,9 @@ class ContextEntryTests(TestCase):
             s.run_stream([self.h.details(1,None),lambda:s.assert_state(0,0),
                 s.message(2,'ENTER AGAIN'),lambda:s.assert_state(2,2),
                 s.message(3,'Move SL to 3017',2),s.message(4,'Move TP2 to 2989',2),
-                s.message(5,'Close TP1 here',2),lambda:s.assert_state(2,1),
+                s.message(5,'Close TP1 here',2,lambda:s.price(2998,2998.2)),lambda:s.assert_state(2,1),
                 s.message(6,'Close TP2 here',2),lambda:s.assert_state(2,0),
-                s.message(7,'OPEN GOLD BUYS'),self.h.details(8,7,'BUY'),lambda:s.assert_state(4,2)])
+                s.message(7,'OPEN GOLD BUYS',before=lambda:s.price(3000.8,3001)),self.h.details(8,7,'BUY'),lambda:s.assert_state(4,2)])
         self.assertEqual(f.decision(2)['outcome'],'CONTEXT_ENTRY_OPEN_PAIR')
         before=len(f.n.sends),len(f.calls)
         f.c.persist(list(s.saved.values()))

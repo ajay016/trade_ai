@@ -1,6 +1,7 @@
 import json
 from django.core.management.base import BaseCommand, CommandError
 from billing.jobs import tick
+from billing.maintenance import RENEWAL_AHEAD_HOURS
 
 
 class Command(BaseCommand):
@@ -8,7 +9,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--limit",type=int,default=100)
-        parser.add_argument("--ahead-hours",type=int,default=24)
+        parser.add_argument("--ahead-hours",type=int,default=RENEWAL_AHEAD_HOURS)
 
     def handle(self, **options):
         try:

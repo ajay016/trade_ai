@@ -144,3 +144,41 @@ def exercise_entry_stop(*,accounts,send,attempts,record,pump,wait_for,mid,snapsh
         return {a.pk:2 for a in accounts}
     finally:
         if started:send(mid+100,'Close this here',mid)
+
+
+def exercise_three_targets(*, accounts, send, attempts, record, wait_for, mid, snapshot):
+    if len(accounts) != 1:
+        raise ValueError('One isolated demo account required')
+    account, = accounts
+    initial = snapshot(account)
+    if initial['positions'] or initial['pending'] or initial.get('quote_status') != 'FRESH_DEMO_QUOTE':
+        raise RuntimeError('Fresh quote and flat demo required')
+    try:
+        send(mid, 'OPEN EXTRA GOLD BUYS')
+        fills = sorted(attempts(account), key=lambda a:a['request']['allocation'])
+        if len(fills) != 3 or any(a['status'] != 'FILLED' for a in fills):
+            raise RuntimeError('Three confirmed demo fills required')
+        requests = [a['request'] for a in fills]
+        prices = [Decimal(r['tp']) for r in requests]
+        if prices[1]-prices[0] != 1 or prices[2]-prices[0] != Decimal('17.5'):
+            raise RuntimeError('Unexpected provisional target spacing')
+        record('three confirmed demo fills', lots=[r['volume'] for r in requests],
+               targets=[r['tp'] for r in requests], native_started_at=[a['native_started_at'] for a in fills])
+        market = snapshot(account)
+        entry = Decimal(str(market['ask'])).quantize(Decimal('0.01'))
+        send(mid+1, f'NEW TRADE IDEA\nBUY GOLD @ {entry}\nTP1: {entry+8}\nTP2: {entry+16}\nSL: {entry-12}\nTrade accordingly and only trade with money you can afford to LOSE', mid)
+        observed = sorted(Decimal(str(p['tp'])).quantize(Decimal('0.01')) for p in snapshot(account)['position_details'])
+        if observed != [entry+8, entry+8, entry+16]:
+            raise RuntimeError('Broker did not confirm TP1 / TP1 / TP2')
+        record('two-target details applied', targets=[str(v) for v in observed])
+        stop = entry - 11
+        send(mid+2, f'Move SL to {stop} to be safe from any spread wicks.')
+        protected = snapshot(account)['position_details']
+        if len(protected) != 3 or any(Decimal(str(p['sl'])).quantize(Decimal('0.01')) != stop for p in protected):
+            raise RuntimeError('Three broker-confirmed stop changes required')
+        record('spread-wick instruction applied to three positions', stop=str(stop))
+    finally:
+        if attempts(account):
+            send(mid+3, 'CLOSE NOW\n\nDON’T WANNA RISK')
+    wait_for(lambda: all(a['status']=='CLOSED' for a in attempts(account)), 30)
+    return {account.pk:3}

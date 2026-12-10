@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SignalDesk — One signal. Every account decides for itself.</title>
+  <meta name="description" content="SignalDesk reads your Telegram signal channel and hands every message to your Exness MetaTrader 5 accounts. Each account trades on its own terminal, with its own lot rules, and shows you what it did and why.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F1EEDB" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+  <script src="js/theme-init.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 12h10M11 6l6 6-6 6M20 5v14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.4v.1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="logo" viewBox="0 0 32 32">
+    <defs>
+      <linearGradient id="lg-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="32" height="32" rx="9" fill="#FF5A1F"/>
+    <rect width="32" height="32" rx="9" fill="url(#lg-sheen)"/>
+    <g fill="none" stroke="#121417" stroke-width="2.4" stroke-linecap="round">
+      <path d="M11 16c4 0 5-6.5 10.5-6.5M11 16h10.5M11 16c4 0 5 6.5 10.5 6.5"/>
+    </g>
+    <circle cx="9" cy="16" r="3" fill="#121417"/>
+    <circle cx="23" cy="9.5" r="1.9" fill="#121417"/><circle cx="23" cy="16" r="1.9" fill="#121417"/><circle cx="23" cy="22.5" r="1.9" fill="#121417"/>
+  </symbol>
+</svg>
+
+<header class="site-header" data-header>
+  <div class="wrap nav">
+    <a class="brand" href="index.html" aria-label="SignalDesk home">
+      <svg class="brand__mark" aria-hidden="true"><use href="#logo"/></svg>
+      SignalDesk
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="#how">How it works</a>
+      <a href="#packages">Packages</a>
+      <a href="#controls">Your controls</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <div class="nav__actions">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
+        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <a class="btn btn--ghost btn--sm nav__signin" href="#signin">Sign in</a>
+      <a class="btn btn--primary btn--sm nav__cta" href="#signup">Start free trial</a>
+      <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu" data-menu-btn>
+        <span class="bars" aria-hidden="true"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobile-menu" data-menu>
+  <nav aria-label="Mobile">
+    <a href="#how">How it works <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="#packages">Packages <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="#controls">Your controls <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="#faq">Questions <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </nav>
+  <div class="mobile-menu__actions">
+    <a class="btn btn--primary btn--block" href="#signup">Start the 7-day free trial</a>
+    <a class="btn btn--secondary btn--block" href="#signin">Sign in</a>
+  </div>
+</div>
+
+<main id="main">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" aria-labelledby="hero-title">
+    <!-- Full-width background image slot: drop a 2400×1400 image at assets/hero.jpg.
+         Keep the left third calm; the overlay keeps the headline readable in both themes. -->
+    <div class="hero__media" aria-hidden="true">
+      <img src="assets/hero.jpg" width="2400" height="1400" alt="" fetchpriority="high" data-hero-img>
+    </div>
+    <div class="hero__overlay" aria-hidden="true"></div>
+
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <span class="eyebrow reveal">Telegram → Exness MT5 · Gold (XAUUSD) first</span>
+        <h1 class="display reveal" id="hero-title" style="--d:.06s">One signal. Every account decides for itself.</h1>
+        <p class="lede reveal" style="--d:.14s">SignalDesk reads your Telegram signal channel and hands every message to your Exness MetaTrader&nbsp;5 accounts. Each account trades on its own terminal, with its own lot rules, and shows you exactly what it did and why.</p>
+        <div class="hero__actions reveal" style="--d:.22s">
+          <a class="btn btn--primary btn--lg" href="#signup">Start the 7-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn--secondary btn--lg" href="#how">See how it works</a>
+        </div>
+        <p class="hero__note reveal" style="--d:.3s">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+          <span>Signing up creates your login. Trading starts only after you pick the trial or a package and switch an account on.</span>
+        </p>
+      </div>
+
+      <!-- Product visual: one gold signal → three accounts -->
+      <figure class="flow-wrap reveal" style="--d:.2s" aria-labelledby="flow-cap">
+        <div class="flow" data-flow>
+          <svg class="flow__wires" data-wires aria-hidden="true"></svg>
+
+          <div class="phone" data-phone>
+            <div class="phone__screen">
+              <div class="phone__island"></div>
+              <div class="phone__status"><span>09:41</span><span>5G</span></div>
+              <div class="phone__bar">
+                <svg class="icon" style="font-size:18px;color:#A09E92" aria-hidden="true"><use href="#i-chev"/></svg>
+                <div class="phone__avatar">GS</div>
+                <div>
+                  <div class="phone__title">Your signal channel</div>
+                  <div class="phone__sub">Telegram channel</div>
+                </div>
+              </div>
+              <div class="phone__chat">
+                <span class="phone__day">Today</span>
+                <div class="bubble bubble--old">Session open. Watching gold.<div class="bubble__time">09:02</div></div>
+                <div class="bubble" data-bubble>
+                  <div class="bubble__from">Gold Signals</div>
+                  <strong>GOLD BUY NOW 4118.5</strong><br>
+                  SL 4109<br>
+                  TP1 4124<br>
+                  TP2 4131
+                  <div class="bubble__time">09:41</div>
+                </div>
+                <span class="receipt" data-receipt><span class="pill__dot"></span>Read · 09:41:07.312</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow__vline" aria-hidden="true"></div>
+          <div class="flow__hub"><div class="hub" data-hub><svg aria-hidden="true"><use href="#logo"/></svg></div></div>
+          <div class="flow__vline" aria-hidden="true"></div>
+
+          <div class="flow__right">
+            <div class="instr" data-instr>
+              <div class="instr__head">
+                <span class="instr__label">Instruction</span>
+                <span class="instr__label mono">XAUUSD</span>
+              </div>
+              <div class="chips">
+                <span class="chip chip--dir"><b>DIR</b>BUY</span>
+                <span class="chip"><b>ENTRY</b>4118.5</span>
+                <span class="chip"><b>SL</b>4109</span>
+                <span class="chip"><b>TP1</b>4124</span>
+                <span class="chip"><b>TP2</b>4131</span>
+              </div>
+            </div>
+
+            <article class="acct" data-acct="0" data-state="listening">
+              <div class="acct__top">
+                <span class="acct__id"><span class="acct__name">Account 1</span><span class="acct__type">Standard</span></span>
+                <span class="pill pill--live" data-pill><span class="pill__dot"></span>Listening</span>
+              </div>
+              <p class="acct__detail" data-detail>Waiting for the next signal</p>
+            </article>
+            <article class="acct" data-acct="1" data-state="listening">
+              <div class="acct__top">
+                <span class="acct__id"><span class="acct__name">Account 2</span><span class="acct__type">Pro</span></span>
+                <span class="pill pill--live" data-pill><span class="pill__dot"></span>Listening</span>
+              </div>
+              <p class="acct__detail" data-detail>Waiting for the next signal</p>
+            </article>
+            <article class="acct" data-acct="2" data-state="paused">
+              <div class="acct__top">
+                <span class="acct__id"><span class="acct__name">Account 3</span><span class="acct__type">Standard</span></span>
+                <span class="pill pill--paused" data-pill><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Paused</span>
+              </div>
+              <p class="acct__detail" data-detail>Automation switched off by you</p>
+            </article>
+          </div>
+        </div>
+        <figcaption class="flow__label" id="flow-cap">Illustrative example · synthetic accounts</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============ FACT STRIP ============ -->
+  <div class="wrap">
+    <div class="facts reveal">
+      <div class="fact"><span class="fact__k">Source</span><span class="fact__v">Your Telegram signal channel</span></div>
+      <div class="fact"><span class="fact__k">Broker</span><span class="fact__v">Exness · MetaTrader 5</span></div>
+      <div class="fact"><span class="fact__k">First instrument</span><span class="fact__v">Gold · XAUUSD</span></div>
+      <div class="fact"><span class="fact__k">Per account</span><span class="fact__v">Own terminal, own rules</span></div>
+    </div>
+  </div>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">How it works</span>
+          <h2 class="h2 reveal" id="how-title">From a channel message to a verdict on every account.</h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s">Four steps, every time. Nothing is guessed, nothing is hidden: each account keeps its own record of what it received and what it decided.</p>
+      </div>
+
+      <ol class="steps">
+        <li class="step reveal">
+          <div class="step__num"><span>01</span></div>
+          <h3 class="h3">The message arrives</h3>
+          <p>Read the moment it’s posted in your channel. The arrival time is recorded.</p>
+          <div class="step__demo" aria-hidden="true">
+            <div class="logline"><span class="dot-live"></span>09:41:07.312 received</div>
+            <div class="logline" style="color:var(--ink-3)">“GOLD BUY NOW 4118.5 …”</div>
+          </div>
+        </li>
+        <li class="step reveal" style="--d:.08s">
+          <div class="step__num"><span>02</span></div>
+          <h3 class="h3">It becomes an instruction</h3>
+          <p>Symbol, direction, entry, stop-loss, targets. Unclear messages are logged, never guessed.</p>
+          <div class="step__demo" aria-hidden="true">
+            <div class="chips">
+              <span class="chip">XAUUSD</span><span class="chip chip--dir">BUY</span><span class="chip">4118.5</span>
+              <span class="chip"><b>SL</b>4109</span><span class="chip"><b>TP</b>4124 · 4131</span>
+            </div>
+            <div class="logline"><span class="dot-muted"></span>“Gold looking strong” → logged, no trade</div>
+          </div>
+        </li>
+        <li class="step reveal" style="--d:.16s">
+          <div class="step__num"><span>03</span></div>
+          <h3 class="h3">Each account checks itself</h3>
+          <p>Its own lot rule, entry and spread limits, open positions, broker permission.</p>
+          <div class="step__demo" aria-hidden="true">
+            <ul class="checks">
+              <li><svg class="icon"><use href="#i-check"/></svg>Lot rule for this equity</li>
+              <li><svg class="icon"><use href="#i-check"/></svg>Entry &amp; spread limits</li>
+              <li><svg class="icon"><use href="#i-check"/></svg>Open positions</li>
+              <li><svg class="icon"><use href="#i-check"/></svg>Broker permission</li>
+            </ul>
+          </div>
+        </li>
+        <li class="step reveal" style="--d:.24s">
+          <div class="step__num"><span>04</span></div>
+          <h3 class="h3">You see the verdict</h3>
+          <p>Filled, skipped or rejected — with the reason — in that account’s history.</p>
+          <div class="step__demo" aria-hidden="true">
+            <ul class="verdicts">
+              <li><span class="pill pill--filled">Filled</span>order executed</li>
+              <li><span class="pill pill--skipped">Skipped</span>entry limit passed</li>
+              <li><span class="pill pill--rejected">Rejected</span>broker refused</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ PACKAGES ============ -->
+  <section class="section" id="packages" aria-labelledby="pk-title" style="padding-top:0">
+    <div class="wrap">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">Packages · USD</span>
+          <h2 class="h2 reveal" id="pk-title">Pay for the accounts you run. Every feature on every plan.</h2>
+        </div>
+        <div class="reveal" style="--d:.1s;display:grid;gap:14px;justify-items:start">
+          <p class="lede">Plans differ only in how many accounts run at once. Start free, pick a monthly size, or share profit with Align.</p>
+          <a class="link-arrow" href="packages.html">Find the plan for your accounts <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+
+      <div class="trial reveal">
+        <div class="trial__price"><b>$0</b><span>for 7 days</span></div>
+        <div class="trial__body">
+          <h3 class="trial__title">Start with the free trial.</h3>
+          <ul class="trial__facts">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>1 account running</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Every feature included</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One trial per customer</li>
+          </ul>
+        </div>
+        <a class="btn btn--primary btn--lg" href="#signup">Start the 7-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+
+      <div class="pkgs">
+      <article class="pkg reveal" data-plan="0" style="--d:0.00s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+            <h3 class="pkg__name">Solo</h3>
+            <p class="pkg__acc"><b>1</b> account at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">110</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$110.00 per account</span><span>All features</span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Solo</a>
+      </article>
+      <article class="pkg reveal" data-plan="1" style="--d:0.06s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+            <h3 class="pkg__name">Duo</h3>
+            <p class="pkg__acc"><b>2</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">150</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$75.00 per account</span><span>All features</span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Duo</a>
+      </article>
+      <article class="pkg reveal" data-plan="2" style="--d:0.12s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+            <h3 class="pkg__name">Desk</h3>
+            <p class="pkg__acc"><b>4</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">200</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$50.00 per account</span><span>All features</span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Desk</a>
+      </article>
+      <article class="pkg reveal" data-plan="3" style="--d:0.00s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+            <h3 class="pkg__name">Studio</h3>
+            <p class="pkg__acc"><b>6</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">250</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$41.67 per account</span><span>All features</span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Studio</a>
+      </article>
+      <article class="pkg reveal" data-plan="4" style="--d:0.06s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+            <h3 class="pkg__name">Portfolio</h3>
+            <p class="pkg__acc"><b>8</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">300</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$37.50 per account</span><span>All features</span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Portfolio</a>
+      </article>
+      <article class="pkg reveal" data-plan="5" style="--d:0.12s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+            <h3 class="pkg__name">Fleet</h3>
+            <p class="pkg__acc"><b>10</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">320</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$32.00 per account</span><span>All features</span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Fleet</a>
+      </article>
+      </div>
+
+      <div class="offers">
+        <article class="offer reveal" id="align-card">
+          <div class="offer__head"><h3 class="offer__name">SignalDesk Align</h3><span class="pill pill--verified">Profit sharing</span></div>
+          <div class="offer__row">
+            <div class="price"><span class="price__amt">$18</span><span class="price__per">once to join</span></div>
+            <p>Then <b>20% of the day’s net profit</b> from fully closed positions across all accounts — charged only when the day’s net is above $10. Above $10, the 20% applies to the full amount.</p>
+          </div>
+          <dl class="align-example">
+            <div><dt>Day’s net +$10</dt><dd>$0 fee</dd></div>
+            <div><dt>Day’s net +$42</dt><dd>$8.40 fee</dd></div>
+          </dl>
+          <a class="btn btn--secondary" href="packages.html#align">Try the Align calculator</a>
+        </article>
+        <article class="offer offer--outline reveal" style="--d:.08s" data-ent>
+          <div class="offer__head"><h3 class="offer__name">Enterprise</h3><span class="fine">Custom terms</span></div>
+          <p>More than 10 accounts, or terms of your own.</p>
+          <ul class="plan__list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Account count agreed with you</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Every feature, same as every plan</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>History and invoices kept, as on every plan</li>
+          </ul>
+          <a class="btn btn--secondary" href="#contact-sales">Contact sales <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </article>
+      </div>
+      <div class="pay-note">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>Payment methods are shown on your invoice.</span>
+        <span>All prices in USD · same features on every plan.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ YOUR CONTROLS ============ -->
+  <section class="section" id="controls" aria-labelledby="controls-title">
+    <div class="wrap">
+      <div class="section__head">
+        <span class="eyebrow reveal">Your controls</span>
+        <h2 class="h2 reveal" id="controls-title">Your accounts. Your rules. One at a time.</h2>
+        <p class="lede reveal" style="--d:.08s">Every account is set up on its own. Change one, and the rest carry on exactly as they were.</p>
+      </div>
+
+      <div class="bento">
+        <!-- Toggles -->
+        <article class="card reveal">
+          <div class="card__head">
+            <span class="card__tag">Automation</span>
+            <h3 class="h3">Switch accounts on and off, one by one.</h3>
+            <p>Pause one account and the others keep listening. Try it.</p>
+          </div>
+          <div class="panel" data-toggles>
+            <div class="panel__row">
+              <label class="switch"><input type="checkbox" checked aria-label="Automation for Account 1"><span class="switch__track"></span></label>
+              <div class="panel__label"><b>Account 1</b><span>Standard</span></div>
+              <span class="pill pill--live" data-tpill><span class="pill__dot"></span>Listening</span>
+            </div>
+            <div class="panel__row">
+              <label class="switch"><input type="checkbox" checked aria-label="Automation for Account 2"><span class="switch__track"></span></label>
+              <div class="panel__label"><b>Account 2</b><span>Pro</span></div>
+              <span class="pill pill--live" data-tpill><span class="pill__dot"></span>Listening</span>
+            </div>
+            <div class="panel__row">
+              <label class="switch"><input type="checkbox" aria-label="Automation for Account 3"><span class="switch__track"></span></label>
+              <div class="panel__label"><b>Account 3</b><span>Standard</span></div>
+              <span class="pill pill--paused" data-tpill><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Paused</span>
+            </div>
+          </div>
+          <p class="illus" aria-live="polite" data-toggle-msg>2 of 3 accounts listening · Illustrative</p>
+        </article>
+
+        <!-- Lot ladder -->
+        <article class="card reveal" style="--d:.08s">
+          <div class="card__head">
+            <span class="card__tag">Lot size</span>
+            <h3 class="h3">Lots follow each account’s own equity.</h3>
+            <p>Set equity steps per account. Drag to see which lot size applies to every target.</p>
+          </div>
+          <div class="ladder" data-ladder>
+            <div class="ladder__slider">
+              <div class="ladder__readout">
+                <span class="ladder__equity" data-eq-out>$1,450</span>
+                <span class="ladder__lot" data-lot-out><b>0.02</b> lots per target</span>
+              </div>
+              <label class="sr-only" for="eq">Account equity in US dollars</label>
+              <input class="range" id="eq" type="range" min="0" max="4000" step="50" value="1450" data-eq>
+            </div>
+            <div class="tiers" role="list">
+              <div class="tier" role="listitem" data-tier="0"><span class="tier__from">$0+</span><span class="tier__lot">0.01</span><span class="tier__unit">per target</span></div>
+              <div class="tier" role="listitem" data-tier="1000"><span class="tier__from">$1,000+</span><span class="tier__lot">0.02</span><span class="tier__unit">per target</span></div>
+              <div class="tier" role="listitem" data-tier="2200"><span class="tier__from">$2,200+</span><span class="tier__lot">0.03</span><span class="tier__unit">per target</span></div>
+            </div>
+            <div class="ladder__foot">
+              <svg class="icon" aria-hidden="true" style="font-size:17px"><use href="#i-lock"/></svg>
+              <span>Double / triple lots: <b>off</b> unless you allow them.</span>
+              <label class="switch"><input type="checkbox" disabled aria-label="Double or triple lots (off by default)"><span class="switch__track"></span></label>
+            </div>
+          </div>
+          <p class="illus">Example steps · you set your own</p>
+        </article>
+
+        <!-- Connect -->
+        <article class="card reveal">
+          <div class="card__head">
+            <span class="card__tag">Connection</span>
+            <h3 class="h3">Your own MT5 login. Your exact server.</h3>
+            <p>Connect with your MT5 login, password and server. Account type and, where required, our Exness partner link are checked before anything runs.</p>
+          </div>
+          <div class="connect">
+            <div aria-hidden="true">
+              <div class="field"><span class="field__k">MT5 login</span><div class="input">5104 ••• 88</div></div>
+              <div class="field"><span class="field__k">Password</span><div class="input">•••••••••••<span class="caret"></span></div></div>
+              <div class="field"><span class="field__k">Server</span><div class="input input--server">Exness-MT5Real8 <svg class="icon" style="color:var(--ink-3)"><use href="#i-check"/></svg></div></div>
+            </div>
+            <ul class="verify">
+              <li><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Login verified</b><span>MT5 accepted the details</span></div></li>
+              <li><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Account type checked</b><span>Standard</span></div></li>
+              <li><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Partner link</b><span>Checked where the account type needs it</span></div></li>
+            </ul>
+          </div>
+          <p class="illus">Illustrative · synthetic account</p>
+        </article>
+
+        <!-- Log -->
+        <article class="card reveal" style="--d:.08s">
+          <div class="card__head">
+            <span class="card__tag">History</span>
+            <h3 class="h3">Every decision, logged.</h3>
+          </div>
+          <ul class="log">
+            <li><time>09:41:08</time><div class="log__what"><b>Account 1</b><span class="pill pill--filled">Filled</span></div><span class="log__why mono">2 × 0.02 lots at 4118.72</span></li>
+            <li><time>09:41:08</time><div class="log__what"><b>Account 2</b><span class="pill pill--skipped">Skipped</span></div><span class="log__why">Price passed the entry limit first</span></li>
+            <li><time>09:41:07</time><div class="log__what"><b>Account 3</b><span class="pill pill--notsent">Not sent</span></div><span class="log__why">You paused this account</span></li>
+          </ul>
+          <div class="keepnote"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>History and invoices stay available after access ends.</div>
+          <p class="illus">Illustrative example · synthetic accounts</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATUSES ============ -->
+  <section class="section inverse" id="statuses" aria-labelledby="status-title">
+    <div class="section__glow" aria-hidden="true"></div>
+    <div class="wrap" style="position:relative">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">Four statuses</span>
+          <h2 class="h2 reveal" id="status-title">Four statuses. Never mixed up.</h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s">Each one means one thing. A verified login is not a running account, and a running account is not a filled order.</p>
+      </div>
+      <div class="statuses reveal" data-statuses>
+        <span class="status-track" aria-hidden="true"></span>
+        <article class="status">
+          <div class="status__step"><span>1 / 4</span><span class="arrow">→</span></div>
+          <span class="pill pill--verified"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Login verified</span>
+          <h3>MT5 accepted your details.</h3>
+          <p>Your login, password and server work.</p>
+          <p class="status__not"><b>Not yet:</b> nothing trades at this point.</p>
+        </article>
+        <article class="status">
+          <div class="status__step"><span>2 / 4</span><span class="arrow">→</span></div>
+          <span class="pill pill--active"><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>Access active</span>
+          <h3>Your plan covers this account.</h3>
+          <p>The trial or your package includes it.</p>
+          <p class="status__not"><b>Not yet:</b> the terminal may still be switched off.</p>
+        </article>
+        <article class="status">
+          <div class="status__step"><span>3 / 4</span><span class="arrow">→</span></div>
+          <span class="pill pill--live"><span class="pill__dot"></span>Listening</span>
+          <h3>Terminal running.</h3>
+          <p>This account is receiving signals from your channel.</p>
+          <p class="status__not"><b>Not yet:</b> receiving a signal is not placing an order.</p>
+        </article>
+        <article class="status">
+          <div class="status__step"><span>4 / 4</span><span class="arrow">✓</span></div>
+          <span class="pill pill--filled"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Filled</span>
+          <h3>The broker executed an order.</h3>
+          <p>Shown only once Exness confirms the fill.</p>
+          <p class="status__not"><b>Means:</b> executed by the broker — not just sent.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="section" id="faq" aria-labelledby="faq-title" style="padding-top:0">
+    <div class="wrap faq-grid">
+      <div class="section__head">
+        <span class="eyebrow reveal">Questions</span>
+        <h2 class="h2 reveal" id="faq-title">Plain answers.</h2>
+        <p class="lede reveal">The things traders ask before they connect an account.</p>
+      </div>
+      <div class="faq reveal">
+        <details name="faq" open>
+          <summary>Does signing up start trading?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer"><b>No.</b> Signing up only creates your login. You pick the trial or a package, connect an account and switch it on yourself.</div>
+        </details>
+        <details name="faq">
+          <summary>Which accounts can I connect?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">Exness MetaTrader 5 accounts you own. Some account types need our Exness partner link — the connection screen checks this for you.</div>
+        </details>
+        <details name="faq">
+          <summary>Will every account take every signal?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer"><b>No.</b> Each account checks its own rules — lot size, entry and spread limits, open positions, broker permission — and you see why it filled, skipped or rejected.</div>
+        </details>
+        <details name="faq">
+          <summary>What if I have more accounts than my plan allows?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">All your accounts and their history stay. You choose which ones run.</div>
+        </details>
+        <details name="faq">
+          <summary>What happens when access ends?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">New entries stop. Your history and invoices stay available.</div>
+        </details>
+        <details name="faq">
+          <summary>Do you promise profits?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer"><b>No.</b> Trading can lose money. SignalDesk carries out the signals you choose to follow; it does not give investment advice.</div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FINAL CTA ============ -->
+  <section aria-labelledby="cta-title">
+    <div class="wrap">
+      <div class="cta reveal">
+        <span class="pill pill--live"><span class="pill__dot"></span>Ready when you are</span>
+        <h2 class="h2" id="cta-title">Your channel already sends the signals.</h2>
+        <p>Connect an Exness MT5 account, set its rules, and watch each decision land in its history.</p>
+        <div class="cta__actions">
+          <a class="btn btn--primary btn--lg" href="#signup">Start the 7-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn--secondary btn--lg" href="#signin">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer__grid">
+      <div class="footer__brand">
+        <a class="brand" href="index.html"><svg class="brand__mark" aria-hidden="true"><use href="#logo"/></svg>SignalDesk</a>
+        <p>Your Telegram signal channel, carried out on your own Exness MT5 accounts — each with its own rules and its own record.</p>
+      </div>
+      <div class="footer__col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#controls">Your controls</a></li>
+          <li><a href="packages.html">Packages</a></li>
+          <li><a href="#faq">Questions</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h4>Account</h4>
+        <ul>
+          <li><a href="#signup">Start free trial</a></li>
+          <li><a href="#signin">Sign in</a></li>
+          <li><a href="#contact-sales">Contact sales</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="risk" role="note">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <p><strong>Risk warning.</strong> Trading leveraged products such as gold carries a high risk of loss. SignalDesk carries out signals you choose to follow and does not give investment advice. Examples are illustrative.</p>
+    </div>
+    <div class="footer__base">
+      <span>© <span data-year>2026</span> SignalDesk</span>
+      <span>Exness, MetaTrader and Telegram are trademarks of their owners.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/main.js" defer></script>
+</body>
+</html>

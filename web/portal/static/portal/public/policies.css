@@ -1,0 +1,37 @@
+.policy-hero { background: var(--gunmetal); color: var(--ivory); padding: clamp(2.5rem, 6vw, 5.25rem) 0; }
+.policy-masthead { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+.about-monogram { width: clamp(6rem, 15vw, 13rem); flex: none; transform: rotate(-4deg); }
+.policy-hero h1 { margin: 0 0 .25em; font-size: clamp(2.6rem, 6vw, 5.4rem); line-height: 1.02; letter-spacing: -.055em; }
+.policy-hero p { max-width: 58ch; margin-bottom: 1.2rem; font-size: 1.12rem; color: #e0e0d8; }
+.policy-hero small { color: #c7cbc4; }
+.policy-layout, .policy-nav { width: min(72ch, calc(100% - 2.5rem)); margin-inline: auto; }
+.policy-layout { padding-block: clamp(2rem, 5vw, 4.5rem); }
+.page-index { border-bottom: 1px solid var(--line-strong); }
+.policy-nav { display: flex; gap: clamp(.85rem, 4vw, 2.75rem); flex-wrap: wrap; }
+.policy-nav a { position: relative; padding-block: 1rem; color: var(--ink-2); text-decoration: none; font-size: .95rem; font-weight: 580; }
+.policy-nav a::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background-color: var(--orange); transform: scaleX(0); transform-origin: left; transition: transform .18s ease; }
+.policy-nav a[aria-current], .policy-nav a:hover { color: var(--ink); }
+.policy-nav a:is([aria-current], :hover, :focus-visible)::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .policy-nav a::after { transition: none; } }
+.policy-prose { line-height: 1.72; overflow-wrap: anywhere; color: var(--ink-2); }
+.policy-prose h2, .policy-prose h3, .policy-prose h4 { color: var(--ink); margin: 1.65em 0 .5em; line-height: 1.22; }
+.policy-prose h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); letter-spacing: -.035em; }
+.policy-prose > :first-child { margin-top: 0; }
+.policy-prose p, .policy-prose li { margin-bottom: .8em; }
+.policy-prose ul, .policy-prose ol { padding-inline-start: 1.6em; list-style: revert; }
+.policy-prose a { text-decoration: underline; text-underline-offset: .2em; }
+.policy-prose blockquote, .policy-contact { padding: 1.15rem 1.4rem; background: var(--surface); border-radius: .8rem; margin: 1.4rem 0; }
+.policy-contact h2 { margin-top: 0; }
+.policy-prose pre { white-space: pre-wrap; }
+.policy-prose .ql-align-center {text-align:center}.policy-prose .ql-align-right {text-align:right}.policy-prose .ql-align-justify {text-align:justify}.policy-prose .ql-direction-rtl {direction:rtl}
+.policy-prose .ql-font-serif {font-family:Georgia,serif}.policy-prose .ql-font-monospace {font-family:monospace}
+.policy-prose .ql-size-small {font-size:.8em}.policy-prose .ql-size-large {font-size:1.5em}.policy-prose .ql-size-huge {font-size:2em}
+@media(max-width: 540px) { .about-monogram { display:none; }.policy-nav { justify-content:space-between; } }
+.policy-prose .ql-indent-1 {padding-inline-start:1.5em}
+.policy-prose .ql-indent-2 {padding-inline-start:3em}
+.policy-prose .ql-indent-3 {padding-inline-start:4.5em}
+.policy-prose .ql-indent-4 {padding-inline-start:6em}
+.policy-prose .ql-indent-5 {padding-inline-start:7.5em}
+.policy-prose .ql-indent-6 {padding-inline-start:9em}
+.policy-prose .ql-indent-7 {padding-inline-start:10.5em}
+.policy-prose .ql-indent-8 {padding-inline-start:12em}

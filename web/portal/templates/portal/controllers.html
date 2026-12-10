@@ -1,6 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load static %}
-{% block title %}Operations · SignalDesk{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'portal/operations.css' %}?v=2">{% endblock %}
+{% block title %}Operations · TradeHum{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'portal/operations.css' %}?v=3">{% endblock %}
 {% block panel_body %}
 <main id="content" class="ops-board">
   <header class="ops-banner">
@@ -9,9 +9,9 @@
       <div><dt>Windows hosts</dt><dd>{{ fleet.hosts|length }}</dd></div>
       <div><dt>Saved events</dt><dd>{{ controller_data.count|default:0 }}</dd></div>
     </dl>
-    <a class="panel-action strong" href="{% url 'host-setup' %}#reload-services">Reload trading services</a>
+    <a class="panel-action strong" href="{% url 'host-recovery' %}">Reload trading services</a>
   </header>
-  {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  {% for message in messages %}<p class="notice" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
   <div class="ops-top">
     <section class="panel" aria-labelledby="ops-actions">
       <div class="ops-heading"><h2 id="ops-actions">Workspace tools</h2></div>
@@ -24,7 +24,7 @@
         {% include 'portal/operations_tool.html' with route='email-check' label='Email connection check' icon='profile' %}
       </nav>
       <div class="ops-emergency"><a class="panel-action" href="{% url 'legacy-demo-console' %}">Exness Telegram demo controller <span aria-hidden="true">→</span></a></div>
-      <div class="ops-emergency"><a class="panel-action danger" href="{% url 'owner-close-all' %}">Close all account exposure <span aria-hidden="true">→</span></a></div>
+      <div class="ops-emergency"><a class="panel-action" href="{% url 'owner-close-all' %}">Manage trades and entry permissions <span aria-hidden="true">→</span></a></div>
     </section>
     <section class="panel ops-hosts" aria-labelledby="ops-host-title">
       <div class="ops-heading"><h2 id="ops-host-title">Hosting capacity</h2><a class="panel-action" href="{% url 'host-setup' %}">Manage Windows hosting</a></div>
@@ -34,6 +34,7 @@
         <small>Last heartbeat · {{ host.heartbeat_at|default:'Not started' }}</small>
       </article>
       {% empty %}<p>No Windows hosts registered.</p>{% endfor %}
+      <a class="panel-action" href="{% url 'capacity-alerts' %}">Capacity alerts &amp; reservations →</a>
       <div class="ops-host-links"><a class="panel-action" href="{% url 'broker-catalogue' %}">Manage broker catalogue</a><a class="panel-action" href="{% url 'terminal-resources' %}">Measure local MT5 resources</a></div>
     </section>
   </div>

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><body style="margin:0;background:#f1eedb;color:#181b1a;font:16px/1.5 Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background:#dedfca;border-radius:14px;overflow:hidden">
+<tr><td style="background:#121417;border-bottom:4px solid #ff5a1f;padding:18px 24px;color:#f1eedb;font-size:23px;font-weight:bold">TradeHum</td></tr>
+<tr><td style="padding:22px 24px">
+<p style="margin:0 0 4px;color:#44483e;font-size:14px">Windows hosting &middot; Request #{{ item.pk }}</p>
+<h1 style="margin:0 0 12px;font-size:26px;line-height:1.25">{{ status }}</h1>
+<p style="margin:0 0 18px">{{ summary }}</p>
+<table cellspacing="0" cellpadding="4" style="text-align:left;font-size:15px">
+<tr><th scope="row">Customer</th><td style="overflow-wrap:anywhere">{{ item.owner.email }}</td></tr>
+<tr><th scope="row">Action</th><td>{{ stage }}</td></tr>
+<tr><th scope="row">Requested capacity</th><td>{{ seats }}</td></tr>
+<tr><th scope="row">Requested</th><td>{{ requested }}</td></tr>
+</table>
+<p style="margin:18px 0">{{ action }}</p>
+<a href="{{ link }}" style="display:inline-block;background:#ff5a1f;color:#121417;font-weight:bold;text-decoration:none;border-radius:8px;padding:11px 18px">Review request #{{ item.pk }}</a>
+</td></tr></table></td></tr></table></body></html>

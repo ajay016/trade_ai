@@ -1,0 +1,8 @@
+# Default developer stack, also discovered from web/ by Docker Compose.
+name: tradehum-phase1
+include:
+  - path:
+      - deploy/compose.yaml
+      - deploy/compose.worker.yaml
+      - deploy/compose.lan.yaml
+    env_file: deploy/phase3/private/lan.env

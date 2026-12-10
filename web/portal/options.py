@@ -28,6 +28,31 @@ def options(request,kind):
                 return JsonResponse({'error':'invalid_environment'}, status=400)
             query = query.filter(environment=mode)
         convert=lambda row:dict(id=str(row.pk),text=str(row))
+    elif kind=='worker-presets':
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        from django.core.exceptions import ValidationError
+        from operations.worker_release import compatible_presets
+        try:
+            query=compatible_presets().exclude(template__host__name=request.GET.get('machine','')).filter(
+                Q(template__broker__icontains=term)|Q(template__host__name__icontains=term)|
+                Q(template__host__display_name__icontains=term)|Q(policy__settings__expected_server__icontains=term)
+            ).order_by('template__broker','pk')
+        except ValidationError:
+            return JsonResponse({'results':[],'more':False})
+        convert=lambda row:dict(id=str(row.pk),text=' · '.join([row.template.broker,
+            row.policy.get('settings',{}).get('expected_server',''),row.template.host.label]))
+    elif kind in ('worker-hosts','preparation-hosts','broker-templates'):
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        from operations.models import WorkerHost, BrokerTerminalTemplate
+        if kind=='broker-templates':
+            query=BrokerTerminalTemplate.objects.select_related('host').filter(
+                Q(broker__icontains=term)|Q(host__name__icontains=term)|Q(host__display_name__icontains=term)).order_by('broker','host__name','pk')
+            convert=lambda row:dict(id=str(row.pk),text=('Shared MT5 base' if row.broker=='*' else row.broker)+' · '+row.host.label)
+        else:
+            query=WorkerHost.objects.filter(Q(name__icontains=term)|Q(display_name__icontains=term)).order_by('name','pk')
+            if kind=='preparation-hosts':
+                query=query.filter(enabled=True,mode='mt5_readonly')
+            convert=lambda row:dict(id=str(row.pk),text=row.label)
     elif kind=='streams':
         if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
         from operations.models import SignalStream

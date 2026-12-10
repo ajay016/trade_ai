@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier, Event
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -10,7 +11,7 @@ from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
 from billing.account_choices import process_due, release, select_for_activation
-from billing.commercial import choose_plan
+from billing.commercial import choose_plan, record_payment
 from billing.models import PackageAccountChoice, PackageVersion
 from billing.services import settle_verified_invoice
 from operations.account_access_status import access_status
@@ -34,6 +35,42 @@ class PackageChoiceTests(TransactionTestCase):
         invoice = sub.invoices.get()
         settle_verified_invoice(invoice.pk, 'local-receipt', invoice.amount, invoice.currency, timezone.now())
         return invoice
+
+    def test_full_manual_receipt_dispatches_two_customer_accounts_once_on_their_hosts(self):
+        operator = get_user_model().objects.create_superuser('cashier', 'cashier@example.test')
+        customer = get_user_model().objects.create_user('pair', 'pair@example.test')
+        second_host = WorkerHost.objects.create(name='second-node')
+        accounts = []
+        for host in (self.host, second_host):
+            account = TradingAccount.objects.create(owner=customer, label=host.name, broker='Exness',
+                server='Exness-Real', environment='live', partner_status='verified')
+            BrokerEnrollment.objects.create(account=account, host=host, protected_secret=b'test')
+            accounts.append(account)
+        package = PackageVersion.objects.create(name='Two accounts', mode='fixed', bundle_size=2, price=150)
+        invoice = choose_plan(customer, package.pk).invoices.get()
+        selected = PackageAccountChoice.objects.filter(selected=True)
+        with patch('operations.automation._set_automation') as activate:
+            record_payment(operator, invoice.pk, amount=Decimal('50.00'), currency=invoice.currency,
+                           paid_at=timezone.now(), method='other', reference='partial-pair')
+            self.assertFalse(selected.exists())
+            self.assertEqual(process_due(self.host), 0)
+            activate.assert_not_called()
+            final = dict(amount=Decimal('100.00'), currency=invoice.currency, paid_at=timezone.now(),
+                         method='other', reference='final-pair')
+            receipt = record_payment(operator, invoice.pk, **final)
+            self.assertSetEqual(set(selected.values_list('account_id', flat=True)), {a.pk for a in accounts})
+            self.assertEqual(process_due(self.host), 1)
+            self.assertEqual(record_payment(operator, invoice.pk, **final).pk, receipt.pk)
+            self.assertEqual(process_due(self.host), 0)
+            self.assertEqual(process_due(second_host), 1)
+            self.assertEqual(process_due(second_host), 0)
+            self.assertEqual([c.args for c in activate.call_args_list], [(customer, a.pk, True) for a in accounts])
+            self.assertTrue(all(c.kwargs['reason']=='Automatic activation after package payment'
+                                for c in activate.call_args_list))
+            self.assertFalse(selected.filter(retry_at__isnull=False).exists())
+        invoice.refresh_from_db()
+        self.assertIsNotNone(invoice.paid_at)
+        self.assertEqual(invoice.manual_payments.count(), 2)
 
     def test_four_fit_queue_retry_host_scope_and_duplicate_receipt(self):
         invoice = self.settle(4)
@@ -75,6 +112,17 @@ class PackageChoiceTests(TransactionTestCase):
         enrollment.capabilities['broker_trading_allowed'] = True
         enrollment.save(update_fields=['capabilities'])
         self.assertEqual(access_status(account)['title'], 'Automatic activation pending')
+
+    def test_failed_manual_selection_keeps_detected_permission_visible(self):
+        self.settle(4)
+        account = self.accounts[0]
+        release(account.pk)
+        BrokerEnrollment.objects.filter(account=account).update(capabilities={
+            'broker_trading_allowed':False, 'trade_allowed':False, 'trade_expert':True})
+        notice = access_status(account)
+        self.assertTrue(notice['can_select'])
+        self.assertEqual(notice['title'], 'MT5 has disabled trading for this login.')
+        self.assertIn('Expert Advisor permission is on',notice['message'])
 
     def test_switch_from_four_to_two_preserves_accounts_and_supersedes_pending_starts(self):
         from .transitions import request_change

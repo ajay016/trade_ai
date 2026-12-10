@@ -38,7 +38,7 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         # positions after billing expiry. Only new trial activations consume a
         # slot here; fresh per-entry checks still enforce all billing deadlines.
         if not already_active and not access['eligible'] and (access['state']=='trial' or
-                access['code'] in ('PACKAGE_ACCOUNT_NOT_SELECTED', 'PAID_REAL_ACCOUNT_REQUIRED')):
+                access['code'] in ('PACKAGE_ACCOUNT_NOT_SELECTED', 'PAID_REAL_ACCOUNT_REQUIRED', 'FREE_ACCOUNT_SELECTION_REQUIRED')):
             raise ValidationError('ACCOUNT_CAPACITY_REQUIRES_REVIEW')
     if self_service:
         from .entry_access import subscription_access
@@ -61,9 +61,12 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         if not settings.NATIVE_GRANTS_ENABLED or (action!='close_only' and not settings.LIVE_SIGNALS_ENABLED):
             raise ValidationError('PRODUCT_RUNTIME_NOT_ACTIVATED')
         approval=AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
-        if action=='resume' and AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
-            from .approval_renewal import renew_expired_for_resume
-            renew_expired_for_resume(account,approval,actor,now)
+        from billing.services import owner_plan_exempt
+        from .approval_renewal import renew_bound_approval
+        if owner_plan_exempt(account.owner):
+            renew_bound_approval(account,approval,actor,now,owner_maintenance=True)
+        elif action=='resume' and AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+            renew_bound_approval(account,approval,actor,now)
         if (account.environment not in ('demo','live') or not approval or not approval.enabled or approval.expires_at<=now
             or not approval.actor.is_active or not approval.actor.is_superuser):
             raise ValidationError('ACCOUNT_EXECUTION_APPROVAL_REQUIRED')
@@ -73,7 +76,7 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         from .models import ExecutionCommand
         from .close_all import validate_command
         command=ExecutionCommand.objects.filter(account=account,batch__simulated=False,batch__action='close_all',
-            state__in=['queued','dispatching','uncertain']).first()
+            state__in=['queued','dispatching','uncertain']).order_by('-batch__closeallplan__expires_at').first()
         if not command:raise ValidationError('CLOSE_ALL_COMMAND_REQUIRED')
         validate_command(account.pk,command.pk,now)
         # Never replace an ordinary worker while it may still hold broker IPC.
@@ -81,6 +84,9 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
             raise ValidationError('STOP_WORKER_BEFORE_CLOSE_ONLY')
     already_running=(action=='start' and row.desired=='running' and
         AccountProcess.objects.filter(account=account,state__in=['STARTING','RUNNING','STOPPING','UNKNOWN','ORPHANED']).exists())
+    if action != 'stop':
+        from .terminal_capacity import reclaim
+        reclaim(account.pk)
     row.desired='close_only' if action=='close_only' else 'stopped' if action=='stop' else 'running'
     row.close_command=command
     if not already_running:row.revision+=1
@@ -89,6 +95,11 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         # Fence old processes immediately. Restart is not permission to resend
         # uncertain requests; the new process must respect its saved ledger/halt.
         AccountLease.objects.filter(account=account).update(expires_at=now)
+    if action=='stop':
+        from .terminal_capacity import release_after_stop
+        def release_slot():
+            release_after_stop(account.pk)
+        transaction.on_commit(release_slot,robust=True)
     return RuntimeControlEvent.objects.create(account=account,actor=actor,request_id=request_id,
         action=action,reason=reason.strip(),source=source,revision=row.revision)
 

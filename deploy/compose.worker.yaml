@@ -1,0 +1,20 @@
+# One-PC HTTPS acceptance. Both databases stay on Windows.
+x-worker: &worker
+  WEB_WORKER_GATEWAY_ENABLED: "1"
+  WEB_REMOTE_WORKER_ORIGIN: https://localhost:18443
+  WEB_WORKER_ALLOWED_HOSTS: localhost
+  WEB_LIVE_SIGNALS_ENABLED: "1"
+  WEB_NATIVE_GRANTS_ENABLED: "1"
+services:
+  web:
+    env_file: [phase2/private/worker.env]
+    environment: *worker
+  gateway:
+    env_file: [phase2/private/worker.env]
+    environment:
+      <<: *worker
+      TRADEHUM_GATEWAY_CERT: /run/worker-tls/server.pem
+      TRADEHUM_GATEWAY_KEY: /run/worker-tls/server.key
+    ports: ["127.0.0.1:18443:8001"]
+    volumes:
+      - ./phase2/private/tls:/run/worker-tls:ro

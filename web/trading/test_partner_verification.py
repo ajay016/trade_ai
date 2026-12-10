@@ -3,6 +3,7 @@ import hmac
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from decimal import Decimal
 from threading import Barrier
 from unittest.mock import patch
 from uuid import uuid4
@@ -138,7 +139,7 @@ class PartnerVerificationTests(TransactionTestCase):
         from billing.models import PackageVersion
         tier = PackageVersion.objects.create(name='Customer test plan', price=25, mode='per_account')
         choose_plan(self.one, tier.pk, trial=True)
-        for reply, label in [(self.report(), 'Account not listed under our Exness partner'),
+        for reply, label in [(self.report(), 'Exness partner link required'),
                              (exness_report.ReportUnavailable(), 'Verification temporarily unavailable'),
                              (self.report(21), 'Exness partner verified')]:
             TradingAccount.objects.filter(pk=a.pk).update(partner_checked_at=timezone.now()-timedelta(minutes=6))
@@ -157,12 +158,29 @@ class PartnerVerificationTests(TransactionTestCase):
         with patch.object(exness_report, 'lookup') as lookup, self.assertRaisesMessage(ValidationError, 'MT5 login'):
             check(a.pk)
         lookup.assert_not_called()
+
         root = get_user_model().objects.create_superuser('root', 'r@example.test')
         for action in ('start', 'restart', 'resume'):
             with self.assertRaisesMessage(ValidationError, 'Pending partner verification'):
                 control(root, a.pk, action, uuid4(), 'test', source='cli')
         self.assertIn('PARTNER_VERIFICATION_REQUIRED', dispatch_checks(a.pk)['issues'])
         self.assertNotIn('PARTNER_VERIFICATION_REQUIRED', dispatch_checks(a.pk, operation='management')['issues'])
+
+    def test_manual_affiliation_check_requires_ownership_post_and_valid_login(self):
+        from billing.commercial import choose_plan
+        from billing.models import PackageVersion
+        account = self.account(self.one, 38)
+        url = f'/accounts/{account.pk}/partner-check/'
+        with patch.object(exness_report, 'lookup') as lookup:
+            self.client.force_login(self.two)
+            self.assertEqual(self.client.post(url).status_code, 403)
+            self.client.force_login(self.one)
+            self.assertEqual(self.client.get(url).status_code, 405)
+            self.assertRedirects(self.client.post(url), '/billing/offers/?access=required', fetch_redirect_response=False)
+            choose_plan(self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price=25).pk, trial=True)
+            BrokerEnrollment.objects.filter(pk=account.pk).update(code='BROKER_LOGIN_REJECTED')
+            self.assertEqual(self.client.post(url).status_code, 302)
+            lookup.assert_not_called()
 
     def test_legacy_blank_is_pending_and_customer_can_verify_from_connection_page(self):
         from billing.commercial import choose_plan
@@ -216,10 +234,10 @@ class PartnerVerificationTests(TransactionTestCase):
         with patch('operations.account_onboarding.connect_registered', side_effect=confirm), patch.object(
                 exness_report, 'read_page', return_value=self.report()):
             response = self.client.post('/accounts/new/', payload, secure=True, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-        self.assertContains(response, 'Account not listed under our Exness partner')
+        self.assertContains(response, 'Exness partner link required')
         self.assertFalse(response.json()['verified'])
         self.assertNotContains(self.client.get('/accounts/'), 'Review partner verification')
-        self.assertContains(self.client.get('/accounts/'), 'Account not listed under our Exness partner')
+        self.assertContains(self.client.get('/accounts/'), 'Exness partner link required')
         account = TradingAccount.objects.get(owner=self.one)
         TradingAccount.objects.filter(pk=account.pk).update(partner_checked_at=None)
         with patch.object(exness_report, 'read_page', return_value=self.report(419)):
@@ -236,7 +254,7 @@ class PartnerVerificationTests(TransactionTestCase):
         sub = grant_trial(root, self.one, plan)
         grant_trial(root, self.two, plan)
         now = timezone.now()
-        Invoice.objects.create(subscription=sub, kind='profit', amount=150, currency='USD',
+        invoice = Invoice.objects.create(subscription=sub, kind='profit', amount=150, currency='USD',
             period_start=now-timedelta(days=1), period_end=now, due_at=now,
             access_end=now, maximum_access_end=now)
         ExnessClientClaim.objects.create(owner=self.one, client_uid=self.uid)
@@ -263,6 +281,16 @@ class PartnerVerificationTests(TransactionTestCase):
         metadata = {k:payload[k] for k in ('label','server','login','environment','request_id')}
         with self.assertRaisesMessage(ValidationError,'outstanding payment'):
             create_draft_account(self.two,dict(metadata,broker='Exness'))
+        with self.assertRaisesMessage(ValidationError,'daily profit-sharing payment is overdue'):
+            create_draft_account(self.one,dict(metadata,broker='Exness'))
+        self.client.force_login(self.one)
+        self.assertRedirects(self.client.get('/accounts/new/'), '/billing/', fetch_redirect_response=False)
+        denied = self.client.post('/accounts/new/', payload, secure=True, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(denied.status_code, 403)
+        self.assertIn('daily profit-sharing payment is overdue', denied.json()['error'])
+        from billing.commercial import record_payment
+        record_payment(root, invoice.pk, amount=Decimal('150.00'), currency='USD', paid_at=timezone.now(),
+                       method='bank', reference='test-original-customer-debt')
         self.assertTrue(create_draft_account(self.one,dict(metadata,broker='Exness'))[1])
 
     def test_pages_match_full_login_and_platform_and_reject_ambiguous_mapping(self):

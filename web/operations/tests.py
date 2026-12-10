@@ -33,14 +33,15 @@ class OperationTests(TestCase):
         broker=FakeBroker(str(account.pk),positions={'bot':{'origin':'bot'},'manual':{'origin':'manual'}},pending={'pending':{}},mode=mode)
         return run_fake(command.pk,self.worker,lease.epoch,broker),broker,lease
 
-    def test_global_batch_latches_and_deduplicates(self):
+    def test_global_simulation_deduplicates_without_changing_live_state(self):
+        PlatformControl.objects.create(pk=1,entries_blocked=False)
         key=uuid.uuid4()
         first,created=request_simulation(self.root,key,'close_all','Test')
         second,created2=request_simulation(self.root,key,'close_all','Test')
         self.assertTrue(created);self.assertFalse(created2);self.assertEqual(first.pk,second.pk)
         self.assertEqual(first.commands.count(),2)
-        self.assertTrue(PlatformControl.objects.get(pk=1).entries_blocked)
-        self.assertEqual(PlatformControl.objects.get(pk=1).stop_epoch,1)
+        self.assertFalse(PlatformControl.objects.get(pk=1).entries_blocked)
+        self.assertEqual(PlatformControl.objects.get(pk=1).stop_epoch,0)
         with self.assertRaises(ValidationError):request_simulation(self.root,key,'close_all','Changed')
 
     def test_customer_staff_and_inactive_root_denied(self):
@@ -112,6 +113,7 @@ class OperationTests(TestCase):
         with self.assertRaises(ValidationError):acknowledge(command.pk,self.worker,lease.epoch,'acknowledged','SIMULATION_FLAT_CONFIRMED',snapshot={'positions':0,'pending':0})
 
     def test_reconcile_snapshot_does_not_close_or_clear_stop_latch(self):
+        PlatformControl.objects.create(pk=1,entries_blocked=True)
         self.batch()
         batch,_=request_simulation(self.root,uuid.uuid4(),'reconcile','Inspect only',self.a)
         result,broker,_=self.execute(batch.commands.get())

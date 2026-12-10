@@ -48,6 +48,9 @@ class WorkflowExecutionTests(TestCase):
         self.assertTrue(blocking_operations(plan))
 
     def test_directional_basket_close_targets_both_owned_legs(self):
+        positions = self.f.f.f.positions
+        self.m.raw.bid, self.m.raw.ask = 2998, 2998.2
+        self.assertTrue(all(p.sl < self.m.raw.bid < p.price_open for p in positions))
         self.update('Close gold buys with - 20 pips',reply_to_chat_id=None)
         self.assertEqual(len(self.f.calls),2)
         self.assertFalse(self.f.f.f.positions)

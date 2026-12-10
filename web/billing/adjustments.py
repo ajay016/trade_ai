@@ -15,6 +15,8 @@ def record_refund(actor, invoice_id, *, amount, reference, reason, refunded_at, 
     sub_id=Invoice.objects.values_list('subscription_id',flat=True).get(pk=invoice_id)
     sub=Subscription.objects.select_for_update().get(pk=sub_id)
     invoice=Invoice.objects.select_for_update().get(pk=invoice_id)
+    if invoice.test_settlement:
+        raise ValidationError('A test settlement has no funds to refund.')
     if (not invoice.paid_at or not amount.is_finite() or amount<=0 or amount!=amount.quantize(Decimal('.01')) or
             not reference.strip() or len(reference)>120 or not reason.strip() or len(reason)>300 or
             timezone.is_naive(refunded_at) or refunded_at<invoice.paid_at or refunded_at>timezone.now()):
@@ -62,7 +64,8 @@ def accept_review(actor, review_id, reason):
             raise ValidationError('Settle the earlier correction invoice before accepting another correction.')
         if review.proposed_amount<old_amount:
             ids=[invoice.pk]+list(day.correction_invoices.values_list('pk',flat=True))
-            paid=Invoice.objects.filter(pk__in=ids,paid_at__isnull=False).aggregate(total=Sum('amount'))['total'] or Decimal(0)
+            paid=Invoice.objects.filter(pk__in=ids,paid_at__isnull=False).exclude(
+                payment_reference__startswith='sandbox:').aggregate(total=Sum('amount'))['total'] or Decimal(0)
             refunds=PaymentAdjustment.objects.filter(invoice_id__in=ids).aggregate(total=Sum('amount'))['total'] or Decimal(0)
             if paid-refunds>review.proposed_amount:
                 raise ValidationError('Record the verified refund for the difference before accepting this correction.')

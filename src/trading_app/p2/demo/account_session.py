@@ -65,15 +65,27 @@ class AccountSession:
         if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
         self.controller.management_native_guard()
 
-    def deliver(self,events,cursors=None):
+    def deliver(self,events,cursors=None,*,fallback_proposal=None):
         if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
         # persist commits receipts before execution. A repeated receipt after
         # restart cannot recreate an order, including an unknown acknowledgement.
         if not self.delivery_lock.acquire(blocking=False):raise ValueError('PRODUCT_DELIVERY_BUSY')
         try:
             if not self.active:raise ValueError('PRODUCT_SESSION_NOT_ACTIVE')
+            if fallback_proposal and len(events) == 1:
+                from datetime import timedelta
+                from trading_app.p2.signals.fallback import agreed_intent
+                event = events[0]
+                if (event.kind == "NEW" and event.capture_mode == "LIVE_CAPTURE" and event.published_at
+                        and event.reply_to_chat_id in (None, event.chat_id)):
+                    intent = agreed_intent(event.text or "", fallback_proposal)
+                    if intent:
+                        self.controller.reviewed_fallback = (
+                            self.controller.journal.revision(event)[1], event.published_at + timedelta(seconds=10), intent)
             self.controller.persist(events,cursors)
-        finally:self.delivery_lock.release()
+        finally:
+            self.controller.reviewed_fallback = None
+            self.delivery_lock.release()
 
     def __exit__(self,*args):
         self.active=False

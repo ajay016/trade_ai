@@ -27,6 +27,20 @@ class TwoStepLoginTests(TestCase):
             self.assertEqual(self.client.get('/api/v1/accounts/').status_code,401)
             self.assertNotContains(self.client.get('/login/'),'name="otp"')
 
+    @override_settings(MFA_ENCRYPTION_KEY='')
+    def test_first_owner_login_with_missing_key_explains_setup_failure(self):
+        self.begin(self.owner)
+        page = self.client.get('/login/verify/')
+        self.assertContains(page, 'Authenticator setup unavailable')
+        self.assertNotContains(page, 'name="otp"')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_first_owner_login_shows_qr_before_requesting_first_code(self):
+        self.begin(self.owner)
+        self.assertContains(self.client.get('/login/verify/'), 'Scan with your app')
+        self.assertEqual(self.client.get('/login/verify/qr/').status_code, 200)
+        self.assertFalse(RootAuthenticator.objects.filter(user=self.owner).exists())
+
     def test_customer_setup_and_next_login(self):
         self.begin();page=self.client.get('/login/verify/')
         self.assertContains(page,'Secure your account.')

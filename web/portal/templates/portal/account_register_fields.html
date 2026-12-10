@@ -1,13 +1,20 @@
+{% load presentation %}
 <section class="register-room" data-registration>
 <header><div><p class="account-kicker">MetaTrader 5</p><h2 id="register-title">Add an account</h2></div><button type="button" class="dismiss-register" data-close-registration aria-label="Close add account">&times;</button></header>
-{% if recovery_message %}<div class="mt5-register-form"><h3>Original profile recovery required</h3><p role="alert">{{ recovery_message }}</p></div>
+{% if payment_block %}<div class="mt5-register-form"><p>{{ payment_block }}</p><a class="button primary" href="{{ payment_url }}">{{ payment_label }}</a></div>
+{% elif recovery_message %}<div class="mt5-register-form"><h3>Original profile recovery required</h3><p role="alert">{{ recovery_message }}</p></div>
 {% elif needed %}<div class="mt5-register-form"><h3>Your plan covers {{ account_limit }} account{{ account_limit|pluralize }}</h3>
 <p>To add account {{ needed }}, choose a package with a higher limit.</p>
-{% if upgrade %}<p><strong>{{ upgrade.name }}</strong> covers up to {{ upgrade.bundle_size }} accounts for {{ upgrade.currency }} {{ upgrade.price }} per month.</p>{% endif %}
+{% if upgrade %}<p><strong>{{ upgrade.name }}</strong> covers up to {{ upgrade.bundle_size }} accounts for {{ upgrade.currency }} {{ upgrade.effective_price }} per month.</p>{% endif %}
 <a class="button primary" href="{% url 'customer-offers' %}?accounts={{ needed }}">Review eligible packages</a></div>
-{% else %}<form method="post" action="{% url 'account-register' %}" class="mt5-register-form">{% csrf_token %}
+{% else %}<form method="post" action="{% url 'account-register' %}" data-result-url="{% url 'registration-status' form.request_id %}" class="mt5-register-form">{% csrf_token %}
 <input type="hidden" name="request_id" value="{{ form.request_id }}">
 <fieldset class="account-modes"><legend>Account type</legend>{% if not real_only %}<label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label>{% endif %}<label><input type="radio" name="environment" value="live" {% if real_only %}checked{% endif %}><span>Real</span></label></fieldset>
+{% if not request.user.is_superuser %}<aside class="mode-note real-note register-partner-guide" aria-label="Exness partner requirement">
+<strong>Link your Exness account before connecting</strong>
+<p>{% exness_partner_summary %}</p>
+<a class="partner-guide-button" href="{% url 'website-exness-partner' %}" target="_blank" rel="noopener">How to link your Exness account <span aria-hidden="true">↗</span></a>
+</aside>{% endif %}
 {% if request.user.is_superuser %}<p>Admin account · No subscription required.</p>{% endif %}
 {% if not form.has_brokers %}<p role="status" class="notice">No brokers are available yet. {% if request.user.is_superuser %}<a class="panel-action" href="{% url 'broker-catalogue' %}">Add a broker</a> before connecting an account.{% else %}Contact your administrator to add your broker.{% endif %}</p>{% endif %}
 {% if form.has_brokers %}<input type="hidden" name="broker_id" value="{{ form.brokers.0.pk }}">{% endif %}
@@ -19,8 +26,9 @@
 <label>MT5 password<input name="password" aria-label="MT5 password" type="password" maxlength="256" autocomplete="new-password" required><small>Use your trading password, not the read-only investor password.</small></label>
 </div>
 <p class="mode-note demo-note">We'll prepare a separate terminal and verify your login. Trading stays off until you activate the account.</p>
-<p class="mode-note real-note">Use the server and login issued by Exness.{% if not request.user.is_superuser %} We'll verify your MT5 login and check that this account appears in our Exness partner report.{% endif %} You can activate trading after verification.</p>
+{% if request.user.is_superuser %}<p class="mode-note real-note">Use the server and login issued by Exness. You can activate trading after verification.</p>{% endif %}
+<div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
 <div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers %}disabled{% endif %}>Connect account</button></div>
 {% if not request.user.is_superuser %}<p><a href="{% url 'customer-offers' %}?upgrade=1">Compare account upgrades</a></p>{% endif %}
-</form>{% endif %}<div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
+</form>{% endif %}
 </section>

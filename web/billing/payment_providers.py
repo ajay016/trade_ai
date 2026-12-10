@@ -1,5 +1,6 @@
 """Server-owned adapter registry. Never dynamically import a customer-supplied name."""
 from typing import Protocol, Mapping, Any
+from decimal import Decimal
 from django.core.exceptions import ValidationError
 from .nowpayments import NowPaymentsAdapter
 
@@ -11,6 +12,7 @@ class PaymentProvider(Protocol):
 
     def configuration(self) -> tuple[str,str]: ...
     def identifier(self,value: Any) -> str: ...
+    def prepare_payment(self, requested: str, currency: str, environment: str) -> tuple[str, Decimal]: ...
     def create_invoice(self,item,invoice,origin: str) -> tuple[str,str]: ...
     def fetch_receipt(self,item,payment_id: str) -> Mapping[str,Any]:
         """Normalized IDs/order UUID, fiat price/currency, crypto expected/paid

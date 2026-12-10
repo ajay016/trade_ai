@@ -75,7 +75,15 @@ def lots(settings, snapshot, binding=None):
 def request_lots(settings, snapshot, request):
     if settings.lots_per_allocation == POLICY and 'equity_sizing' not in request:
         raise ValueError('P2_EQUITY_SIZING_BINDING_REQUIRED')
-    return lots(settings, snapshot, request.get('equity_sizing'))
+    base = lots(settings, snapshot, request.get('equity_sizing'))
+    layout = request.get('group_layout')
+    if not layout:
+        return base
+    from .group_sizing import volumes
+    amounts = volumes(base, len(layout['provider_prices']), layout['volume_min'], layout['volume_step'])
+    if request['allocation'] not in amounts:
+        raise ValueError('P2_DEMO_VOLUME_INVALID')
+    return amounts[request['allocation']]
 
 
 def exceeds_cap(settings, risk):

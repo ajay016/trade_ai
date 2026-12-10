@@ -1,6 +1,6 @@
 {% load presentation %}
 <section class="panel">
-  <h2>{% if report_mode == 'signals' %}Signal outcomes{% else %}TP1 / TP2 outcomes{% endif %}</h2>
+  <h2>{% if report_mode == 'signals' %}Signal outcomes{% else %}Take-profit outcomes{% endif %}</h2>
   <p>Results from account-linked execution evidence. A final result requires confirmed entries, exits and all recorded costs. Missing history stays incomplete. These reports cover known execution attempts; use an account’s <strong>Signal history</strong> for messages rejected before an order attempt.</p>
   {% if root %}<p><a href="/trades/?view={{ report_mode }}">My outcomes</a> · <a href="/trades/?view={{ report_mode }}&amp;scope=fleet">All-account outcomes</a> · <a href="/users/">Customers</a></p>{% endif %}
   <form method="get" class="table-filters">

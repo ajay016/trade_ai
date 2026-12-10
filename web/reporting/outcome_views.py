@@ -25,6 +25,7 @@ REASONS = {
     'BROKER_COST_TOTAL_MISMATCH':'The recorded costs do not match the broker completion evidence.',
     'PARTIAL_EXIT_OR_POSITION_MISMATCH':'The exit history and remaining position do not match; more evidence is needed.',
     'PARTIAL_EXIT_POSITION_OPEN':'Part of this trade closed; the verified remaining volume is still open. Final profit is not yet available.',
+    'ALL_TARGETS_RESOLVED':'All three targets have a confirmed outcome.',
     'BOTH_TARGETS_RESOLVED':'Both target allocations have a confirmed outcome.',
     'PARTIAL_PAIR_CLOSED_OTHER_TARGET_NOT_SENT':'The submitted target is resolved; the other target was not sent. This was a partial signal, not a complete two-trade entry.',
     'TARGET_MISSING_OR_UNRESOLVED':'At least one target is open, missing or awaiting confirmation.',
@@ -102,14 +103,14 @@ def export(request):
     common=['account','account_label','signal_key','state','reason','explanation','activity_at','observed_at']
     fields=common+(['allocation','symbol','side','currency','position_id','broker_status','requested_volume','entry_volume',
         'exit_volume','net','opened_at','closed_at','deal_count','profit','commission','swap','fee'] if mode=='allocations'
-        else ['tp1','tp2','verified_totals'])
+        else ['tp1','tp2','tp3','verified_totals'])
     fields+=['requested_start_utc','requested_end_exclusive_utc','collected_from_utc','collected_until_utc','last_collection_utc']
     coverage={p.account_id:p for p in CollectionProgress.objects.filter(account__in=accounts)}
     stream=io.StringIO(newline='');writer=csv.DictWriter(stream,fieldnames=fields,extrasaction='ignore');writer.writeheader()
     for obj in query.order_by('-activity_at','pk').iterator():
         row=row_data(obj)
         if mode=='allocations':row.update(row['costs'])
-        else:row.update(tp1=', '.join(obj.allocations.get('1',[])),tp2=', '.join(obj.allocations.get('2',[])),
+        else:row.update(tp1=', '.join(obj.allocations.get('1',[])),tp2=', '.join(obj.allocations.get('2',[])),tp3=', '.join(obj.allocations.get('3',[])),
                         verified_totals='; '.join(k+' '+v for k,v in sorted(obj.totals.items())))
         p=coverage.get(obj.account_id)
         row.update(requested_start_utc=str(start),requested_end_exclusive_utc=str(end),

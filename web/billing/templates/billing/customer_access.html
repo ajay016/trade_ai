@@ -1,0 +1,51 @@
+{% extends 'billing/shell.html' %}
+{% load static presentation %}
+{% block page_styles %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'billing/customer-access.css' %}">
+{% endblock %}
+{% block billing_header %}
+<header class="billing-title"><div><h1>Customer access</h1><p>Manage who can test subscription payments or trade with one complimentary account.</p></div>{% if sandbox %}<a class="panel-action" href="#access-controls">Sandbox subscription controls</a>{% endif %}</header>
+{% endblock %}
+{% block billing_body %}
+{% if error and not feedback_kind %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+<div class="access-lists">{% for kind,title,members,paging in sections %}
+<section class="panel access-list" id="access-{{ kind }}" aria-labelledby="title-{{ kind }}">
+  <header><h2 id="title-{{ kind }}">{{ title }}</h2><span class="access-count" aria-label="{{ members|length }} enrolled">{{ members|length }}</span></header>
+  {% if kind == 'sandbox' %}<p>Add testers before they choose a package. A sandbox payment can activate their eligible trading accounts.</p>{% else %}<p>Customers without an active package can trade with one eligible account. Outstanding debt blocks access. Sandbox tester status pauses this allowance during the pilot.</p>{% endif %}
+  <div class="access-feedback" aria-live="polite" tabindex="-1">{% if error and feedback_kind == kind %}<p role="alert">{{ error }}</p>{% endif %}</div>
+  <form method="post" class="access-form" data-billing-form>{% csrf_token %}
+    <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="action" value="add">
+    <label for="customer-{{ kind }}">Registered customer</label>
+    <div class="access-fields"><select id="customer-{{ kind }}" name="customer_id" aria-label="Registered customer" data-placeholder="Search by name or email" data-options-url="{% url 'access-customer-options' kind %}" required><option value=""></option></select>
+    <button class="primary" type="submit">Add {% if kind == 'sandbox' %}tester{% else %}customer{% endif %}</button></div>
+  </form>
+  <details class="access-invite"><summary>Add an email before signup</summary>
+    <form class="access-form" method="post" data-billing-form>{% csrf_token %}
+      <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="action" value="invite">
+      <label for="invite-{{ kind }}">Future signup email</label>
+      <div class="access-fields"><input id="invite-{{ kind }}" type="email" name="email" placeholder="name@example.com" maxlength="254" required><button class="button" type="submit">Add email</button></div>
+      <small>Access applies after the customer signs up and verifies this email.</small>
+    </form>
+  </details>
+  <div class="access-members"><h3>{% if kind == 'sandbox' %}Enrolled testers{% else %}Enrolled customers{% endif %}</h3>
+  {% for member in members %}<form class="access-member" method="post" data-billing-form>{% csrf_token %}
+    <span>{% row_number paging forloop.counter0 %}. {{ member.email }}</span><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="email" value="{{ member.email }}"><input type="hidden" name="action" value="remove">
+    <button class="button danger" type="submit" aria-label="Remove {{ member.email }} from {{ title }}">Remove</button>
+  </form>{% empty %}<p>No {% if kind == 'sandbox' %}testers{% else %}customers{% endif %} enrolled.</p>{% endfor %}{% include 'portal/pagination.html' with paging=paging %}</div>
+</section>
+{% endfor %}</div>
+<div id="access-controls">
+{% if sandbox %}<section class="panel billing-compact"><h2>Sandbox subscription controls</h2>
+{% for item in pending %}<form method="post" class="billing-form" data-billing-form data-confirm="Apply this test payment and grant the package to this customer? Eligible accounts may start automatically.">{% csrf_token %}
+  <p><strong>{% row_number pending_page forloop.counter0 %}. {{ item.invoice.subscription.owner.email }}</strong> · {{ item.invoice.get_kind_display }} · {{ item.currency }} {{ item.amount }}<br>Invoice {{ item.invoice_id }}</p>
+  <input type="hidden" name="action" value="simulate"><input type="hidden" name="checkout" value="{{ item.pk }}">
+  <button type="submit" class="primary">Simulate full payment</button></form>{% empty %}<p>No sandbox invoices are eligible for simulated payment.</p>{% endfor %}{% include 'portal/pagination.html' with paging=pending_page %}
+{% if unenrolled %}<h3>Recent invoices blocked by tester enrollment</h3>
+{% for item in unenrolled %}<p><strong>{% row_number unenrolled_page forloop.counter0 %}. {{ item.invoice.subscription.owner.email }}</strong> · {{ item.invoice.billed_package.name }} · {{ item.currency }} {{ item.amount }}<br>
+Invoice {{ item.invoice_id }}<br>{% if item.tester_grant_id %}Tester enrollment for this checkout ended. This invoice is ineligible for simulation.{% else %}This checkout was created without an eligible tester enrollment.{% endif %}</p>{% endfor %}{% include 'portal/pagination.html' with paging=unenrolled_page %}{% endif %}
+{% for sub in periods %}<form method="post" class="actions" data-billing-form data-confirm="End this customer's active test period now?">{% csrf_token %}
+  <span>{% row_number periods_page forloop.counter0 %}. {{ sub.owner.email }} · {{ sub.package.name }}</span><input type="hidden" name="action" value="expire"><input type="hidden" name="subscription" value="{{ sub.pk }}">
+  <button type="submit" class="button">End test period now</button></form>{% endfor %}{% include 'portal/pagination.html' with paging=periods_page %}
+</section>{% endif %}
+</div>
+{% endblock %}

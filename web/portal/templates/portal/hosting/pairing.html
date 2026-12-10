@@ -1,0 +1,34 @@
+{% load presentation static %}
+<a class="button" href="{% url 'host-register' %}">Register a Windows machine</a>
+<section class="panel" id="remote-workers"><h2>Remote Windows workers</h2>
+{% if reference_host %}<p>Approve each Windows server once. It inherits matching broker settings from <strong>{{ reference_host }}</strong>. Its first heartbeat makes its slots available to waiting customers.</p>{% endif %}
+{% if installer_url %}<p>On the new Windows machine, download the installer, extract the ZIP, and run <strong>Start TradeHum.cmd</strong> as administrator. Enter the displayed code under that machine below.</p>
+<a href="{% url 'main-windows-installer' %}" class="button">Download Windows installer</a> <small>Worker gateway · {{ installer_url }}</small>{% endif %}
+<details><summary>Manual installation command</summary>
+<form method="post" data-remote-host>{% csrf_token %}
+<p>Install Python 3.13 x64 for all users on the new Windows machine. Run the installation command there, then create an invitation for its machine below and paste it at the hidden prompt.</p>
+<button name="action" value="worker_install_command" class="button">Get Windows installation command</button>
+<div role="status" aria-live="polite"></div></form></details>
+{% for host in hosts %}{% if host.remote_capable %}
+<section><h3>{% row_number paging forloop.counter0 %}. {{ host.label }}</h3>
+{% if host.hostconnection.worker_id %}<p>Enrolled · Latest heartbeat {{ host.heartbeat_at|default:"awaiting first heartbeat" }}</p>
+{% elif installer_url %}
+<form method="post" data-remote-host>{% csrf_token %}
+<input type="hidden" name="host" value="{{ host.pk }}">
+<label>Setup code for {{ host.label }}<input name="code" required maxlength="14" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX"></label>
+<button class="button primary" name="action" value="approve_worker_pairing">Approve Windows worker</button>
+<div role="status" aria-live="polite"></div></form>{% endif %}
+<details><summary>Manual invitation and access controls</summary><form method="post" data-remote-host>{% csrf_token %}
+<input type="hidden" name="host" value="{{ host.pk }}">
+<div role="status" aria-live="polite"></div><div class="actions">
+<button name="action" value="remote_invite" class="button">Create enrollment invitation</button>
+<button name="action" value="remote_revoke" class="button danger">Revoke worker access</button></div>
+</form></details>{% if host.heartbeat_at and host.reviewed_presets and not reference_host %}<form method="post" data-remote-host>{% csrf_token %}
+<input type="hidden" name="host" value="{{ host.pk }}">
+<label>Reviewed broker preset for {{ host.label }}<select name="preset" data-options-url="/workspace/options/worker-presets/?machine={{ host.name|urlencode }}" required><option value="">Select a preset</option>
+{% for preset in host.reviewed_presets %}
+<option value="{{ preset.pk }}">{{ preset.template.broker }} · {{ preset.policy.settings.expected_server }} · {{ preset.template.host.label }}</option>
+{% endfor %}</select></label>
+<button class="button" name="action" value="worker_apply_preset">Apply broker preset</button><div role="status" aria-live="polite"></div>
+</form>{% endif %}</section>{% endif %}{% empty %}<p>No remote workers match this selection.</p>{% endfor %}{% include "portal/pagination.html" %}</section>
+<script src="{% static 'portal/remote_host.js' %}?v=worker-release1" defer></script>

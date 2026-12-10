@@ -1,3 +1,108 @@
-{% extends 'portal/base.html' %}
-{% block title %}Packages · SignalDesk{% endblock %}
-{% block content %}<section class="landing-section"><h1>Packages</h1>{% include 'billing/offer_cards.html' %}</section>{% endblock %}
+{% extends 'portal/public_base.html' %}
+{% block title %}Packages · TradeHum{% endblock %}
+{% block description %}TradeHum packages: pay for the trading accounts you run. Every feature on every plan{% if trial_days %}, with a {{ trial_days }}-day free trial{% endif %}.{% endblock %}
+{% load static %}
+{% block page_assets %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/profit_offer.css' %}?v=9"><link rel="stylesheet" href="{% static 'billing/seasonal_cards.css' %}?v=4">{% endblock %}
+{% block content %}
+  <!-- ============ PAGE HERO ============ -->
+  <section class="page-hero" aria-labelledby="pk-hero">
+    <div class="wrap pricing-intro">
+      <span class="eyebrow">Packages</span>
+      <h1 class="display" id="pk-hero">Choose your trading package.</h1>
+      <p class="lede">Compare the price and account allowance on each card, then choose the package you want.</p>
+    </div>
+  </section>
+
+  <!-- ============ PACKAGES ============ -->
+  <section class="section" id="plans" aria-label="Plans">
+    <div class="wrap">
+      {% include 'billing/public_packages.html' with pricing_detail=True %}
+      <div class="features reveal">
+        <h3>Included in every plan</h3>
+        <ul style="display:grid;gap:10px">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Automation on/off per account</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Equity-based lot rules per account</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Entry and spread limits</li>
+        </ul>
+        <ul style="display:grid;gap:10px">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Every decision logged, with the reason</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Login and account-type checks on connection</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>History and invoices kept after access ends</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  {% if align %}
+  <!-- ============ PROFIT SHARING ============ -->
+  <section class="section inverse" id="align" aria-labelledby="align-title">
+    <div class="section__glow" aria-hidden="true"></div>
+    <div class="wrap" style="position:relative">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">{{ align.name }} · profit sharing</span>
+          <h2 class="h2 reveal" id="align-title">{{ align.symbol }}{{ align.price }} to join. Then a fee only on days that end above {{ align.symbol }}{{ align.minimum }}.</h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s">Instead of a monthly price, {{ align.name }} takes {{ align.share }}% of the day’s net profit from fully closed positions across your accounts, and nothing on days at {{ align.symbol }}{{ align.minimum }} or below.</p>
+      </div>
+      <div class="calc">
+        <div class="calc__panel reveal" data-calc data-share="{{ align.share_raw }}" data-minimum="{{ align.minimum_raw }}" data-symbol="{{ align.symbol }}">
+          <label for="net" style="font-weight:620">Day’s net profit from fully closed positions</label>
+          <div class="money"><span aria-hidden="true">{{ align.symbol }}</span><input id="net" type="number" inputmode="decimal" step="0.01" value="{{ align.example_net|cut:',' }}" data-net aria-describedby="net-help"></div>
+          <div class="quick" role="group" aria-label="Example days">
+            <button type="button" data-set-net="-30" aria-pressed="false">−{{ align.symbol }}30</button>
+            <button type="button" data-set-net="{{ align.minimum_raw|floatformat:'-2' }}" aria-pressed="false">+{{ align.symbol }}{{ align.minimum }}</button>
+            <button type="button" data-set-net="{{ align.example_net|cut:',' }}" aria-pressed="false">+{{ align.symbol }}{{ align.example_net }}</button>
+            <button type="button" data-set-net="150" aria-pressed="false">+{{ align.symbol }}150</button>
+          </div>
+          <p class="fine" id="net-help">Enter any figure to see how the fee is worked out. It’s a calculator, not a forecast.</p>
+          <ul class="rules">
+            <li><b>Closed positions only</b>Open positions don’t count toward the day.</li>
+            <li><b>Across all accounts</b>The day’s net is summed over every account.</li>
+            <li><b>{{ align.symbol }}{{ align.minimum }} or less → {{ align.symbol }}0</b>No fee on days at or below {{ align.symbol }}{{ align.minimum }}.</li>
+            <li><b>Above {{ align.symbol }}{{ align.minimum }} → {{ align.share }}% of all of it</b>Not just the part above {{ align.symbol }}{{ align.minimum }}.</li>
+          </ul>
+        </div>
+        <div class="calc__result reveal" style="--d:.08s" aria-live="polite">
+          <span class="rec__label">Fee for this day</span>
+          <div class="calc__fee" data-fee>{{ align.symbol }}{{ align.example_fee }}</div>
+          <p class="calc__why" data-why>Above {{ align.symbol }}{{ align.minimum }}, so {{ align.share }}% applies to the full {{ align.symbol }}{{ align.example_net }}.</p>
+          <dl class="calc__rows">
+            <div><dt>Day’s net</dt><dd data-row-net>+{{ align.symbol }}{{ align.example_net }}</dd></div>
+            <div><dt>Charge threshold</dt><dd>above {{ align.symbol }}{{ align.minimum }}</dd></div>
+            <div><dt>Rate</dt><dd data-row-rate>{{ align.share }}% of the full amount</dd></div>
+            <div><dt>Fee</dt><dd data-row-fee>{{ align.symbol }}{{ align.example_fee }}</dd></div>
+          </dl>
+          <p class="fine">Plus a one-time {{ align.symbol }}{{ align.price }} to join. Illustrative figures. Trading can lose money.</p>
+          <a class="btn btn--primary" href="{% url 'select-offer' align.pk %}" style="justify-self:start">Choose profit-sharing package <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ============ BILLING FAQ ============ -->
+  <section class="section" id="billing-faq" aria-labelledby="bfaq-title">
+    <div class="wrap faq-grid">
+      <div class="section__head">
+        <span class="eyebrow reveal">Billing questions</span>
+        <h2 class="h2 reveal" id="bfaq-title">Before you pay.</h2>
+        <p class="lede reveal">Short answers about plans{% if trial_days %}, the trial{% endif %}{% if align %} and {{ align.name }}{% endif %}.</p>
+      </div>
+      <div class="faq reveal">
+        <details name="bfaq" open><summary>Do plans differ in features?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Every plan includes the same trading features. Packages differ in price, billing terms and the number of accounts you can run.</div></details>
+        <details name="bfaq"><summary>Does signing up charge me or start trading?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Neither. Signing up creates your login. You pick {% if trial_days %}the trial or {% endif %}a package, connect an account and switch it on yourself.</div></details>
+        {% if trial_days %}<details name="bfaq"><summary>How does the free trial work?<span class="pm" aria-hidden="true"></span></summary><div class="answer">$0 for {{ trial_days }} day{{ trial_days|pluralize }} with {{ trial_account_limit }} account{{ trial_account_limit|pluralize }} running and every feature included. There’s one trial per customer.</div></details>{% endif %}
+        <details name="bfaq"><summary>What if I connect more accounts than my plan covers?<span class="pm" aria-hidden="true"></span></summary><div class="answer">All your accounts and their history stay. You choose which ones run, up to your plan’s number.</div></details>
+        {% if align %}<details name="bfaq"><summary>How is the {{ align.name }} fee worked out?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Take the day’s net profit from fully closed positions across all your accounts. If it’s {{ align.symbol }}{{ align.minimum }} or less, the fee is {{ align.symbol }}0. If it’s above {{ align.symbol }}{{ align.minimum }}, the fee is {{ align.share }}% of the full amount, so +{{ align.symbol }}{{ align.example_net }} means a {{ align.symbol }}{{ align.example_fee }} fee. Joining costs {{ align.symbol }}{{ align.price }} once.</div></details>{% endif %}
+        <details name="bfaq"><summary>How do I pay?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Payment methods are shown on your invoice.</div></details>
+        <details name="bfaq"><summary>What happens when access ends?<span class="pm" aria-hidden="true"></span></summary><div class="answer">New entries stop. History and invoices stay available.</div></details>
+        {% comment "Refers to the temporarily hidden Enterprise card" %}
+        <details name="bfaq"><summary>I need more accounts than the largest plan.<span class="pm" aria-hidden="true"></span></summary><div class="answer">That’s Enterprise. Use the Enterprise card above and we’ll agree the account count and terms with you.</div></details>
+        {% endcomment %}
+      </div>
+    </div>
+  </section>
+
+  {% include 'portal/public_cta.html' with cta_note='Start with the free trial. Pick a package when you know how many accounts you want running.' %}
+{% endblock %}

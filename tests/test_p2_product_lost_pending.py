@@ -14,7 +14,8 @@ class ProductLostPendingTests(TestCase):
         def lose(request):
             result=original(request)
             if request['action']==5:
-                order=self.p.pending.pending[-1];order.comment=request['comment']
+                order=next(o for o in self.p.pending.pending if o.ticket==result.order)
+                order.comment=request['comment']
                 order.time_setup_msc=int(self.p.f.clock.now().timestamp()*1000)
                 raise TimeoutError('Pending accepted; response lost')
             if request['action']==8:raise TimeoutError('Cancel accepted; response lost')

@@ -1,10 +1,16 @@
 """Customer-facing access explanations; never grants permission or starts a worker."""
 from datetime import datetime, timedelta, timezone as utc_timezone
+from django.urls import reverse
 from django.utils import timezone
 from django.db.models import Q
 from billing.models import Subscription
 from .entry_access import subscription_access
-from .models import AccountExecutionApproval, AccountRuntimeControl
+from .models import AccountExecutionApproval, AccountRuntimeControl, BrokerEnrollment
+from .mt5_permissions import PERMISSION_MESSAGES, permission_error
+
+
+def saved_permissions(account):
+    return BrokerEnrollment.objects.filter(account=account, enabled=True).values_list('capabilities', flat=True).first()
 
 
 def date_label(value):
@@ -37,19 +43,29 @@ def access_status(account, *, at=None, viewer=None):
                       'Correct account type', f'/accounts/{account.pk}/connection/')
     if access['code'] == 'PAID_REAL_ACCOUNT_REQUIRED':
         return notice('Real account required', 'Paid packages cover real Exness accounts. Your demo history is available.')
+    if access['code'] == 'FREE_ACCOUNT_SELECTION_REQUIRED':
+        return notice('Choose your free trading account', 'One real account can use the free allowance. Choose it on the subscription page.',
+                      'Manage free account', billing_url)
     if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED':
         remaining = access['remaining']
         if remaining:
             message = f"Choose which accounts will trade. Your package allows {access['slots']}. Available slots: {remaining}."
-            notice('Choose an account to activate', message, tone='warning')
+            facts = saved_permissions(account)
+            if facts and facts.get('broker_trading_allowed') is False:
+                title, detail = PERMISSION_MESSAGES[permission_error(facts)]
+                notice(title, detail + ' Once access is enabled, choose Activate trading to check again.',
+                       'View connection', f'/accounts/{account.pk}/connection/', tone='warning')
+            else:
+                notice('Choose an account to activate', message, tone='warning')
         else:
             notice('All trading slots are in use', 'Disable an active account to free a slot, or choose a larger package.',
                    'Review packages', billing_url if admin else f"/billing/offers/?accounts={access['slots'] + 1}")
         result.update(unselected=True, can_select=bool(remaining), card_locked=not remaining)
         return result
     if access['code'] == 'ACCOUNT_CAPACITY_REQUIRES_REVIEW':
-        return notice('Account allowance reached', 'New trades are blocked. Review the package allowance and activated accounts; '
-                      'a trial allows one activated account.', 'Review subscription', billing_url)
+        limit = access['slots']
+        return notice('Account allowance reached', f'Your current allowance is {limit} trading account{"s" if limit != 1 else ""}. '
+                      'Review your active accounts or choose a larger package.', 'Review subscription', billing_url)
     if not access['eligible']:
         sub = Subscription.objects.select_related('package').filter(owner_id=account.owner_id).first()
         if not sub:
@@ -81,18 +97,30 @@ def access_status(account, *, at=None, viewer=None):
     partner_status = account.effective_partner_status
     if partner_status and partner_status != 'verified':
         from trading.partner_verification import MESSAGES
+        if partner_status == 'pending' and account.creation_request_id and not getattr(account, 'brokerenrollment', None):
+            from .models import TerminalPreparation
+            if TerminalPreparation.objects.filter(pk=account.pk,code='PREPARED_AWAITING_VERIFIED_LOGIN').exists():
+                return notice('Finish MT5 sign-in', 'Your terminal is ready. Save your MT5 login and trading password, then verify the connection. Exness partner verification follows a successful login.',
+                              'Finish connection', f'/accounts/{account.pk}/connection/#mt5-credentials', tone='warning')
         if partner_status == 'pending' and getattr(getattr(account, 'brokerenrollment', None), 'code', '') == 'BROKER_LOGIN_REJECTED':
             return notice('MT5 login rejected', 'Check the MT5 login, trading password and server with Exness. '
                           'Partner verification starts automatically when MT5 accepts the login.',
                           'Correct MT5 login', f'/accounts/{account.pk}/connection/#mt5-credentials')
         title, message = MESSAGES.get(partner_status, MESSAGES['unavailable'])
+        enrollment = getattr(account, 'brokerenrollment', None)
+        if (partner_status in ('pending', 'not_listed', 'unavailable') and account.identity_fingerprint
+                and enrollment and enrollment.enabled and enrollment.code == 'LIVE_LOGIN_VERIFIED' and enrollment.verified_at):
+            result['can_recheck_partner'] = True
+            result['partner_check_time'] = date_label(account.partner_checked_at)
+        if partner_status == 'not_listed':
+            return notice(title, message, 'How to link your Exness account', reverse('website-exness-partner'))
         return notice(title, message, tone='warning' if partner_status in ('pending', 'unavailable') else 'danger')
     approval = AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
     if approval and (not approval.enabled or not approval.actor.is_active or not approval.actor.is_superuser):
         return notice('Trading permission withdrawn', 'An administrator must review the account’s trading permission before it can run.',
                       'Review trading permission' if admin else '',
                       f'/controllers/accounts/{account.pk}/configuration/' if admin else '')
-    if approval and approval.expires_at <= now:
+    if approval and access['state'] != 'owner' and approval.expires_at <= now:
         activated = AccountRuntimeControl.objects.filter(pk=account.pk,desired='running').exists()
         guidance = ('Choose Renew permission & resume to check existing positions before listening again. Your approved risk settings stay unchanged.'
                     if activated else 'Automation is disabled. Choose Activate trading when you are ready to verify the account and renew its permission.')
@@ -100,33 +128,36 @@ def access_status(account, *, at=None, viewer=None):
                deadline=approval.expires_at)
         result.update(can_resume=True, resume_label='Renew permission & resume')
         return result
+    pending = None
     if access['state'] == 'paid':
         from billing.models import PackageAccountChoice
         pending = PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).first()
-        if pending and not AccountRuntimeControl.objects.filter(pk=account.pk, desired='running').exists():
-            from .models import BrokerEnrollment
-            enrollment = BrokerEnrollment.objects.filter(account=account, enabled=True).only('capabilities').first()
-            if enrollment is None:
-                notice('Connect this account', 'A package slot is reserved. Save the MT5 credentials so the host can verify and activate this account.',
-                       'Connect account', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
-                result.update(pending_activation=True, can_resume=False)
-                return result
-            if enrollment.capabilities.get('broker_trading_allowed') is False:
-                notice('Broker trading permission required',
-                       'Your package slot is reserved. MT5 last reported that this account could not trade automatically. '
-                       'Check trading permission with your broker. The host will retry automatically.',
-                       'View connection', f'/accounts/{account.pk}/connection/', tone='warning')
-                result.update(pending_activation=True, can_resume=False)
-                return result
-            notice('Automatic activation pending', 'Your package covers this account. The host will check the connection and trading permissions before starting the worker.',
-                   'View connection', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
-            result.update(pending_activation=True, can_resume=False)
-            return result
+    facts = saved_permissions(account)
+    needs_check = bool(pending or facts and facts.get('broker_trading_allowed') is False)
+    stopped = needs_check and not AccountRuntimeControl.objects.filter(pk=account.pk, desired='running').exists()
+    if stopped and pending and facts is None:
+        notice('Connect this account', 'A package slot is reserved. Save the MT5 credentials so the host can verify and activate this account.',
+               'Connect account', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
+        result.update(pending_activation=True, can_resume=False)
+        return result
+    if stopped and facts and facts.get('broker_trading_allowed') is False:
+        title, detail = PERMISSION_MESSAGES[permission_error(facts)]
+        retry = ('Your package slot is reserved. The host will retry automatically.' if pending
+                 else 'Once access is enabled, choose Activate trading to check again.')
+        notice(title, f'{detail} {retry}', 'View connection', f'/accounts/{account.pk}/connection/',
+               blocked=bool(pending), tone='warning')
+        result.update(pending_activation=bool(pending), can_resume=False)
+        return result
+    if stopped and pending:
+        notice('Automatic activation pending', 'Your package covers this account. The host will check the connection and trading permissions before starting the worker.',
+               'View connection', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')
+        result.update(pending_activation=True, can_resume=False)
+        return result
     if access['state'] == 'grace':
         return notice('Payment due · Grace period', 'Trading access remains available during the granted extension. '
                       'Settle the invoice before access ends.', 'Review billing', billing_url,
                       deadline=datetime.fromisoformat(access['access_until']), blocked=False, tone='warning')
-    if approval and approval.expires_at <= now + timedelta(days=1):
+    if approval and access['state'] != 'owner' and approval.expires_at <= now + timedelta(days=1):
         return notice('Trading permission expires soon', 'The app’s permission deadline is approaching. '
                       'If it expires, use Renew permission & resume on this card.', deadline=approval.expires_at,
                       blocked=False, tone='warning')

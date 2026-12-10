@@ -1,6 +1,18 @@
-{% extends 'billing/shell.html' %}{% block billing_body %}
+{% extends 'billing/shell.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/partner_notice.css' %}"><link rel="stylesheet" href="{% static 'billing/offer_palette.css' %}?v=5"><link rel="stylesheet" href="{% static 'billing/profit_offer.css' %}?v=9"><link rel="stylesheet" href="{% static 'billing/seasonal_cards.css' %}?v=4">{% endblock %}
+{% block title %}Packages · TradeHum{% endblock %}
+{% block billing_header %}
+<header class="offers-hero">
+  <div><p class="offers-kicker">Subscription</p><h1>Choose a package</h1>
+    <p class="offers-intro">Compare pricing and trading account limits for your workspace.</p></div>
+  {% if preview %}<nav aria-label="Billing navigation"><a href="/packages/">Manage packages</a><a href="/users/">Customers</a><a href="/billing/processing/">Billing processing</a></nav>{% else %}<a href="/billing/">My billing <span aria-hidden="true">↗</span></a>{% endif %}
+</header>
+{% endblock %}
+{% block billing_body %}
+{% include 'billing/partner_notice.html' %}
 {% if request.GET.access == 'required' %}<p class="notice" role="alert">Choose a package or renew your subscription before managing trading accounts.</p>{% endif %}
 {% if preview %}<p class="notice">Customer preview · Purchases are disabled here.</p>{% endif %}
 {% if sub.trial_end and not sub.paid_through and not sub.profit_started_at %}<p>Your trial deadline is {{ sub.trial_end|date:'d M Y, H:i' }} UTC. Choose a paid package to continue beyond it.</p>{% endif %}
-<section><h2>Compare packages</h2><form method="get" class="bill-filter">{{ form.as_p }}<button class="primary">Show eligible packages</button></form>
+<section class="offers-list"><div class="offers-tools"><h2>Compare packages</h2>
+<details {% if form.errors or request.GET.accounts or request.GET.upgrade %}open{% endif %}><summary>Filter by account count</summary><form method="get" class="bill-filter">{{ form.as_p }}<button class="primary">Show eligible packages</button></form></details></div>
 {% include 'billing/offer_cards.html' %}</section>{% endblock %}

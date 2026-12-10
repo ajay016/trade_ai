@@ -1,0 +1,31 @@
+{% load card_text %}
+{% package_price align.quote_package 1 public_catalogue as price %}
+{% if price.discount %}{% include 'billing/festival_card.html' with kind='profit' quoted_invoice=align.existing_quote action_template='billing/profit_action.html' %}{% else %}
+<article id="align-card" class="{% if public_catalogue %}pkg{% else %}package-card{% endif %} profit-offer{% if preferred_offer == align.pk %} highlighted{% endif %}" aria-labelledby="profit-offer-title">
+  <header class="rate-head">
+    <span class="rate-kind">Profit-sharing package</span>
+    <h3 id="profit-offer-title" class="rate-name">{{ align.name }}</h3>
+  </header>
+  {% include 'billing/package_price.html' with quote=price only %}
+  <dl class="rate-facts">
+    <div><dt>Trading accounts</dt><dd>Up to {{ align.accounts }}</dd></div>
+    <div><dt>Monthly fee</dt><dd>None</dd></div>
+    <div><dt>Platform share</dt><dd>{{ align.share }}%</dd></div>
+  </dl>
+  {% include 'billing/card_copy.html' with description=align.description kind='profit' only %}
+  <div class="rate-fee">
+    <p>When daily net profit exceeds {{ align.symbol }}{{ align.minimum }}, the share applies to the full amount.</p>
+    <details>
+      <summary>See a fee example</summary>
+      <div class="fee-example-body">
+        <p>We count fully closed positions across all your accounts. At {{ align.symbol }}{{ align.minimum }} or less, the fee is zero.</p>
+        <p><strong>{{ align.symbol }}{{ align.example_net }} net profit → {{ align.symbol }}{{ align.example_fee }} fee</strong></p>
+        {% if public_catalogue %}<a href="{% if pricing_detail %}#align{% else %}{% url 'public-pricing' %}#align{% endif %}">Try the fee calculator</a>{% endif %}
+      </div>
+    </details>
+  </div>
+  {% if align.existing_quote %}<p>Your issued invoice keeps its quoted price of {{ align.existing_quote.currency }} {{ align.existing_quote.amount }}. <a href="{% url 'billing-invoice' align.existing_quote.pk %}">View invoice</a></p>{% endif %}
+  {% if preferred_offer == align.pk %}<strong>Your selection</strong>{% endif %}
+{% include 'billing/profit_action.html' %}
+</article>
+{% endif %}

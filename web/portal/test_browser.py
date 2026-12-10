@@ -22,6 +22,135 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_owner_sidebar_scrollbar_on_windows_hosting(self):
+        self.login('owner')
+        # Headless Chromium normally suppresses the native scrollbar in screenshots.
+        browser = self.p.chromium.launch(ignore_default_args=['--hide-scrollbars'])
+        try:
+            page = browser.new_page(storage_state=self.context.storage_state(), viewport={'width':1895,'height':920})
+            page.goto(self.live_server_url + '/controllers/hosts/')
+            sidebar = page.locator('#panel-navigation')
+            nav = sidebar.get_by_role('navigation', name='Workspace')
+            self.assertEqual(nav.evaluate("el => getComputedStyle(el,'::-webkit-scrollbar').width"), '7px')
+            self.assertEqual(nav.evaluate("el => getComputedStyle(el,'::-webkit-scrollbar-track').backgroundColor"),
+                             'rgba(0, 0, 0, 0)')
+            self.assertEqual(nav.evaluate("el => getComputedStyle(el,'::-webkit-scrollbar-button').display"), 'none')
+            folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser'
+            folder.mkdir(parents=True, exist_ok=True)
+            sidebar.screenshot(path=str(folder / 'windows-hosting-sidebar.png'))
+            page.set_viewport_size({'width': 1280, 'height': 580})
+            self.assertGreater(nav.evaluate('el => el.scrollHeight - el.clientHeight'), 0)
+            nav.hover()
+            page.mouse.wheel(0, 400)
+            page.wait_for_function("document.querySelector('.side-nav').scrollTop > 0")
+            last = nav.get_by_role('link').last
+            last.focus()
+            expect(last).to_be_in_viewport()
+            expect(sidebar.locator('.sidebar-foot')).to_be_in_viewport()
+        finally:
+            browser.close()
+
+    def test_owner_hosting_shortcuts_on_desktop_and_mobile(self):
+        self.login('owner')
+        nav = self.page.get_by_role('navigation', name='Workspace', exact=True)
+        for width in (1440, 1140, 390):
+            self.page.set_viewport_size({'width':width, 'height':900})
+            self.go('/overview/')
+            if width == 390:
+                self.page.get_by_role('button', name='Menu', exact=True).click()
+            nav.locator('summary').filter(has_text='Windows hosting').click()
+            nav.get_by_role('link', name='Windows terminal limits').click()
+            expect(self.page).to_have_url(self.live_server_url + '/controllers/hosts/#section-machines')
+            expect(self.page.get_by_role('heading', name='Your machines')).to_be_in_viewport()
+            if width == 390:
+                self.page.get_by_role('button', name='Menu', exact=True).click()
+            expect(nav.locator('[aria-current="page"]')).to_have_text('Windows terminal limits')
+            if width == 390:
+                nav.get_by_role('link', name='Windows terminal limits').click()
+                expect(self.page.get_by_role('button', name='Menu', exact=True)).to_have_attribute('aria-expanded','false')
+                self.page.get_by_role('button', name='Menu', exact=True).click()
+            nav.get_by_role('link', name='Capacity alerts & reservations').click()
+            expect(self.page.get_by_role('heading', name='Terminal capacity')).to_be_visible()
+            expect(self.page.get_by_role('heading', name='MT5 accounts by customer')).to_be_visible()
+            expect(self.page.get_by_text('Can add now',exact=True)).to_be_attached()
+            expect(self.page.get_by_text('Available to anyone', exact=True)).to_be_visible()
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        self.page.set_viewport_size({'width':1440, 'height':900})
+        self.logout()
+        self.login('alice')
+        expect(nav.get_by_role('link', name='Windows terminal limits')).to_have_count(0)
+        expect(nav.get_by_role('link', name='Capacity alerts & reservations')).to_have_count(0)
+
+    def test_sidebar_reveals_current_submenu_without_scrolling_the_page(self):
+        self.login('owner')
+        nav = self.page.locator('.side-nav')
+        for width in (1280, 390):
+            self.page.set_viewport_size({'width':width, 'height':500})
+            self.go('/workspace/policies/')
+            if width == 390:
+                self.page.get_by_role('button', name='Menu', exact=True).click()
+            expect(nav.locator('details[open] summary')).to_have_text('Workspace settings')
+            current = nav.locator('[aria-current="page"]')
+            expect(current).to_have_text('Website pages')
+            marker = "el => getComputedStyle(el, '::before')"
+            for link in nav.locator('details[open] a').all():
+                self.assertEqual(link.evaluate(marker + ".height"), '4px')
+                self.assertEqual(link.evaluate(marker + ".borderTopWidth"), '0px')
+                selected = link.get_attribute('aria-current') == 'page'
+                dot_color = 'rgb(205, 242, 43)' if selected else 'rgb(255, 90, 31)'
+                self.assertEqual(link.evaluate(marker + ".backgroundColor"), dot_color)
+                self.assertIn(dot_color, link.evaluate(marker + ".boxShadow"))
+                self.assertNotEqual(link.evaluate(marker + ".boxShadow"), 'none')
+            expect(current).to_have_css('background-color', 'rgb(255, 90, 31)')
+            expect(current).to_have_css('box-shadow', 'none')
+            expect(current).to_have_css('border-left-width', '0px')
+            self.assertNotEqual(current.evaluate(marker + ".boxShadow"),
+                                nav.locator('details[open] a:not(.active)').first.evaluate(marker + ".boxShadow"))
+            expect(current).to_be_in_viewport(ratio=1)
+            self.assertGreater(nav.evaluate('el => el.scrollTop'), 0)
+            self.assertEqual(self.page.evaluate('window.scrollY'), 0)
+            toggle = nav.locator('summary').filter(has_text='Windows hosting')
+            toggle.focus()
+            toggle.press('Enter')
+            expect(nav.locator('details[open] summary')).to_have_text('Windows hosting')
+            toggle.press('Enter')
+            expect(nav.locator('details[open]')).to_have_count(0)
+
+    def test_owner_can_configure_capacity_alerts_on_desktop_and_mobile(self):
+        self.login('owner')
+        for width in (1440, 390):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.go('/controllers/capacity/')
+            expect(self.page.get_by_role('heading', name='Terminal capacity')).to_be_visible()
+            self.page.get_by_role('button', name='Edit notification settings').click()
+            editor = self.page.get_by_role('dialog', name='Edit notification settings')
+            expect(editor).to_be_visible()
+            editor.get_by_label('Additional email recipients').fill('hosting@example.test')
+            editor.get_by_label('Telegram chat ID').fill('-123456')
+            editor.get_by_role('button', name='Save settings').click()
+            expect(self.page.get_by_text('Capacity notification settings saved.')).to_be_visible()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width + 1)
+
+    def test_owner_account_has_no_permission_countdown_on_load_or_poll(self):
+        from operations.models import AccountExecutionApproval, TerminalSlot, WorkerHost
+        def setup():
+            host=WorkerHost.objects.create(name='owner-permission',mode='simulation')
+            slot=TerminalSlot.objects.create(host=host,name='test',terminal_path='C:/fixture/terminal64.exe')
+            TradingAccount.objects.filter(pk=self.account.pk).update(owner=self.owner)
+            AccountExecutionApproval.objects.create(account=self.account,actor=self.owner,slot=slot,
+                enrollment_version=uuid.uuid4(),enabled=True,expires_at=timezone.now()+timedelta(hours=2))
+        self.db(setup)
+        self.login('owner')
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.go('/accounts/')
+            card=self.page.locator('.broker-card').filter(has_text='Alice account')
+            expect(card).to_be_visible()
+            expect(card.get_by_text('Trading permission expires soon')).to_be_hidden()
+            self.page.evaluate('refreshAutomationCards()')
+            expect(card.get_by_text('Trading permission expires soon')).to_be_hidden()
+            expect(card.get_by_role('button',name='Renew permission & resume')).to_be_hidden()
+
     def test_access_expiry_and_payment_cards_desktop_tablet_mobile(self):
         from operations.models import WorkerHost, TerminalSlot, AccountExecutionApproval, AccountRuntimeControl
         from billing.models import Invoice
@@ -66,7 +195,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             url='/accounts/' if role=='alice' else f'/users/{self.a.public_id}/accounts/'
             self.go(url)
             notice=self.page.locator('[data-account-access]')
+            if role == 'alice':
+                self.page.set_viewport_size({'width': 390, 'height': 900})
+                banner = self.page.locator('.billing-access-banner')
+                expect(banner.locator('.billing-notice-facts')).to_contain_text('25')
+                renew = banner.get_by_role('link', name='Renew package')
+                expect(renew).to_have_attribute('href', '/billing/')
+                expect(renew).to_be_in_viewport()
+                self.assertLess(renew.bounding_box()['y'], banner.locator('p').first.bounding_box()['y'])
             expect(notice.locator('[data-access-title]')).to_have_text('Trading paused · Payment overdue')
+            expect(notice).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
             expect(self.page.locator('[data-account-resume]')).to_be_hidden()
             expect(self.page.get_by_role('button',name='Disable automation',exact=True)).to_be_enabled()
             link=notice.locator('[data-access-action]')
@@ -178,6 +316,28 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     self.assertEqual(self.page.evaluate('window.activationMarker'),42)
             self.logout()
 
+    def test_owner_can_read_channel_proposal_separately_from_broker_evidence(self):
+        from django.utils import timezone
+        from operations.models import SignalStream, LiveSignalReceipt, LiveSignalDelivery, SignalFallbackReview
+        def seed():
+            stream = SignalStream.objects.create(name="observer-history")
+            receipt = LiveSignalReceipt.objects.create(stream=stream,sequence=1,event_key=uuid.uuid4(),
+                publisher=uuid.uuid4(),payload={"message_id":42,"kind":"new"},digest="a"*64)
+            LiveSignalDelivery.objects.create(account=self.account,receipt=receipt,state="done")
+            SignalFallbackReview.objects.create(receipt=receipt,revision_key="b"*64,state="proposal",
+                model="fixture-model",deadline=timezone.now(),elapsed_ms=740,proposal={"outcome":"proposal",
+                "actions":[dict(action="close",scope="all_on_side",side="buy",allocation="all_open",
+                                price=None,condition=None,evidence="Square those longs here")]})
+        self.db(seed)
+        self.login("owner")
+        self.go(f"/accounts/{self.account.pk}/signals/")
+        self.page.get_by_text("Channel interpretation · Model proposed an instruction",exact=True).click()
+        for width in (1440,390):
+            self.page.set_viewport_size({"width":width,"height":900})
+            expect(self.page.get_by_text("Close · all groups on this side · all open legs · BUY")).to_be_visible()
+            expect(self.page.get_by_text("No broker evidence recorded",exact=True)).to_be_visible()
+            self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
+
     def test_readable_activity_and_signal_history_for_customer_and_owner(self):
         from operations.models import SignalStream, LiveSignalReceipt, LiveSignalDelivery
         def seed():
@@ -187,12 +347,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     publisher=uuid.uuid4(),payload={'message_id':n+1,'kind':'new'},digest='a'*64)
                 LiveSignalDelivery.objects.create(account=self.account,receipt=receipt,state='done',decision={
                     'outcome':'MANAGEMENT_PARTIAL_OR_BLOCKED','reason':'', 'legs':[],
-                    'management':['UNRESOLVED_SOURCE_REFERENCE']})
+                    'management':['UNRESOLVED_SOURCE_REFERENCE', 'GROUP_42_TP3_AMEND_SL_CONFIRMED']})
         self.db(seed)
         self.page.emulate_media(reduced_motion='reduce')
         self.login('alice');self.go(f'/accounts/{self.account.pk}/signals/')
         expect(self.page.locator('tbody tr')).to_have_count(10)
         expect(self.page.locator('tbody tr').first).to_contain_text('Could not identify which signal')
+        expect(self.page.locator('tbody tr').first).to_contain_text('Signal 42 · TP3 · Change stop-loss · Broker action confirmed')
         self.assertNotIn('UNRESOLVED_SOURCE_REFERENCE',self.page.content())
         self.assertNotIn('MANAGEMENT_PARTIAL_OR_BLOCKED',self.page.content())
         self.page.get_by_label('Telegram message number').fill('12')
@@ -299,7 +460,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.set_viewport_size({'width':width,'height':900})
             expect(card.get_by_role('button',name='Activate trading')).to_be_visible()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
-        with patch('operations.automation.set_automation') as action:
+        with patch('operations.automation.set_automation',side_effect=self.record_fixture_automation) as action:
             card.get_by_role('button',name='Activate trading').click()
             expect(card.get_by_text('Activation requested.',exact=False)).to_be_visible()
             self.assertEqual(action.call_args.args[1],self.account.pk)
@@ -320,23 +481,37 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             for path in ('/accounts/',f'/accounts/{self.account.pk}/'):
                 self.go(path)
                 self.page.evaluate('window.activationMarker=42')
-                with patch('operations.automation.set_automation',side_effect=ValidationError('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID')):
+                code = 'ACCOUNT_MT5_TRADE_DISABLED' if environment == 'live' else 'P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID'
+                with patch('operations.automation.set_automation',side_effect=ValidationError(code)):
                     self.page.get_by_role('button',name='Activate trading',exact=True).click()
                     expect(self.page.get_by_text('Activation did not complete.',exact=False)).to_be_visible()
-                self.assertNotIn('P2_DEMO_ACCOUNT_OR_TERMINAL_INVALID',self.page.content())
+                    expect(self.page.locator('.automation-feedback.error')).to_be_visible()
+                    if environment == 'live':
+                        expect(self.page.locator('.automation-feedback.error')).to_contain_text('Expert Advisor permission is on')
+                self.assertNotIn(code,self.page.content())
                 expect(self.page.locator('[data-account-resume]')).to_be_hidden()
                 expect(self.page.get_by_role('button',name='Activate trading',exact=True)).to_be_enabled()
                 self.assertEqual(self.page.evaluate('window.activationMarker'),42)
+
+    @staticmethod
+    def record_fixture_automation(actor,account_id,enabled):
+        from operations.models import AccountRuntimeControl
+        AccountRuntimeControl.objects.update_or_create(account_id=account_id,
+            defaults={'desired':'running' if enabled else 'stopped'})
 
     def test_customer_account_cards_lot_rules_and_delete(self):
         from unittest.mock import patch
         self.login('alice')
         self.go('/accounts/')
+        expect(self.page.locator('[data-account-usage] dd')).to_have_text(['1', '0'])
         card=self.page.locator('.broker-card').filter(has_text='Alice account')
         expect(card.get_by_role('button',name='Activate trading')).to_be_visible()
-        with patch('operations.automation.set_automation') as action:
+        # The card polls the recorded state after each action. Mocking the command
+        # without recording the new state makes the fixture contradict its own receipt.
+        with patch('operations.automation.set_automation',side_effect=self.record_fixture_automation) as action:
             card.get_by_role('button',name='Activate trading').click()
             expect(card.get_by_text('Activation requested.',exact=False)).to_be_visible()
+            self.page.evaluate('refreshAutomationCards()')
             card.get_by_role('button',name='Disable automation').click()
             expect(card.get_by_text('Automation disabled.',exact=False)).to_be_visible()
             self.assertEqual(action.call_count,2)
@@ -347,8 +522,22 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_text('5 price units means',exact=False)).to_be_visible()
         screenshots=Path(__file__).resolve().parents[2]/'data/product_platform/browser/channel-sizing'
         screenshots.mkdir(parents=True,exist_ok=True)
-        for width in (1440,768,390):
+        for width in (1440,1101,1100,836,768,390,320):
             self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.locator('[data-remove]').evaluate_all('''buttons => buttons.length && buttons.every(button => {
+                const range = document.createRange();
+                range.selectNodeContents(button);
+                const lines = [...range.getClientRects()];
+                const cell = button.closest('td').getBoundingClientRect();
+                const box = button.getBoundingClientRect();
+                return lines.length === 1 && lines[0].left >= box.left && lines[0].right <= box.right &&
+                    box.left >= cell.left - 1 && box.right <= cell.right + 1;
+            })'''), f'Remove label must fit on one line at {width}px')
+            if width in (1440,390):
+                row = self.page.locator('.lot-table tbody tr').first
+                row.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+                expect(row.get_by_role('button',name='Remove')).to_be_in_viewport()
+                row.screenshot(path=str(screenshots/f'lot-row-{width}.png'), animations='disabled')
             overflow=self.page.evaluate("Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>[e.tagName,e.className,Math.round(e.getBoundingClientRect().right)]).slice(0,6)")
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,overflow))
             if width>=768:
@@ -376,6 +565,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_label('Type Alice account to confirm').fill('Alice account')
         self.page.get_by_role('button',name='Permanently delete account').click()
         expect(self.page.get_by_text('Account deleted.',exact=True)).to_be_visible()
+        expect(self.page.locator('[data-account-usage] dd')).to_have_text(['0', '1'])
         self.assertFalse(self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).exists()))
         self.assertTrue(self.db(lambda:TradingAccount.objects.filter(pk=self.other.pk).exists()))
 
@@ -407,6 +597,181 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         actions.get_by_role('link',name='Delete account').click()
         expect(self.page.get_by_label('Type Alice account to confirm')).to_be_visible()
 
+    def test_account_tool_colors_on_cards_and_details(self):
+        self.login('alice')
+        for path in ('/accounts/', f'/accounts/{self.account.pk}/'):
+            self.go(path)
+            actions = self.page.get_by_role('navigation', name='Manage Alice account')
+            for theme, background, label in (
+                ('jade', 'rgb(18, 20, 23)', 'rgb(241, 238, 219)'),
+                ('reference', 'rgb(47, 51, 55)', 'rgb(246, 247, 244)'),
+            ):
+                self.page.evaluate('theme => document.documentElement.dataset.panelTheme = theme', theme)
+                for name in ('Lot rules', 'Signal history'):
+                    link = actions.get_by_role('link', name=name, exact=True)
+                    self.page.mouse.move(0, 0)
+                    expect(link).to_have_css('background-color', background)
+                    expect(link).to_have_css('color', label)
+                    expect(link.locator('svg')).to_have_css('stroke', 'rgb(205, 242, 43)')
+                    link.hover()
+                    expect(link).to_have_css('background-color', 'rgb(205, 242, 43)')
+                    self.page.mouse.move(0, 0)
+                    link.focus()
+                    self.page.keyboard.press('Tab')
+                    self.page.keyboard.press('Shift+Tab')
+                    expect(link).to_be_focused()
+                    expect(link).to_have_css('background-color', 'rgb(205, 242, 43)')
+                    expect(link).to_have_css('outline-style', 'solid')
+                    link.evaluate('el => el.blur()')
+
+    def checkbox_alignment_issues(self):
+        # A correct control size alone cannot prove the text sits beside it.
+        return self.page.locator('input[type=checkbox]:visible').evaluate_all(r'''boxes => {
+            const issues = [];
+            for (const box of boxes) {
+                if (box.closest('.switch, .switch-control')) continue;
+                const bounds = box.getBoundingClientRect();
+                for (const label of box.labels) {
+                    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+                    while (walker.nextNode()) {
+                        const node = walker.currentNode;
+                        const word = /\S+/.exec(node.textContent);
+                        if (!word) continue;
+                        const range = document.createRange();
+                        range.setStart(node, word.index);
+                        range.setEnd(node, word.index + word[0].length);
+                        const line = range.getClientRects()[0];
+                        if (!line || !line.width || !line.height) continue;
+                        const offset = line.top + line.height / 2 - bounds.top - bounds.height / 2;
+                        if (Math.abs(offset) > 2 || line.left < bounds.right)
+                            issues.push({field: box.name, text: label.textContent.trim(), offset});
+                        break;
+                    }
+                }
+            }
+            return issues;
+        }''')
+
+    def test_shared_checkbox_appearance_and_interaction(self):
+        from django.contrib.auth.models import Group
+
+        self.go('/')
+        switch = self.page.locator('.switch').first
+        expect(switch).to_have_css('cursor', 'pointer')
+        choice = switch.locator('input')
+        before = choice.is_checked()
+        switch.click()
+        self.assertNotEqual(before, choice.is_checked())
+        expect(self.page.locator('.switch:has(input:disabled)')).to_have_css('cursor', 'not-allowed')
+
+        self.login('alice')
+        self.go(f'/accounts/{self.account.pk}/lots/')
+        label = self.page.locator('label:has([name=channel_lot_increases])')
+        box = label.locator('input')
+        for width in (390, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertEqual(self.checkbox_alignment_issues(), [], f'Lot rules at {width}px')
+            expect(box).to_have_css('width', '24px')
+            expect(box).to_have_css('appearance', 'none')
+            expect(box).to_have_css('cursor', 'pointer')
+            expect(label).to_have_css('cursor', 'pointer')
+            label.click()
+            expect(box).to_be_checked()
+            self.page.wait_for_function("""() => getComputedStyle(
+                document.querySelector('[name=channel_lot_increases]'), '::before').opacity === '1'""")
+            preview = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/checkboxes'
+            preview.mkdir(parents=True, exist_ok=True)
+            self.page.locator('[data-lot-rules] fieldset').screenshot(
+                path=str(preview / f'lot-rules-{width}.png'), animations='disabled')
+            confirmation = self.page.locator('[data-lot-rules] label:has(input[name=confirm])')
+            confirmation.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+            confirmation.screenshot(path=str(preview / f'sizing-confirmation-{width}.png'), animations='disabled')
+            box.press('Space')
+            expect(box).not_to_be_checked()
+            expect(box).to_have_css('outline-style', 'solid')
+        self.page.emulate_media(forced_colors='active')
+        expect(box).to_have_css('appearance', 'auto')
+        self.page.emulate_media(forced_colors='none')
+
+        self.logout()
+        self.login('owner')
+        self.go('/packages/free-trial/')
+        expect(self.page.get_by_role('switch')).to_have_css('opacity', '0')
+        expect(self.page.locator('.policy-toggle')).to_have_css('cursor', 'pointer')
+        self.go('/controllers/close-all/')
+        expect(self.page.locator('[name=confirmed]').first).to_have_css('width', '24px')
+        self.db(lambda: Group.objects.create(name='Checkbox layout fixture'))
+        self.go('/admin/auth/group/')
+        all_rows = self.page.locator('#action-toggle')
+        expect(all_rows).to_have_css('width', '24px')
+        all_rows.check()
+        expect(self.page.locator('.action-select').first).to_be_checked()
+        all_rows.evaluate('el => {el.indeterminate = true}')
+        self.assertIn('inset', all_rows.evaluate("el => getComputedStyle(el, '::before').clipPath"))
+        all_rows.evaluate('el => {el.disabled = true}')
+        expect(all_rows).to_have_css('cursor', 'not-allowed')
+        self.go(f'/admin/accounts/user/{self.a.pk}/change/')
+        expect(self.page.locator('.checkbox-row #id_is_active')).to_be_visible()
+        for width in (390,768,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertEqual(self.checkbox_alignment_issues(), [], f'User permissions at {width}px')
+
+    def test_billing_task_header_and_confirmation_alignment(self):
+        self.login('owner')
+        self.go(f'/packages/{self.package.pk}/deactivate/')
+        for width in (1440, 768, 390):
+            self.page.set_viewport_size({'width': width, 'height': 960})
+            header = self.page.locator('.billing-title').bounding_box()
+            card = self.page.locator('.billing-compact').bounding_box()
+            self.assertAlmostEqual(header['x'], card['x'], delta=1)
+            self.assertAlmostEqual(header['width'], card['width'], delta=1)
+            actions = self.page.locator('.billing-compact form.actions')
+            self.assertAlmostEqual(actions.locator('a').bounding_box()['y'],
+                                   actions.locator('button').bounding_box()['y'], delta=2)
+
+    def test_delete_confirmation_and_validation_use_translucent_scarlet(self):
+        self.login('alice')
+        self.go(f'/accounts/{self.account.pk}/lots/')
+        expect(self.page.locator('[data-remove]').first).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
+        self.go(f'/accounts/{self.account.pk}/delete/')
+        submit = self.page.get_by_role('button', name='Permanently delete account')
+        self.page.get_by_label('Type Alice account to confirm').fill('Wrong label')
+        submit.click()
+        alert = self.page.get_by_role('alert')
+        for theme in ('reference', 'jade'):
+            self.page.evaluate('theme => document.documentElement.dataset.panelTheme = theme', theme)
+            self.page.mouse.move(0, 0)
+            expect(alert).to_be_visible()
+            for element in (alert, submit):
+                expect(element).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
+                expect(element).to_have_css('color', 'rgb(133, 26, 21)')
+                expect(element).to_have_css('opacity', '1')
+            submit.hover()
+            expect(submit).to_have_css('background-color', 'rgba(240, 43, 31, 0.18)')
+            self.page.mouse.move(0, 0)
+            self.page.get_by_label('Type Alice account to confirm').focus()
+            self.page.keyboard.press('Tab')
+            expect(submit).to_be_focused()
+            expect(submit).to_have_css('outline-style', 'solid')
+            expect(submit).to_have_css('background-color', 'rgba(240, 43, 31, 0.18)')
+            self.page.keyboard.press('Tab')
+        folder = Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-actions'
+        folder.mkdir(parents=True, exist_ok=True)
+        self.page.locator('.focused-task').screenshot(path=str(folder/'delete-validation.png'), animations='disabled')
+        self.assertTrue(self.db(lambda: TradingAccount.objects.filter(pk=self.account.pk).exists()))
+
+    def test_signin_error_tint_in_light_and_dark(self):
+        self.go('/login/')
+        self.page.get_by_label('Email', exact=True).fill('absent@example.test')
+        self.page.locator('input[name=password]').fill('synthetic-invalid-password')
+        self.page.locator('button.auth-submit').click()
+        alert = self.page.locator('.auth-form-panel .error')
+        for theme, ink in (('light','rgb(133, 26, 21)'), ('dark','rgb(255, 174, 167)')):
+            self.page.evaluate('theme => document.documentElement.dataset.theme = theme', theme)
+            expect(alert).to_be_visible()
+            expect(alert).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
+            expect(alert).to_have_css('color', ink)
+
     def test_billing_trial_extension_inline_is_owner_only_and_retry_safe(self):
         self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(trial_end=timezone.now()-timedelta(hours=1)))
         self.login('alice')
@@ -430,11 +795,12 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         form.get_by_role('button',name='Grant extension').click()
         expect(self.page.locator('[data-billing-feedback]')).to_contain_text('Trial extended through')
         self.assertEqual(self.page.evaluate('window.billingMarker'),1)
+        self.page.get_by_role('button',name='Extend trial',exact=True).click()
         form.locator('[name=expected_revision]').evaluate('(e, v) => e.value=v', revision)
         form.get_by_label('Extension days').fill('3')
         form.get_by_label('Extension reason').fill('Repeat request')
         form.get_by_role('button',name='Grant extension').click()
-        expect(self.page.locator('[data-billing-workspace] .error')).to_contain_text('trial changed')
+        expect(self.page.get_by_role('dialog').get_by_role('alert')).to_contain_text('trial changed')
         self.assertEqual(self.db(lambda:Subscription.objects.get(pk=self.sub.pk).trial_end),before+timedelta(days=3))
 
     def test_original_controller_console_owner_browser(self):
@@ -468,6 +834,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.get_by_role('button',name='Start demo trading',exact=True).click()
             expect(self.page.locator('[data-controller-result]')).to_contain_text('REQUEST ACCEPTED')
             self.page.get_by_role('link',name='Refresh status').click()
+            expect(self.page.locator('.legacy-console .check-feedback.is-open')).to_be_visible()
             expect(self.page.locator('[data-session-state]')).to_have_text('Listening for signals',timeout=12000)
             self.page.get_by_role('button',name='Restart demo trading').click()
             expect(self.page.locator('[data-controller-result]')).to_contain_text('REQUEST ACCEPTED')
@@ -491,7 +858,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from unittest.mock import patch
         self.login('owner')
         self.go('/controllers/')
-        self.page.get_by_role('link', name='Telegram connection', exact=True).click()
+        self.page.locator('main').get_by_role('link', name='Telegram connection', exact=True).click()
         panel_navigations = []
         self.page.on('framenavigated', lambda frame: panel_navigations.append(frame.url))
         with patch('portal.telegram_login.run_step', side_effect=['wait', 'code', 'disconnected', 'invalid_code', 'password', 'connected', 'connected']) as worker:
@@ -539,8 +906,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.locator('#id_groups_to').select_option(label='Browser reviewers')
             self.page.locator('#id_groups_remove').click()
             expect(self.page.locator('#id_groups_to option')).to_have_count(0)
-            self.assertEqual(self.page.locator('#id_groups_to_title label').evaluate('e=>getComputedStyle(e).color'),
-                             self.page.locator('.brand').evaluate('e=>getComputedStyle(e).color'))
+            # The form heading follows the maintenance surface's palette.
+            label = self.page.locator('#id_groups_to_title label')
+            color, token = label.evaluate("""el => {
+                const style = getComputedStyle(el);
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.fillStyle = style.color;
+                return [ctx.fillStyle, style.getPropertyValue('--desk-on-sidebar').trim()];
+            }""")
+            self.assertEqual(color, token)
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
             field=self.page.locator('#id_email')
             self.assertTrue(field.evaluate('e=>e.getBoundingClientRect().right<=e.closest(".form-row").getBoundingClientRect().right'))
@@ -554,36 +928,99 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         """All product screen families, with synthetic data and no worker/MT5 calls."""
         import json
         from .tests_ui_fixtures import seed_audit
+        from billing.test_website_policies import seed as seed_website_pages
         from .views import PAGES, OWNER_PAGES, AUTH
         admin_paths=self.db(lambda:seed_audit(self))
+        self.db(seed_website_pages)
         account=str(self.account.pk)
         owner_paths=[f'/{name}/' for name in PAGES]+[
             '/controllers/setup/','/controllers/report-collection/','/controllers/close-all/',
             '/controllers/resources/','/controllers/message-inbox/','/controllers/email-check/','/controllers/telegram/','/accounts/new/','/packages/?tab=invoices','/packages/?tab=methods','/packages/?tab=receipts',
             '/controllers/provisioning/','/controllers/brokers/','/controllers/hosts/',
+            '/controllers/hosts/terminals/','/controllers/hosts/pairing/','/controllers/hosts/register/',
+            '/controllers/hosts/gateway/','/controllers/hosts/recovery/',
             f'/accounts/{account}/',f'/accounts/{account}/connection/',
             f'/controllers/accounts/{account}/',f'/controllers/accounts/{account}/runtime/',
             f'/controllers/accounts/{account}/configuration/',f'/controllers/accounts/{account}/order-intents/',
         ]+admin_paths
         customer_paths=[f'/{name}/' for name in PAGES if name not in OWNER_PAGES]+['/accounts/new/',f'/accounts/{account}/',f'/accounts/{account}/connection/']
+        bill = self.db(lambda: self.sub.invoices.first().pk)
+        from billing.models import DailyProfit
+        day = self.db(lambda: DailyProfit.objects.create(subscription=self.sub,day=timezone.localdate(),
+                      rate=20,threshold=10,currency='USD').pk)
+        shared = ['/billing/', '/billing/offers/', '/billing/sales/', '/profile/security/',
+                  f'/billing/invoices/{bill}/', f'/billing/subscriptions/{self.sub.pk}/change/',
+                  f'/accounts/{account}/lots/', f'/accounts/{account}/signals/',
+                  f'/billing/invoices/{bill}/crypto/', '/trades/?view=allocations', '/trades/?view=signals',
+                  f'/billing/days/{day}/', f'/accounts/{account}/delete/', '/subscribe/']
+        owner_paths += shared + ['/packages/free-trial/', '/packages/monthly/', '/packages/profit-sharing/',
+            '/billing/processing/', f'/packages/{self.package.pk}/edit/', f'/packages/{self.package.pk}/deactivate/',
+            f'/packages/{self.package.pk}/activate/', f'/packages/{self.package.pk}/delete/',
+            f'/users/{self.a.public_id}/billing/', f'/users/{self.a.public_id}/accounts/',
+            f'/trades/?customer={self.a.public_id}&kind=trade', f'/billing/invoices/{bill}/payment/',
+            f'/billing/invoices/{bill}/refund/', f'/billing/invoices/{bill}/activate/', '/controllers/demo-session/']
+        customer_paths += shared
+        document_paths = ['/about/', '/terms/', '/privacy/', '/refunds/', '/exness-partner/']
+        owner_paths += ['/admin/password_change/done/', '/workspace/policies/'] + ['/workspace/policies' + path for path in document_paths]
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/full-ui-audit'
         folder.mkdir(parents=True,exist_ok=True)
         manifest=[];issues=[];height_checks=[]
-        for role,paths in [('owner',owner_paths),('alice',customer_paths),('public',['/']+[f'/{name}/' for name in AUTH])]:
+        script_errors=[]
+        self.page.on('pageerror',lambda error:script_errors.append(str(error)))
+        for role,paths in [('owner',owner_paths),('alice',customer_paths),('public',['/','/pricing/']+document_paths+[f'/{name}/' for name in AUTH])]:
             if role!='public':self.login(role)
             for width in (1440,768,390):
                 self.page.set_viewport_size({'width':width,'height':960})
                 for index,path in enumerate(paths):
+                    script_errors.clear()
                     response=self.go(path)
                     if response.status!=200:issues.append((role,width,path,'HTTP',response.status))
+                    slug=f'{role}-{index:02}-{width}'
+                    self.page.screenshot(path=str(folder/(slug+'.png')),full_page=True,animations='disabled')
+                    for trigger in self.page.locator('button.edit-trigger:visible').all():
+                        row = trigger.locator('xpath=ancestor::tr[1]')
+                        before = row.bounding_box()['height'] if row.count() else None
+                        trigger.click()
+                        editor = self.page.locator('dialog.panel-edit-dialog[open]')
+                        expect(editor).to_be_visible()
+                        alignment = self.checkbox_alignment_issues()
+                        if alignment:issues.append((role,width,path,'open editor checkbox alignment',alignment))
+                        bounds = editor.bounding_box()
+                        if bounds['x'] < -1 or bounds['x'] + bounds['width'] > width + 1:
+                            issues.append((role,width,path,'dialog overflows viewport'))
+                        if before and abs(row.bounding_box()['height']-before)>1:
+                            issues.append((role,width,path,'opening editor resizes row'))
+                        self.page.keyboard.press('Escape')
+                        expect(trigger).to_be_focused()
                     self.page.locator('details:not(.appearance-menu)').evaluate_all('(nodes)=>nodes.forEach(n=>n.open=true)')
                     self.page.wait_for_timeout(80)
                     if not self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'):
                         issues.append((role,width,path,'viewport overflow'))
                     if role!='public':
-                        expect(self.page.locator('.sidebar')).to_have_count(1)
+                        if self.page.locator('.sidebar').count() != 1:
+                            issues.append((role, width, path, 'missing shared navigation', self.page.url))
                         detached=self.page.locator('.panel form>label[for]').evaluate_all('(nodes)=>nodes.filter(n=>{const c=document.getElementById(n.htmlFor);return c&&!n.contains(c)}).map(n=>n.htmlFor)')
                         if detached:issues.append((role,width,path,'detached grid labels',detached))
+                    alignment = self.checkbox_alignment_issues()
+                    if alignment:issues.append((role,width,path,'checkbox label alignment',alignment))
+                    broken_words = self.page.locator("button:visible, a.button:visible, a.panel-action:visible").evaluate_all(r'''buttons => {
+                        const split = new Set();
+                        for (const button of buttons) {
+                            const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+                            while (walker.nextNode()) {
+                                const node = walker.currentNode;
+                                for (const match of node.textContent.matchAll(/[A-Za-z]{2,}/g)) {
+                                    const range = document.createRange();
+                                    range.setStart(node, match.index);
+                                    range.setEnd(node, match.index + match[0].length);
+                                    const lines = [...range.getClientRects()].filter(r => r.width && r.height);
+                                    if (lines.some(r => Math.abs(r.top - lines[0].top) > 1)) split.add(match[0]);
+                                }
+                            }
+                        }
+                        return [...split];
+                    }''')
+                    if broken_words:issues.append((role,width,path,'button label splits inside a word',broken_words))
                     unnamed = self.page.locator("input:not([type=hidden]), select, textarea, button").evaluate_all('''controls=>controls.filter(el=>{
                         if (!el.getClientRects().length || el.closest('[aria-hidden=true]') || el.getAttribute('aria-hidden')==='true') return false;
                         const labelled = (el.getAttribute('aria-labelledby') || '').split(' ').some(id=>document.getElementById(id)?.textContent.trim());
@@ -593,6 +1030,56 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                             (['submit','reset','button'].includes(el.type) && el.value));
                     }).map(el=>el.tagName+':'+(el.name||el.className||el.id))''')
                     if unnamed:issues.append((role,width,path,'unlabelled controls',unnamed))
+                    if role != 'public':
+                        palette_issues = self.page.evaluate(r"""() => {
+                            const root = document.documentElement;
+                            const original = root.getAttribute('data-panel-theme');
+                            const style = document.createElement('style');
+                            style.textContent = '.app * {transition:none!important}';
+                            document.head.append(style);
+                            const issues = new Set();
+                            const actions = 'a,button,summary,input[type=submit],input[type=button],input[type=reset],[role=button]';
+                            const candidates = document.querySelectorAll('.app :is(' + actions + ',.panel,.metric,article,[class$="-card"],.account-card,.broker-card,.button,.module,.topbar,dialog,[role=alert],[data-tone],.error,.connection-error,.bill-status,.SELL)');
+                            const context = document.createElement('canvas').getContext('2d');
+                            const normalize = value => {context.fillStyle=value; return context.fillStyle};
+                            try {
+                                for (const theme of ['jade','reference']) {
+                                    root.dataset.panelTheme = theme;
+                                    const tokens = getComputedStyle(root);
+                                    const token = name => normalize(tokens.getPropertyValue(name).trim());
+                                    if (token('--desk-danger-bg') !== normalize('rgba(240,43,31,.10)'))
+                                        issues.add(theme + ' error surfaces must use translucent scarlet');
+                                    const allowed = new Set(Array.from(tokens)
+                                        .filter(key => key.startsWith('--desk-'))
+                                        .map(key => tokens.getPropertyValue(key).trim())
+                                        .filter(value => CSS.supports('color', value))
+                                        .map(normalize));
+                                    for (const el of candidates) {
+                                        if (!el.checkVisibility() || !el.getBoundingClientRect().width) continue;
+                                        const css = getComputedStyle(el);
+                                        const colors = [css.backgroundColor, ...(css.backgroundImage.match(/rgba?\([^)]*\)/g) || [])];
+                                        for (const color of colors) {
+                                            const [r,g,b,a=1] = color.match(/[0-9.]+/g).map(Number);
+                                            if (a > 0.6 && Math.min(r,g,b) >= 238 && Math.max(r,g,b)-Math.min(r,g,b) <= 15)
+                                                issues.add(theme + ' ' + el.tagName + '.' + el.className + ' ' + color);
+                                            if (a > 0.6 && r >= 175 && g >= 125 && r-g >= 8 && b >= g-18 && b <= r)
+                                                issues.add(theme + ' pink or peach fill ' + el.className + ' ' + color);
+                                            if (a > 0 && el.matches(actions) && !allowed.has(normalize(color)) && !allowed.has(normalize('rgb('+[r,g,b].join(',')+')')))
+                                                issues.add(theme + ' action ' + el.tagName + '.' + el.className + ' ' + color);
+                                        }
+                                        if (el.matches('.danger,.deletelink,.destructive') && el.matches(actions) &&
+                                            ![token('--desk-danger-bg'),token('--desk-danger-hover')].includes(normalize(css.backgroundColor)))
+                                            issues.add(theme + ' delete or danger action lacks its scarlet tint: ' + el.className);
+                                    }
+                                }
+                            } finally {
+                                if (original === null) root.removeAttribute('data-panel-theme');
+                                else root.setAttribute('data-panel-theme',original);
+                                style.remove();
+                            }
+                            return [...issues];
+                        }""")
+                        if palette_issues:issues.append((role,width,path,'panel palette',palette_issues))
                     clipped=self.page.locator('input,select,textarea').evaluate_all('''nodes=>nodes.filter(e=>{
                         const r=e.getBoundingClientRect();if(r.width<5||r.height<5)return false;
                         for(let p=e.parentElement;p;p=p.parentElement){const s=getComputedStyle(p),b=p.getBoundingClientRect();
@@ -641,15 +1128,122 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                         review=self.page.locator('.review-table tbody tr').first
                         expect(review.get_by_role('link',name='Review receipt')).to_be_visible()
                         self.assertEqual(review.locator('td').last.evaluate('e=>getComputedStyle(e).borderRightWidth'),'0px')
-                    # Browser diagnostics and screenshots survive an assertion failure.
-                    slug=f'{role}-{index:02}-{width}'
-                    self.page.screenshot(path=str(folder/(slug+'.png')),full_page=True,animations='disabled')
+                    if script_errors:issues.append((role,width,path,'page script error',list(script_errors)))
                     manifest.append({'role':role,'path':path,'width':width,'image':slug+'.png','title':self.page.title()})
             if role!='public':self.logout()
         (folder/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
         (folder/'issues.json').write_text(json.dumps(issues,indent=2),encoding='utf-8')
         (folder/'card-rows.json').write_text(json.dumps(height_checks,indent=2),encoding='utf-8')
+        self.write_screenshot_index(folder,manifest)
         self.assertEqual(issues,[])
+
+    @staticmethod
+    def write_screenshot_index(folder,manifest):
+        from html import escape
+        screens={}
+        for shot in manifest:
+            screens.setdefault((shot['role'],shot['path']),[]).append(shot)
+        roles={'owner':'Owner','alice':'Customer','public':'Public'}
+        sizes={1440:'Desktop',768:'Tablet',390:'Mobile'}
+        parts=['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+               '<title>Panel screenshot index</title><style>body{font:1rem/1.5 system-ui;color:#20332c;max-width:80rem;margin:auto;padding:1.5rem}',
+               'section{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}',
+               'article{border:1px solid #ccd8d2;border-radius:.8rem;padding:.8rem;min-width:0}img{width:100%;height:9rem;object-fit:cover;object-position:top}',
+               'h3{overflow-wrap:anywhere;font-size:1rem;margin:.4rem 0}a{color:#12684f}small{overflow-wrap:anywhere;display:block}</style>',
+               '<main><h1>Panel screenshot index</h1><p>Populated test database. Open a screenshot to inspect the full page.</p>']
+        for role,label in roles.items():
+            parts.append(f'<h2>{label}</h2><section>')
+            for (viewer,path),shots in screens.items():
+                if viewer!=role:continue
+                image=shots[0]
+                title=escape(image['title'])
+                links=' · '.join(f'<a href="{s["image"]}">{sizes[s["width"]]} ({s["width"]} px)</a>' for s in shots)
+                parts.append(f'<article><img loading="lazy" alt="" src="{image["image"]}"><h3>{title}</h3><small>{escape(path)}</small>{links}</article>')
+            parts.append('</section>')
+        (folder/'index.html').write_text(''.join(parts)+'</main></html>',encoding='utf-8')
+
+    def test_directory_package_edit_and_customer_records_navigation(self):
+        from billing.services import issue_invoice, settle_verified_invoice
+        def pay():
+            invoice = issue_invoice(self.sub.pk)
+            settle_verified_invoice(invoice.pk, 'isolated-panel-check', invoice.amount,
+                                    invoice.currency, timezone.now())
+        self.db(pay)
+        self.login('owner')
+        self.go('/users/')
+        manage = self.page.get_by_role('link', name='Manage packages', exact=True)
+        for theme in ('reference', 'jade'):
+            self.page.evaluate('theme => document.documentElement.dataset.panelTheme = theme', theme)
+            self.page.mouse.move(0, 0)
+            expect(manage).to_have_css('background-color', 'rgb(205, 242, 43)')
+            manage.hover()
+            expect(manage).to_have_css('background-color', 'rgb(222, 251, 112)')
+            self.page.mouse.move(0, 0)
+            manage.focus()
+            self.page.keyboard.press('Shift+Tab')
+            self.page.keyboard.press('Tab')
+            expect(manage).to_be_focused()
+            expect(manage).to_have_css('background-color', 'rgb(222, 251, 112)')
+            self.page.keyboard.press('Tab')
+        row = self.page.locator('tr').filter(has_text=self.a.email)
+        expect(row.get_by_text('Starter', exact=True)).to_be_visible()
+        row.get_by_role('link', name='Billing & payments').click()
+        expect(self.page.get_by_role('heading', name='Starter', exact=True)).to_be_visible()
+        self.assertNotEqual(self.page.locator('.customer-identity h2').evaluate('e=>getComputedStyle(e).color'),
+                            self.page.locator('.customer-identity').evaluate('e=>getComputedStyle(e).backgroundColor'))
+        self.page.get_by_text('Edit account allowance', exact=True).click()
+        self.page.get_by_label('Trading accounts allowed').fill('2')
+        self.page.get_by_label('Reason for change').fill('Synthetic second seat')
+        self.page.get_by_role('button', name='Save allowance').click()
+        expect(self.page.get_by_role('status').filter(has_text='Account allowance saved')).to_be_visible()
+        expect(self.page.locator('.customer-identity')).to_contain_text('USDT 50.00 / month')
+        expect(self.page.locator('#service-history')).to_contain_text('Account allowance updated')
+        self.page.get_by_role('link', name='Trading history', exact=True).click()
+        expect(self.page.get_by_role('heading', name='Trades for '+self.a.email)).to_be_visible()
+        self.page.get_by_role('button',name='Find a page').click()
+        finder = self.page.get_by_role('dialog',name='Find a page')
+        finder.get_by_label('Search the panel').fill('Plans & payments')
+        finder.get_by_role('link',name='Plans & payments').click()
+        self.page.get_by_role('link',name='Edit package').first.click()
+        self.page.get_by_label('Monthly price').fill('35')
+        self.page.get_by_role('button',name='Save revised package').click()
+        row = self.page.locator('.plan-record').filter(has_text='Starter')
+        expect(row).to_have_count(1)
+        expect(row).to_contain_text('USD 35.00')
+        expect(row.get_by_role('link', name='Edit package')).to_have_attribute('href', f'/packages/{self.package.pk}/edit/')
+
+    def test_report_navigation_spacing(self):
+        self.login('alice')
+        self.go('/trades/')
+        nav = self.page.get_by_role('navigation', name='Report type')
+        links = nav.get_by_role('link')
+        expect(links).to_have_count(3)
+        for width in (1440, 768, 390, 320):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            for index in range(3):
+                links.nth(index).click()
+                expect(links.nth(index)).to_have_attribute('aria-current', 'page')
+                # Hover lifts the link, so measure its resting layout.
+                self.page.mouse.move(0, 0)
+                nav.evaluate("el => Promise.all(el.getAnimations({subtree:true}).map(a => a.finished.catch(() => {})))")
+                boxes = [link.bounding_box() for link in links.all()]
+                for left, right in zip(boxes, boxes[1:]):
+                    if abs(left['y'] - right['y']) < 1:
+                        gap = right['x'] - left['x'] - left['width']
+                    else:
+                        gap = right['y'] - left['y'] - left['height']
+                    self.assertGreaterEqual(gap, 8, (width, index, 'gap between buttons'))
+                panel = self.page.locator('nav[aria-label="Report type"] + section.panel').bounding_box()
+                bottom = max(box['y'] + box['height'] for box in boxes)
+                self.assertGreaterEqual(panel['y'] - bottom, 16, (width, index, 'gap before report panel'))
+                if index == 0 and width in (1440, 390):
+                    folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/report-filters'
+                    folder.mkdir(parents=True, exist_ok=True)
+                    bounds = nav.bounding_box()
+                    self.page.screenshot(path=str(folder / f'report-navigation-{width}.png'), clip={
+                        'x': bounds['x'], 'y': bounds['y'] - 4, 'width': min(bounds['width'], 640),
+                        'height': panel['y'] - bounds['y'] + 68,
+                    }, animations='disabled')
 
     def test_report_filters_full_width_and_multiselect_without_nested_input(self):
         self.login('owner')
@@ -668,6 +1262,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.screenshot(path=str(folder/f'empty-selection-{width}.png'),full_page=True,animations='disabled')
             for name in ('Alice account','Bob private'):
                 search.fill(name)
+                expect(self.page.locator('.select2-dropdown:visible')).to_have_css('background-color','rgb(222, 223, 202)')
                 self.page.get_by_role('option',name=name+' · Fixture',exact=True).click()
             expect(filters.locator('.select2-selection__choice')).to_have_count(2)
             # Chips wrap inside the control, including when there are several accounts.
@@ -725,8 +1320,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go('/accounts/')
         self.page.screenshot(path=str(folder/'reference-accounts-1440.png'),full_page=True,animations='disabled')
         self.page.get_by_label('Appearance',exact=True).click()
-        self.page.get_by_role('button',name='Ivory jade',exact=True).click()
-        self.assertEqual(self.page.locator('.sidebar').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(37, 46, 43)')
+        self.page.get_by_role('button',name='Ivory & gunmetal',exact=True).click()
+        self.assertEqual(self.page.locator('.sidebar').evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(18, 20, 23)')
         self.page.set_viewport_size({'width':1920,'height':1080})
         self.page.evaluate('window.scrollTo(0, 0)')
         self.page.screenshot(path=str(folder/'jade-accounts-desktop.png'),animations='disabled')
@@ -742,7 +1337,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from unittest.mock import patch
         from operations.models import AccountRuntimeControl
         with TemporaryDirectory() as tmp,patch('operations.gateway_tls.directory',return_value=Path(tmp)/'tls'):
-            self.login('owner');self.go('/controllers/hosts/')
+            self.login('owner');self.go('/controllers/hosts/gateway/')
             self.page.get_by_role('button',name='Create local HTTPS certificate',exact=True).click()
             expect(self.page.get_by_text('Certificate configured until',exact=False)).to_be_visible()
             self.page.get_by_text('Gateway commands',exact=True).click()
@@ -752,7 +1347,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_setup_centre_navigation_and_responsive_account_steps(self):
         self.login('owner');self.go('/controllers/')
-        self.page.get_by_role('link',name='Account setup centre',exact=True).click()
+        self.page.locator('main').get_by_role('link',name='Account setup centre',exact=True).click()
         expect(self.page.get_by_role('heading',name='Account setup centre',exact=True)).to_be_visible()
         row=self.page.locator('tbody tr').filter(has_text='Alice account')
         row.get_by_role('link',name='Demo connection verified').click()
@@ -844,7 +1439,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Add / manage brokers',exact=True).click()
         modal=self.page.get_by_role('dialog',name='Manage brokers')
         expect(modal).to_be_visible()
-        expect(modal.get_by_label('Broker name',exact=True)).to_be_visible()
+        expect(modal.get_by_role('button',name='Add broker',exact=True)).to_be_visible()
         self.assertEqual(self.page.url,url)
         for width in (1440,768,390):
             self.page.set_viewport_size({'width':width,'height':900})
@@ -852,10 +1447,20 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
             folder.mkdir(parents=True,exist_ok=True)
             self.page.screenshot(path=str(folder/f'broker-names-{width}.png'),animations='disabled')
-        modal.get_by_label('Broker name',exact=True).fill('Browser Broker')
-        modal.get_by_role('button',name='Save broker',exact=True).click()
+        modal.get_by_role('button',name='Add broker',exact=True).click()
+        editor=self.page.get_by_role('dialog',name='Add broker',exact=True)
+        editor.get_by_label('Broker name',exact=True).fill('Browser Broker')
+        editor.get_by_role('button',name='Save broker',exact=True).click()
         expect(modal.locator('tbody')).to_contain_text('Browser Broker')
         expect(modal.locator('.broker-feedback')).to_contain_text('Broker saved')
+        broker_row=modal.get_by_role('row').filter(has_text='Browser Broker')
+        broker_row.get_by_role('button',name='Edit availability').click()
+        availability=self.page.get_by_role('dialog',name='Edit broker availability')
+        expect(availability.get_by_label('Broker name',exact=True)).not_to_be_editable()
+        availability.get_by_label('Active in catalogue').uncheck()
+        availability.get_by_role('button',name='Save broker').click()
+        expect(availability).to_be_hidden()
+        self.assertFalse(self.db(lambda:Broker.objects.get(name='Browser Broker').active))
         self.assertEqual(self.page.url,url)
         self.page.keyboard.press('Escape')
         self.logout();self.login();self.go('/accounts/')
@@ -895,7 +1500,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         with patch('trading.exness_report.read_page', side_effect=[ReportUnavailable('access'),
                    {'totals': {'count': 0}, 'data': []}]) as read:
             button.click()
-            expect(form.get_by_role('status')).to_contain_text('Check the report permission')
+            expect(form.get_by_role('alert')).to_contain_text('Check the report permission')
             button.click()
             expect(form.get_by_role('status')).to_contain_text('has no accounts')
             self.assertEqual(read.call_count, 2)
@@ -975,6 +1580,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         modal = self.page.get_by_role('dialog', name='Add an MT5 account')
         modal.get_by_text('Real', exact=True).click()
         expect(modal.get_by_label('Broker',exact=True)).to_have_value('Exness')
+        guide = modal.get_by_role('link', name='How to link your Exness account')
+        for width in (390, 1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(guide).to_be_visible()
+            expect(guide).to_have_attribute('href', '/exness-partner/')
+            expect(guide).to_have_css('background-color', 'rgb(205, 242, 43)')
+            expect(guide.locator('..')).to_have_css('background-color', 'rgb(32, 35, 38)')
+            self.assertLessEqual(guide.bounding_box()['y'] + guide.bounding_box()['height'],
+                                 modal.get_by_label('MT5 password',exact=True).bounding_box()['y'])
+        self.page.set_viewport_size({'width':390,'height':844})
         for label, value in [('Account label','Partner report test'), ('MT5 server','Exness-Real'),
                              ('MT5 login','223',), ('MT5 password','fixture')]:
             modal.get_by_label(label, exact=True).fill(value)
@@ -982,42 +1597,145 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 patch('trading.exness_report.lookup', return_value=None) as lookup:
             modal.get_by_role('button', name='Connect account').click()
             alert = modal.get_by_role('alert')
-            expect(alert).to_contain_text('Account not listed under our Exness partner')
+            expect(alert).to_contain_text('Exness partner link required')
             expect(alert).to_contain_text('Trading is blocked')
+            expect(alert.get_by_role('link', name='Link my Exness account')).to_have_attribute('href', '/exness-partner/')
             lookup.assert_called_once()
+        expect(self.page.locator('[data-account-usage] dd')).to_have_text(['2', '0'])
         expect(modal.get_by_role('button', name='Connect account')).to_have_count(0)
+        title = alert.get_by_role('heading', name='Exness partner link required')
+        detail = alert.locator('p')
+        guide = alert.get_by_role('link', name='Link my Exness account')
+        connection = alert.get_by_role('link', name='Open connection details')
+        expect(guide).to_be_focused()
+        for width in (320, 390, 1440):
+            self.page.set_viewport_size({'width': width, 'height': 850})
+            heading_box, body_box, guide_box, connection_box = [
+                element.bounding_box() for element in (title, detail, guide, connection)]
+            self.assertGreaterEqual(body_box['y'], heading_box['y'] + heading_box['height'])
+            content_width = alert.evaluate("""el => {
+                const style = getComputedStyle(el);
+                return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            }""")
+            self.assertAlmostEqual(body_box['width'], content_width, delta=1)
+            self.assertGreaterEqual(guide_box['y'], body_box['y'] + body_box['height'])
+            self.assertGreaterEqual(connection_box['y'], body_box['y'] + body_box['height'])
+            if width <= 390:
+                self.assertGreaterEqual(connection_box['y'], guide_box['y'] + guide_box['height'])
+            for link in (guide, connection):
+                lines = link.evaluate("""el => {
+                    const text = document.createRange();
+                    text.selectNodeContents(el);
+                    return new Set(Array.from(text.getClientRects(), rect => Math.round(rect.top))).size;
+                }""")
+                self.assertEqual(lines, 1)
         modal.get_by_role('link', name='Open connection details').click()
-        expect(self.page.locator('#partner-check')).to_contain_text('Confirm the partner link')
+        expect(self.page.locator('#partner-check')).to_contain_text('We will check again automatically')
         expect(self.page.get_by_role('button', name='Activate trading')).to_be_disabled()
+        from uuid import uuid4
+        with patch('trading.exness_report.lookup', return_value=uuid4()) as lookup:
+            form = self.page.locator('#partner-check [data-partner-recheck]')
+            self.page.evaluate('window.sameCheckPage = true')
+            button = form.get_by_role('button', name='Recheck Exness affiliation')
+            button.click()
+            expect(form.locator('.check-feedback.is-open')).to_contain_text('Exness partner link required')
+            expect(form.locator('.check-feedback-body')).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
+            self.assertTrue(button.evaluate("el => el.previousElementSibling.matches('.check-feedback.is-open')"))
+            for width in (390, 1440):
+                self.page.set_viewport_size({'width': width, 'height': 900})
+                expect(form.locator('.check-feedback')).to_have_css('opacity', '1')
+                self.assertTrue(button.evaluate("""el => {
+                    const box = el.previousElementSibling.getBoundingClientRect();
+                    const button = el.getBoundingClientRect();
+                    return box.height > 0 && box.bottom <= button.top + 1 && box.left <= button.left + 1;
+                }"""))
+            self.assertTrue(self.page.evaluate('window.sameCheckPage'))
+            form.get_by_role('button', name='Dismiss check result').click()
+            expect(form.locator('.check-feedback')).to_have_css('opacity', '0')
+            lookup.assert_not_called()  # The initial submission just fetched the report.
+            self.db(lambda: TradingAccount.objects.filter(label='Partner report test').update(
+                partner_checked_at=timezone.now()-timedelta(minutes=1)))
+            self.go('/accounts/')
+            card = self.page.locator('.broker-card').filter(has_text='Partner report test')
+            card.get_by_role('button', name='Recheck Exness affiliation').click()
+            expect(card.locator('.check-feedback.is-open')).to_contain_text('Exness partner verified')
+            expect(card.locator('[data-affiliation-verified]')).to_be_visible()
+            expect(card.get_by_role('button', name='Activate trading')).to_be_enabled()
+            lookup.assert_called_once()
 
     def test_customer_partner_check_unlocks_activation_on_same_page(self):
         from uuid import uuid4
         from unittest.mock import patch
         from operations.models import WorkerHost, BrokerEnrollment
+        import tempfile
+        from operations.fleet import enqueue, register_host
+        from operations.provisioning import import_template, prepare as prepare_terminal
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(override_settings(PROVISIONING_ROOT=Path(folder)/'private'))
+        terminal = Path(folder)/'terminal64.exe'
+        terminal.write_bytes(b'MZ' + b'fixture'*100)
         def prepare():
             TradingAccount.objects.filter(pk=self.account.pk).update(broker='Exness', server='Exness-Real',
                 environment='live', identity_fingerprint='4'*64, partner_status='pending')
-            host=WorkerHost.objects.create(name='fixture-partner')
+            self.account.refresh_from_db()
+            enqueue(self.account)
+            host = register_host('fixture-partner', 'mt5_readonly', 1, 1)
+            template = import_template(self.owner, host.pk, self.account.broker, terminal)
+            prepare_terminal(self.owner, self.account.pk, template.pk)
             BrokerEnrollment.objects.create(account=self.account, host=host, code='LIVE_LOGIN_VERIFIED',
-                verified_at=timezone.now(), protected_secret=b'fixture')
+                verified_at=timezone.now(), protected_secret=b'fixture',
+                capabilities={'currency':'USD', 'hedging':True, 'tradable_gold_symbols':['XAUUSDm']})
         self.db(prepare)
         self.login(); self.go('/accounts/')
         card=self.page.locator('.broker-card').filter(has_text=self.account.label)
         expect(card.get_by_role('button', name='Activate trading')).to_be_disabled()
         expect(card.get_by_role('link', name='Review partner verification')).to_have_count(0)
+        # Hold the first real status snapshot while partner verification completes.
+        # The next requested refresh must fetch the new decision.
+        self.page.add_init_script("""{
+            const fetchOriginal=window.fetch.bind(window);
+            let first=true;
+            window.fetch=async (...args) => {
+                const result=await fetchOriginal(...args);
+                if(first && new URL(result.url).pathname==='/accounts/activity/') {
+                    first=false;
+                    await new Promise(resolve=>{window.releasePartnerRead=resolve;});
+                }
+                return result;
+            };
+        }""")
         card.get_by_role('link', name='View connection').click()
+        self.page.wait_for_function("typeof window.releasePartnerRead === 'function'")
         expect(self.page.get_by_role('button', name='Retry partner check')).to_have_count(0)
         from trading.partner_verification import retry_due_partner_check
         def retry():
             retry_due_partner_check(WorkerHost.objects.get(name='fixture-partner'))
         with patch('trading.exness_report.lookup', return_value=None):
             self.db(retry)
-        self.page.evaluate('refreshAutomationCards()')
+        self.page.evaluate("""() => {
+            const next=refreshAutomationCards();
+            window.releasePartnerRead();
+            return next;
+        }""")
         for width in (390, 768, 1440):
             self.page.set_viewport_size({'width':width,'height':900})
-            expect(self.page.locator('#partner-check')).to_contain_text('Account not listed under our Exness partner')
+            expect(self.page.locator('#partner-check')).to_contain_text('Exness partner link required')
             expect(self.page.get_by_role('button', name='Activate trading')).to_be_disabled()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            blocker = self.page.locator('#partner-check')
+            expect(blocker.get_by_role('link', name='How to link your Exness account')).to_be_visible()
+            expect(self.page.get_by_role('heading', name='Real MT5 login verified')).to_have_count(1)
+            self.assertLessEqual(blocker.bounding_box()['y'] + blocker.bounding_box()['height'],
+                                 self.page.locator('.connection-task').bounding_box()['y'])
+            folder = Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-onboarding'
+            folder.mkdir(parents=True, exist_ok=True)
+            self.page.evaluate('window.scrollTo(0, 0)')
+            self.page.screenshot(path=str(folder/f'partner-connection-{width}.png'), animations='disabled')
+
+        capabilities = self.page.locator('.contract-specs')
+        expect(capabilities.locator('dl')).to_be_hidden()
+        capabilities.locator('summary').click()
+        expect(capabilities.locator('dl')).to_contain_text('XAUUSDm')
         self.db(lambda: TradingAccount.objects.filter(pk=self.account.pk).update(partner_checked_at=None))
         with patch('trading.exness_report.lookup', return_value=uuid4()):
             self.db(retry)
@@ -1025,23 +1743,167 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.locator('#partner-check')).to_contain_text('Exness partner verified')
         expect(self.page.get_by_role('button', name='Activate trading')).to_be_enabled()
 
+    def test_remote_worker_invitation_and_revocation_stay_in_machine_form(self):
+        from operations.models import WorkerHost
+        self.db(lambda:WorkerHost.objects.create(name='remote-browser-check',display_name='Remote worker test',
+                                                mode='mt5_readonly',capacity=1,concurrency=1))
+        self.login('owner')
+        self.go('/controllers/hosts/pairing/')
+        worker=self.page.locator('#remote-workers section').filter(has_text='Remote worker test')
+        worker.get_by_text('Manual invitation and access controls').click()
+        form=worker.locator('form').filter(has_text='Create enrollment invitation')
+        self.page.evaluate('window.remoteHostPage=true')
+        form.get_by_role('button',name='Create enrollment invitation').click()
+        expect(form.get_by_role('status')).to_contain_text('within 10 minutes')
+        expect(form.get_by_label('One-time worker invitation')).to_be_visible()
+        self.page.once('dialog',lambda dialog:dialog.accept())
+        form.get_by_role('button',name='Revoke worker access').click()
+        expect(form.get_by_role('status')).to_contain_text('access revoked')
+        expect(form.get_by_label('One-time worker invitation')).to_have_count(0)
+        self.assertTrue(self.page.evaluate('window.remoteHostPage'))
+
     def test_windows_host_setup_browser_and_unchanged_limits(self):
         from operations.models import WorkerHost
         self.login('owner');self.go('/controllers/')
         self.page.get_by_role('link',name='Manage Windows hosting',exact=True).click()
+        self.go('/accounts/')
+        self.page.locator('main').get_by_role('link',name='Windows terminal slots',exact=True).click()
+        expect(self.page.locator('#terminal-slots')).to_contain_text('Windows process')
+        self.go('/controllers/hosts/register/')
+        machines = self.page.get_by_role('table').filter(has_text='Concurrent checks')
         self.page.get_by_label('Machine identifier',exact=True).fill('test-node')
         self.page.get_by_label('Display name',exact=True).fill('Test Windows computer')
         self.page.get_by_role('button',name='Register machine',exact=True).click()
-        expect(self.page.locator('tbody')).to_contain_text('Test Windows computer')
-        self.page.get_by_text('Edit display name',exact=True).click()
+        expect(machines).to_contain_text('Test Windows computer')
+        machine_row=machines.get_by_role('row').filter(has_text='Test Windows computer')
+        self.page.evaluate('window.machineEditorMarker=true')
+        for width in (1440,768,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            height=machine_row.bounding_box()['height']
+            trigger=machine_row.get_by_role('button',name='Edit terminal limit')
+            self.assertTrue(machines.evaluate('table => {const box=table.closest(".table-scroll");return box.scrollWidth<=box.clientWidth+1}'))
+            trigger.click()
+            editor=self.page.get_by_role('dialog',name='Edit terminal limit')
+            expect(editor).to_be_visible()
+            expect(editor.get_by_label('Maximum terminal slots')).to_be_focused()
+            self.assertAlmostEqual(machine_row.bounding_box()['height'],height,delta=1)
+            folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+            folder.mkdir(parents=True,exist_ok=True)
+            self.page.screenshot(path=str(folder/f'windows-slot-editor-{width}.png'),animations='disabled')
+            self.page.keyboard.press('Escape')
+            expect(trigger).to_be_focused()
+        self.page.get_by_role('button',name='Edit display name',exact=True).click()
         self.page.get_by_label('Machine display name',exact=True).fill('Renamed computer')
         self.page.get_by_role('button',name='Save machine name',exact=True).click()
-        expect(self.page.locator('tbody')).to_contain_text('Renamed computer')
+        expect(machines).to_contain_text('Renamed computer')
+        self.assertTrue(self.page.evaluate('window.machineEditorMarker'))
         self.assertEqual(self.db(lambda:WorkerHost.objects.get(name='test-node').capacity),1)
+        self.page.get_by_text('Edit terminal limit',exact=True).click()
+        editor=self.page.get_by_role('dialog',name='Edit terminal limit')
+        previous=editor.locator('input[name=previous]')
+        previous.evaluate("field => field.value='2'")
+        editor.get_by_label('Maximum terminal slots').fill('6')
+        editor.get_by_role('button',name='Save terminal limit').click()
+        expect(editor.get_by_role('alert')).to_contain_text('Refresh before saving')
+        self.assertEqual(self.db(lambda:WorkerHost.objects.get(name='test-node').capacity),1)
+        previous.evaluate("field => field.value='1'")
+        editor.get_by_role('button',name='Save terminal limit').click()
+        expect(self.page.get_by_role('status').filter(has_text='6 terminal slots')).to_be_visible()
+        self.assertEqual(self.db(lambda:WorkerHost.objects.get(name='test-node').capacity),6)
+        from operations.models import ParkedTerminal, TerminalSlot
+        def add_released_slot():
+            slot = TerminalSlot.objects.create(host=WorkerHost.objects.get(name='test-node'),name='qa-private',
+                                              terminal_path='C:/fixture/terminal64.exe',enabled=False)
+            ParkedTerminal.objects.create(slot=slot,was_enabled=True)
+        self.db(add_released_slot)
+        self.page.get_by_role('link',name='View terminal inventory',exact=True).click()
+        expect(self.page.locator('#terminal-slots')).to_contain_text('Released')
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         self.logout();self.login();self.assertEqual(self.go('/controllers/hosts/').status,403)
+
+    def test_owner_dialog_and_actions_animate_without_a_motion_setting(self):
+        self.login('owner')
+        self.page.emulate_media(reduced_motion='reduce')
+        self.go('/overview/')
+        self.page.get_by_label('Appearance', exact=True).click()
+        expect(self.page.get_by_label('Always use smooth transitions')).to_have_count(0)
+        self.page.get_by_label('Appearance', exact=True).click()
+        action = self.page.locator('.overview-primary')
+        action.hover()
+        self.assertIn('box-shadow', action.evaluate('el => getComputedStyle(el).transitionProperty'))
+        self.page.locator('[data-find-pages]').click()
+        finder = self.page.locator('#page-finder')
+        expect(finder).to_be_visible()
+        expect(finder).to_have_css('opacity', '1')
+        self.assertIn('opacity', finder.evaluate("el => getComputedStyle(el).transitionProperty"))
+        self.page.keyboard.press('Escape')
+        expect(finder).to_be_hidden()
+
+    def test_tradehum_favicon_across_public_panel_and_maintenance(self):
+        icon_path = '/static/portal/public/tradehum-favicon.svg'
+        for role, paths in (
+            ('owner', ('/', '/overview/', '/admin/', f'/admin/accounts/user/{self.a.pk}/change/')),
+            ('alice', ('/accounts/', '/billing/offers/')),
+        ):
+            self.login(role)
+            for path in paths:
+                with self.subTest(role=role, path=path):
+                    response = self.go(path)
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(self.page.url, self.live_server_url + path)
+                    self.assertIn('TradeHum', self.page.title())
+                    self.assertNotIn('SignalDesk', self.page.title())
+                    expect(self.page.locator('body')).not_to_contain_text('SignalDesk')
+                    icon = self.page.locator('head link[rel~="icon"]')
+                    expect(icon).to_have_count(1)
+                    expect(icon).to_have_attribute('href', icon_path)
+            self.logout()
+        asset = self.page.request.get(self.live_server_url + icon_path)
+        self.assertEqual(asset.status, 200)
+        self.assertEqual(asset.headers['content-type'].split(';')[0], 'image/svg+xml')
+
+    def test_shared_tradehum_navigation_brand_and_type(self):
+        for role in ('owner', 'alice'):
+            self.login(role)
+            for path in ('/overview/', '/billing/offers/', '/accounts/'):
+                self.assertEqual(self.go(path).status, 200)
+                if path == '/overview/':
+                    hero = self.page.locator('.overview-hero')
+                    expect(hero.get_by_role('heading', name='Overview')).to_be_visible()
+                    expect(hero.get_by_role('link', name='Manage accounts')).to_have_attribute('href', '/accounts/')
+                    expect(self.page.locator('main')).not_to_contain_text('SIGNALDESK / CONTROL ROOM')
+                    if role == 'owner':
+                        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/reference-panel'
+                        folder.mkdir(parents=True, exist_ok=True)
+                        for width in (390, 1440):
+                            self.page.set_viewport_size({'width':width, 'height':900})
+                            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+                            self.page.screenshot(path=str(folder / f'owner-overview-preview-{width}.png'), animations='disabled')
+                sidebar = self.page.locator('.sidebar')
+                expect(sidebar.get_by_role('img', name='TradeHum')).to_be_visible()
+                expect(sidebar).to_have_css('background-color', 'rgb(18, 20, 23)')
+                expect(self.page.locator('.topbar')).to_have_css('background-color', 'rgb(222, 223, 202)')
+                expect(self.page.locator('.finder-launch')).to_have_css('background-color', 'rgb(213, 214, 194)')
+                expect(sidebar.locator('.side-nav a:not(.active)').first).to_have_css('font-weight', '400')
+                if path == '/accounts/':
+                    expect(sidebar.locator('a[aria-current="page"]')).to_have_css('font-weight', '500')
+                    add = self.page.get_by_role('link', name='Add account', exact=True)
+                    expect(add).to_have_css('background-color', 'rgb(205, 242, 43)')
+                    expect(add).to_have_css('color', 'rgb(18, 20, 23)')
+                    self.page.keyboard.press('Tab')
+                    add.focus()
+                    expect(add).to_have_css('outline-style', 'solid')
+                    expect(add).to_have_css('outline-color', 'rgb(205, 242, 43)')
+                    add.hover()
+                    expect(add).to_have_css('background-color', 'rgb(18, 20, 23)')
+                    expect(add).to_have_css('color', 'rgb(205, 242, 43)')
+                    expect(add).not_to_have_css('box-shadow', 'none')
+                    sidebar.locator('a[aria-current="page"]').hover()
+                    expect(add).to_have_css('background-color', 'rgb(205, 242, 43)')
+                    expect(add).to_have_css('box-shadow', 'none')
+            self.logout()
 
     def test_shared_navigation_on_operational_panels(self):
         self.login('owner')
@@ -1075,6 +1937,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('button',name='Apply filters',exact=True).click()
         expect(self.page.locator('.broker-cards')).to_contain_text('Browser account 069')
         expect(self.page.locator('.broker-card')).to_have_count(1)
+        expect(self.page.locator('.pagination-bar')).to_have_count(0)
         self.go('/trades/')
         select=self.page.locator('select[name="account"]')
         select.locator('xpath=following-sibling::span').click()
@@ -1123,22 +1986,85 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(self.go('/controllers/resources/').status,403)
 
     @override_settings(NATIVE_GRANTS_ENABLED=True)
+    def test_owner_saves_global_group_size_inline(self):
+        self.login('owner')
+        self.go('/controllers/close-all/')
+        form = self.page.locator('[data-group-size]')
+        self.page.evaluate('window.groupSettingsDocument = true')
+        for size in (3, 2):
+            form.locator('select').select_option(str(size), force=True)
+            form.get_by_role('button',name='Save group size').click()
+            expect(form.locator('output')).to_contain_text(f'{size}-trade rule')
+            self.assertTrue(self.page.evaluate('window.groupSettingsDocument'))
+            self.page.reload()
+            expect(form.locator('select')).to_have_value(str(size))
+            self.page.evaluate('window.groupSettingsDocument = true')
+
     def test_owner_close_all_screen_scope_confirmation_and_responsive_results(self):
         self.login('owner');self.go('/controllers/')
-        self.page.get_by_role('link',name='Close all account exposure',exact=True).click()
-        expect(self.page.get_by_role('heading',name='Close all account exposure',exact=True)).to_be_visible()
-        self.page.get_by_label('Reason',exact=True).fill('Browser fixture closure')
-        self.page.get_by_role('checkbox').check()
-        self.page.get_by_role('button',name='Request Close all account exposure',exact=True).click()
-        expect(self.page.get_by_text('Close request recorded.',exact=False)).to_be_visible()
-        expect(self.page.get_by_text('CLOSE_ALL_WAITING_WORKER',exact=False).first).to_be_visible()
+        self.page.get_by_role('link',name='Manage trades and entry permissions',exact=True).click()
+        expect(self.page.get_by_role('heading',name='Trade controls',exact=True)).to_be_visible()
+        self.page.evaluate('window.testDocument = true')
+        permission=self.page.locator('form[data-entry-permission]')
+        notice = permission.locator('.trade-notice')
+        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser'
+        folder.mkdir(parents=True, exist_ok=True)
+        for _ in range(2):
+            stopped=self.page.locator('[data-entry-status]').inner_text()=='Stopped'
+            permission.get_by_role('checkbox').check()
+            permission.get_by_role('button',name='Resume new entries' if stopped else 'Stop all new entries').click()
+            expect(self.page.locator('[data-entry-status]')).to_have_text('Allowed' if stopped else 'Stopped')
+            expect(permission.locator('output')).to_contain_text('New entries')
+            expect(notice).to_have_attribute('data-tone', 'success')
+            if stopped:
+                permission.screenshot(path=str(folder / 'trade_feedback_resumed.png'), animations='disabled')
+            notice.get_by_role('button', name='Dismiss message').click()
+            expect(notice).to_be_hidden()
+            expect(permission.locator('[type="submit"]')).to_be_focused()
+            self.assertTrue(self.page.evaluate('window.testDocument'))
+        permission.locator('[name="stop_epoch"]').evaluate('(input) => { input.value = "-1"; }')
+        permission.get_by_role('checkbox').check()
+        permission.locator('[type="submit"]').click()
+        expect(notice).to_have_attribute('data-tone', 'error')
+        expect(notice.locator('output')).to_contain_text('changed in another session')
+        permission.screenshot(path=str(folder / 'trade_feedback_error.png'), animations='disabled')
+        for title in ('Close all open trades','Cancel pending limit orders'):
+            form=self.page.locator('form[data-trade-control]').filter(has=self.page.get_by_role('button',name=title,exact=True))
+            form.get_by_label('Reason',exact=True).fill('Browser fixture')
+            form.get_by_role('checkbox').check()
+            form.get_by_role('button',name=title,exact=True).click()
+            expect(form.locator('output')).to_contain_text('Waiting for account results')
+            expect(form.locator('.trade-notice')).to_have_attribute('data-tone', 'pending')
+            expect(form.get_by_role('button', name='Dismiss message')).to_be_hidden()
+            self.assertTrue(self.page.evaluate('window.testDocument'))
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.page.evaluate("Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))")
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
             folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
             folder.mkdir(parents=True,exist_ok=True)
+            self.page.evaluate("window.scrollTo({ top: 0, behavior: 'instant' })")
             self.page.screenshot(path=str(folder/f'owner_close_all_{width}.png'),full_page=True)
+        # Supply broker outcomes to the next status poll on the disposable server.
+        from urllib.parse import parse_qs, urlsplit
+        from operations.models import CommandBatch
+        targets = self.db(lambda: {
+            str(batch.pk): batch.scope for batch in CommandBatch.objects.filter(action='close_all')
+        })
+        def settled_result(route):
+            batch = parse_qs(urlsplit(route.request.url).query)['batch'][0]
+            positions = targets[batch] == 'positions_all_accounts'
+            counts = dict(affected=int(positions), partial=int(not positions), failed=0,
+                          pending=0, empty=0, already_gone=0)
+            route.fulfill(json=dict(batch=batch, counts=counts, effects=2 if positions else 1))
+        self.page.route('**/controllers/close-all/?batch=*', settled_result)
+        positions = self.page.locator('form[data-trade-control]').filter(has=self.page.get_by_role('button', name='Close all open trades', exact=True))
+        limits = self.page.locator('form[data-trade-control]').filter(has=self.page.get_by_role('button', name='Cancel pending limit orders', exact=True))
+        expect(positions.locator('.trade-notice')).to_have_attribute('data-tone', 'success', timeout=8000)
+        expect(positions.locator('output')).to_have_text('Trades closed: 2.')
+        expect(limits.locator('.trade-notice')).to_have_attribute('data-tone', 'error', timeout=8000)
+        expect(limits.locator('output')).to_contain_text('Some accounts need attention')
+        self.assertTrue(self.page.evaluate('window.testDocument'))
         self.logout();self.login('alice')
         self.assertEqual(self.go('/controllers/close-all/').status,403)
 
@@ -1273,7 +2199,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Email connection check',exact=True).click()
         with patch('accounts.mail_check.check',return_value={'status':'SMTP_CONNECTION_FAILED','emails_sent':0}):
             self.page.get_by_role('button',name='Check email connection').click()
-            expect(self.page.get_by_role('status')).to_contain_text('SMTP_CONNECTION_FAILED')
+            expect(self.page.get_by_role('alert')).to_contain_text('could not connect to the email server')
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
@@ -1302,7 +2228,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         host_id=self.db(lambda: WorkerHost.objects.create(name='report-node',mode='mt5_readonly').pk)
         self.login('owner')
         self.go('/controllers/')
-        self.page.get_by_role('link',name='Account report collection',exact=True).click()
+        self.page.get_by_role('navigation',name='Operations tools').get_by_role('link',name='Account report collection',exact=True).click()
         expect(self.page.get_by_role('heading',name='Account report collection',exact=True)).to_be_visible()
         self.page.get_by_label('Worker host').select_option(str(host_id))
         with patch('reporting.fleet_collection.tick',return_value={'status':'NO_REPORTS_DUE','orders_sent':0}):
@@ -1349,7 +2275,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         with ThreadPoolExecutor(max_workers=1) as pool:return pool.submit(run).result()
 
     def go(self,path):return self.page.goto(self.live_server_url+path)
-    def login(self,user='alice',password='fixture-password',otp=None):
+    def login(self,user='alice',password='fixture-password',otp=None, *, awaiting_payment=False):
         email=user if '@' in user else self.db(lambda:get_user_model().objects.get(username=user).email)
         self.go('/login/');self.page.get_by_label('Email',exact=True).fill(email)
         self.page.get_by_label('Password',exact=True).fill(password)
@@ -1357,6 +2283,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         if otp:
             self.page.get_by_label('Authenticator code',exact=True).fill(otp)
             self.page.get_by_role('button',name='Verify and sign in',exact=True).click()
+        if awaiting_payment:
+            expect(self.page).to_have_url(self.live_server_url + '/billing/')
+            expect(self.page.get_by_role('heading', name='My billing', exact=True)).to_be_visible()
+            return
         import re
         self.page.wait_for_url(re.compile(r'/(overview|billing/offers)/$'))
         if self.page.url.endswith('/billing/offers/'):
@@ -1395,10 +2325,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertNotIn('CREDENTIALS_ENROLLED', self.page.locator('main').inner_text())
             self.assertNotIn('browser-synthetic-password',self.page.content())
             expect(self.page.locator('[data-password-state]')).to_have_text('Saved securely')
-            self.page.get_by_text('Replace saved credentials',exact=True).click()
+            self.page.get_by_role('button',name='Replace saved credentials',exact=True).click()
             expect(self.page.get_by_label('Confirm MT5 login',exact=True)).to_be_visible()
             expect(self.page.get_by_label('New MT5 password',exact=True)).to_have_value('')
-            self.page.get_by_text('Replace saved credentials',exact=True).click()
+            self.page.get_by_role('button',name='Close editor',exact=True).click()
             expect(self.page.get_by_role('button',name='Connect and verify demo account')).to_be_visible()
             with patch('operations.enrollment.run_connection',return_value={
                     'status':'DEMO_LOGIN_VERIFIED','snapshot':{'positions':0,'pending':0},'orders_sent':0}) as probe:
@@ -1442,7 +2372,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 if width>=1440:
                     self.assertLessEqual(self.page.locator('main.connect-desk').bounding_box()['width'],1160)
                     self.assertAlmostEqual(task['y'],identity['y'],delta=1)
-                    self.assertAlmostEqual(task['height'],identity['height'],delta=1)
+                    self.assertLess(identity['height'], task['height'])  # The summary ends after its own content.
                 else:
                     self.assertGreaterEqual(identity['y'],task['y']+task['height'])
                 self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
@@ -1542,7 +2472,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.go('/'+path+'/')
                 self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
             self.go('/accounts/');self.page.get_by_role('link',name=re.compile('Alice account')).click()
-            expect(self.page.get_by_role('heading',name='Alice account',level=2)).to_be_visible()
+            expect(self.page.get_by_role('heading',name='Alice account',level=1)).to_be_visible()
         self.assertNotIn('Bob private',self.page.content())
         self.page.go_back();self.page.reload()
 
@@ -1588,7 +2518,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertTrue(self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).exists()))
 
     def test_customer_register_account_and_capacity_failure(self):
-        self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(slots=2,paid_through=timezone.now()+timedelta(days=7),trial_end=None))
+        from billing.commercial import configure_policy
+        self.db(lambda: configure_policy(self.owner, trial_account_limit=2))
         self.login();self.go('/accounts/')
         for width in (1440,768,390):
             self.page.set_viewport_size({'width':width,'height':900})
@@ -1622,6 +2553,17 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 f.get_by_label(name,exact=True).fill(value)
             return f
         f=fill_registration('Added account','123456')
+        from operations.models import WorkerHost, TerminalSlot, BrokerTerminalTemplate
+        from operations.host_setup import resize_host
+        def fill_host():
+            host=WorkerHost.objects.create(name='full-node',mode='mt5_readonly',capacity=1)
+            BrokerTerminalTemplate.objects.create(host=host,broker='*',actor=self.owner,sha256='a'*64,size=1)
+            TerminalSlot.objects.create(host=host,name='reserved',terminal_path='C:/fixture/terminal64.exe')
+        self.db(fill_host)
+        f.get_by_role('button',name='Connect account').click()
+        expect(f.locator('[data-registration-feedback]:has(+ .register-actions)')).to_have_text('Please wait while we prepare access for your MT5 account. Thank you for your patience.')
+        self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),1)
+        self.db(lambda:resize_host(self.owner,'full-node',2,1))
         typed_password = ' Fixture+&=Password! '
         f.get_by_label('MT5 password', exact=True).fill(typed_password)
         with patch('operations.account_onboarding.connect_registered',return_value={'status':'BROKER_LOGIN_REJECTED'}) as connect:
@@ -1642,8 +2584,57 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Add account').click()
         f=fill_registration('Over capacity','123457')
         f.get_by_role('button',name='Connect account').click()
-        expect(self.page.get_by_role('alert')).to_contain_text('account slots')
+        expect(self.page.get_by_role('alert')).to_contain_text('Free trial covers 2 trading accounts')
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
+
+    def test_registration_recovers_saved_account_after_lost_response(self):
+        from unittest.mock import patch
+        from billing.commercial import configure_policy
+
+        self.db(lambda: configure_policy(self.owner, trial_account_limit=3))
+        self.login()
+        self.go('/accounts/')
+        page_url = self.page.url
+        for index, failure in enumerate(('server-error', 'dropped')):
+            with self.subTest(failure=failure):
+                self.page.get_by_role('link', name='Add account').click()
+                form = self.form('Connect account')
+                label = f'Saved fixture {index}'
+                for field, value in [('Account label', label), ('MT5 server', 'Exness-Demo'),
+                                     ('MT5 login', f'12345{index}'), ('MT5 password', 'fixture-password')]:
+                    form.get_by_label(field, exact=True).fill(value)
+                submissions = []
+                def lose_reply(route):
+                    if route.request.method != 'POST':
+                        route.continue_()
+                        return
+                    recorded = route.fetch()
+                    submissions.append(recorded.status)
+                    if failure == 'server-error':
+                        route.fulfill(status=500, content_type='text/html', body='Service unavailable')
+                    else:
+                        route.abort('connectionreset')
+
+                self.page.route('**/accounts/new/', lose_reply)
+                if failure == 'dropped':
+                    self.page.route('**/accounts/new/status/*/', lambda route: route.abort(), times=1)
+                with patch('operations.account_onboarding.connect_registered',
+                           return_value={'status':'DEMO_LOGIN_VERIFIED'}) as connect:
+                    form.get_by_role('button', name='Connect account').click()
+                    if failure == 'dropped':
+                        check = self.page.get_by_role('button', name='Check registration again')
+                        expect(check).to_be_visible()
+                        expect(form.get_by_label('MT5 password', exact=True)).to_have_value('')
+                        form.get_by_label('Account label', exact=True).fill('Edited after submit')
+                        check.click()
+                    expect(self.page.locator('[data-registration-feedback]')).to_contain_text('Account saved as ' + label)
+                    expect(self.page.get_by_role('link', name='Open connection details')).to_be_visible()
+                    connect.assert_called_once()
+                self.assertEqual(submissions, [200])
+                self.assertEqual(self.page.url, page_url)
+                self.assertEqual(self.db(lambda: TradingAccount.objects.filter(owner=self.a, label=label).count()), 1)
+                self.page.unroute('**/accounts/new/', lose_reply)
+                self.page.keyboard.press('Escape')
 
     def test_owner_replacement_terminal_verifies_before_rebinding(self):
         from unittest.mock import patch
@@ -1658,15 +2649,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             place(host.pk)
         self.db(setup)
         self.login('owner'); self.go(f'/controllers/accounts/{self.account.pk}/')
+        self.page.get_by_role('button',name='Change terminal path').click()
         self.page.get_by_label('New terminal64.exe path').fill('E:/new/terminal64.exe')
         with patch('operations.fleet_runtime.run_probe', return_value={'status':'IDENTITY_MISMATCH','orders_sent':0}):
             self.page.get_by_role('button',name='Verify replacement terminal').click()
             expect(self.page.get_by_role('alert')).to_contain_text('binding unchanged')
         self.assertEqual(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.terminal_path),'c:\\old\\terminal64.exe')
-        self.page.get_by_label('New terminal64.exe path').fill('E:/new/terminal64.exe')
+        expect(self.page.get_by_role('dialog').get_by_label('New terminal64.exe path')).to_have_value('E:/new/terminal64.exe')
         with patch('operations.fleet_runtime.run_probe', return_value={'status':'READ_ONLY_READY','snapshot':{'positions':0,'pending':0},'orders_sent':0}):
             self.page.get_by_role('button',name='Verify replacement terminal').click()
-            expect(self.page.get_by_role('status')).to_contain_text('TERMINAL_BOUND_IDENTITY_VERIFIED')
+            expect(self.page.get_by_role('status')).to_contain_text('Replacement terminal verified.')
         self.assertEqual(self.db(lambda:AccountWorker.objects.get(pk=self.account.pk).slot.terminal_path),'e:\\new\\terminal64.exe')
 
     def test_owner_account_operations_and_matching_server_commands(self):
@@ -1766,7 +2758,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.go('/packages/')
             expect(self.page.get_by_role('table',name='Subscription plans')).to_be_visible()
             for label in ('Free trial settings','Monthly plans','Profit sharing'):
-                expect(self.page.get_by_role('link',name=label)).to_be_in_viewport()
+                expect(self.page.get_by_role('main').get_by_role('link',name=label,exact=True)).to_be_in_viewport()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),
                 (width,self.page.evaluate("Array.from(document.querySelectorAll('main *')).filter(e=>e.getBoundingClientRect().right > innerWidth+1).slice(0,12).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])")))
             self.assertAlmostEqual(self.page.locator('.catalogue-filter').bounding_box()['width'],
@@ -1789,15 +2781,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     self.assertGreater(first['y'],row.locator('.plan-price').bounding_box()['y'])
             self.page.screenshot(path=str(folder/f'plans-{width}.png'),animations='disabled')
             self.page.get_by_role('link',name='Create monthly plan').click()
-            dialog=self.page.get_by_role('dialog',name='Create plan version')
+            dialog=self.page.get_by_role('dialog',name='Create monthly package')
             expect(dialog).to_be_in_viewport()
             self.assertTrue(dialog.evaluate('d=>d.scrollWidth<=d.clientWidth+1'))
-            mode=dialog.get_by_label('Billing mode')
+            mode=dialog.locator('select[name=mode]')
             mode.select_option('fixed')
             expect(dialog.get_by_label('Maximum accounts on this plan')).to_have_value('4')
             mode.select_option('per_account')
-            expect(dialog.get_by_label('Accounts per bundle')).to_have_value('1')
-            self.assertTrue(dialog.get_by_label('Accounts per bundle').evaluate('e=>e.readOnly'))
+            expect(dialog.get_by_label('Accounts per pricing unit')).to_have_value('1')
+            self.assertTrue(dialog.get_by_label('Accounts per pricing unit').evaluate('e=>e.readOnly'))
             mode.select_option('bundle')
             expect(dialog.get_by_label('Accounts per bundle')).to_have_value('4')
             self.page.screenshot(path=str(folder/f'create-plan-{width}.png'),animations='disabled')
@@ -1805,9 +2797,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.get_by_role('link',name='Create monthly plan')).to_be_focused()
 
     def test_owner_package_controls_and_profit_signup_form(self):
+        from billing.commercial import revise_package
+        self.db(lambda: revise_package(self.owner, self.package.pk, {'currency':'USD'}))
         self.login('owner')
         self.go('/packages/')
-        self.page.get_by_role('link',name='Free trial settings').click()
+        self.page.locator('main').get_by_role('link',name='Free trial settings').click()
         expect(self.page.get_by_role('heading',name='Trial availability')).to_be_visible()
         self.go('/packages/')
         self.page.get_by_role('link',name='Profit sharing',exact=True).click()
@@ -1818,14 +2812,18 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         dialog=self.page.get_by_role('dialog')
         row.get_by_role('link',name='Delete').click()
         dialog.get_by_role('button',name='Cancel').click()
-        row.get_by_role('link',name='Delete').click()
-        dialog.get_by_role('button',name='Delete package').click()
-        expect(dialog.get_by_role('alert')).to_contain_text('customer')
-        self.page.keyboard.press('Escape')
         for verb, status in [('Deactivate','Inactive'),('Activate','Active')]:
             row.get_by_role('link',name=verb,exact=True).click()
             dialog.get_by_role('button',name=verb+' package').click()
             expect(row.locator('.plan-badge')).to_have_text(status)
+        row.get_by_role('link',name='Delete').click()
+        expect(dialog.get_by_role('heading')).to_contain_text('Starter')
+        dialog.get_by_role('button',name='Delete package').click()
+        expect(row).to_have_count(0)
+        expect(self.page.locator('.plan-feedback')).to_contain_text('history is preserved')
+        self.go('/packages/?plan_state=removed')
+        expect(row.locator('.plan-badge')).to_have_text('Removed')
+        expect(row.get_by_role('link',name='Activate')).to_have_count(0)
         self.db(lambda:PackageVersion.objects.create(name='Unused fixture',mode='bundle',price=18))
         self.go('/packages/')
         unused=self.page.get_by_role('row').filter(has_text='Unused fixture')
@@ -1849,7 +2847,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.set_viewport_size({'width':width,'height':900})
             for page,title in [('free-trial','Free trial settings'),('monthly','Monthly plans'),('profit-sharing','Profit sharing')]:
                 self.go('/packages/')
-                self.page.get_by_role('link',name=title,exact=True).click()
+                self.page.get_by_role('main').get_by_role('link',name=title,exact=True).click()
                 expect(self.page.get_by_role('heading',name=title,exact=True)).to_be_visible()
                 assert_centered('.policy-header')
                 assert_centered('.policy-layout')
@@ -1883,7 +2881,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.go('/'+path+'/');self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'),(width,path))
         self.go('/packages/');self.page.get_by_role('link',name='Create monthly plan').click();f=self.form('Publish plan')
         f.get_by_label('Plan name').fill('Four accounts');f.get_by_label('Monthly price',exact=True).fill('100')
-        f.get_by_role('button').click();self.saved()
+        f.get_by_role('button',name='Publish plan',exact=True).click();self.saved()
         self.assertTrue(self.db(lambda:PackageVersion.objects.filter(name='Four accounts').exists()))
         self.page.get_by_label('Find a plan').fill('Four accounts')
         self.page.get_by_role('button',name='Filter',exact=True).click()
@@ -1891,21 +2889,21 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Create monthly plan').click()
         f=self.form('Publish plan')
         f.get_by_label('Plan name').fill('Four accounts');f.get_by_label('Monthly price',exact=True).fill('100')
-        f.get_by_role('button').click()
-        expect(self.page.get_by_role('alert')).to_contain_text('unique name/version')
+        f.get_by_role('button',name='Publish plan',exact=True).click()
+        expect(self.page.get_by_role('alert')).to_contain_text('already uses that name')
         expect(f.get_by_label('Plan name')).to_have_value('Four accounts')
         self.page.keyboard.press('Escape')
         expect(self.page.get_by_role('dialog')).to_have_count(0)
-        self.go('/users/');f=self.form('Grant trial')
+        self.go('/users/');self.page.get_by_role('button',name='Set trial access').click();f=self.form('Grant trial')
         f.get_by_label('Customer',exact=True).select_option(str(self.b.public_id));f.get_by_label('Package',exact=True).select_option(str(self.package.pk))
         f.get_by_role('button').click();self.saved()
         self.assertTrue(self.db(lambda:Subscription.objects.filter(owner=self.b).exists()))
 
     def test_extension_request_owner_decision_and_direct_extension(self):
-        self.login();self.go('/subscription/');f=self.form('Request extension')
+        self.login();self.go('/subscription/');self.page.get_by_role('button',name='Request more time').click();f=self.form('Request extension')
         f.get_by_label('Total extra days requested').fill('2');f.get_by_label('Reason',exact=True).fill('Fixture request')
         f.get_by_role('button').click();self.saved();self.logout();self.login('owner');self.go('/users/')
-        f=self.form('Save decision');f.get_by_label('Decision',exact=True).select_option('true');f.get_by_label('Decision reason').fill('Fixture review');f.get_by_role('button').click();self.saved()
+        self.page.get_by_role('button',name='Review extension request').click();f=self.form('Save decision');f.get_by_label('Decision',exact=True).select_option('true');f.get_by_label('Decision reason').fill('Fixture review');f.get_by_role('button').click();self.saved()
         self.assertEqual(self.db(lambda:ExtensionRequest.objects.get().status),'approved')
         self.page.get_by_role('button',name='Grant an extension').click()
         modal=self.page.get_by_role('dialog',name='Grant an extension')
@@ -1989,6 +2987,23 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(row.get_by_role('status')).to_contain_text('Extension saved through')
         self.assertEqual(self.db(lambda:Invoice.objects.get(subscription=self.sub).access_end),paid_end+timedelta(days=4))
 
+    def test_receiving_method_retirement_modal_preserves_failed_input(self):
+        from billing.models import PaymentRoute
+        route=self.db(lambda:PaymentRoute.objects.create(label='QA receiving method',method='wallet',
+            network='BEP20',destination='0x'+'1'*40,qr_payload='0x'+'1'*40,created_by=self.owner))
+        self.login('owner');self.go('/packages/?tab=methods')
+        self.page.get_by_role('button',name='Retire receiving instructions').click()
+        editor=self.page.get_by_role('dialog',name='Retire receiving instructions')
+        reason=editor.get_by_label('Retirement reason')
+        reason.fill('Replaced fixture wallet')
+        self.page.route('**/actions/retire/',lambda call:call.fulfill(status=409,json={'error':'Review the current receiving method.'}),times=1)
+        editor.get_by_role('button',name='Retire QA receiving method').click()
+        expect(editor.get_by_role('alert')).to_contain_text('Review the current receiving method')
+        expect(reason).to_have_value('Replaced fixture wallet')
+        editor.get_by_role('button',name='Retire QA receiving method').click()
+        self.saved()
+        self.assertFalse(self.db(lambda:PaymentRoute.objects.get(pk=route.pk).active))
+
     def test_payment_setup_customer_claim_and_owner_receipt(self):
         self.login('owner');self.go('/packages/')
         self.page.get_by_role('link',name='Receiving methods',exact=True).click()
@@ -2005,7 +3020,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Publish quote').click()
         f=self.form('Publish USDT quote');f.get_by_label('Quote receiving route').select_option(label='Fixture BEP20 · BNB Smart Chain (BEP20)');f.get_by_label('Quoted USDT amount').fill('25')
         f.get_by_label('Quote expires (UTC)').fill(self.browser_datetime((timezone.now()+timedelta(hours=1)).replace(second=0)));f.get_by_role('button').click();self.saved()
-        self.logout();self.login('bob');self.page.set_viewport_size(dict(width=390,height=844));self.go('/subscription/')
+        self.logout();self.login('bob', awaiting_payment=True);self.page.set_viewport_size(dict(width=390,height=844));self.go('/subscription/')
         expect(self.page.get_by_role('img',name='Payment QR for Fixture BEP20')).to_be_visible()
         self.page.get_by_label('Transaction reference / Binance payment ID').fill('synthetic-receipt');self.page.get_by_role('button',name='Submit payment reference').click();self.saved()
         self.assertIsNone(self.db(lambda:get_user_model().objects.get(pk=self.b.pk).ever_paid_at))
@@ -2022,26 +3037,123 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go('/controllers/');expect(self.page.get_by_role('heading',name='Operation history',exact=True)).to_be_visible()
         expect(self.page.get_by_text(re.compile('Alice account · close_all'))).to_be_visible()
 
+    def test_public_site_reflects_panel_session_and_signout_across_tabs(self):
+        for role,email in [('alice',self.a.email),('owner',self.owner.email)]:
+            self.login(role)
+            destination='/overview/' if role=='owner' else '/billing/offers/'
+            for path in ('/','/pricing/'):
+                response=self.go(path)
+                self.assertIn('no-store',response.headers['cache-control'])
+                expect(self.page.get_by_text(email,exact=True)).to_have_count(0)
+                expect(self.page.locator('a[href="/login/"],a[href="/register/"]')).to_have_count(0)
+                expect(self.page.get_by_role('link',name='Open workspace',exact=True)).to_have_attribute('href',destination)
+                expect(self.page.get_by_role('button',name='Sign out')).to_be_visible()
+                for width in (390,768,1440):
+                    self.page.set_viewport_size({'width':width,'height':900})
+                    self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+            for path in ('/login/','/register/'):
+                self.go(path)
+                self.assertEqual(self.page.url,self.live_server_url+destination)
+            other=self.context.new_page()
+            other.goto(self.live_server_url+'/accounts/')
+            expect(other.get_by_role('button',name='Sign out')).to_be_visible()
+            self.go('/')
+            self.logout()
+            other.reload()
+            expect(other).to_have_url(self.live_server_url+'/login/')
+            other.close()
+            self.assertEqual(self.context.request.get(self.live_server_url+'/api/v1/accounts/').status,401)
+            for path in ('/','/pricing/'):
+                self.go(path)
+                nav=self.page.get_by_role('navigation',name='Public navigation')
+                expect(nav.get_by_role('link',name='Sign in')).to_be_visible()
+                # The redesigned header offers the trial when one is published, otherwise account creation.
+                expect(nav.get_by_role('link',name=re.compile(r'^(Start \d+-day trial|Create account)$'))).to_be_visible()
+                expect(self.page.get_by_text(email,exact=True)).to_have_count(0)
+
+    def test_session_cookie_survives_tab_close_and_expires_on_normal_browser_exit(self):
+        from tempfile import TemporaryDirectory
+        from django.conf import settings
+        import time
+        profile_dir = TemporaryDirectory()
+        profile = profile_dir.name
+
+        def release_profile():
+            # Windows can keep Chromium's debug log open briefly after context.close().
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    profile_dir.cleanup()
+                    return
+                except PermissionError as exc:
+                    if getattr(exc, 'winerror', None) != 32 or time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.1)
+
+        self.addCleanup(release_profile)
+        context=self.p.chromium.launch_persistent_context(profile)
+        try:
+            login_page=context.new_page()
+            login_page.goto(self.live_server_url+'/login/')
+            login_page.get_by_label('Email',exact=True).fill(self.a.email)
+            login_page.get_by_label('Password',exact=True).fill('fixture-password')
+            login_page.get_by_role('button',name='Sign in',exact=True).click()
+            login_page.wait_for_url(self.live_server_url+'/billing/offers/')
+            cookie=next(c for c in context.cookies() if c['name']==settings.SESSION_COOKIE_NAME)
+            self.assertEqual(cookie['expires'],-1)
+            login_page.close()
+            other=context.new_page()
+            other.goto(self.live_server_url+'/accounts/')
+            expect(other.get_by_role('button',name='Sign out')).to_be_visible()
+        finally:
+            context.close()
+        with self.p.chromium.launch_persistent_context(profile) as restarted:
+            tab=restarted.new_page()
+            tab.goto(self.live_server_url+'/accounts/')
+            expect(tab).to_have_url(self.live_server_url+'/login/')
+
     def test_expired_session_and_owner_mfa(self):
+        from django.conf import settings
+        from django.contrib.sessions.models import Session
         secret=self.db(lambda:enroll_root(self.owner))
         with override_settings(REQUIRE_ROOT_MFA=True):
+            self.go('/login/')
+            self.page.get_by_label('Email',exact=True).fill(self.owner.email)
+            self.page.get_by_label('Password',exact=True).fill('fixture-password')
+            self.page.get_by_role('button',name='Sign in',exact=True).click()
+            expect(self.page).to_have_url(self.live_server_url+'/login/verify/')
+            self.go('/')
+            expect(self.page.get_by_text(self.owner.email,exact=True)).to_have_count(0)
+            self.go('/packages/')
+            expect(self.page).to_have_url(self.live_server_url+'/login/')
             self.login('owner',otp=pyotp.TOTP(secret).now())
             self.go('/packages/');expect(self.page.get_by_role('heading',name='Plans & payments',exact=True)).to_be_visible()
-            self.context.clear_cookies();self.go('/packages/');expect(self.page.get_by_role('heading',name='Welcome back.',exact=True)).to_be_visible()
+            cookie=next(c for c in self.context.cookies() if c['name']==settings.SESSION_COOKIE_NAME)
+            self.db(lambda:Session.objects.filter(session_key=cookie['value']).update(expire_date=timezone.now()-timedelta(seconds=1)))
+            self.go('/packages/');expect(self.page.get_by_role('heading',name='Welcome back.',exact=True)).to_be_visible()
 
     def test_identity_signup_verify_and_password_recovery(self):
         password='Strong-fixture-password-492!'
         with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL=self.live_server_url):
-            self.go('/register/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Create an account',exact=True).click()
+            from accounts.models import Country
+            self.db(lambda: Country.objects.get_or_create(code='BD', defaults={'name':'Bangladesh'}))
+            self.go('/register/')
+            self.page.get_by_label('First name', exact=True).fill('Rina')
+            self.page.get_by_role('combobox').click()
+            self.page.get_by_role('option',name='Bangladesh',exact=True).click()
+            self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_label('Confirm password',exact=True).fill(password);self.page.get_by_role('button',name='Create an account',exact=True).click()
             self.assertEqual(len(mail.outbox),1)
-            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password);self.page.get_by_role('button',name='Verify your email',exact=True).click()
-            self.login('new@example.test',password);self.logout();self.go('/forgot-password/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_role('button',name='Reset your password',exact=True).click()
-            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password+'new');self.page.get_by_role('button',name='Choose a new password',exact=True).click();self.login('new@example.test',password+'new')
+            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_role('button',name='Verify your email',exact=True).click()
+            expect(self.page.get_by_role('heading',name='Compare packages',exact=True)).to_be_visible();self.logout();self.go('/forgot-password/');self.page.get_by_label('Email',exact=True).fill('new@example.test');self.page.get_by_role('button',name='Reset your password',exact=True).click()
+            link=re.search(r'http[^\s]+',mail.outbox[-1].body).group();self.page.goto(link);self.page.get_by_label('Password',exact=True).fill(password+'new');self.page.get_by_label('Confirm password',exact=True).fill(password+'new');self.page.get_by_role('button',name='Choose a new password',exact=True).click();self.login('new@example.test',password+'new')
 
     def test_renewal_grace_invoice_visible(self):
         now=timezone.now();self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).update(paid_through=now-timedelta(minutes=1),trial_end=None,anchor_day=now.day))
         self.db(lambda:renewals(at=now));self.login();self.go('/subscription/')
-        expect(self.page.get_by_text('grace',exact=True)).to_be_visible();expect(self.page.get_by_text('Unpaid',exact=True)).to_have_count(1)
+        expect(self.page.get_by_text('Grace', exact=True)).to_be_visible()
+        expect(self.page.get_by_text('Awaiting payment', exact=True)).to_be_visible()
+        expect(self.page.get_by_role('link', name='Review and pay')).to_be_visible()
+        self.assertTrue(self.db(lambda: self.sub.invoices.filter(kind='monthly', paid_at__isnull=True).exists()))
 
     @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
     def test_broker_capture_readonly_reports_responsive_and_private(self):
@@ -2069,13 +3181,22 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.assertNotIn('Bob private',self.page.content())
             report=self.page.locator('.broker-report').first
-            self.assertEqual(report.evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(255, 255, 255)')
+            self.assertEqual(report.evaluate('(e)=>getComputedStyle(e).backgroundColor'),'rgb(222, 223, 202)')
             expect(report.locator('.report-section')).to_have_count(3)
             self.assertNotIn('0E-8',report.inner_text())
             self.assertNotIn('+00:00',report.inner_text())
             self.page.screenshot(path=str(folder/f'overview-{width}.png'),full_page=True,animations='disabled')
             self.go('/accounts/')
             self.page.get_by_role('link',name='Alice account',exact=True).click()
+            expect(self.page.locator('main h1')).to_have_text('Alice account')
+            expect(self.page.locator('main')).not_to_contain_text('not_connected')
+            automation=self.page.get_by_role('region',name='Trading automation').bounding_box()
+            identity=self.page.get_by_role('region',name='MT5 connection').bounding_box()
+            if width==1440:
+                self.assertAlmostEqual(automation['y'],identity['y'],delta=1)
+                self.assertGreater(identity['x'],automation['x']+automation['width'])
+            else:
+                self.assertGreaterEqual(identity['y'],automation['y']+automation['height'])
             expect(self.page.get_by_role('heading',name='Account summary',exact=False)).to_be_visible()
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
             self.page.screenshot(path=str(folder/f'accounts-{width}.png'),full_page=True,animations='disabled')
@@ -2209,15 +3330,20 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go('/accounts/')
         self.page.evaluate('window.resumeMarker=42')
         with patch('operations.automation.resume_automation',return_value='Resume requested. Checking existing trades.') as resume:
+            def accept_resume(*args):
+                state['resume_pending']=True
+                return 'Resume requested. Checking existing trades.'
+            resume.side_effect=accept_resume
             self.page.get_by_role('button',name='Resume trading',exact=True).click()
-            expect(self.page.locator('.automation-feedback')).to_contain_text('Resume requested')
+            expect(self.page.locator('.automation-feedback')).to_contain_text('requested')
+            expect(self.page.locator('[data-account-resume] button').first).to_be_disabled()
             self.assertEqual(resume.call_count,1)
             self.assertEqual(resume.call_args.args[1],self.account.pk)
         self.assertEqual(self.page.evaluate('window.resumeMarker'),42)
         self.assertNotIn('Equivalent server commands',self.page.content())
         response=self.context.request.get(f'{self.live_server_url}/controllers/accounts/{self.account.pk}/configuration/')
         self.assertEqual(response.status,403)
-        state.update(state='Recovering connection',message='Checking existing trades.')
+        state.update(state='Recovering connection',resume_pending=False,message='Checking existing trades.')
         self.page.evaluate('refreshAutomationCards()')
         expect(self.page.locator('.automation-feedback')).to_have_text('Checking existing trades.')
         expect(self.page.get_by_role('button',name='Recovering…',exact=True)).to_be_disabled()
@@ -2229,6 +3355,39 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.evaluate('refreshAutomationCards()')
         expect(self.page.locator('.automation-feedback')).to_contain_text('Recovery complete.')
         expect(self.page.locator('[data-account-resume] button')).to_be_disabled()
+        state.update(state='Needs attention',resume_pending=True)
+        self.page.reload()
+        expect(self.page.get_by_role('button',name='Recovering…',exact=True)).to_be_disabled()
+        state.update(state='Waiting for Telegram publisher',resume_pending=False,message='The shared signal feed is unavailable.')
+        self.page.evaluate('refreshAutomationCards()')
+        expect(self.page.locator('[data-health-title]').first).to_have_text('Waiting for signal feed')
+        expect(self.page.get_by_role('button',name='Waiting for signal feed',exact=True)).to_be_disabled()
+        state.update(state='Listening for signals',message='')
+        self.page.evaluate('refreshAutomationCards()')
+        expect(self.page.locator('[data-health-title]').first).to_have_text('Listening for signals')
+
+    def test_packages_sidebar_icon_and_empty_customer_accounts(self):
+        self.login('alice')
+        self.page.set_viewport_size({'width':1440,'height':900})
+        self.go('/accounts/')
+        nav=self.page.get_by_role('navigation',name='Workspace',exact=True)
+        link=nav.get_by_role('link',name='Packages',exact=True)
+        expect(link).to_be_visible()
+        self.assertGreater(link.locator('use').evaluate('icon => icon.getBBox().width'),0)
+        link.click()
+        expect(link).to_have_attribute('aria-current','page')
+        self.page.set_viewport_size({'width':390,'height':844})
+        self.page.get_by_role('button',name='Open navigation').click()
+        expect(link).to_be_in_viewport()
+        self.assertGreater(link.locator('use').evaluate('icon => icon.getBBox().height'),0)
+        self.page.keyboard.press('Escape')
+        self.page.set_viewport_size({'width':1440,'height':900})
+        self.logout()
+        empty=self.db(lambda:get_user_model().objects.create_user('empty-directory','empty@example.test').public_id)
+        self.login('owner')
+        self.go(f'/users/{empty}/accounts/')
+        expect(self.page.get_by_text('This customer has no trading accounts yet.')).to_be_visible()
+        expect(self.page.locator('.broker-card, .pagination-bar')).to_have_count(0)
 
     def test_failed_recovery_card_explains_action_for_owner_and_customer(self):
         import json
@@ -2269,11 +3428,14 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from unittest.mock import patch
         from django.core.exceptions import ValidationError
         self.db(lambda:WorkerHost.objects.create(name='local-pc',display_name='This computer',mode='simulation'))
-        self.login('owner');self.go('/controllers/hosts/')
+        self.login('owner');self.go('/controllers/hosts/recovery/')
         self.page.evaluate('window.reloadMarker=42')
         self.page.get_by_role('button',name='Reload trading services · This computer',exact=True).click()
         dialog=self.page.locator('#host-reload-dialog')
         expect(dialog).to_be_visible()
+        for width in (390,1440):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertEqual(self.checkbox_alignment_issues(), [], f'Host reload confirmation at {width}px')
         expect(dialog).to_contain_text('all active accounts on this machine')
         with patch('operations.host_reload.reload_services') as reload:
             dialog.get_by_role('button',name='Confirm service reload',exact=True).click()

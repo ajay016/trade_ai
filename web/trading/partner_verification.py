@@ -13,9 +13,9 @@ from .models import ExnessClientClaim, TradingAccount
 
 
 MESSAGES = {
-    'pending': ('Pending partner verification', 'SignalDesk checks the Exness partner report automatically after MT5 accepts your login. New referrals can take time to appear.'),
-    'not_listed': ('Account not listed under our Exness partner', 'Exness accepted your MT5 login, but its partner report does not list this trading account. Trading is blocked. Confirm the partner link for this specific account with Exness. SignalDesk will check again automatically.'),
-    'unavailable': ('Verification temporarily unavailable', 'SignalDesk could not read the complete Exness partner report. Trading is blocked until the automatic check succeeds.'),
+    'pending': ('Pending partner verification', 'TradeHum checks the Exness partner report automatically after MT5 accepts your login. New referrals can take time to appear.'),
+    'not_listed': ('Exness partner link required', 'Your MT5 login is verified. This account does not appear in TradeHum’s Exness partner report yet. Trading is blocked until it appears. After a partner change, use the new real MT5 login created after approval. We will check again automatically.'),
+    'unavailable': ('Verification temporarily unavailable', 'TradeHum could not read the complete Exness partner report. Trading is blocked until the automatic check succeeds.'),
     'conflict': ('Account recovery required', 'This Exness client is already linked to another profile. Sign in to your original profile or contact support.'),
     'verified': ('Exness partner verified', 'This MT5 login is linked to your customer profile.'),
 }

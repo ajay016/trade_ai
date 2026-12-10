@@ -10,6 +10,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import PaymentRoute, PaymentQuote, PaymentClaim, Subscription, PackageVersion, Invoice, BillingAudit
 from .services import root_required, issue_invoice, settle_verified_invoice
+from .commercial import payment_balance
 
 NETWORKS={"BEP20":"BNB Smart Chain (BEP20)","TRC20":"TRON (TRC20)",
           "ERC20":"Ethereum (ERC20)","ARBITRUM":"Arbitrum One",
@@ -87,23 +88,33 @@ def invoice_customer(actor,owner_id,package_id,slots):
 
 
 @transaction.atomic
-def quote_invoice(actor,invoice_id,route_id,amount,expires_at):
+def quote_invoice(actor, invoice_id, route_id, amount, expires_at):
     root_required(actor)
     sub_id=Invoice.objects.values_list('subscription_id',flat=True).get(pk=invoice_id)
     Subscription.objects.select_for_update().get(pk=sub_id)
     invoice=Invoice.objects.select_for_update().get(pk=invoice_id)
     route=PaymentRoute.objects.select_for_update().get(pk=route_id,active=True)
+    if invoice.review_required:
+        raise ValidationError('This invoice is closed to payments.')
     if invoice.paid_at or timezone.is_naive(expires_at) or expires_at<=timezone.now():
         raise ValidationError("An unpaid invoice and future quote expiry are required")
+    if invoice.upgrade_terms and (timezone.now() >= invoice.period_end or expires_at > invoice.period_end):
+        raise ValidationError('The payment quote must finish within this upgrade cycle.')
     amount=money(amount)
-    if invoice.currency=='USDT' and amount!=invoice.amount:
-        raise ValidationError("A USDT invoice must be quoted for its exact invoiced amount")
+    balance = payment_balance(invoice)
+    if balance <= 0 or (invoice.currency == 'USDT' and amount != balance):
+        raise ValidationError("Quote the remaining invoice balance. USDT invoices require an exact match.")
     old=invoice.payment_quotes.filter(active=True,route=route).first()
-    if old and old.route_id==route.pk and old.amount_usdt==amount and old.expires_at==expires_at:return old
+    if old and matches_balance(old, balance) and old.amount_usdt==amount and old.expires_at==expires_at:return old
     invoice.payment_quotes.filter(active=True,route=route).update(active=False)
-    quote=PaymentQuote.objects.create(invoice=invoice,route=route,amount_usdt=amount,expires_at=expires_at,created_by=actor)
+    quote=PaymentQuote.objects.create(invoice=invoice,route=route,amount_usdt=amount,quoted_balance=balance,expires_at=expires_at,created_by=actor)
     BillingAudit.objects.create(actor=actor,subscription=invoice.subscription,action='usdt_quote_created',reason='Owner explicitly quoted USDT amount',after={'quote_id':str(quote.pk),'invoice_id':str(invoice.pk),'amount_usdt':str(amount)})
     return quote
+
+
+def matches_balance(quote, balance):
+    expected = quote.invoice.amount if quote.quoted_balance is None else quote.quoted_balance
+    return balance > 0 and expected == balance
 
 
 @transaction.atomic
@@ -145,6 +156,8 @@ def review_claim(actor,claim_id,*,approve,reason,verified_reference='',received_
         return claim
     if approve:
         if invoice.paid_at:raise ValidationError("Another receipt already settled this invoice")
+        if not matches_balance(quote, payment_balance(invoice)):
+            raise ValidationError("The invoice balance changed after this quote. Reconcile the receipt before granting access.")
         route=quote.route
         normalized=verified_reference.lower().removeprefix('0x') if route.method=='wallet' and route.network!='SOLANA' else verified_reference
         key=hashlib.sha256(f'{route.method}|{route.network}|{normalized}'.encode()).hexdigest()
@@ -153,9 +166,12 @@ def review_claim(actor,claim_id,*,approve,reason,verified_reference='',received_
         claim.receipt_key=key
         claim.received_at=received_at;claim.received_amount_usdt=amount
         claim.verified_reference=verified_reference
-        settle_verified_invoice(invoice.pk,'manual-usdt:'+key,invoice.amount,invoice.currency,received_at)
     claim.status='approved' if approve else 'rejected'
     claim.reviewed_by=actor;claim.reviewed_at=timezone.now();claim.reason=reason;claim.decision_digest=digest
     claim.save()
+    if approve:
+        # Both records commit together. The settlement service can now verify the
+        # approved receipt against this invoice's remaining balance.
+        settle_verified_invoice(invoice.pk,'manual-usdt:'+key,invoice.amount,invoice.currency,received_at)
     BillingAudit.objects.create(actor=actor,subscription=sub,action='manual_payment_'+claim.status,reason=reason,after={'claim_id':str(claim.pk),'invoice_id':str(invoice.pk),'quote_id':str(quote.pk)})
     return claim

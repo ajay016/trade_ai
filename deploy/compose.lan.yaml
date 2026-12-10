@@ -1,0 +1,30 @@
+# Use with compose.yaml and compose.worker.yaml in the isolated deployment lab.
+x-lan: &lan
+  WEB_WORKER_RELEASE_DIR: /run/worker-releases
+  WEB_WORKER_RELEASE_CA: /run/worker-public-ca.pem
+  WEB_WORKER_GATEWAY_ENABLED: "1"
+  WEB_LIVE_SIGNALS_ENABLED: "1"
+  WEB_NATIVE_GRANTS_ENABLED: "1"
+  WEB_REMOTE_WORKER_ORIGIN: https://${TRADEHUM_LAN_IP:?Set the lab Ethernet IPv4 address}:18444
+  WEB_WORKER_ALLOWED_HOSTS: ${TRADEHUM_LAN_IP}
+services:
+  web:
+    environment: *lan
+    volumes:
+      - ./phase3/private/releases:/run/worker-releases:ro
+      - ./phase3/private/gateway-ca.pem:/run/worker-public-ca.pem:ro
+  gateway-lan:
+    extends:
+      file: compose.yaml
+      service: gateway
+    env_file:
+      - phase2/private/worker.env
+    environment:
+      <<: *lan
+      TRADEHUM_GATEWAY_CERT: /run/lan-tls/server.pem
+      TRADEHUM_GATEWAY_KEY: /run/lan-tls/server.key
+    ports: ["${TRADEHUM_LAN_IP}:18444:8001"]
+    volumes:
+      - ./phase3/private/tls:/run/lan-tls:ro
+      - ./phase3/private/gateway-ca.pem:/run/worker-public-ca.pem:ro
+      - ./phase3/private/releases:/run/worker-releases:ro

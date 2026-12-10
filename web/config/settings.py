@@ -2,10 +2,21 @@ import os
 from pathlib import Path, PureWindowsPath
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Never load the repository .env: it belongs to the running trading process.
 load_dotenv(BASE_DIR / ".env")
+# Management subprocesses inherit the web environment. The interpreter uses
+# its Django setting directly so account workers do not inherit this credential.
+SIGNAL_FALLBACK_API_KEY = os.environ.pop("OPENAI_API_KEY", "")
+SIGNAL_FALLBACK_MODE = os.environ.get("WEB_SIGNAL_FALLBACK_MODE", "off")
+SIGNAL_FALLBACK_MODEL = os.environ.get("WEB_SIGNAL_FALLBACK_MODEL", "gpt-6-luna")
+SIGNAL_FALLBACK_DEMO_ACCOUNTS = frozenset(os.environ.get("WEB_SIGNAL_FALLBACK_DEMO_ACCOUNTS", "").split(",")) - {""}
+SIGNAL_FALLBACK_ACCOUNTS = frozenset(
+    account.strip() for account in os.environ.get("WEB_SIGNAL_FALLBACK_ACCOUNTS", "").split(",") if account.strip()
+)
+if SIGNAL_FALLBACK_MODE in {"execute", "demo"}:
+    import sys
+    sys.path.insert(0, str(BASE_DIR.parent / "src"))
 EXN_API_BASE_URL = os.environ.get('EXN_API_BASE_URL', '')
 EXN_API_KEY = os.environ.get('EXN_API_KEY', '')
 EXN_PRIVATE_KEY = os.environ.get('EXN_PRIVATE_KEY', '')
@@ -14,12 +25,17 @@ if len(SECRET_KEY) < 32 or SECRET_KEY.startswith("replace-"):
     raise ImproperlyConfigured("Set WEB_SECRET_KEY (at least 32 random characters) in web/.env")
 DEBUG = os.environ.get("WEB_DEBUG", "0") == "1"
 ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+LOCAL_NGROK_HOST = os.environ.get("WEB_LOCAL_NGROK_HOST", "").strip().lower()
+# Private request metadata set by our local-agent middleware. HTTP request
+# headers enter Django with an HTTP_ prefix and cannot set this key.
+SECURE_PROXY_SSL_HEADER = ("tradehum.ngrok_proto", "https")
 INSTALLED_APPS = [
     "config.apps.RootAdminConfig", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
     "accounts", "trading", "billing", "reporting", "operations", "portal", "worker_gateway",
 ]
 MIDDLEWARE = [
+    "config.local_tunnel.LocalTunnelMiddleware",
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware", "django.contrib.messages.middleware.MessageMiddleware",
@@ -39,6 +55,8 @@ _mt5_root = PureWindowsPath(os.environ.get('WEB_MT5_INSTALL_ROOT', r'E:\Software
 if not _mt5_root.is_absolute() or not _mt5_root.drive.endswith(':') or not _mt5_root.name or '..' in _mt5_root.parts:
     raise ImproperlyConfigured('WEB_MT5_INSTALL_ROOT must be an absolute folder on a local Windows drive.')
 MT5_INSTALL_ROOT = Path(str(_mt5_root))
+MT5_AUTO_UPDATE_ACCOUNTS = frozenset(entry.strip().lower() for entry in
+    os.environ.get('WEB_MT5_AUTO_UPDATE_ACCOUNTS', '').split(',') if entry.strip())
 PROVISIONING_ROOT = MT5_INSTALL_ROOT / 'SignalDesk'
 LOCAL_MT5_NODE = os.environ.get('WEB_LOCAL_MT5_NODE', 'local-pc')
 ACCOUNT_RUNTIME_ROOT = Path(os.environ.get('WEB_ACCOUNT_RUNTIME_ROOT', BASE_DIR.parent/'data/product_platform/account_runtime'))
@@ -48,12 +66,15 @@ MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
 REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"
+IDENTITY_PUBLIC_URL = os.environ.get("WEB_IDENTITY_PUBLIC_URL", "").strip()
 PUBLIC_WEB_URL = os.environ.get("WEB_PUBLIC_URL", "http://127.0.0.1:8000")
 CRYPTO_PROVIDER = os.environ.get('WEB_CRYPTO_PROVIDER', 'nowpayments')
 NOWPAYMENTS_ENABLED = os.environ.get('WEB_NOWPAYMENTS_ENABLED', '0') == '1'
 NOWPAYMENTS_ENVIRONMENT = os.environ.get('WEB_NOWPAYMENTS_ENVIRONMENT', 'sandbox')
+NOWPAYMENTS_PUBLIC_URL = os.environ.get('WEB_NOWPAYMENTS_PUBLIC_URL', '').strip()
 NOWPAYMENTS_API_KEY = os.environ.get('WEB_NOWPAYMENTS_API_KEY', '')
 NOWPAYMENTS_IPN_SECRET = os.environ.get('WEB_NOWPAYMENTS_IPN_SECRET', '')
+NOWPAYMENTS_USDT_NETWORKS = os.environ.get('WEB_NOWPAYMENTS_USDT_NETWORKS', 'usdtbsc')
 BILLING_EMAIL_ENABLED = os.environ.get('WEB_BILLING_EMAIL_ENABLED', '0') == '1'
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ.get("WEB_EMAIL_HOST", "")
@@ -62,6 +83,7 @@ EMAIL_HOST_USER = os.environ.get("WEB_EMAIL_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("WEB_EMAIL_PASSWORD", "")
 EMAIL_USE_TLS = os.environ.get("WEB_EMAIL_USE_TLS", "1") == "1"
 EMAIL_TIMEOUT = 5
+CAPACITY_TELEGRAM_BOT_TOKEN = os.environ.get('WEB_CAPACITY_TELEGRAM_BOT_TOKEN', '').strip()
 DEFAULT_FROM_EMAIL = os.environ.get("WEB_FROM_EMAIL", "noreply@example.invalid")
 PASSWORD_RESET_TIMEOUT = 1800
 # Django admin uses HTML form posts: suppressing same-origin referrers can
@@ -105,12 +127,17 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
 SECURE_HSTS_PRELOAD = not DEBUG
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_AGE = 28800
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 LOGIN_URL = "/admin/login/"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
 WORKER_GATEWAY_ENABLED = os.environ.get("WEB_WORKER_GATEWAY_ENABLED", "0") == "1"
 NATIVE_GRANTS_ENABLED = os.environ.get("WEB_NATIVE_GRANTS_ENABLED", "0") == "1"
 LIVE_SIGNALS_ENABLED = os.environ.get("WEB_LIVE_SIGNALS_ENABLED", "0") == "1"
 WORKER_ENCRYPTION_KEY = os.environ.get("WEB_WORKER_ENCRYPTION_KEY", "")
+REMOTE_WORKER_ORIGIN = os.environ.get("WEB_REMOTE_WORKER_ORIGIN", "").rstrip("/")
+WORKER_RELEASE_DIR = os.environ.get("WEB_WORKER_RELEASE_DIR", "")
+WORKER_REFERENCE_HOST = os.environ.get("WEB_WORKER_REFERENCE_HOST", "").strip()
+WORKER_RELEASE_CA = os.environ.get("WEB_WORKER_RELEASE_CA", "")
 WORKER_CA_FILE = os.environ.get("WEB_WORKER_CA_FILE", "")
 WORKER_ALLOWED_HOSTS = os.environ.get("WEB_WORKER_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 WORKER_ALLOW_LOOPBACK_HTTP = DEBUG and os.environ.get("WEB_WORKER_ALLOW_LOOPBACK_HTTP", "0") == "1"

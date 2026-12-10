@@ -1,3 +1,290 @@
+## December 9 | Windows fleet capacity audit
+
+Use the [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan) for scenario pass conditions. The commands below inspect PC2 and do not exercise waiting-account installation.
+
+For main-project PC2 verification, see [Live server and PC2 acceptance](windows_fleet_fix_register.md#live-server-and-pc2-acceptance) for the owner panel paths and the two read-only Windows PowerShell commands.
+
+## December 7 | Close here around entry
+
+The [December 8 signal regression commands](signal_audit_20261207_08.md#december-8-repair) exercise December wording, group ownership and fallback delivery.
+
+From `trade_ai` in PowerShell, run `$env:PYTHONPATH='src;tests'` then `.\venv\Scripts\python.exe -m unittest test_p2_entry_exits test_p2_fallback_route test_p2_trade_group_mode` to exercise the local interpretation, price-gated exit and three-leg worker path using the simulated broker.
+
+## December 7 | Verified MT5 terminal updates
+
+Set `WEB_MT5_AUTO_UPDATE_ACCOUNTS` in the central service environment to the comma-separated UUIDs whose managed terminals may use a newer verified release. Empty keeps byte-exact approval. A literal `*` selects every account. Restart the affected service to load a configuration change. An already blocked account requires its regular Resume trading action after the setting is loaded. A worker entering recovery on a subsequent update verifies the installed release automatically and still reconciles with the broker before starting.
+
+## December 7 | Phase 3 LAN gateway address
+
+On PC2 run `Test-NetConnection 192.168.1.102 -Port 18444`, then use the owner-generated Windows installation command and a host invitation for the HTTPS release download. See the [LAN test runbook](lan_worker_phase3.md).
+
+## December 7 | Channel management and flat-account recovery
+
+Run `.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_december_management.py` from trade_ai for simulated close, stop, cancellation and reversal cases. For the connected demo test use the single-account three-target acceptance command below. The [incident follow-up](signal_loss_review_20261203_04.md#december-7-fixes-and-verification) records the actual result.
+
+## December 7 | Local gateway renewal
+
+The [local TLS runbook](product_platform_commands.md#local-gateway-certificate-renewal) gives the certificate status command and the isolated renewal test commands.
+
+## December 7 | Fallback replay
+
+The [fallback runbook](openai_signal_fallback_plan.md#december-7--open-session-routing-and-measured-cost) includes offline replay, regression commands and the explicit paid replay option.
+
+## December 5 | P1 chart-concept research commands
+
+Use the existing activated venv, repository root. No MT5 connection or `.env`
+change. [Concept screen commands](p1_chart_concept_screen.md#commands-vs-code-powershell-repo-root-existing-venv-activated)
+include focused tests, saved-result inspection and the reproducible generation
+command. The ID `icmarkets-xauusd-concept-screen-20261205-02` names a research
+output folder, not a broker account. Never overwrite an interrupted experiment.
+
+## December 5 | Remote Windows worker
+
+The [remote Windows worker runbook](remote_windows_phase2.md) includes local HTTPS startup, packaging, Windows boot-task installation, owner enrollment, revocation and acceptance commands.
+
+## December 4 | Signal and worker audit
+
+Run the reviewed sequences with `venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_price_target_sequences.py` from the repository root with `PYTHONPATH=src;tests`. Run `operations.test_live_signals` and `operations.test_native_authorization` on the isolated Django test database. See the [December 4 audit](signal_audit_20261204.md).
+
+## December 3 | Repeatable entry and close checks
+
+From trade_ai in PowerShell, set `$env:PYTHONPATH='src;tests'` so Python loads the application and its fixtures. Run `venv\Scripts\python.exe -m unittest discover -q -s tests -p 'test_p2_*.py'` for the P2 suite. Run `venv\Scripts\python.exe tests/benchmark_p2_entry_latency.py` for the fresh/89/500 closed-allocation benchmark. It reports five observations per size, median, sample p95, worst and number taking at least three seconds, using simulated MT5. Use `--legs 3` for the three-target short call. Add `--open-group` for a complete BUY signal while another simulated group remains open. The full customer signal path also includes collection, HTTPS, account claims and broker latency.
+
+For the authorized connected demo only, run `web\.venv\Scripts\python.exe web/scripts/demo_pair_acceptance.py --run-demo --existing-terminals --entry-stop-only --three-targets --source-demo <owner-demo-account-uuid>`. The current harness uses a dedicated signed HTTPS publisher and an isolated stream. It pauses and restores the selected demo worker. A flat-account preflight failure means the test did not submit orders. Inspect result.json and pair every native_started_at with the signal captured_at.
+
+## December 3 | OPEN EXTRA GOLD BUYS and the 3767 follow-up
+
+In trade_ai set $env:PYTHONPATH='src;tests' then run venv\Scripts\python.exe -m unittest -q test_p2_trade_group_mode test_p2_snapshot_race test_p2_entry_linking. Expect OK. The cases cover the independent EXTRA expiry followed by BUY 3767, duplicate delivery, linked add-on isolation and concurrent changes to MT5 exposure.
+
+## December 3 | Missed OPEN GOLD BUYS at 19:35 Dhaka
+
+From trade_ai set $env:PYTHONPATH='src;tests' in PowerShell. Run venv\Scripts\python.exe -m unittest -q test_p2_trade_group_mode test_p2_entry_linking test_p2_entry_dependencies test_p2_snapshot_race. These use a simulated MT5 bridge and verify proof of no send, fresh contract entry, duplicate delivery, close dependencies and snapshot consistency.
+For a new incident compare the gateway receipt with worker_received_at, handling_started_at, the provisional preview time, entry_preparation_ms and the engine's entry_started_at. Check native grants and native attempts separately.
+
+## December 3 | Global two- or three-trade signal groups
+
+From the trade_ai folder, open Trade controls at /controllers/close-all/ as the owner, choose the group size and click Save group size. The equivalent audited command is:
+
+    web\.venv\Scripts\python.exe web\manage.py product_trade_group_size 3 --owner platformowner
+
+Use 2 as the argument to select the existing two-order rule for future groups. Test the allocation and management rules without a broker:
+
+    venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_trade_group_mode.py
+
+Six tests cover direct signals, provisional targets, validated amendments, concurrent submissions and break-even protection. For authorized connected demo acceptance, use the active, flat owner demo's ID:
+
+    web\.venv\Scripts\python.exe web\scripts\demo_pair_acceptance.py --run-demo --existing-terminals --entry-stop-only --three-targets --source-demo <demo-uuid>
+
+This last command places demo orders. It requires the isolated acceptance PostgreSQL service, a running source demo with its own allocated slot and a market accepting the order. Start with the demo running so the script can protect its slot during the pause. Check the acceptance result and confirm the source worker returned to listening.
+
+## December 3 | Missed short call and fresh 3679 signal
+
+From trade_ai in PowerShell with PYTHONPATH set to src;tests, run `venv/Scripts/python.exe -m unittest test_p2_account_adapter test_p2_product_fix_parity test_p2_product_pending_sequences test_p2_entry_linking` for the December 3 short-call and fresh-details regression.
+
+## Check product pair dispatch on Windows
+
+From the trade_ai directory, run the isolated MT5 adapter and message-path tests in PowerShell.
+
+```powershell
+$env:PYTHONPATH='src;tests'
+venv/Scripts/python.exe -m unittest test_p2_account_adapter test_p2_product_pending_sequences test_p2_product_lost_pending
+```
+
+After a managed host reload, each enabled worker's `controller.json` should have a fresh heartbeat and `entry_dispatch = PAIRED_MARKET_AND_LIMIT`. For a natural signal, compare the two `native_started_at` and `native_returned_at` fields and match each result to its broker order and protection.
+
+## Linux deployment rehearsal
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe deploy/phase1/bootstrap.py`, then `docker compose -f deploy/compose.yaml up -d --build`. Open [the isolated panel](http://127.0.0.1:18080/login/). The [Phase 1 runbook](linux_central_phase1.md) includes commands for the recreation check, regression suite and shutdown.
+
+## Channel interpretation
+
+Windows hosting → Reload trading services applies mode changes to the gateway, interpreter and workers. The managed host starts the interpreter automatically. The provider check below submits only synthetic text and requires agreement with the worker validator.
+
+Run `.\web\.venv\Scripts\python.exe web/manage.py product_signal_fallback --check-api` for a synthetic provider check. The [observer runbook](openai_signal_fallback_plan.md) includes launch, shutdown, modes and automated acceptance commands.
+
+## Test the Exness notice during checkout
+
+`.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_crypto_browser.CryptoBrowserTests.test_customer_checkout_and_owner_processing_at_three_widths --parallel 1` exercises the modal, guide, skip, network choice and mocked provider handoff in Chromium.
+
+## Shorter package cards · November 30
+
+Use the existing card-copy command for future description edits, or paste an active description from docs/packages-copy.html into the package editor. Run the package discount and card description tests listed below to check the four-column desktop layout and single-column mobile layout.
+
+## Check the v4 discount-card integration
+
+From the trade_ai root run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_package_discounts billing.test_card_descriptions --parallel 1`. Compare the output on /pricing/ and /billing/offers/ against the preview.html in the owner-supplied tradehum-package-cards-v4 folder.
+
+## View and verify festival package cards
+
+Open `/`, `/pricing/` or `/billing/offers/`. A published offer appears through its final UTC discount day. From the project root, run the following against the isolated PostgreSQL instance for the pricing, copy, checkout action and browser regressions.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_package_discounts billing.test_card_descriptions billing.test_commercial_browser --parallel 1
+```
+
+## Verify customer signup and email sign-in
+
+From the project root, apply the login-code table with `.\web\.venv\Scripts\python.exe web/manage.py migrate`. In `web/.env`, set the optional `WEB_IDENTITY_PUBLIC_URL` to the customer-facing HTTPS origin for verification and password-reset links. An empty value uses `WEB_PUBLIC_URL`. Restart the web server after changing the origin.
+
+`.\web\.venv\Scripts\python.exe web/manage.py product_email_check` checks SMTP authentication without sending mail. For isolated coverage of signup, the rendered email, the browser challenge, password reset and checkout handoff, run:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts portal.test_customer_verification_browser portal.test_home portal.test_auth_design portal.test_browser.TemplateBrowserTests.test_identity_signup_verify_and_password_recovery billing.test_nowpayments --parallel 1
+```
+
+## Verify owner trading permission
+
+Open **Accounts** in the owner workspace to inspect the owner's own accounts. Open **Customers → View accounts** to inspect a customer's expiry warnings. For isolated regression checks from the trade_ai directory:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations worker_gateway portal.test_browser.TemplateBrowserTests.test_access_expiry_and_payment_cards_desktop_tablet_mobile --parallel 1
+```
+
+This exercises short-lived worker credentials, owner renewal, customer expiry, revocation, host recovery and the rendered customer cards using fixture accounts. The managed gateway and supervisor load Python changes on restart. Operations → Reload trading services briefly interrupts active listeners.
+
+## Checkout return and account allowance verification
+
+From the trade_ai directory in PowerShell, run the isolated Django and Chromium checks:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_nowpayments billing.test_crypto_browser portal.test_customer_workspaces --parallel 1
+```
+
+The checks follow the hosted checkout handoff, verify invoice ownership after sign-in, and render payment states and account counts using fixture customers and payment receipts.
+
+## Monthly renewal verification
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_maintenance billing.test_prepaid_cycles billing.test_upgrades billing.test_customer_access_pilot billing.test_crypto_browser --parallel 1`. This uses the disposable database and a local browser to check invoice timing, package selection, payment states and sandbox access. A passing run ends with `OK`.
+
+## Owner package removal
+
+Deploy with `web/manage.py migrate billing` using the web interpreter. From trade_ai, repeat the isolated checks with `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_commercial billing.test_admin_lists portal.test_browser.TemplateBrowserTests.test_owner_package_controls_and_profit_signup_form billing.test_public_pages --keepdb`. The owner action is under Plans & payments → Plans → Delete.
+
+## Billing acceptance · November 27
+
+See the [billing release commands](billing_acceptance_20261127.md#repeat-the-local-checks) for the eight-label product suite and native tests. A parallel product run without `--keepdb` creates its own uniquely named test database and worker clones.
+
+## Monthly upgrades and renewal reminders
+
+Apply the billing migrations through 0030 using `.\web\.venv\Scripts\python.exe web/manage.py migrate billing`. The data migration reconciles qualifying historical manual receipts. Run `billing.test_legacy_upgrade_terms` with the product test runner when changing the attribution rule.
+
+Customers can open **Packages** to select a higher tier and review the invoice, or **Subscription → Renew package** for their existing allowance. The expiry reminder appears ten days before the paid boundary. A paid downgrade displays its scheduled start. An untouched pending change can be cancelled from **Change package → Cancel change and renew current package**.
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_upgrades billing.test_prepaid_cycles billing.test_commercial_browser.BillingBrowserTests.test_upgrade_checkout_and_receipt_layout --keepdb` against the isolated test database. On deployment, apply billing migration 0029 before exposing the new code and run `manage.py migrate --check`. On the owner CLI, `manage.py product_billing_operations --owner OWNER keep-and-renew --subscription SUBSCRIPTION_ID --change CHANGE_ID` withdraws an untouched change and returns the renewal invoice. The existing change-package and prepare-change commands use the same pricing and settlement services as the panel.
+
+## Check a disputed Add account result
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_local_tunnel portal.test_browser.TemplateBrowserTests.test_registration_recovers_saved_account_after_lost_response --keepdb`. The browser creates disposable accounts, interrupts their registration replies and verifies the saved result without a second submission.
+
+For an additive migration, apply it against the target database **before** serving code that reads the new columns. If a development web server reloads code from a shared directory, pause web traffic during the change. Run `.\web\.venv\Scripts\python.exe web/manage.py migrate --check` before reopening access. A nonzero exit indicates pending migrations.
+
+## Test the USDT checkout
+
+Package card publishing is available in **Plans & payments**. For the equivalent owner command use `.\web\.venv\Scripts\python.exe web/manage.py product_billing --owner OWNER_USERNAME card-copy --target PACKAGE_UUID --html-file .\card.html`. Replace the target with `trial` or `enterprise` for the two catalogue-wide cards. The input is UTF-8 HTML. An empty file restores the standard features. Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_card_descriptions --keepdb` for the owner create/edit and public/panel rendering regressions.
+
+Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_commercial_browser.BillingBrowserTests.test_package_editor_pricing_model_opens_one_picker --keepdb` to check that the Pricing model field opens a single menu on desktop and mobile viewports and retains the selected value.
+
+Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot billing.test_customer_access_cycle --keepdb` from the TradeHum repository to check the owner picker, list permissions and sandbox subscription lifecycle against the isolated PostgreSQL cluster.
+
+For the [email-based pilot](billing_customer_access_pilot.md), run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot accounts.test_identity --keepdb` from `trade_ai`. This uses isolated PostgreSQL and synthetic customers. On deployment apply billing migration 0027 with `.\web\.venv\Scripts\python.exe web/manage.py migrate` before serving the new page.
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_nowpayments billing.test_account_choices --keepdb` for the gateway and post-payment account tests. The signed notification test checks expired and paid access, the customer-facing receipt and duplicate delivery with a simulated provider. The [handoff](current_project_handoff.md) records the separate external ngrok run.
+
+From the repository root, run `.\web\.venv\Scripts\python.exe web/scripts/audit_change_impact.py` to list the file and line of every direct Python call to the audited rules. Append function names to narrow the list or inspect another rule. Cross-check templates, asynchronous workers and external callbacks using the [change map](trading_billing_audit_20261126.md).
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/manage.py migrate billing 0026` to add the manual quote balance. For the full product suite use `.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --keepdb`.
+
+For the root Python suite, include the acceptance helper modules on the import path for that PowerShell session.
+
+```powershell
+$env:PYTHONPATH='src;tests;web/scripts'
+.\venv\Scripts\python.exe -m unittest discover -s tests -q
+```
+
+From `trade_ai/web`, run `.\.venv\Scripts\python.exe scripts/test_product.py billing operations.test_entry_access --keepdb` to exercise invoice, payment, account-access and browser regressions in the test cluster. After applying billing migration 0025, an untouched future renewal cancelled before its period should appear under Subscription → Invoices → Withdrawn with zero remaining. The original issue amount remains in history.
+
+From `trade_ai/web`, run `.\.venv\Scripts\python.exe manage.py migrate` to apply invoice pricing snapshots, then `.\.venv\Scripts\python.exe scripts/test_product.py billing accounts.test_identity --keepdb` for isolated billing, checkout browser and identity regression coverage. In the local panel, open Subscription → Pay now to see the billing period, quantity, unit price and payment deadline. A sandbox checkout must identify itself before a provider redirect. Its receipts grant zero credit.
+
+Use `WEB_NOWPAYMENTS_PUBLIC_URL=https://your-tunnel.ngrok-free.dev` for a dedicated HTTPS callback and return origin, or leave it blank to use `WEB_PUBLIC_URL`. A change to either origin requires reloading the Django web process.
+
+From `trade_ai` run `.\web\.venv\Scripts\python.exe web/manage.py test billing.test_nowpayments billing.test_payment_providers billing.test_crypto_browser billing.test_billing_delivery`. Success ends in OK. For a configured sandbox checkout the owner command is `.\web\.venv\Scripts\python.exe web/manage.py product_billing_operations --owner platformowner crypto-checkout --invoice INVOICE_UUID --network usdtbsc`. Use an unpaid test invoice. Select the same network in Settings → Coins in NOWPayments. See the [gateway plan](product_nowpayments_billing_20261114.md).
+
+## Check the Trades & reports navigation
+
+From `trade_ai`, run the following command to check the horizontal and wrapped button spacing and clearance above the report panel. An OK result covers all three report types at four widths.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_report_navigation_spacing --keepdb
+```
+
+## Checkbox label alignment
+
+From the `trade_ai` directory, run the local Chromium tests below. They compare the vertical centre of each box to the first visible word of its associated caption. Differences over two CSS pixels or text overlapping the box fail the check. The inventory exercises the populated screens at desktop, tablet and phone sizes. The focused tests also exercise the Lot rules form and the host-reload confirmation dialog.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_shared_checkbox_appearance_and_interaction portal.test_browser.TemplateBrowserTests.test_owner_service_reload_confirmation_and_feedback_without_navigation portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit --keepdb
+```
+
+## Lot-rule button layout
+
+Run from the `trade_ai` directory. The customer journey checks that every Remove label fits inside its button and table cell from 320 to 1440 pixels. The inventory checks visible button labels across the public, customer and owner screens for words that split between lines.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit --keepdb
+```
+
+## Verify checkbox styling and behaviour
+
+From the `trade_ai` directory, run the Chromium interaction test against the disposable local test database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_shared_checkbox_appearance_and_interaction --keepdb
+```
+
+An OK result covers label clicks, keyboard toggling and focus, disabled and partially selected states, Windows forced colours and the existing switch widgets. Desktop and phone previews are saved in `data/product_platform/browser/checkboxes/`.
+
+## Local panel design review
+
+Run from the `trade_ai` directory in PowerShell. The first command renders the page inventory in Chromium and exercises the authenticated backup-code flow using test accounts. The second checks the billing, deletion and login feedback layouts.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit portal.test_mfa_recovery_browser --keepdb
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_billing_task_header_and_confirmation_alignment portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_signin_error_tint_in_light_and_dark portal.test_browser.TemplateBrowserTests.test_access_expiry_and_payment_cards_desktop_tablet_mobile --keepdb
+```
+
+An OK result means the assertions passed. Open `data/product_platform/browser/full-ui-audit/index.html` for full-page screenshots. The separate `mfa_recovery` directory contains the authenticated challenge and recovery previews. Inventory failures include the affected role, URL and viewport when available.
+
+## Publish or verify the Exness partner guide
+
+From the trade_ai directory, seed any missing website pages. The command preserves owner edits.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py seed_website_policies
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_website_policies trading.test_partner_verification portal.test_browser.TemplateBrowserTests.test_registration_modal_explains_missing_partner_on_submit portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --keepdb
+```
+
+Open /exness-partner/ on the website or /workspace/policies/exness-partner/ as the owner.
+
+## November 24 — public website redesign
+
+Run the website with `.\web\.venv\Scripts\python.exe web/manage.py runserver`. Open `/`, `/pricing/`, `/login/` or `/register/`. The moon/sun button carries the public theme between pages. The homepage uses `portal/public/hero-chart-study.jpg`. The account-access illustration uses `portal/public/hero.jpg`.
+
+To verify the public signup, verification, sign-in and recovery screens on the isolated test database, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_auth_design portal.test_customer_verification_browser portal.test_mfa_recovery_browser --keepdb`.
+
+Tests (start the isolated 55438 cluster first with the documented `local_postgres.py start` command):
+
+`.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_home billing.test_public_pages billing.test_commercial_browser portal.test_browser`
+
+They check published packages and terms, direct card selection through sign-in, the signed-in header, fee calculator, theme switch, skip link and reduced-motion view.
+
+November 18 — [TP1 closure race repair and verification commands](product_tp1_closure_race_20261118.md#normal-controls-and-reproducible-tests): panel Accounts → Resume trading uses the existing scoped reconciliation service, with no Windows restart or missed-entry replay. Focused entry-stop, entry-linking and open-recovery unittest commands are documented there. No new environment variables.
+
+November 18 — Closed-pair SL-to-entry reporting: [regression commands, actual demo proof and scoped reload](product_closed_entry_stop_link_20261118.md). Normal navigation remains Accounts → Signal history / Reports. Demo reload already completed; no command needs repeating. No .env changes.
+
+November 17 — Entry-stop fallback repair: regression commands and the existing owner service-reload command are in [the repair report](product_entry_stop_fallback_20261117.md). No new environment variables. Normal customer use is Accounts → Signal history; operator commands remain owner-only.
+
+November 17 — [MT5 update-recovery repair: panel steps and regression commands](product_mt5_update_recovery_20261117.md). Both affected accounts are already recovered; no repeat reload is needed. Normal checks: Accounts → status / Signal history. Existing owner Operations → Reload trading services loads future fixes without rebooting Windows. No new environment variables.
+
 November 17 — Supersedes the PC-restart instruction: owner panel now provides Operations → Reload trading services with scoped Windows task/Python-tree checks, confirmation and inline feedback. Account recovery is a prominent red alert; progress/listening have distinct states. 25 isolated tests and the harmless Windows task reload/preservation test passed. No operational trading reload, orders, risk or ML changes; owner executes next. [Panel steps and results](product_panel_service_reload_20261117.md). No new environment variables.
 
 November 17 — Recovery warnings now explain stopped trading, the Resume trading action and conditional success. Resume acknowledgement survives the immediate status poll. 15 isolated tests passed, plus the expanded progress/failure browser regression. No trading reload/resume, orders, risk or ML changes. Owner steps and tests: [recovery UI repair](product_recovery_message_ui_20261117.md). No new environment variables.
@@ -200,7 +487,48 @@ November 9–10 / 8.5e: normal report navigation is **Trades & reports → TP1 /
 
 November 9 continuation: [MFA recovery, test commands and results](product_local_repairs_20261109.md). Normal flow is Profile → Security and backup codes; lost device → email/password → Use a backup code → replacement enrollment. Optional console generation: `.\web\.venv\Scripts\python.exe web/manage.py product_mfa_codes --username platformowner` (private prompts). Isolated full product tests: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py`. Run product test commands sequentially. Existing trading commands and risk settings unchanged; no new env variables.
 
+November 9 workspace repairs: Accounts shows personal accounts; Customers → View accounts selects customer reports/CSV. Maintenance Add user now requires email. Current plan, screen steps and full test command: [product_broker_onboarding_20261109.md](product_broker_onboarding_20261109.md). No trading command changes or new environment variables.
+
+Broker-name onboarding commands (November 9): see [product_broker_onboarding_20261109.md](product_broker_onboarding_20261109.md). Normal setup is Accounts → Add / manage brokers (admin only), then Add account with broker selection and user-entered server/login/password. product_brokers now accepts broker names only, not --server/--environment. No new .env variables.
+
+November 9 audit commands and results: [product_full_audit_20261109.md](product_full_audit_20261109.md#7-reproducible-test-commands). Run the isolated product suite with `.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests`. It uses test PostgreSQL55438; never point it at the operational database. This audit did not change any start/stop/restart command and did not operate trading.
+
+Product sign-in: email + password at `/login/` or `/admin/`, then separate MFA
+verification for both customers and owners. First-use setup is in the browser.
+UI and verification tests: [product_signin_design.md](product_signin_design.md).
+Internal owner CLI arguments remain `platformowner`; account passwords are unchanged.
+Email-login verification and instructions: [product_email_login.md](product_email_login.md).
+
+Current product8.6f/8.6g commands: [closure-only workers and recovery](product_emergency_recovery.md),
+[resource screen and CLI](product_terminal_resources.md). Website:
+`.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000`.
+Read-only samples: `product_terminal_resources sample --owner platformowner --request-id REQUEST_UUID`;
+history: `product_terminal_resources status --owner platformowner` (via web/manage.py).
+`product_account_runtime close_only` can close manual+bot demo exposure under an
+existing owner Close all request; it is not a status check or ordinary trading start.
+No new environment variables or scheduler. Older demo/ML commands below unchanged.
+
+Product8.6e/8.6f commands: [Owner Close all](product_close_all.md) and
+[bounded gateway-loss recovery](product_automatic_recovery.md). Read-only status:
+`.\web\.venv\Scripts\python.exe web/manage.py product_close_all status --owner platformowner`.
+Closure request and supervisor commands can act on approved demo accounts; do not
+use them as status checks. Legacy demo commands and ML instructions are unchanged.
+
+Customer provenance after capture import: `.\web\.venv\Scripts\python.exe web/manage.py product_report_attribute --product-account --owner platformowner --account ACCOUNT_UUID --file "PRIVATE_BROKER_CAPTURE.json"`. Current phase checklist: [product_remaining_work.md](product_remaining_work.md).
+
+Product-only November4 addition: [Account configuration and read-only recovery commands](product_account_configuration.md). Includes stage/prepare/approve/export/reconcile/revoke; no ML commands changed.
+
 # Project command reference
+
+## November 4 product account workers and controls
+
+Current website, owner status/start/stop/restart, host supervisor and collector
+commands: [product_account_runtime.md](product_account_runtime.md).
+The website alone: `.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000`.
+Owner status: `.\web\.venv\Scripts\python.exe web/manage.py product_account_runtime status --owner platformowner --account ACCOUNT_UUID`.
+Runtime intent commands may be consumed by a configured execution supervisor;
+they are distinct from read-only observer controls. No supervisor/trading process
+was started here. The new guide labels prerequisites and effects of each command.
 
 <!-- live-message-transport-20261103-start -->
 ## November 3 continuation — authenticated live receipt transport
@@ -413,6 +741,36 @@ Trading controls are not connected yet. Tests:
 `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_controls operations.test_fleet reporting.test_collection`.
 
 
+November 2 windowless launcher update: existing product tasks now use pythonw.
+No reinstall is needed on this PC. Inspect each with
+`Get-ScheduledTaskInfo -TaskName 'TradeAI-ReadOnly-Fleet-local-pc'` or
+`Get-ScheduledTaskInfo -TaskName 'TradeAI-Product-Reporting'`.
+Run launcher tests from the VS Code repository terminal using the product Python:
+`.\web\.venv\Scripts\python.exe -m unittest discover -s web/scripts -p test_product_task_hidden.py`.
+Success is three passing tests. Task result 0 indicates successful command exit;
+reporting result 1 currently requires separate configuration diagnosis.
+New UTF-8 logs are in `data/product_platform/*-hidden.log`.
+
+
+## November 2 — console-flash diagnostic status checks
+
+In a VS Code PowerShell terminal at the repository root (no Python interpreter
+or environment activation needed), inspect the existing tasks without running
+their collectors:
+
+```powershell
+.\web\scripts\product_reporting_task.ps1 -Action Status
+.\web\scripts\product_fleet_task.ps1 -Action Status -HostName local-pc
+```
+
+These show state, previous result and next scheduled run. LastTaskResult 0
+indicates successful process exit, not fresh broker data; 1 indicates failure.
+If Windows denies access, inspect the same tasks in Task Scheduler. At 21:22–21:24
+Dhaka on November 2, both minute-based PowerShell launchers correlated with new
+Windows console processes; reporting result was 1 and fleet result was 0.
+Read-only task metadata/process inspection was performed; these wrapper commands
+were not run in this investigation. No task was disabled or reconfigured.
+
 <!-- product-reporting-final-20261102-start -->
 Product reporting now runs in its own Windows task; see docs/product_platform_commands.md for status/disable/re-enable, bounded ticks, attribution, audit and isolated tests. Demo start/status/stop/resume instructions rewritten clearly in docs/p2_project_start_commands.md with exact venv Python (no activation). Controller remains stopped, last verified READY_TO_START after no-order resume. No risk settings or ML changes.
 <!-- product-reporting-final-20261102-end -->
@@ -429,6 +787,7 @@ Final product regression: 239 tests passed in 164.608 seconds, including 14 brow
 <!-- product-broker-reports-20261102-start -->
 New product-only reporting commands: `web/manage.py product_report_collect` captures then imports; `product_report_import` replays a saved private JSON; standalone `venv/Scripts/python.exe web/reporting/mt5_source.py` captures without Django. Exact owner/account paths and examples in docs/product_platform_commands.md. One-shot read-only, no controller/order actions; same capture is idempotent. Full test helper remains web/scripts/test_product.py (222passed). Owner login exists; root_mfa enrollment is performed privately by owner.
 <!-- product-broker-reports-20261102-end -->
+
 
 <!-- native-android-roadmap-20261102-start -->
 Native Android direction supersedes Capacitor/npm native-sync commands. No Android project or run command exists yet. Website command remains web/manage.py runserver via web/.venv (localhost8000); current runbook docs/product_platform_commands.md. Phase/status detail is docs/p2_product_platform_plan.md section10. No commands executed against trading in this planning update.
@@ -462,7 +821,6 @@ See docs/product_manual_payments.md for setup, review and limitations; docs/prod
 
 Payment regression: `.\web\.venv\Scripts\python.exe web/manage.py test billing.test_payments tests.test_browser_workspace.WorkspaceBrowserTests.test_manual_usdt_invoice_quote_reference_and_owner_receipt_review --noinput`. Expect 20 tests and OK. Start isolated product PostgreSQL first; do not use the trading environment.
 <!-- product-payments-20261101-end -->
-
 
 <!-- product-final-20261101-start -->
 ## Final Phase 8 local checkpoint (November 1)
@@ -932,6 +1290,23 @@ unless another halt occurs.
 
 <!-- execution-isolation-update-end -->
 
+## October 29 evening: protection mismatch remains unresolved
+
+`python -m trading_app.services.p2_demo_run status` reports the new saved
+P2_DEMO_POSITION_PROTECTION_MISMATCH halt. Read-only native inspection confirmed
+an unexplained TP-only change. No resume/start was run for this incident. Existing
+start/recovery syntax is unchanged; do not delete the halt or overwrite broker TP
+merely to make startup pass. See current_project_handoff.md for evidence.
+
+
+## October 29 saved-halt recovery verified
+
+Operator-equivalent read-only `python -m trading_app.services.p2_demo_run resume --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe"`
+passed at 09:45:53 Dhaka. Zero orders sent; trading remains stopped. The owner can
+now use the normal run command, then status in another terminal; see
+[p2_project_start_commands.md](p2_project_start_commands.md). No command syntax changed.
+
+
 ## October 29: rejected management retry checks
 
 No retry setup or risk-policy migration is required. See [repair/test commands](p2_management_retry.md)
@@ -1114,6 +1489,12 @@ Slippage continuation verification: `python -m unittest discover -s tests -p
 connection or real orders. Updated code needs an owner-controlled normal restart;
 see [p2_project_start_commands.md](p2_project_start_commands.md). No new settings
 migration command is needed. Do not backfill a previously skipped second allocation.
+
+
+Latest read-only incident check: a healthy `p2_demo_run status` heartbeat does not
+prove two allocations filled or all management instructions were applied. Inspect
+the saved message decision and native evidence for partial-fill/management errors.
+No startup, stop or risk-setting command changed in this investigation.
 
 
 ## Manual trades alongside P2 automation
@@ -1415,6 +1796,24 @@ Private audit/account/message artifacts remain local and excluded from commits.
 Details and commands: [p2_management_precision_fix.md](p2_management_precision_fix.md).
 Read-only status: `python -m trading_app.services.p2_demo_run status`.
 Focused tests: `python -m unittest discover -s tests -p test_p2_management_precision.py -v`.
+
+
+## October 21: actual-trade/message audit — new operational blocker
+
+Read-only broker snapshot23:14 Dhaka: two TP2 SELL allocations remain open,
+both SLs not at entry. Ten closed allocations today:5wins/2losses/3flat;
+realized-$16.76. Pair17610 lost-$54.24 after17611 AROUND ENTRY was blocked by
+old grammar7. Price opportunities at actual entry existed later; fills hypothetical.
+At18:15:25 auto-runner protection crashed with P2_MANAGEMENT_PRICE_STEP:
+4139.4890000000005 was rejected against0.001 tick step. Confirmed stack and
+Decimal reproduction. No controller process; fresh history165messages includes
+128after live journal stopped, including explicit TP2close17624 at18:25:50.
+Phase2.3f operational blocker reopened; fix normalization/unsent-error continuity
+before claiming readiness. Existing39f628f changes were not loaded by this run.
+No code/risk changes, orders, recovery or restart in this audit.
+See [p2_trade_message_audit_20261021.md](p2_trade_message_audit_20261021.md).
+Report: data/p2/reports/trade_message_audit_20261021/index.html.
+View: `Start-Process ".\data\p2\reports\trade_message_audit_20261021\index.html"`.
 
 
 ## P2 October21: workflow and pending regression commands
@@ -2724,6 +3123,52 @@ comparison. Explicit applicable provider closes never await predictive approval.
 Old market-direction experiment deferred, not rewritten; phases5–9 conditional
 and pending. P1 Phase1.4 assembly/context/whole-episode admission remains preserved.
 
+## Channel management / early-exit ML review — 29 September 2026
+
+Reviewed 90 available messages for 28 September and early 29 September Dhaka.
+Confirmed early-close, partial-close, stop and target-management instructions.
+Live message 14693 arrived in ~2.54 seconds but was skipped as
+NOT_PARSED_INITIAL_SIGNAL. Current controller does not execute CLOSE/SL/TP
+updates even when parsed. Six reviewed forms are unparsed. Proposed priority:
+message interpretation + validated position/allocation linkage + deterministic
+management execution, followed by separately evaluated pre-TP1 and post-TP1 ML.
+User-reported two profits / $100 avoided loss are not verified; returned price
+sequences do not show both examined ideas hitting original SL before TP1.
+No runtime/lot changes, model training, orders, start/stop or recovery this turn.
+Preserve earlier frozen ML experiment; this is a separately proposed expansion.
+Full evidence, limitations, plan and file map:
+[p2_dynamic_exit_message_review_20260929.md](p2_dynamic_exit_message_review_20260929.md).
+Private reviewed files: data/p2/reports/message_review_20260928.json and
+ early_exit_price_review_20260928.json. Next: management-event handling and replay
+tests, then causal exit data and shadow comparisons. Existing runtime commands
+unchanged; historical management messages must never be replayed into live orders.
+
+
+## Owner-requested demo position closed — 28 September 2026
+
+The owner explicitly requested closing the remaining open trade. Verified the
+configured Exness demo account and its HMAC ledger binding, then sent one FOK
+position-close request for the sole XAUUSDm SELL position, 0.01 lot. Broker
+retcode 10009; closing deal 3531682202, original position 3899639926, close price
+4136.502, reported closing profit $10.08, zero closing commission/swap/fee.
+Broker history confirmed the exit and a subsequent query returned zero open
+positions. No controller start/stop, risk-setting change, ledger reset or order
+retry. This is a point-in-time exposure check, not a guarantee the controller
+cannot open a later trade. No runtime code changes or tests in this operation.
+
+
+## Pending expiry-rounding fix and recovery completed — 28 September 2026
+
+A new pending order was incorrectly UNKNOWN because the broker floored expiry
+from 17:03:58 to 17:03:00 Dhaka. Fixed exact-or-minute-floor validation while
+preserving all other checks. Four regression tests reproduce the issue; 141
+focused tests passed. Actual resume passed at 14:40:19 UTC, zero orders sent,
+zero positions/pending, four tracked attempts. Status is READY_TO_START / STOPPED;
+owner may start the controller normally. No controller started; no missed signals
+replayed. Research priorities unchanged. Full cause, files, tests and commands:
+[p2_pending_expiry_recovery.md](p2_pending_expiry_recovery.md).
+
+
 ## Account movement restart fix completed — 28 September 2026
 
 Supersedes the earlier diagnosis-only notice. Added broker-evidenced, account-bound
@@ -2750,6 +3195,27 @@ Detailed functions, tests, actual results, start/recovery/stop instructions:
 
 Operational Phase 2 repair; research next remains Phase 4.1/4.2 bounded ML.
 No P1, strategy, risk/lot, ICMarkets/Exness configuration or profitability change.
+
+## Demo startup balance mismatch diagnosed — 28 September 2026
+
+Owner's run command blocked on a durable halt. Actually ran local status and a
+read-only MT5 demo account/history inspection; no orders, resume, controller
+start/stop, halt clearing or settings edits. Fault is
+P2_DEMO_UNRECONCILED_BALANCE_CHANGE at NativeBroker.snapshot, not a command typo.
+Saved ledger starts at $100 and has three CLOSED attempts totaling -$41.16.
+MT5 currently reports $390.46 balance/equity. Broker history outside this ledger
+contains a +$341.16 balance adjustment and an additional trade result of -$9.54:
+100 - 41.16 + 341.16 - 9.54 = 390.46. Do not infer who placed that trade.
+Private, account-number-free inspection: data/p2/reports/restart_balance_inspection.json.
+
+Cause: snapshot requires starting balance + controller-owned realized results to
+match current balance within $0.02; it does not account for these external events.
+Repeated run/resume cannot resolve that unsupported accounting by itself. Do not
+delete/reset ledger or loss anchors. Runtime correction remains to implement:
+account-bound, uniquely identified broker cashflow/external-deal reconciliation,
+with explicit loss-budget treatment and tests; explain the real saved cause at
+startup. No correction or test run claimed this diagnosis turn. No ML/P1 change;
+Phase4.1/4.2 research remains queued behind this operational issue.
 
 ## Independent market setup/outcome dataset built — 27 September 2026
 
@@ -3664,6 +4130,13 @@ Resume ALREADY passed for the old Ctrl+C halt; no need to repeat for that halt.
 Status now STOPPED/READY_TO_START. Optional --seconds requests bounded operation.
 Tests already run: full test_p2*.py (531), final test_p2_demo_continuous.py (16).
 
+## Demo start/stop instructions — 18 September 2026
+
+See [P2 demo operator guide](p2_demo_operator_guide.md) for current start, status,
+report and stop commands, plus weekend/Monday procedure. Runs still have a
+one-hour maximum; stop/Ctrl+C creates a persistent halt requiring inspection.
+Continuous operation is not implemented. The guide does not start any process.
+
 ## Entry-distance comparison — 18 September 2026
 
 Already executed; no need to repeat the saved-data calculation:
@@ -3753,7 +4226,793 @@ no need to repeat. Exact commands and limits: [p2_exness_history.md](p2_exness_h
 Existing live capture commands remain in p2_exness_setup.md. Older p2_history is
 still ICMarkets-only pending Stage 2 integration. No .env edits or orders.
 
-## P2 scaffold: commands available now (6 September 2026)
+## Exness read-only commands — 16 September 2026
+
+Exness discovery (--skip-history), 60-second paired capture and saved readiness
+ALREADY ran successfully. Full history probe timed out after 60 seconds; no history
+coverage established. 399 P2 tests passed. No collector remains running. Exact
+PowerShell commands, expected output and pending rotation: [p2_exness_setup.md](p2_exness_setup.md).
+P2 broker overrides preserve .env/P1. Legacy history/cost tools remain ICMarkets-only;
+no demo order command exists yet.
+
+## Exness plan transition — 16 September 2026
+
+[p2_plan.md](p2_plan.md) defines the three-stage path to the first demo order.
+Exness commands will be documented when stage 1 implements and verifies support.
+Existing ICMarkets capture examples below remain ICMarkets-only: replacing the
+server argument does not add Exness support. Do not change .env to force those
+commands past validation. No demo execution command exists yet. This update ran
+only document edits/checks; no new broker command or tests. Both broker config
+blocks in .env.example remain unchanged.
+
+## P2 saved-window readiness — 15 September 2026
+
+New: `python -m trading_app.services.p2_capture readiness --run-id latest`.
+Reverifies a saved capture, reports clocks/ages/connection observations, writes
+`data/p2/reports/quote_readiness.json`; no broker connection. Check its run ID and
+UTC times: a failed new capture can leave latest pointing to an old run. Already
+ran against 20260914T215142Z-32d9901d (stale); 389 tests passed. Two current live
+capture attempts failed MT5 initialization. Exact retry/status/test commands and
+stop-on-bad-quotes change: [p2_capture_loop.md](p2_capture_loop.md).
+
+## P2 rotating capture commands — 15 September 2026
+
+New `p2_capture_loop record`, `status` and `resume` commands. Six-second real smoke,
+status and 384 P2 tests ALREADY ran; no need to repeat that completed smoke. It
+returned stale quotes, so check fresh MT5 prices before a new short trial. The
+longer eight-hour command has NOT run. Exact PowerShell setup, short/long commands,
+stop/resume behavior, expected output and failures: [p2_capture_loop.md](p2_capture_loop.md).
+No .env edits. Existing command sections below remain available.
+
+## P2 shadow entry integration — 15 September 2026
+
+Receipt-market integration: local scenario check and 378 P2 tests ALREADY ran. Scenario remains incomplete; no collection started. Exact current test/check commands and future capture/build/check commands: [p2_shadow_market_entry.md](p2_shadow_market_entry.md). No .env changes.
+
+
+## Latest P2 market-entry commands (15 September 2026)
+
+Offline four-policy comparison, cap-2 chart build/check and 369 tests ALREADY ran.
+No downloads or MT5 call; no need to repeat to view. Exact comparison/build and
+failure explanations: [p2_market_entry.md](p2_market_entry.md).
+
+```powershell
+.\venv\Scripts\Activate.ps1
+Start-Process .\data\p2\reports\signal_paths\index.html
+# Optional repeat of successful offline validation:
+python -m trading_app.services.p2_signal_report check --provider fxtradingvision --run-id 20260913T150809Z-2ce3bb73
+# Optional repeat of passing tests:
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+Current chart scenario 4 is market-on-availability with cap 2.00; no money section.
+Saved scenarios 1/2 remain strict-zone/touch-market, 3 is market cap 1.00. Stop
+other P2 writers before replay/report commands. No .env/example edits required.
+
+
+## Latest September 9 commands (13 September 2026)
+
+Agent ALREADY downloaded six signals' windows in two batches, resumed A, replayed
+both entry rules, built/checked both reports and ran 359 passing tests. Do not
+redownload to view. All exact commands: [p2_september09_evidence.md](p2_september09_evidence.md).
+Current chart report is A; history latest is B. Use explicit IDs.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+Start-Process .\data\p2\reports\signal_paths\index.html
+# Optional repeat of the passing offline check:
+python -m trading_app.services.p2_signal_report check --provider fxtradingvision --run-id 20260913T150809Z-2ce3bb73
+# Optional repeat of the passing software tests:
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+Stop other P2 writers first. This report's unknown totals are expected findings,
+not command failures. The guide explains switching to the sixth signal's report;
+there is one managed report folder, so rebuilding a batch replaces its charts.
+No .env edits required. Older viewing commands below refer to previous reports.
+
+
+## Latest P2 dated cohort commands (13 September 2026)
+
+Date-selected September 10 download/resume, both-policy replay, money/chart build,
+offline check and 354 tests ALREADY ran. Do not repeat downloads to view results.
+Exact commands and explanations: [p2_date_cohort.md](p2_date_cohort.md).
+
+```powershell
+.\venv\Scripts\Activate.ps1
+Start-Process .\data\p2\reports\signal_paths\index.html
+# Optional repeat of the successful offline report verification:
+python -m trading_app.services.p2_signal_report check --provider fxtradingvision --run-id 20260913T135915Z-df01da8f
+# Optional repeat of the passing software suite:
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+`--publication-date-utc YYYY-MM-DD` on new history collect selects source UTC day
+before skip/count. Resume with --run-id inherits its saved date. Stop other P2
+writers before these commands; no .env/example edits required. Earlier commands
+below are historical; the single managed chart output now contains this new run.
+
+
+## Latest real five-signal evaluation (13 September 2026)
+
+Agent ALREADY downloaded five newer signals' historical price windows, resumed
+the same run after fixing the batch ceiling, ran both entry policies, built the
+charts/money report and independently checked it. 346 P2 tests passed. Full exact
+commands and chronology: [p2_expanded_signal_evidence.md](p2_expanded_signal_evidence.md).
+No install or .env edits. View NOW without rerunning the collection:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+Start-Process .\data\p2\reports\signal_paths\index.html
+# Optional offline verification (already passed):
+python -m trading_app.services.p2_signal_report check --provider fxtradingvision --run-id 20260913T131639Z-63269a25
+# Optional tests (already passed):
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+Stop active P2 writers before checks/replay/download. This report contains five
+additional historical TP1/TP2 completions under touch-market, not actual orders.
+Do not rerun the initial collect command merely to view; the saved run is complete.
+
+## Latest P2 multi-capture commands (13 September 2026)
+
+Agent ALREADY ran these against saved data and passed 341 P2 tests. No new
+collection was run. Full future collection sequence, settings and failures:
+[p2_capture_series.md](p2_capture_series.md). Existing venv; no .env edits/install.
+
+```powershell
+python -m trading_app.services.p2_live_report build --provider fxtradingvision --run-id 20260909T173019Z-78f0b0f6 --run-id 20260912T035949Z-4426957a
+python -m trading_app.services.p2_live_report check --provider fxtradingvision --run-id 20260909T173019Z-78f0b0f6 --run-id 20260912T035949Z-4426957a
+python -m unittest discover -s tests -p "test_p2*.py" -q
+# View now without rebuilding:
+Start-Process .\data\p2\reports\live_shadow\index.html
+```
+
+For future runs repeat --run-id in chronological order (max 24), with identical
+captured settings. An old manual --assumptions file cannot override a series.
+Stop all writers before building/checking. One latest managed report replaces
+the preceding single/series report; raw captures remain intact. The saved example
+has no eligible live signal and stale prices; it is not a trading result.
+
+## Latest P2 pre-capture scenario commands (12 September 2026)
+
+Full runnable sequence, field explanations, expected outputs and failures:
+[p2_scenario.md](p2_scenario.md). Existing venv; no .env edits or reinstall.
+Agent ALREADY ran draft, incomplete check, existing real report build/check and
+326 passing P2 tests. Do not rerun draft: the file exists and refuses overwrite.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+# Owner: edit data/p2/market/shadow_scenario.json in VS Code, then check.
+python -m trading_app.services.p2_scenario check
+# NEW example only after P2_SCENARIO_READY and fresh broker quotes:
+python -m trading_app.services.p2_capture record --seconds 1800 --interval 0.25 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo --source-clock icmarkets-server --scenario data/p2/market/shadow_scenario.json
+# Status can run concurrently; the remaining commands wait until collection stops.
+python -m trading_app.services.p2_capture status
+python -m trading_app.services.p2_capture inspect --run-id latest
+python -m trading_app.services.p2_live_report build --provider fxtradingvision --run-id latest
+python -m trading_app.services.p2_live_report check --provider fxtradingvision --run-id latest
+Start-Process .\data\p2\reports\live_shadow\index.html
+python -m unittest discover -s tests -p "test_p2*.py" -q
+```
+
+The new capture has NOT been run. Current saved draft intentionally has nine null
+settings; check returns P2_SCENARIO_INCOMPLETE (exit 2). No missing charge/risk is
+inferred as zero. Stop standalone Telegram recording before paired capture. Use
+an explicit capture ID instead of latest if a later capture replaces the pointer.
+
+## Latest P2 live-capture report commands (12 September 2026)
+
+Existing VS Code repo/interpreter venv\Scripts\python.exe. No install or .env edits.
+Agent ALREADY ran the 30-second paired capture, build/check and 312 passing tests:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_capture record --seconds 30 --interval 0.25 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo --source-clock icmarkets-server
+python -m trading_app.services.p2_live_report build --provider fxtradingvision --run-id 20260912T035949Z-4426957a
+python -m trading_app.services.p2_live_report check --provider fxtradingvision --run-id 20260912T035949Z-4426957a
+python -m unittest discover -s tests -p "test_p2*.py"
+```
+
+Do not repeat merely to view. Owner viewing command NOW:
+
+```powershell
+Start-Process .\data\p2\reports\live_shadow\index.html
+```
+
+Actual report: build OK/check VERIFIED, but CAPTURE_NOT_REPLAY_READY (stale quotes),
+zero selected live signals/outcomes. This is not a losing strategy result. New
+backfill observations invalidated the prior derived historical chart as designed.
+For a new capture use its returned run ID; both report commands are offline and
+must run after the recorder stops (shared writer locks). No background monitoring.
+Future --assumptions path must reference a complete explicit scenario under
+ data/p2/market, with matching measured facts/window and UNVERIFIED_SCENARIO basis.
+No default risk/timing choices. Full safe template workflow: [p2_live_report.md](p2_live_report.md).
+TP1 0.01 plus TP2 0.01 means 0.02 lots TOTAL per signal; report shows all three.
+
+## Latest P2 signal-money report commands (12 September 2026)
+
+Use existing venv\Scripts\python.exe in this VS Code repository. No .env edits
+or installs. --lots is EACH of two allocations; 0.01 below is a reporting scenario,
+not an approved trade size. Agent already ran build, offline check and 302 passing tests.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_signal_report build --provider fxtradingvision --run-id 20260910T103112Z-598a3155 --scenario-index 4 --lots 0.01 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo
+python -m trading_app.services.p2_signal_report check --provider fxtradingvision --run-id 20260910T103112Z-598a3155
+python -m unittest discover -s tests -p "test_p2*.py"
+Start-Process .\data\p2\reports\signal_paths\index.html
+```
+
+Build needs the connected ICMarkets USD demo terminal; check is offline. Both
+share writer locks with other P2 collectors/history/reports: one writer at a time.
+Do not repeat a build just to view; Start-Process is the owner viewing command.
+No order or trade-history calls. Expected P2_SIGNAL_REPORT_OK / VALID, saved report
+verified. Five-case totals at this lot size: gross $43; Raw commission-only $42.30;
+actual account net remains unknown. Fees are published scenarios, not measured.
+Optional --risk-budget-usd is a combined diagnostic input, no default approval.
+Without --lots a build replaces the report with chronology only. Check rejects
+--lots; it verifies saved amounts without connecting to MT5. Full teaching guide,
+actual results and error explanations: [p2_replay_money.md](p2_replay_money.md).
+
+## Latest P2 broker feasibility commands (11 September 2026)
+
+Use existing venv\Scripts\python.exe. No install or .env edits required. Agent
+already ran the following hypothetical probe/check and 293 passing P2 tests;
+there is no need to rerun to view the saved result. This example is not a signal.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_broker_feasibility probe --side BUY --entry 3000 --sl 2990 --tp1 3005 --tp2 3010 --lots 0.01 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo
+python -m trading_app.services.p2_broker_feasibility check
+python -m unittest discover -s tests -p "test_p2*.py"
+Get-Content .\data\p2\broker_feasibility\latest.json
+```
+
+Get-Content is the owner viewing command. Probe needs the existing connected
+ICMarkets USD demo terminal; check is offline. --lots is PER allocation (two
+allocations). --risk-budget-usd is optional and never silently defaults. Expected
+P2_FEASIBILITY_SAVED / P2_FEASIBILITY_VERIFIED, saved_report_verified=true.
+Reported structural validity is not trade approval. No order/deal-history calls.
+Shares the existing quote writer lock with P2 capture/history/reports; do not run
+concurrently. Full limitations, changed files and failures: p2_broker_feasibility.md.
+Owner's uncertain Raw recollection and configured STANDARD are not confirmations;
+both published tariff scenarios are shown. Both example broker blocks preserved.
+Next attach this calculator to source-bound replay/shadow and remaining risk inputs.
+
+## Latest P2 account cost evidence commands (10 September 2026)
+
+Same VS Code folder, existing venv interpreter. No .env or install changes.
+Agent already ran both 7-day and 31-day collection; no need to repeat the download.
+Latest snapshot is the 31-day result (zero deals; fees unknown). 282 P2 tests pass.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_account_costs collect --days 31 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo
+python -m trading_app.services.p2_account_costs check
+Get-Content .\data\p2\account_costs\latest.json
+```
+
+Tests and collect/check already ran successfully; Get-Content is for owner viewing.
+Collection needs the connected ICMarkets demo terminal; check is offline. Expected
+P2_COST_EVIDENCE_OK / P2_COST_EVIDENCE_VALID and saved_report_verified=true.
+The explicit terminal/server matches prior P2 history commands and avoids changing
+shared P1 .env settings. No orders. One P2 quote/history writer at a time; common
+quote lock also excludes account-cost collect/check. Snapshots replace only on
+success; a failed new attempt leaves the old collected_at intact.
+Full functions, actual timestamps, failure explanations and limits:
+[p2_account_costs.md](p2_account_costs.md). Next broker lot/risk feasibility; no
+assumed fees presented as actual costs. Both .env.example broker blocks unchanged.
+
+## Latest P2 automatic signal-path report commands (10 September 2026)
+
+Same VS Code folder/interpreter, venv\Scripts\python.exe. Activate with
+`.\venv\Scripts\Activate.ps1`. Agent already ran successfully; no need to repeat:
+
+```powershell
+python -m pip install -e ".[reports]"
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_signal_report build --provider fxtradingvision --run-id 20260910T103112Z-598a3155 --scenario-index 4
+python -m trading_app.services.p2_signal_report check --provider fxtradingvision --run-id 20260910T103112Z-598a3155
+```
+
+Tests 267/OK; build P2_SIGNAL_REPORT_OK; check P2_SIGNAL_REPORT_VALID; both
+saved_report_verified=true. Existing five cases all BOTH_TARGETS_COMPLETED;
+unknown net/account USD. No new collection, orders or ML. To view now:
+
+```powershell
+Get-Content .\data\p2\reports\signal_paths\report.json
+Start-Process .\data\p2\reports\signal_paths\index.html
+```
+
+The last command is for the owner to open the local HTML report. No server or
+.env change. Build/check are offline but hold writer locks for source maintenance;
+do not run with other P2 writers. Static views do not monitor automatically.
+Managed output invalidates on source/lifecycle changes; older manually generated
+snapshots remain outside this set. Full files/functions, commands, failures and
+limits: [p2_signal_report.md](p2_signal_report.md).
+
+## Six-month research proposal (10 September 2026)
+
+The separate [p1_p2_six_month_research_plan.md](p1_p2_six_month_research_plan.md)
+records the proposed program. It adds no commands, installation or .env edits;
+no six-month collector, training job or automation has been started. Current
+P2 next: BUILD_P2_AUTOMATED_SIGNAL_PATH_REPORT. Existing commands below remain.
+
+## P2 visual chronology snapshot (10 September 2026)
+
+Agent generated and visually checked the five-case chart and timestamp table from
+verified saved prices. No new collection or tests. No .env/venv/project dependency
+changes: plotting packages are isolated in the ignored report folder.
+
+```powershell
+Get-Content .\data\p2\reports\visual_review\timeline.md
+```
+
+Open data/p2/reports/visual_review/five_signal_price_paths.png in VS Code. Optional
+rerender of the SAME private snapshot (already run; not a fresh source check):
+
+```powershell
+.\venv\Scripts\python.exe .\data\p2\reports\visual_review\render_charts.py
+```
+
+This is not an automated reporting service. Snapshots require source retention/
+deletion handling; keep private and never use for ML. Full findings, terms sources,
+next implementation and renderer details: [p2_chronology_review.md](p2_chronology_review.md).
+
+## Latest P2 extended-history commands (10 September 2026)
+
+Same VS Code folder/interpreter: venv\Scripts\python.exe. Activate with
+`.\venv\Scripts\Activate.ps1`. No .env/install changes. Agent already ran:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_history collect --provider fxtradingvision --extend-from 20260910T090820Z-4beb0519 --after-seconds 18000 --max-new-pages 300 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo
+```
+
+Child 20260910T103112Z-598a3155 was resumed four times with `--run-id` instead of
+`--extend-from`, same terminal/server/page budget. All 1525 pages are complete;
+no need to repeat downloads/tests (251 OK). `P2_HISTORY_PARTIAL` is a checkpoint;
+completion prints P2_HISTORY_REVIEW_OK and saved_review_verified=true. Original
+175 pages remain byte-identical. Exact resume/replay commands and actual results:
+[p2_extended_history.md](p2_extended_history.md).
+
+```powershell
+python -m trading_app.services.p2_sensitivity --provider fxtradingvision --run-id 20260910T103112Z-598a3155 --spread-scenario archive --latencies "1" --slippages "0,0.1" --costs "unknown" --entry-policy both
+Get-Content .\data\p2\reports\sensitivity_summary.json
+```
+
+The replay above was also already run and saved-file verified: touch-market
+completes TP1/TP2 for all five at 0/0.10 slippage; net unknown. No need to rerun.
+The replay is offline; its declared latency/slippage are experiments, not measured
+account settings. P2_SENSITIVITY_OK + saved_replay_verified=true indicates software
+success, not profitability. One P2 writer at a time. Report reads/tests are safe
+concurrently. The history `latest` pointer now names this extended child.
+
+## Latest P2 chronological batch and sensitivity commands (10 September 2026)
+
+Open the same repo in VS Code; select venv\Scripts\python.exe and activate with
+`.\venv\Scripts\Activate.ps1`. No .env/example changes or installation. Agent
+already ran all commands below successfully; no need to repeat downloads/tests:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_history collect --provider fxtradingvision --run-id 20260910T090820Z-4beb0519 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo
+python -m trading_app.services.p2_sensitivity --provider fxtradingvision --run-id 20260910T090820Z-4beb0519 --spread-scenario archive --latencies "1,5" --slippages "0,0.1" --costs "unknown,0.1"
+```
+
+The history run resumed the saved next-five selection (skip=3, 300s before/1800s
+following publication). All 175 pages completed after the owner opened MT5.
+Tests: 241 OK. Comparison: P2_SENSITIVITY_OK, saved_replay_verified=true. Four
+unresolved paths/one no-entry at zero slippage; positive slippage rejected by
+single-price entry policy. No verified net performance. All clients stopped.
+These are experimental assumptions, not measured costs. Read the saved report:
+
+```powershell
+Get-Content .\data\p2\reports\sensitivity_summary.json
+```
+
+Offline comparison can be rerun without MT5. One P2 writer at a time; do not run
+recording/history/parsing/replays together. Read-only reports/tests can coexist.
+Full commands (including the original three-signal comparison), files/functions,
+findings, cost units and failures: [p2_sensitivity.md](p2_sensitivity.md).
+Older `latest` commands below resolve to this new batch now; use explicit older
+run IDs to reproduce earlier evidence. The new batch has no reference binding.
+
+## Latest P2 managed historical replay commands (10 September 2026)
+
+Use the same VS Code repo and venv\Scripts\python.exe; activate with
+`.\venv\Scripts\Activate.ps1`. No installation or .env changes. Agent already ran:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_historical_replay --provider fxtradingvision --run-id latest --spread-scenario both --latency-seconds 1 --slippage-price-units 0
+```
+
+No need to repeat for verification. Tests 233/OK; real report
+P2_HISTORICAL_REPLAY_OK, saved_replay_verified=true. Final repeat writes no duplicate
+snapshot. It is offline and verifies existing history automatically. Actual two
+entered signals reach both targets in both declared scenarios; third has no entry.
+No fee supplied, so net remains unknown. These CLI choices are experimental, not
+measured costs/latency or approved risk settings. Read the saved report:
+
+```powershell
+Get-Content .\data\p2\reports\historical_replay_summary.json
+```
+
+Optional --round-trip-cost-price-units requires the correct declared per-unit fee;
+see p2_historical_replay.md for units/limits before supplying it. No .env fee keys.
+Stop all P2 writers first; history and managed replay own both locks. Report reads
+and fake tests are safe concurrently. No new collection was run this turn. Full
+files/functions, all related acquisition/replay commands, expected results and
+failures: [p2_historical_replay.md](p2_historical_replay.md).
+
+## Latest P2 broker-history commands (10 September 2026)
+
+Use the existing venv in VS Code; no .env/install changes. Agent already ran these:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_history collect --provider fxtradingvision --signals 3 --before-seconds 300 --after-seconds 1800 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo --source-clock icmarkets-server
+python -m trading_app.services.p2_history reference --provider fxtradingvision --run-id latest --reference-capture-run 20260909T173019Z-78f0b0f6 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo
+python -m trading_app.services.p2_history inspect --provider fxtradingvision --run-id latest
+```
+
+No need to repeat the completed download/tests. Tests 210/OK. Real success:
+P2_HISTORY_REVIEW_OK, saved_review_verified=true. Inspect is offline and repeat
+writes no new snapshot. Three signals/105 pages/74,383 rows; all now have context,
+two initial entry/TP observations, one unresolved entry. Reference timing/midpoint
+matches but historical/live bid/ask differs by 0.05 each side; no P&L/calibration.
+
+```powershell
+Get-Content .\data\p2\reports\history_summary.json
+```
+
+If interrupted ONLY, resume with `collect --provider fxtradingvision --run-id latest`
+and the same terminal/server flags. Saved manifest supplies windows/clock mode.
+Without --run-id, collect creates a new run. Do not run with other P2 writers.
+Full commands, status read, supported limits, failure explanations and all remaining
+P2 collector/replay references: [p2_history.md](p2_history.md).
+
+## Latest P2 context commands (10 September 2026)
+
+Select the existing venv\Scripts\python.exe in VS Code and activate with
+`.\venv\Scripts\Activate.ps1`. No install or .env changes. Agent already ran:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_context_selftest
+python -m trading_app.services.p2_context --provider fxtradingvision --run-id latest --lookback-seconds 300
+```
+
+No need to repeat these completed checks. Tests: 190 OK; selftest:
+P2_CONTEXT_SYNTHETIC_OK; real report: P2_CONTEXT_REPORT_OK,
+saved_context_verified=true, 30 signals with no matching pre-signal quotes;
+22 have linked TP1 claims and 22 TP2 claims, not price-verified hits. Repeat wrote
+no new snapshot. A 300-second lookback is a demonstration window, not a risk or
+order timeout. To view saved results:
+
+```powershell
+Get-Content .\data\p2\reports\context_summary.json
+Get-Content .\data\p2\reports\context_selftest.json
+```
+
+Context holds both quote and Telegram writer locks: stop paired/Telegram
+collection, parser/lifecycle/replay/maintenance first. It can replace/preserve
+derived caches as documented; a later lifecycle/replay run can remove context,
+which this command rebuilds. No new capture was run this turn. All current P2
+collection/replay commands, functions and failures: [p2_context.md](p2_context.md).
+Older sections below describe prior verified operations.
+
+9 September owner refinement: pre-signal market-context and separated outcome
+explanations are now planned in p2_plan.md. No new runtime command or .env change
+exists for that refinement yet; the paired-capture commands below remain current.
+No ML or new collection was run during this documentation update.
+
+## Latest P2 paired collection commands (9 September 2026)
+
+Open this same folder in VS Code; select venv\Scripts\python.exe. In PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+No .env changes or install needed. Both broker example blocks preserved. MT5 must
+be open and connected to the ICMarkets demo account; credentials stay inside MT5.
+Agent already ran these successfully; **no need to repeat them now**:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2*.py"
+python -m trading_app.services.p2_capture_selftest
+python -m trading_app.services.p2_capture record --seconds 60 --interval 0.25 --terminal-path "C:\Program Files\MetaTrader 5\terminal64.exe" --expected-server ICMarketsSC-Demo --source-clock icmarkets-server
+python -m trading_app.services.p2_capture status
+python -m trading_app.services.p2_capture inspect --run-id latest
+python -m trading_app.services.p2_shadow_replay --provider fxtradingvision
+```
+
+Tests: 171 pass. Selftest: P2_CAPTURE_SYNTHETIC_OK, 4 samples/3 distinct/1 duplicate,
+identical saved rebuild. Real capture: P2_QUOTES_CAPTURED, 230 samples/173 distinct,
+57 duplicates, no issues. State STOPPED is normal after one minute. Capture creates
+a new run each invocation, so repeat it only to collect another interval. Status
+can run in a second terminal. Inspect rebuilds/validates the saved run after stop.
+Replay refreshes parsing/lifecycle and audits source freshness; without explicit
+quotes and a completed scenario it has no price outcomes. Actual audit excludes
+30 historical signals. No commissioning/risk assumptions were invented.
+
+Read aggregate results any time:
+
+```powershell
+Get-Content .\data\p2\reports\capture_summary.json
+Get-Content .\data\p2\reports\capture_selftest.json
+```
+
+Do not run another paired/Telegram history/live/parser/lifecycle/replay/maintenance
+writer concurrently. The paired command owns process.lock and quotes.lock until
+both collectors close. Inspect also needs quotes.lock; status/tests/report reads
+are safe alongside collection. Ctrl+C stops both. No ongoing monitoring remains.
+No need to repeat the owner's Windows Time repair: agent verified about 4ms NTP
+offset and then clean quote timing. Earlier invalid runs remain invalid.
+
+Full options, quote-only diagnostics, exact files/functions, supported partial
+scenario fields and troubleshooting: [p2_quote_capture.md](p2_quote_capture.md).
+Previous command sections below remain available but their results are historical.
+
+## Latest P2 price replay commands (9 September 2026)
+
+Open the same repo in VS Code; select venv\Scripts\python.exe. Activate with
+`.\venv\Scripts\Activate.ps1`. No install or .env changes. Both broker example
+blocks remain intact. Full supported input format, all current P2 commands,
+failures and limitations: [p2_shadow_replay.md](p2_shadow_replay.md).
+
+Already run by the agent; no need to repeat now:
+
+```powershell
+python -m unittest discover -s tests -p "test_p2_*.py" -q
+python -m trading_app.services.p2_shadow_selftest
+python -m trading_app.services.p2_shadow_replay --provider fxtradingvision
+python -m trading_app.services.p2_recorder status
+```
+
+151 tests passed in 3.548s. Synthetic P2_SHADOW_SYNTHETIC_OK: invented net 27.460,
+persistence/repeat/purge verified. Real P2_SHADOW_REPLAY_OK: 12 historical signals
+excluded, no quote inputs/P&L, saved_replay_verified=true; repeat writes false.
+Status STOPPED. Agent independently inspected the actual journal and saved reports.
+The replay command refreshes parses/lifecycle itself; no separate parser run needed.
+
+Optional inspection:
+
+```powershell
+Get-Content .\data\p2\reports\shadow_replay_summary.json
+Get-Content .\data\p2\reports\shadow_selftest.json
+```
+
+Optional future Telegram collection (choose one, not run in this implementation):
+
+```powershell
+python -m trading_app.services.p2_recorder history --pages 1
+python -m trading_app.services.p2_recorder record --history-pages 0 --seconds 60
+python -m trading_app.services.p2_recorder record --history-pages 0
+```
+
+History advances the older cursor. Timed record stops automatically; untimed record
+needs Ctrl+C. History-pages 0 still performs recent recovery. Stop collection before
+shadow replay; all journal writers share the existing lock, returning
+P2_ALREADY_RUNNING on conflict. Status/tests/report reads can run alongside recording.
+No active chat or background process collects automatically. Telegram alone cannot
+supply bid/ask evidence.
+
+Future price-input command, only after the matching real inputs exist (not needed
+now and not run against real price data):
+
+```powershell
+python -m trading_app.services.p2_shadow_replay --provider fxtradingvision --quotes data/p2/market/quotes.jsonl --assumptions data/p2/market/replay_assumptions.json
+```
+
+Both explicit inputs are required together; no risk/cost/freshness defaults.
+The file-loading CLI was tested with invented temporary data. Next implementation
+is paired read-only quote capture and measured scenario evidence. No MT5/order
+command is required for this implemented offline step.
+
+## Current P2 lifecycle commands (9 September 2026)
+
+Use VS Code's existing venv\Scripts\python.exe and `.\venv\Scripts\Activate.ps1`
+at repository root. No install or .env changes. Full command/inspection/conflict
+guide: [p2_lifecycle.md](p2_lifecycle.md).
+
+**Already run successfully by the agent; no need to repeat now:**
+
+```powershell
+python -m unittest discover -s tests -p "test_p2_*.py" -q
+python -m trading_app.services.p2_lifecycle_selftest
+python -m trading_app.services.p2_lifecycle --provider fxtradingvision
+```
+
+Tests: 110 passed. Synthetic smoke: P2_LIFECYCLE_SYNTHETIC_OK. Real replay:
+P2_LIFECYCLE_OK, 12 signals and 9 linked updates. It refreshes parsing itself,
+enforces retention, saves/reopens/verifies actual data and writes a summary.
+P2_SAVED_LIFECYCLE_VERIFIED confirms 200 source/event checks plus 12 signal links.
+Repeat gives snapshot_written=false and parse_results_written=0.
+
+**Optional owner inspection (saved files already inspected by the agent):**
+
+```powershell
+Get-Content .\data\p2\reports\lifecycle_summary.json
+Get-Content .\data\p2\reports\lifecycle_selftest.json
+python -m trading_app.services.p2_recorder status
+```
+
+Real summary is aggregate-only; selftest contains invented example states/events.
+Run lifecycle again after future collection, once the collector is stopped with
+Ctrl+C. It shares the writer lock with recorder/parse/login/maintenance, returning
+P2_ALREADY_RUNNING on conflict. Status/tests/file reads are safe alongside recording.
+The default view is as of the last retained first receipt, not current wall clock.
+Optional aware --as-of is documented in p2_lifecycle.md. No collector remains active.
+
+Latest 8 September correction: agent already ran the P2 unittest suite (83 pass),
+p2_parser_selftest (16 expected outcomes), and p2_parse --provider fxtradingvision
+twice using the existing venv. Version 1.1.0 now parses 12 distinct saved signals;
+one matching-format SELL has an invalid SL and is rejected. Repeat writes zero.
+Agent reviewed representative actual bodies at the owner's request and matched
+three saved outputs against them. Commands/configuration and shared-lock conflict
+rules are unchanged. No need to repeat tests/collection/login now. Optional
+`Get-Content .\data\p2\reports\parser_summary.json` shows the new saved counts.
+The earlier zero-parse result below describes version 1.0.0, not current behavior.
+
+8 September later inspection: agent ran an ad hoc local Python diagnostic under
+WriterLock over saved bodies, emitting only marker/header counts. It found 13
+supported headers below line one and none on line one (161 text-bearing revisions
+out of 200). No new CLI command was added and the owner need not rerun collection
+or setup. The script did not print bodies or execute message instructions. The
+parser code/tests are unchanged; this diagnoses its strict first-line requirement.
+
+## Latest P2 parser commands (8 September 2026)
+
+Open this repository in VS Code, select venv\Scripts\python.exe and activate
+with `.\venv\Scripts\Activate.ps1`. No new install or .env edits required.
+See [p2_parser.md](p2_parser.md) for all current P2 commands and failure guidance.
+
+**Already run by the agent; no need to repeat now:**
+
+```powershell
+python -m unittest discover -s tests -p "test_p2_*.py" -q
+python -m trading_app.services.p2_parser_selftest
+python -m trading_app.services.p2_parse --provider fxtradingvision
+```
+
+Agent used the explicit venv interpreter. Tests: 80 passed (1.322s). Selftest:
+P2_PARSER_SYNTHETIC_OK, 16 invented fixtures plus durable replay/purge checks.
+Real P2_PARSE_OK: 200 examined, zero accepted; 60 unsupported formats, 39 media,
+101 no supported pattern. Repeat wrote zero. A successful pass does not establish
+provider-format accuracy or trading value. Actual source hashes/links checked.
+
+**Optional owner inspection, no network or mutation:**
+
+```powershell
+Get-Content .\data\p2\reports\parser_summary.json
+Get-Content .\data\p2\reports\parser_selftest.json
+```
+
+First report is real-data counts only; second contains invented examples/results.
+Both were inspected by the agent. After future collection, Ctrl+C then rerun
+p2_parse to process retained revisions. Parser/history/record/login/maintain/purge
+share one lock; overlapping writers return P2_ALREADY_RUNNING. Status and tests
+can run alongside collection. Parser enforces retention and updates derived fields
+and a summary, without advancing history cursors. Recorder is stopped.
+
+## Latest P2 commands actually run (8 September 2026)
+
+These supersede the pending-login guidance below; setup need not be repeated.
+Agent ran from the existing repository:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder status
+.\venv\Scripts\python.exe -m trading_app.services.p2_recorder record --history-pages 0 --seconds 60
+.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_p2_*.py" -q
+```
+
+Status verified the owner's saved 100 revisions and then the active heartbeat.
+Timed collection ended STOPPED with 200 historical revisions, 600 duplicates
+deduplicated, no errors/reconnects; no new live event arrived. --history-pages 0
+still performs bounded recent-head recovery (two pages), preserving the older
+history checkpoint. 55 offline tests passed in 1.278s. Separate local locked
+Journal replay verified persisted counts/checkpoint and timestamp metadata.
+No .env edits are required for these commands; the configured date records an
+asserted review date and grants no permission. No background process remains.
+
+Optional future foreground collection (NOT left running by the agent):
+
+```powershell
+python -m trading_app.services.p2_recorder record --history-pages 0
+```
+
+Keep that terminal open; Ctrl+C stops it. Another terminal can run status.
+CONNECTED_IDLE with a fresh heartbeat means connected but waiting; STOPPED
+after a timed run is expected. An inactive chat does not collect or expire data.
+
+8 September operator evidence: `python -m trading_app.services.p2_recorder channels
+--limit 100` succeeded in the owner's venv and displayed FXTradingVision. Login
+discovery need not be repeated. Copy its selected numeric ID into the local
+P2_CHANNELS mapping under `fxtradingvision`. Remaining recording settings are
+unconfirmed; history/record have not been observed running. Share only status/error
+summaries subsequently, not the full account's channel list or private content.
+
+## Immediate P2 login (8 September 2026)
+
+In VS Code select the existing `venv\Scripts\python.exe`. Edit only the owner's
+ignored `.env`: fill P2_API_ID/P2_API_HASH; leave the other three P2 fields blank.
+Then run in the repository's PowerShell terminal:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_recorder login
+python -m trading_app.services.p2_recorder channels --limit 100
+```
+
+Expected `P2_LOGIN_OK`, then local channel metadata. Find the owner's selected
+FXTradingVision target without posting private IDs/titles here. These commands
+are owner actions, not agent-run authentication. No history/record command yet.
+Login/discovery no longer require retention or a review date. Recording still does.
+55 offline tests passed using `.\venv\Scripts\python.exe -m unittest discover
+-s tests -p "test_p2_*.py" -q`; credential-only login and recording separation verified.
+
+## P2 recorder: commands available now (7 September 2026)
+
+Full setup, exact `.env` edits, Windows privacy instructions, outputs and recovery:
+`docs/p2_recorder.md`. Open the existing folder in VS Code, select
+`venv\Scripts\python.exe`, then use its PowerShell terminal. No new environment.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.p2_recorder_selftest
+python -m unittest discover -s tests -p "test_p2_*.py" -v
+python -m trading_app.services.p2_recorder status
+python -m pip check
+```
+
+Already run: recorder selftest OK; 51 P2 tests passed without skips; status
+NOT_STARTED; dependency check clean. The selftest uses synthetic temporary files,
+not Telegram. Existing scaffold selftest also passed. Compilation and diff/ignore
+checks passed. No P1 data/research command was rerun.
+
+Telethon 1.44.0 is already installed. If setup is missing, run once:
+
+```powershell
+python -m pip install --no-cache-dir -e ".[p2]"
+```
+
+Supported blank keys in `.env.example`: P2_API_ID, P2_API_HASH, P2_CHANNELS,
+P2_RETENTION_DAYS, P2_TERMS_REVIEWED_ON. Fill only the owner's ignored `.env`.
+Preserve existing ICMarkets/Exness settings; no MT5 process is needed.
+
+Owner-only real commands, implemented **but not run against Telegram**:
+
+```powershell
+python -m trading_app.services.p2_recorder login
+python -m trading_app.services.p2_recorder channels --limit 100
+```
+
+After privately putting one discovered numeric ID/provider mapping in `.env`:
+
+```powershell
+python -m trading_app.services.p2_recorder history --pages 1
+python -m trading_app.services.p2_recorder record --history-pages 0 --seconds 60
+python -m trading_app.services.p2_recorder status
+```
+
+Next operator step is that local one-channel smoke. For continued collection,
+`history --pages 10` resumes older history and `record --history-pages 0` runs
+until Ctrl+C. After long downtime, `history --restart-head --pages 10` explicitly
+rescans recent history, then continue without `--restart-head`. These are bounded
+snapshots, never proof of complete old edits/deletions or fresh trade instructions.
+`status` runs in a second terminal and distinguishes idle/reconnecting/stale.
+`purge-provider --provider gold_provider_1` removes local content and blocks that
+alias; `maintain` enforces local retention. Stop recording before privacy commands.
+See the runbook before using destructive local purge. Neither needs MT5.
+
+Without activation replace `python` with `.\venv\Scripts\python.exe`.
+No PYTHONPATH, VPS, scheduled task, trading, parser or Telegram ML is enabled.
+
+## Historical P2 scaffold commands (6 September 2026; superseded above)
 
 Use the existing repo root and VS Code interpreter `venv\Scripts\python.exe`.
 Complete P2 continuation instructions are in `docs/p2_handoff.md`; the copyable
@@ -3781,8 +5040,11 @@ project from VS Code PowerShell on Windows.
 Read `docs/current_project_handoff.md` first for the complete continuation
 state, safety limits, completed work, generated datasets, and exact next action.
 
-Current research direction: follow `docs/xauusd_research_plan.md`. The narrow
-five-hour mean-reversion prospective experiment is retired as a promotion gate.
+Current research direction: follow `docs/xauusd_research_plan.md`. The
+duration-aware v3 target geometry and coverage gates passed on 17 July 2026;
+the next implementation is a frozen side-specific entry/continuation model
+dataset contract. The narrow five-hour mean-reversion prospective experiment
+is retired as a promotion gate.
 The two-year M1 collection, multi-timeframe derivation, native H4/D1 audit,
 session-aligned H4/D1 derivation, multi-horizon path-label build, compact
 past-only M1 feature build, first-barrier label build, and purged chronological
@@ -6265,6 +7527,4083 @@ git status --short
 The status output must always end with
 `outcomes_opened=False labels=False models_scored=False orders=False`.
 
+## Build development tick-microstructure features
+
+This immutable build completed successfully on 4 July 2026. Do **not** rerun
+the same dataset ID; a replacement build requires a new explicit ID.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.generation2_tick_microstructure --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --generation2-dataset "data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01" --dataset-id icmarkets-xauusd-tick-microstructure-development-01
+```
+
+Completed output:
+
+```text
+tick microstructure rows=17490 features=60 quality={'DEGRADED': 1100, 'OK': 16390}
+ticks=40117559 minutes=86226
+holdout_opened=False labels_opened=False ml_training=False orders=False
+wrote tick microstructure dataset data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01
+```
+
+Inspect the existing artifact without rebuilding it:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01'); m=json.loads((p/'manifest.json').read_text()); q=json.loads((p/'quality_report.json').read_text()); print(m['dataset_id'], m['features']['row_count'], len(m['feature_names'])); print(q['quality_counts'], q['source_scan']['tick_count'], q['minute_bucket_count']); print(m['holdout_opened'], m['ml_training_performed'], m['orders_enabled'])"
+```
+
+Expected final booleans are `False False False`. Current source verification:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m pip check
+git status --short
+```
+
+MT5 need not be open and `.env` needs no change. `FileExistsError` for this ID
+means the immutable artifact already exists; inspect it instead of deleting or
+overwriting it.
+
+## Build the paired microstructure model-ready dataset
+
+Run this now. It reads only existing local development artifacts; MT5 may stay
+closed and `.env` does not need editing.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.generation2_microstructure_model_dataset --generation2-dataset "data\features\xauusd\generation2_development\icmarkets-xauusd-generation2-development-20260702-01" --microstructure-dataset "data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01" --dataset-id icmarkets-xauusd-microstructure-model-ready-development-01
+```
+
+Success has this shape; exact row and candidate counts come from the real data:
+
+```text
+microstructure model rows=<positive number> m1_features=51 microstructure_features=60
+rows_by_candidate={<candidate counts>}
+development_labels_opened=True holdout_opened=False ml_training=False orders=False
+wrote microstructure model dataset data\features\xauusd\microstructure_model_ready\icmarkets-xauusd-microstructure-model-ready-development-01
+```
+
+Inspect it without rebuilding:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\features\xauusd\microstructure_model_ready\icmarkets-xauusd-microstructure-model-ready-development-01'); m=json.loads((p/'manifest.json').read_text()); q=json.loads((p/'quality_report.json').read_text()); print(m['dataset_id'],m['rows']['row_count'],m['total_feature_count']); print(q['join_counts']); print(q['rows_by_candidate']); print(m['development_barrier_labels_opened'],m['holdout_opened'],m['ml_training_performed'],m['orders_enabled'])"
+```
+
+Expected final flags are `True False False False`: development labels were
+read, but HOLDOUT, training, and orders remain disabled. Then run:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m pip check
+git status --short
+```
+
+Common failures:
+
+- `FileExistsError`: that immutable dataset ID exists; inspect it.
+- `hash mismatch`: a source differs from its manifest; do not train.
+- `different generation-two manifest/request`: artifacts came from different
+  source snapshots; do not combine them.
+- `no complete quality-OK model rows`: no safe overlap survived; inspect the
+  quality reports rather than weakening filters.
+
+## Run the paired microstructure expected-utility experiment
+
+This experiment has already been run with the ID below. Do not rerun the same
+ID; immutable artifacts intentionally reject overwrite attempts.
+
+It answers one question: using the exact same rows and labels, does adding
+tick-microstructure features improve expected executable net ticks compared
+with M1 features alone?
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.microstructure_expected_utility --dataset "data\features\xauusd\microstructure_model_ready\icmarkets-xauusd-microstructure-model-ready-development-01" --research-id icmarkets-xauusd-microstructure-expected-utility-01
+```
+
+Completed output:
+
+```text
+microstructure expected-utility paired experiment
+fold_1 candidate=volatility_15m_stop1_target15_h60 rows=4669 m1_utility=-8.883915185265 micro_utility=-7.993788819876 micro_minus_m1=0.890126365389 m1_coverage=0.701863354037 micro_coverage=0.664596273292
+fold_1 candidate=volatility_60m_stop1_target2_h240 rows=4648 m1_utility=2.384466437177 micro_utility=-5.753657487091 micro_minus_m1=-8.138123924268 m1_coverage=0.739672977625 micro_coverage=0.739672977625
+fold_2 candidate=volatility_15m_stop1_target15_h60 rows=5143 m1_utility=-8.657203966556 micro_utility=-14.513124635427 micro_minus_m1=-5.855920668871 m1_coverage=0.706397044527 micro_coverage=0.717674509041
+fold_2 candidate=volatility_60m_stop1_target2_h240 rows=5089 m1_utility=-12.370799764197 micro_utility=-18.001965022598 micro_minus_m1=-5.631165258401 m1_coverage=0.853998820986 micro_coverage=0.77225388092
+promotion=PROMOTION_NOT_ALLOWED reason=MICROSTRUCTURE_DEVELOPMENT_GATE_FAILED
+development_labels_opened=True holdout opened=False orders=False
+wrote microstructure expected-utility artifact data\models\xauusd\microstructure_expected_utility\icmarkets-xauusd-microstructure-expected-utility-01
+```
+
+Interpretation:
+
+- one fold/candidate improved slightly, but it was still negative;
+- three paired comparisons got worse after adding microstructure;
+- the gate failed, so this model cannot go to prospective HOLDOUT, shadow,
+  demo trading, or live trading.
+
+Inspect the saved report without training again:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\models\xauusd\microstructure_expected_utility\icmarkets-xauusd-microstructure-expected-utility-01\report.json'); r=json.loads(p.read_text()); print(r['promotion_summary']); print({f:{c:r['folds'][f][c]['micro_minus_m1_ticks_per_row'] for c in r['candidate_ids']} for f in ('fold_1','fold_2')}); print(r['holdout'], r['orders_enabled'])"
+```
+
+Expected status is `PROMOTION_NOT_ALLOWED`; expected final safety values are
+`{'opened': False, 'evaluated': False}` and `False`.
+
+Verification commands:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m pip check
+git status --short
+```
+
+## Build and inspect the ICMarkets Standard research close-out
+
+This report has already been built with the ID below. Do not rerun that same ID:
+immutable output correctly refuses overwrite. MT5 may be closed and `.env`
+needs no change.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.research_decision_closeout --registry "examples\xauusd_icmarkets_standard_research_closeout.json" --report-id icmarkets-xauusd-standard-research-closeout-20260711-01
+```
+
+Completed output:
+
+```text
+research close-out branches=10 rejected=10 trained=9
+final decision=NO_CURRENT_CANDIDATE_PROMOTED reason=ALL_INSPECTED_ICMARKETS_STANDARD_DEVELOPMENT_BRANCHES_FAILED_THEIR_PREDECLARED_GATE
+holdout opened=False outcomes_opened=False orders=False
+wrote research-decision report data\research\xauusd\research_decisions\icmarkets-xauusd-standard-research-closeout-20260711-01
+```
+
+Inspect the saved result without rebuilding it:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\research_decisions\icmarkets-xauusd-standard-research-closeout-20260711-01\report.json'); r=json.loads(p.read_text()); print(r['branch_count'],r['rejected_branch_count'],r['ml_trained_branch_count']); print(r['final_decision']); print(r['prospective_status']); print(r['safety'])"
+```
+
+Expected counts are `10 10 9`. Expected safety has verified artifacts `True`
+and HOLDOUT/training-by-report/orders/shadow/demo/live all `False`.
+
+## Current commands to run now (11 July 2026)
+
+Select `venv\Scripts\python.exe` as the VS Code interpreter, open PowerShell in
+the project root, and run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -m trading_app.services.prospective_tick_collection status --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01"
+```
+
+The inspected status before the next collection is:
+
+```text
+quality_ok_days=1 blocked_days=0 calendar_days=1 minimum_gate=False
+outcomes_opened=False labels=False models_scored=False orders=False
+```
+
+With MT5 logged into the same ICMarkets Standard demo account used by the
+protocol, collect the four newly completed UTC trading days:
+
+```powershell
+python -m trading_app.services.prospective_tick_collection collect --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json" --from-date 2026-07-07 --to-date 2026-07-10
+python -m trading_app.services.prospective_tick_collection status --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01"
+git status --short
+```
+
+Success means each completed date is written or safely skipped as already
+existing, `blocked_days=0`, and outcomes/labels/models/orders stay `False`.
+`minimum_gate=False` is expected until at least 20 quality trading days and 28
+calendar days exist. That gate is necessary but does not automatically permit
+opening outcomes.
+
+## Build the multi-timeframe context dataset
+
+This command builds the new M1/M5/M15/M30/H1/H4/D1 context layer from verified
+ICMarkets Standard M1 broker history. It does not train a model, open HOLDOUT,
+read prospective outcomes, or place trades. MT5 may be closed because it reads
+already saved local M1 history.
+
+Do not rerun the completed ID `icmarkets-xauusd-standard-mtf-context-20260711-02`.
+Use a new explicit dataset ID only when intentionally creating a replacement.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m trading_app.services.multitimeframe_context_dataset --source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-m1-full-01" --dataset-id icmarkets-xauusd-standard-mtf-context-20260711-02
+```
+
+Completed output:
+
+```text
+rows  ok  degraded  features  first  last  compressed_bytes
+----  --  --------  --------  -----  ----  ----------------
+999527  818149  181378    87        2023-09-05T19:11:00+00:00  2026-07-03T00:00:00+00:00  359052006
+wrote multi-timeframe context dataset data\features\xauusd\multitimeframe_context\icmarkets-xauusd-standard-mtf-context-20260711-02
+```
+
+The earlier ID `icmarkets-xauusd-standard-mtf-context-20260711-01` is
+superseded. It used an overly strict wall-clock-contiguous D1 rule and produced
+all degraded rows. The corrected `...-02` dataset uses the last 1,440 active
+M1 bars for D1 while keeping M5/M15/M30/H1/H4 strict.
+
+Inspect the saved dataset without rebuilding:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\features\xauusd\multitimeframe_context\icmarkets-xauusd-standard-mtf-context-20260711-02'); m=json.loads((p/'manifest.json').read_text()); r=json.loads((p/'request.json').read_text()); print(m['dataset_id'], m['row_count'], len(m['feature_names'])); print(m['quality_counts']); print(r['holdout_opened'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected final flags are `False False False`.
+
+Current verification commands after this implementation:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Current verified test result: `Ran 188 tests ... OK`; `pip check` reported
+`No broken requirements found`; `compileall` produced no errors.
+
+## Inspect the completed multi-timeframe regime audit
+
+The ID below has already been run. Do not rebuild the same immutable ID. MT5
+may be closed because this reads saved local development artifacts.
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\multitimeframe_regimes\icmarkets-xauusd-standard-mtf-regimes-20260711-02\report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['repeatable_positive_trend_cells']); print(r['periods']['CONFIRMATION']['240']['trend_regime']['ALL_ALIGNED_LONG']['trend_reference_rate_by_minimum_net_ticks']); print(r['holdout_file_opened'], r['prospective_outcomes_opened'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected status: `REPEATABLE_REGIME_REFERENCE_FOUND`. Expected repeatable cells:
+240-minute `ALL_ALIGNED_LONG` and `HIGHER_ALIGNED_LONG`. Final flags must be
+`False False False False`.
+
+The completed build command was:
+
+```powershell
+python -m trading_app.services.multitimeframe_regime_audit --context "data\features\xauusd\multitimeframe_context\icmarkets-xauusd-standard-mtf-context-20260711-02" --path-labels "data\normalized\mt5\xauusd\path_labels\icmarkets-xauusd-standard-path-labels-two-year-01" --split-reference "data\features\xauusd\model_ready\icmarkets-xauusd-model-ready-two-year-01" --diagnostic-id icmarkets-xauusd-standard-mtf-regimes-20260711-02
+```
+
+Current verification commands:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified after this implementation: `Ran 190 tests ... OK`, `pip check`
+reported `No broken requirements found`, and `compileall` returned no errors.
+
+## Inspect the frozen 240-minute LONG protocol
+
+The following protocol ID is already locked. Do not rerun the locking command
+with this ID. MT5 may be closed.
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260711-02'); q=json.loads((p/'protocol.json').read_text()); m=json.loads((p/'manifest.json').read_text()); print(q['protocol_id'], q['candidate']['side'], q['candidate']['decision_interval_minutes']); print(q['candidate']['entry_rule']['required_trend_directions']); print(q['execution_assumptions']['max_quote_gap_seconds']); print(q['candidate']['protective_stop']['may_widen_after_entry']); print(q['one_time_acceptance_gate']); print(m['holdout_file_opened'], m['ml_training_performed'], m['orders_enabled'])"
+```
+
+Expected key output: `LONG 15`, all H1/H4/D1 directions equal `1`, stop widening
+`False`, and final safety flags `False False False`.
+
+The completed locking command was:
+
+```powershell
+python -m trading_app.services.lock_multitimeframe_candidate_protocol --regime-audit "data\research\xauusd\multitimeframe_regimes\icmarkets-xauusd-standard-mtf-regimes-20260711-02" --protocol-id icmarkets-xauusd-standard-mtf-long240-20260711-02
+```
+
+Current local verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified after locking the candidate: `Ran 194 tests ... OK`; `pip check`
+reported `No broken requirements found`; `compileall` returned no errors.
+
+## Verify the fake-tick candidate evaluator
+
+This currently runs through automated fake ticks only. It does not require MT5
+and does not open real HOLDOUT/prospective outcomes.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest tests.test_multitimeframe_candidate_evaluator -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Expected focused result:
+
+```text
+Ran 4 tests ...
+OK
+```
+
+Expected complete result:
+
+```text
+Ran 198 tests ...
+OK
+No broken requirements found.
+```
+
+There is intentionally no real-evaluation command yet. Do not use the old
+HOLDOUT or prospective directories as manual evaluator input.
+
+## Inspect the completed real readiness audit
+
+Do not rerun this immutable readiness ID. Inspect it with:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260711-01\report.json'); r=json.loads(p.read_text()); print(r['decision']); print(r['readiness_checks']); print(r['context_counts']); print(r['tick_scan']); print(r['outcome_files_opened'], r['holdout_file_opened'], r['prospective_outcomes_opened'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected: `NOT_READY`, 403 eligible signals, 81 conservative windows, 14 safe
+full-hold windows, 67 gap-blocked windows, and five final `False` flags.
+
+Completed command:
+
+```powershell
+python -m trading_app.services.multitimeframe_candidate_readiness --protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260711-02" --tick-dataset "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --audit-id icmarkets-xauusd-standard-mtf-long240-readiness-20260711-01
+```
+
+Do not run a real P&L evaluator. Current verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest tests.test_multitimeframe_candidate_readiness -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified: 2 focused readiness tests and all 200 project tests passed.
+
+## Inspect the completed quote-gap feasibility audit
+
+The immutable audit artifact already exists. Do **not** rerun the audit with the
+same ID. Inspect its operational timestamp-only results with:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\multitimeframe_quote_gaps\icmarkets-xauusd-standard-mtf-long240-gaps-20260712-01\report.json'); r=json.loads(p.read_text()); print(r['window_safety_by_threshold_seconds']); print(r['gap_class_counts']); print(r['window_blocking_class_counts']); print(r['safe_windows_by_subtype_and_threshold']); print(r['safe_windows_by_session_and_threshold']); print(r['interpretation'])"
+```
+
+Success means the command prints safety counts for `5`, `10`, `30`, `60`, and
+`300`, gap classifications, and subtype/session summaries without a traceback.
+This particular immutable artifact predates explicit provenance flags in both
+its report and manifest, so do not query `price_values_used` or related keys
+from it. The current writer requires those flags for newly created artifacts,
+but the existing artifact must not be silently rewritten. `PermissionError` means Windows or the current
+process cannot read the generated file; it does not mean the audit logic or
+trading candidate failed.
+
+Inspected operator output on 12 July 2026:
+
+- safe under the frozen five-second rule: 14/81 windows;
+- safe at ten seconds: 46/81;
+- safe at thirty seconds: 63/81 including all gaps, or 76/81 after excluding
+  scheduled closures;
+- safe at sixty seconds: 63/81 including all gaps, or 77/81 after excluding
+  scheduled closures;
+- window-level dominant blockers: 63 intraday quiet, 11 scheduled rollover,
+  4 unexplained outage, and 3 weekend closure.
+
+Two earlier inspection commands printed all real result dictionaries and then
+raised `KeyError: 'price_values_used'`: first from `report.json`, then from
+`manifest.json`. The saved artifact contains that key in neither file. These
+inspection-command errors did not invalidate or rerun the audit.
+
+The completed creation command was:
+
+```powershell
+python -m trading_app.services.multitimeframe_quote_gap_audit --protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260711-02" --tick-dataset "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --audit-id icmarkets-xauusd-standard-mtf-long240-gaps-20260712-01
+```
+
+Use a new audit ID only when intentionally creating a new artifact from changed
+inputs. For normal verification, run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest tests.test_multitimeframe_quote_gap_audit -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified: 3 focused tests and all 203 project tests passed; dependency and
+compilation checks passed.
+
+## Inspect the execution-aware successor protocol
+
+Validate the immutable `icmarkets-xauusd-standard-mtf-long240-20260712-03`
+protocol and print its policy:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.multitimeframe_candidate_protocols import load_multitimeframe_candidate_protocol; q=load_multitimeframe_candidate_protocol(Path(r'data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03')); print(q['protocol_id'], q['supersedes_protocol_id']); print(q['execution_assumptions']['gap_policy']); print(q['one_time_acceptance_gate']['minimum_independent_positions']); print(q['holdout_file_opened'], q['prospective_outcomes_opened'], q['ml_training_performed'], q['orders_enabled'])"
+```
+
+Expected: `-03` supersedes `-02`, entry freshness is `5`, in-position maximum
+unobserved time is `30`, the minimum is `100`, and the final values are false.
+
+Completed lock command—do not rerun it with the same immutable ID:
+
+```powershell
+python -m trading_app.services.lock_multitimeframe_gap_policy --base-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260711-02" --gap-audit "data\research\xauusd\multitimeframe_quote_gaps\icmarkets-xauusd-standard-mtf-long240-gaps-20260712-01" --protocol-id icmarkets-xauusd-standard-mtf-long240-20260712-03
+```
+
+Verification commands:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest tests.test_multitimeframe_candidate_protocol tests.test_multitimeframe_candidate_evaluator -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified on 12 July 2026: 12 focused tests and all 207 tests passed; dependency
+and compilation checks passed.
+
+## Inspect schema-2 execution-aware readiness
+
+The immutable audit already exists. Do not rerun it with the same ID. Inspect:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02\report.json'); r=json.loads(p.read_text()); print(r['decision'], r['readiness_passed']); print(r['context_counts']); print(r['tick_scan']); print(r['readiness_checks']); print(r['price_values_used'], r['outcome_files_opened'], r['holdout_file_opened'], r['prospective_outcomes_opened'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected key output: `NOT_READY False`, 81 conservative windows, 63 safe,
+13 scheduled-closure blocked, 5 untrusted-gap blocked, and six false safety
+flags. This is better than the old 14 safe windows, but below the required 100.
+
+Completed audit command—do not rerun this ID:
+
+```powershell
+python -m trading_app.services.multitimeframe_candidate_readiness --protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --tick-dataset "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --audit-id icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02
+```
+
+Current verification commands:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest tests.test_multitimeframe_candidate_readiness tests.test_multitimeframe_candidate_evaluator tests.test_multitimeframe_candidate_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified: 16 focused tests and all 209 project tests passed; `pip check` and
+compilation passed.
+
+## Prospective context and combined readiness progress
+
+Completed context and progress commands—do not reuse these immutable IDs:
+
+```powershell
+python -m trading_app.services.prospective_multitimeframe_context --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --dataset-id icmarkets-xauusd-prospective-mtf-context-20260712-01
+python -m trading_app.services.prospective_candidate_readiness --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --prospective-context "data\features\xauusd\prospective_multitimeframe_context\icmarkets-xauusd-prospective-mtf-context-20260712-01" --prospective-ticks "data\raw\mt5\xauusd\prospective_holdout_ticks\icmarkets-xauusd-multifidelity-20260704-01" --audit-id icmarkets-xauusd-standard-mtf-long240-progress-20260712-01
+```
+
+Inspect the completed result:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\prospective_candidate_readiness\icmarkets-xauusd-standard-mtf-long240-progress-20260712-01\report.json'); r=json.loads(p.read_text()); print(r['prospective_context_counts']); print(r['prospective_tick_scan']); print(r['combined_safe_windows'], r['minimum_required_windows'], r['remaining_safe_windows'], r['decision']); print(r['future_outcomes_opened'], r['pnl_calculated'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected: 4 eligible signals, 1 non-overlapping window, 0 new safe windows,
+combined `63 100 37`, and four false safety flags.
+
+### Run now for completed 7-10 July days
+
+Keep MT5 logged into ICMarkets **Standard demo**, then run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.prospective_tick_collection collect --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json" --from-date 2026-07-07 --to-date 2026-07-10
+python -m trading_app.services.prospective_tick_collection status --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01"
+python -m trading_app.services.prospective_multitimeframe_context --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --dataset-id icmarkets-xauusd-prospective-mtf-context-20260712-02
+python -m trading_app.services.prospective_candidate_readiness --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --prospective-context "data\features\xauusd\prospective_multitimeframe_context\icmarkets-xauusd-prospective-mtf-context-20260712-02" --prospective-ticks "data\raw\mt5\xauusd\prospective_holdout_ticks\icmarkets-xauusd-multifidelity-20260704-01" --audit-id icmarkets-xauusd-standard-mtf-long240-progress-20260712-02
+```
+
+Verification:
+
+```powershell
+python -m unittest tests.test_prospective_multitimeframe_context tests.test_multitimeframe_candidate_readiness -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified: 8 focused tests and all 213 tests passed.
+
+## Prospective readiness manager
+
+Current status command:
+
+```powershell
+python -m trading_app.services.prospective_readiness_manager status --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02"
+```
+
+Current verified output:
+
+```text
+chunks=5 ticks=2464332 latest=2026-07-10 context_current=True progress_current=True
+combined_safe=69 remaining=31 refresh_required=False
+missing_completed_weekdays=[]
+future_outcomes=False pnl=False training=False orders=False
+```
+
+There is nothing else to collect on 12 July. After 13 July UTC is complete,
+keep MT5 logged into ICMarkets Standard demo and run:
+
+```powershell
+python -m trading_app.services.prospective_tick_collection collect --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json" --from-date 2026-07-13 --to-date 2026-07-13
+python -m trading_app.services.prospective_readiness_manager refresh --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02" --refresh-id icmarkets-xauusd-readiness-20260714-01
+python -m trading_app.services.prospective_readiness_manager status --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02"
+```
+
+The refresh command automatically creates:
+
+- context ID `icmarkets-xauusd-readiness-20260714-01-context`;
+- progress ID `icmarkets-xauusd-readiness-20260714-01-progress`.
+
+Use a new refresh ID after each new collection period. Verification:
+
+```powershell
+python -m unittest tests.test_prospective_readiness_manager tests.test_prospective_multitimeframe_context -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified: 7 focused tests and all 216 project tests passed.
+
+## Synthetic-only shadow decision plumbing
+
+Inspect current readiness first:
+
+```powershell
+python -m trading_app.services.prospective_readiness_manager status --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02"
+```
+
+Expected current result: synchronized `69/100`, 31 remaining, no missing day.
+
+The completed synthetic self-test command was:
+
+```powershell
+python -m trading_app.services.shadow_candidate_selftest --protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --progress "data\research\xauusd\prospective_candidate_readiness\icmarkets-xauusd-standard-mtf-long240-progress-20260712-02" --run-id icmarkets-xauusd-shadow-plumbing-20260712-01
+```
+
+Do not reuse that immutable run ID. Inspect it with:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\simulations\xauusd\shadow_selftests\icmarkets-xauusd-shadow-plumbing-20260712-01'); r=json.loads((p/'report.json').read_text()); print(r); print((p/'decisions.jsonl').read_text())"
+```
+
+Expected: one `BLOCKED_READINESS_GATE`, two `NO_SIGNAL`, readiness `69/100`,
+and false real-shadow/outcome/P&L/order flags.
+
+The refresh IDs `icmarkets-xauusd-readiness-20260714-01` and `-02` were already
+used over the current five-day data. After 13 July UTC is complete and
+collected, use `icmarkets-xauusd-readiness-20260714-03`.
+
+Verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -m unittest tests.test_shadow_candidate_selftest tests.test_prospective_readiness_manager -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Verified: 7 focused tests and all 220 project tests passed.
+
+## Synthetic shadow position lifecycle self-test
+
+This command uses the real locked rule and readiness count but only built-in
+fake quotes. It cannot accept a real tick path and has no MT5/order gateway.
+
+```powershell
+python -m trading_app.services.shadow_position_selftest --protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --progress "data\research\xauusd\prospective_candidate_readiness\icmarkets-xauusd-standard-mtf-long240-progress-20260712-02" --run-id icmarkets-xauusd-shadow-position-smoke-20260714-01
+```
+
+Do not rerun that exact command: the run ID is an immutable output identity and
+already exists. To repeat intentionally, change only the final run ID, for
+example `icmarkets-xauusd-shadow-position-smoke-20260714-02`.
+
+Successful output from the inspected `-01` run:
+
+```text
+synthetic_scenarios=6 events=16 states={'BLOCKED': 1, 'CENSORED': 2, 'CLOSED': 3}
+real_readiness=69/100 real_shadow=False outcomes=False pnl=False orders=False
+wrote synthetic shadow position self-test ...
+```
+
+Inspect the report and hash-chained events:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\simulations\xauusd\shadow_position_selftests\icmarkets-xauusd-shadow-position-smoke-20260714-01'); print(json.loads((p/'report.json').read_text())); print((p/'events.jsonl').read_text())"
+```
+
+Focused and full verification:
+
+```powershell
+python -m unittest tests.test_shadow_position_selftest tests.test_shadow_candidate_selftest tests.test_prospective_readiness_manager -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Common failures:
+
+- `already exists`: that immutable run ID was already used; choose a new ID;
+- `accepts synthetic ticks only`: real input was supplied to a fake-only tool;
+- `requires a delivered synthetic LONG`: the fake decision did not pass the
+  isolated test gates;
+- `hash mismatch`: an event or artifact was edited/reordered after creation;
+- `Permission denied`: close any editor/indexer holding the generated file and
+  rerun from the project-root PowerShell terminal.
+
+Verified for this implementation: 14 focused tests and all 227 project tests
+passed; `pip check` reported `No broken requirements found`; compilation and
+the no-order safety scan passed.
+
+## Next prospective collection after 13 July UTC completes
+
+In Dhaka, wait until after 06:00 on 14 July so the whole 13 July UTC day exists.
+Then run exactly:
+
+```powershell
+python -m trading_app.services.prospective_tick_collection collect --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json" --from-date 2026-07-13 --to-date 2026-07-13
+python -m trading_app.services.prospective_readiness_manager refresh --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02" --refresh-id icmarkets-xauusd-readiness-20260714-03
+python -m trading_app.services.prospective_readiness_manager status --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02"
+```
+
+Both `...20260714-01` and `...20260714-02` already exist over the five-day
+collection, so `...20260714-03` is the next ID. Immutable IDs must never be
+reused.
+
+## Verified 13 July readiness refresh
+
+The 13 July collection succeeded. Codex then resumed the incomplete `-03`
+refresh. Current status command:
+
+```powershell
+python -m trading_app.services.prospective_readiness_manager status --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02"
+```
+
+Verified output:
+
+```text
+chunks=6 ticks=3070290 latest=2026-07-13 context_current=True progress_current=True
+combined_safe=69 remaining=31 refresh_required=False
+missing_completed_weekdays=[]
+future_outcomes=False pnl=False training=False orders=False
+```
+
+The count did not increase because the newly added day produced no new frozen
+LONG setup. It is not a negative P&L result; outcomes were not opened.
+
+## Synthetic restart/recovery self-test
+
+The inspected immutable run already exists, so do not reuse this exact run ID:
+
+```powershell
+python -m trading_app.services.shadow_position_recovery_selftest --protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --progress "data\research\xauusd\prospective_candidate_readiness\icmarkets-xauusd-readiness-20260714-03-progress" --run-id icmarkets-xauusd-shadow-recovery-smoke-20260714-01
+```
+
+Verified output:
+
+```text
+checkpoint=OPEN recovered=OPEN final=CENSORED events=3
+actions=['APPLIED_ONCE', 'DUPLICATE_IGNORED', 'TERMINAL_STATE_IGNORED'] readiness=69/100
+real_shadow=False outcomes=False pnl=False orders=False
+```
+
+To reproduce intentionally, use a new run ID ending in `-02`. Inspect `-01`:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\simulations\xauusd\shadow_recovery_selftests\icmarkets-xauusd-shadow-recovery-smoke-20260714-01'); print(json.loads((p/'report.json').read_text())); print((p/'events.jsonl').read_text()); print((p/'actions.jsonl').read_text())"
+```
+
+Verification commands:
+
+```powershell
+python -m unittest tests.test_shadow_position_recovery tests.test_shadow_position_selftest -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Common failures:
+
+- `hash mismatch`: the saved event chain was edited or reordered;
+- `accepts synthetic ticks only`: a real-data input role was attempted;
+- `already exists`: the immutable recovery run ID was reused;
+- `progress belongs to another candidate`: protocol/readiness identities differ;
+- `context_current=False` after collection: run a new readiness refresh before
+  treating the count as current.
+
+Verified for this implementation: 12 focused tests and all 232 project tests
+passed; `pip check` reported `No broken requirements found`; compilation and
+the no-order safety scan passed.
+
+## Next collection after 14 July UTC completes
+
+After 06:00 Dhaka on 15 July, with ICMarkets Standard demo logged into MT5:
+
+```powershell
+python -m trading_app.services.prospective_tick_collection collect --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --timestamp-audit "data\research\xauusd\tick_time_audits\icmarkets-xauusd-standard-tick-time-01.json" --from-date 2026-07-14 --to-date 2026-07-14
+python -m trading_app.services.prospective_readiness_manager refresh --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02" --refresh-id icmarkets-xauusd-readiness-20260715-01
+python -m trading_app.services.prospective_readiness_manager status --multifidelity-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --candidate-protocol "data\research_protocols\xauusd\multitimeframe_candidates\icmarkets-xauusd-standard-mtf-long240-20260712-03" --baseline-readiness "data\research\xauusd\multitimeframe_readiness\icmarkets-xauusd-standard-mtf-long240-readiness-20260712-02"
+```
+
+The new day can add zero or more safe windows. Never change the frozen rule
+because a particular day did or did not produce a signal.
+
+## Synthetic two-sided LONG/SHORT arbiter
+
+This self-test does not train a model or read market outcomes. It supplies two
+fake side forecasts to the deterministic arbiter for seven scenarios.
+
+The inspected `-01` artifact already exists; do not reuse its immutable ID:
+
+```powershell
+python -m trading_app.services.two_sided_decision_selftest --run-id icmarkets-xauusd-two-sided-arbiter-smoke-20260714-01
+```
+
+Verified output:
+
+```text
+synthetic_scenarios=7 actions={'LONG': 1, 'NO_TRADE': 5, 'SHORT': 1}
+codes={'NO_TRADE_CONFLICT': 1, 'NO_TRADE_COST_OR_UNCERTAINTY': 1,
+'NO_TRADE_EVIDENCE': 1, 'NO_TRADE_NO_EDGE': 1, 'NO_TRADE_QUALITY': 1,
+'OPEN_LONG': 1, 'OPEN_SHORT': 1}
+independent_sides=True mandatory_timeframe_alignment=False
+real_forecasts=False training=False outcomes=False orders=False
+```
+
+The owner has now also created and verified `-02`; it reproduced the same seven
+decisions. To reproduce again, use a new ID ending in `-03`. Inspect `-02`:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\simulations\xauusd\two_sided_decision_selftests\icmarkets-xauusd-two-sided-arbiter-smoke-20260714-02'); print(json.loads((p/'report.json').read_text())); print((p/'decisions.jsonl').read_text())"
+```
+
+Verification:
+
+```powershell
+python -m unittest tests.test_two_sided_decision -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Interpretation:
+
+- `OPEN_LONG`: only the independent LONG utility passed or it clearly exceeded
+  an independently eligible SHORT utility;
+- `OPEN_SHORT`: the equivalent SHORT result;
+- `NO_TRADE_CONFLICT`: both sides passed but were too close to choose safely;
+- `NO_TRADE_COST_OR_UNCERTAINTY`: gross movement existed but costs/uncertainty
+  removed the usable edge;
+- `NO_TRADE_EVIDENCE`, `NO_TRADE_QUALITY`, and `NO_TRADE_NO_EDGE` are explicit
+  abstention reasons.
+
+The synthetic example gates are branch-test values, not approved market
+thresholds. Real model training is the next development-only task.
+
+Verified: seven focused tests and all 239 project tests passed; `pip check`
+reported `No broken requirements found`; compilation passed; the no-order scan
+returned no matches.
+
+## Development-only two-sided forecast dataset
+
+The real `-01` dataset already exists and is immutable. Do not rerun this exact
+command with the same dataset ID. It is recorded here as the reproducible build
+command; use a new ID only if the source contract or implementation changes:
+
+```powershell
+python -m trading_app.services.two_sided_forecast_dataset --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --multitimeframe-context "data\features\xauusd\multitimeframe_context\icmarkets-xauusd-standard-mtf-context-20260711-02" --dataset-id icmarkets-xauusd-two-sided-forecast-development-20260714-01
+```
+
+Verified output:
+
+```text
+two-sided forecast dataset rows=10867 censored=6623
+holdout_opened=False ml_training=False pnl=False orders=False
+wrote two-sided forecast dataset data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01
+```
+
+Inspect the small quality and safety files without decompressing the row file:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01'); print(json.loads((p/'quality_report.json').read_text())); print(json.loads((p/'manifest.json').read_text()))"
+```
+
+Run the implementation checks:
+
+```powershell
+python -m unittest tests.test_two_sided_forecast_dataset -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Meaning of common failures:
+
+- `already exists`: the immutable dataset ID was reused; do not delete or
+  overwrite the existing research artifact;
+- `active settings differ`: `.env` is not the locked ICMarkets Standard demo
+  identity (`ICMarkets`, `ICMarkets-Demo`, `XAUUSD`, account type `demo`);
+- `hash mismatch`: a bound protocol, context, or tick source changed and the
+  build correctly refused it;
+- `EXECUTABLE_PATH_MINUTE_MISSING`: a full future bid/ask path was unavailable,
+  so the checkpoint was censored rather than interpolated;
+- `Access is denied`: Windows ACLs on generated data are blocking this shell;
+  run the command from the same user/VS Code session that created the files.
+
+This command trains no model. The next command to be added will train and
+chronologically validate separate simple LONG and SHORT development baselines.
+
+## Two-sided linear ML baseline
+
+The real `-01` artifact already exists and is immutable. Do not rerun this exact
+ID. The command that produced it was:
+
+```powershell
+python -m trading_app.services.two_sided_linear_baseline --dataset "data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01" --research-id icmarkets-xauusd-two-sided-linear-20260714-01
+```
+
+Verified output:
+
+```text
+selected horizon=240m policy={'minimum_expected_net_ticks': 50.0, 'minimum_positive_probability': 0.5, 'minimum_direction_margin_ticks': 0.0, 'uncertainty_mae_fraction': 0.25, 'minimum_evidence_rows': 50}
+may selection utility=105.345582275061 coverage=0.860848419346 best_constant=49.506349635234
+june-july2 confirmation utility=20.896770912789 coverage=0.70429697432 best_constant=205.142384947877
+development_gate=PROMOTION_NOT_ALLOWED reason=TWO_SIDED_LINEAR_DEVELOPMENT_GATE_FAILED
+prospective_outcomes=False pnl=False orders=False
+```
+
+Inspect the conclusion without printing the 324-attempt report:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\models\xauusd\two_sided_linear\icmarkets-xauusd-two-sided-linear-20260714-01'); r=json.loads((p/'report.json').read_text()); m=json.loads((p/'manifest.json').read_text()); print(r['selection']['selected_horizon_minutes'], r['selection']['selected_policy'], r['selection']['metrics'], r['selection']['references']); print(r['confirmation']); print(r['development_gate']); print(m['development_outcomes_opened'], m['holdout_opened'], m['prospective_outcomes_opened'], m['ml_training_performed'], m['pnl_calculated'], m['orders_enabled'])"
+```
+
+Run the relevant checks now:
+
+```powershell
+python -m unittest tests.test_two_sided_linear_baseline -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Common meanings:
+
+- `already exists`: the immutable research ID was reused;
+- `hash mismatch`: the source dataset or bound context changed;
+- `PROMOTION_NOT_ALLOWED`: code completed, but research gates failed;
+- `No module named ruff`: Ruff is an optional development dependency and is
+  not installed by the base editable install; it is not required for runtime;
+- positive utility plus a failed gate means a weaker reference or stability
+  check beat the model; it does not mean the model is approved.
+
+Do not rerun `-01` and do not open prospective outcomes. The next command will
+be added only after the fixed nonlinear two-sided baseline is implemented.
+
+Verified: four focused tests and all 248 project tests passed; `pip check`
+reported `No broken requirements found`; compilation and the no-order scan
+passed. Ruff was unavailable because the optional dev dependency is not
+installed.
+
+Verified for this implementation: five focused tests and all 244 project tests
+passed; `pip check` reported `No broken requirements found`; compilation and the
+no-order scan passed.
+
+## Two-sided boosted ML comparison
+
+The real `-01` artifact already exists and is immutable. Do not rerun this
+command with the same research ID. It is the exact command that produced it:
+
+```powershell
+python -m trading_app.services.two_sided_boosted_baseline --dataset "data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01" --linear-artifact "data\models\xauusd\two_sided_linear\icmarkets-xauusd-two-sided-linear-20260714-01" --research-id icmarkets-xauusd-two-sided-boosted-20260714-01
+```
+
+Verified output:
+
+```text
+selected horizon=240m policy={'minimum_expected_net_ticks': 0.0, 'minimum_positive_probability': 0.55, 'minimum_direction_margin_ticks': 0.0, 'uncertainty_mae_fraction': 0.0, 'minimum_evidence_rows': 50}
+may selection utility=238.315860578222 coverage=0.69035395839 best_constant=49.506349635234
+june-july2 confirmation utility=-103.378591406051 coverage=0.752097635393 best_constant=205.142384947877 linear=20.896770912789
+development_gate=PROMOTION_NOT_ALLOWED reason=TWO_SIDED_BOOSTED_DEVELOPMENT_GATE_FAILED
+prospective_outcomes=False pnl=False orders=False
+```
+
+Inspect only the concise result fields:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\models\xauusd\two_sided_boosted\icmarkets-xauusd-two-sided-boosted-20260714-01'); r=json.loads((p/'report.json').read_text()); print(r['selection']['metrics']); print(r['confirmation']['metrics']); print(r['development_gate']); print(r['linear_reference'])"
+```
+
+Run the implementation checks:
+
+```powershell
+python -m unittest discover -s tests -p "test_two_sided_boosted_baseline.py" -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means three focused tests and all 251 project tests report `OK`, pip
+reports `No broken requirements found`, compilation prints nothing, and Git
+lists only expected source/document changes. `already exists` means the
+immutable research ID was reused. `hash mismatch` means a bound dataset or
+linear artifact changed. `Access is denied` means the Windows shell cannot read
+the generated artifact; use the same Windows/VS Code user that created it.
+
+The negative research gate is a successful execution with a rejected model,
+not a setup failure. Do not create a `-02` merely to rerun identical settings.
+
+## Two-sided regime and feature stability audit
+
+The real `-01` audit already exists and is immutable. Do not rerun this command
+with the same audit ID. This is the exact command Codex ran:
+
+```powershell
+python -m trading_app.services.two_sided_stability_audit --dataset "data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01" --linear-artifact "data\models\xauusd\two_sided_linear\icmarkets-xauusd-two-sided-linear-20260714-01" --boosted-artifact "data\models\xauusd\two_sided_boosted\icmarkets-xauusd-two-sided-boosted-20260714-01" --audit-id icmarkets-xauusd-two-sided-stability-20260714-01
+```
+
+Verified output:
+
+```text
+audited rows=10867 features=87 months={'2026-04': 3233, '2026-05': 3701, '2026-06': 3573, '2026-07': 360} reference=2026-04
+month=2026-05 severe_feature_shifts=14 relationship_sign_flip_fraction=0.325670498084 median_relationship_correlation=0.259492409992
+month=2026-06 severe_feature_shifts=20 relationship_sign_flip_fraction=0.593023255814 median_relationship_correlation=-0.161370395304
+month=2026-07 severe_feature_shifts=34 relationship_sign_flip_fraction=0.377906976744 median_relationship_correlation=0.283006742052
+status=DISTRIBUTION_AND_RELATIONSHIP_INSTABILITY_DETECTED next=AUDIT_ADDITIONAL_POINT_IN_TIME_INFORMATION_AND_TARGET_FORMULATION
+training=False prospective_outcomes=False pnl=False orders=False
+```
+
+Inspect the concise saved conclusions:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\two_sided_stability\icmarkets-xauusd-two-sided-stability-20260714-01'); r=json.loads((p/'report.json').read_text()); print(r['comparison_summary']); print(r['outcomes_by_month_and_horizon']); print(r['interpretation']); print({k:r[k] for k in ('ml_training_performed','feature_selection_performed','candidate_selected','prospective_outcomes_opened','pnl_calculated','orders_enabled')})"
+```
+
+Run the implementation checks:
+
+```powershell
+python -m unittest discover -s tests -p "test_two_sided_stability_audit.py" -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means three focused tests and all 254 tests report `OK`, pip reports
+`No broken requirements found`, and compilation prints nothing. A negative
+stability status is a valid research result, not a setup error. `already exists`
+means the immutable ID was reused; `hash mismatch` means a source artifact
+changed; `Access is denied` means the Windows shell cannot read generated data.
+
+## Two-sided target-formulation audit
+
+The real `-01` audit already exists and is immutable. Do not rerun this command
+with the same audit ID. This is the exact command Codex ran:
+
+```powershell
+python -m trading_app.services.two_sided_target_formulation_audit --dataset "data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01" --stability-artifact "data\research\xauusd\two_sided_stability\icmarkets-xauusd-two-sided-stability-20260714-01" --audit-id icmarkets-xauusd-two-sided-target-formulation-20260714-01
+```
+
+Verified output:
+
+```text
+audited rows=10867 complete_months=['2026-04', '2026-05', '2026-06'] partial_months=['2026-07']
+normalization_helped=2/6 high_giveback=6/6 stopped_then_positive=6/6
+status=FIXED_HORIZON_CLOSE_LOSES_PATH_INFORMATION next=DESIGN_SEPARATE_ENTRY_OPPORTUNITY_AND_CONTINUATION_TARGETS
+training=False target_selection=False prospective=False pnl=False orders=False
+```
+
+Inspect the saved concise result:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\two_sided_target_formulation\icmarkets-xauusd-two-sided-target-formulation-20260714-01'); r=json.loads((p/'report.json').read_text()); print(r['aggregate_diagnostics']); print(r['stability_by_horizon_and_side']); print(r['interpretation']); print({k:r[k] for k in ('ml_training_performed','target_selection_performed','target_approved','candidate_selected','prospective_outcomes_opened','pnl_calculated','orders_enabled')})"
+```
+
+Run the implementation checks:
+
+```powershell
+python -m unittest discover -s tests -p "test_two_sided_target_formulation_audit.py" -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means three focused tests and all 257 tests report `OK`, pip reports
+`No broken requirements found`, and compilation prints nothing. The fixed-close
+diagnosis is a valid research result, not a test failure. `already exists`
+means the immutable ID was reused; `hash mismatch` means the bound dataset or
+stability artifact changed; `Access is denied` is a Windows file-permission issue.
+
+## Version-two dynamic target contract self-test
+
+The real `-01` synthetic contract artifact already exists and is immutable. Do
+not rerun this command with the same contract ID. This is the command Codex ran:
+
+```powershell
+python -m trading_app.services.dynamic_target_contract_selftest --contract-id icmarkets-xauusd-dynamic-target-contract-v2-20260714-01
+```
+
+Verified output:
+
+```text
+scenarios=4 hard_stops=1 fixed_negative_after_mfe=1
+entry_continuation=True actions_unset=True hard_stop_recovery_ignored=True
+status=SYNTHETIC_DYNAMIC_TARGET_CONTRACT_LOCKED
+real_data=False training=False target_approved=False pnl=False orders=False
+```
+
+Inspect the locked contract and report:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research_protocols\xauusd\dynamic_targets\icmarkets-xauusd-dynamic-target-contract-v2-20260714-01'); print(json.loads((p/'contract.json').read_text())); print(json.loads((p/'report.json').read_text())); print(json.loads((p/'manifest.json').read_text()))"
+```
+
+Run the implementation checks:
+
+```powershell
+python -m unittest discover -s tests -p "test_dynamic_target_contract.py" -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means five focused tests and all 262 tests report `OK`, pip reports
+`No broken requirements found`, and compilation prints nothing. `already
+exists` means the immutable contract ID was reused. A missing-minute or crossed-
+quote error means synthetic input validation correctly failed closed. This
+self-test needs no MT5 login and does not read `.env` broker settings.
+
+## Build and inspect real version-two dynamic targets
+
+The completed immutable dataset ID is
+`icmarkets-xauusd-dynamic-targets-v2-development-20260716-01`. Do not rerun the
+producer with that ID. The command that produced it was:
+
+```powershell
+python -m trading_app.services.dynamic_target_development_dataset --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --multitimeframe-context "data\features\xauusd\multitimeframe_context\icmarkets-xauusd-standard-mtf-context-20260711-02" --target-contract "data\research_protocols\xauusd\dynamic_targets\icmarkets-xauusd-dynamic-target-contract-v2-20260714-01" --dataset-id icmarkets-xauusd-dynamic-targets-v2-development-20260716-01
+```
+
+Successful completed output was:
+
+```text
+dynamic targets features=14130 entries=43456 continuations=481294
+holdout=False prospective=False training=False pnl=False shadow=False orders=False
+wrote dynamic target development dataset data\features\xauusd\dynamic_targets_v2\icmarkets-xauusd-dynamic-targets-v2-development-20260716-01
+```
+
+Run the focused and complete tests:
+
+```powershell
+python -m unittest tests.test_dynamic_target_development_dataset -v
+python -m unittest discover -s tests
+python -m pip check
+python -m compileall -q src tests
+```
+
+Inspect the existing artifact without regenerating it:
+
+```powershell
+python -c "import hashlib,json,pathlib; p=pathlib.Path(r'data\features\xauusd\dynamic_targets_v2\icmarkets-xauusd-dynamic-targets-v2-development-20260716-01'); m=json.loads((p/'manifest.json').read_text()); q=json.loads((p/'quality_report.json').read_text()); print({k:(v['row_count'],v['compressed_bytes']) for k,v in m['files'].items()}); print(q['build_counts']); print(q['entry_path_counts']); print(q['entry_fold_counts']); print(q['continuation_fold_counts']); print(q['interpretation']); print({k:q[k] for k in ('holdout_opened','prospective_outcomes_opened','ml_training_performed','risk_variant_selection_performed','target_approved_for_trading','pnl_calculated','shadow_mode_activated','orders_enabled')}); print('report_hash_ok',hashlib.sha256((p/'quality_report.json').read_bytes()).hexdigest()==m['quality_report_sha256'])"
+```
+
+Expected test endings are `Ran 5 tests ... OK` and `Ran 267 tests ... OK`.
+`pip check` prints `No broken requirements found`; successful `compileall` is
+silent. This build is offline, so MT5 does not need to be open.
+
+## Run and inspect the dynamic-target quality audit
+
+The controlling completed ID is
+`icmarkets-xauusd-dynamic-target-quality-20260716-02`. Do not rerun the producer
+with this ID. The earlier `-01` artifact is preserved but superseded because it
+did not gate session-level missing-path concentration.
+
+The command that produced the controlling audit was:
+
+```powershell
+python -m trading_app.services.dynamic_target_quality_audit --dynamic-dataset "data\features\xauusd\dynamic_targets_v2\icmarkets-xauusd-dynamic-targets-v2-development-20260716-01" --microstructure-dataset "data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01" --audit-id icmarkets-xauusd-dynamic-target-quality-20260716-02
+```
+
+Successful output begins with:
+
+```text
+status=RISK_PROBES_TOO_NARROW_AND_PATH_COVERAGE_SESSION_BIASED
+```
+
+It must also show:
+
+```text
+risk_probe_stop_rate_gate_passed=False
+missing_path_gate_passed=False
+microstructure_coverage_gate_passed=True
+same_minute_ambiguity_gate_passed=True
+training=False selection=False pnl=False shadow=False orders=False
+```
+
+Inspect the existing audit without regenerating it:
+
+```powershell
+python -c "import hashlib,json,pathlib; p=pathlib.Path(r'data\research\xauusd\dynamic_target_quality\icmarkets-xauusd-dynamic-target-quality-20260716-02'); m=json.loads((p/'manifest.json').read_text()); r=json.loads((p/'report.json').read_text()); print(r['integrity']); print(r['missing_path_bias']); print(r['microstructure_coverage']); print(r['entry_by_side_and_probe']); print(r['same_minute_probe_ambiguity']); print(r['diagnostic_gates']); print(r['interpretation']); print({k:r[k] for k in ('holdout_opened','prospective_outcomes_opened','ml_training_performed','risk_variant_selection_performed','target_approved_for_trading','pnl_calculated','shadow_mode_activated','orders_enabled')}); print('report_hash_ok',hashlib.sha256((p/'report.json').read_bytes()).hexdigest()==m['files']['report']['sha256'])"
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_dynamic_target_quality_audit -v
+python -m unittest discover -s tests
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Expected endings are `Ran 4 tests ... OK` and `Ran 271 tests ... OK`. This audit
+is offline; MT5 does not need to be open.
+## Duration-aware dynamic targets v3 (17 July 2026)
+
+These three artifact-producing commands have already completed. Their IDs are
+immutable; do not rerun them with the same IDs. Use new IDs only if the code or
+declared protocol intentionally changes.
+
+```powershell
+python -m trading_app.services.lock_duration_aware_target_protocol --source-protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --source-quality-audit "data\research\xauusd\dynamic_target_quality\icmarkets-xauusd-dynamic-target-quality-20260716-02" --protocol-id icmarkets-xauusd-duration-aware-targets-v3-20260717-01
+
+python -m trading_app.services.dynamic_target_development_dataset --protocol "data\research_protocols\xauusd\multifidelity\icmarkets-xauusd-multifidelity-20260704-01" --multitimeframe-context "data\features\xauusd\multitimeframe_context\icmarkets-xauusd-standard-mtf-context-20260711-02" --target-contract "data\research_protocols\xauusd\dynamic_targets\icmarkets-xauusd-dynamic-target-contract-v2-20260714-01" --duration-aware-protocol "data\research_protocols\xauusd\dynamic_targets\icmarkets-xauusd-duration-aware-targets-v3-20260717-01" --dataset-id icmarkets-xauusd-dynamic-targets-v3-development-20260717-01
+
+python -m trading_app.services.dynamic_target_quality_audit --dynamic-dataset "data\features\xauusd\dynamic_targets_v3\icmarkets-xauusd-dynamic-targets-v3-development-20260717-01" --microstructure-dataset "data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01" --audit-id icmarkets-xauusd-dynamic-target-quality-v3-20260717-01
+```
+
+Run these verification commands now or after cloning/installing:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_duration_aware_targets tests.test_dynamic_target_development_dataset tests.test_dynamic_target_quality_audit -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Inspect the controlling result without rebuilding it:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\research\xauusd\dynamic_target_quality\icmarkets-xauusd-dynamic-target-quality-v3-20260717-01\report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['diagnostic_gates']); print(r['missing_path_bias']['overall']); print({k:v['hard_stop_rate'] for k,v in r['entry_by_side_and_probe'].items()})"
+```
+
+Success means the focused/full tests end in `OK`, `pip check` reports no broken
+requirements, and the report status is `TARGET_QUALITY_SUPPORTS_BASELINE_DESIGN`.
+The artifact commands require the ICMarkets Standard development configuration
+already used by this project, but they do not connect to MT5. `.env.example`
+needs no new variable for this offline stage.
+## Dynamic model-ready dataset (17 July 2026)
+
+These artifact commands completed successfully. Do not rerun them with the
+same immutable IDs.
+
+```powershell
+python -m trading_app.services.lock_dynamic_model_contract --dynamic-target-dataset "data\features\xauusd\dynamic_targets_v3\icmarkets-xauusd-dynamic-targets-v3-development-20260717-01" --dynamic-target-quality-audit "data\research\xauusd\dynamic_target_quality\icmarkets-xauusd-dynamic-target-quality-v3-20260717-01" --microstructure-dataset "data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01" --contract-id icmarkets-xauusd-dynamic-model-dataset-contract-v1-20260717-01
+
+python -m trading_app.services.dynamic_model_dataset --contract "data\research_protocols\xauusd\dynamic_models\icmarkets-xauusd-dynamic-model-dataset-contract-v1-20260717-01" --dataset-id icmarkets-xauusd-dynamic-model-ready-v1-20260717-01
+```
+
+Run these now to verify the current implementation without rebuilding data:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_dynamic_model_dataset tests.test_duration_aware_targets -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+```
+
+Inspect the saved result:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\features\xauusd\dynamic_model_ready\icmarkets-xauusd-dynamic-model-ready-v1-20260717-01\quality_report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['file_row_counts']); print(r['build_counts']); print(r['rows_by_task_fold_role'])"
+```
+
+Finally inspect the working tree:
+
+```powershell
+git status --short
+```
+
+Success means focused/full tests end in `OK`, `pip check` reports no broken
+requirements, and the saved status is
+`DYNAMIC_MODEL_DATASET_READY_FOR_BASELINE_PROTOCOL`. No MT5 connection or new
+`.env` setting is required because this is an offline transformation.
+
+## Dynamic baseline-training protocol (17 July 2026)
+
+This immutable artifact was created successfully. Do not rerun this exact
+command with the same ID; `already exists` would be the intended safety result.
+
+```powershell
+python -m trading_app.services.lock_dynamic_baseline_protocol --model-dataset "data\features\xauusd\dynamic_model_ready\icmarkets-xauusd-dynamic-model-ready-v1-20260717-01" --protocol-id icmarkets-xauusd-dynamic-baseline-v1-20260717-01
+```
+
+Successful output:
+
+```text
+status=LOCKED_BEFORE_BASELINE_FIT
+models entry_path=4 entry_stop=8 continuation_path=8
+training=False test=False holdout=False prospective=False orders=False
+wrote dynamic baseline protocol data\research_protocols\xauusd\dynamic_models\icmarkets-xauusd-dynamic-baseline-v1-20260717-01
+```
+
+Run these commands now to verify and inspect it:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_dynamic_baseline_protocol tests.test_dynamic_model_dataset -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+python -c "import json,pathlib; p=pathlib.Path(r'data\research_protocols\xauusd\dynamic_models\icmarkets-xauusd-dynamic-baseline-v1-20260717-01'); x=json.loads((p/'protocol.json').read_text()); m=json.loads((p/'manifest.json').read_text()); print(x['status']); print({k:len(v) for k,v in x['model_tasks'].items()}); print(x['interpretation']); print({k:m[k] for k in ('ml_training_performed','test_opened','holdout_opened','prospective_outcomes_opened','orders_enabled')})"
+git status --short
+```
+
+Success means tests end in `OK`, `pip check` reports no broken requirements,
+status is `LOCKED_BEFORE_BASELINE_FIT`, model counts are 4/8/8, and all five
+printed safety flags are `False`. This is offline: MT5 need not be open and
+`.env` requires no change. The model-fitting command is not implemented yet.
+
+## Interrupted dynamic baseline run warning (17 July 2026)
+
+The first real run was interrupted and wrote no final artifact. Do not assume
+training completed. Before running it later, ask Codex to re-audit the runner
+and confirm the command. The restart must begin from the start; there is no
+resumable or valid partial result. MT5 and `.env` are not involved.
+
+## Completed dynamic baseline research (17 July 2026)
+
+The full command below has completed successfully. Do not rerun it with the
+same immutable ID.
+
+```powershell
+python -m trading_app.services.dynamic_baseline_research --protocol "data\research_protocols\xauusd\dynamic_models\icmarkets-xauusd-dynamic-baseline-v1-20260717-01" --research-id icmarkets-xauusd-dynamic-baseline-research-v1-20260717-01
+```
+
+Final output:
+
+```text
+model groups passed=0 rejected=20 total=20
+selected_test_candidate=NONE
+status=NO_COHERENT_DYNAMIC_BASELINE_PASSED_VALIDATION
+test=False holdout=False prospective=False pnl=False orders=False
+wrote dynamic baseline research data\models\xauusd\dynamic_baseline\icmarkets-xauusd-dynamic-baseline-research-v1-20260717-01
+```
+
+Inspect the completed result without retraining:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\models\xauusd\dynamic_baseline\icmarkets-xauusd-dynamic-baseline-research-v1-20260717-01\report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['model_group_summary']); print(r['selected_test_candidate']); print(r['test_opened'],r['holdout_opened'],r['prospective_outcomes_opened'],r['pnl_calculated'],r['orders_enabled'])"
+```
+
+Verify the implementation:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_dynamic_baseline_protocol tests.test_dynamic_baseline_research -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 7 focused tests and 286 total tests end in `OK`, dependencies are
+consistent, and inspection reports 0 passed / 20 rejected with every later-data
+and execution flag `False`. MT5 need not be open and `.env` needs no change.
+
+## Calibrated forecast-first path research (17 July 2026)
+
+Both commands below completed successfully. Do not rerun either exact immutable
+ID. No MT5 login, broker switch, or `.env` change is required.
+
+Lock the protocol:
+
+```powershell
+python -m trading_app.services.lock_calibrated_path_forecast_protocol --dataset "data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01" --protocol-id icmarkets-xauusd-calibrated-path-forecast-v1-20260717-01
+```
+
+Completed output:
+
+```text
+status=LOCKED_BEFORE_CALIBRATED_PATH_FIT
+targets binary=2 regression=3 sides=2 horizons=3 folds=2
+training=False test=False holdout=False prospective=False orders=False
+wrote calibrated path protocol data\research_protocols\xauusd\path_forecasts\icmarkets-xauusd-calibrated-path-forecast-v1-20260717-01
+```
+
+Run the frozen offline experiment:
+
+```powershell
+python -m trading_app.services.calibrated_path_forecast_research --protocol "data\research_protocols\xauusd\path_forecasts\icmarkets-xauusd-calibrated-path-forecast-v1-20260717-01" --research-id icmarkets-xauusd-calibrated-path-forecast-research-v1-20260717-01
+```
+
+Completed final output:
+
+```text
+forecast groups passed=0 rejected=6 total=6
+eligible_two_sided_horizons=[]
+status=NO_COMPLETE_TWO_SIDED_CALIBRATED_PATH_FORECAST_PASSED
+test=False holdout=False prospective=False pnl=False orders=False
+wrote calibrated path forecast data\models\xauusd\calibrated_path_forecast\icmarkets-xauusd-calibrated-path-forecast-research-v1-20260717-01
+```
+
+Inspect the result without retraining:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\models\xauusd\calibrated_path_forecast\icmarkets-xauusd-calibrated-path-forecast-research-v1-20260717-01'); r=json.loads((p/'report.json').read_text()); print(r['model_group_summary']); print(r['eligible_two_sided_horizons']); print(r['interpretation']); print(r['test_opened'],r['holdout_opened'],r['prospective_outcomes_opened'],r['trade_plan_created'],r['pnl_calculated'],r['orders_enabled'])"
+```
+
+Verify the implementation:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_calibrated_path_forecast -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Successful foundation output is three focused tests and 289 total tests ending
+in `OK`, `pip check` reporting no broken requirements, and compilation producing
+no error. The model result itself is a valid rejection: 0/6 packages and no
+eligible horizon. `already exists` from either completed command means the
+immutable ID is protected; inspect it instead of changing or deleting it.
+
+## Paired forecast-first microstructure experiment (17 July 2026)
+
+The following build, lock, and research commands already completed. Do not
+rerun them with the same immutable IDs. They are recorded for provenance.
+
+```powershell
+python -m trading_app.services.calibrated_path_forecast_dataset --forecast-dataset "data\features\xauusd\two_sided_forecasts\icmarkets-xauusd-two-sided-forecast-development-20260714-01" --microstructure-dataset "data\features\xauusd\tick_microstructure\icmarkets-xauusd-tick-microstructure-development-01" --dataset-id icmarkets-xauusd-calibrated-path-forecast-v2-paired-20260717-01
+
+python -m trading_app.services.lock_calibrated_path_forecast_protocol --dataset "data\features\xauusd\calibrated_path_forecast_v2\icmarkets-xauusd-calibrated-path-forecast-v2-paired-20260717-01" --feature-set SOURCE_CONTEXT --protocol-id icmarkets-xauusd-calibrated-path-v2-paired-context-20260717-01
+
+python -m trading_app.services.lock_calibrated_path_forecast_protocol --dataset "data\features\xauusd\calibrated_path_forecast_v2\icmarkets-xauusd-calibrated-path-forecast-v2-paired-20260717-01" --feature-set CONTEXT_PLUS_MICROSTRUCTURE --protocol-id icmarkets-xauusd-calibrated-path-v2-microstructure-20260717-01
+
+python -m trading_app.services.calibrated_path_forecast_research --protocol "data\research_protocols\xauusd\path_forecasts\icmarkets-xauusd-calibrated-path-v2-paired-context-20260717-01" --research-id icmarkets-xauusd-calibrated-path-v2-paired-context-research-20260717-01
+
+python -m trading_app.services.calibrated_path_forecast_research --protocol "data\research_protocols\xauusd\path_forecasts\icmarkets-xauusd-calibrated-path-v2-microstructure-20260717-01" --research-id icmarkets-xauusd-calibrated-path-v2-microstructure-research-20260717-01
+```
+
+Inspect the paired dataset without rebuilding it:
+
+```powershell
+python -c "import json,pathlib,hashlib; p=pathlib.Path(r'data\features\xauusd\calibrated_path_forecast_v2\icmarkets-xauusd-calibrated-path-forecast-v2-paired-20260717-01'); m=json.loads((p/'manifest.json').read_text()); q=json.loads((p/'quality_report.json').read_text()); h=lambda x:hashlib.sha256((p/x).read_bytes()).hexdigest(); print(m['files']['forecast_rows']['row_count'],len(m['context_feature_names']),len(m['microstructure_feature_names']),len(m['feature_names'])); print(q['build_counts'],q['interpretation']); print(h('request.json')==m['request_sha256'],h('quality_report.json')==m['quality_report_sha256'],h(m['files']['forecast_rows']['path'])==m['files']['forecast_rows']['sha256']); print(m['holdout_opened'],m['prospective_outcomes_opened'],m['ml_training_performed'],m['pnl_calculated'],m['orders_enabled'])"
+```
+
+Success means rows/features print as `10867 87 60 147`, all three hashes print
+`True`, and all five safety flags print `False`.
+
+Inspect the two final model statuses without retraining:
+
+```powershell
+python -c "import json,pathlib; b=pathlib.Path(r'data\models\xauusd\calibrated_path_forecast'); names=['icmarkets-xauusd-calibrated-path-v2-paired-context-research-20260717-01','icmarkets-xauusd-calibrated-path-v2-microstructure-research-20260717-01']; [(lambda r: print(n,r['information_set'],r['feature_count'],r['model_group_summary'],r['eligible_two_sided_horizons'],r['interpretation']['status'],r['test_opened'],r['holdout_opened'],r['prospective_outcomes_opened'],r['pnl_calculated'],r['orders_enabled']))(json.loads((b/n/'report.json').read_text())) for n in names]"
+```
+
+Both print 0 passed / 6 rejected, no eligible horizons, status
+`NO_COMPLETE_TWO_SIDED_CALIBRATED_PATH_FORECAST_PASSED`, and five `False`
+safety flags. The predictor counts are 86 for `CONTEXT_ONLY` and 146 for
+`CONTEXT_PLUS_MICROSTRUCTURE`.
+
+Run the current verification commands:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_calibrated_path_forecast_dataset tests.test_calibrated_path_forecast -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Successful output is six focused tests and 292 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback. These commands
+are offline; MT5 need not be open and `.env` requires no change.
+
+## Zero-paid event-information feasibility audit (17 July 2026)
+
+The following immutable audit command completed successfully. Do not rerun it
+with the same ID:
+
+```powershell
+python -m trading_app.services.event_data_feasibility_audit --audit-id icmarkets-xauusd-event-data-feasibility-20260717-01 --reviewed-on 2026-07-17 --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01"
+```
+
+Completed output:
+
+```text
+status=ZERO_PAID_EVENT_COLLECTION_FEASIBLE_WITH_LIMITS
+historical_lockout=READY_FOR_RELEASE_SPECIFIC_ADAPTER_IMPLEMENTATION historical_actuals=PARTIAL_REQUIRES_RELEASE_SPECIFIC_ARCHIVE_PARSERS
+historical_arrival=NOT_RECONSTRUCTABLE_PROSPECTIVE_ONLY consensus=BLOCKED_ZERO_PAID prospective=FEASIBLE_ZERO_PAID
+network=False holdout=False prospective_outcomes=False training=False pnl=False orders=False
+wrote event-data feasibility audit data\research\xauusd\event_data_feasibility\icmarkets-xauusd-event-data-feasibility-20260717-01
+```
+
+Inspect the existing result without rebuilding:
+
+```powershell
+python -c "import json,pathlib,hashlib; p=pathlib.Path(r'data\research\xauusd\event_data_feasibility\icmarkets-xauusd-event-data-feasibility-20260717-01'); m=json.loads((p/'manifest.json').read_text()); r=json.loads((p/'report.json').read_text()); h=lambda x:hashlib.sha256((p/x).read_bytes()).hexdigest(); print(r['interpretation']); print(r['source_summary']); print(r['field_availability_counts']); print(r['existing_macro_evidence']); print(r['feasibility']); print('hashes',all(h(v['path'])==v['sha256'] for v in m['files'].values())); print({k:r[k] for k in ('network_requests_performed','source_payloads_downloaded','holdout_opened','prospective_outcomes_opened','ml_training_performed','pnl_calculated','orders_enabled')})"
+```
+
+Successful inspection shows:
+
+- five zero-paid authoritative sources;
+- four historical schedule sources;
+- 2,478 vintage macro observations;
+- historical lockout ready for adapter implementation;
+- historical exact arrival marked prospective-only;
+- consensus blocked in zero-paid mode;
+- both hashes `True`;
+- all seven safety flags `False`.
+
+Run the current verification commands:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_event_data_feasibility -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is five focused tests and 297 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback. This audit is
+offline: MT5 need not be open and `.env` requires no change.
+
+The audit supports a synthetic/no-local-macro mode for tests or a fresh
+workspace:
+
+```powershell
+python -m trading_app.services.event_data_feasibility_audit --audit-id YOUR-NEW-UNIQUE-ID --reviewed-on 2026-07-17 --without-macro-snapshot
+```
+
+Do not use that alternate command now; the real hash-verified artifact already
+exists. A duplicate-ID error is the intended immutability protection.
+
+## Fake-first normalized event pipeline (17 July 2026)
+
+The synthetic self-test command below completed successfully. Do not rerun it
+with the same immutable collection ID:
+
+```powershell
+python -m trading_app.services.event_pipeline_selftest --collection-id icmarkets-xauusd-event-pipeline-smoke-20260717-01
+```
+
+Completed output:
+
+```text
+raw_messages=2 normalized_releases=2 states={'RELEASED': 1, 'SCHEDULED': 1} consensus=0
+real_provider=False holdout=False prospective_outcomes=False training=False pnl=False orders=False
+wrote fake event pipeline data\selftests\xauusd\event_pipeline\icmarkets-xauusd-event-pipeline-smoke-20260717-01
+```
+
+Inspect the saved synthetic result without rerunning it:
+
+```powershell
+python -c "import json,pathlib,hashlib; p=pathlib.Path(r'data\selftests\xauusd\event_pipeline\icmarkets-xauusd-event-pipeline-smoke-20260717-01'); m=json.loads((p/'manifest.json').read_text()); q=json.loads((p/'quality_report.json').read_text()); raw=[json.loads(x) for x in (p/'raw_messages.jsonl').read_text().splitlines() if x]; ev=[json.loads(x) for x in (p/'macro_releases.jsonl').read_text().splitlines() if x]; h=lambda x:hashlib.sha256((p/x).read_bytes()).hexdigest(); print(q); print([(x['state'],x['system_received_at'],x['source_published_at'],x['actual_first_release'],x['consensus_as_known']) for x in ev]); print([json.loads(x['payload_text']).get('system_received_at') for x in raw]); print([x['system_received_at'] for x in ev]); print('hashes',all(h(v['path'])==v['sha256'] for v in m['files'].values())); print({k:m[k] for k in ('real_provider_connected','holdout_opened','prospective_outcomes_opened','ml_training_performed','pnl_calculated','orders_enabled')})"
+```
+
+Success means:
+
+- two raw messages and two normalized records;
+- one `SCHEDULED` and one `RELEASED` record;
+- one actual value and zero consensus values;
+- two-second publication-to-receive lag;
+- hostile payload timestamps show 2099, while trusted normalized times remain
+  in July 2026;
+- every file hash is `True`;
+- all six provider/outcome/training/trading flags are `False`.
+
+Run current verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_event_pipeline tests.test_event_data_feasibility -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Successful output is nine focused tests and 301 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback. This is
+synthetic and offline: MT5 need not be open and `.env` requires no change.
+
+For a future synthetic rerun, use a genuinely new collection ID. Do not create
+another one now merely to repeat the same evidence:
+
+```powershell
+python -m trading_app.services.event_pipeline_selftest --collection-id YOUR-NEW-UNIQUE-ID
+```
+
+## Official BLS release-schedule collection (17 July 2026)
+
+MT5 can be closed. No `.env` value, broker login, account number, API key, or
+paid service is used.
+
+The following two immutable real batches already exist. Do not rerun these
+exact IDs:
+
+```powershell
+python -m trading_app.services.bls_schedule_collect --collection-id bls-xauusd-schedule-20260717-01
+
+python -m trading_app.services.bls_schedule_collect --collection-id bls-xauusd-schedule-20260717-02 --previous-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-01"
+```
+
+The first completed with 69 selected schedules from 313 calendar events. The
+second reported all 69 unchanged.
+
+Inspect the second batch without making a network request:
+
+```powershell
+python -c "import json,pathlib,hashlib; p=pathlib.Path(r'data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02'); m=json.loads((p/'manifest.json').read_text()); q=json.loads((p/'quality_report.json').read_text()); raw=[json.loads(x) for x in (p/'raw_messages.jsonl').read_text().splitlines() if x]; ev=[json.loads(x) for x in (p/'macro_releases.jsonl').read_text().splitlines() if x]; h=lambda x:hashlib.sha256((p/x).read_bytes()).hexdigest(); print(q['collector_quality']['parser']); print(q['collector_quality']['schedule_comparison']['counts']); print(q['state_counts'],q['actual_value_count'],q['consensus_value_count']); print(raw[0]['payload_bytes'],raw[0]['retention'],raw[0]['payload_stored']); print('hashes',all(h(v['path'])==v['sha256'] for v in m['files'].values())); print({k:m[k] for k in ('real_provider_connected','holdout_opened','prospective_outcomes_opened','ml_training_performed','pnl_calculated','orders_enabled')})"
+```
+
+Successful output means:
+
+- parser counts are 313 total, 69 selected, 244 ignored, and 0 duplicates;
+- comparison counts are 69 unchanged and every change count is zero;
+- states are 69 `SCHEDULED`, with zero actual and consensus values;
+- retention is `METADATA_ONLY` and `payload_stored` is `False`;
+- `hashes True`;
+- real provider is `True`, while all outcome/training/P&L/order flags are
+  `False`.
+
+For a future schedule check, use a new immutable ID and compare with the latest
+batch. Example only:
+
+```powershell
+python -m trading_app.services.bls_schedule_collect --collection-id bls-xauusd-schedule-YYYYMMDD-01 --previous-batch "data\raw\events\bls_schedule\LATEST-PRIOR-BATCH-ID"
+```
+
+Replace both placeholders. Reusing an existing collection ID intentionally
+fails to protect the old observation.
+
+Run verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_bls_schedule tests.test_event_pipeline -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is ten focused tests and 307 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+Common failures:
+
+- `macro release batch already exists`: the collection ID was reused; choose a
+  new ID.
+- `BLS calendar download failed`: BLS, DNS, TLS, firewall, or internet access
+  was unavailable; no partial batch was written.
+- `BLS response is not an ICS calendar`: the server returned an access/error
+  page instead of the calendar; no batch was written.
+- `conflicting duplicate UID`: one response contained ambiguous versions of
+  the same event; collection stopped rather than guessing.
+- `previous schedule batch is not entirely from BLS`: `--previous-batch`
+  points to the wrong kind of artifact.
+
+## BLS release-value contract self-test (17 July 2026)
+
+This command is synthetic and already completed. Do not reuse its immutable
+ID:
+
+```powershell
+python -m trading_app.services.bls_release_contract_selftest --collection-id icmarkets-xauusd-bls-release-contract-smoke-20260717-02
+```
+
+Completed output:
+
+```text
+families=3 contracts=12 first_release_values=12 complete=True
+states={'RELEASED': 12} actuals=12 consensus=0 revisions=0
+real_provider=False market_outcomes=False holdout=False prospective_outcomes=False training=False pnl=False orders=False
+wrote BLS release contract self-test data\selftests\xauusd\bls_release_contract\icmarkets-xauusd-bls-release-contract-smoke-20260717-02
+```
+
+Inspect the saved result without rerunning:
+
+```powershell
+python -c "import json,pathlib; from trading_app.data_storage.macro_releases import load_macro_release_batch; p=pathlib.Path(r'data\selftests\xauusd\bls_release_contract\icmarkets-xauusd-bls-release-contract-smoke-20260717-02'); raw,ev,m=load_macro_release_batch(p); q=json.loads((p/'quality_report.json').read_text()); print(len(raw),len(ev),q['state_counts'],q['actual_value_count'],q['consensus_value_count']); print(q['collector_quality']); print([(x.measurement_id,x.actual_first_release,x.unit,x.seasonal_adjustment,x.release_version_kind) for x in ev]); print(m['real_provider_connected'],m['holdout_opened'],m['prospective_outcomes_opened'],m['ml_training_performed'],m['pnl_calculated'],m['orders_enabled'])"
+```
+
+Success means:
+
+- `3 12 {'RELEASED': 12} 12 0`;
+- three complete family parser results, each with a two-second arrival lag;
+- 12 measurement IDs with explicit values, units, adjustment identities, and
+  `FIRST_RELEASE_SNAPSHOT`;
+- six final safety values are `False`.
+
+Run current verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_bls_release_contract tests.test_bls_schedule tests.test_event_pipeline -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is 17 focused tests and 314 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+For a future synthetic rerun only, choose a new ID:
+
+```powershell
+python -m trading_app.services.bls_release_contract_selftest --collection-id YOUR-NEW-UNIQUE-ID
+```
+
+The real prospective collector is documented in the following section. Do not
+manually download an already-published page and label it first-release data;
+only the bounded collector may create that claim.
+
+Common failures:
+
+- `first-release window`: the page arrived too late to claim release-time
+  knowledge;
+- `publication time does not match frozen schedule`: wrong page or schedule;
+- `missing contract measurement`: one of the four required family values was
+  not safely found, so no partial release was saved;
+- `active scheduled event`: the source event was cancelled or already in the
+  wrong lifecycle state;
+- `measurement release metadata must be complete or absent`: a persisted row
+  lost part of its unit/series/version provenance.
+
+## Prospective BLS first-release collection (17 July 2026)
+
+MT5 may be closed. No `.env` setting, broker login, API key, paid API, or
+account number is used.
+
+List the exact active future event IDs from the existing hash-verified real
+schedule. This command does not contact a release page:
+
+```powershell
+python -m trading_app.services.prospective_bls_release_collect list --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --limit 10
+```
+
+The verified listing starts with:
+
+```text
+2026-08-07T12:30:00+00:00 EMPLOYMENT_SITUATION BLS:93d74a64-1477-4579-b110-b4981fb17f32
+2026-08-12T12:30:00+00:00 CPI                  BLS:a15b416d-318d-4e0e-a703-0651044bba29
+2026-08-13T12:30:00+00:00 PPI                  BLS:f7d71d69-bfb8-4c58-a9a5-0cf5b8d1f0fd
+listed=10 network_called=False outcomes=False training=False pnl=False orders=False
+```
+
+On 7 August, refresh the schedule before publication because BLS can change
+release times. Run these two commands earlier that day:
+
+```powershell
+python -m trading_app.services.bls_schedule_collect --collection-id bls-xauusd-schedule-20260807-01 --previous-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02"
+
+python -m trading_app.services.prospective_bls_release_collect list --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260807-01" --limit 3
+```
+
+If that refreshed listing still shows the Employment Situation event below at
+12:30 UTC, run the following command at 12:30 UTC, which is 18:30 in
+Bangladesh. It may also start within the following five minutes, but starting
+at the scheduled second gives the best arrival evidence:
+
+```powershell
+python -m trading_app.services.prospective_bls_release_collect collect --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260807-01" --event-id "BLS:93d74a64-1477-4579-b110-b4981fb17f32" --collection-id bls-xauusd-employment-20260807-01
+```
+
+Do not run that collection command before the scheduled time merely to test
+it. An early call intentionally exits without contacting the release page.
+If the refreshed listing shows another time or ID, use its exact displayed
+values instead. If collection succeeds, do not reuse the collection ID.
+
+Successful collection output has this shape:
+
+```text
+event_id=BLS:... family=EMPLOYMENT_SITUATION period=... attempts=... parser_retries=...
+values=4 complete=True arrival_lag_seconds=...
+real_provider=True payload_stored=False consensus=False outcomes=False holdout=False training=False pnl=False orders=False
+wrote prospective BLS release batch data\raw\events\bls_releases\bls-xauusd-employment-20260807-01
+```
+
+Run current verification now:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_prospective_bls_release_collect tests.test_bls_release_contract tests.test_bls_schedule -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is 18 focused tests and 319 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+Common failures:
+
+- `has not reached its scheduled publication time`: the command was early;
+  no release-page request or artifact was created.
+- `first-release collection window has expired`: more than five minutes have
+  passed; the page cannot honestly be called a first-release capture.
+- `without a complete four-value release`: BLS kept serving an old, malformed,
+  or partial page throughout the window; no partial artifact was written.
+- `publication time does not match frozen schedule`: the endpoint still served
+  another release or the official schedule changed; no values were saved.
+- `macro release batch already exists`: that collection ID already succeeded;
+  do not overwrite it.
+- `Permission denied` while reading an existing generated batch: Windows file
+  ACLs on that generated directory are blocking the current process. This is a
+  local filesystem permission issue, not a parser or model failure.
+
+## Federal Reserve FOMC schedule and statement metadata (19 July 2026)
+
+MT5 may be closed. These commands need internet access but no `.env` setting,
+API key, broker login, account number, or paid service.
+
+The following real metadata-only collections already succeeded. Do not rerun
+the same immutable IDs:
+
+```powershell
+python -m trading_app.services.fomc_event_collect schedule --collection-id fomc-xauusd-schedule-20260719-01
+
+python -m trading_app.services.fomc_event_collect feed --collection-id fomc-xauusd-feed-20260719-01
+```
+
+Completed output:
+
+```text
+meetings=56 sep=28 notation_votes_ignored=1 statement_links=44
+future_time=tentative_standard_1400_ET official_exact_future_time=False
+real_provider=True payload_stored=False outcomes=False holdout=False training=False pnl=False orders=False
+
+rss_items=15 statements=4 ignored=11 latest=2026-06-17T18:00:00+00:00
+statement_text=False direction=False sentiment=False historical_local_arrival_reconstructed=False
+real_provider=True payload_stored=False outcomes=False holdout=False training=False pnl=False orders=False
+```
+
+Inspect and hash-verify the existing artifacts without another network call:
+
+```powershell
+python -c "from datetime import UTC,datetime; from pathlib import Path; from trading_app.data_storage.macro_releases import load_macro_release_batch; s=Path(r'data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01'); f=Path(r'data\raw\events\fomc_statement_feed\fomc-xauusd-feed-20260719-01'); sr,sv,sm=load_macro_release_batch(s); fr,fv,fm=load_macro_release_batch(f); future=[x for x in sv if x.scheduled_at>=datetime(2026,7,19,tzinfo=UTC)]; print('schedule',len(sr),len(sv),'feed',len(fr),len(fv)); print('next',[(x.event_id,x.scheduled_at.isoformat(),x.unit,x.period) for x in future[:6]]); print('feed_latest',[(x.event_id,x.source_published_at.isoformat(),x.system_received_at.isoformat()) for x in fv[-4:]]); print('flags',sm['real_provider_connected'],sm['ml_training_performed'],sm['pnl_calculated'],sm['orders_enabled'],fm['real_provider_connected'],fm['ml_training_performed'],fm['pnl_calculated'],fm['orders_enabled'])"
+```
+
+Important interpretation:
+
+- the official calendar provides meeting dates, not an explicit confirmed
+  future statement time;
+- 2:00 p.m. Eastern is stored only as
+  `TENTATIVE_STANDARD_1400_ET` for conservative event lockout planning;
+- RSS `pubDate` values are official historical publication timestamps;
+- the local receipt for those old items remains 19 July 2026 and is not
+  reconstructed or backdated;
+- no statement text, sentiment, direction, market outcome, model, or P&L was
+  produced.
+
+Run current verification:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m unittest tests.test_fomc_event tests.test_prospective_bls_release_collect tests.test_bls_release_contract tests.test_bls_schedule -v
+python -m unittest discover -s tests
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is 24 focused tests and 325 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+For a later metadata refresh, use new IDs:
+
+```powershell
+python -m trading_app.services.fomc_event_collect schedule --collection-id YOUR-NEW-FOMC-SCHEDULE-ID
+
+python -m trading_app.services.fomc_event_collect feed --collection-id YOUR-NEW-FOMC-FEED-ID
+```
+
+Replace both placeholders. Never reuse an existing ID.
+
+Common failures:
+
+- `Federal Reserve download failed`: internet, DNS, TLS, firewall, or the
+  official site was unavailable; no partial batch was written.
+- `contains no regular meetings`: the official calendar layout changed or an
+  error page was returned.
+- `unexpected Federal Reserve RSS channel`: the URL returned the wrong feed.
+- `FOMC RSS publication cannot follow local receipt`: the provider timestamp
+  would be in the future relative to the trusted local clock.
+- `conflicting duplicate FOMC meeting`: two rows describe the same statement
+  date differently; the adapter refuses to guess.
+- `macro release batch already exists`: choose a new immutable collection ID.
+
+## Bounded prospective FOMC statement collection (19 July 2026)
+
+MT5 may be closed. No `.env` setting, broker login, account number, API key,
+or paid service is used. The `status` command is network-free.
+
+Run this now to hash-verify the existing schedule and pre-event RSS baseline:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.prospective_fomc_statement_collect status --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01" --baseline-feed-batch "data\raw\events\fomc_statement_feed\fomc-xauusd-feed-20260719-01" --event-id "FED:FOMC:20260729:STATEMENT"
+```
+
+Successful current output:
+
+```text
+event_id=FED:FOMC:20260729:STATEMENT state=WAITING tentative_anchor_utc=2026-07-29T18:00:00+00:00
+opens_utc=2026-07-29T17:55:00+00:00 closes_utc=2026-07-29T18:15:00+00:00
+baseline_target_absent=True network_called=False statement_text=False direction=False sentiment=False
+outcomes=False holdout=False training=False pnl=False orders=False
+```
+
+Do not run the `collect` command now. It intentionally fails without a network
+call before 17:55 UTC on 29 July.
+
+On 29 July, before 17:55 UTC (before 23:55 Bangladesh time), refresh both
+inputs using new immutable IDs:
+
+```powershell
+python -m trading_app.services.fomc_event_collect schedule --collection-id fomc-xauusd-schedule-20260729-01
+
+python -m trading_app.services.fomc_event_collect feed --collection-id fomc-xauusd-feed-pre-20260729-01
+
+python -m trading_app.services.prospective_fomc_statement_collect status --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260729-01" --baseline-feed-batch "data\raw\events\fomc_statement_feed\fomc-xauusd-feed-pre-20260729-01" --event-id "FED:FOMC:20260729:STATEMENT"
+```
+
+The refreshed status must show `baseline_target_absent=True`. If the schedule
+shows a changed event date or the status fails, do not guess or use the
+collection command.
+
+At or after 17:55 UTC on 29 July, which is 23:55 Bangladesh time, run exactly
+one foreground collector:
+
+```powershell
+python -m trading_app.services.prospective_fomc_statement_collect collect --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260729-01" --baseline-feed-batch "data\raw\events\fomc_statement_feed\fomc-xauusd-feed-pre-20260729-01" --event-id "FED:FOMC:20260729:STATEMENT" --collection-id fomc-xauusd-statement-20260729-01
+```
+
+Leave that foreground command open until it succeeds or exits at 18:15 UTC
+(00:15 Bangladesh time on 30 July). Do not start a second copy and do not
+reuse the collection ID after success.
+
+Successful collection output has this shape:
+
+```text
+event_id=FED:FOMC:20260729:STATEMENT attempts=... missing_retries=... parser_retries=...
+provider_published=... local_arrival=... lag_seconds=...
+real_provider=True payload_stored=False statement_text=False direction=False sentiment=False outcomes=False training=False pnl=False orders=False
+wrote prospective FOMC statement batch data\raw\events\fomc_prospective_statements\fomc-xauusd-statement-20260729-01
+```
+
+Run current verification:
+
+```powershell
+python -m unittest tests.test_fomc_event tests.test_prospective_fomc_statement_collect -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is 12 focused tests and 331 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+Common failures:
+
+- `polling window has not opened`: the command is early; no RSS request or
+  artifact was created.
+- `polling window has expired`: the bounded window is over; the collector will
+  not backdate a later response.
+- `target FOMC statement already exists in the baseline feed`: the baseline
+  was taken after publication and cannot prove a new prospective arrival.
+- `baseline must be captured before the polling window opens`: refresh it
+  earlier; do not move timestamps by hand.
+- `without the exact official statement`: the official item did not appear
+  before the deadline; no partial artifact was written.
+- `macro release batch already exists`: the collection ID was already used and
+  immutable data will not be overwritten.
+- `Permission denied`: Windows ACLs block reading a generated artifact; this is
+  a local file-permission issue, not a model or collector conclusion.
+
+## Deterministic BLS/FOMC event-regime context (19 July 2026)
+
+MT5 may be closed. These commands use existing local schedule artifacts and
+make no network request. They require no `.env` changes, API key, broker login,
+or paid service.
+
+Activate the project environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Classify an ordinary timestamp before the FOMC lockout:
+
+```powershell
+python -m trading_app.services.event_regime_context --at "2026-07-29T17:20:00+00:00" --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01"
+```
+
+Expected: `regime=NORMAL blocks_new_entries=False`.
+
+Classify the pre-event lockout:
+
+```powershell
+python -m trading_app.services.event_regime_context --at "2026-07-29T17:45:00+00:00" --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01"
+```
+
+Expected: `regime=PRE_EVENT_LOCKOUT blocks_new_entries=True`.
+
+Classify the event window:
+
+```powershell
+python -m trading_app.services.event_regime_context --at "2026-07-29T18:05:00+00:00" --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01"
+```
+
+Expected: `regime=EVENT_WINDOW blocks_new_entries=True`.
+
+Classify post-event stabilization:
+
+```powershell
+python -m trading_app.services.event_regime_context --at "2026-07-29T18:30:00+00:00" --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01"
+```
+
+Expected: `regime=POST_EVENT_STABILIZATION blocks_new_entries=True`.
+
+Confirm the return to ordinary context:
+
+```powershell
+python -m trading_app.services.event_regime_context --at "2026-07-29T19:15:00+00:00" --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01"
+```
+
+Expected: `regime=NORMAL blocks_new_entries=False`.
+
+Add `--json` to inspect policies, hashes, active events, next event, and all
+closed safety flags:
+
+```powershell
+python -m trading_app.services.event_regime_context --at "2026-07-29T17:45:00+00:00" --schedule-batch "data\raw\events\bls_schedule\bls-xauusd-schedule-20260717-02" --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260719-01" --json
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_event_regime_context -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is eight focused tests and 339 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+Common failures:
+
+- `--at must include a UTC offset`: use a timestamp ending in `+00:00`;
+- `schedule batch was not known at classification time`: the supplied schedule
+  was collected later than the timestamp being classified and would leak
+  future knowledge;
+- `real-provider schedule batches`: a synthetic batch cannot authorize a real
+  risk context;
+- `released values cannot act as schedules`: a release-value/feed artifact was
+  supplied instead of a schedule artifact;
+- `unexpected unit`: the batch is not the expected BLS schedule or tentative
+  FOMC schedule format;
+- `Permission denied`: Windows ACLs block the generated artifact, not the
+  classification logic.
+
+## Reject-only event proposal gate (29 July 2026)
+
+No `.env`, broker login, API key, MT5 terminal, paid service, or real schedule
+is required for this synthetic gate self-test.
+
+Activate the environment and run the concise self-test:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.event_proposal_gate_selftest
+```
+
+Expected summary:
+
+```text
+scenarios=7 normal_direction_preserved=2 event_direction_rejected=3 no_trade_escalated=0 direction_reversed=0
+synthetic=True real_schedule=False prices=False outcomes=False training=False pnl=False mt5=False orders=False
+```
+
+Inspect all synthetic decisions:
+
+```powershell
+python -m trading_app.services.event_proposal_gate_selftest --json
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_event_proposal_gate -v
+python -m unittest tests.test_event_regime_context tests.test_event_proposal_gate -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is eight focused gate tests, 16 combined regime/gate tests, and 347
+total tests ending in `OK`; dependency output is
+`No broken requirements found.`; compilation prints no traceback.
+
+The important self-test cases are:
+
+```text
+NORMAL + LONG  -> LONG
+NORMAL + SHORT -> SHORT
+NORMAL + NO_TRADE -> NO_TRADE
+PRE/EVENT/POST + LONG or SHORT -> NO_TRADE_EVENT_LOCKOUT
+PRE/EVENT/POST + NO_TRADE -> NO_TRADE
+```
+
+Common failures:
+
+- `proposal and event context must describe the same timestamp`: a stale event
+  context was paired with a newer/older proposal;
+- `event-risk context is internally inconsistent`: a non-normal context lost
+  its active event explanation;
+- `cannot escalate NO_TRADE`: code attempted to manufacture direction;
+- `cannot reverse proposal direction`: code attempted LONG-to-SHORT or
+  SHORT-to-LONG replacement.
+
+## Required FOMC commands today, 29 July 2026
+
+At the 16:25 Bangladesh-time check, today's refresh artifacts did not exist.
+Run the following three commands now, before 23:55 Bangladesh time:
+
+```powershell
+python -m trading_app.services.fomc_event_collect schedule --collection-id fomc-xauusd-schedule-20260729-01
+
+python -m trading_app.services.fomc_event_collect feed --collection-id fomc-xauusd-feed-pre-20260729-01
+
+python -m trading_app.services.prospective_fomc_statement_collect status --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260729-01" --baseline-feed-batch "data\raw\events\fomc_statement_feed\fomc-xauusd-feed-pre-20260729-01" --event-id "FED:FOMC:20260729:STATEMENT"
+```
+
+The status must show:
+
+```text
+state=WAITING
+baseline_target_absent=True
+network_called=False
+```
+
+At 23:55 Bangladesh time on 29 July, run:
+
+```powershell
+python -m trading_app.services.prospective_fomc_statement_collect collect --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260729-01" --baseline-feed-batch "data\raw\events\fomc_statement_feed\fomc-xauusd-feed-pre-20260729-01" --event-id "FED:FOMC:20260729:STATEMENT" --collection-id fomc-xauusd-statement-20260729-01
+```
+
+Keep that foreground command open. It stops after success or by 00:15
+Bangladesh time on 30 July. Do not run a second copy and do not reuse the
+collection ID after success.
+
+## 30 July: late FOMC outcome
+
+Do not rerun the 29 July collector or invent a new collection ID for that same
+event. The late feed already contained the statement and arrived after the
+window closed. This optional status command confirms the safe refusal:
+
+```powershell
+python -m trading_app.services.prospective_fomc_statement_collect status --schedule-batch "data\raw\events\fomc_schedule\fomc-xauusd-schedule-20260729-01" --baseline-feed-batch "data\raw\events\fomc_statement_feed\fomc-xauusd-feed-pre-20260729-01" --event-id "FED:FOMC:20260729:STATEMENT"
+```
+
+Expected:
+
+```text
+prospective FOMC statement collection failed safely: target FOMC statement already exists in the baseline feed
+```
+
+This means the late feed cannot be labelled pre-event. It does not mean the
+repository or feed artifact is damaged.
+
+## Two-sided decision/event-gate adapter self-test (30 July 2026)
+
+No `.env` change, broker login, MT5 terminal, API key, network, or market
+collection is needed.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.two_sided_event_gate_selftest --run-id two-sided-event-gate-adapter-local-01
+```
+
+Expected:
+
+```text
+scenarios=6 normal_preserved=2 event_rejected=2 decision_changed=0 escalated=0 reversed=0
+synthetic=True real_schedule=False prices=False outcomes=False training=False shadow=False pnl=False mt5=False orders=False
+wrote immutable two-sided event-gate audit ...
+```
+
+The run ID names one immutable result. To run it again, use a new ID such as
+`two-sided-event-gate-adapter-local-02`. Reusing an ID must fail instead of
+overwriting evidence.
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_two_sided_event_gate_adapter -v
+python -m unittest tests.test_two_sided_decision tests.test_event_proposal_gate tests.test_two_sided_event_gate_adapter -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means tests end in `OK`, pip reports
+`No broken requirements found.`, and compilation prints no traceback.
+
+Common failures:
+
+- `already exists`: choose a new immutable run ID;
+- `hash mismatch`: a stored audit file changed and cannot be trusted;
+- `same timestamp`: the decision and event context describe different times;
+- `directional decision and selected side do not match`: malformed upstream
+  decision data was rejected;
+- `Permission denied`: Windows ACLs blocked a generated artifact.
+
+## Normal-market evidence inventory (30 July 2026)
+
+This command is offline and read-only with respect to source research
+artifacts. It needs no `.env` change, MT5 login, broker terminal, API key, or
+network connection.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Run the reviewed eight-artifact catalog with a new immutable ID:
+
+```powershell
+python -m trading_app.services.normal_market_evidence_inventory --inventory-id icmarkets-xauusd-normal-market-evidence-local-01
+```
+
+Expected:
+
+```text
+artifacts=8 models=6 rejected=6 promoted=0 diagnostics=2
+model_status=NO_MODEL_APPROVED_FOR_TRADING next=REGIME_ADAPTIVE_TWO_SIDED_FORECAST next_status=PROTOCOL_JUSTIFIED_NOT_YET_IMPLEMENTED
+inventory_only=True source_hashes_verified=True outcomes=False test=False holdout=False prospective=False training=False pnl=False shadow=False mt5=False orders=False
+wrote normal-market evidence inventory ...
+```
+
+The ID is immutable. For another run, change it to
+`icmarkets-xauusd-normal-market-evidence-local-02`; do not delete or overwrite
+the first result merely to reuse its ID.
+
+Inspect the important conclusion:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\normal_market_evidence\icmarkets-xauusd-normal-market-evidence-local-01\report.json'); r=json.loads(p.read_text()); print(r['current_trading_model_status']); print(r['cross_artifact_conclusion']); print(r['next_experiment'])"
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_normal_market_evidence_inventory -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means six focused tests and 359 total tests end in `OK`, pip reports
+`No broken requirements found.`, and compilation prints no traceback.
+
+Common failures:
+
+- `already exists`: select a new immutable inventory ID;
+- `artifact hash mismatch`: a source artifact changed after its manifest was
+  written and the inventory refuses to trust it;
+- `opened sealed capability`: an input opened TEST, holdout, prospective,
+  P&L, shadow, or orders and is outside this development-only review;
+- `unsupported normal-market artifact source`: the input needs a reviewed
+  source-specific extractor before it can enter the inventory;
+- `source does not match manifest`: provenance is inconsistent;
+- `Permission denied`: Windows ACLs blocked generated artifact access.
+
+## Lock regime-adaptive two-sided protocol (30 July 2026)
+
+No `.env`, broker login, MT5, API key, or network is required.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.lock_regime_adaptive_protocol --protocol-id icmarkets-xauusd-regime-adaptive-local-01
+```
+
+Expected:
+
+```text
+status=LOCKED_BEFORE_REGIME_ADAPTIVE_DATASET_OR_FIT
+folds=2 sides=2 tasks=3 horizons=60,240 partial_july=EXCLUDED
+support=TRAIN_ONLY event_entry=NORMAL_ONLY unsupported=NO_TRADE drift_block=NO_TRADE
+outcomes=False test=False holdout=False prospective=False training=False selection=False pnl=False shadow=False mt5=False orders=False
+```
+
+Use a new ID such as `icmarkets-xauusd-regime-adaptive-local-02` for a second
+run; protocol IDs are immutable.
+
+Inspect the rules:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research_protocols\xauusd\regime_adaptive\icmarkets-xauusd-regime-adaptive-local-01\protocol.json'); r=json.loads(p.read_text()); print(r['status']); print(r['chronology']); print(r['event_context']); print(r['regime_support']); print(r['target_contract']); print(r['rejection_gates']); print(r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Verify:
+
+```powershell
+python -m unittest tests.test_regime_adaptive_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success is five focused and 364 total tests ending in `OK`,
+`No broken requirements found.`, and no compilation traceback.
+
+Common failures:
+
+- `already exists`: use a new protocol ID;
+- `another protocol family`: wrong evidence inventory;
+- `source table hash mismatch`: a source dataset file changed;
+- `does not cover frozen chronology`: required dates are unavailable;
+- `missing support features`: regimes/drift cannot be calculated safely;
+- `unsafe source flag`: later evidence or execution state was opened;
+- `Permission denied`: Windows ACLs blocked generated files.
+
+## Build and inspect the regime-adaptive dataset adapter (1 August 2026)
+
+No `.env` change, MT5 login, broker terminal, API key, or network request is
+needed. The real immutable artifact has already been written with ID
+`icmarkets-xauusd-regime-adaptive-adapter-v1-20260801-01`; do not reuse that
+ID.
+
+Activate the project environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Inspect the completed real result:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\features\xauusd\regime_adaptive\icmarkets-xauusd-regime-adaptive-adapter-v1-20260801-01\quality_report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['source_feature_snapshot_rows'], r['checkpoint_annotation_rows'], r['usable_chronology_annotations'], r['model_row_eligible_annotations']); print(r['eligibility_reasons']); print({k:(v['supported_regimes'],v['eligible_rows']) for k,v in r['groups'].items()})"
+```
+
+Expected key result:
+
+```text
+source snapshots=14130
+checkpoint annotations=56520
+usable chronology annotations=36684
+eligible annotations=0
+status=BLOCKED_EVENT_CONTEXT_UNKNOWN_FOR_ALL_DEVELOPMENT_ROWS
+```
+
+To exercise the complete adapter again, use a new immutable ID:
+
+```powershell
+python -m trading_app.services.regime_adaptive_dataset --dataset-id icmarkets-xauusd-regime-adaptive-adapter-local-01
+```
+
+Expected conclusion:
+
+```text
+status=BLOCKED_EVENT_CONTEXT_UNKNOWN_FOR_ALL_DEVELOPMENT_ROWS
+snapshots=14130 annotations=56520 usable_chronology=36684 eligible=0
+event_context_unknown=36684 outcomes_opened=False training=False pnl=False mt5=False orders=False
+next_action=REVIEW_HISTORICAL_EVENT_SCHEDULE_RECONSTRUCTION_PROTOCOL
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_regime_adaptive_dataset tests.test_regime_adaptive_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means nine focused tests and 368 total tests end in `OK`, pip reports
+`No broken requirements found.`, and compilation prints no traceback.
+
+Common failures:
+
+- `already exists`: choose a new dataset ID; immutable evidence is not
+  overwritten;
+- `source ... changed after protocol lock` or `hash mismatch`: a locked input
+  changed and must not be trusted silently;
+- `empty schedule batch` or `mixes providers`: schedule provenance is invalid;
+- `Permission denied`: Windows ACLs blocked a generated artifact;
+- zero eligible rows with the documented status is the expected research
+  conclusion, not a Python crash.
+
+## Lock historical event-schedule reconstruction rules (1 August 2026)
+
+No `.env`, MT5 login, broker terminal, API key, or network is needed. The real
+protocol ID below already exists and must not be reused.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Inspect the completed real protocol:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research_protocols\xauusd\historical_event_schedule\icmarkets-xauusd-historical-event-schedule-v1-20260801-01\protocol.json'); r=json.loads(p.read_text()); print(r['status']); print(r['blocked_counts']); print(r['source_readiness']); print(r['research_modes']); print(r['coverage_rules']); print(r['interpretation']); print(r['network_called'], r['historical_payloads_downloaded'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected key result:
+
+```text
+LOCKED_BEFORE_HISTORICAL_SCHEDULE_DOWNLOAD_OR_ADAPTER_RERUN
+{'usable_chronology_annotations': 36684, 'event_context_unknown_annotations': 36684}
+FEDERAL_RESERVE_OFFICIAL=STRICT_EVIDENCE_SOURCE_IDENTIFIED_READY_FOR_ADAPTER
+BLS_OFFICIAL=CONDITIONAL_REQUIRES_MONTHLY_PAGE_EVIDENCE_AUDIT
+```
+
+To exercise the lock again, use a new immutable ID:
+
+```powershell
+python -m trading_app.services.lock_historical_event_schedule_protocol --protocol-id icmarkets-xauusd-historical-event-schedule-local-01 --reviewed-at 2026-08-01T00:00:00+00:00
+```
+
+Expected output:
+
+```text
+status=HISTORICAL_EVENT_SCHEDULE_RECONSTRUCTION_RULES_LOCKED
+fomc=STRICT_EVIDENCE_SOURCE_IDENTIFIED_READY_FOR_ADAPTER bls=CONDITIONAL_REQUIRES_MONTHLY_PAGE_EVIDENCE_AUDIT
+strict_asof_can_authorize=True retrospective_mask_can_authorize=False unknown=NO_TRADE
+network=False payloads=False prices=False outcomes=False test=False holdout=False prospective=False training=False pnl=False mt5=False orders=False
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_historical_event_schedule_protocol tests.test_regime_adaptive_dataset tests.test_regime_adaptive_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 14 focused tests and the complete suite end in `OK`, pip reports
+`No broken requirements found.`, and compilation prints no traceback.
+
+Common failures:
+
+- `already exists`: choose a new immutable protocol ID;
+- `bound to a different regime protocol`: the blocked adapter and protocol do
+  not have matching hashes;
+- `does not have the reviewed event-context block`: the wrong adapter was
+  supplied;
+- `blocked counts are inconsistent`: not every usable row has the reviewed
+  unknown-event condition;
+- `hash mismatch`: a source or stored protocol changed;
+- this lock command does not download historical calendars or train a model.
+
+## Collect and audit official historical schedules (2 August 2026)
+
+No `.env`, broker login, MT5 terminal, account number, or API key is used.
+The collector makes five read-only requests to official Fed/BLS pages.
+
+Activate the existing environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Inspect the completed immutable audit; do not rerun its existing ID:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\historical_event_schedule_evidence\icmarkets-xauusd-historical-event-evidence-20260802-01\report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['checkpoint_rows'], r['in_fold_annotation_rows']); print(r['strict_known_in_fold_annotations'], r['strict_normal_in_fold_annotations'], r['event_lockout_in_fold_annotations'], r['strict_unknown_in_fold_annotations']); print(r['strict_known_fraction'], r['strict_normal_fraction']); print(r['by_month']); print(r['price_values_used'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected key result:
+
+```text
+status=PARTIAL_STRICT_ASOF_EVENT_COVERAGE_AVAILABLE
+checkpoints=14130 in_fold=36684
+known=29340 normal=29076 lockout=264 unknown=7344
+known_fraction=0.799803729146
+prices=False training=False orders=False
+```
+
+Hash-verify every retained official and derived file:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.historical_event_schedule_evidence import load_historical_event_schedule_evidence; p=Path(r'data\research\xauusd\historical_event_schedule_evidence\icmarkets-xauusd-historical-event-evidence-20260802-01'); m=load_historical_event_schedule_evidence(p); print(m['audit_id'], m['files']['normalized_events']['row_count'], m['files']['checkpoint_coverage']['row_count'], m['price_values_used'], m['ml_training_performed'], m['orders_enabled'])"
+```
+
+To exercise collection again, use a new immutable ID and internet access:
+
+```powershell
+python -m trading_app.services.historical_event_schedule_evidence --audit-id icmarkets-xauusd-historical-event-evidence-local-01
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_historical_event_schedule_evidence -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means five focused tests and 378 total tests end in `OK`, pip prints
+`No broken requirements found.`, compilation has no traceback, and collection
+prints `PARTIAL_STRICT_ASOF_EVENT_COVERAGE_AVAILABLE`.
+
+Common failures:
+
+- `already exists`: choose a new audit ID; immutable evidence is not replaced;
+- `download failed`: internet, TLS, provider availability, or an official
+  site's temporary access policy blocked the request;
+- `contract text is incomplete` or `lacks exactly one`: an official page no
+  longer matches the frozen contract, so the collector stops safely;
+- `hash mismatch`: a locked input or retained page changed;
+- `Permission denied`: Windows ACLs blocked a generated artifact;
+- partial coverage is expected: unverifiable early-May/June rows stay
+  NO_TRADE instead of being backdated.
+
+## Integrate historical event evidence into the regime adapter (2 August 2026)
+
+This command needs no `.env`, network, MT5 login, broker account, or API key.
+The canonical v3 artifact already exists; do not reuse its ID.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Inspect the canonical real result:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\features\xauusd\regime_adaptive\icmarkets-xauusd-regime-adaptive-event-evidence-v3-20260802-01\quality_report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['checkpoint_annotation_rows'], r['usable_chronology_annotations'], r['event_context_known_annotations']); print(r['model_row_eligible_annotations'], r['eligible_unique_checkpoints'], r['eligible_by_role']); print(r['in_fold_eligibility_reasons']); print(r['by_role']); print(r['source_feature_values_opened'], r['source_outcome_tables_opened'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected key result:
+
+```text
+status=BLOCKED_NO_ELIGIBLE_CALIBRATION_OR_VALIDATION_ROWS
+annotations=56520 in_fold=36684 known=29340 eligible=11024
+eligible_fit=11024 eligible_calibration=0 eligible_validation=0
+features_opened=False outcomes_opened=False training=False orders=False
+```
+
+Hash-verify the canonical artifact:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.regime_adaptive_datasets import load_regime_adaptive_dataset; p=Path(r'data\features\xauusd\regime_adaptive\icmarkets-xauusd-regime-adaptive-event-evidence-v3-20260802-01'); m=load_regime_adaptive_dataset(p); print(m['dataset_id'],m['files']['checkpoint_annotations']['row_count'],m['ml_training_performed'],m['orders_enabled'])"
+```
+
+To exercise the integration again, use a new immutable local ID:
+
+```powershell
+python -m trading_app.services.regime_adaptive_evidence_adapter --dataset-id icmarkets-xauusd-regime-adaptive-event-evidence-local-01
+```
+
+Expected status is still the documented blocker, not a Python failure:
+
+```text
+status=BLOCKED_NO_ELIGIBLE_CALIBRATION_OR_VALIDATION_ROWS
+eligible_fit=11024 eligible_calibration=0 eligible_validation=0
+next_action=AUDIT_SUPPORT_AND_DRIFT_REJECTIONS_BY_ROLE_REGIME_AND_FEATURE_WITHOUT_OUTCOMES_OR_RETUNING
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_regime_adaptive_evidence_adapter tests.test_regime_adaptive_dataset tests.test_historical_event_schedule_evidence -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 12 focused tests and 381 total tests end in `OK`, pip prints
+`No broken requirements found.`, compilation has no traceback, and hash
+verification prints `56520 False False`.
+
+Common failures:
+
+- `already exists`: choose a new dataset ID; never overwrite v3;
+- `bound to a different adapter`: event evidence and base adapter hashes do
+  not match;
+- `base adapter is not the reviewed all-unknown artifact`: the wrong base
+  adapter was selected;
+- `missing checkpoint` or `internally inconsistent`: coverage is incomplete
+  or contradictory and cannot authorize rows;
+- zero calibration/validation eligibility is the measured research blocker,
+  not a command or installation error;
+- do not use the superseded v2 artifact for readiness conclusions.
+
+## Audit regime support and PSI drift capacity (2 August 2026)
+
+No `.env`, network, broker login, MT5 terminal, API key, target file, or model
+is needed. The canonical audit already exists; do not reuse its ID.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Inspect the canonical result:
+
+```powershell
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\regime_support_drift_audits\icmarkets-xauusd-regime-support-drift-v2-20260802-01\report.json'); r=json.loads(p.read_text()); e=r['evaluation']; print(r['interpretation']); print(e['gate_survival']); print(e['support']); print(e['drift']['states']); print(e['drift']['unknown_breakdown']); print(e['drift']['prior_window_rows']); print(e['drift']['prior_window_capacity']); print(e['drift']['maximum_psi']); print(e['drift']['maximum_psi_driver_counts']); print(r['source_feature_values_opened'], r['source_outcome_tables_opened'], r['thresholds_changed'], r['ml_training_performed'], r['orders_enabled'])"
+```
+
+Expected key result:
+
+```text
+status=BLOCKED_DRIFT_GATE_HAS_ZERO_EVENT_NORMAL_EVALUATION_SURVIVORS
+evaluation_rows=18820 event_normal=13226 support_only=11686 drift_only=0
+event_support=8028 event_drift=0 all_gates=0
+median prior-window rows=9 maximum=38
+median maximum PSI=9.237446511539 block threshold=0.25
+features=False outcomes=False thresholds_changed=False training=False orders=False
+```
+
+Hash-verify the audit:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.regime_support_drift_audits import load_regime_support_drift_audit; p=Path(r'data\research\xauusd\regime_support_drift_audits\icmarkets-xauusd-regime-support-drift-v2-20260802-01'); m=load_regime_support_drift_audit(p); print(m['audit_id'],m['thresholds_changed'],m['ml_training_performed'],m['orders_enabled'])"
+```
+
+To exercise the audit again, use a new immutable ID:
+
+```powershell
+python -m trading_app.services.regime_support_drift_audit --audit-id icmarkets-xauusd-regime-support-drift-local-01
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_regime_support_drift_audit tests.test_regime_adaptive_evidence_adapter -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 7 focused tests and 385 total tests end in `OK`, pip prints
+`No broken requirements found.`, compilation has no traceback, and artifact
+verification prints three `False` safety values.
+
+Common failures:
+
+- `already exists`: use a new audit ID; never overwrite the canonical v2;
+- `does not have the reviewed evaluation-row block`: the wrong adapter was
+  selected;
+- `changed after event integration` or `hash mismatch`: lineage changed and
+  the diagnostic stops safely;
+- `drift audit thresholds are invalid`: protocol thresholds are inconsistent;
+- `drift_only=0` is the measured methodology blocker, not a Python error;
+- do not use the first superseded audit because it lacks UNKNOWN-cause detail.
+
+## Inspect the locked revised drift-capacity protocol (2 August 2026)
+
+This step needs no `.env`, network, broker login, MT5 terminal, API key,
+target/outcome data, or model training. The canonical ID already exists; do
+not run the lock command again with that ID.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Hash-verify and inspect the canonical protocol:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.revised_regime_drift_protocols import load_revised_regime_drift_protocol; p=load_revised_regime_drift_protocol(Path(r'data\research_protocols\xauusd\revised_regime_drift\icmarkets-xauusd-revised-drift-capacity-v1-20260802-01')); d=p['replacement_drift']; print(p['protocol_id']); print(p['protocol_sha256']); print(d['method_id'], d['grouping'], d['maximum_current_age_hours'], d['minimum_current_observations']); print(p['interpretation']); print(p['ml_training_performed'], p['orders_enabled'])"
+```
+
+Expected key output:
+
+```text
+icmarkets-xauusd-revised-drift-capacity-v1-20260802-01
+669d1d0b1907156142645bd00436db744dfc2a3e6e4b1e7f1ca298d93d267c8e
+SESSION_LEVEL_TRAILING_168H_FIT_QUINTILE_PSI_V1 SESSION_BUCKET_ONLY 168 100
+status=REVISED_REGIME_DRIFT_CAPACITY_RULES_LOCKED
+False False
+```
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_revised_regime_drift_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 5 focused tests and 390 total tests end in `OK`, pip prints
+`No broken requirements found.`, compilation prints no traceback, and the
+artifact inspection ends in `False False` for training and orders.
+
+Only if intentionally exercising immutable creation, choose a new local ID:
+
+```powershell
+python -m trading_app.services.lock_revised_regime_drift_protocol --protocol-id icmarkets-xauusd-revised-drift-capacity-local-01 --reviewed-at 2026-08-02T00:00:00+00:00
+```
+
+Common failures:
+
+- `already exists`: the ID is immutable; inspect the canonical artifact or
+  choose a new local ID;
+- `Permission denied`: the process cannot read a generated data artifact;
+  close software holding that file and retry from the repository root;
+- `diagnostic evidence changed`: the command was pointed at a different audit;
+- `bound to a different adapter`: source hashes do not match;
+- `hash mismatch`: an input or protocol file changed after it was written;
+- the protocol being locked does not mean the new gate passed, and it does not
+  mean any model is approved. The next adapter rerun measures that.
+
+## Inspect the revised drift adapter and capacity result (2 August 2026)
+
+No `.env`, MT5 login, broker account, API key, or network connection is needed.
+The canonical artifact already exists; do not reuse its immutable ID.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Hash-verify and inspect the canonical result:
+
+```powershell
+python -c "import json,pathlib; from trading_app.data_storage.regime_adaptive_datasets import load_regime_adaptive_dataset; p=pathlib.Path(r'data\features\xauusd\regime_adaptive\icmarkets-xauusd-regime-adaptive-revised-drift-v1-20260802-01'); m=load_regime_adaptive_dataset(p); r=json.loads((p/'quality_report.json').read_text()); print(m['dataset_id'],m['files']['checkpoint_annotations']['row_count']); print(r['interpretation']); print(r['reference_capacity']); print(r['eligible_by_role']); print(r['eligible_by_fold_horizon_role']); print(r['drift_states']); print(r['gate_survival']); print(r['capacity_gate_failures']); print(r['maximum_psi_driver_counts']); print(r['source_feature_values_opened'],r['source_outcome_tables_opened'],r['ml_training_performed'],r['orders_enabled'])"
+```
+
+Expected key result:
+
+```text
+status=REVISED_DRIFT_CAPACITY_GATE_FAILED_BRANCH_CLOSED
+annotations=56520
+eligible FIT=11024 CALIBRATION=0 VALIDATION=22
+BLOCK=18336 WARNING=484
+event_and_support=8028 all_gates=22
+feature_values_opened=True outcomes_opened=False training=False orders=False
+```
+
+The `True` feature flag is intentional: the five market-condition columns had
+to be read to recompute PSI. It does not mean labels, targets, P&L, or outcomes
+were opened.
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_revised_regime_drift_adapter tests.test_revised_regime_drift_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 10 focused tests and 395 total tests end in `OK`, pip prints
+`No broken requirements found.`, and compilation has no traceback.
+
+Only to exercise creation again, use a new local immutable ID:
+
+```powershell
+python -m trading_app.services.revised_regime_drift_adapter --dataset-id icmarkets-xauusd-regime-adaptive-revised-drift-local-01
+```
+
+Common failures:
+
+- `already exists`: inspect the canonical result or choose a new local ID;
+- `feature snapshots changed`: a hash-bound source file no longer matches;
+- `session differs from frozen annotation`: source features and adapter do not
+  describe the same checkpoint;
+- `CAPACITY_UNKNOWN`: fewer than the locked 500 FIT or 100 recent rows, or a
+  required feature is missing;
+- `FAILED_BRANCH_CLOSED` is a valid research conclusion, not a Python error.
+
+## Inspect the locked weekly rolling adaptation protocol (2 August 2026)
+
+This step needs no `.env`, MT5 login, broker account, network, or API key. The
+canonical protocol already exists; do not reuse its immutable ID.
+
+Activate the environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Hash-verify and inspect the canonical protocol:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.rolling_walk_forward_adaptation_protocols import load_rolling_walk_forward_adaptation_protocol; p=load_rolling_walk_forward_adaptation_protocol(Path(r'data\research_protocols\xauusd\rolling_walk_forward_adaptation\icmarkets-xauusd-weekly-rolling-adaptation-v1-20260802-01')); print(p['protocol_id']); print(p['protocol_sha256']); print(p['interpretation']); print(len(p['chronology']['folds']),p['chronology']['training_lookback_days'],p['chronology']['refit_step_days']); print(p['forecast_contract']['sides'],p['forecast_contract']['final_entry_decisions']); print(p['source_feature_values_opened'],p['source_target_values_opened'],p['ml_training_performed'],p['orders_enabled'])"
+```
+
+Expected key output:
+
+```text
+icmarkets-xauusd-weekly-rolling-adaptation-v1-20260802-01
+013c0d2a1a854a5bd4eb23dd982767a300bd30147da99672949dcf1cfd262345
+status=WEEKLY_ROLLING_ADAPTATION_RULES_LOCKED
+7 28 7
+['LONG', 'SHORT'] ['LONG', 'SHORT', 'WAIT', 'NO_TRADE']
+False False False False
+```
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_rolling_walk_forward_adaptation_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 5 focused tests and 400 total tests end in `OK`, pip prints
+`No broken requirements found.`, and compilation has no traceback.
+
+Only to exercise immutable creation, choose a new local ID:
+
+```powershell
+python -m trading_app.services.lock_rolling_walk_forward_adaptation_protocol --protocol-id icmarkets-xauusd-weekly-rolling-adaptation-local-01 --reviewed-at 2026-08-02T00:00:00+00:00
+```
+
+Common failures:
+
+- `already exists`: inspect the canonical artifact or choose a new local ID;
+- `source branch is not the reviewed closure`: the wrong predecessor artifact
+  was supplied;
+- `feature snapshots changed`: the source no longer matches its locked hash;
+- `event evidence hash mismatch`: an official page or normalized coverage file
+  changed after collection;
+- `closed-branch evidence changed`: the protocol is being built from different
+  results and stops rather than silently changing its premise.
+
+## Inspect weekly rolling metadata feasibility (2 August 2026)
+
+No `.env` change, MT5 login, broker login, network connection, or API key is
+needed. The canonical immutable artifact already exists, so do not rerun its
+creation command with the same dataset ID.
+
+Activate the existing Windows environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Hash-verify the artifact and its sealed capabilities:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.rolling_walk_forward_metadata import load_rolling_walk_forward_metadata; p=Path(r'data\features\xauusd\rolling_walk_forward_metadata\icmarkets-xauusd-weekly-rolling-metadata-v1-20260802-01'); m=load_rolling_walk_forward_metadata(p); print('hash_verified',m['dataset_id'],m['files']['checkpoint_annotations']['row_count']); print({k:m[k] for k in ('source_target_values_opened','source_outcome_tables_opened','ml_training_performed','pnl_calculated','mt5_connected','orders_enabled')})"
+```
+
+Expected key output:
+
+```text
+hash_verified icmarkets-xauusd-weekly-rolling-metadata-v1-20260802-01 197820
+{'source_target_values_opened': False, ..., 'orders_enabled': False}
+```
+
+Inspect the research conclusion and surviving row totals:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\features\xauusd\rolling_walk_forward_metadata\icmarkets-xauusd-weekly-rolling-metadata-v1-20260802-01\report.json'); r=json.loads(p.read_text()); print(r['interpretation']); print(r['eligible_by_role']); print(r['drift_states']); print('gate_failures',len(r['metadata_gate_failures']))"
+```
+
+Expected key output:
+
+```text
+status: WEEKLY_ROLLING_METADATA_GATE_FAILED_BRANCH_CLOSED
+eligible_by_role: FIT 35678, CALIBRATION 650, VALIDATION 88
+drift_states: BLOCK 27620, OK 12, WARNING 2712
+gate_failures 30
+```
+
+Run focused and full project verification:
+
+```powershell
+python -m unittest tests.test_rolling_walk_forward_metadata tests.test_rolling_walk_forward_adaptation_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 10 focused tests and all project tests end in `OK`, pip prints
+`No broken requirements found.`, and compilation prints no traceback.
+
+Only if code-level creation needs to be exercised again, choose a new local ID:
+
+```powershell
+python -m trading_app.services.rolling_walk_forward_metadata --dataset-id icmarkets-xauusd-weekly-rolling-metadata-local-01
+```
+
+Common failures:
+
+- `already exists`: the immutable ID is already used; inspect it or choose a
+  genuinely new local ID;
+- `feature snapshots changed`: source features no longer match the locked hash;
+- `event coverage does not match feature checkpoints`: strict event evidence
+  is missing, duplicated, or misaligned;
+- `FAILED_BRANCH_CLOSED`: the program worked and reached a negative research
+  conclusion; this is not a Python setup failure.
+
+## Inspect the weekly rolling branch closeout (2 August 2026)
+
+No `.env`, MT5 login, network connection, or API key is needed. The canonical
+closeout already exists; do not rerun its creation with the same immutable ID.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+Hash-verify the canonical closeout:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.rolling_walk_forward_closeouts import load_rolling_walk_forward_closeout; p=Path(r'data\research\xauusd\rolling_walk_forward_closeouts\icmarkets-xauusd-weekly-rolling-closeout-v1-20260802-01'); m=load_rolling_walk_forward_closeout(p); print('hash_verified',m['closeout_id']); print({k:m[k] for k in ('source_feature_values_opened','source_target_values_opened','source_outcome_tables_opened','ml_training_performed','pnl_calculated','mt5_connected','orders_enabled')})"
+```
+
+Expected key output:
+
+```text
+hash_verified icmarkets-xauusd-weekly-rolling-closeout-v1-20260802-01
+all printed safety values are False
+```
+
+Inspect the closeout decision:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\research\xauusd\rolling_walk_forward_closeouts\icmarkets-xauusd-weekly-rolling-closeout-v1-20260802-01\report.json'); r=json.loads(p.read_text()); print(r['branch']); print(r['verified_failure']); print(r['decision']); print(r['future_research_boundary'])"
+```
+
+Expected key output includes:
+
+```text
+WEEKLY_ROLLING_BRANCH_CLOSED
+gate_failure_count: 30
+target_join_allowed: False
+model_training_allowed: False
+threshold_relaxation_allowed: False
+NO_MODEL_APPROVED_FOR_TRADING
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_rolling_walk_forward_closeout -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 5 focused tests and all 410 project tests end in `OK`, pip prints
+`No broken requirements found.`, and compilation/diff checks have no errors.
+
+Only to exercise creation with the same verified inputs, use a new local ID:
+
+```powershell
+python -m trading_app.services.close_rolling_walk_forward_branch --closeout-id icmarkets-xauusd-weekly-rolling-closeout-local-01
+```
+
+Common failures:
+
+- `already exists`: the immutable ID has already been used;
+- `hash mismatch`: a bound artifact changed after it was recorded;
+- `metadata does not reference this protocol`: unrelated evidence was supplied;
+- `refuses metadata that passed its gate`: a successful branch cannot be
+  falsely recorded as failed;
+- `unsafe ... flag`: targets, outcomes, training, MT5, or orders were opened and
+  the closeout stopped instead of hiding that state.
+
+## Inspect the information-direction decision (2 August 2026)
+
+No `.env`, MT5 login, network call, or API key is needed for this completed
+decision. Do not recreate the canonical immutable ID.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+Hash-verify the decision and safety flags:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.information_direction_decisions import load_information_direction_decision; p=Path(r'data\research\xauusd\information_direction_decisions\icmarkets-xauusd-information-direction-v1-20260802-01'); m=load_information_direction_decision(p); print('hash_verified',m['decision_id']); print({k:m[k] for k in ('source_metadata_opened','prior_development_reports_opened','source_feature_values_opened','source_target_values_opened','source_outcome_tables_opened','ml_training_performed','mt5_connected','orders_enabled')})"
+```
+
+Expected key output:
+
+```text
+hash_verified icmarkets-xauusd-information-direction-v1-20260802-01
+source_metadata_opened=True
+prior_development_reports_opened=True
+all feature/target/outcome/training/MT5/order flags=False
+```
+
+Inspect the four candidate directions and final selection:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\research\xauusd\information_direction_decisions\icmarkets-xauusd-information-direction-v1-20260802-01\report.json'); r=json.loads(p.read_text()); print(r['status'],r['selected_direction'],r['selected_scope']); [print(x['direction_id'],x['status'],x['observed'],x['failure_reasons']) for x in r['directions']]; print(r['decision'])"
+```
+
+Expected conclusion:
+
+```text
+NO_NEW_MODEL_BRANCH_READY_CROSS_ASSET_PROBE_SELECTED
+INTRADAY_CROSS_ASSET_CONTEXT FEASIBILITY_PROBE_ONLY
+new_model_branch_ready=False
+new_model_training_allowed=False
+next_action=BUILD_READ_ONLY_MT5_CROSS_ASSET_AVAILABILITY_PROBE
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_information_direction_selection -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 5 focused tests and all 415 project tests end in `OK`, pip prints
+`No broken requirements found.`, and compilation/diff checks have no errors.
+
+Only to exercise the metadata-only selection again, use a new local ID:
+
+```powershell
+python -m trading_app.services.select_information_direction --decision-id icmarkets-xauusd-information-direction-local-01
+```
+
+Common failures:
+
+- `already exists`: the immutable decision ID is already used;
+- `hash mismatch`: a declared evidence artifact changed;
+- `weekly branch must be formally closed`: the required predecessor closeout
+  is absent or inconsistent;
+- `prospective outcomes must remain sealed`: future outcomes were opened and
+  selection stops;
+- `NOT_READY` is a valid evidence conclusion, not a Python error.
+
+## Inspect or rerun the IC Markets cross-asset availability probe (3 August 2026)
+
+Open the repository root in VS Code, select `venv\Scripts\python.exe` as the
+Python interpreter, and use the VS Code PowerShell terminal:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+The canonical corrected artifact already exists. Hash-verify it without
+connecting to MT5:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.cross_asset_availability import load_cross_asset_availability; p=Path(r'data\research\xauusd\cross_asset_availability\icmarkets-xauusd-cross-asset-availability-20260803-02'); m=load_cross_asset_availability(p); print('hash_verified',m['probe_id']); print({k:m[k] for k in ('price_values_persisted','source_target_values_opened','source_outcome_tables_opened','ml_training_performed','pnl_calculated','orders_enabled')})"
+```
+
+Inspect the conclusion and exact symbols:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\research\xauusd\cross_asset_availability\icmarkets-xauusd-cross-asset-availability-20260803-02'); r=json.loads((p/'report.json').read_text()); print(r['status']); print(r['available_categories'],r['missing_categories'],r['probe_failures']); [print(x['category'],x['broker_symbol'],x['proxy_semantics'],[(a['timeframe'],a['bar_count'],a['first_bar_time'],a['last_bar_time'],a['cap_reached']) for a in x['history_availability']]) for x in map(json.loads,(p/'candidates.jsonl').read_text().splitlines())]"
+```
+
+Expected key output:
+
+```text
+CROSS_ASSET_AVAILABILITY_MEASURED_REVIEW_REQUIRED
+available categories: EQUITY_RISK, SILVER, USD_DXY_PROXY, YIELD_PROXY
+missing categories: none
+failures: none
+symbols: DXY_U6, UST10Y_U6, UST30Y_U6, XAGUSD, US500, US30
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_cross_asset_availability tests.test_real_mt5_gateway tests.test_fake_mt5_gateway -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 23 focused tests and all 421 project tests end in `OK`, pip
+prints `No broken requirements found.`, and compilation prints no traceback.
+
+Only if a fresh real-terminal measurement is needed, log MT5 into the IC
+Markets Standard demo account, keep the existing IC Markets `.env` block, and
+choose a new immutable ID:
+
+```powershell
+python -m trading_app.services.mt5_cross_asset_probe --probe-id icmarkets-xauusd-cross-asset-availability-local-01 --max-bars 20000 --max-aliases-per-category 2
+```
+
+The command normally takes tens of seconds. It reads the symbol catalog and
+native history arrays, then saves only counts/timestamps. It does not save OHLC
+prices or place trades.
+
+Common failures:
+
+- `IPC initialize failed`: MT5 is closed, the Python/terminal architecture does
+  not match, or the terminal path is not discoverable;
+- `does not match configured broker`: MT5 is logged into Exness or another
+  broker while `.env` says IC Markets;
+- `already exists`: the immutable probe ID was already used; inspect it or use
+  a genuinely new ID;
+- `AVAILABLE` plus `cap_reached=True`: at least that many bars exist; it is not
+  the oldest available timestamp;
+- `CROSS_ASSET_AVAILABILITY_MEASURED_REVIEW_REQUIRED`: successful feasibility
+  result, not model or trading approval.
+
+## Inspect the locked cross-asset collection protocol (3 August 2026)
+
+No MT5 login, API key, network call, or `.env` change is needed to inspect the
+completed protocol.
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+```
+
+Hash-verify the canonical protocol:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.cross_asset_collection_protocols import load_cross_asset_collection_protocol; p=Path(r'data\research_protocols\xauusd\cross_asset_collection\icmarkets-xauusd-cross-asset-collection-v1-20260803-01'); x=load_cross_asset_collection_protocol(p); print('hash_verified',x['protocol_id']); print(x['protocol_sha256']); print(x['status'])"
+```
+
+Expected output includes:
+
+```text
+hash_verified icmarkets-xauusd-cross-asset-collection-v1-20260803-01
+418b7dd912c85785142f0c4362875582dad550919eabe1d1d104ee5d70ab681a
+LOCKED_RAW_COLLECTION_ONLY_ROLL_AUDIT_REQUIRED
+```
+
+Inspect the selected feeds, rules, and safety flags:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.cross_asset_collection_protocols import load_cross_asset_collection_protocol; x=load_cross_asset_collection_protocol(Path(r'data\research_protocols\xauusd\cross_asset_collection\icmarkets-xauusd-cross-asset-collection-v1-20260803-01')); print('required',[(r['category'],r['broker_symbol']) for r in x['sources']['required']]); print('auxiliary',[(r['category'],r['broker_symbol']) for r in x['sources']['auxiliary']]); print('chronology',x['chronology']); print('roll',x['futures_roll']); print('safety',{k:x[k] for k in ('source_price_values_opened','source_target_values_opened','source_outcome_tables_opened','ml_training_performed','pnl_calculated','mt5_connected','orders_enabled')})"
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_cross_asset_collection_protocol tests.test_cross_asset_availability tests.test_real_mt5_gateway tests.test_fake_mt5_gateway -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 28 focused tests and all 426 project tests end in `OK`, pip
+prints `No broken requirements found.`, and compilation prints no traceback.
+
+The canonical ID is already used. Do not rerun it. To exercise the lock with
+the same verified availability evidence, use a new local-only ID:
+
+```powershell
+python -m trading_app.services.lock_cross_asset_collection_protocol --protocol-id icmarkets-xauusd-cross-asset-collection-local-01
+```
+
+Expected output includes:
+
+```text
+status=LOCKED_RAW_COLLECTION_ONLY_ROLL_AUDIT_REQUIRED
+required=DXY_U6,UST10Y_U6,XAGUSD,US500
+auxiliary=UST30Y_U6,US30
+native=M1 derive=M5,M15,H1
+training=False pnl=False orders=False
+```
+
+Common failures:
+
+- `already exists`: immutable protocol ID reuse was blocked;
+- `file hash mismatch`: the bound availability evidence or protocol changed;
+- `probe failures`: the source availability artifact is not clean enough to
+  lock;
+- `missing a locked symbol`: the exact required/auxiliary catalog evidence is
+  absent;
+- `content hash mismatch`: a protected rule was edited after locking;
+- `ROLL_AUDIT_REQUIRED` is expected and means raw collection can be built, but
+  feature joining and model training are still forbidden.
+
+## Collect locked cross-asset M1 context in resumable batches (3 August 2026)
+
+Open the repository root in VS Code, select `venv\Scripts\python.exe` as the
+interpreter, and open a PowerShell terminal. MT5 must be open and logged into
+the IC Markets **Standard demo** account for `collect`; `status` needs no MT5.
+
+Activate and verify the local environment:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from trading_app.config import load_settings; s=load_settings(); print(s.broker_name, s.broker_symbol, s.account_type, s.broker_pricing_type.value, s.mt5_history_offset_mode.value)"
+```
+
+Expected configuration output:
+
+```text
+ICMarkets XAUUSD demo STANDARD ICMARKETS_US_DST
+```
+
+Run exactly one first smoke batch. Six means one seven-day request for each
+locked symbol, not six days and not six trades:
+
+```powershell
+python -m trading_app.services.mt5_cross_asset_m1 collect --collection-id icmarkets-xauusd-cross-asset-m1-development-01 --max-new-chunks 6
+```
+
+Expected output shape:
+
+```text
+cross-asset chunk symbol=DXY_U6 id=20240910-20240917-m1 status=... bars=... quality=... error=...
+...
+cross-asset collection id=icmarkets-xauusd-cross-asset-m1-development-01 saved=.../564 remaining=... bars=... complete=False
+features=False targets=False outcomes=False training=False pnl=False orders=False
+report=data\raw\mt5\xauusd\cross_asset_context\icmarkets-xauusd-cross-asset-m1-development-01\collection_report.json
+```
+
+`WRITTEN` means that symbol/date chunk was downloaded, compressed, hashed, and
+saved. `UNAVAILABLE` means MT5 returned no M1 history for that exact dated
+contract and date range. `FAILED` means validation, terminal, or malformed-data
+failure. `complete=False` is expected after the first six requests.
+
+Verify saved chunks without connecting to MT5:
+
+```powershell
+python -m trading_app.services.mt5_cross_asset_m1 status --collection-id icmarkets-xauusd-cross-asset-m1-development-01
+```
+
+Run implementation tests:
+
+```powershell
+python -m unittest tests.test_cross_asset_m1 tests.test_cross_asset_collection_protocol tests.test_cross_asset_availability tests.test_real_mt5_gateway tests.test_fake_mt5_gateway -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 34 focused tests and all 432 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing. Those are
+engineering checks; the real six-request output establishes broker coverage.
+
+After that result is reviewed, the same immutable ID can resume with a larger
+bounded batch:
+
+```powershell
+python -m trading_app.services.mt5_cross_asset_m1 collect --collection-id icmarkets-xauusd-cross-asset-m1-development-01 --max-new-chunks 60
+```
+
+Do not run the unlimited form yet. `--max-new-chunks 0` requests all remaining
+work and may be lengthy and large.
+
+Common failures:
+
+- `cross-asset protocol is locked to ICMarkets STANDARD pricing`: `.env` is not
+  using the Standard account contract;
+- `does not match configured broker`: the MT5 terminal and `.env` identify
+  different brokers;
+- `futures symbol lacks broker start/expiration metadata`: the terminal does
+  not expose enough contract information for that futures alias;
+- `MT5 returned no M1 bars`: that exact contract/date range is unavailable;
+- `chunk hash mismatch`: a saved gzip file changed and resumption stopped;
+- `collection_id already exists with a different ... request`: an existing ID
+  cannot be reused for changed settings or protocol;
+- `IPC initialize failed`: MT5 is closed, undiscoverable, or incompatible with
+  the active Python process.
+
+## Inventory historical cross-asset futures contracts (6 August 2026)
+
+The existing smoke artifact has `0/564` chunks. Do not run the large collector
+again yet. First identify whether IC Markets exposes dated DXY and Treasury
+contracts that could cover the requested development window.
+
+Open MT5 and log into the IC Markets **Standard demo** account. In the VS Code
+PowerShell terminal run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from trading_app.config import load_settings; s=load_settings(); print(s.broker_name, s.broker_symbol, s.account_type, s.broker_pricing_type.value, s.mt5_history_offset_mode.value)"
+python -m trading_app.services.mt5_cross_asset_contract_inventory --inventory-id icmarkets-xauusd-contract-inventory-20260806-01
+```
+
+Expected configuration line:
+
+```text
+ICMarkets XAUUSD demo STANDARD ICMARKETS_US_DST
+```
+
+The inventory command reads symbol names and contract metadata only. It should
+finish in seconds and print one of these statuses:
+
+- `CONTRACT_CHAIN_METADATA_READY_FOR_HISTORY_PROBE`: contract dates appear to
+  cover the window; bar history must still be probed;
+- `HISTORICAL_CONTRACT_CHAIN_NOT_DISCOVERED`: one or more futures roots do not
+  have a complete historical date chain in the MT5 catalog;
+- `LOCKED_CONTEXT_SYMBOLS_MISSING`: an exact locked context alias is absent.
+
+Expected output shape:
+
+```text
+contract inventory status=... candidates=... ready=...
+  root=DXY status=... aliases=... overlapping=...
+  root=UST10Y status=... aliases=... overlapping=...
+  root=UST30Y status=... aliases=... overlapping=...
+missing_locked=...
+prices=False targets=False outcomes=False training=False pnl=False orders=False
+wrote cross-asset contract inventory data\research\xauusd\cross_asset_contract_inventory\icmarkets-xauusd-contract-inventory-20260806-01
+```
+
+Inspect the immutable result without MT5:
+
+```powershell
+python -c "import json,pathlib; p=pathlib.Path(r'data\research\xauusd\cross_asset_contract_inventory\icmarkets-xauusd-contract-inventory-20260806-01'); r=json.loads((p/'report.json').read_text()); print(r['status']); print(r['missing_locked_symbols']); [print(x) for x in r['families']]; print('history',r['actual_bar_history_verified'],'continuous',r['continuous_price_series_built'],'training',r['ml_training_performed'],'orders',r['orders_enabled'])"
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_cross_asset_contract_inventory tests.test_cross_asset_m1 tests.test_cross_asset_collection_protocol tests.test_cross_asset_availability tests.test_real_mt5_gateway tests.test_fake_mt5_gateway -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 38 focused tests and all 436 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing.
+
+Common failures:
+
+- `IPC initialize failed`: MT5 is closed or its executable cannot be found;
+- `does not match configured broker`: the terminal login and `.env` disagree;
+- `already exists`: immutable inventory IDs cannot be reused; inspect the
+  existing result or use a genuinely new ID;
+- `HISTORICAL_CONTRACT_CHAIN_NOT_DISCOVERED` is a valid research result, not a
+  software crash;
+- `ready=True` does not prove bars exist and does not approve model training.
+
+## Inspect the locked hybrid context protocol (6 August 2026)
+
+The real inventory found no usable historical DXY/Treasury futures chain. Do
+not run the old six-symbol, 564-chunk collector. The replacement protocol uses
+existing point-in-time FRED daily context plus native IC Markets M1 history for
+XAGUSD, US500, and US30.
+
+The canonical protocol is already created. Inspect it without MT5 or network
+access:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from pathlib import Path; from trading_app.data_storage.cross_asset_hybrid_protocols import load_hybrid_context_protocol; p=Path(r'data\research_protocols\xauusd\cross_asset_hybrid\icmarkets-xauusd-hybrid-context-v1-20260806-01'); x=load_hybrid_context_protocol(p); print(x['status']); print(x['protocol_sha256']); print([(r['provider'],r['series_or_symbol']) for r in x['sources']['required']]); print(x['superseded_futures_route']['decision']); print(x['ml_training_performed'],x['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+LOCKED_HYBRID_COLLECTION_ONLY_QUALITY_AUDIT_REQUIRED
+f929a544ee9d9d739f7dec0b8feaf18345929b1363833c6223159f5123bfaca5
+[('FRED', 'DTWEXBGS'), ('FRED', 'DGS10'), ('MT5', 'XAGUSD'), ('MT5', 'US500')]
+REJECT_ICMARKETS_FUTURES_HISTORY_ROUTE
+False False
+```
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_cross_asset_hybrid_protocol tests.test_cross_asset_contract_inventory tests.test_cross_asset_m1 tests.test_cross_asset_collection_protocol tests.test_cross_asset_availability tests.test_real_mt5_gateway tests.test_fake_mt5_gateway -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 41 focused tests and all 439 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing. `git status`
+may show the existing research work; it should never show `.env` or generated
+`data/` artifacts.
+
+Common failures:
+
+- `protocol artifact hash mismatch`: one of the immutable protocol files was
+  changed after creation;
+- `inventory evidence hash mismatch`: the real broker inventory no longer
+  matches the evidence locked into the protocol;
+- `FRED manifest ... mismatch`: the vintage artifact changed or is incomplete;
+- `protocol directory does not exist`: the canonical generated artifact is
+  absent from this clone and must be recreated from the same verified evidence;
+- `HISTORICAL_CONTRACT_CHAIN_NOT_DISCOVERED` is the accepted source decision,
+  not a Python failure and not a failed trading model.
+
+There is no new MT5 collection command for the operator in this implementation.
+MT5 may remain open, but the next code change will introduce the restricted
+XAGUSD/US500/US30 collector and its quality audit.
+
+## Collect and audit hybrid MT5 context (6 August 2026)
+
+The restricted collector is implemented. It can request only XAGUSD, US500,
+and US30 from the locked hybrid protocol. The canonical collection already has
+the first three real chunks, so do not use a new collection ID.
+
+Confirm the active local settings without printing credentials:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from trading_app.config import load_settings; s=load_settings(); print(s.broker_name, s.broker_symbol, s.account_type, s.broker_pricing_type.value, s.mt5_history_offset_mode.value)"
+```
+
+Expected:
+
+```text
+ICMarkets XAUUSD demo STANDARD ICMARKETS_US_DST
+```
+
+With MT5 open and logged into the IC Markets Standard demo account, collect all
+remaining historical chunks and then print status:
+
+```powershell
+python -m trading_app.services.mt5_hybrid_context_m1 collect --collection-id icmarkets-xauusd-hybrid-m1-development-01 --max-new-chunks 0
+python -m trading_app.services.mt5_hybrid_context_m1 status --collection-id icmarkets-xauusd-hybrid-m1-development-01
+```
+
+`--max-new-chunks 0` means all remaining chunks, not zero chunks. The command
+is resumable: if interrupted, run the identical command again. Existing files
+are hash-verified and skipped. This downloads historical bars; it does not wait
+for live minutes and is not an order or demo-trading command.
+
+Success for the completed collection is:
+
+```text
+cross-asset collection id=icmarkets-xauusd-hybrid-m1-development-01 saved=282/282 remaining=0 ... complete=True
+features=False targets=False outcomes=False training=False pnl=False orders=False
+```
+
+Do not run the full audit until the status line says `saved=282/282`. Once that
+is confirmed, the full immutable audit command will be:
+
+```powershell
+python -m trading_app.services.hybrid_context_quality_audit --collection "data\raw\mt5\xauusd\cross_asset_context\icmarkets-xauusd-hybrid-m1-development-01" --audit-id icmarkets-xauusd-hybrid-quality-full-20260806-01
+```
+
+The existing smoke audit ID must not be reused. Immutable IDs describe the
+exact input state at creation time.
+
+Run tests and local checks:
+
+```powershell
+python -m unittest tests.test_hybrid_context_collection_quality tests.test_cross_asset_hybrid_protocol tests.test_cross_asset_contract_inventory tests.test_cross_asset_m1 tests.test_cross_asset_collection_protocol tests.test_cross_asset_availability tests.test_real_mt5_gateway tests.test_fake_mt5_gateway -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 44 focused tests and all 442 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing.
+
+Common failures:
+
+- `hybrid protocol MT5 source set changed`: the protocol no longer contains
+  exactly XAGUSD, US500, and US30 in the frozen roles;
+- `cross-asset protocol is locked to ICMarkets STANDARD pricing`: add
+  `TRADE_AI_BROKER_PRICING_TYPE=STANDARD` to local `.env` and use the Standard
+  demo login;
+- `IPC initialize failed`: MT5 is closed or cannot be discovered;
+- `does not match configured broker`: `.env` and the active terminal login
+  disagree;
+- `MT5 returned no M1 bars`: that exact source/date request is unavailable;
+- `hash mismatch`: a saved raw or derived file changed, so processing stopped;
+- `PARTIAL_COLLECTION_QUALITY_NOT_DECIDABLE`: collection is valid so far but
+  incomplete; it is not permission to train and not a rejected model;
+- `already exists`: an immutable audit ID was already used; inspect it rather
+  than overwriting it.
+
+## Inspect the completed hybrid MT5 and FRED gates (7 August 2026)
+
+The collection and both audits already exist. Do not rerun their immutable IDs.
+Inspect the completed MT5 collection offline:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m trading_app.services.mt5_hybrid_context_m1 status --collection-id icmarkets-xauusd-hybrid-m1-development-01
+```
+
+Expected:
+
+```text
+saved=282/282 remaining=0 bars=1905212 complete=True
+features=False targets=False outcomes=False training=False pnl=False orders=False
+```
+
+Inspect the FRED as-of report without rerunning it:
+
+```powershell
+python -c "from pathlib import Path; from trading_app.data_storage.hybrid_fred_asof import load_hybrid_fred_asof_audit; r=load_hybrid_fred_asof_audit(Path(r'data\research\xauusd\hybrid_fred_asof\icmarkets-xauusd-hybrid-fred-asof-20260807-01')); print(r['status']); print(r['result']['checkpoint_count']); print(r['result']['all_required_strict_coverage_fraction']); print(r['result']['all_required_fresh_coverage_fraction']); print({k:(v['fresh_coverage_fraction'],v['maximum_age_days'],v['stale_count']) for k,v in r['result']['per_series'].items()}); print(r['ml_training_performed'],r['orders_enabled'])"
+```
+
+Expected important values:
+
+```text
+FRED_ASOF_QUALITY_GATE_FAILED_STOP_BEFORE_FEATURE_JOIN
+562
+1.0
+0.6476868327402135
+False False
+```
+
+The failure is specific to DTWEXBGS freshness: 198 checkpoints are older than
+the frozen eight-day limit and its maximum age is eleven days. DGS10, DGS2, and
+DFII10 each have 100% fresh coverage and maximum age seven days.
+
+Run verification:
+
+```powershell
+python -m unittest tests.test_hybrid_fred_asof_audit tests.test_hybrid_context_collection_quality tests.test_cross_asset_hybrid_protocol tests.test_macro_asof_audit tests.test_fred_vintage_data tests.test_macro_data -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 17 focused tests and all 445 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing.
+
+Common failures:
+
+- `full MT5 hybrid quality gate has not passed`: the command was pointed at a
+  partial or failed MT5 audit;
+- `FRED snapshot manifest hash differs from locked protocol`: the macro source
+  changed and cannot be silently substituted;
+- `reconstructed common trading-day count changed`: raw MT5/XAUUSD evidence no
+  longer matches the full quality artifact;
+- `already exists`: the audit ID is immutable and must be inspected, not reused;
+- `FRED_ASOF_QUALITY_GATE_FAILED...` is the real frozen source-quality result,
+  not a Python error and not a trained-model result.
+
+There is no new operator collection command now. The next code change will lock
+a separate v2 source protocol with explicit weekly DTWEXBGS semantics while
+preserving the failed v1 result.
+
+## Inspect hybrid source protocol v2 (7 August 2026)
+
+The canonical v2 source protocol is already locked. Inspect it offline:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from pathlib import Path; from trading_app.data_storage.hybrid_source_protocols_v2 import load_hybrid_source_protocol_v2; p=Path(r'data\research_protocols\xauusd\hybrid_source_v2\icmarkets-xauusd-hybrid-source-v2-20260807-01'); x=load_hybrid_source_protocol_v2(p); print(x['status']); print(x['protocol_sha256']); print([(r['provider'],r['series_or_symbol']) for r in x['sources']['required']]); print(x['dtwexbgs_contract']); print(x['source_quality_decision']); print(x['feature_values_built'],x['ml_training_performed'],x['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+LOCKED_V2_SOURCE_QUALITY_PASSED_FEATURE_BUILD_ONLY
+7ce2514c8b45f31cb141c93f2ec946cbd840d8b2072e0dc80722c26500c5fbeb
+[('ICMARKETS_MT5', 'XAGUSD'), ('ICMARKETS_MT5', 'US500'), ('FRED_ALFRED', 'DGS10')]
+False False False
+```
+
+The DTWEXBGS contract should show:
+
+```text
+maximum_eligible_age_days: 8
+when_older_than_limit: SET_VALUE_MISSING_AND_STALE_FLAG_TRUE
+forward_fill_stale_value_allowed: False
+same_minute_trigger_allowed: False
+```
+
+Do not rerun the lock command with the same ID. The generated protocol is
+immutable and already verified.
+
+Run tests and checks:
+
+```powershell
+python -m unittest tests.test_hybrid_source_protocol_v2 tests.test_hybrid_fred_asof_audit tests.test_hybrid_context_collection_quality tests.test_cross_asset_hybrid_protocol tests.test_macro_asof_audit tests.test_fred_vintage_data tests.test_macro_data -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 20 focused tests and all 448 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing.
+
+Common failures:
+
+- `v2 requires the preserved v1 FRED failure`: the wrong FRED evidence was
+  supplied or v1 was altered;
+- `DGS10 must pass frozen freshness before v2`: the required daily yield source
+  is not safe enough for this contract;
+- `DTWEXBGS eight-day eligibility limit changed`: code or artifact attempted a
+  post-result threshold relaxation;
+- `stale DTWEXBGS forward filling is forbidden`: a stale weekly value was
+  incorrectly treated as current;
+- `file hash mismatch` or `content hash mismatch`: the immutable protocol was
+  modified;
+- `already exists`: inspect the canonical ID instead of overwriting it.
+
+No MT5 terminal or network connection is required to inspect/test v2. The next
+implementation will add the v2 feature builder and quality audit; there is no
+new operator data-collection command yet.
+
+## Inspect the completed paired v2 hybrid features (7 August 2026)
+
+The canonical dataset is already built. Do not rerun the build command with
+the same immutable ID. Activate the project and inspect it offline:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "import json; from pathlib import Path; from trading_app.data_storage.hybrid_features import load_paired_hybrid_feature_dataset; p=Path(r'data\features\xauusd\hybrid_context\icmarkets-xauusd-hybrid-features-v2-20260807-01'); m=load_paired_hybrid_feature_dataset(p); q=json.loads((p/'quality_report.json').read_text()); print(m['status'], m['row_count'], m['trading_date_count']); print(len(m['control_feature_names']), len(m['hybrid_context_feature_names']), m['treatment_feature_count']); print({k:v for k,v in q['build_counts'].items() if k in ('market_fresh:XAGUSD:M5','market_fresh:US500:M5','market_fresh:US30:M5','macro_fresh:DGS10','macro_fresh:DTWEXBGS','macro_stale:DTWEXBGS')}); print(m['source_outcome_tables_opened'],m['test_opened'],m['holdout_opened'],m['ml_training_performed'],m['pnl_calculated'],m['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+PAIRED_FEATURE_QUALITY_PASSED_ABLATION_LOCK_ALLOWED 636670 562
+51 98 149
+False False False False False False
+```
+
+The count mapping should include `macro_fresh:DTWEXBGS=485428` and
+`macro_stale:DTWEXBGS=151242`. Stale values are deliberately null; they were
+not forward-filled.
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_hybrid_feature_dataset tests.test_hybrid_source_protocol_v2 tests.test_hybrid_fred_asof_audit -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 12 focused tests and all 454 tests end with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing.
+
+The already completed build command, recorded for reproducibility, was:
+
+```powershell
+python -m trading_app.services.hybrid_feature_dataset --protocol "data\research_protocols\xauusd\hybrid_source_v2\icmarkets-xauusd-hybrid-source-v2-20260807-01" --base-features "data\features\xauusd\m1_checkpoint_features\icmarkets-xauusd-m1-features-two-year-01" --context-quality "data\research\xauusd\hybrid_context_quality\icmarkets-xauusd-hybrid-quality-full-20260806-01" --fred-asof-audit "data\research\xauusd\hybrid_fred_asof\icmarkets-xauusd-hybrid-fred-asof-20260807-01" --macro-snapshot "data\raw\macro\fred_vintages\fred-xauusd-vintages-20260703-01" --dataset-id icmarkets-xauusd-hybrid-features-v2-20260807-01
+```
+
+Do not run that exact command now because immutable output already exists. A
+new ID is appropriate only after an intentionally new locked source/protocol,
+not merely to overwrite results.
+
+Common failures:
+
+- `already exists`: the immutable dataset is already complete; inspect it;
+- `hash mismatch`: a locked source artifact changed, so the join stops;
+- `context bars are not strictly chronological`: source rows overlap or are
+  out of order;
+- `selected an incomplete future market bar`: the no-future-bar guard fired;
+- `FRED audit and macro snapshot ... mismatch`: the wrong FRED snapshot was
+  supplied;
+- `feature source unexpectedly performed ML training`: an unsafe source was
+  supplied;
+- `Access is denied`: Windows ACLs block generated data; run from the same
+  user-owned VS Code terminal or correct that folder's permissions.
+
+MT5 may be closed. No `.env` changes are needed for these offline commands.
+The next code change is to lock the paired ablation evaluation protocol; it is
+not yet a training command.
+
+## Inspect the locked paired hybrid ablation protocol (7 August 2026)
+
+The canonical protocol is already locked. Do not rerun the lock command with
+the same immutable ID. Inspect it offline:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from pathlib import Path; from trading_app.data_storage.hybrid_ablation_protocols import load_hybrid_ablation_protocol; p=Path(r'data\research_protocols\xauusd\hybrid_ablation\icmarkets-xauusd-hybrid-ablation-v1-20260807-01'); x=load_hybrid_ablation_protocol(p); a=x['experiment_arms']; print(x['status']); print(x['protocol_sha256']); print(x['feature_source']['row_count'],x['feature_source']['trading_date_count']); print(len(a['control']['features']),len(a['treatment']['features']),len(x['chronology']['folds'])); print(x['target_contract']['sides'],x['target_contract']['horizons_minutes']); print(x['gates']['branch_pass']); print(x['feature_rows_opened_during_lock'],x['development_targets_opened'],x['development_outcomes_opened'],x['test_opened'],x['holdout_opened'],x['ml_training_performed'],x['pnl_calculated'],x['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+LOCKED_BEFORE_PAIRED_HYBRID_ABLATION
+39e0384953ed79755789ab6279af1ce080a4b8c30f8caa9b9a3a6b9feaca42f1
+636670 562
+50 148 5
+['LONG', 'SHORT'] [15, 60, 240]
+AT_LEAST_ONE_LONG_AND_ONE_SHORT_SIDE_HORIZON_PACKAGE_PASS
+False False False False False False False False
+```
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_hybrid_ablation_protocol tests.test_hybrid_feature_dataset tests.test_hybrid_source_protocol_v2 -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 15 focused tests and all 460 tests finish with `OK`, pip prints
+`No broken requirements found.`, and compilation prints nothing.
+
+For reproducibility, the already completed lock command was:
+
+```powershell
+python -m trading_app.services.lock_hybrid_ablation_protocol --features "data\features\xauusd\hybrid_context\icmarkets-xauusd-hybrid-features-v2-20260807-01" --protocol-id icmarkets-xauusd-hybrid-ablation-v1-20260807-01
+```
+
+Do not run that exact command now. `already exists` means the immutable
+protocol is present and should be inspected, not overwritten.
+
+Other common failures:
+
+- `feature quality did not authorize protocol lock`: the wrong or incomplete
+  feature artifact was supplied;
+- `identical checkpoints`: the source no longer proves fair pairing;
+- `hash mismatch`: a source or protocol file changed;
+- `50/148 design`: the control/context feature schema changed;
+- `ICMarkets Standard ... commission must be zero`: a Raw-account cost was
+  incorrectly applied to this Standard-account lineage;
+- `unsafe ... flag`: an input opened outcomes, trained, calculated P&L, or
+  enabled orders before the lock.
+
+MT5 and network access are not required. There is no `.env` change or operator
+data-collection command in this step. The next implementation will build and
+audit the shared M1 screening targets; it will still not train a model.
+
+## Inspect the completed paired M1 screening targets (7 August 2026)
+
+The canonical target artifact is already built. Do not rerun the build with
+the same immutable ID. In the VS Code PowerShell terminal run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "import json; from pathlib import Path; from trading_app.data_storage.hybrid_ablation_targets import load_hybrid_ablation_target_dataset; p=Path(r'data\features\xauusd\hybrid_ablation_targets\icmarkets-xauusd-hybrid-ablation-targets-v1-20260807-01'); m=load_hybrid_ablation_target_dataset(p); q=json.loads((p/'quality_report.json').read_text()); print(m['status'],m['row_count'],m['trading_date_count']); print(q['horizon_quality']); print(q['eligible_side_horizon_packages']); print(q['branch_has_pretraining_support']); print(m['test_opened'],m['holdout_opened'],m['prospective_outcomes_opened'],m['ml_training_performed'],m['pnl_calculated'],m['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+PAIRED_M1_TARGET_QUALITY_PASSED_MODEL_FIT_ALLOWED 104121 464
+{'LONG': [15, 60, 240], 'SHORT': [15, 60, 240]}
+True
+False False False False False False
+```
+
+The horizon mapping should report 102,703, 98,457, and 81,589 complete paths
+for 15, 60, and 240 minutes respectively.
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_hybrid_ablation_target_dataset tests.test_hybrid_ablation_protocol tests.test_hybrid_feature_dataset -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 16 focused tests and all 464 project tests finish with `OK`, pip
+prints `No broken requirements found.`, and compilation prints nothing.
+
+The already completed build command, recorded only for reproducibility, was:
+
+```powershell
+python -m trading_app.services.hybrid_ablation_target_dataset --protocol "data\research_protocols\xauusd\hybrid_ablation\icmarkets-xauusd-hybrid-ablation-v1-20260807-01" --features "data\features\xauusd\hybrid_context\icmarkets-xauusd-hybrid-features-v2-20260807-01" --m1-source "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-m1-two-year-01" --dataset-id icmarkets-xauusd-hybrid-ablation-targets-v1-20260807-01
+```
+
+Do not run that exact build now. `already exists` means the immutable result is
+present and should be inspected. Other common failures:
+
+- `feature dataset differs from the locked protocol`: the wrong paired feature
+  directory was supplied;
+- `M1 target source ... is not the locked IC Markets source`: broker, symbol,
+  account, timeframe, or DST normalization differs;
+- `bars file hash mismatch`: a saved M1 chunk changed;
+- `M1 source rows are not strictly chronological`: chunks overlap, duplicate,
+  or run backwards;
+- `quality ... FAILED_STOP_BEFORE_MODEL_FIT`: at least one required
+  side/horizon target lacks the frozen fold/class support;
+- `Access is denied`: Windows permissions block generated artifacts; use the
+  same user-owned VS Code terminal that created them or repair that folder ACL.
+
+MT5 can be closed and `.env` needs no change. This step is offline and trains
+nothing. The next code implementation is the locked paired control-versus-
+treatment model runner.
+
+## Inspect the completed paired hybrid model ablation (7 August 2026)
+
+The canonical development comparison is complete. Do not rerun the training
+command with the same immutable research ID. Inspect it offline in VS Code
+PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from pathlib import Path; from trading_app.data_storage.hybrid_ablation_model_artifacts import load_hybrid_ablation_model_artifact; p=Path(r'data\models\xauusd\hybrid_ablation\icmarkets-xauusd-hybrid-ablation-model-v1-20260807-01'); m,r=load_hybrid_ablation_model_artifact(p); print(r['status']); print(r['branch_summary']); print({k:(v['package_summary']['status'],v['package_summary']['passed_fold_count'],v['package_summary']['final_two_folds_passed']) for k,v in r['groups'].items()}); print(m['test_opened'],m['holdout_opened'],m['prospective_outcomes_opened'],m['model_selected'],m['pnl_calculated'],m['shadow_mode_activated'],m['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+HYBRID_CONTEXT_ABLATION_REJECTED_ON_DEVELOPMENT
+{'passed_long_packages': [], 'passed_short_packages': [], 'status': 'REJECT'}
+False False False False False False False
+```
+
+Every group should print `REJECT`, zero passed folds, and `False` for the final
+two-fold requirement.
+
+Run focused and full verification:
+
+```powershell
+python -m unittest tests.test_hybrid_ablation_model_research tests.test_hybrid_ablation_target_dataset tests.test_calibrated_path_forecast -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 13 focused tests and all 470 project tests finish with `OK`, pip
+prints `No broken requirements found.`, and compilation prints nothing.
+
+The completed resumable training command, recorded for reproducibility, was:
+
+```powershell
+python -m trading_app.services.hybrid_ablation_model_research --protocol "data\research_protocols\xauusd\hybrid_ablation\icmarkets-xauusd-hybrid-ablation-v1-20260807-01" --features "data\features\xauusd\hybrid_context\icmarkets-xauusd-hybrid-features-v2-20260807-01" --targets "data\features\xauusd\hybrid_ablation_targets\icmarkets-xauusd-hybrid-ablation-targets-v1-20260807-01" --research-id icmarkets-xauusd-hybrid-ablation-model-v1-20260807-01
+```
+
+The first invocation reached its shell time limit after 195/300 work units.
+The second identical invocation verified and resumed those units, completed the
+remaining 105, and wrote the final artifact. That command should not be run
+again now because the immutable result already exists.
+
+Common failures:
+
+- `already exists`: the final comparison is complete; inspect it rather than
+  overwriting it;
+- `work unit was modified`: a resumable checkpoint hash failed, so results are
+  not trusted;
+- `work-unit binding changed`: the protocol/features/targets differ from the
+  run that created the checkpoint;
+- `target quality does not authorize model fitting`: the wrong or failed
+  target artifact was supplied;
+- `feature manifest changed` or `target feature binding changed`: an immutable
+  source no longer matches the locked experiment;
+- `timestamp ... not chronological` or `checkpoint ... missing`: the paired
+  control/treatment row invariant failed;
+- `REJECT` is the valid research result, not a Python/setup error.
+
+MT5 can be closed. No `.env` variable, broker login, FRED key, network call, or
+paid API is needed. The next implementation is an immutable closeout of this
+failed hybrid hypothesis, not another retuning run.
+
+## Inspect the end-to-end decision research reset (9 August 2026)
+
+The reset artifact is complete. Do not rerun the lock command with the same
+immutable protocol ID. In VS Code PowerShell, inspect it with:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from pathlib import Path; from trading_app.data_storage.end_to_end_decision_protocols import load_end_to_end_decision_protocol; p=Path(r'data\research_protocols\xauusd\end_to_end_decision\icmarkets-xauusd-end-to-end-reset-v1-20260809-01'); x=load_end_to_end_decision_protocol(p); print(x['status']); print(x['protocol_sha256']); print(x['decision_clock']); print(x['decision_problem']); print(x['implementation_boundary']); print(x['ml_training_performed'],x['test_opened'],x['holdout_opened'],x['pnl_calculated'],x['shadow_mode_activated'],x['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+LOCKED_RESET_BEFORE_DECISION_EPISODE_DATASET
+79f38a93428eec49d38cc99106cf73788353e51033ee3742f1c04101e9ab777c
+...
+False False False False False False
+```
+
+The completed lock command, recorded for reproducibility but not to be rerun
+with the same ID, was:
+
+```powershell
+python -m trading_app.services.lock_end_to_end_decision_protocol --rejected-artifact "data\models\xauusd\hybrid_ablation\icmarkets-xauusd-hybrid-ablation-model-v1-20260807-01" --blueprint "docs\trading_system_blueprint.tex" --protocol-id icmarkets-xauusd-end-to-end-reset-v1-20260809-01
+```
+
+Run the focused and complete verification suites:
+
+```powershell
+python -m unittest tests.test_end_to_end_decision_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Focused success means five tests finish with `OK`. Full-suite success is all
+475 project tests ending with `OK`; `pip check` must print
+`No broken requirements found.`, and successful compilation prints nothing.
+
+Common failures:
+
+- `Permission denied` under `data`: Windows ACLs on generated artifacts blocked
+  this process; run from the same VS Code/user context that created the data;
+- `already exists`: the immutable reset is already complete and must be
+  inspected rather than overwritten;
+- `hybrid result is not ... rejected`: the wrong prior artifact was supplied;
+- `file hash mismatch` or `content hash mismatch`: an immutable source or reset
+  was changed and must not be trusted;
+- `unsafe rejected hybrid artifact flag`: later evidence or a trading capability
+  was unexpectedly open, so the reset correctly stopped.
+
+No `.env` setting, MT5 login, FRED request, network connection, paid API, model
+training, or order operation is needed for this command. The next command to be
+implemented later will build the decision-episode dataset contract; there is no
+operator data-collection or training command to run for that step yet.
+
+## Inspect the locked decision-episode dataset contract (10 August 2026)
+
+The contract is complete. Do not rerun its lock command with the same immutable
+ID. Inspect it in VS Code PowerShell:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "from pathlib import Path; from trading_app.data_storage.decision_episode_contracts import load_decision_episode_contract; p=Path(r'data\research_protocols\xauusd\decision_episode_contract\icmarkets-xauusd-decision-episode-contract-v1-20260810-01'); c=load_decision_episode_contract(p); print(c['status']); print(c['contract_sha256']); print(c['broker_contract']); print(c['flat_decision_rows']['checkpoint'], c['open_position_supervision_rows']['checkpoint']); print(c['executable_price_rules']); print(c['implementation_boundary']); print(c['source_market_rows_opened'],c['target_values_opened'],c['ml_training_performed'],c['test_opened'],c['holdout_opened'],c['pnl_calculated'],c['orders_enabled'])"
+```
+
+Expected important output:
+
+```text
+DECISION_EPISODE_CONTRACT_LOCKED_NO_ROWS_OPENED
+b42103878858ead23a3e96137d42cea4294d39bd3988c36d33b6a109406385ed
+EACH_COMPLETED_UTC_ALIGNED_M5_BAR EACH_COMPLETED_M1_AFTER_COUNTERFACTUAL_FILL
+...
+False False False False False False False
+```
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_decision_episode_contract tests.test_end_to_end_decision_protocol -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git status --short
+```
+
+Success means 11 focused tests and all 481 project tests finish with `OK`, pip
+prints `No broken requirements found.`, and compilation prints nothing.
+
+The completed lock command, recorded for reproducibility but not to be rerun
+with the same ID, was:
+
+```powershell
+python -m trading_app.services.lock_decision_episode_contract --reset-protocol "data\research_protocols\xauusd\end_to_end_decision\icmarkets-xauusd-end-to-end-reset-v1-20260809-01" --contract-id icmarkets-xauusd-decision-episode-contract-v1-20260810-01
+```
+
+Common failures:
+
+- `already exists`: the immutable contract is already complete; inspect it;
+- `Permission denied` under `data`: run from the same Windows/VS Code user that
+  created the generated artifacts;
+- `reset does not authorize`: the wrong reset artifact was supplied;
+- `file hash mismatch`, `manifest hash mismatch`, or `content hash mismatch`:
+  an immutable artifact changed and must not be trusted;
+- `IC Markets Standard commission must be zero`: a Raw/legacy commission
+  assumption was mixed into the Standard contract;
+- `executable price side changed`: LONG/SHORT bid/ask accounting became unsafe.
+
+No `.env` edit, MT5 terminal, broker login, FRED call, network connection, paid
+API, model training, or order operation is required. The source-capacity audit
+command does not exist yet; it is the next implementation task.
+
+## Inspect the completed decision-episode source-capacity audit (10 August 2026)
+
+Open the repository root in VS Code, select
+`venv\Scripts\python.exe` as the interpreter, and run:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+python -m pip install -e .
+python -c "import json, pathlib; p=pathlib.Path(r'data\research\xauusd\decision_episode_capacity\icmarkets-xauusd-decision-episode-capacity-v1-20260810-02'); r=json.loads((p/'report.json').read_text()); c=r['capacity']; print(r['status']); print(c['m1_timestamp_count'], c['eligible_m5_checkpoint_count'], c['hourly_episode_seed_count'], c['completed_month_count'], c['walk_forward_fold_count']); print(c['tick_covered_m5_checkpoint_count'], c['tick_coverage_pct']); print({h:v['completion_pct'] for h,v in c['horizon_capacity'].items()}); print(c['gate_checks']); print(r['source_price_values_parsed'], r['target_values_opened'], r['ml_training_performed'], r['test_opened'], r['holdout_opened'], r['pnl_calculated'], r['orders_enabled'])"
+```
+
+Expected key output is status
+`CAPACITY_PASSED_SOURCE_READY_FOR_DEVELOPMENT_BUILD_PROTOCOL`, counts
+`999527 197006 15946 33 20`, tick coverage `16959 8.608367`, every gate
+`True`, and all final safety flags `False`.
+
+Run focused and complete verification:
+
+```powershell
+python -m unittest tests.test_decision_episode_capacity_audit tests.test_decision_episode_contract -v
+python -m unittest discover -s tests -v
+python -m pip check
+python -m compileall -q src tests
+git diff --check
+git status --short
+```
+
+Success means 11 focused tests and all 486 project tests finish with `OK`, pip
+prints `No broken requirements found.`, and compilation plus `git diff --check`
+print no errors. `git status --short` is informational and will list the current
+uncommitted research branch files.
+
+The completed real audit command is recorded for reproducibility. Do not rerun
+it with the same immutable ID:
+
+```powershell
+python -m trading_app.services.decision_episode_capacity_audit --contract "data\research_protocols\xauusd\decision_episode_contract\icmarkets-xauusd-decision-episode-contract-v1-20260810-01" --m1 "data\raw\mt5\xauusd\bar_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-m1-full-01" --ticks "data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-ticks-20260406-20260702-01" --audit-id icmarkets-xauusd-decision-episode-capacity-v1-20260810-02
+```
+
+Common failures:
+
+- `already exists`: the immutable audit already exists; inspect it instead;
+- `Permission denied`: the generated dataset ACL belongs to another Windows
+  process/context; use the same VS Code user that created the data;
+- `content hash mismatch` or `data hash mismatch`: a source/request changed and
+  the audit correctly refuses it;
+- `does not match contract`: the wrong broker, pricing type, symbol, account,
+  timeframe, or timestamp-normalization dataset was supplied;
+- `no eligible M5 checkpoints`: the source lacks the uninterrupted 20-minute
+  history required at decision time.
+
+No `.env` edit, MT5 login, network request, paid API, training, or trading
+command is needed now. The next command does not exist yet; it will lock the
+development-build protocol.
+
+## Graph-first plan-refinement status (12 August 2026)
+
+No operator command was added by this documentation-only refinement. Do not
+rerun a collection, capacity audit, dataset builder, or training command because
+of this plan update. No MT5 terminal or `.env` change is required.
+
+The next command is not implemented yet. It will lock the decision-episode
+development-build protocol containing the causal pivot, support/resistance,
+repeated-touch, channel, breakout/retest, compact-indicator, multi-timeframe,
+fidelity, chronology, ablation, and quality definitions. That lock will still
+perform no training.
+
+The only useful verification now is documentation and repository status:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+git diff --check
+git status --short
+```
+
+Successful `git diff --check` prints no errors. Line-ending notices about LF and
+CRLF on Windows are informational. `git status --short` will continue to show the
+existing uncommitted research work and these documentation changes.
+
+## Setup-layer plan refinement (12 August 2026)
+
+The plan now requires setup specialists and lifecycle states, but no new command
+exists yet. Do not run training, rebuild historical datasets, or rerun immutable
+capacity artifacts. The setup definitions will first be frozen inside the next
+development-build protocol implementation.
+
+Current verification remains:
+
+```powershell
+.\venv\Scripts\Activate.ps1
+git diff --check
+git status --short
+```
+
+No `.env` edit, MT5 login, data collection, network call, model training, or
+trading action is required for this planning refinement.
+
+
+Private local October 23 audit note (exclude from publication): Read-only incident inspection used `python -m trading_app.services.p2_demo_run status`; no startup/recovery commands changed or run. See current_project_handoff.md for evidence.
+
+
 <!-- management-unsent-20261030-start -->
 ## October 30: test unsent SL/TP timing handling
 
@@ -6283,6 +11622,117 @@ in docs/p2_project_start_commands.md. Current patch does not clear the prior
 saved incident or restart trading; recovery/restart requires owner authorization.
 <!-- management-unsent-20261030-end -->
 
+
+## Product UI — November 5, 2026
+UI tests: .\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_tables portal.test_browser. These use isolated PostgreSQL and synthetic accounts, not MT5.
+
+Current product commands and all new catalogue/hosting/adoption CLI equivalents are in docs/product_platform_commands.md. One Django server remains: .\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000.
+
+November5 product setup inventory: `.\web\.venv\Scripts\python.exe web/manage.py product_setup_status --owner platformowner --page 1 [--search Exness]`. Read-only; optional arguments shown in brackets, omit brackets when running. Website `/controllers/setup/`. Short current guide: product_project_start_commands.md. Full UI regression: `.\web\.venv\Scripts\python.exe web/scripts/test_product.py`.
+
+Dedicated account credential: `.\web\.venv\Scripts\python.exe web/manage.py product_account_credential create --owner platformowner --account ACCOUNT_UUID`; list is read-only. No secret output or worker start. Configuration prepare command passed on both actual demo terminals; execution approval and start remain separate.
+
+
+## Private localhost gateway (does not start trading)
+
+The local certificate is already initialized. Inspect it with:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls status
+```
+
+`web/.env` contains WEB_WORKER_CA_FILE pointing to the private ca.pem. Do not set
+certificate verification off. To serve this local HTTPS gateway in a separate
+terminal:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve
+```
+
+Ctrl+C in that terminal stops only the gateway. Native order authorization and
+live signal dispatch remain disabled. This command is not an account-worker start.
+For a fresh installation only, run `product_gateway_tls init` once (or use Hosting
+→ Create local HTTPS certificate). It refuses to overwrite existing certificates.
+Keep web/.env and the encrypted key directory private. The certificate lasts 30
+days; rotation is a stopped-service operator task until automated renewal exists.
+Do not reuse this localhost certificate for a public/live Windows node.
+
+
+### Separate product Telegram login
+
+An explicit login-only command now exists; it uses only the private product session,
+hidden local prompts and the collector lock. It disconnects on success/failure and
+does not start collection or trading:
+
+```powershell
+.\venv\Scripts\python.exe -m trading_app.services.p2_product_collector login
+```
+
+Enter your phone number, the Telegram login code and your Telegram two-step
+password if requested, in that terminal only. Success is
+PRODUCT_COLLECTOR_LOGIN_READY_NOT_STARTED. The Message inbox screen shows these
+steps. This interactive login has NOT been performed by the agent; no Telegram
+code was requested. Eight mocked collector/login/outbox tests passed. Actual
+login is the remaining operator input; do not copy the old controller session.
+
+
+## Product panel redesign - November 5
+
+From trade_ai, serve the Django website (no trading start):
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+```
+Open http://localhost:8000/overview/; maintenance at /admin/. Refresh existing tabs with Ctrl+F5. Tables default to 10 rows. Run isolated product regression:
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py
+```
+UI outcome and targeted rerun results: docs/product_ui_redesign_v2.md. Existing server/worker commands remain unchanged.
+
+
+## Reference panel appearance (November 5)
+
+The existing Django runserver command is unchanged. Open /accounts/ or /overview/.
+Use Appearance > Glacier blue or Reference lime; preference is saved in this
+browser. Click 10/25/50/100 for server-side page size. No npm, migration, trading
+start or environment change is required. UI regression command:
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal tests.test_browser_foundation billing.test_payment_paging operations.test_setup_status
+```
+This uses the isolated PostgreSQL test database and Chromium, not customer data.
+
+
+Panel appearance update (8.2 R8): existing Django run command unchanged. Open /accounts/ and refresh Ctrl+F5; Appearance > Ivory jade or Reference lime. Regression: .\web\.venv\Scripts\python.exe web/scripts/test_product.py portal tests.test_browser_foundation billing.test_payment_paging operations.test_setup_status. Uses isolated PostgreSQL, not product data.
+
+
+November 6 Reports UI repair: existing Django start commands unchanged. Open /trades/, Ctrl+F5 for versioned filter styles. Exact isolated browser/SQL regression command is in product_ui_reference_redesign.md (8.2 R9).
+
+
+## Populated product UI audit — November 6, 2026
+From trade_ai, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal tests.test_browser_foundation billing.test_payment_paging operations.test_setup_status`.
+Uses isolated PostgreSQL and synthetic browser records. Expected final result:
+`OK`. Screenshots/manifest: data/product_platform/browser/full-ui-audit/.
+Existing Django startup is unchanged; Ctrl+F5 refreshes versioned UI assets.
+Details and results: docs/product_ui_audit_20261106.md.
+
+
+### November 6 update — owner Telegram connection (8.6c.3b)
+
+The owner can complete Telegram sign-in at **Operations → Telegram connection**
+(/controllers/telegram/), including phone, login code, optional two-step password,
+retry and status. The owner guide describes the screen. Real Telegram sign-in
+still requires the owner's private input in the browser. Product account activation
+and controlled broker tests follow separately.
+
+
+Open Operations from the owner sidebar or /controllers/. Local UI height regression: web/portal/test_browser.py, test_owner_fleet_retry_and_recovery_visible_on_phone_and_desktop.
+
+
+Owner review: use the sidebar for Customers, Plans & payments, Activity & incidents, Help and Operations. The existing product UI browser test generates full-ui-audit/card-rows.json with per-width card measurements. See docs/product_panel_layouts.md.
+
+
+Accounts registration: use the Add account button at /accounts/ or /accounts/#add-account. Browser validation uses the existing isolated product test runner. No new setup command.
+
+
 Account setup through the UI: /accounts/ → Add account (dialog; direct fallback /accounts/new/) → Continue to account connection. Account verification reports its result on the same page. Existing equivalent operator commands remain in the connection reference.
 
 Open /packages/ for the owner plan catalogue. Use its Invoices & quotes, Receipt reviews and Receiving methods tabs for the corresponding actions. The existing product test runner covers creation and duplicate errors, customer receipts and viewport checks.
@@ -6294,6 +11744,7 @@ Product panel and operator commands (Nov 7) — Use [the panel and equivalent op
 Telegram product, November 7 — [customer-entered servers, signal history, broker policy, startup and test commands](product_project_start_commands.md#customer-entered-mt5-servers-and-per-account-evidence-november-7).
 
 Shared Windows MT5 base — [panel setup, clean two-broker verification and equivalent operator commands](product_project_start_commands.md#one-mt5-installation-for-multiple-accounts).
+
 
 ## Fresh-base isolated acceptance — November 7
 
@@ -6368,6 +11819,7 @@ Windows now owns the long-running execution host independently of Django's web p
 
 [Exact website, task-inspection/reinstall and focused regression commands](product_recovery_20261108.md#operator-commands-and-regression-tests). No new environment variables; existing Exness/IC Markets examples remain unchanged. This local task needs its configured Windows user session; server reboot/logoff acceptance remains separate.
 
+
 2026-11-19 — 8.4f · Use Accounts → View connection → Retry partner check. The runbook includes the equivalent product_enrollment partner-check command, migration and isolated test suite. [Phase 8.4f runbook](product_exness_partner_verification.md)
 
 2026-11-19 — 8.4f / 8.7: from trade_ai run `.\web\.venv\Scripts\python.exe web/manage.py product_readiness --check-exness --owner platformowner`. Panel equivalent: Help & readiness → Check Exness connection. For the offline 8.6e–f sequence run `.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_management_unsent_stream.py`. [Verification runbook](product_exness_partner_verification.md) Run `.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_message_evidence_audit.py` to verify the offline amendment timing report.
@@ -6395,3 +11847,332 @@ Windows now owns the long-running execution host independently of Django's web p
 For package settlement, customer card and scheduled Windows host regression tests, including the isolated MT5 login check, use [Repeat the paid activation check on Windows](product_platform_commands.md#repeat-the-paid-activation-check-on-windows).
 
 2026-11-23 · [Delete account, operator CLI and disposable MT5 cleanup test commands](product_account_self_service.md#terminal-cleanup-and-retry). The panel confirms the exact label. The scheduled host retries pending cleanups after sign-in.
+
+November 23, 2026 · First-time zero-balance preparation regression. From trade_ai in PowerShell use the following commands. The first suite uses injected broker data. The second uses isolated PostgreSQL and a browser.
+```powershell
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -m unittest test_p2_zero_margin_recovery
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_recovery_feedback portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real --keepdb
+```
+
+November 23, 2026 · From trade_ai, verify the worker test safeguard in PowerShell with injected MT5 data:
+```powershell
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -m unittest test_p2_account_runtime.RuntimeTests.test_payment_acceptance_hold_blocks_cached_mt5_calls_until_released test_p2_account_runtime.RuntimeTests.test_prepare_defence_refuses_accidental_native_send
+```
+
+November 23, 2026 · Two-account payment dispatch and amendment timing. Run from trade_ai in PowerShell. The billing suite uses the isolated product test database. The report reads retained worker records. Adjust its date range for newer activity.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_account_choices --keepdb
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -m unittest test_p2_amendment_latency
+.\venv\Scripts\python.exe -m trading_app.services.p2_amendment_latency --start 2026-11-20 --end 2026-11-23
+```
+
+## Customer records and package editing (local PC)
+
+In the panel, open **Customers → Billing & payments → Edit account allowance** to edit an active monthly repeating-bundle or per-account subscription. The form shows the current terms and asks for the reason. Open **Plans & payments → Edit package** to publish a revision for new subscribers. Only owners can make these edits.
+
+From `trade_ai`, the following command runs the three-width page inventory and the owner editing journey against the disposable product database with brokerage execution disabled.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit portal.test_browser.TemplateBrowserTests.test_directory_package_edit_and_customer_records_navigation billing.test_commercial --keepdb
+```
+
+Optional operator equivalents below use the same audited services. Substitute the owner username, record IDs and intended terms before running. These are write commands.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_billing --owner OWNER edit-allowance --subscription SUBSCRIPTION_UUID --previous-slots 1 --slots 2 --reason "Customer requested two seats"
+.\web\.venv\Scripts\python.exe web/manage.py product_billing --owner OWNER revise-package --package PACKAGE_UUID --price 110
+```
+
+To check the Resume button, customer Packages icon and empty customer screen from trade_ai, run:
+
+    web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_runtime_controls portal.test_browser.TemplateBrowserTests.test_customer_resumes_from_card_without_configuration_or_reload portal.test_browser.TemplateBrowserTests.test_packages_sidebar_icon_and_empty_customer_accounts --keepdb
+
+These tests use the isolated product database. They check stale worker observations, repeated resume requests, mobile navigation and an empty customer profile.
+
+Windows terminal capacity (owner). In Operations → Manage Windows hosting → Your machines, choose Edit terminal limit. The equivalent command below applies only if the current limit is five. This edits reserved terminal capacity and records an audit entry. It does not start terminals or workers.
+
+    web\.venv\Scripts\python.exe web/manage.py product_host_setup resize --owner platformowner --name local-pc --previous 5 --capacity 6
+
+To repeat the isolated provisioning, permission and panel checks:
+
+    web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_provisioning operations.test_host_setup operations.test_account_access_status portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits --keepdb
+
+
+## Windows terminal slot lifecycle
+
+Owners can view and change the limit in **Accounts → Windows terminal slots → Your machines → Edit terminal limit**. The following commands run isolated regression tests from the `trade_ai` folder. The opt-in executable is the installed MT5 base. The test copies it and launches only the disposable copy.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup operations.test_runtime_controls operations.test_host_setup operations.test_provisioning operations.test_fleet operations.test_account_supervisor operations.test_enrollment operations.test_managed_host_recovery portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits portal.test_browser.TemplateBrowserTests.test_real_account_activation_uses_same_customer_controls_without_orders --keepdb
+```
+
+
+## MT5 activation permission diagnostics
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_terminal_activation portal.test_recovery_feedback billing.test_account_choices billing.test_commercial_browser.BillingBrowserTests.test_after_payment_card_explains_broker_restriction_until_permission_changes portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real --keepdb` for isolated permission capture and UI checks. In the panel, open Accounts and inspect the affected account card. An activation failure should show the individual MT5 permission and remain visible after a refresh.
+
+## Panel review and compact editors
+
+From the `trade_ai` folder, run the browser suites against the isolated PostgreSQL test database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser billing.test_commercial_browser operations.test_host_setup --keepdb
+```
+
+For the page inventory alone, replace the suite names with `portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit`. Open `data/product_platform/browser/full-ui-audit/index.html` for screenshots by role and page. The corresponding paths and widths are also in `manifest.json`. An empty `issues.json` after the test completes indicates that its geometry, labels and navigation checks passed. The hosting interaction test saves separate screenshots with the slot editor open.
+
+## Public session browser regressions
+
+From `trade_ai`, run the focused checks with the disposable test database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_public_site_reflects_panel_session_and_signout_across_tabs portal.test_browser.TemplateBrowserTests.test_session_cookie_survives_tab_close_and_expires_on_normal_browser_exit portal.test_browser.TemplateBrowserTests.test_expired_session_and_owner_mfa billing.test_commercial_browser.BillingBrowserTests.test_public_package_handoff_and_preview --keepdb
+```
+
+These exercise owner and customer public navigation, signed-out direct URLs, MFA, server-side expiry, cross-tab sign-out and a clean Chromium restart with the same browser profile.
+## Website policies
+
+From the `trade_ai` directory, run these commands when setting up another environment.
+
+```powershell
+.\web\.venv\Scripts\python.exe -m pip install -r web/requirements.txt
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py seed_website_policies
+```
+
+The seed creates only missing documents. In the owner sidebar, open **Website pages → Edit page**. On mobile, open **Menu → Website pages**. Enter the operator name, country and monitored mailbox once under **Public contact details**.
+
+Run the isolated tests with `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_website_policies billing.test_public_pages --keepdb`. If another project uses port 8000, serve this website with `.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8018`.
+
+## Signup country catalogue
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/manage.py migrate` on a fresh deployment. To populate or refresh the signup choices at any time, run:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py seed_countries
+```
+
+The command uses the bundled country list offline and can be rerun. Include the flags and Django's Select2 assets in the deployment's normal static collection.
+
+## November 25 — monthly billing cycles
+
+From the `trade_ai` directory, run `.\web\.venv\Scripts\python.exe web/manage.py migrate` when deploying the prepaid-cycle change. Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_prepaid_cycles billing.test_public_pages --keepdb` for isolated payment-boundary and published trial tests.
+
+Check the local scheduled billing job with `powershell.exe -NoProfile -File web/scripts/product_billing_task.ps1 -Action Status`. The existing billing schedule processes settled downgrades automatically. Customers can prepay from **Packages**.
+
+## Authenticator sign-in and recovery screen
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_auth_design portal.test_mfa_recovery_browser portal.test_customer_verification_browser accounts.test_mfa --keepdb` against the isolated test database. This exercises password sign-in, QR setup, code entry and backup recovery with disposable accounts. To open the screen on the running local site, sign in at `/login/` with an account that requires two-step verification.
+
+
+## Test shared motion and the package cards
+
+From the trade_ai directory, run the billing browser suite and the shared navigation check on the isolated test database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_commercial_browser.BillingBrowserTests portal.test_browser.TemplateBrowserTests.test_shared_tradehum_navigation_brand_and_type portal.test_browser.TemplateBrowserTests.test_motion_choice_on_owner_dialog_and_overview_actions --keepdb
+```
+
+Open /pricing/#align-card or /billing/offers/#align-card and toggle **See a fee example**. It animates on opening and closing without setup.
+
+To verify the public, panel and maintenance favicon from trade_ai, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_tradehum_favicon_across_public_panel_and_maintenance --keepdb`.
+
+
+## Apply and verify TradeHum branding
+
+From trade_ai, apply the data migration with ` .\web\.venv\Scripts\python.exe web/manage.py migrate billing 0022 `. To check package and policy pages plus the signed-in panel title and favicon, run ` .\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_website_policies billing.test_public_pages portal.test_browser.TemplateBrowserTests.test_tradehum_favicon_across_public_panel_and_maintenance --keepdb `. The local PC already has this migration.
+
+
+From the trade_ai directory, run the following to test account-detail layout, enrollment navigation and the populated cross-panel inventory in Chromium. The inventory writes a local screenshot index to `data/product_platform/browser/full-ui-audit/index.html`.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_broker_capture_readonly_reports_responsive_and_private portal.test_browser.TemplateBrowserTests.test_secure_demo_enrollment_customer_and_owner_flow portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit --keepdb
+```
+
+
+## Check shared signal feed recovery
+
+From trade_ai, these commands test archival, interrupted writes, transport retries and gateway delivery in isolation.
+
+```powershell
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_account_publisher.py
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_live_signals operations.test_activity_clock --keepdb
+Get-Content data/product_platform/telegram_collector/outbox.status.json -Raw | ConvertFrom-Json | Select-Object state,heartbeat_at,pending,reviewed_count,last_review
+```
+
+The final command reads collector status. COLLECTING with a recent heartbeat and an empty queue means the collector is waiting for new channel activity. A live gateway receipt for a new natural event separately confirms end-to-end publication.
+
+### Local HTTPS tunnel for customer onboarding
+
+In web/.env set WEB_LOCAL_NGROK_HOST to the exact public hostname, add that hostname to WEB_ALLOWED_HOSTS and add its https:// origin to WEB_CSRF_TRUSTED_ORIGINS. Leave WEB_LOCAL_NGROK_HOST empty when no tunnel is in use. Keep the Django listener bound to loopback. Restart the web server after an environment change.
+
+When starting the local agent for MT5 credential forms, disable local request inspection. From PowerShell, substitute your active ngrok hostname.
+
+```powershell
+ngrok http 8000 --url=https://YOUR-NGROK-HOST --inspect=false
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_local_tunnel portal.test_browser.TemplateBrowserTests.test_registration_modal_explains_missing_partner_on_submit --keepdb
+```
+
+The isolated tests exercise customer signup transport and the missing-affiliation guide without real MT5 credentials.
+
+### Recheck affiliation for a saved real MT5 account (8.4f)
+
+Use Accounts → the account card → Recheck Exness affiliation, or View connection → Recheck Exness affiliation. The panel shows the latest result and, while waiting, its UTC check time. From the project folder the existing operator command is:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_enrollment partner-check --user USERNAME --account ACCOUNT_UUID
+```
+
+
+### Verify the affiliation button feedback (8.4f)
+
+From the trade_ai repository in PowerShell, run the isolated browser test.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_registration_modal_explains_missing_partner_on_submit --keepdb
+```
+
+It checks the account card and connection page against controlled partner-report results. A pass includes the message appearing above the button on desktop and mobile, dismissing smoothly, and activation becoming available when the account is verified.
+
+
+To reproduce the customer connection layout and its screenshots from the repository folder, run the following isolated browser test.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --keepdb
+```
+
+Open Accounts → View connection in the panel to see the layout. In the test, the guide appears above the MT5 settings when the partner listing is missing, and the panel updates when verification succeeds.
+
+
+### 2026-11-25 · Billing overview and invoice checkout
+
+From the trade_ai directory run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation billing.test_commercial_browser billing.test_crypto_browser billing.test_nowpayments billing.test_payment_providers portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit --keepdb`. The responsive audit report is in data/product_platform/browser/full-ui-audit/index.html.
+
+
+### 2026-11-25 · Direct payment and renewal
+
+From trade_ai run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_prepaid_cycles billing.test_billing_navigation billing.test_commercial billing.test_commercial_browser billing.test_crypto_browser billing.test_nowpayments billing.test_payment_providers --keepdb` for the local subscription and payment flow. Browser tests use fixture data and intercept the payment provider.
+
+
+### 2026-11-25 · Payment invoice and provider handoff
+
+From trade_ai, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation billing.test_crypto_browser billing.test_commercial_browser billing.test_prepaid_cycles billing.test_payment_providers billing.test_nowpayments --keepdb` to test the invoice, direct provider handoff, print view and provider-offline path.
+
+
+### 2026-11-25 · Panel card and button colors
+
+Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit --keepdb` from trade_ai. The browser audit writes desktop, tablet and phone renders plus issues.json in data/product_platform/browser/full-ui-audit.
+
+For the panel action palette, run the following from the trade_ai directory.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_directory_package_edit_and_customer_records_navigation portal.test_browser.TemplateBrowserTests.test_populated_page_inventory_visual_audit billing.test_commercial_browser.BillingBrowserTests.test_profit_card_text_contrast_in_public_and_panel_themes --keepdb
+```
+
+A palette failure in the route audit records the role, width, route, element, appearance and rendered color in the audit's issues.json. The directory test checks the actual Manage packages link in both appearances with a mouse and keyboard.
+
+The existing populated page inventory test also rejects pink and peach panel fills independently of the theme token list. It checks the resolved error background and border in each appearance.
+
+From trade_ai run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_account_tool_colors_on_cards_and_details portal.test_browser.TemplateBrowserTests.test_account_actions_have_distinct_visible_targets_at_each_width --keepdb` to check the account links and their responsive click targets.
+
+Check scarlet error and delete states with `.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_signin_error_tint_in_light_and_dark portal.test_browser.TemplateBrowserTests.test_access_expiry_and_payment_cards_desktop_tablet_mobile --keepdb` from trade_ai. The delete test submits an incorrect confirmation to the isolated test database.
+## Package discounts
+
+In **Plans & payments → Edit package**, set **Discount (%)**, **Discount occasion** and **Last discount day (UTC)**. The form previews the unit price as you enter the percentage. Save to publish. Edit the last day to extend the offer, or clear all three fields to end it. Compare the home page, pricing page and panel package list.
+
+From `trade_ai` in PowerShell, the equivalent owner command is:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_billing --owner OWNER package-discount --package PACKAGE_UUID --percent 25 --occasion black_friday --through 2026-11-30
+```
+
+Replace `OWNER` and `PACKAGE_UUID` with the owner username and package ID. Supply `--clear` instead of the three promotion options to remove it. The command prints the saved package ID and active terms. An incomplete set of fields is rejected. Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_package_discounts --keepdb` to check calculation and display on disposable data.
+
+## Seasonal card verification
+
+From `trade_ai`, apply `web/.venv/Scripts/python.exe web/manage.py migrate billing`. Verify with `web/.venv/Scripts/python.exe web/scripts/test_product.py billing.test_package_discounts billing.test_card_descriptions billing.test_public_pages billing.test_commercial billing.test_nowpayments billing.test_prepaid_cycles --keepdb`. The isolated suite renders the active, expired, and regular catalogue states. It writes actual browser captures to `data/product_platform/browser/package-discounts/implemented-*.png`.
+
+### USD catalogue and package editing
+
+From `trade_ai`, apply the catalogue migration and exercise used and unused package edits with the isolated database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate billing --noinput
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_commercial billing.test_card_descriptions billing.test_commercial_browser.BillingBrowserTests.test_package_editor_pricing_model_opens_one_picker --keepdb
+```
+
+Open Plans & payments, edit a package, then reopen the same link. The list shows one entry with the saved price in USD. A subscriber who already bought the package keeps their agreed terms.
+
+To verify first-payment display, renewal deadlines, gateway evidence and sandbox settlement, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation billing.test_nowpayments billing.test_customer_access_pilot billing.test_prepaid_cycles --keepdb` from `trade_ai`.
+
+To verify the customer review link and the enrolled tester’s zero-receipt screen, run `web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation billing.test_customer_access_pilot --keepdb` from trade_ai.
+
+First-payment display, filtered invoice lists, owner billing, trial conversion and expired renewals are covered by `web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation --keepdb`.
+
+Subscription lifecycle and sign-in audit: `web\.venv\Scripts\python.exe web/scripts/test_product.py billing accounts.test_recovery portal.test_home --parallel 4`. This runs on a fresh disposable database with external payments disabled.
+
+To render the customer billing overview at 1440 px and 390 px, run `web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_crypto_browser.CryptoBrowserTests.test_billing_layout_with_first_payment_under_review --keepdb`. Chromium saves both PNGs under `data/product_platform/browser/customer-billing/` using an isolated customer and receipt.
+
+Verify the registration payment gate with web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation billing.test_customer_access_pilot portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure --keepdb from trade_ai.
+
+Reproduce an unpaid first package being replaced and a zero-received sandbox checkout with web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_billing_navigation.BillingNavigationTests.test_unpaid_first_package_replaced_before_sandbox_checkout --keepdb.
+
+## Subscription lifecycle audit · 27 November
+
+From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 4` for the isolated product suite. For the browser journeys alone, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_commercial_browser billing.test_crypto_browser billing.test_customer_access_pilot.CustomerAccessPilotBrowserTests --parallel 1`. The runner uses disposable databases and fixture gateway credentials. The separate native terminal cleanup acceptance uses the serial runner and its existing opt-in setting.
+
+## Signal execution repair · December 1
+
+Run the [December 1 execution regression command](signal_repair_plan_20261201.md#reproduce-the-regression-suite) from the trade_ai folder to verify the missed-message cases on fake accounts.
+
+## Owner terminal capacity breakdown · December 2
+
+From trade_ai, use the disposable database runner: .\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_capacity_reservations portal.test_browser.TemplateBrowserTests.test_owner_hosting_shortcuts_on_desktop_and_mobile portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits --parallel 1. This covers slot conversion, booking eligibility, owner navigation and the machine editor.
+## Test signal dispatch and trade controls
+
+From `trade_ai` in PowerShell, run the worker suite with simulated MT5 connections.
+
+```powershell
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -m unittest discover -s tests -p 'test_p2_*.py'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_close_all operations.test_close_only worker_gateway.test_close_all portal.test_browser.TemplateBrowserTests.test_owner_close_all_screen_scope_confirmation_and_responsive_results --parallel 1
+```
+
+
+Platform entry stop and resume are available in **Trading operations → Trade controls**. [Scoped web and worker test commands](trade_controls_and_signal_dispatch_20261202.md#reproduce-the-focused-checks).
+
+For the parser-to-order and late protection target selection regressions, use the worker unittest command in [Three-target gold signals](trade_controls_and_signal_dispatch_20261202.md#three-target-gold-signals).
+
+The local parser and compound stop/add command tests are documented in [Stop change followed by extra entries](trade_controls_and_signal_dispatch_20261202.md#stop-change-followed-by-extra-entries).
+### Checkout and Windows capacity acceptance
+
+With the disposable PostgreSQL test cluster running on port 45038, run from `trade_ai`:
+
+```powershell
+$env:TRADEHUM_TEST_CLUSTER_PORT='45038'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_capacity_reservations billing.test_payments billing.test_nowpayments billing.test_crypto_browser --parallel 1
+```
+
+December 3 local result: 70 tests passed, including full-capacity payment acceptance, partial reservations on expansion, concurrent account registration and checkout browser coverage. Provider responses were simulated.
+## Single-account demo pair acceptance
+
+From trade_ai, run `web/.venv/Scripts/python.exe web/scripts/demo_pair_acceptance.py --run-demo --existing-terminals --entry-stop-only --source-demo ACCOUNT_UUID` during an authorized test window with that owner's demo worker stopped and the account flat. The dedicated test cluster must be running. The run uses an isolated gateway and database. Verify its closed deal evidence, register it with `product_demo_test_evidence`, then restore the source account and verify a fresh listening heartbeat. See the December 3 handoff for the observed test.
+
+
+December 3 controller snapshot regression: from the project root with PYTHONPATH set to src;tests, run `venv/Scripts/python.exe -m unittest test_p2_controller_stream test_p2_snapshot_race test_p2_account_adapter test_p2_product_fix_parity`. 79 tests passed with simulated brokers.
+## Windows worker setup
+
+Use the download and owner approval steps in the [LAN and VPS worker runbook](lan_worker_phase3.md#enroll-a-windows-machine-lan-or-vps). For equivalent server-side approval, run `python web/manage.py product_host_setup approve-pairing --owner OWNER --name MACHINE --code XXXX-XXXX-XXXX` in the central application environment.
+
+
+Main customer worker setup: from the main owner panel open /controllers/hosts/?machine=pc2#remote-workers. The installer is also available from /controllers/hosts/windows-installer/ in an authenticated owner session. For this private LAN, web/manage.py main_worker_gateway --prepare initializes or verifies the stable private root, and deploy/windows/Enable-MainWorkerGateway.ps1 -Address 192.168.1.102 -Port 18445 -WorkerAddress 192.168.31.193 installs the scoped Windows startup task and firewall rule as administrator. Linux uses deploy/central.py gateway and the deployed TLS endpoint. See docs/lan_worker_phase3.md.
+
+Run `web\.venv\Scripts\python.exe deploy/windows/test_worker_archive.py -v` from trade_ai on Windows to verify the installer handles temporary and persistent locks and preserves an existing archive.
+
+### Verify scalable account lists on Windows
+From trade_ai run `web\.venv\Scripts\python.exe web/manage.py test operations.test_host_setup portal.test_tables portal.test_repair_pages_browser --settings=config.test_settings --keepdb --noinput`. The suite uses test records in the test database. Owner navigation: Windows hosting → Windows terminal limits → Terminal inventory. Search by account label, customer email or machine. The inventory page position is independent of the machines list.

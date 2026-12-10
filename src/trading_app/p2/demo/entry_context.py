@@ -26,14 +26,19 @@ def latest(controller, row):
         order = (timestamp(obs.get('edited_at') or obs['published_at']), obs['message_id'])
         if order >= boundary:
             continue
-        intent = understand(observation_from_row(prior), prior['provider_id'])
+        found.append((order, prior))
+    # The first eligible anchor in reverse causal order wins. Older rows can
+    # never override it. Stable sorting preserves the original equal-key tie.
+    prior = None
+    for _, candidate in sorted(found, key=lambda item: item[0], reverse=True):
+        intent = understand(observation_from_row(candidate), candidate['provider_id'])
         # A complete signal rejected for invalid prices still supersedes older
         # context. Its later correction may remain unexecuted; do not redirect
         # an unscoped close to the older surviving position in that case.
-        rejected_contract=(prior.get('signal_parse') or {}).get('reason')=='INVALID_PRICE_GEOMETRY'
+        rejected_contract=(candidate.get('signal_parse') or {}).get('reason')=='INVALID_PRICE_GEOMETRY'
         if rejected_contract or any(o.action in ('ENTRY', 'PRECURSOR', 'ADD', 'HEDGE') for o in intent.operations):
-            found.append((order, prior))
-    prior = max(found, key=lambda item: item[0])[1] if found else None
+            prior = candidate
+            break
     prefix=f"telegram-mtproto:{current['chat_id']}:"
     executed=controller.engine.read()['signals']
     # Removing a newer executed call cannot turn its later details or EXTRA

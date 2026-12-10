@@ -8,6 +8,8 @@ class CryptoCheckout(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     invoice = models.OneToOneField('billing.Invoice', on_delete=models.PROTECT, related_name='crypto_checkout')
     environment = models.CharField(max_length=12)
+    tester_grant = models.ForeignKey('billing.CustomerAccessGrant', null=True, editable=False, on_delete=models.PROTECT)
+    pay_currency = models.CharField(max_length=24, blank=True, default='')
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     currency = models.CharField(max_length=4)
     provider_invoice_id = models.CharField(max_length=80, null=True)
@@ -23,6 +25,8 @@ class CryptoCheckout(models.Model):
 
 
 class CryptoPayment(models.Model):
+    IN_FLIGHT = ('confirming', 'confirmed', 'sending', 'partially_paid')
+
     provider = models.CharField(max_length=32, default="nowpayments", editable=False)
     environment = models.CharField(max_length=12, editable=False)
     checkout = models.ForeignKey(CryptoCheckout, on_delete=models.PROTECT, related_name='payments')

@@ -1,0 +1,69 @@
+.challenge-form { margin-top: 18px; }
+.challenge-method { margin: 16px 0; }
+.challenge-form > p { margin-bottom: 4px; color: var(--ink-2); }
+.challenge-form .error { margin: 10px 0 0; }
+.challenge-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  margin-top: 18px;
+}
+.challenge-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.challenge-links .icon { width: 16px; height: 16px; }
+.challenge-setup { margin-top: 18px; }
+.challenge-setup h2 { font-size: 18px; }
+.challenge-setup p, .challenge-setup summary { font-size: 14px; }
+.challenge-setup img { display: block; margin-block: 12px 2px; }
+
+/* One native input keeps selection, autofill and leading zeroes intact.
+   Each character advances by one slot, whatever the available form width. */
+.otp-entry {
+  position: relative;
+  container-type: inline-size;
+  overflow: clip;
+}
+.otp-slots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  height: clamp(54px, 8vw, 66px);
+}
+.otp-slots > span {
+  margin-inline: 3px;
+  background: var(--bg);
+  border: 1px solid var(--field-edge);
+  border-radius: 10px;
+}
+.otp-entry:focus-within .otp-slots > span[data-current] {
+  border: 2px solid var(--field-focus);
+}
+.otp-entry:has(input[aria-invalid="true"]) .otp-slots > span { border-color: #c45b45; }
+.otp-entry:not([data-enhanced]):focus-within .otp-slots > span { border-color: var(--field-focus); }
+.auth-fields .otp-entry #auth-otp {
+  --step: calc(100cqi / 6);
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% + var(--step));
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: 550 clamp(24px, 4vw, 30px)/1 var(--font-mono);
+  text-indent: calc((var(--step) - 1ch) / 2);
+  letter-spacing: calc(var(--step) - 1ch);
+  caret-color: var(--field-focus);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .otp-slots > span { transition: border-color .18s ease; }
+}
+@media (forced-colors: active) {
+  .otp-entry:focus-within .otp-slots > span[data-current] { border-color: Highlight; }
+}

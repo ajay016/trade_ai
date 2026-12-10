@@ -35,7 +35,9 @@ def stop_terminal(terminal):
     # A PID alone can be recycled, and other accounts run the same binary name.
     subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', """
 $ErrorActionPreference = 'Stop'
-foreach ($process in @(Get-Process -Name terminal64 -ErrorAction SilentlyContinue)) {
+# No matching process is a successful, already-stopped terminal.
+foreach ($process in [System.Diagnostics.Process]::GetProcessesByName('terminal64')) {
+    if (-not $process.HasExited -and -not $process.Path) { throw 'Cannot identify terminal process' }
     if ($process.Path -ne $env:SIGNALDESK_TERMINAL) { continue }
     if ($process.HasExited) { continue }
     $null = $process.Handle

@@ -3,6 +3,7 @@
 Only this module may call the native submission API. The controller issues permits.
 Uncertain sends are never retried; reconciliation reads broker evidence only.
 """
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import timedelta
 from .fill_mode import market_fill
@@ -11,6 +12,7 @@ from decimal import Decimal, InvalidOperation
 import hashlib
 import hmac
 import json
+from threading import Event
 import time
 import uuid
 
@@ -55,6 +57,7 @@ class NativeBroker(NativeChecks):
         self.settings, self.path, self.engine_path = settings, ledger_path, engine_path
         self.secret, self.clock, self.permit = identity_secret, clock, permit
         self.pairs = {}
+        self.closed_history = {}
         self.pending_enabled = pending_enabled
         self.replacement_enabled = False
         # Activation requires separately validated account-bound policy; default
@@ -67,22 +70,40 @@ class NativeBroker(NativeChecks):
             if not self.path.exists():
                 # A new ledger epoch changes the engine binding. Deleting a ledger
                 # cannot reset loss limits behind an existing engine's back.
+                equity = number(account.equity, positive=self.requires_100_start_balance)
+                balance = number(account.balance, positive=self.requires_100_start_balance)
+                from .equity_sizing import risk_limit
+                if equity == 0 and risk_limit(settings) is not None:
+                    # Fixed-cap policies bind their margin ceiling to opening equity.
+                    raise ValueError('ACCOUNT_OPENING_EQUITY_REQUIRED')
                 state = {'version': 1, 'binding': token, 'epoch': uuid.uuid4().hex,
                          'settings_digest': settings.digest, 'scope': ledger_scope,
-                         'started_at': clock().isoformat(), 'baseline_equity': str(number(account.equity, positive=True)),
-                         'starting_balance': str(number(account.balance, positive=True)), 'attempts': {}}
+                         'started_at': clock().isoformat(), 'baseline_equity': str(equity),
+                         'starting_balance': str(balance), 'attempts': {}}
                 atomic_json(self.path, state)
             self.read()
 
     def read(self):
-        state = json.loads(self.path.read_text())
+        return self._decode_ledger(self.path.read_bytes())
+
+    def _decode_ledger(self, raw):
+        state = json.loads(raw)
         if state['version'] != 1 or state['binding'] != self.binding or state['settings_digest'] != self.settings.digest:
             raise ValueError('P2_DEMO_LEDGER_BINDING_CHANGED')
         return state
 
     def account_key(self):
-        state = self.read()
-        return fingerprint([state['binding'], state['epoch']])
+        # The native journal is replaced atomically. Verify its exact bytes,
+        # including after a restart/epoch change; never cache a mutable ledger.
+        raw = self.path.read_bytes()
+        identity = (self.binding, self.settings.digest, getattr(self, '_scope', None))
+        cached = getattr(self, '_account_key_proof', None)
+        if cached and cached[0] == identity and cached[1] == raw:
+            return cached[2]
+        state = self._decode_ledger(raw)
+        key = fingerprint([state['binding'], state['epoch']])
+        self._account_key_proof = identity, raw, key
+        return key
 
     def authorized(self, *, management=False):
         if self.max_active_groups>1:
@@ -111,7 +132,13 @@ class NativeBroker(NativeChecks):
         if self.engine_path.with_suffix('.stop').exists():
             raise ValueError('P2_DEMO_HALTED')
 
-    def snapshot(self, *, require_fresh_quote=True):
+    def reconciliation_snapshot(self):
+        # Pass this proof only to the caller reconciling this exact snapshot.
+        closed = {}
+        facts = self.snapshot(require_fresh_quote=False, closed_proofs=closed)
+        return facts, closed
+
+    def snapshot(self, *, require_fresh_quote=True, closed_proofs=None):
         # MT5 account, positions and deal history are separate reads. Retry the
         # entire observation, never a submission, when a close/fill crosses them.
         retryable = {'P2_DEMO_UNRECONCILED_BALANCE_CHANGE',
@@ -121,7 +148,8 @@ class NativeBroker(NativeChecks):
         failures = []
         for attempt in range(3):
             try:
-                facts = self._snapshot_once(require_fresh_quote=require_fresh_quote)
+                options = {} if closed_proofs is None else {'closed_proofs':closed_proofs}
+                facts = self._snapshot_once(require_fresh_quote=require_fresh_quote, **options)
             except ValueError as error:
                 if str(error) not in retryable:
                     raise
@@ -155,9 +183,46 @@ class NativeBroker(NativeChecks):
                  'price_open', 'sl', 'tp', 'time_expiration')
         return sorted(tuple(str(getattr(row, key, None)) for key in names) for row in rows)
 
-    def _snapshot_once(self, *, require_fresh_quote=True):
+    def _closed_deals_by_position(self, state):
+        # Product accounts already require a complete account history for cash
+        # reconciliation. One broker read can verify old position histories too.
+        if not getattr(self, 'product_binding', None) or not any(
+                a.get('status') == 'CLOSED' for a in state['attempts'].values()):
+            return None, {}
+        self.source.check_identity()
+        deals = history_window(self.source, 'history_deals_get', timestamp(state['started_at']), self.clock())
+        if deals is None or len(deals) > 10000:
+            raise ValueError('P2_DEMO_ACCOUNT_HISTORY_UNAVAILABLE')
+        by_position = {}
+        for deal in deals:
+            by_position.setdefault(deal.position_id, []).append(deal)
+        return deals, by_position
+
+    def _ledger_evidence(self, attempt, state, positions, by_position):
+        req = attempt['request']
+        pos = attempt.get('position_id')
+        previous = attempt.get('evidence') or {}
+        if (attempt.get('status') != 'CLOSED' or not previous.get('history_verified')
+                or not pos or positions is None or any(p.identifier == pos for p in positions)):
+            return self.evidence(req, ledger=state, snapshot_positions=None)
+        deals = by_position.get(pos, ())
+        # A partial time window must never validate or seed a historical proof.
+        if not deals or sorted(d.ticket for d in deals) != previous.get('deal_tickets'):
+            return self.evidence(req, ledger=state, snapshot_positions=positions)
+        version = (state['epoch'], req, attempt.get('order_ticket'), attempt.get('submitted_price'),
+                   tuple(tuple(d) if isinstance(d, tuple) else tuple(sorted(vars(d).items())) for d in deals))
+        cached = self.closed_history.get(req['client_key'])
+        if cached and cached[0] == version and cached[1] == previous:
+            return previous
+        proof = self.evidence(req, ledger=state, snapshot_positions=positions, snapshot_deals=deals)
+        if proof.get('status') == 'CLOSED' and proof.get('history_verified'):
+            self.closed_history[req['client_key']] = version, proof
+        return proof
+
+    def _snapshot_once(self, *, require_fresh_quote=True, closed_proofs=None):
         facts = super().snapshot(require_fresh_quote=require_fresh_quote)
-        state = self.read()
+        raw_ledger = self.path.read_bytes()
+        state = self._decode_ledger(raw_ledger)
         account = self.source.check_identity()
         balance = signed(account.balance)
         positions = self.source.module.positions_get()
@@ -175,8 +240,13 @@ class NativeBroker(NativeChecks):
         # that do not reconcile to our known trading ledger block later entries.
         closed_net = Decimal(0); spent = Decimal(0); known_tickets = set()
         verified_positions = {}
+        if closed_proofs is not None:
+            closed_proofs.clear()  # Discard every proof from a rejected snapshot attempt.
+        deal_history, by_position = self._closed_deals_by_position(state)
         for attempt in state['attempts'].values():
-            evidence = self.evidence(attempt['request'])
+            evidence = self._ledger_evidence(attempt, state, positions, by_position)
+            if closed_proofs is not None and evidence['status'] == 'CLOSED' and evidence.get('history_verified'):
+                closed_proofs[attempt['request']['client_key']] = (attempt['request'], evidence)
             if evidence['status'] == 'UNKNOWN':
                 raise ValueError('P2_DEMO_RECONCILIATION_REQUIRED')
             # A pending order can fill between reconciliation cycles. Its old
@@ -206,11 +276,11 @@ class NativeBroker(NativeChecks):
             if o.ticket in manual['order_tickets']:row['signal_key']='MANUAL_EXPOSURE'
         floating_loss = sum(max(Decimal(0), -(signed(p.profit) + signed(p.swap))) for p in positions)
         from trading_app.p2.demo.account_movements import reconcile
-        cash, external_net, external_losses = reconcile(self, state, balance, closed_net, known_tickets)
+        cash, external_net, external_losses = reconcile(self, state, balance, closed_net, known_tickets, **({} if deal_history is None else {'deals':deal_history}))
         current_exposure = (self._exposure_version(self.source.module.positions_get()),
                             self._exposure_version(self.source.module.orders_get()))
         current_account = self.source.check_identity()
-        if balance != signed(current_account.balance) or exposure != current_exposure:
+        if balance != signed(current_account.balance) or exposure != current_exposure or self.path.read_bytes() != raw_ledger:
             raise ValueError('P2_DEMO_SNAPSHOT_CHANGED')
         equity = signed(current_account.equity)
         facts.update(account_key=self.account_key(), balance_usd=str(balance), equity_usd=str(equity),
@@ -226,26 +296,42 @@ class NativeBroker(NativeChecks):
         return facts
 
     def prepare_pair(self, requests):
-        if len(requests) != 2 or [r['allocation'] for r in requests] != [1, 2]:
+        from .group_sizing import valid_group
+        indices = [r['allocation'] for r in requests]
+        layout = requests[0].get('group_layout') if requests else None
+        if (not valid_group(indices) or indices != sorted(indices)
+                or not layout and indices != [1, 2]
+                or any(r.get('group_layout') != layout for r in requests)):
             raise ValueError('P2_DEMO_PAIR_INVALID')
-        if requests[0].get('equity_sizing') != requests[1].get('equity_sizing'):
+        if any(r.get('equity_sizing') != requests[0].get('equity_sizing') for r in requests):
             raise ValueError('P2_EQUITY_SIZING_PAIR_MISMATCH')
         from trading_app.p2.demo.equity_sizing import request_lots
         sizing_policy = dict(lot_overrides=getattr(self,'lot_overrides',()),
                              channel_lot_increases=getattr(self,'channel_lot_increases',False),
                              account_key=self.account_key())
+        if layout:
+            from .group_sizing import volumes
+            from .equity_sizing import lots
+            base = lots(self.settings, sizing_policy, requests[0].get('equity_sizing'))
+            expected = volumes(base, len(layout['provider_prices']), layout['volume_min'], layout['volume_step'])
+            if indices != list(expected) or layout['allocations'] != indices:
+                raise ValueError('P2_DEMO_PAIR_INVALID')
         if any(number(r['volume']) != request_lots(self.settings,sizing_policy,r) for r in requests):
             raise ValueError('P2_DEMO_VOLUME_INVALID')
         from trading_app.p2.demo.native_groups import NativeGroups
         NativeGroups(self).refresh_unsent(requests)
         self.pairs[requests[0]['signal_key']] = requests
 
-    def check(self, request):
-        """Recheck every native precondition; approval is enforced only at send."""
+    def _entry_snapshot(self, request):
         snapshot = self.snapshot()
         if self.max_active_groups>1:
             from trading_app.p2.demo.native_groups import NativeGroups
             snapshot=NativeGroups(self).project(snapshot,request['signal_key'])
+        return snapshot
+
+    def check(self, request, *, pair_snapshot=None):
+        """Check each order against the account observation for its dispatch."""
+        snapshot = self._entry_snapshot(request) if pair_snapshot is None else pair_snapshot
         if request.get('entry_kind')=='LIMIT':
             if not self.pending_enabled or request.get('pending_policy')!=POLICY:
                 raise ValueError('P2_DEMO_PENDING_NOT_APPROVED')
@@ -257,12 +343,16 @@ class NativeBroker(NativeChecks):
                     'entry_high':request['price'],'sl':request['sl'],
                     'targets':{r['allocation']:r['tp'] for r in pair},'valid_until':request['valid_until'],
                     'pending_expires_at':request['expires_at']}
+            layout = request.get('group_layout')
+            signal['trades_per_group'] = 3 if layout else 2
+            if layout:
+                signal['provider_targets'] = dict(enumerate(layout['provider_prices'], 1))
             if request.get('equity_sizing'):
                 signal['equity_sizing'] = request['equity_sizing']
             if self.clock()>timestamp(request['valid_until']):
                 raise ValueError('P2_DEMO_STALE_SIGNAL')
             computed=limit_plans(signal,snapshot,self.settings,self.clock())
-            if request not in pair or len(pair)!=2 or any(
+            if request not in pair or len(pair)!=len(computed) or any(
                     any(r.get(k)!=c.get(k) for k in ('symbol','side','price','sl','tp','volume','expires_at','pending_policy'))
                     for r,c in zip(pair,computed)):
                 raise ValueError('P2_DEMO_PAIR_INVALID')
@@ -300,10 +390,16 @@ class NativeBroker(NativeChecks):
             signal = dict(request['entry_context'], key=request['signal_key'],
                           side=request['side'], valid_until=request['valid_until'],
                           targets={r['allocation']:r['tp'] for r in pair})
+            layout = request.get('group_layout')
+            signal['trades_per_group'] = 3 if layout else 2
+            if layout:
+                signal['provider_targets'] = dict(enumerate(layout['provider_prices'], 1))
             if request.get('equity_sizing'):
                 signal['equity_sizing'] = request['equity_sizing']
             computed = plans(signal, snapshot, s, self.clock())
-            expected = computed[request['allocation']-1]
+            expected = next((r for r in computed if r['allocation'] == request['allocation']), None)
+            if expected is None or len(computed) != len(pair):
+                raise ValueError('P2_DEMO_PAIR_INVALID')
             if any(request[k] != expected[k] for k in ('symbol','side','volume','sl','tp')):
                 raise ValueError('P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED')
         elif abs(price - number(request['price'])) > number(s.slippage_buffer):
@@ -337,11 +433,11 @@ class NativeBroker(NativeChecks):
                 start = float(evidence['price'])
             else:
                 start = float(price + direction * number(s.slippage_buffer))
-                needed = m.order_calc_margin(side, s.broker_symbol, float(lot), start)
+                needed = m.order_calc_margin(side, s.broker_symbol, float(plan['volume']), start)
                 if needed is None:
                     raise ValueError('P2_DEMO_BROKER_CALCULATION_UNAVAILABLE')
                 margin += number(needed)
-            loss = m.order_calc_profit(side, s.broker_symbol, float(lot), start, float(plan['sl']))
+            loss = m.order_calc_profit(side, s.broker_symbol, float(plan['volume']), start, float(plan['sl']))
             if loss is None or signed(loss) >= 0:
                 raise ValueError('P2_DEMO_BROKER_CALCULATION_UNAVAILABLE')
             risk -= signed(loss)
@@ -378,89 +474,104 @@ class NativeBroker(NativeChecks):
             from .quote_guard import NoSendQuoteMove
             raise NoSendQuoteMove({'reason':'PRODUCT_GRANT_UNAVAILABLE'}) from error
 
-    def submit(self, request):
-        with WriterLock(self.path.with_suffix('.lock')):
+    def _prepare_native_entry(self, request, *, pair_snapshot=None, locked_ledgers=None):
+        if pair_snapshot is None:
             self.authorize_unsent_entry()
-            state = self.read()
-            if request['client_key'] in state['attempts']:
-                raise ValueError('P2_DEMO_ALREADY_ATTEMPTED')
-            engine = json.loads(self.engine_path.read_text())
-            record = engine['signals'].get(request['signal_key'], {})
-            if (engine['account_key'] != self.account_key() or engine['settings_digest'] != self.settings.digest or
-                    engine['halted'] or record.get('state') != 'SUBMITTING' or
-                    not any(leg['status'] == 'SUBMITTING' and leg['request'] == request for leg in record.get('legs', []))):
-                raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
-            self.authorize_unsent_entry()
-            if self.clock() > timestamp(request['valid_until']):
-                from .quote_guard import NoSendQuoteMove
-                raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
-            from trading_app.p2.demo.native_groups import NativeGroups
-            try:
+        if locked_ledgers is None:
+            state, engine = self.read(), json.loads(self.engine_path.read_bytes())
+        else:
+            state, engine = locked_ledgers
+        if request['client_key'] in state['attempts']:
+            raise ValueError('P2_DEMO_ALREADY_ATTEMPTED')
+        record = engine['signals'].get(request['signal_key'], {})
+        if (engine['account_key'] != self.account_key() or engine['settings_digest'] != self.settings.digest or
+                engine['halted'] or record.get('state') != 'SUBMITTING' or
+                not any(leg['status'] == 'SUBMITTING' and leg['request'] == request for leg in record.get('legs', []))):
+            raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
+        if self.clock() > timestamp(request['valid_until']):
+            from .quote_guard import NoSendQuoteMove
+            raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
+        from trading_app.p2.demo.native_groups import NativeGroups
+        try:
+            if pair_snapshot is None:
                 NativeGroups(self).admit(self.pairs[request['signal_key']],request)
                 checked = self.check(request)
-            except ValueError as error:
-                # The native send intent below has not been written. This typed
-                # proof must never wrap an error from order_send or confirmation.
-                if str(error) in {
-                        'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED', 'P2_DEMO_ENTRY_DISTANCE',
-                        'P2_DEMO_STALE_QUOTE', 'P2_DEMO_STALE_SIGNAL', 'P2_DEMO_SPREAD_LIMIT',
-                        'PRODUCT_GRANT_UNAVAILABLE',
-                        'P2_DEMO_PROTECTION_INVALID', 'P2_DEMO_COMBINED_RISK_LIMIT',
-                        'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_STOP_DISTANCE_30_OR_MORE',
-                        'P2_MANUAL_RISK_UNKNOWN', 'P2_GROUP_MARGIN_LIMIT', 'P2_GROUP_GROSS_RISK_LIMIT'}:
-                    from trading_app.p2.demo.quote_guard import NoSendQuoteMove
-                    raise NoSendQuoteMove(dict(reason=str(error), planned_price=request['price'],
-                        **getattr(error,'diagnostics',{}))) from error
-                raise
-            if checked is not True:
-                raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
-            if request.get('entry_context') and request.get('entry_kind') != 'LIMIT':
-                checked_request, snapshot = self.checked_snapshot
-                if checked_request != request:
-                    raise ValueError('P2_DEMO_CHECK_REQUEST_MISMATCH')
-                # Reserve using the just-checked executable price too. Existing
-                # fills retain their immutable requests/evidence; only unsent
-                # quote estimates change, never source, volume or protection.
-                repriced = [dict(r,price=snapshot['ask' if r['side']=='BUY' else 'bid'])
-                            if r['client_key'] not in state['attempts'] else r
-                            for r in self.pairs[request['signal_key']]]
-                try:
-                    NativeGroups(self).admit(repriced,repriced[request['allocation']-1])
-                except ValueError as error:
-                    if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}:
-                        from trading_app.p2.demo.quote_guard import NoSendQuoteMove
-                        raise NoSendQuoteMove({'reason':str(error)}) from error
-                    raise
-                if not 0 <= (self.clock()-timestamp(snapshot['quote_at'])).total_seconds() <= float(self.settings.max_quote_age_seconds):
-                    from trading_app.p2.demo.quote_guard import NoSendQuoteMove
-                    raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_QUOTE'})
             else:
-                snapshot = self.snapshot()
-                # Pending orders also recheck funding after broker order_check.
-                # A new manual position must not slip through the earlier preview.
-                try:
-                    NativeGroups(self).admit(self.pairs[request['signal_key']],request)
-                except ValueError as error:
-                    if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}:
-                        from trading_app.p2.demo.quote_guard import NoSendQuoteMove
-                        raise NoSendQuoteMove({'reason':str(error)}) from error
-                    raise
-            native = self.native_request(request, snapshot)
-            # Evidence/calculations can take time: refresh authorization/deadline
-            # after reservation, still before recording any native send intent.
-            self.authorize_unsent_entry()
-            if self.clock() > timestamp(request['valid_until']):
+                checked = self.check(request, pair_snapshot=pair_snapshot)
+        except ValueError as error:
+            # The native send intent below has not been written. This typed
+            # proof must never wrap an error from order_send or confirmation.
+            if str(error) in {
+                    'P2_DEMO_PRICE_MOVED_RECHECK_REQUIRED', 'P2_DEMO_ENTRY_DISTANCE',
+                    'P2_DEMO_STALE_QUOTE', 'P2_DEMO_STALE_SIGNAL', 'P2_DEMO_SPREAD_LIMIT',
+                    'PRODUCT_GRANT_UNAVAILABLE',
+                    'P2_DEMO_PROTECTION_INVALID', 'P2_DEMO_COMBINED_RISK_LIMIT',
+                    'P2_DEMO_COMBINED_MARGIN_LIMIT', 'P2_STOP_DISTANCE_30_OR_MORE',
+                    'P2_MANUAL_RISK_UNKNOWN', 'P2_GROUP_MARGIN_LIMIT', 'P2_GROUP_GROSS_RISK_LIMIT'}:
                 from trading_app.p2.demo.quote_guard import NoSendQuoteMove
-                raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
-            attempt = {'request': request, 'attempted_at': self.clock().isoformat(), 'status': 'UNCERTAIN',
-                       'order_ticket': None, 'position_id': None,
-                       'submitted_price': str(native['price']), 'submitted_quote_at': snapshot['quote_at']}
-            if request.get('entry_kind') != 'LIMIT':
-                attempt['send_contract'] = dict(comment=native['comment'], magic=native['magic'],
-                    symbol=native['symbol'], type=native['type'], volume_initial=request['volume'],
-                    sl=request['sl'], tp=request['tp'])
-            else:
-                attempt['pending_send_contract'] = dict(native)
+                raise NoSendQuoteMove(dict(reason=str(error), planned_price=request['price'],
+                    **getattr(error,'diagnostics',{}))) from error
+            raise
+        if checked is not True:
+            raise ValueError('P2_DEMO_BROKER_CHECK_REJECTED')
+        if pair_snapshot is not None:
+            # The caller rechecks combined funding and ownership for the actual
+            # two native prices after both individual broker checks.
+            snapshot = pair_snapshot
+        elif request.get('entry_context') and request.get('entry_kind') != 'LIMIT':
+            checked_request, snapshot = self.checked_snapshot
+            if checked_request != request:
+                raise ValueError('P2_DEMO_CHECK_REQUEST_MISMATCH')
+            # Reserve using the just-checked executable price too. Existing
+            # fills retain their immutable requests/evidence; only unsent
+            # quote estimates change, never source, volume or protection.
+            repriced = [dict(r,price=snapshot['ask' if r['side']=='BUY' else 'bid'])
+                        if r['client_key'] not in state['attempts'] else r
+                        for r in self.pairs[request['signal_key']]]
+            try:
+                NativeGroups(self).admit(repriced,next(r for r in repriced if r['allocation'] == request['allocation']))
+            except ValueError as error:
+                if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}:
+                    from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                    raise NoSendQuoteMove({'reason':str(error)}) from error
+                raise
+            if not 0 <= (self.clock()-timestamp(snapshot['quote_at'])).total_seconds() <= float(self.settings.max_quote_age_seconds):
+                from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_QUOTE'})
+        else:
+            snapshot = self.snapshot()
+            # Pending orders also recheck funding after broker order_check.
+            # A new manual position must not slip through the earlier preview.
+            try:
+                NativeGroups(self).admit(self.pairs[request['signal_key']],request)
+            except ValueError as error:
+                if str(error) in {'P2_GROUP_MARGIN_LIMIT','P2_GROUP_GROSS_RISK_LIMIT','P2_MANUAL_RISK_UNKNOWN'}:
+                    from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+                    raise NoSendQuoteMove({'reason':str(error)}) from error
+                raise
+        native = self.native_request(request, snapshot)
+        # Evidence/calculations can take time: refresh authorization/deadline
+        # after reservation, still before recording any native send intent.
+        if pair_snapshot is None:
+            self.authorize_unsent_entry()
+        if self.clock() > timestamp(request['valid_until']):
+            from trading_app.p2.demo.quote_guard import NoSendQuoteMove
+            raise NoSendQuoteMove({'reason':'P2_DEMO_STALE_SIGNAL'})
+        attempt = {'request': request, 'attempted_at': self.clock().isoformat(), 'status': 'UNCERTAIN',
+                   'order_ticket': None, 'position_id': None,
+                   'submitted_price': str(native['price']), 'submitted_quote_at': snapshot['quote_at']}
+        if request.get('entry_kind') != 'LIMIT':
+            attempt['send_contract'] = dict(comment=native['comment'], magic=native['magic'],
+                symbol=native['symbol'], type=native['type'], volume_initial=request['volume'],
+                sl=request['sl'], tp=request['tp'])
+        else:
+            attempt['pending_send_contract'] = dict(native)
+        return native, attempt, snapshot
+
+    def submit(self, request):
+        with WriterLock(self.path.with_suffix('.lock')):
+            native, attempt, _ = self._prepare_native_entry(request)
+            state = self.read()
             state['attempts'][request['client_key']] = attempt
             # The second journal protects even direct adapter calls and a crash
             # after the native side effect but before its response is persisted.
@@ -473,39 +584,153 @@ class NativeBroker(NativeChecks):
                 # history proof below, retaining the original error if unresolved.
                 send_error = error
                 result = None
+            attempt['native_returned_at'] = self.clock().isoformat()
             attempt['retcode'] = getattr(result, 'retcode', None)
             attempt['order_ticket'] = getattr(result, 'order', 0) or None
             attempt['deal_ticket'] = getattr(result, 'deal', 0) or None
             atomic_json(self.path, state)
-            # A successful retcode alone is insufficient: check actual broker
-            # deals, position size and server-side SL/TP before leg two.
-            evidence = self.evidence(request)
-            # Broker history may lag the send response. Retry reads only, never
-            # order_send. The second allocation still rechecks freshness/consent.
-            for delay in (0.1, 0.2, 0.4):
-                if evidence['status'] != 'UNKNOWN':
-                    break
-                time.sleep(delay)
-                evidence = self.evidence(request)
-            if send_error is not None and not (accepted(request, evidence)
-                    or request.get('entry_kind')=='LIMIT' and terminal_confirmed(request,evidence)):
-                raise send_error
-            if evidence.get('recovered_order_ticket'):
-                attempt['order_ticket'] = evidence['recovered_order_ticket']
-                attempt['response_recovered'] = True
-            attempt['position_id'] = evidence.get('position_id')
-            attempt['evidence'] = evidence
-            attempt['initial_confirmation'] = {k: evidence.get(k) for k in
-                ('status', 'reason', 'history_lookup', 'history_error_code')}
-            attempt['protection_verified'] = confirmed(request,evidence)
-            attempt['status'] = evidence['status']
-            atomic_json(self.path, state)
-            return evidence
+            return self._confirm_entry(state, request, attempt, send_error)
 
-    def evidence(self, request):
+    def _pair_deadlines(self, prepared):
+        deadlines = []
+        for request, _, _, _ in prepared:
+            self.operation_context.value = ('entry', request)
+            self.authorize_unsent_entry()
+            deadlines.append(min(timestamp(self.permit.expires_at), timestamp(request['valid_until'])))
+        return deadlines
+
+    def submit_entry_pair(self, pair):
+        from .quote_guard import require_fresh_snapshot
+        if not getattr(self, 'paired_entries', False):
+            raise ValueError('PRODUCT_PAIR_DISPATCH_NOT_ENABLED')
+        with self._operation('entry', pair[0]), WriterLock(self.path.with_suffix('.lock')):
+            self.prepare_pair(pair)
+            state = self.read()
+            from .native_groups import NativeGroups
+            groups = NativeGroups(self)
+            stages = {'admission_started_at': self.clock().isoformat()}
+            groups.admit(pair, pair[0], require_pair_reserved=True)
+            stages['snapshot_started_at'] = self.clock().isoformat()
+            snapshot = self._entry_snapshot(pair[0])
+            # Read the executable quote after the slower broker history and
+            # ownership checks. Both native requests use this checked tick.
+            snapshot.update(self.quote_snapshot(require_fresh_quote=True))
+            prepared = []
+            stages['native_checks_started_at'] = self.clock().isoformat()
+            engine_bytes = self.engine_path.read_bytes()
+            locked_ledgers = state, json.loads(engine_bytes)
+            for request in pair:
+                self.operation_context.value = ('entry', request)
+                native, attempt, snapshot = self._prepare_native_entry(request, pair_snapshot=snapshot, locked_ledgers=locked_ledgers)
+                prepared.append((request, native, attempt, snapshot))
+            repriced=[dict(request,price=str(native['price'])) for request,native,_,_ in prepared]
+            stages['repriced_admission_started_at'] = self.clock().isoformat()
+            groups.admit(repriced, repriced[0], require_pair_reserved=True)
+            # Both requests are reserved and checked before either can enter MT5.
+            # Refresh the short, request-specific grants after the slow pair checks.
+            stages['grants_started_at'] = self.clock().isoformat()
+            deadlines = self._pair_deadlines(prepared)
+            if self.engine_path.read_bytes() != engine_bytes:
+                raise ValueError('P2_DEMO_DURABLE_INTENT_REQUIRED')
+            stages['grants_received_at'] = self.clock().isoformat()
+            self._verify_identity()
+            for request, _, attempt, snapshot in prepared:
+                require_fresh_snapshot(snapshot, self.settings, self.clock())
+                attempt['independent_pair']=True
+                attempt['dispatch_stages'] = stages
+                state['attempts'][request['client_key']] = attempt
+            release = Event()
+            dispatch = False
+
+            def send(native):
+                release.wait()
+                if not dispatch:
+                    return None, None, None
+                started=self.clock().isoformat()
+                try:
+                    result=self.source.module.order_send(native)
+                except Exception:
+                    result=None
+                return result,started,self.clock().isoformat()
+
+            # Each admitted leg gets a sender before the shared release. The coordinator alone journals results.
+            with ThreadPoolExecutor(max_workers=len(prepared)) as executor:
+                try:
+                    calls = {executor.submit(send, native): attempt for _, native, attempt, _ in prepared}
+                    # One dispatch decision for both threads. No MT5 call can begin until
+                    # both intents have been written and both grants and quotes still pass.
+                    atomic_json(self.path, state)
+                    try:
+                        now = self.clock()
+                        if self.engine_path.with_suffix('.stop').exists():
+                            raise ValueError('OWNER_ENTRIES_STOPPED')
+                        if now >= min(deadlines):
+                            from .quote_guard import NoSendQuoteMove
+                            raise NoSendQuoteMove({'reason':'PAIR_AUTHORIZATION_OR_ENTRY_WINDOW_EXPIRED'})
+                        for _, _, _, snapshot in prepared:
+                            require_fresh_snapshot(snapshot, self.settings, now)
+                    except ValueError:
+                        for request in pair:
+                            del state['attempts'][request['client_key']]
+                        atomic_json(self.path, state)
+                        raise
+                    dispatch = True
+                finally:
+                    release.set()
+                for call in as_completed(calls):
+                    attempt = calls[call]
+                    try:
+                        result,started,ended = call.result()
+                    except Exception:
+                        result,started,ended = None,None,None
+                    attempt.update(native_started_at=started,native_returned_at=ended,
+                                   retcode=getattr(result, 'retcode', None),
+                                   order_ticket=getattr(result, 'order', None) or None,
+                                   deal_ticket=getattr(result, 'deal', None) or None)
+                    atomic_json(self.path, state)
+            return [self._confirm_entry(state, request, attempt)
+                    for request, _, attempt, _ in prepared]
+
+    def _confirm_entry(self, state, request, attempt, send_error=None):
+        # A successful retcode alone is insufficient: check actual broker
+        # deals, position size and server-side SL/TP for this allocation.
+        evidence = self.evidence(request)
+        # Broker history may lag the send response. Retry reads only, never
+        # order_send.
+        for delay in (0.1, 0.2, 0.4):
+            if evidence['status'] != 'UNKNOWN':
+                break
+            time.sleep(delay)
+            evidence = self.evidence(request)
+        if send_error is not None and not (accepted(request, evidence)
+                or request.get('entry_kind')=='LIMIT' and terminal_confirmed(request,evidence)):
+            raise send_error
+        if evidence.get('recovered_order_ticket'):
+            attempt['order_ticket'] = evidence['recovered_order_ticket']
+            attempt['response_recovered'] = True
+        attempt['position_id'] = evidence.get('position_id')
+        attempt['evidence'] = evidence
+        attempt['initial_confirmation'] = {k: evidence.get(k) for k in
+            ('status', 'reason', 'history_lookup', 'history_error_code')}
+        attempt['protection_verified'] = confirmed(request,evidence)
+        attempt['status'] = evidence['status']
+        attempt['evidence_checked_at'] = self.clock().isoformat()
+        atomic_json(self.path, state)
+        return evidence
+
+    def evidence(self, request, *, ledger=None, snapshot_positions=None, snapshot_deals=None):
         self.source.check_identity()
-        state = self.read(); attempt = state['attempts'].get(request['client_key'])
+        # A whole-account scan already holds one validated ledger. The locked
+        # writer or end-of-snapshot version check protects it. Broker history
+        # and identity are still read live for each request.
+        state = self.read() if ledger is None else ledger
+        attempt = state['attempts'].get(request['client_key'])
         unknown = {'status': 'UNKNOWN', 'client_key': request['client_key']}
+        if (attempt and attempt['request']==request and attempt.get('independent_pair') and
+                attempt.get('retcode')==10006 and not attempt.get('order_ticket') and not attempt.get('deal_ticket')):
+            return dict(status='REJECTED',client_key=request['client_key'],rejection_verified=True,
+                        reason='P2_BROKER_REQUEST_REJECTED',net_realized_usd='0',
+                        broker_amounts_signed=dict.fromkeys(('profit','commission','swap','fee'),'0'))
         # INVALID_EXPIRATION is a definitive server rejection. Require its
         # persisted response and no returned order/deal; absence alone is never
         # proof. This does not classify timeouts or lost replies as rejections.
@@ -517,6 +742,7 @@ class NativeBroker(NativeChecks):
                         broker_amounts_signed=dict.fromkeys(('profit','commission','swap','fee'),'0'))
         if not attempt or attempt['request'] != request:
             return unknown
+        attempt = dict(attempt)  # Ticket discovery must not mutate the caller's ledger.
         recovered_ticket = None
         if not attempt.get('order_ticket'):
             if request.get('entry_kind')=='LIMIT':
@@ -535,8 +761,8 @@ class NativeBroker(NativeChecks):
                     order_evidence['recovered_order_ticket']=recovered_ticket
                 return order_evidence
         lookup, lookup_error = 'ORDER_TICKET', None
-        cached_deals = None
-        if attempt.get('position_id'):
+        cached_deals = snapshot_deals
+        if cached_deals is None and attempt.get('position_id'):
             cached_deals = m.history_deals_get(position=int(attempt['position_id']))
         if cached_deals is not None:
             lookup = 'POSITION'
@@ -572,7 +798,7 @@ class NativeBroker(NativeChecks):
         # No write here: callers may hold the ledger lock. The mapping is persisted
         # with an explicit read-only reconcile, or immediately after a send.
         deals = cached_deals if cached_deals is not None else m.history_deals_get(position=int(entry.position_id))
-        positions = m.positions_get()
+        positions = m.positions_get() if snapshot_positions is None else snapshot_positions
         if deals is None or positions is None or len(deals) > 100 or len({d.ticket for d in deals}) != len(deals):
             return unknown
         if any(d.position_id != entry.position_id or d.symbol != request['symbol'] or d.entry not in (0, 1) for d in deals):
@@ -602,6 +828,13 @@ class NativeBroker(NativeChecks):
         from .partial_reduction import final_exit_by_tp
         base['closed_by_tp']=final_exit_by_tp(closing,getattr(m,'DEAL_REASON_TP',5))
         if not present and exit_volume == number(request['volume']):
+            # A flat ticket proves the position closed. Reconciliation must also
+            # distinguish our requested exit from a manual, TP or SL exit.
+            base['exit_fills'] = [
+                dict(ticket=d.ticket, order=d.order, volume=str(d.volume),
+                     management_comment=getattr(d, 'comment', '') if getattr(d, 'magic', 0) == 26091801
+                     and str(getattr(d, 'comment', '')).startswith('p2manage:') else '')
+                for d in closing]
             return base | {'status': 'CLOSED', 'history_verified': True}
         if len(present) != 1:
             return unknown
@@ -740,8 +973,10 @@ class NativeBroker(NativeChecks):
             raise ValueError('P2_MANAGEMENT_UNCONFIRMED')
         with WriterLock(self.path.with_suffix('.lock')):
             state = self.read()
+            _, by_position = self._closed_deals_by_position(state)
+            positions = self.source.module.positions_get() if by_position else None
             for attempt in state['attempts'].values():
-                evidence = self.evidence(attempt['request'])
+                evidence = self._ledger_evidence(attempt, state, positions, by_position)
                 attempt['evidence'] = evidence
                 if evidence.get('recovered_order_ticket') and (accepted(attempt['request'], evidence)
                         or terminal_confirmed(attempt['request'],evidence)):
@@ -752,7 +987,9 @@ class NativeBroker(NativeChecks):
                 attempt['status'] = evidence['status']
                 if attempt.get('replacement_close') and evidence['status']=='CLOSED':
                     attempt['replacement_close']['status']='CLOSED'
-            atomic_json(self.path, state)
+            self.source.check_identity()
+            if state != self.read():
+                atomic_json(self.path, state)
             return state
 
     def manage(self,request,operation,key,deadline):
@@ -837,6 +1074,11 @@ class NativeBroker(NativeChecks):
                 response_missing=True
             with WriterLock(path(self).with_suffix('.lock')):
                 state=read(self);state['actions'][key]['retcode']=getattr(result,'retcode',None)
+                if action['kind'] == 'CLOSE' and result is not None:
+                    for field in ('deal', 'order'):
+                        ticket = getattr(result, field, 0)
+                        if isinstance(ticket, int) and ticket > 0:
+                            state['actions'][key]['broker_' + field] = ticket
                 if response_missing:state['actions'][key]['response_missing']=True
                 atomic_json(path(self),state)
             for delay in (0,.1,.2,.4):

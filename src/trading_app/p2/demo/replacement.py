@@ -9,7 +9,7 @@ POLICY = 'LOSING_OPPOSITE_V1'
 def preview(signal, record, facts, settings, now, *, require_losing=True):
     from trading_app.p2.demo.engine import plans
     legs=record.get('legs',[])
-    if len(legs)!=2 or {l['request']['allocation'] for l in legs}!={1,2}:
+    if sorted(l['request']['allocation'] for l in legs)!=record.get('allocations', [1, 2]):
         raise ValueError('P2_DEMO_REPLACEMENT_COMPLETE_PAIR_REQUIRED')
     requests=[l['request'] for l in legs];sides={r['side'] for r in requests}
     keys={r['signal_key'] for r in requests};clients={r['client_key'] for r in requests}
@@ -20,7 +20,7 @@ def preview(signal, record, facts, settings, now, *, require_losing=True):
     if signal['side'] in sides:
         raise ValueError('P2_DEMO_REPLACEMENT_SAME_DIRECTION')
     positions=facts['positions']
-    if (facts['pending_orders'] or not 1<=len(positions)<=2 or
+    if (facts['pending_orders'] or not 1<=len(positions)<=len(legs) or
         len({p.get('client_key') for p in positions})!=len(positions) or
         any(p.get('client_key') not in clients or p.get('signal_key') not in keys for p in positions)):
         raise ValueError('P2_DEMO_REPLACEMENT_EXPOSURE_UNKNOWN')

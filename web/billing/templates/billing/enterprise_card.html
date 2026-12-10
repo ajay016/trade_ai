@@ -1,0 +1,9 @@
+{% extends 'billing/shell.html' %}
+{% block page_styles %}{{ block.super }}{% include 'billing/card_editor_assets.html' %}{% endblock %}
+{% block billing_body %}
+<section class="panel desk-editor"><form method="post" class="billing-form">{% csrf_token %}
+{% include 'billing/card_editor.html' with name='enterprise_description' value=value %}
+{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+<div class="actions"><button class="primary">Save Enterprise card</button><a href="/packages/" class="button">Back to packages</a></div>
+</form></section>
+{% endblock %}

@@ -28,14 +28,20 @@ def main(argv=None):
         elif args.action=='status':
             result=read_status(config.workspace/config.binding.account_id/'runtime.json')
         else:
+            remote={}
             if args.secrets_stdin:
                 values=json.loads(sys.stdin.read(8193))
+                if 'identity_proof' in values:
+                    proof=values.pop('identity_proof')
+                    if not isinstance(proof,str) or len(proof)!=64 or any(c not in '0123456789abcdef' for c in proof):
+                        raise ValueError('PRODUCT_SECRETS_INVALID')
+                    remote={'identity_proof':proof}
                 if set(values)!={'identity','transport'}:raise ValueError('PRODUCT_SECRETS_INVALID')
                 identity=values['identity'].encode();secret=values['transport']
             else:
                 identity=os.environ.get('PRODUCT_ACCOUNT_IDENTITY_SECRET','').encode()
                 secret=os.environ.get('PRODUCT_WORKER_HMAC_SECRET','')
-            result=run(config,identity,secret,prepare_only=args.action=='prepare',reconcile_only=args.action=='reconcile',close_command=args.close_command)
+            result=run(config,identity,secret,prepare_only=args.action=='prepare',reconcile_only=args.action=='reconcile',close_command=args.close_command,**remote)
         print(json.dumps(result));return 0
     except KeyboardInterrupt:
         print('PRODUCT_WORKER_STOPPED_POSITIONS_UNCHANGED');return 130

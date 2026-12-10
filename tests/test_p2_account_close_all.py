@@ -30,16 +30,17 @@ class CloseAllTests(TestCase):
         self.b.account_key.return_value='a'*64;self.b.clock.side_effect=lambda:self.now
         self.b.reconcile.return_value={'attempts':{}}
         self.client=Mock();self.client.close_grant.side_effect=self.grant
-        self.job=dict(account_id=self.account,command_id=str(uuid4()),expires_at=(self.now+timedelta(minutes=30)).isoformat(),ever_authorized=False)
+        self.job=dict(account_id=self.account,command_id=str(uuid4()),requested_at=self.now.isoformat(),expires_at=(self.now+timedelta(minutes=30)).isoformat(),ever_authorized=False)
         self.executor=CloseAllExecutor(self.b,self.client)
 
-    def grant(self,binding,account_key,settings_digest,command_id,effect_id,request_digest,request):
+    def grant(self,binding,account_key,settings_digest,command_id,effect_id,request_digest,request,*,limit_type=None):
+        if self.job.get('target')=='limits':self.assertIn(limit_type,(2,3))
         return dict(account_id=self.account,account_key=account_key,settings_digest=settings_digest,
             command_id=command_id,effect_id=effect_id,request_digest=request_digest,
             expires_at=(self.now+timedelta(seconds=3)).isoformat())
 
     def position(self,ticket,side=0,volume=.02,magic=0):
-        self.positions.append(Bag(ticket=ticket,identifier=ticket,type=side,volume=volume,symbol='XAUUSD',magic=magic))
+        self.positions.append(Bag(ticket=ticket,identifier=ticket,type=side,volume=volume,symbol='XAUUSD',magic=magic,time_msc=int(self.now.timestamp()*1000)))
 
     def send(self,request):
         self.sends.append(request)
@@ -124,6 +125,33 @@ class CloseAllTests(TestCase):
     def test_cancellation_fill_race_closes_resulting_position(self):
         self.pending=[Bag(ticket=9)];self.mode='fill_race';self.step();self.mode='ok'
         self.assertEqual(self.drain()['status'],'FLAT');self.assertEqual(len(self.sends),2)
+
+    def test_scoped_limit_fill_leaves_new_position_and_stop_order(self):
+        self.job.update(status='OWNER_CLOSE_SCOPED',target='limits')
+        self.pending=[Bag(ticket=9,type=3,time_setup_msc=int(self.now.timestamp()*1000)),Bag(ticket=10,type=4)]
+        self.position(5);self.mode='fill_race';self.step()
+        result=self.step()
+        self.assertEqual((result['status'],result['matched'],result['affected']),('COMPLETE',1,0))
+        self.assertEqual([p.ticket for p in self.positions],[5,9])
+        self.assertEqual(self.sends,[{'action':8,'order':9}])
+
+    def test_scoped_positions_preserves_pending_and_later_entry(self):
+        self.job.update(status='OWNER_CLOSE_SCOPED',target='positions')
+        self.pending=[Bag(ticket=7,type=2)];self.position(1);self.position(2)
+        self.position(4);self.positions[-1].time_msc+=500
+        self.step();self.position(3)
+        self.executor=CloseAllExecutor(self.b,self.client)
+        self.step();result=self.step()
+        self.assertEqual((result['status'],result['matched'],result['affected']),('COMPLETE',2,2))
+        self.assertEqual([p.ticket for p in self.positions],[4,3])
+        self.assertEqual([p.ticket for p in self.pending],[7])
+
+    def test_scoped_offline_worker_first_seen_after_expiry(self):
+        self.job.update(status='OWNER_CLOSE_SCOPED',target='positions')
+        self.now+=timedelta(hours=1)
+        self.position(1)
+        self.assertEqual(self.step()['status'],'EXPIRED')
+        self.assertFalse(self.sends)
 
     def test_missing_history_and_success_retcode_never_prove_flat(self):
         self.position(1);self.step();self.deals=[]

@@ -18,6 +18,9 @@ def main():
         command = ["-m", "uvicorn", "config.central_asgi:application" if web else "worker_gateway.api:app",
                    "--host", os.environ.get("TRADEHUM_BIND_HOST", "127.0.0.1"),
                    "--port", "8000" if web else "8001", "--forwarded-allow-ips", "127.0.0.1"]
+        if not web and (os.environ.get("TRADEHUM_GATEWAY_CERT") or os.environ.get("TRADEHUM_GATEWAY_KEY")):
+            command += ["--ssl-certfile", os.environ["TRADEHUM_GATEWAY_CERT"],
+                        "--ssl-keyfile", os.environ["TRADEHUM_GATEWAY_KEY"]]
     elif args.service == "collector":
         command = ["-m", "trading_app.services.p2_product_collector", "run",
                    "--routes", os.environ["TRADEHUM_COLLECTOR_ROUTES"],

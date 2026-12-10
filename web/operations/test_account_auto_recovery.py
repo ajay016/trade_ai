@@ -81,6 +81,10 @@ class AutomaticRecoveryTests(NativeAuthorizationFixtures,TestCase):
         result=reconcile(self.a.pk,self.path,'fixture-transport',runner=runner)
         self.assertEqual(result['open_position_count'],2)
         self.assertEqual(runner.call_args.args[0],'reconcile')
+        for malformed in (None, [], 'ok'):
+            runner.return_value = malformed
+            with self.assertRaisesMessage(ValidationError, 'RECOVERY_BROKER_PROOF_INVALID'):
+                reconcile(self.a.pk,self.path,'fixture',runner=runner)
         for changes in (dict(account_id=str(self.b.pk)),dict(orders_sent=1),dict(account_key='d'*64),dict(open_position_count=True)):
             runner.return_value=dict(self.proof,**changes)
             with self.assertRaises(ValidationError):reconcile(self.a.pk,self.path,'fixture',runner=runner)

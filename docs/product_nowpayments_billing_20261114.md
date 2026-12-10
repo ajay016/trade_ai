@@ -1,5 +1,21 @@
 # NOWPayments and billing completion — November 14, 2026
 
+## Current rollout plan · November 26
+
+External sandbox evidence: a USD 25 hosted invoice displayed USDT BSC and delivered a signed notification through ngrok using the invoice callback URL. TradeHum returned HTTP 200 and fetched the matching sandbox receipt. The simulator returned finished with zero actually paid, which correctly resulted in review. Independent production settlement and the two-account manual test remain open.
+
+Local implementation: new hosted invoices bind one USDT network. Select allowed networks in `WEB_NOWPAYMENTS_USDT_NETWORKS` (comma-separated `usdtbsc`, `usdttrc20`, `usdterc20`; local default BEP20). One network keeps Pay now direct. Multiple networks show a selection first. A fresh minimum check runs before reserving a checkout. A quote below the minimum offers manual payment. Legacy checkouts without a recorded network require receipt review. Migration 0023 was applied locally. Provider-hosted currency selection and an external signed sandbox callback still need merchant acceptance.
+
+- [x] Review the merchant dashboard, hosted invoices and signed payment notifications. The existing checkout and provider suites passed 28 local tests with simulated provider responses.
+- [x] Restrict new invoice requests and settlement to the selected USDT network and offer manual collection when the amount is below the provider minimum.
+- [ ] Verify the actual hosted checkout enforces the selected network. Use direct payment creation if the merchant's hosted checkout allows customers to switch to another currency.
+- [x] Exercise a provider-generated hosted sandbox payment through ngrok and verify its callback, matching receipt and zero operational credit.
+- [ ] Verify a positive fully funded provider receipt and customer/owner panel results end to end. Duplicate delivery has local regression coverage.
+- [ ] Before production, configure the live HTTPS domain and matching merchant credentials, verify the selected networks and callback delivery, and reconcile an authorized live receipt against its TradeHum invoice.
+- [ ] **Separate open test — two-account manual payment (8.3 / 8.6 / 8.8c).** Wait for a second customer MT5 account under the owner's Exness affiliation with broker permission for automated trading. From an off state on both eligible accounts, record one manual package payment covering two seats. Verify both cards show Listening for signals, each account has a fresh worker heartbeat and exactly one worker start, and neither requires an Activate click. Place no real test trades. Gateway sandbox results do not close this item.
+
+The sections below record the November 14 implementation.
+
 ## Scope and status
 
 NOWPayments is the current crypto provider. Whop/cards are deferred by the owner. This work uses existing phases 8.3b–g, 8.4b–d/f/g, 8.5d–e, 8.2b–c and 8.8a,c; it does not introduce another phase series.

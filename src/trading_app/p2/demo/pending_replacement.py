@@ -5,6 +5,37 @@ from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.management import conflicting_management_revision
 
 
+def cancel_target(controller, row, parsed):
+    """A singular limit instruction can select exactly one owned, causal group."""
+    obs = row['observation']
+    matches = set()
+    signals = controller.engine.read()['signals']
+    for source in controller.journal.rows.values():
+        if source['provider_id'] != row['provider_id'] or source['observation']['chat_id'] != obs['chat_id']:
+            continue
+        if parsed.get('reply_target_key') and source['key'] != parsed['reply_target_key']:
+            continue
+        record = signals.get(fingerprint(source['key']))
+        if not record or record['state'] not in ('PENDING_PAIR', 'OPEN_PARTIAL', 'OPEN_PAIR'):
+            continue
+        legs = record['legs']
+        if not legs or not all(leg['request'].get('entry_kind') == 'LIMIT'
+                               and leg['request']['side'] == parsed['side'] for leg in legs):
+            continue
+        previous = source['observation']
+        if (not previous.get('published_at') or previous['message_id'] >= obs['message_id']
+                or timestamp(previous['published_at']) > timestamp(obs['published_at'])
+                or timestamp(previous['observed_at']) > timestamp(obs['observed_at'])):
+            continue
+        if source['key'] in controller.journal.redactions or conflicting_management_revision(controller.journal, source):
+            raise ValueError('P2_PENDING_CANCEL_SOURCE_CHANGED')
+        if any(leg.get('status') == 'PENDING' for leg in legs):
+            matches.add(source['key'])
+    if len(matches) != 1:
+        raise ValueError('P2_PENDING_CANCEL_TARGET_AMBIGUOUS' if matches else 'P2_DEMO_NO_UNFILLED_LINKED_PAIR')
+    return matches.pop()
+
+
 def target(controller, row):
     parsed = row['signal_parse']
     state = controller.engine.read()
@@ -17,7 +48,7 @@ def target(controller, row):
     reply = parsed.get('reply_target_key')
     for key, record in state['signals'].items():
         legs = record.get('legs', [])
-        if record['state'] != 'PENDING_PAIR' or len(legs) != 2:
+        if record['state'] != 'PENDING_PAIR' or len(legs) != len(record.get('allocations', [1, 2])):
             continue
         if reply and fingerprint(reply) != key:
             continue

@@ -10,26 +10,43 @@ from .models import Subscription, PackageVersion, ExtensionRequest, BillingAudit
 from .services import entitlement, grant_trial, decide_extension, extend_trial, extend_paid_access, issue_invoice, subscription_revision
 
 
+def customer_subscription_state(sub):
+    from .customer_access import trading_access
+    from .presentation import first_payment_invoice, subscription_display
+    access = trading_access(sub.owner, sub)
+    return {**access, **subscription_display(sub, access, first_payment_invoice(sub))}
+
+
 def package_data(p):
-    return {"id":str(p.id),"name":p.name,"version":p.version,"mode":p.mode,
-            "price":str(p.price),"currency":p.currency,"bundle_size":p.bundle_size,"active":p.active,
-            'billing_type':p.billing_type,'share_percent':str(p.share_percent),'minimum_profit':str(p.minimum_profit)}
+    return {"id":str(p.id),"catalogue_id":str(p.catalogue_key or p.id),"name":p.name,"version":p.version,"mode":p.mode,
+            "price":str(p.price),"effective_price":str(p.effective_price),"discount":p.discount(),"currency":p.currency,"bundle_size":p.bundle_size,"active":p.active,
+            'removed':p.removed_at is not None,'billing_type':p.billing_type,'share_percent':str(p.share_percent),'minimum_profit':str(p.minimum_profit)}
 
 
 @require_GET
 @authenticated
 def subscription(request):
-    sub = Subscription.objects.select_related("package").filter(owner=request.user).first()
+    from django.conf import settings
+    from .payment_providers import get_provider
+    try:
+        get_provider(settings.CRYPTO_PROVIDER).configuration()
+        gateway_ready = True
+    except ValidationError:
+        gateway_ready = False
+    sub = Subscription.objects.select_related("package", "owner").filter(owner=request.user).first()
     if not sub:
-        return JsonResponse({"subscription":None,"payments_connected":False})
+        return JsonResponse({"subscription":None,"payments_connected":gateway_ready})
     from portal.tables import paginate
-    try:invoice_rows,paging,_=paginate(request,sub.invoices.all(),{'time':'period_start','amount':'amount'},'-time',prefix='invoices_')
+    from .presentation import invoice_rows, invoice_state
+    try:rows,paging,_=paginate(request,invoice_rows(sub.invoices.all()),{'time':'period_start','amount':'amount'},'-time',prefix='invoices_')
     except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
     invoices = [{"id":str(i.id),"period_start":i.period_start.isoformat(),"period_end":i.period_end.isoformat(),
-                 "amount":str(i.amount),"currency":i.currency,"paid_at":i.paid_at.isoformat() if i.paid_at else None,
-                 "access_end":i.access_end.isoformat()} for i in invoice_rows]
+                 "amount":str(i.amount),"discount":i.discount_terms,"currency":i.currency,"paid_at":i.paid_at.isoformat() if i.paid_at else None,
+                 "withdrawn":i.withdrawn, "review_required":i.review_required,
+                 "payment_status":invoice_state(i)[1], "deadline":i.deadline,
+                 "access_end":i.access_end.isoformat()} for i in rows]
     return JsonResponse({"subscription":{"id":str(sub.id),"package":package_data(sub.package),
-                        **entitlement(sub),"invoices":invoices,"invoice_pages":paging},"payments_connected":False})
+                        **customer_subscription_state(sub),"invoices":invoices,"invoice_pages":paging},"payments_connected":gateway_ready})
 
 
 @require_http_methods(["GET","POST"])
@@ -37,17 +54,18 @@ def subscription(request):
 @transaction.atomic
 def packages(request):
     if request.method == "GET":
-        rows = PackageVersion.objects.order_by("name","version")
+        rows = PackageVersion.objects.filter(historical_terms=False).order_by("name","version")
         if not request.user.is_superuser:
             rows = rows.filter(active=True)
         from portal.tables import paginate
         search = request.GET.get('plan_search','').strip()
         state = request.GET.get('plan_state','')
         kind = request.GET.get('plan_type','')
-        if len(search)>100 or state not in ('','active','inactive') or kind not in ('','monthly','profit_share'):
+        if len(search)>100 or state not in ('','active','inactive','removed') or kind not in ('','monthly','profit_share'):
             return JsonResponse({'error':'invalid_plan_filter'},status=400)
         if search: rows = rows.filter(name__icontains=search)
-        if state: rows = rows.filter(active=state=='active')
+        rows = rows.filter(removed_at__isnull=state != 'removed')
+        if state in ('active', 'inactive'): rows = rows.filter(active=state=='active')
         if kind: rows = rows.filter(billing_type=kind)
         try:rows,paging,headers=paginate(request,rows,{'name':'name','version':'version','price':'price'},'name',prefix='packages_')
         except ValueError:return JsonResponse({'error':'invalid_table_query'},status=400)
@@ -56,20 +74,24 @@ def packages(request):
         return JsonResponse({"error":"root_required"},status=403)
     try:
         body = json.loads(request.body)
-        if not isinstance(body,dict) or set(body) != {"name","version","mode","price","currency","bundle_size"}:
+        if not isinstance(body,dict) or set(body) - {'version', 'description', *PackageVersion.DISCOUNT_FIELDS} != {"name","mode","price","currency","bundle_size"}:
             raise ValueError
-        if type(body["version"]) is not int or type(body["bundle_size"]) is not int:
+        if ("version" in body and (type(body["version"]) is not int or body["version"] != 1)) or type(body["bundle_size"]) is not int:
             raise ValueError
         price = Decimal(str(body["price"]))
         if not price.is_finite():
             raise ValueError
-        package = PackageVersion(name=body["name"],version=body["version"],mode=body["mode"],price=price,
-                                 currency=body["currency"],bundle_size=body["bundle_size"])
-        package.save()
-        BillingAudit.objects.create(actor=request.user,action="package_created",reason="Root created a package version",
-                                    after={"package_id":str(package.id),"name":package.name,"version":package.version})
-    except (ValueError,TypeError,InvalidOperation,ValidationError,IntegrityError):
-        return JsonResponse({"error":"invalid_package","detail":"Check unique name/version, positive price and bundle size."},status=400)
+        from .commercial import publish_package
+        values = {k:v for k,v in body.items() if k not in PackageVersion.DISCOUNT_FIELDS or v not in ('', None)}
+        values['price'] = price
+        package = publish_package(request.user, **values)
+    except ValidationError as exc:
+        errors = [error for values in getattr(exc, 'error_dict', {}).values() for error in values]
+        detail = ('Another package already uses that name.' if any(error.code == 'unique_together' for error in errors)
+                  else ' '.join(exc.messages))
+        return JsonResponse({"error":"invalid_package","detail":detail},status=400)
+    except (ValueError,TypeError,InvalidOperation,IntegrityError):
+        return JsonResponse({"error":"invalid_package","detail":"Check the package name, price and account allowance."},status=400)
     return JsonResponse({"package":package_data(package)},status=201)
 
 
@@ -101,7 +123,7 @@ def root_customers(request):
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
     from django.db.models import Count
-    query=get_user_model().objects.filter(is_superuser=False).select_related('subscription').annotate(account_count=Count('tradingaccount'))
+    query=get_user_model().objects.filter(is_superuser=False).select_related('subscription__package').annotate(account_count=Count('tradingaccount'))
     from accounts.verification import with_verification, summary
     query=with_verification(query)
     paging=None;headers={}
@@ -120,10 +142,16 @@ def root_customers(request):
         sub=getattr(user,'subscription',None)
         data.append({"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),"account_count":user.account_count,
                      "verification":summary(user),
-                     "subscription":({"id":str(sub.id),"revision":subscription_revision(sub),
-                                      "paid_through":sub.paid_through,"trial_end":sub.trial_end,**entitlement(sub)} if sub else None)})
-    requests=ExtensionRequest.objects.select_related("subscription__owner").filter(status="pending").order_by("created_at")[:100]
-    return JsonResponse({"customers":data,"paging":paging,"headers":headers,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
+                     "subscription":({"id":str(sub.id),"revision":subscription_revision(sub),"package":sub.package.name,
+                                      "package_type":sub.package.get_billing_type_display(),
+                                      "paid_through":sub.paid_through,"trial_end":sub.trial_end,**customer_subscription_state(sub)} if sub else None)})
+    requests=ExtensionRequest.objects.select_related("subscription__owner").filter(status="pending").order_by("created_at","pk")
+    from portal.tables import paginate_ordered
+    try:
+        requests, request_page=paginate_ordered(request,requests,prefix='extension_',default_size=10 if paging else 100)
+    except ValueError:
+        return JsonResponse({'error':'invalid_table_query'},status=400)
+    return JsonResponse({"customers":data,"paging":paging,"headers":headers,"request_page":request_page,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
                          "days":r.days,"reason":r.reason} for r in requests]})
 
 

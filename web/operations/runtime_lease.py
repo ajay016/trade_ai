@@ -76,6 +76,8 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
             logging.getLogger(__name__).warning('Approval renewal deferred for account %s', account.pk)
             approval.refresh_from_db()
 
-    return dict(**({'credential_rollover':replacement} if replacement else {}),policy_expires_at=approval.expires_at.isoformat(),status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
-                expires_at=lease.expires_at.isoformat(),lot_overrides=account.lot_overrides,
+    from .entry_control import group_size
+    from .close_all import pending_commands
+    return dict(**({'credential_rollover':replacement} if replacement else {}),close_pending=pending_commands(account_id).exists(),policy_expires_at=approval.expires_at.isoformat(),status='RUNTIME_LEASE_GRANTED',account_id=str(account_id),epoch=lease.epoch,
+                expires_at=lease.expires_at.isoformat(),trades_per_group=group_size(), lot_overrides=account.lot_overrides,
                 channel_lot_increases=account.channel_lot_increases,orders_sent=0)

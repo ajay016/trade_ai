@@ -1,0 +1,12 @@
+{% if initial_checkout and initial_package_key == align.quote_package.catalogue_key|default:align.quote_package.pk %}<a class="{% if price.discount %}th-btn{% else %}{% if public_catalogue %}btn btn--primary{% else %}button primary{% endif %} profit-offer__button{% endif %}" href="{% url 'invoice-checkout' initial_checkout.pk %}">View payment status</a>
+  {% elif active_package_key == align.quote_package.catalogue_key|default:align.quote_package.pk %}
+    <button class="{% if price.discount %}th-btn{% else %}{% if public_catalogue %}btn btn--secondary{% else %}button{% endif %} profit-offer__button{% endif %}" type="button" disabled>Current package</button>
+  {% elif public_catalogue %}
+    <a class="{% if price.discount %}th-btn{% else %}btn btn--primary profit-offer__button{% endif %}" href="{% url 'select-offer' align.pk %}">Choose package</a>
+  {% elif preview %}
+    <button class="{% if price.discount %}th-btn{% else %}primary profit-offer__button{% endif %}" type="button" disabled>Choose package</button>
+  {% elif sub.package_id|stringformat:'s' == align.pk and not sub.cancelled_at and sub.profit_started_at %}
+    {% if panel_billing.invoice_count and not sub.payment_hold %}{% include "billing/pay_button.html" with pay_target=panel_billing.pay_url pay_label=panel_billing.payment_label pay_class=payment_button_class|default:"primary profit-offer__button" %}{% else %}<a class="{% if price.discount %}th-btn{% else %}button primary profit-offer__button{% endif %}" href="/billing/">Manage current package</a>{% endif %}
+  {% else %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="accounts" value="{{ count }}"><button class="{% if price.discount %}th-btn{% else %}primary profit-offer__button{% endif %}" name="package" value="{{ align.pk }}">Choose package</button></form>
+  {% endif %}

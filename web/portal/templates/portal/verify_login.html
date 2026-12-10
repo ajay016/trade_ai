@@ -1,10 +1,41 @@
-{% extends 'portal/auth_shell.html' %}
-{% block title %}Verify your sign-in · SignalDesk{% endblock %}
-{% block access_label %}ACCOUNT VERIFICATION{% endblock %}
-{% block auth_content %}
-<div class="auth-kicker">ONE MORE STEP</div><h1>{% if setup_secret %}Secure your account.{% else %}Verify it’s you.{% endif %}</h1><p class="auth-intro">{% if setup_secret %}Add SignalDesk to your authenticator app, then enter its six-digit code to finish setting up verification.{% else %}Enter the six-digit code from your authenticator app to open your workspace.{% endif %}</p>
-{% if error %}<div role="alert" class="error">{{ error }}</div>{% endif %}
-{% if setup_secret %}<div class="auth-setup"><img src="/login/verify/qr/" width="180" height="180" alt="Scan this QR code with your authenticator app"><details><summary>Can’t scan? Enter a setup key</summary><code>{{ setup_secret }}</code></details><p class="auth-help">Keep this key private. It grants access to your verification codes.</p></div>{% endif %}
-<form method="post" class="auth-fields">{% csrf_token %}<div class="auth-field"><div class="auth-label-row"><label for="auth-otp">Authenticator code</label></div><input id="auth-otp" name="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required autofocus><p class="auth-help">This sign-in step expires after five minutes.</p></div><button class="auth-submit" type="submit">Verify and sign in <span aria-hidden="true">↗</span></button></form><p class="auth-switch"><a href="/login/">← Use a different account</a></p>
-{% if not setup_secret %}<p class="auth-switch"><a href="/login/recover/">Use a backup code</a></p>{% endif %}
+{% extends 'portal/auth_challenge.html' %}
+{% load static %}
+{% block page_assets %}{{ block.super }}<script defer src="{% static 'portal/auth_code.js' %}"></script>{% endblock %}
+{% block title %}Verify your sign-in · TradeHum{% endblock %}
+{% block challenge_title %}{% if setup_unavailable %}Authenticator setup unavailable{% elif email_mode %}Check your email.{% elif setup_secret %}Secure your account.{% else %}Enter your code.{% endif %}{% endblock %}
+{% block challenge_body %}
+  {% if can_email and not email_mode %}<form method="post" class="challenge-method">{% csrf_token %}
+    <button class="btn btn--secondary btn--sm" name="action" value="send_email">Email me a sign-in code</button>
+  </form>{% endif %}
+  {% if setup_secret %}
+    <section class="auth-setup challenge-setup" aria-labelledby="scan-heading">
+      <h2 id="scan-heading">Scan with your app</h2>
+      <p>Open your authenticator, add an account and scan this code.</p>
+      <img src="{% url 'login-qr' %}" width="180" height="180" alt="Authenticator setup QR code">
+      <details><summary>Can’t scan? Enter a setup key</summary><code>{{ setup_secret }}</code><p>Keep this key private.</p></details>
+    </section>
+  {% endif %}
+  {% if setup_unavailable %}<p role="alert">{{ error }}</p>{% else %}
+  <form class="auth-fields challenge-form" method="post">{% csrf_token %}
+    <p>{% if email_mode %}Enter the latest six-digit code sent to <strong>{{ email }}</strong>. You can paste the whole code.{% elif setup_secret %}Enter the first six-digit code from your app to finish setup.{% else %}Enter the six-digit code from your authenticator app. You can paste the whole code.{% endif %}</p>
+    <div class="auth-field">
+      <label for="auth-otp">{% if email_mode %}Email code{% else %}Authenticator code{% endif %}</label>
+      <div class="otp-entry" dir="ltr">
+        <span class="otp-slots" aria-hidden="true">{% for digit in '123456' %}<span></span>{% endfor %}</span>
+        <input id="auth-otp" name="otp" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="6" pattern="[0-9]{6}" required {% if not setup_secret %}autofocus{% endif %}
+             aria-describedby="challenge-help{% if error %} challenge-error{% endif %}" {% if error %}aria-invalid="true"{% endif %}>
+      </div>
+      {% if error %}<p id="challenge-error" class="error" role="alert">{{ error }}</p>{% endif %}
+      <p id="challenge-help" class="auth-help">This sign-in request expires after five minutes.</p>
+    </div>
+    <button class="btn btn--primary btn--lg auth-submit" type="submit">Verify and sign in <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+  </form>{% endif %}
+{% endblock %}
+{% block challenge_links %}
+  {% if can_email and email_mode %}<form method="post">{% csrf_token %}
+    <button class="btn btn--secondary btn--sm" name="action" value="send_email">Resend email code</button>
+    <button class="btn btn--ghost btn--sm" name="action" value="use_app">Use authenticator app</button></form>{% endif %}
+  {% if not setup_unavailable and not setup_secret and not email_mode %}<a href="/login/recover/"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Use a backup code</a>{% endif %}
+  <a href="/login/">Use a different account</a>
 {% endblock %}

@@ -43,8 +43,21 @@ class CapacityTests(TestCase):
         self.sub.paid_through = None
         self.sub.save()
         create_draft_account(self.owner, payload())
-        with self.assertRaisesMessage(ValidationError, 'All subscribed account slots'):
+        with self.assertRaisesMessage(ValidationError, 'Free trial'):
             create_draft_account(self.owner, payload('3456789'))
+
+    def test_active_trial_uses_configured_limit_independently_of_paid_allowance(self):
+        from billing.commercial import configure_policy
+        from billing.services import entitlement
+        configure_policy(self.root, trial_account_limit=2)
+        self.sub.paid_through = None
+        self.sub.save()
+        for login in ('12345678', '23456789'):
+            create_draft_account(self.owner, payload(login))
+        with self.assertRaisesMessage(ValidationError, 'Free trial covers 2 trading accounts'):
+            create_draft_account(self.owner, payload('34567890'))
+        self.assertEqual(entitlement(self.sub)['slots'], 2)
+        self.assertEqual(entitlement(Subscription.objects.get(owner=self.other))['slots'], 4)
 
     def test_owner_can_register_without_a_subscription_or_slot_limit(self):
         from billing.models import Subscription

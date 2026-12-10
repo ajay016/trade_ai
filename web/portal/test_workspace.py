@@ -71,9 +71,11 @@ class WorkspaceTests(TestCase):
 
     def test_account_submission_retries_do_not_duplicate(self):
         from trading.models import Broker
-        broker=Broker.objects.create(name='Fixture')
+        # Customers may register only the Exness broker, a real account on a paid package,
+        # and an exact typed Exness server, so the retry check uses an input that can save.
+        broker,_=Broker.objects.get_or_create(name='Exness')
         self.client.force_login(self.a)
-        body=dict(label='New account',broker_id=str(broker.pk),server='demo',login='123456',environment='demo',request_id=str(uuid.uuid4()))
+        body=dict(label='New account',broker_id=str(broker.pk),server='Exness-MT5Real8',login='123456',environment='live',request_id=str(uuid.uuid4()))
         for _ in range(2):self.client.post('/actions/account/',body)
         self.assertEqual(TradingAccount.objects.filter(label='New account').count(),1)
         self.assertContains(self.client.get('/accounts/'),'New account')

@@ -1,6 +1,7 @@
 """HTML form specifications map only to an explicit allowlist of existing APIs."""
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
+from django import forms
 from accounts import views as accounts
 from billing import views as billing
 from billing import payment_views as payments
@@ -19,7 +20,7 @@ def form(action, title, fields, target="", note=""):
 # grant owner privileges, set payment status or change an execution command.
 ACTIONS = {
  "account":(accounts.accounts,"accounts",None,"label broker server login environment request_id",{}),
- "package":(billing.packages,"packages",None,"name version mode price currency bundle_size",{"version":"int","bundle_size":"int"}),
+ "package":(billing.packages,"packages",None,"name mode price currency bundle_size description discount_percent discount_reason discount_end",{"bundle_size":"int"}),
  "request_extension":(billing.request_extension,"subscription",None,"days reason",{"days":"int"}),
  "trial":(billing.root_trial,"users",None,"owner package slots days",{"slots":"int","days":"optional_int"}),
  "extend":(billing.root_direct_extension,"users","subscription_id","days reason expected_revision",{"days":"int"}),
@@ -62,10 +63,8 @@ def account_form():
 
 
 def package_form():
-    return form('package','Publish plan',[
-        field('name','Plan name'),field('version','Version','number',1),
-        field('mode','Billing mode','select',options=[('fixed','Fixed monthly account limit'),('bundle','Repeating account bundle'),('per_account','Per account (size 1)')]),
-        field('price','Monthly price','number'),field('currency','Currency','text','USDT'),field('bundle_size','Maximum accounts on this plan','number',4)],note='Publish a new version to change pricing. Existing subscriptions keep their current terms.')
+    from billing.forms import MonthlyPlanForm
+    return MonthlyPlanForm()
 
 
 def payment_forms(data,customers,packages):
@@ -95,3 +94,8 @@ def receipt_form(claim):
         field('received_at','Receipt time (UTC)','datetime-local',required=False),
         field('credited_confirmed','I checked the credited receipt, USDT, network, receiving destination, amount and time in Binance.','checkbox',required=False),
         field('reason','Review reason','textarea')],target=claim['id'],note='Approval requires every receipt field and independent verification. A customer reference is not proof.')
+
+
+class ProfileNameForm(forms.Form):
+    first_name = forms.CharField(label='First name', max_length=150)
+    last_name = forms.CharField(label='Last name (optional)', max_length=150, required=False)

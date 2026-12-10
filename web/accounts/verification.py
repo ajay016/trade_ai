@@ -48,5 +48,5 @@ def send_for_customer(actor, customer_id):
         AuthenticationAudit.objects.create(user=user, action='identity_delivery_failed', reason='verify')
         sent = False
     return dict(sent=sent, detail=(
-        'Verification email accepted by the email server. The customer must open the link and confirm their password. Inbox delivery is not yet confirmed.'
+        'Verification email accepted by the email server. The customer can open the link to finish verification. Inbox delivery is not yet confirmed.'
         if sent else 'Verification email could not be sent. Check the sender email configuration, then try again. The customer remains unverified.'))

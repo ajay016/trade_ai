@@ -1,0 +1,40 @@
+/* Tint only the surface. Labels, icons and keyboard outlines stay fully opaque. */
+:root {
+  --danger-surface: rgb(240 43 31 / 10%);
+  --danger-hover: rgb(240 43 31 / 18%);
+  --danger-border: rgb(182 32 24 / 65%);
+  --danger-ink: #851a15;
+}
+:root[data-theme="dark"] { --danger-ink: #ffaea7; --danger-border: rgb(255 120 108 / 75%); }
+
+.app :is(a,button,input):is(.danger,.destructive,.deletelink),
+.maintenance:is(.delete-confirmation,.delete-selected-confirmation) form input[type="submit"] {
+  color:var(--danger-ink); background:var(--danger-surface); border:1px solid var(--danger-border);
+}
+.app :is(a,button,input):is(.danger,.destructive,.deletelink):is(:hover,:focus-visible),
+.maintenance:is(.delete-confirmation,.delete-selected-confirmation) form input[type="submit"]:is(:hover,:focus-visible) {
+  color:var(--danger-ink); background:var(--danger-hover); border-color:var(--danger-ink);
+}
+.app :is(.danger,.destructive,.deletelink):focus-visible,
+.maintenance:is(.delete-confirmation,.delete-selected-confirmation) form input[type="submit"]:focus-visible {
+  outline:2px solid var(--danger-ink); outline-offset:3px;
+}
+
+.app :is(.error,.errornote,.connection-error,.errorlist,[role="alert"]):not(:empty),
+.auth-form-panel :is(.error,.errorlist,[role="alert"]):not(:empty),
+.site-messages .site-message[role="alert"],
+.check-feedback[data-tone="error"] .check-feedback-body {
+  background:var(--danger-surface); color:var(--danger-ink);
+  border:1px solid var(--danger-border); border-radius:10px; padding:.65rem .85rem;
+}
+.app ul.errorlist:not(:empty) { padding-inline-start:1.8rem; }
+.app .billing-workspace .billing-summary[data-tone="danger"],
+.app .affiliation-panel:is([data-state="conflict"],[data-state="not_listed"]) {
+  background:var(--danger-surface); color:var(--danger-ink); border-color:var(--danger-border);
+}
+.app .affiliation-panel:is([data-state="conflict"],[data-state="not_listed"]) :is(h2,p,[data-partner-check-time]) { color:inherit; }
+/* Inline checks can carry an existing alert node inside their animated container. */
+.check-feedback[data-tone="error"] .check-feedback-body :is([role="alert"],.error):not(:empty),
+.app [role="alert"] > .error:not(:empty) {
+  background:transparent; border:0; color:inherit; padding:0;
+}

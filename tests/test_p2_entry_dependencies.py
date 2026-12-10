@@ -72,6 +72,12 @@ class DependencyTests(TestCase):
         self.close(reply=999);self.entry()
         self.assertEqual(len(self.native.sends),2)
 
+    def test_entry_dependency_skips_replay_when_no_recent_close_exists(self):
+        from trading_app.p2.demo.entry_dependencies import check
+        row = next(iter(self.c.journal.rows.values()))
+        with patch('trading_app.p2.demo.entry_dependencies.context', side_effect=AssertionError):
+            check(self.c, row)
+
     def test_plain_new_signal_still_overlaps(self):
         self.entry();self.assertEqual(len(self.native.positions),4)
 

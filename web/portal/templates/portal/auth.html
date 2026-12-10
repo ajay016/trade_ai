@@ -1,17 +1,27 @@
 {% extends 'portal/auth_shell.html' %}
-{% block title %}{{ title }} · SignalDesk{% endblock %}
-{% block access_label %}{% if owner_only %}OWNER ACCESS{% else %}ACCOUNT ACCESS{% endif %}{% endblock %}
+{% load static %}
+{% block page_assets %}{{ block.super }}{% if auth_page == 'register' %}
+<link rel="stylesheet" href="{% static 'admin/css/vendor/select2/select2.min.css' %}">
+<link rel="stylesheet" href="{% static 'portal/signup_country.css' %}">
+<script defer src="{% static 'admin/js/vendor/jquery/jquery.min.js' %}"></script>
+<script defer src="{% static 'admin/js/vendor/select2/select2.full.min.js' %}"></script>
+<script defer src="{% static 'portal/signup_country.js' %}"></script>{% endif %}{% endblock %}
+{% block title %}{{ title }} · TradeHum{% endblock %}
+
 {% block auth_content %}
 <div class="auth-kicker">{% if owner_only %}OWNER CONSOLE{% else %}YOUR WORKSPACE{% endif %}</div>
-<h1>{% if auth_page == 'login' %}Welcome back.{% else %}{{ title }}{% endif %}</h1>
-<p class="auth-intro">{% if auth_page == 'login' %}Sign in to your accounts, reports and activity.{% elif auth_page == 'register' %}A clearer view of your trading starts here.{% elif auth_page == 'forgot-password' %}Enter your account email. We’ll send you a reset link.{% elif auth_page == 'resend-verification' %}Enter your email to request a new verification link.{% elif auth_page == 'reset-password' %}Choose a strong, unique password for your account.{% else %}Confirm your password to verify your email address.{% endif %}</p>
+<h1 id="access-heading">{% if auth_page == 'login' %}Welcome back.{% else %}{{ title }}{% endif %}</h1>
+<p class="auth-intro">{% if auth_page == 'login' %}Closing a tab keeps you signed in. On a shared device, use Sign out when you finish.{% elif auth_page == 'register' %}Create your login, verify your email, then choose a package from your workspace.{% elif auth_page == 'forgot-password' %}Enter your account email. We’ll send you a reset link.{% elif auth_page == 'resend-verification' %}Enter your email to request a new verification link.{% elif auth_page == 'reset-password' %}Choose a strong, unique password for your account.{% else %}{% if fields %}You’re opening this link in a different browser. Enter your signup password once to verify your email and continue signing in.{% else %}Confirm your email to continue into TradeHum.{% endif %}{% endif %}</p>
 {% if error %}<div role="alert" class="error errornote">{{ error }}</div>{% endif %}
-<form method="post" class="auth-fields">{% csrf_token %}
+{% if auth_page == 'register' or auth_page == 'login' and request.session.preferred_offer %}{% include 'billing/partner_notice.html' %}{% endif %}
+<form method="post" class="auth-fields{% if auth_page == 'register' %} signup-fields{% endif %}">{% csrf_token %}
 {% for f in fields %}<div class="auth-field">
-<div class="auth-label-row"><label for="auth-{{ f.name }}">{{ f.label }}</label>{% if f.name == 'password' and auth_page == 'login' %}<a href="/forgot-password/">Forgot password?</a>{% endif %}</div>
-<div class="auth-input-wrap"><input id="auth-{{ f.name }}" type="{{ f.type }}" name="{{ f.name }}" {% if f.required %}required{% endif %} {% if f.name == 'password' %}autocomplete="{% if auth_page == 'register' or auth_page == 'reset-password' %}new-password{% else %}current-password{% endif %}"{% elif f.name == 'email' %}autocomplete="email" placeholder="you@example.com" autocapitalize="none" spellcheck="false"{% elif f.name == 'otp' %}autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code" aria-describedby="auth-otp-help"{% endif %}>
-{% if f.name == 'password' %}<button type="button" class="password-toggle" data-password-target="auth-password" aria-label="Show password" aria-pressed="false">Show</button>{% endif %}</div>
-{% if f.name == 'otp' %}<p class="auth-help" id="auth-otp-help">Required for owners. Customers can leave this blank.</p>{% endif %}</div>{% endfor %}
-<button class="auth-submit" type="submit">{{ title }} <span aria-hidden="true">↗</span></button></form>
-{% if auth_page == 'login' %}<p class="auth-switch">New to SignalDesk? <a href="/register/">Create an account</a></p><a class="auth-secondary-link" href="/resend-verification/">Need a new verification email?</a>{% else %}<p class="auth-switch">Already have an account? <a href="/login/">Sign in</a></p>{% endif %}
+<div class="auth-label-row"><label id="label-{{ f.name }}" for="auth-{{ f.name }}">{{ f.label }}{% if f.name == 'last_name' %} <small>(optional)</small>{% endif %}</label>{% if f.name == 'password' and auth_page == 'login' %}<a href="/forgot-password/">Forgot password?</a>{% endif %}</div>
+{% if f.name == 'country' %}<div class="signup-country"><select id="auth-country" name="country" autocomplete="country" required data-flag-root="{% static 'portal/flags/' %}"><option value="">Choose your country</option>{% for country in f.countries %}<option value="{{ country.code }}" {% if f.value == country.code %}selected{% endif %}>{{ country.name }}</option>{% endfor %}</select></div>
+{% else %}
+<div class="auth-input-wrap"><input id="auth-{{ f.name }}" type="{{ f.type }}" name="{{ f.name }}" {% if f.name == 'first_name' %}autocomplete="given-name" maxlength="150"{% elif f.name == 'last_name' %}autocomplete="family-name" maxlength="150"{% endif %} {% if f.type != 'password' %}value="{{ f.value }}"{% endif %} {% if f.required %}required{% endif %} {% if f.type == 'password' %}autocomplete="{% if auth_page == 'register' or auth_page == 'reset-password' %}new-password{% else %}current-password{% endif %}"{% elif f.name == 'email' %}autocomplete="email" placeholder="you@example.com" autocapitalize="none" spellcheck="false"{% elif f.name == 'otp' %}autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit code" aria-describedby="auth-otp-help"{% endif %}>
+{% if f.type == 'password' %}<button type="button" class="password-toggle" data-password-target="auth-{{ f.name }}" aria-label="Show {% if f.name == 'confirm_password' %}password confirmation{% else %}password{% endif %}" aria-pressed="false">Show</button>{% endif %}</div>
+{% endif %}{% if f.name == 'otp' %}<p class="auth-help" id="auth-otp-help">Required for owners. Customers can leave this blank.</p>{% endif %}</div>{% endfor %}
+<button class="btn btn--primary btn--lg auth-submit" type="submit">{{ title }} <span aria-hidden="true">↗</span></button></form>
+{% if auth_page == 'login' %}<p class="auth-switch">New to TradeHum? <a href="/register/">Create an account</a></p><a class="auth-secondary-link" href="/resend-verification/">Need a new verification email?</a>{% else %}<p class="auth-switch">Already have an account? <a href="/login/">Sign in</a></p>{% endif %}
 {% endblock %}

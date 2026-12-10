@@ -22,6 +22,62 @@ class CommercialTests(TestCase):
         self.monthly=PackageVersion.objects.create(name='Monthly',mode='bundle',bundle_size=4,price=100)
         self.profit=publish_package(self.root,name='Profit',version=1,mode='bundle',bundle_size=4,price=50,currency='USD',billing_type='profit_share',share_percent=20,minimum_profit=10)
 
+    def test_owner_edits_catalogue_and_preserves_customer_terms(self):
+        sub = choose_plan(self.user, self.monthly.pk)
+        original_invoice = sub.invoices.get()
+        for plan in (self.monthly, self.profit):
+            url = f'/packages/{plan.pk}/edit/'
+            self.client.force_login(self.user)
+            self.assertEqual(self.client.get(url).status_code, 403)
+            data = dict(name=plan.name+' Plus', price='75.00', currency='USD', bundle_size=2, mode='fixed',
+                        share_percent='25', minimum_profit='12')
+            self.assertEqual(self.client.post(url, data).status_code, 403)
+            self.client.force_login(self.root)
+            self.assertContains(self.client.get(url), plan.name)
+            self.assertRedirects(self.client.post(url, data), '/packages/', fetch_redirect_response=False)
+            revised = PackageVersion.catalogue_record(plan.pk)
+            self.assertEqual((revised.version, revised.name, revised.active, revised.bundle_size, revised.price),
+                             (1, data['name'], True, 2, 75))
+            self.assertEqual(revised.pk == plan.pk, plan.billing_type == 'profit_share')
+            self.assertRedirects(self.client.post(url, data), '/packages/', fetch_redirect_response=False)
+            self.assertEqual(self.client.post(url, dict(data, currency='USDT')).status_code, 400)
+            self.assertContains(self.client.get(url), '<option value="USD" selected>USD</option>', html=True)
+        self.assertEqual(len(self.client.get('/api/v1/packages/').json()['packages']), 2)
+        sub.refresh_from_db()
+        original_invoice.refresh_from_db()
+        self.assertEqual((sub.package_id, sub.package.price, original_invoice.amount), (self.monthly.pk, 100, 100))
+
+    def test_package_api_create_accepts_only_usd(self):
+        self.client.force_login(self.root)
+        data = dict(name='Team', price='10', mode='fixed', bundle_size=2)
+        for currency in ('USDT', 'EUR', ''):
+            result = self.client.post('/api/v1/packages/', dict(data, currency=currency), content_type='application/json')
+            self.assertEqual(result.status_code, 400)
+        result = self.client.post('/api/v1/packages/', dict(data, currency='USD'), content_type='application/json')
+        self.assertEqual(result.status_code, 201)
+        self.assertEqual(result.json()['package']['currency'], 'USD')
+
+    def test_owner_allowance_screen_updates_future_quote_and_records_history(self):
+        from django.utils import timezone
+        now = timezone.now()
+        sub = choose_plan(self.user, self.monthly.pk)
+        invoice = sub.invoices.get()
+        settle_verified_invoice(invoice.pk, 'synthetic-seat-test', invoice.amount, invoice.currency, now)
+        url = f'/users/{self.user.public_id}/billing/'
+        data = dict(action='allowance', slots='8', previous_slots='4', reason='Two bundles requested')
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post('/billing/', data).status_code, 403)
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(url), 'Edit account allowance')
+        self.assertEqual(self.client.post(url, dict(data,slots='5')).status_code, 400)
+        self.assertContains(self.client.post(url, data), 'Account allowance updated')
+        self.assertEqual(self.client.post(url, data).status_code, 400)
+        sub.refresh_from_db()
+        invoice.refresh_from_db()
+        self.assertEqual((sub.slots, sub.package.cost(sub.slots), invoice.amount), (8, 200, 100))
+
     def test_fixed_tiers_validate_selection_invoice_and_entitlement(self):
         for size, price in [(1,110),(2,150),(4,200),(6,250),(8,300),(10,320)]:
             offer = PackageVersion.objects.create(name=f'Up to {size}', mode='fixed', bundle_size=size, price=price)
@@ -47,7 +103,7 @@ class CommercialTests(TestCase):
                                               trial_end=now+timedelta(days=days))
             self.client.force_login(user)
             response = self.client.post('/billing/offers/', {'package':self.profit.pk, 'accounts':1})
-            self.assertRedirects(response, f'/billing/subscriptions/{sub.pk}/change/')
+            self.assertRedirects(response, f'/billing/invoices/{sub.package_changes.get().invoice_id}/crypto/')
             self.assertEqual(sub.package_changes.get().invoice.amount, self.profit.price)
             self.assertIsNone(sub.package_changes.get().invoice.paid_at)
 
@@ -77,8 +133,8 @@ class CommercialTests(TestCase):
         self.assertEqual(response.context['upgrade'], six)
         self.assertContains(response, '/billing/offers/?accounts=5')
         response = self.client.get('/billing/offers/?accounts=5')
-        self.assertContains(response, 'Confirm Six')
-        self.assertNotContains(response, 'Confirm Four')
+        self.assertContains(response, 'Upgrade to Six')
+        self.assertNotContains(response, 'Choose Four')
         self.assertFalse(Invoice.objects.filter(subscription__owner=self.user).exists())
 
     def joined(self):
@@ -100,7 +156,7 @@ class CommercialTests(TestCase):
         with self.assertRaises(ValidationError):choose_plan(self.user,self.monthly.pk,trial=True)
 
     def test_package_replacement_preserves_terms_and_rejects_invalid(self):
-        new=publish_package(self.root,name='Profit',version=2,mode='bundle',bundle_size=5,price=70,currency='USD',billing_type='profit_share')
+        new=publish_package(self.root,name='New Profit',mode='bundle',bundle_size=5,price=70,currency='USD',billing_type='profit_share')
         self.profit.refresh_from_db();self.assertFalse(self.profit.active)
         self.assertEqual(self.profit.price,50)
         with self.assertRaises(ValidationError):publish_package(self.root,name='Bad',mode='bundle',bundle_size=4,price=-1,billing_type='profit_share')
@@ -117,10 +173,16 @@ class CommercialTests(TestCase):
         self.assertEqual(entitlement(sub,at(11)),before)
         from .payments import invoice_customer
         self.assertEqual(invoice_customer(self.root,self.user.public_id,self.monthly.pk,1).subscription_id,sub.pk)
-        with self.assertRaises(ValidationError):
-            manage_package(self.root,self.monthly.pk,'delete')
         manage_package(self.root,self.monthly.pk,'activate')
-        choose_plan(self.other,self.monthly.pk,trial=True)
+        paid = choose_plan(self.other,self.monthly.pk)
+        bill = paid.invoices.get()
+        manage_package(self.root,self.monthly.pk,'delete')
+        sub.refresh_from_db()
+        bill.refresh_from_db()
+        self.assertEqual(entitlement(sub,at(11)),before)
+        self.assertEqual(bill.billed_package_id,self.monthly.pk)
+        with self.assertRaisesMessage(ValidationError,'removed'):
+            manage_package(self.root,self.monthly.pk,'activate')
         for action in ('activate','deactivate','delete'):
             with self.assertRaises(PermissionDenied):
                 manage_package(self.user,self.monthly.pk,action)
@@ -139,17 +201,26 @@ class CommercialTests(TestCase):
         self.assertFalse(PackageVersion.objects.filter(pk=offer.pk).exists())
         self.assertTrue(PackageVersion.objects.get(pk=self.profit.pk).active)
 
-    def test_signed_up_customer_reservation_blocks_deletion_and_get_only_confirms(self):
+    def test_removing_a_reserved_package_preserves_history_and_get_only_confirms(self):
         from .models import SignupSelection
         # Historical selections still protect the original catalogue version.
         SignupSelection.objects.create(owner=self.user, package=self.monthly, trial=False)
         self.client.force_login(self.root)
         path=f'/packages/{self.monthly.pk}/delete/'
         self.assertContains(self.client.get(path),'Cancel')
-        refused=self.client.post(path,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
-        self.assertEqual(refused.status_code,409)
-        self.assertIn('signup',refused.json()['error'])
         self.assertTrue(PackageVersion.objects.get(pk=self.monthly.pk).active)
+        for _ in range(2):
+            self.assertEqual(self.client.post(path,HTTP_X_REQUESTED_WITH='XMLHttpRequest').status_code,200)
+        self.monthly.refresh_from_db()
+        self.assertFalse(self.monthly.active)
+        self.assertIsNotNone(self.monthly.removed_at)
+        self.assertTrue(SignupSelection.objects.filter(package=self.monthly).exists())
+        def ids(query=''):
+            return [row['id'] for row in self.client.get('/api/v1/packages/'+query).json()['packages']]
+        self.assertNotIn(str(self.monthly.pk),ids())
+        self.assertIn(str(self.monthly.pk),ids('?plan_state=removed'))
+        self.client.force_login(self.user)
+        self.assertNotIn(str(self.monthly.pk),ids('?plan_state=removed'))
 
     def test_joining_is_once_and_not_monthly_renewed(self):
         sub=self.joined();self.assertIsNone(sub.paid_through)
@@ -337,9 +408,12 @@ class CommercialTests(TestCase):
         trial='/packages/free-trial/'
         monthly='/packages/monthly/'
         self.assertEqual(self.client.post(monthly,{'automatic_grace_days':3,'max_extension_days':9}).status_code,200)
-        self.assertEqual(self.client.post(trial,{'trial_days':12,'automatic_grace_days':0}).status_code,200)
+        self.assertEqual(self.client.post(trial,{'trial_days':12,'trial_account_limit':2,'automatic_grace_days':0}).status_code,200)
         policy=BillingPolicy.objects.get(pk=1)
         self.assertEqual((policy.trial_enabled,policy.trial_days,policy.automatic_grace_days),(False,12,3))
+        self.assertEqual(policy.trial_account_limit, 2)
+        self.assertEqual(self.client.post(trial,{'trial_days':12,'trial_account_limit':0}).status_code,400)
+        self.assertEqual(self.client.post(trial,{'trial_days':12,'trial_account_limit':1001}).status_code,400)
         self.assertEqual(self.client.post(monthly,{'automatic_grace_days':10,'max_extension_days':2}).status_code,400)
         self.assertEqual(self.client.post(trial,{'trial_days':0}).status_code,400)
         policy.refresh_from_db()
@@ -353,10 +427,11 @@ class CommercialTests(TestCase):
         import io
         from django.core.management import call_command
         for args in [('monthly-grace','--grace-days','3','--max-extension-days','12'),
-                     ('trial-settings','--trial-enabled','no','--trial-days','8')]:
+                     ('trial-settings','--trial-enabled','no','--trial-days','8','--account-limit','3')]:
             call_command('product_billing','--owner',self.root.username,*args,stdout=io.StringIO())
         policy=BillingPolicy.objects.get(pk=1)
         self.assertEqual((policy.trial_days,policy.trial_enabled,policy.automatic_grace_days,policy.max_extension_days),(8,False,3,12))
+        self.assertEqual(policy.trial_account_limit, 3)
         self.client.force_login(self.root)
         for kind,package in [('monthly',self.monthly),('profit_share',self.profit)]:
             rows=self.client.get('/api/v1/packages/',{'plan_type':kind}).json()['packages']
@@ -367,7 +442,7 @@ class CommercialTests(TestCase):
         result=self.client.post('/packages/profit-sharing/',{
             'name':'Shared returns','version':1,'price':'18.00','currency':'USD','bundle_size':4,
             'share_percent':'15','minimum_profit':'10','billing_type':'monthly','mode':'per_account'})
-        self.assertContains(result,'Package version published')
+        self.assertContains(result,'Package saved')
         package=PackageVersion.objects.get(name='Shared returns')
         self.assertEqual((package.billing_type,package.mode,package.bundle_size),('profit_share','bundle',4))
         self.assertEqual(PackageVersion.objects.filter(active=True,billing_type='profit_share').count(),1)

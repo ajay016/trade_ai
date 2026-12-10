@@ -105,6 +105,28 @@ class BillingTests(TestCase):
         other=grant_trial(self.root,self.other,self.package,1,days=3,at=dt(10,12))
         self.assertEqual(other.trial_end,dt(10,15))
 
+    def test_incomplete_trial_dates_cannot_grant_access(self):
+        sub = Subscription.objects.create(owner=self.owner, package=self.package, slots=1, trial_end=dt(10,19))
+        self.assertEqual(entitlement(sub, dt(10,18))['state'], 'expired')
+        with self.assertRaises(ValidationError):
+            extend_trial(self.root, sub.pk, 2, 'Customer extension request')
+
+    def test_profit_correction_blocks_paid_monthly_customer_at_deadline(self):
+        from .presentation import billing_summary
+        sub = self.paid_subscription()
+        deadline = dt(10,15)
+        correction = Invoice.objects.create(subscription=sub, kind='profit_adjustment', period_start=dt(10,13),
+            period_end=dt(10,14), access_end=deadline, maximum_access_end=deadline, due_at=deadline,
+            amount=5, currency='USD')
+        self.assertEqual(entitlement(sub, deadline-timedelta(seconds=1))['state'], 'paid')
+        self.assertEqual(entitlement(sub, deadline)['reason'], 'overdue_profit')
+        summary = billing_summary(self.owner, at=deadline)
+        self.assertTrue(summary['blocked'])
+        self.assertIn(str(correction.pk), summary['pay_url'])
+        self.assertEqual(summary['title'], 'Daily profit payment overdue')
+        settle_verified_invoice(correction.pk, 'correction-receipt', correction.amount, correction.currency, deadline)
+        self.assertEqual(entitlement(sub, deadline)['state'], 'paid')
+
     def test_trial_extension_adds_to_original_end(self):
         sub=grant_trial(self.root,self.owner,self.package,1,at=dt(10,12))
         sub=extend_trial(self.root,sub.id,2,"Requested extra evaluation")

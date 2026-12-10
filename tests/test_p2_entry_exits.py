@@ -43,6 +43,17 @@ class EntryExitTests(TestCase):
     def test_exact_fill_price_is_inclusive(self):
         self.quote(3001);self.update();self.assertEqual(len(self.f.calls),2)
 
+    def test_close_here_around_entry_waits_then_closes_each_open_leg_once(self):
+        event = replace(self.f.f.event(3), text='Close here around entry', reply_to_message_id=None)
+        self.c.persist([event])
+        self.assertEqual(self.outcomes(), [ENTRY_WAITING] * 2)
+        self.assertFalse(self.f.calls)
+        self.quote(3001)
+        poll_conditions(self.c)
+        self.c.persist([event])
+        self.assertFalse(self.native.positions)
+        self.assertEqual(len(self.f.calls), 2)
+
     def test_already_favorable_price_closes_immediately(self):
         self.quote(3005);self.update();self.assertEqual(len(self.f.calls),2)
 

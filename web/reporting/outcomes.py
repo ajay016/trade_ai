@@ -40,7 +40,7 @@ def projection(attempt, capture, deals):
     proof = attempt.get('evidence') or {}
     signal = req.get('signal_key')
     if (not isinstance(signal, str) or not 1 <= len(signal) <= 160 or any(ord(c) < 32 for c in signal)
-        or type(req.get('allocation')) is not int or req['allocation'] not in (1, 2)
+        or type(req.get('allocation')) is not int or req['allocation'] not in (1, 2, 3)
         or req.get('side') not in ('BUY', 'SELL') or not isinstance(req.get('symbol'), str)
         or not 1 <= len(req['symbol']) <= 32):
         raise ValidationError('Invalid outcome request')
@@ -125,14 +125,14 @@ def projection(attempt, capture, deals):
     return row
 
 
-def verified_unsent_targets(signal, ledger, engine):
+def verified_unsent_targets(signal, ledger, engine, expected):
     """Missing is not unsent: require an explicit settled, account-bound record."""
     if not engine:
         return []
     record=engine['signals'].get(signal,{})
     unsent=record.get('unsent_allocations')
     if (record.get('state')!='SETTLED' or record.get('completion') not in ('PARTIAL_PAIR_CLOSED','PARTIAL_PENDING_RETIRED')
-        or not isinstance(unsent,list) or not unsent or any(type(n) is not int or n not in (1,2) for n in unsent)
+        or not isinstance(unsent,list) or not unsent or any(type(n) is not int or n not in expected for n in unsent)
         or len(set(unsent))!=len(unsent)):
         return []
     attempts=[a for a in ledger['attempts'].values() if a['request'].get('signal_key')==signal]
@@ -143,7 +143,7 @@ def verified_unsent_targets(signal, ledger, engine):
         or any(sum(a['request']==leg.get('request') for a in attempts)!=1 for leg in legs)):
         return []
     submitted={a['request']['allocation'] for a in attempts}
-    if submitted & set(unsent) or submitted | set(unsent)!={1,2}:
+    if submitted & set(unsent) or submitted | set(unsent)!=set(expected):
         return []
     return unsent
 
@@ -185,13 +185,24 @@ def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
     groups = defaultdict(list)
     # A legacy import and a product import cover different signal sets. Do not
     # downgrade another ledger's verified summary while rebuilding this ledger.
-    signals={a['request']['signal_key'] for a in ledger['attempts'].values()}
+    layouts = {}
+    for attempt in ledger['attempts'].values():
+        request = attempt['request']
+        group = request['signal_key']
+        ids = request.get('group_layout', {}).get('allocations', [1, 2])
+        if ids not in ([1, 2], [1, 3], [1, 2, 3]) or layouts.setdefault(group, ids) != ids:
+            raise ValidationError('Conflicting trade group layout')
+    signals = layouts.keys()
     for row in AllocationOutcome.objects.filter(account=account,signal_key__in=signals).order_by('pk'):
         groups[row.signal_key].append(row)
     old_signals = {s.signal_key:s for s in SignalOutcome.objects.filter(account=account)}
     for signal,rows in groups.items():
-        targets = {str(n):[r.state for r in rows if r.allocation == n] for n in (1,2)}
-        unsent=verified_unsent_targets(signal,ledger,engine)
+        expected = layouts[signal]
+        recorded = (engine or {}).get('signals', {}).get(signal, {}).get('allocations', expected)
+        if recorded != expected:
+            raise ValidationError('Trade group layout differs between the engine and broker journal')
+        targets = {str(n):[r.state for r in rows if r.allocation == n] for n in expected}
+        unsent=verified_unsent_targets(signal,ledger,engine,expected)
         partial=bool(unsent) and all(r.state in FINAL for r in rows)
         if partial:
             for n in unsent:targets[str(n)]=['NOT_SENT']
@@ -205,7 +216,7 @@ def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
             for row in rows:
                 totals[row.currency] += row.net
         values = dict(state=state,
-            reason='PARTIAL_PAIR_CLOSED_OTHER_TARGET_NOT_SENT' if partial else 'BOTH_TARGETS_RESOLVED' if complete else 'POSITIONS_OPEN_AT_CAPTURE' if state=='OPEN' else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
+            reason='PARTIAL_PAIR_CLOSED_OTHER_TARGET_NOT_SENT' if partial else ('ALL_TARGETS_RESOLVED' if len(expected)==3 else 'BOTH_TARGETS_RESOLVED') if complete else 'POSITIONS_OPEN_AT_CAPTURE' if state=='OPEN' else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
             totals={k:str(v) for k,v in totals.items()}, activity_at=max(r.activity_at for r in rows),
             observed_at=max(r.observed_at for r in rows))
         old = old_signals.get(signal)

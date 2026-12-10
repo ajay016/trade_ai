@@ -80,7 +80,7 @@ def reconcile(account_id,path,secret,*,runner=None):
         from .terminal_activation import prepare_terminal
         prepare_terminal(account_id,manifest,recovery=True)
     result=(runner or read_only_command)('reconcile',manifest,secret)
-    if (result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
+    if (not isinstance(result,dict) or result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
         or result.get('account_id')!=str(account_id) or result.get('account_key')!=approval.account_key
         or result.get('settings_digest')!=approval.settings_digest
         or type(result.get('orders_sent')) is not int or result['orders_sent']!=0

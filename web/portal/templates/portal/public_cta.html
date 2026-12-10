@@ -1,0 +1,25 @@
+{# Closing call to action shared by the homepage and /pricing/. #}
+<section aria-labelledby="cta-title">
+  <div class="wrap">
+    <div class="cta reveal">
+      {% if workspace_url %}
+        <span class="pill pill--live"><span class="pill__dot"></span>Signed in</span>
+        <h2 class="h2" id="cta-title">Your channel already sends the signals.</h2>
+        <p>Open your workspace to connect accounts, set their rules and follow each decision.</p>
+        <div class="cta__actions"><a class="btn btn--primary btn--lg" href="{{ workspace_url }}">Open your workspace <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      {% else %}
+        <span class="pill pill--live"><span class="pill__dot"></span>{% if trial_days %}{{ trial_days }} day{{ trial_days|pluralize }} · {{ trial_account_limit }} account{{ trial_account_limit|pluralize }} · $0{% else %}Ready when you are{% endif %}</span>
+        <h2 class="h2" id="cta-title">Your channel already sends the signals.</h2>
+        <p>{% if trial_days %}{{ cta_note }}{% else %}Create your account, then choose a package when you know how many accounts you want running.{% endif %}</p>
+        <div class="cta__actions">
+          {% if trial_days %}
+            <a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Start the {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          {% else %}
+            <a class="btn btn--primary btn--lg" href="/register/">Create your account <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          {% endif %}
+          <a class="btn btn--secondary btn--lg" href="/login/">Sign in</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>

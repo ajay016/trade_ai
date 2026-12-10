@@ -14,8 +14,12 @@ from types import ModuleType
 from typing import Any, Callable
 
 from trading_app.schemas import (
+    AvailabilityState,
+    BarHistoryAvailability,
+    BrokerSymbolMetadata,
     CanonicalSymbol,
     HistoricalMarketTick,
+    MT5DemoIdentity,
     MarketBar,
     MarketTick,
     SymbolSpecification,
@@ -111,6 +115,125 @@ class MT5ReadOnlyGateway:
 
     def __exit__(self, *_exc: object) -> None:
         self.close()
+
+    def get_demo_identity(self) -> MT5DemoIdentity:
+        """Return only non-secret account identity fields after demo verification."""
+
+        self._ensure_initialized()
+        account = self._mt5.account_info() if hasattr(self._mt5, "account_info") else None
+        if account is None:
+            return MT5DemoIdentity(self._clock(), None, None, None, None)
+        return MT5DemoIdentity(
+            observed_at=self._clock(),
+            server=_optional_string_attr(account, "server"),
+            company=_optional_string_attr(account, "company"),
+            currency=_optional_string_attr(account, "currency"),
+            trade_mode=_optional_int(_attr(account, "trade_mode", None)),
+        )
+
+    def list_symbol_metadata(self) -> list[BrokerSymbolMetadata]:
+        """Read the terminal symbol catalog without quotes or account identifiers."""
+
+        self._ensure_initialized()
+        if not hasattr(self._mt5, "symbols_get"):
+            raise MT5UnavailableError("MT5 symbols_get is unavailable")
+        rows = self._mt5.symbols_get()
+        if rows is None:
+            raise MT5UnavailableError(f"MT5 symbols_get failed: {self._last_error()}")
+        observed_at = self._clock()
+        return [
+            BrokerSymbolMetadata(
+                observed_at=observed_at,
+                broker_symbol=str(_attr(row, "name", "")),
+                path=_optional_string_attr(row, "path"),
+                description=_optional_string_attr(row, "description"),
+                currency_base=_optional_string_attr(row, "currency_base"),
+                currency_profit=_optional_string_attr(row, "currency_profit"),
+                digits=int(_attr(row, "digits", 0)),
+                point=_decimal_value(_attr(row, "point", 0)),
+                trade_mode=_optional_int(_attr(row, "trade_mode", None)),
+                visible=bool(_attr(row, "visible", False)),
+                selected=bool(_attr(row, "select", False)),
+                custom=bool(_attr(row, "custom", False)),
+                start_time=_optional_epoch_attr(row, "start_time"),
+                expiration_time=_optional_epoch_attr(row, "expiration_time"),
+            )
+            for row in rows
+            if str(_attr(row, "name", "")).strip()
+        ]
+
+    def probe_bar_availability(
+        self, broker_symbol: str, timeframe: str, maximum_bars: int
+    ) -> BarHistoryAvailability:
+        """Read a capped native bar array and retain only count/time boundaries."""
+
+        self._ensure_initialized()
+        if maximum_bars <= 0 or maximum_bars > 1_000_000:
+            raise ValueError("maximum_bars must be between 1 and 1000000")
+        normalized = timeframe.upper()
+        if normalized not in {"M1", "M5", "M15", "H1"}:
+            raise ValueError("availability timeframe must be M1, M5, M15, or H1")
+        timeframe_value = getattr(self._mt5, f"TIMEFRAME_{normalized}", None)
+        if timeframe_value is None or not hasattr(self._mt5, "copy_rates_from_pos"):
+            raise MT5HistoryUnavailableError(
+                f"MT5 {normalized} copy_rates_from_pos is unavailable"
+            )
+        info = self._mt5.symbol_info(broker_symbol)
+        if info is None:
+            raise MT5SymbolMissingError(f"MT5 symbol not found: {broker_symbol!r}")
+        was_visible = bool(_attr(info, "visible", False))
+        if hasattr(self._mt5, "symbol_select") and not self._mt5.symbol_select(
+            broker_symbol, True
+        ):
+            raise MT5SymbolMissingError(
+                f"MT5 symbol could not be selected: {broker_symbol!r}"
+            )
+        try:
+            rows = self._mt5.copy_rates_from_pos(
+                broker_symbol, timeframe_value, 0, maximum_bars
+            )
+        finally:
+            # Discovery may temporarily expose a symbol in Market Watch; restore
+            # its prior visibility so the probe leaves terminal state unchanged.
+            if not was_visible and hasattr(self._mt5, "symbol_select"):
+                self._mt5.symbol_select(broker_symbol, False)
+        observed_at = self._clock()
+        if rows is None:
+            raise MT5HistoryUnavailableError(
+                f"MT5 bar availability failed for {broker_symbol!r}: {self._last_error()}"
+            )
+        if len(rows) == 0:
+            return BarHistoryAvailability(
+                observed_at=observed_at,
+                broker_symbol=broker_symbol,
+                timeframe=normalized,
+                state=AvailabilityState.UNAVAILABLE,
+                bar_count=0,
+                first_bar_time=None,
+                last_bar_time=None,
+                requested_max_bars=maximum_bars,
+                cap_reached=False,
+            )
+        times = sorted(
+            _normalized_history_row_time(
+                row,
+                prefer_milliseconds=False,
+                history_time_offset=self._history_time_offset,
+                history_time_offset_resolver=self._history_time_offset_resolver,
+            )
+            for row in rows
+        )
+        return BarHistoryAvailability(
+            observed_at=observed_at,
+            broker_symbol=broker_symbol,
+            timeframe=normalized,
+            state=AvailabilityState.AVAILABLE,
+            bar_count=len(rows),
+            first_bar_time=times[0],
+            last_bar_time=times[-1],
+            requested_max_bars=maximum_bars,
+            cap_reached=len(rows) >= maximum_bars,
+        )
 
     def get_symbol_specification(self, broker_symbol: str) -> SymbolSpecification:
         """Return the current broker symbol specification for XAUUSD."""
@@ -236,7 +359,8 @@ class MT5ReadOnlyGateway:
         """Read supported broker-native bars for a UTC range."""
 
         self._ensure_initialized()
-        self._symbol_info_or_raise(broker_symbol)
+        info = self._symbol_info_or_raise(broker_symbol)
+        was_visible = bool(_attr(info, "visible", False))
         start_utc, end_utc = _validated_history_range(start, end)
         normalized_timeframe = timeframe.upper()
         supported = ("M1", "M3", "M5", "M10", "M15", "M30", "H1", "H4", "D1")
@@ -258,12 +382,18 @@ class MT5ReadOnlyGateway:
         query_end = end_utc + self._history_offset_for(
             end_utc - timedelta(microseconds=1)
         )
-        rows = self._mt5.copy_rates_range(
-            broker_symbol,
-            timeframe_value,
-            query_start,
-            query_end,
-        )
+        try:
+            rows = self._mt5.copy_rates_range(
+                broker_symbol,
+                timeframe_value,
+                query_start,
+                query_end,
+            )
+        finally:
+            # Historical context reads may temporarily expose hidden symbols.
+            # Restore Market Watch state after the read-only request finishes.
+            if not was_visible and hasattr(self._mt5, "symbol_select"):
+                self._mt5.symbol_select(broker_symbol, False)
         if rows is None:
             raise MT5HistoryUnavailableError(
                 f"MT5 bar history request failed for {broker_symbol!r}: {self._last_error()}"
@@ -389,6 +519,13 @@ def _string_attr(value: Any, name: str) -> str:
 def _optional_string_attr(value: Any, name: str) -> str | None:
     raw = _attr(value, name, None)
     return str(raw) if raw else None
+
+
+def _optional_epoch_attr(value: Any, name: str) -> datetime | None:
+    raw = _attr(value, name, None)
+    if raw in (None, 0):
+        return None
+    return datetime.fromtimestamp(int(raw), tz=UTC)
 
 
 def _symbol_trade_enabled(mt5: Any, info: Any) -> bool:
@@ -534,6 +671,7 @@ def _bar_from_row(
         tick_volume=int(_row_value(row, "tick_volume", 0)),
         spread_points=int(_row_value(row, "spread", 0)),
         real_volume=_nonnegative_decimal_value(_row_value(row, "real_volume", 0)),
+        source_time_raw={"time": _optional_int(_row_value(row, "time", None))},
     )
 
 

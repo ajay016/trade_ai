@@ -335,13 +335,13 @@ This does not stop your PostgreSQL5432 server. Do not run the old local cluster 
 ## Maintenance and readiness
 
 ```powershell
-.\web\.venv\Scripts\python.exe web/manage.py billing_tick --limit 100 --ahead-hours 24
+.\web\.venv\Scripts\python.exe web/manage.py billing_tick --limit 100
 .\web\.venv\Scripts\python.exe web/manage.py product_readiness
 .\web\.venv\Scripts\python.exe web/manage.py makemigrations --check --dry-run
 .\web\.venv\Scripts\python.exe -m pip check
 ```
 
-`billing_tick` creates due renewal invoices, does not charge anyone or send orders. Success is BILLING_MAINTENANCE_COMPLETE with orders_sent:0. Production must schedule and monitor this job; no production scheduler was installed. `product_readiness` lists remaining release gates; **release_ready:false and execution_connected:false are expected**. Schema/dependency checks should report no changes/no broken requirements.
+`billing_tick` prepares monthly renewals from ten days before the paid end date and creates due renewal invoices, does not charge anyone or send orders. Success is BILLING_MAINTENANCE_COMPLETE with orders_sent:0. Production must schedule and monitor this job; no production scheduler was installed. `product_readiness` lists remaining release gates; **release_ready:false and execution_connected:false are expected**. Schema/dependency checks should report no changes/no broken requirements.
 
 ## Backup and verify recovery
 
@@ -595,8 +595,18 @@ Ctrl+C in that terminal stops only the gateway. Native order authorization and
 live signal dispatch remain disabled. This command is not an account-worker start.
 For a fresh installation only, run `product_gateway_tls init` once (or use Hosting
 → Create local HTTPS certificate). It refuses to overwrite existing certificates.
-Keep web/.env and the encrypted key directory private. The certificate lasts 30
-days; rotation is a stopped-service operator task until automated renewal exists.
+Keep web/.env and the encrypted key directory private.
+
+### Local gateway certificate renewal
+
+The local gateway uses 30-day HTTPS certificates. The renewal implementation checks the certificate at startup and once per hour while serving. At seven days remaining it issues a replacement. Workers read the managed `ca.pem` path on each new connection. Renewal keeps the encrypted leaf key and publishes the old and new public signing certificates together before replacing the leaf. A new handshake can use the replacement while established connections finish on the existing context. Both an expired leaf and an expired local authority can be recovered when the PC starts. A wrong key or damaged trust file requires attention.
+
+Use **Windows hosting → Windows terminal limits → Worker connection** for certificate status. Use `product_gateway_tls status` to validate the files in PowerShell. The isolated acceptance suite exercises concurrent attempts, interrupted publication, expiry recovery, a real TLS connection across renewal and rejection of untrusted or wrong-host connections.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_gateway_tls operations.test_managed_host_recovery --keepdb
+```
+
 Do not reuse this localhost certificate for a public/live Windows node.
 
 ### Package catalogue and account allocation
@@ -626,3 +636,22 @@ From `trade_ai`, run the billing and host regression tests against the disposabl
 ```
 
 The second command is an operator test. Use an authorized real Exness test login included in the configured partner report. Enter its MT5 server, login and password at the hidden prompt, separated by spaces. It requires the existing local test cluster on port 55438, the configured partner credentials and the local MT5 Base installation. It submits the customer registration, records a test payment, invokes the scheduled host path with execution disabled, checks the customer card, rolls back the test database changes and closes its temporary terminal. A successful result reports the broker permission, the card label and the retained retry. The test does not demonstrate a running worker or send orders.
+## Windows hosting capacity
+
+From `trade_ai`, apply the migration and backfill existing paid customers before opening checkout:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py reconcile_windows_capacity
+```
+
+The second command reports available slots, reservations and open alerts. A zero available count means the next customer may sign up but cannot book more slots than the fleet can cover. Use **Operations → Capacity alerts & reservations** to review requests. Add or resize a prepared Windows host to clear a real shortage.
+
+The existing `billing_worker` service drains alerts. Supervising this service in production is required for delivery and automatic reconciliation. Active owners with email addresses receive alerts. Enter additional recipients and the numeric Telegram chat ID under **Notification settings**. Put the BotFather token in `web/.env` as `WEB_CAPACITY_TELEGRAM_BOT_TOKEN` and restart the billing worker when changing it. Confirm that its SMTP settings work and that the bot can send to that chat. Failed deliveries retry independently with backoff up to one hour. An accepted email means SMTP accepted the message.
+
+Run the capacity regression tests against the disposable PostgreSQL cluster:
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_capacity_reservations --parallel 1
+```
+

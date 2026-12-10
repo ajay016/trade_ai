@@ -1,24 +1,41 @@
-/* Reference palette preserved from the owner's eSIM screenshots/source (read-only).
-   Default: Ivory jade. Switch from Appearance; preference stays in this browser. */
+/* Shared panel surfaces, with distinct action colors for both appearances.
+   Default navigation: Ivory & gunmetal. Appearance preferences stay in this browser. */
 :root {
-  --desk-canvas:#f4f3ee; --desk-surface:#fff; --desk-sunken:#f7f7f2;
-  --desk-band:#eeeee6; --desk-line:#dddfd5; --desk-line-soft:#e9eae2;
-  --desk-ink:#242d2a; --desk-muted:#606e66; --desk-subtle:#6d796f;
-  --desk-sidebar:#252e2b; --desk-sidebar-hover:#35423b; --desk-sidebar-line:#404c45;
-  --desk-on-sidebar:#f7faf6; --desk-sidebar-muted:#c7d2cb;
-  --desk-on-dark-accent:#a5dfc4; --desk-accent:#176b57; --desk-accent-hover:#115541; --desk-accent-soft:#e8f3ed;
-  --desk-accent-line:#b9d8c8; --desk-accent-ink:#17634f; --desk-action-ink:#ffffff;
-  --desk-success:#256047; --desk-success-bg:#eaf5ee;
-  --desk-warning:#855c16; --desk-warning-bg:#fff3d9;
-  --desk-danger:#a43344; --desk-danger-bg:#fff0f2;
+  --desk-control:#cbd0b7; --desk-control-hover:#bdc4a8;
+  --desk-on-dark-accent:#cdf22b; --desk-on-dark-hover:#defb70;
+  --desk-success:#256047; --desk-success-bg:#d3e1ca;
+  --desk-warning:#855c16; --desk-warning-bg:#efdeb8;
+  --desk-danger:var(--danger-ink); --desk-danger-bg:var(--danger-surface);
+  --desk-danger-line:var(--danger-border); --desk-danger-hover:var(--danger-hover);
   --desk-rail:264px; --desk-gap:14px; --desk-radius:18px;
+
+  --desk-canvas: #f1eedb;
+  --desk-surface: #dedfca;
+  --desk-sunken: #d5d6c2;
+  --desk-band: #ced0b9;
+  --desk-line: #b5b7a2;
+  --desk-line-soft: #c3c5b1;
+  --desk-ink: #121417;
+  --desk-muted: #52534e;
+  --desk-subtle: #61625c;
+  --desk-sidebar: #121417;
+  --desk-sidebar-hover: #26282b;
+  --desk-sidebar-line: #353639;
+  --desk-on-sidebar: #f1eedb;
+  --desk-sidebar-muted: #c7c6bb;
+  --desk-accent: #ff5a1f;
+  --desk-accent-hover: #ef521a;
+  --desk-accent-soft: var(--desk-sunken);
+  --desk-accent-line: var(--desk-line);
+  --desk-accent-ink: #883819;
+  --desk-action-ink: #121417;
 }
 :root[data-panel-theme="reference"] {
-  --desk-canvas:#f0f2ea; --desk-sunken:#f0f3e8; --desk-band:#e7e9e1;
-  --desk-line:#dde1d2; --desk-line-soft:#e2e6d8;
-  --desk-ink:#15180f; --desk-muted:#6b7263; --desk-subtle:#767d68;
+  --desk-canvas:#ebeddf; --desk-surface:#d9dfca; --desk-control:#c6d1b0; --desk-control-hover:#b6c49c; --desk-sunken:#cfd6c0; --desk-band:#c8d0b9;
+  --desk-line:#afb9a0; --desk-line-soft:#c1cab2;
+  --desk-ink:#15180f; --desk-muted:#4c5544; --desk-subtle:#525c47;
   --desk-sidebar:#2f3337; --desk-sidebar-hover:#3c4044; --desk-sidebar-line:#43474b;
   --desk-on-sidebar:#f6f7f4; --desk-sidebar-muted:#c3c8bd;
-  --desk-on-dark-accent:#c9f73a; --desk-accent:#c9f73a; --desk-accent-hover:#bcea2b; --desk-accent-soft:#f1fbd6;
+  --desk-accent:var(--desk-on-dark-accent); --desk-accent-hover:#bcea2b; --desk-accent-soft:#f1fbd6;
   --desk-accent-line:#dcecab; --desk-accent-ink:#46610b; --desk-action-ink:#15180f;
 }

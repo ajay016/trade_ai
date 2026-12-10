@@ -1,0 +1,18 @@
+{% load presentation %}
+<article class="result-card" data-payment-result data-tone="{{ outcome.tone }}" data-watch="{{ outcome.watch|yesno:'yes,no' }}">
+  <header>
+    <span class="result-icon" aria-hidden="true">{% if outcome.tone == 'success' %}✓{% elif outcome.tone == 'error' %}×{% elif outcome.tone == 'review' %}!{% else %}◷{% endif %}</span>
+    <div><h1>{{ outcome.title }}</h1><p>{{ outcome.detail }}</p></div>
+  </header>
+  <dl>
+    <div><dt>Invoice amount</dt><dd>{{ invoice.currency }} {{ invoice.amount|money }}</dd></div>
+    {% if invoice.billed_package %}<div><dt>Package</dt><dd>{{ invoice.billed_package.name }}</dd></div>{% endif %}
+    <div><dt>Invoice reference</dt><dd class="result-reference">{{ invoice.pk }}</dd></div>
+  </dl>
+  <nav aria-label="Payment actions">
+    {% if outcome.tone == 'success' %}<a class="button primary" href="{% url 'billing-invoice' invoice.pk %}">View receipt</a>
+    {% if not request.user.is_superuser %}<a class="button" href="{% url 'website-exness-partner' %}">Set up your Exness partner link</a>{% endif %}
+    {% else %}<a class="button primary" href="{% url 'invoice-checkout' invoice.pk %}">View checkout</a>{% endif %}
+    <a class="button" href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/billing/{% else %}/billing/{% endif %}">View subscription</a>
+  </nav>
+</article>

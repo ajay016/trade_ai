@@ -389,6 +389,8 @@ remaining seconds / current period seconds. Decreases take effect next renewal,
 with explicit account selection/offboarding rather than silently abandoning open
 positions. Final proration policy must be signed off before payment integration.
 
+**Local implementation, November 25.** A customer can pay a monthly downgrade invoice during the current paid period. Full settlement schedules the target package for the current paid-through instant. Same-package early renewals append a calendar month to that same boundary. Partial payments do not start the new package. The existing higher-tier switch still waits for the end of active monthly access.
+
 ## 5. Calendar billing, trials, grace and extensions
 
 Store aware UTC timestamps; display a clearly labelled timezone. Freeze each
@@ -1091,4 +1093,10 @@ blindly repeated. The owner timing page excludes malformed historical timestamps
 
 **Live server — left:** 8.7–8.8 Windows service deployment, reboot/logoff recovery, monitoring and production acceptance. **Payment + email — left:** Whop/crypto settlement, production domain/email delivery and external acceptance. This turn makes no ML or real-money execution claim. [Detailed results](product_clean_base_acceptance_20261108.md).
 
+
+
 2026-11-19 — 8.4f · Local customer real-account referral checks implemented. Live-host configuration and acceptance remain. [Phase 8.4f runbook](product_exness_partner_verification.md)
+## Billing pilot · 8.4 / 8.8
+
+Follow the [subscription and one-account access phases](billing_customer_access_pilot.md). Disposable sandbox acceptance is recorded there. The owner's invited-customer pilot and live two-account listener acceptance remain open.
+

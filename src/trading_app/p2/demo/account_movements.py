@@ -6,7 +6,7 @@ from trading_app.p2.shadow.inputs import timestamp
 from trading_app.p2.storage.journal import WriterLock, atomic_json
 
 
-def reconcile(broker, state, balance, closed_net, known_tickets):
+def reconcile(broker, state, balance, closed_net, known_tickets, *, deals=None):
     from trading_app.p2.demo.native_broker import signed
     path = broker.path.with_suffix('.movements.json')
     difference = signed(balance) - signed(state['starting_balance']) - closed_net
@@ -20,7 +20,8 @@ def reconcile(broker, state, balance, closed_net, known_tickets):
             raise ValueError('P2_DEMO_MOVEMENT_BINDING_CHANGED')
         start = timestamp(state['started_at'])
         from .account_history import history_window
-        deals = history_window(broker.source,'history_deals_get',start, broker.clock())
+        if deals is None:
+            deals = history_window(broker.source,'history_deals_get',start, broker.clock())
         if deals is None or len(deals) > 10000:
             raise ValueError('P2_DEMO_ACCOUNT_HISTORY_UNAVAILABLE')
         events = {}; manual_events = set(); cash_events = set(); seen = set(); external = cash = losses = Decimal(0)

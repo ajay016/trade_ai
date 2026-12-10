@@ -191,10 +191,12 @@ class DemoController(ShadowRecorder):
     def reconcile(self):
         native = self.broker.reconcile()
         if self.broker.engine_path.exists():
-            state = self.engine.reconcile(self.broker, monitoring=True)
+            state, snapshot = self.engine.reconcile_with_snapshot(self.broker, monitoring=True)
             if state['halted']:
                 raise ValueError(state.get('halt_reason') or 'P2_DEMO_HALTED')
-        self.result = self.broker.snapshot(require_fresh_quote=False)
+            self.result = snapshot
+        else:
+            self.result = self.broker.snapshot(require_fresh_quote=False)
         from trading_app.p2.demo.native_groups import NativeGroups
         try:
             self.group_reservations = NativeGroups(self.broker).sync()
@@ -308,6 +310,7 @@ class DemoController(ShadowRecorder):
             'group_capacity_policy': 'EQUITY_AND_RISK_ONLY' if getattr(self.broker,'group_count_unlimited',False) else 'COUNT_LIMITED',
             'concurrency_policy': ('INDEPENDENT_GROUPS_V1'
                 if getattr(self.broker,'max_active_groups',1)>1 else 'DISABLED'),
+            'entry_dispatch': 'PAIRED_MARKET_AND_LIMIT' if getattr(self.broker,'paired_entries',False) else 'SEQUENTIAL',
             'submission_attempts_total': len(native['attempts']),
             'confirmed_filled_or_closed_total': sum(a['status'] in ('FILLED', 'CLOSED') for a in native['attempts'].values()),
             'evaluated_initial_signals': self.evaluated, 'reasons': dict(self.reasons + self.message_outcomes),
@@ -382,6 +385,7 @@ class DemoController(ShadowRecorder):
         self.engine.stop()
 
     def persist(self, events, cursors=None):
+        self.delivery_started_at = self.clock().isoformat()
         events = list(events)
         previous = set(self.journal.rows)
         try:
@@ -414,6 +418,7 @@ class DemoController(ShadowRecorder):
         fresh = [r for rev, r in self.journal.rows.items() if rev not in self.seen]
         self.seen.update(self.journal.rows)
         for row in fresh:
+            self.processing_stage = (row['revision'], self.clock().isoformat())
             if self.execution_error or self.engine.read()['halted']:
                 # Every member of an already-durable burst receives an explicit
                 # blocked outcome; none is replayed after later recovery.
@@ -427,8 +432,10 @@ class DemoController(ShadowRecorder):
             from trading_app.p2.demo.context_entry import handle as handle_reentry
             if handle_reentry(self,row):
                 continue
-            from trading_app.p2.demo.provisional import handle
-            if handle(self, row):
+            from trading_app.p2.demo.provisional import FRESH_AFTER_STANDALONE_EXTRA, handle
+            routing = handle(self, row)
+            independent_extra = routing is FRESH_AFTER_STANDALONE_EXTRA
+            if routing and not independent_extra:
                 continue
             blocker = delivery_blocker(self.journal, row, self.started_at)
             if blocker:
@@ -440,6 +447,10 @@ class DemoController(ShadowRecorder):
             from trading_app.p2.signals.management import conflicting_management_revision
             from trading_app.p2.signals.workflow import understand
             management=understand(observation_from_row(row),row['provider_id'])
+            if management.status == "UNSUPPORTED" and getattr(self, "reviewed_fallback", None):
+                revision, deadline, intent = self.reviewed_fallback
+                if revision == row['revision'] and self.clock() < deadline:
+                    management = intent
             if management.status=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
                 try:
                     from trading_app.p2.demo.corrected_entries import prepare
@@ -461,7 +472,7 @@ class DemoController(ShadowRecorder):
                     self.guard(require_entry_proof=False);self.reconcile();self.arm(require_entry_proof=False)
                     from trading_app.p2.demo.management_execution import protect_runner
                     from trading_app.p2.demo.workflow_execution import process
-                    outcome=process(self,row)
+                    outcome=process(self,row,reviewed_intent=management if management.reason=="FALLBACK_VERIFIED" else None)
                     protect_runner(self)
                     self.record_decision(row,outcome)
                     if parsed.get('reason')=='EXPLICIT_CLOSE_THEN_ENTRY':
@@ -478,15 +489,23 @@ class DemoController(ShadowRecorder):
             if parsed['status']=='PARSED' and parsed['action']=='CANCEL' and self.engine.pending_enabled:
                 try:
                     obs=row['observation']
-                    if (not parsed.get('reply_target_key') or conflicting_management_revision(self.journal,row) or
+                    by_limit = parsed['reason'] == 'EXPLICIT_LIMIT_CANCEL'
+                    if ((not by_limit and not parsed.get('reply_target_key')) or conflicting_management_revision(self.journal,row) or
                             timestamp(obs['observed_at'])<self.started_at or
                             any(not 0<=(self.clock()-timestamp(obs[k])).total_seconds()<=float(limit)
                                 for k,limit in [('published_at',self.settings.max_signal_age_seconds),
                                                 ('observed_at',self.settings.max_processing_age_seconds)])):
                         raise ValueError('P2_DEMO_FRESH_LINKED_CANCEL_REQUIRED')
                     self.guard(require_entry_proof=False); self.reconcile(); self.arm(require_entry_proof=False)
-                    outcome=self.engine.cancel_pending(parsed['reply_target_key'],self.broker,self.settings.digest,
-                                                       expected_side=parsed.get('side'))
+                    from .pending_replacement import cancel_target
+                    target = cancel_target(self, row, parsed) if by_limit else parsed['reply_target_key']
+                    if by_limit:
+                        from .provisional import fresh
+                        fresh(self, row)
+                    outcome=self.engine.cancel_pending(target,self.broker,self.settings.digest,
+                                                       expected_side=parsed.get('side'), remaining_limits=by_limit)
+                    if by_limit and outcome in ('SETTLED', 'OPEN_PAIR'):
+                        outcome = 'LIMIT_CANCEL_NO_RESTING_ORDERS'
                     self.record_decision(row,outcome)
                 except Exception as error:
                     from trading_app.services.p2_demo_shadow import safe_code
@@ -497,6 +516,9 @@ class DemoController(ShadowRecorder):
                         self.pause_broker(error)
                 finally:
                     self.broker.permit=None
+                continue
+            if parsed['reason'] == 'EXPLICIT_LIMIT_CANCEL' and not self.engine.pending_enabled:
+                self.record_decision(row, 'P2_DEMO_PENDING_NOT_APPROVED')
                 continue
             if parsed['status'] != 'PARSED' or parsed['action'] != 'NEW_SIGNAL':
                 self.record_decision(row, 'NOT_PARSED_INITIAL_SIGNAL', parse_reason=parsed['reason'])
@@ -522,9 +544,9 @@ class DemoController(ShadowRecorder):
                 atomic_json(self.proof_path, seal(proof, self.secret))
                 # execute_entry counts this signal; validation is not a second signal.
                 self.evaluated -= 1
-            self.execute_entry(row)
+            self.execute_entry(row, independent_extra=independent_extra)
 
-    def execute_entry(self, row, corrected=None, *, provisional_lineage=None):
+    def execute_entry(self, row, corrected=None, *, provisional_lineage=None, independent_extra=False):
         """Both ordinary and corrected entries share every execution gate/sender."""
         self.evaluated += 1
         try:
@@ -533,28 +555,48 @@ class DemoController(ShadowRecorder):
                 raise ValueError('P2_MANAGEMENT_NOT_APPROVED')
             lineage=provisional_lineage
             if corrected is None:
-                if getattr(self.broker,'management_enabled',False):
+                if getattr(self.broker,'management_enabled',False) and not independent_extra:
                     from trading_app.p2.demo.linked_entries import resolve
                     lineage=resolve(self,self.journal.rows[row['revision']])
                 if timestamp(row['observation']['observed_at']) < self.started_at:
                     raise ValueError('P2_DEMO_PRE_SESSION_RECEIPT')
                 if conflicting_revision(self.journal, row):
                     raise ValueError('P2_DEMO_REVISED_SIGNAL')
+            timings = self.entry_timings = {'revision':row['revision']}
+            from time import perf_counter
+            start = perf_counter()
             self.guard()
             self.reconcile()
+            reconciled = perf_counter()
+            timings['guard_and_reconcile_ms'] = round(1000 * (reconciled - start))
             if getattr(self.broker,'management_enabled',False):
                 from trading_app.p2.demo.entry_dependencies import check
                 check(self, self.journal.rows[row['revision']])
+            checked = perf_counter()
+            timings['entry_dependency_ms'] = round(1000 * (checked - reconciled))
             self.arm()
+            timings['arm_ms'] = round(1000 * (perf_counter() - checked))
             result = self.engine.execute(corrected or self.journal.rows[row['revision']], self.broker, self.settings.digest,
                                          entry_lineage=lineage)
+            if 'legs' in result and hasattr(self.broker, 'read'):
+                attempts = self.broker.read()['attempts']
+                captured = timestamp(row['observation']['observed_at'])
+                elapsed = {}
+                for leg in result.get('legs', []):
+                    req = leg['request']
+                    started_at = attempts.get(req['client_key'], {}).get('native_started_at')
+                    if started_at:
+                        elapsed[str(req['allocation'])] = round((timestamp(started_at)-captured).total_seconds()*1000)
+                timings['capture_to_native_ms'] = elapsed
+                timings['all_legs_submitted'] = set(elapsed) == {str(a) for a in result.get('allocations', [1, 2])}
             self.execution_reasons[result['state']] += 1
             prefix = ('PROVISIONAL_' if corrected and corrected.get('provisional_entry')
                       else 'CONTEXT_ENTRY_' if corrected and corrected.get('context_entry')
                       else 'CORRECTED_ENTRY_' if corrected else '')
             # Surface why an unsent entry ended instead of hiding it as SETTLED.
             outcome = result['state']
-            if result.get('completion') in ('UNSENT_QUOTE_MOVED', 'PARTIAL_PAIR_QUOTE_MOVED'):
+            if (result.get('completion') in ('UNSENT_QUOTE_MOVED', 'PARTIAL_PAIR_QUOTE_MOVED', 'PAIR_PREFLIGHT_REJECTED')
+                    or result.get('retry_rejection')=='OWNER_ENTRIES_STOPPED'):
                 outcome = result.get('retry_rejection', result['completion'])
             self.record_decision(row, prefix + outcome)
         except Exception as error:
@@ -579,6 +621,14 @@ class DemoController(ShadowRecorder):
     def record_decision(self, row, outcome, *, error=None, parse_reason=None):
         from trading_app.p2.demo.quote_guard import DecisionRejected
         diagnostics=dict(getattr(self.broker,'last_quote_diagnostics',{}) or {})
+        stage = getattr(self, 'processing_stage', None)
+        if stage and stage[0] == row['revision']:
+            diagnostics.update(worker_received_at=self.delivery_started_at, handling_started_at=stage[1])
+            if getattr(self, 'poll_timings', None):
+                diagnostics['poll'] = dict(self.poll_timings)
+        entry_timings = getattr(self, 'entry_timings', {})
+        if entry_timings.get('revision') == row['revision']:
+            diagnostics['entry_preparation_ms'] = {k:v for k,v in entry_timings.items() if k != 'revision'}
         if getattr(self.broker,'last_preflight_quote_rejections',None):
             diagnostics['preflight_quote_rejections']=list(self.broker.last_preflight_quote_rejections)
         if isinstance(error,DecisionRejected):

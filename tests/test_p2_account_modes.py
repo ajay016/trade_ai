@@ -74,7 +74,7 @@ class AccountModeTests(TestCase):
             'test_actual_native_entry_path_uses_private_ledger_and_fresh_each_allocation',
             'test_tp1_close_sl_to_entry_tp2_update_and_close_are_account_owned',
             'test_lost_ack_restart_never_replays_unknown_entry',
-            'test_reject_partial_and_unprotected_fill_keep_second_leg_unsent',
+            'test_partial_and_unprotected_fills_require_reconciliation',
             'test_expiry_between_allocations_and_foreign_grant_never_authorize_send',
             'test_terminal_change_after_construction_prevents_native_send',
             'test_expired_long_lived_changed_operation_and_request_grants_rejected',

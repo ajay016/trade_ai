@@ -211,7 +211,8 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
         if not identity_matches(final, job) or final.trade_mode != expected_mode:
             return {'status':'ACCOUNT_CHANGED', 'orders_sent':0}
         facts = capabilities(mt5, final)
-        facts['broker_trading_allowed'] = bool(getattr(final, 'trade_allowed', False) and getattr(final, 'trade_expert', False))
+        from operations.mt5_permissions import permission_facts
+        facts.update(permission_facts(final))
         return {'status':'LIVE_LOGIN_VERIFIED' if real else 'DEMO_LOGIN_VERIFIED', 'orders_sent':0,
                 'snapshot':{'positions':len(positions), 'pending':len(orders)},
                 'capabilities':facts}
@@ -241,10 +242,10 @@ def main():
     from operations.windows_secrets import unseal, SecretUnavailable
     try:
         job = json.loads(sys.stdin.read(16384))
-        from operations.provisioning_files import verify_launch_file
+        from operations.provisioning_files import verify_managed_release
         from reporting.mt5_source import running_terminal
         import MetaTrader5 as mt5
-        verify_launch_file(Path(job['terminal_path']), job['sha256'])
+        verify_managed_release(Path(job['terminal_path']), job['sha256'], job.get('update_reference'))
         credentials = unseal(base64.b64decode(job['protected_secret'], validate=True), job['account'], job['host'], job['version'])
         result = connect(mt5, job, credentials, start_terminal, running_terminal)
     except SecretUnavailable:

@@ -10,6 +10,28 @@
     }, 0));
   }
   const sidebar=document.querySelector('.sidebar');
+  const nav = sidebar?.querySelector('.side-nav');
+  const currentLink = nav?.querySelector('[aria-current="page"]');
+  function revealCurrentLink() {
+    if (!currentLink || sidebar.inert || !currentLink.getClientRects().length) return;
+    const frame = nav.getBoundingClientRect();
+    const link = currentLink.getBoundingClientRect();
+    const margin = 8;
+    if (link.bottom > frame.bottom - margin) nav.scrollTop += link.bottom - frame.bottom + margin;
+    else if (link.top < frame.top + margin) nav.scrollTop += link.top - frame.top - margin;
+  }
+  function restoreCurrentLink() {
+    const group = currentLink?.closest('details');
+    if (group && !group.open) group.open = true;
+    requestAnimationFrame(() => {
+      revealCurrentLink();
+      if (group) {
+        const transitions = group.getAnimations({subtree:true})
+          .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+        Promise.allSettled(transitions.map(animation => animation.finished)).then(revealCurrentLink);
+      }
+    });
+  }
   const mobile=window.matchMedia('(max-width:767px)');
   const syncNavigation=()=>{
     if(!mobile.matches) app?.classList.remove('nav-open');
@@ -17,12 +39,29 @@
     if(sidebar)sidebar.inert=mobile.matches&&!open;
     document.querySelectorAll('.nav-toggle').forEach(toggle=>toggle.setAttribute('aria-expanded',String(open)));
   };
-  mobile.addEventListener('change',syncNavigation);syncNavigation();
+  mobile.addEventListener('change', () => { syncNavigation(); requestAnimationFrame(revealCurrentLink); });
+  syncNavigation();
+  window.addEventListener('pageshow', restoreCurrentLink);
+  document.fonts.ready.then(revealCurrentLink);
+  sidebar?.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || !mobile.matches || link.pathname !== location.pathname || link.search !== location.search || !link.hash) return;
+    app.classList.remove('nav-open');
+    syncNavigation();
+    const heading = document.getElementById(link.hash.slice(1));
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    }
+  });
   document.querySelectorAll('.nav-toggle').forEach(button => button.addEventListener('click', () => {
     const open = app.classList.toggle('nav-open');
     document.querySelectorAll('.nav-toggle').forEach(toggle => toggle.setAttribute('aria-expanded', String(open)));
     syncNavigation();
-    if (open) document.querySelector('.side-nav a')?.focus();
+    if (open) {
+      restoreCurrentLink();
+      (currentLink || nav?.querySelector('a'))?.focus({preventScroll:true});
+    }
   }));
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && app?.classList.contains('nav-open')) {
@@ -45,6 +84,20 @@
     select.hidden=true;select.after(choices);
   });
   const $ = window.jQuery;
+  app?.addEventListener('click', event => {
+    const selection = event.target.closest('.select2-selection--single');
+    if (selection?.closest('label')) {
+      // Select2 already toggled on mousedown. A wrapping label would also click the native select.
+      event.preventDefault();
+      return;
+    }
+    const select = event.target;
+    if (select.matches('select.select2-hidden-accessible:not([multiple]):enabled')) {
+      // A click on the field label should open the same picker as a click on its arrow.
+      event.preventDefault();
+      $(select).select2('open');
+    }
+  });
   function initializeSelects(root) {
     if (!$?.fn.select2) return;
     $(root).find('select:not([data-native], .select2-hidden-accessible)').each(function () {

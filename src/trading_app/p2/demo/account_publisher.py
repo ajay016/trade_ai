@@ -1,10 +1,10 @@
 """Durable channel outbox. It publishes evidence and has no broker dependency."""
-from datetime import timezone
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 from uuid import uuid4
 from .account_authorization_client import GrantClient
-from trading_app.p2.storage.journal import atomic_json
+from trading_app.p2.storage.journal import atomic_json, encode, utcnow
 from trading_app.p2.schemas import MessageEventKind
 
 
@@ -76,14 +76,88 @@ class PublisherOutbox:
         atomic_json(self.path,state)
 
     def flush_one(self,client):
-        state=self.read()
+        return self._publish_head(self.read(),client)
+
+    def _publish_head(self,state,client):
         if not state['pending']:return 'EMPTY'
         row=state['pending'][0]
+        started = utcnow()
         result=client.publish(row['stream'],row['payload'])
         if result.get('status') not in ('LIVE_RECEIPT_RECORDED','ALREADY_RECORDED'):
             raise ValueError('PRODUCT_PUBLISH_ACK_UNCONFIRMED')
+        timings = state.get('publish_timings', [])[-31:]
+        timings.append(dict(stream=row['stream'], message_id=row['payload']['message_id'],
+                            observed_at=row['payload']['observed_at'], started_at=started.isoformat(),
+                            acknowledged_at=utcnow().isoformat(), status=result['status']))
+        state['publish_timings'] = timings
         state['pending'].pop(0);atomic_json(self.path,state)
         return 'PUBLISHED'
+
+
+class LivePublisherOutbox(PublisherOutbox):
+    """Only the live collector owns this queue and its private review archive."""
+
+    @staticmethod
+    def review_reason(row):
+        payload = row['payload']
+        # These comparisons involve only the immutable receipt. Transport timeouts,
+        # credential failures and differences from the gateway's current clock
+        # must never be misclassified as permanent defects in a message.
+        try:
+            observed = datetime.fromisoformat(payload['observed_at'])
+            published = datetime.fromisoformat(payload['published_at']) if payload['published_at'] else None
+            edited = datetime.fromisoformat(payload['edited_at']) if payload['edited_at'] else None
+            # The gateway requires a publication time for content and an edit
+            # time for edits. Retrying an immutable incomplete message cannot repair it.
+            if payload['kind'] in ('new', 'edit') and published is None:
+                return 'INVALID_MESSAGE_TIMESTAMPS'
+            if payload['kind'] == 'edit' and edited is None:
+                return 'INVALID_MESSAGE_TIMESTAMPS'
+            if observed.utcoffset() is None or published and published.utcoffset() is None or edited and edited.utcoffset() is None:
+                return 'INVALID_MESSAGE_TIMESTAMPS'
+            if published and published > observed or edited and (not published or not published <= edited <= observed):
+                return 'INVALID_MESSAGE_TIMESTAMPS'
+        except (ValueError, TypeError, KeyError):
+            return 'INVALID_MESSAGE_TIMESTAMPS'
+        if payload['capture_mode'] == 'HISTORICAL_BACKFILL':
+            return 'HISTORICAL_CAPTURE'
+        return None
+
+    def _archive(self, state, rows, remaining, reason):
+        import hashlib
+        # One durable batch before the queue commit. A crash between writes
+        # produces the same file on retry, without publishing the batch.
+        batch = {'reason': reason, 'routes': self.binding, 'rows': rows}
+        name = hashlib.sha256(encode(batch)).hexdigest()
+        folder = self.path.parent / 'receipt_review'
+        if folder.is_symlink() or folder.is_junction():
+            raise ValueError('PRODUCT_PUBLISHER_PATH_REDIRECTED')
+        atomic_json(folder / (name + '.json'), batch)
+        state['pending'] = remaining
+        state['reviewed_count'] = state.get('reviewed_count', 0) + len(rows)
+        state['last_review'] = {'batch': name, 'reason': reason, 'count': len(rows),
+                                'at': utcnow().isoformat()}
+        atomic_json(self.path, state)
+
+    def recover_interrupted_queue(self):
+        state = self.read()
+        pending = state['pending']
+        if not pending or self.review_reason(pending[0]) != 'INVALID_MESSAGE_TIMESTAMPS':
+            return
+        # The old collector stopped at this head. Later events were collected
+        # during the outage, including amendments and exits. Never release the
+        # accumulated batch as fresh instructions when removing the blockage.
+        self._archive(state, pending, [], 'INTERRUPTED_BEHIND_INVALID_MESSAGE')
+
+    def flush_one(self, client):
+        state = self.read()
+        if state['pending']:
+            row = state['pending'][0]
+            reason = self.review_reason(row)
+            if reason:
+                self._archive(state, [row], state['pending'][1:], reason)
+                return 'ARCHIVED'
+        return self._publish_head(state, client)
 
 
 async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,reload_path=None):
@@ -94,8 +168,13 @@ async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,rel
     sleep=sleep or asyncio.sleep
     polls=failures=0;connected=False
     def report(state,code=None):
+        nonlocal pending
+        queue = outbox.read()
+        pending = bool(queue['pending'])
         status_json(outbox.path.with_suffix('.status.json'),dict(state=state,heartbeat_at=utcnow().isoformat(),
-            routes=outbox.binding,pending=len(outbox.read()['pending']),last_error=code,orders_enabled=False))
+            routes=outbox.binding,pending=len(queue['pending']),last_review=queue.get('last_review'),
+            reviewed_count=queue.get('reviewed_count',0),last_error=code,orders_enabled=False))
+    pending = bool(outbox.read()['pending'])
     try:
         while max_polls is None or polls<max_polls:
             if Path(stop_path).exists():break
@@ -108,7 +187,7 @@ async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,rel
                     continue
                 if not connected:
                     await source.connect();connected=True
-                events=await source.poll(.5)
+                events=await source.poll(.001 if pending else .5)
                 if events:outbox.enqueue(events)
                 # A slow HTTPS request cannot block Telethon's receive callbacks.
                 await asyncio.to_thread(outbox.flush_one,client)

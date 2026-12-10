@@ -22,6 +22,8 @@
         const count = page.querySelector('.accounts-directory .count-pill');
         if (!results || !count) throw new Error();
         directory.querySelector('[data-account-results]').replaceWith(results);
+        const usage = page.querySelector('[data-account-usage]');
+        if (usage) document.querySelector('[data-account-usage]')?.replaceWith(usage);
         directory.querySelector('.count-pill').textContent = count.textContent;
         const size = page.querySelector('select[data-page-size]')?.value;
         filters.querySelectorAll('.page-size-choices button').forEach(button => {
@@ -127,12 +129,48 @@
     checkServerType(event.target.form);
     event.target.form.closest('[data-registration]').querySelector('[data-registration-feedback]').replaceChildren();
   });
-  async function request(root, form, refresh = false) {
+  class RegistrationUnconfirmed extends Error {}
+
+  async function registrationResult(form, body, feedback, checkOnly) {
+    const options = {credentials:'same-origin', cache:'no-store', headers:{'X-Requested-With':'XMLHttpRequest'}};
+    if (!checkOnly) {
+      let response;
+      try {
+        response = await fetch(form.action, {...options, method:'POST', body, signal:AbortSignal.timeout(120000)});
+      } catch {
+        // A dropped response does not roll back an account that was already saved.
+      }
+      if (response?.redirected) {
+        const target = new URL(response.url).pathname;
+        if (target === '/billing/offers/') { location.assign(response.url); return; }
+        if (target === '/login/') throw new Error('Sign in again to check this registration.');
+      }
+      if (response && response.status < 500 && response.headers.get('content-type')?.includes('application/json')) {
+        const result = await response.json().catch(() => null);
+        if (result?.url && response.ok) return result;
+        if (result?.error && !result.check_registration) throw new Error(result.error);
+      }
+    }
+    feedback.textContent = 'Checking whether your account was saved…';
+    const receipt = await fetch(form.dataset.resultUrl, {...options, signal:AbortSignal.timeout(10000)})
+      .catch(() => null);
+    const saved = await receipt?.json().catch(() => null);
+    if (receipt?.ok && saved?.found && saved.url) return saved;
+    if (receipt?.status === 403) throw new Error('Sign in again to check this registration.');
+    if (receipt?.status === 404 && saved?.found === false) {
+      throw new RegistrationUnconfirmed('No saved account was found for this submission yet. Check again before retrying.');
+    }
+    throw new RegistrationUnconfirmed('The registration status is temporarily unavailable. Check again when the connection returns.');
+  }
+
+  async function request(root, form, refresh = false, trigger = null, checkOnly = false) {
     const registration = root.matches('[data-registration]');
     if (root.dataset.busy) return;
-    const feedback = root.querySelector('[data-registration-feedback], [data-setup-feedback]');
-    const body = form ? new FormData(form) : null;
+    const feedback = form?.closest('.panel-edit-dialog')?.querySelector('[data-edit-feedback]') ||
+      root.querySelector('[data-registration-feedback], [data-setup-feedback]');
+    const body = form && !checkOnly ? new FormData(form) : null;
     const action = body?.get('action');
+    const inline = trigger && !registration && (refresh || action === 'connect');
     const pending = registration ? 'Checking your MT5 login and account eligibility. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
       action === 'correct-type' ? 'Correcting account type…' : action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
@@ -141,51 +179,70 @@
     feedback.removeAttribute('role');
     feedback.className = 'setup-feedback notice';
     feedback.textContent = pending;
-    feedback.scrollIntoView({block: 'nearest'});
+    if (inline) TradeHumCheckFeedback.show(trigger, feedback, 'pending', false);
+    else feedback.scrollIntoView({block: 'nearest'});
     try {
-      const response = await fetch(form?.getAttribute('action') || location.pathname, {
+      const result = registration ? await registrationResult(form, body, feedback, checkOnly) : null;
+      if (registration && !result) return;
+      const response = registration ? null : await fetch(form?.getAttribute('action') || location.pathname, {
         method: refresh ? 'GET' : 'POST', body, credentials: 'same-origin', cache: 'no-store',
         headers: {'X-Requested-With':'XMLHttpRequest'},
       });
-    if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
-      location.assign(response.url);
-      return;
-    }
-      if (response.redirected && new URL(response.url).pathname === '/login/') {
+      if (response?.redirected && new URL(response.url).pathname === '/billing/offers/') {
+        if (inline) throw new Error('Choose an active package to check this account.');
+        location.assign(response.url);
+        return;
+      }
+      if (response?.redirected && new URL(response.url).pathname === '/login/') {
         throw new Error('Your owner or customer session expired. Sign in again before continuing.');
       }
-      if (registration || response.headers.get('content-type')?.includes('application/json')) {
-        const result = await response.json();
-        if (registration && result.error) form.querySelector('[name=password]').value = '';
-        if (!response.ok || result.error) throw new Error(result.error || 'The request could not be completed.');
-        if (!result.url || !registration) throw new Error('Account status is unavailable.');
+      if (!registration && response.headers.get('content-type')?.includes('application/json')) {
+        const failure = await response.json();
+        throw new Error(failure.error || 'Account status is unavailable.');
+      }
+      if (registration) {
         const next = document.createElement('a');
         next.href = result.url;
         next.textContent = result.verified ? 'View connected account →' : 'Open connection details →';
         next.className = 'button primary';
         const password = form.querySelector('[name=password]');
         password.value = '';
-        const retryPassword = result.status === 'BROKER_LOGIN_REJECTED';
+        const retryPassword = !result.found && result.status === 'BROKER_LOGIN_REJECTED';
+        if (!retryPassword) form.after(feedback);
         form.hidden = !retryPassword;
         if (retryPassword) {
           for (const name of ['label', 'login', 'server']) form.elements[name].readOnly = true;
           for (const mode of form.querySelectorAll('[name=environment]:not(:checked)')) mode.disabled = true;
         }
         if (directory) filterAfterCreate();
-        feedback.classList.toggle('error', !result.verified);
+        feedback.className = 'setup-feedback registration-result';
         feedback.setAttribute('role', result.verified ? 'status' : 'alert');
+        const actions = document.createElement('div');
+        actions.className = 'registration-result-actions';
+        const detail = document.createElement('p');
         if (result.partner_title) {
-          const title = document.createElement('strong');
-          const detail = document.createElement('p');
+          const title = document.createElement('h3');
           title.textContent = result.partner_title;
-          detail.textContent = result.partner_detail;
+          detail.textContent = (result.found ? result.message + ' ' : '') + result.partner_detail;
           feedback.replaceChildren(title, detail);
+          if (result.partner_guide_url) {
+            const guide = document.createElement('a');
+            guide.href = result.partner_guide_url;
+            guide.target = '_blank';
+            guide.rel = 'noopener';
+            guide.className = 'partner-guide-button';
+            guide.textContent = 'Link my Exness account ↗';
+            actions.append(guide);
+            next.className = 'button';
+          }
         } else {
-          feedback.textContent = result.message + ' ';
+          detail.textContent = result.message;
+          feedback.replaceChildren(detail);
         }
-        feedback.append(next);
+        actions.append(next);
+        feedback.append(actions);
         if (retryPassword) password.focus();
-        else next.focus();
+        else actions.firstElementChild.focus();
         return;
       }
       if (!response.ok) throw new Error(response.status === 403 ? 'Owner access is required for this action.' : 'The account check could not be confirmed. Refresh status before retrying.');
@@ -196,27 +253,46 @@
       const message = next.querySelector('[data-setup-feedback]');
       if (refresh) {
         const refreshed = document.createElement('small');
-        refreshed.textContent = 'Connection status refreshed.';
+        const verified = next.querySelector('.verified-heading');
+        refreshed.textContent = verified && !message.textContent.trim()
+          ? 'Connection status refreshed. ' + verified.textContent + '.' : 'Connection status refreshed.';
         message.append(refreshed);
+      }
+      if (inline) {
+        const refreshLink = next.querySelector('[data-refresh-status]');
+        const target = refresh ? refreshLink : next.querySelector('input[value="connect"]')?.form?.querySelector('button[type=submit], button') || refreshLink;
+        if (target) TradeHumCheckFeedback.show(target, message, message.querySelector('[role=alert]') ? 'error' : 'success');
       }
       message.focus();
       if (action === 'connect' || refresh) refreshAutomationCards();
     } catch (error) {
+      if (registration) form.elements.password.value = '';
       feedback.className = 'setup-feedback error';
       feedback.setAttribute('role','alert');
       feedback.textContent = error instanceof TypeError || error instanceof SyntaxError
         ? 'The website could not confirm the result. Check the account status before retrying.' : error.message;
-      feedback.scrollIntoView({block:'nearest'});
+      if (registration && error instanceof RegistrationUnconfirmed) {
+        const check = document.createElement('button');
+        check.type = 'button';
+        check.textContent = 'Check registration again';
+        check.addEventListener('click', () => request(root, form, false, check, true));
+        feedback.append(' ', check);
+      }
+      if (inline) TradeHumCheckFeedback.show(trigger, feedback, 'error');
+      else feedback.scrollIntoView({block:'nearest'});
     } finally {
       delete root.dataset.busy;
       buttons.forEach(button => { button.disabled = false; });
     }
   }
   document.addEventListener('submit', event => {
+    if (event.target.matches('[data-partner-recheck]')) {
+      return;
+    }
     const root = event.target.closest('[data-registration], [data-account-setup]');
     if (!root) return;
     event.preventDefault();
-    request(root, event.target);
+    request(root, event.target, false, event.submitter);
   });
   document.addEventListener('click', event => {
     const close = event.target.closest('[data-close-registration]');
@@ -224,7 +300,7 @@
     const refresh = event.target.closest('[data-refresh-status]');
     if (!refresh) return;
     event.preventDefault();
-    request(refresh.closest('[data-account-setup]'), null, true);
+    request(refresh.closest('[data-account-setup]'), null, true, refresh);
   });
 })();
 
@@ -236,11 +312,19 @@ document.addEventListener('submit', async event => {
   if (button.disabled) return;
   const feedback=form.closest('.account-automation').querySelector('.automation-feedback');
   const action=button.value;
+  const originalLabel=button.textContent;
+  const resumeForm=form.closest('.account-automation').querySelector('[data-account-resume]');
+  if (resumeForm) resumeForm.dataset.actionVersion=String(Number(resumeForm.dataset.actionVersion || 0)+1);
   const data=new FormData(form);
   data.set('action',action);
   if(action==='resume'){form.dataset.requestId ||= crypto.randomUUID();data.set('request_id',form.dataset.requestId);}
   button.disabled=true;
   form.dataset.busy='true';
+  if(action==='resume') {
+    button.setAttribute('aria-busy','true');
+    button.textContent='Requesting recovery…';
+  }
+  feedback.classList.remove('error');
   feedback.textContent=action==='resume'?'Requesting account recovery…':action==='activate'?'Verifying the terminal and starting this account…':'Disabling automation…';
   try {
     const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
@@ -259,28 +343,61 @@ document.addEventListener('submit', async event => {
       const resume=form.closest('.account-automation').querySelector('[data-account-resume]');
       if(resume){
         resume.hidden=!result.activated;
-        resume.querySelector('button').disabled=!result.activated;
+        resume.querySelector('button').disabled=true;
       }
     } else {
       delete form.dataset.requestId;
       form.dataset.followRecovery='true';
       form.dataset.recoveryAcknowledgement=result.message;
+      button.textContent='Recovery requested';
     }
     feedback.textContent=result.message;
   } catch(error) {
+    if(action==='resume') {
+      delete form.dataset.followRecovery;
+      delete form.dataset.recoveryAcknowledgement;
+      button.removeAttribute('aria-busy');
+      button.textContent=originalLabel;
+    }
+    feedback.classList.add('error');
     feedback.textContent=error.message || 'Check account status before retrying.';
-  } finally { delete form.dataset.busy; button.disabled=false; refreshAutomationCards(); }
+  } finally {
+    delete form.dataset.busy;
+    // Discard activity reads started before the server finished this action.
+    if (resumeForm) resumeForm.dataset.actionVersion=String(Number(resumeForm.dataset.actionVersion || 0)+1);
+    button.disabled=action==='resume' && form.dataset.followRecovery==='true';
+    refreshAutomationCards();
+  }
 });
 
 
-let checkingCards=false;
-async function refreshAutomationCards() {
-  if (document.hidden || checkingCards) return;
+let activeCardRefresh=null;
+let queuedCardRefresh=null;
+function refreshAutomationCards() {
+  if (document.hidden) return;
+  if (activeCardRefresh) {
+    // The in-flight read may predate a completed verification or account action.
+    // All requests made during that read can share one subsequent snapshot.
+    if (!queuedCardRefresh) {
+      queuedCardRefresh=activeCardRefresh.then(() => {
+        queuedCardRefresh=null;
+        return refreshAutomationCards();
+      });
+    }
+    return queuedCardRefresh;
+  }
+  activeCardRefresh=readAutomationCards().finally(() => { activeCardRefresh=null; });
+  return activeCardRefresh;
+}
+async function readAutomationCards() {
   const cards=Array.from(document.querySelectorAll('[data-account-heartbeat]'));
   if (!cards.length) return;
-  checkingCards=true;
   try {
     const params=new URLSearchParams();
+    const versions=new Map(cards.map(card=>{
+      const form=card.closest('.account-automation').querySelector('[data-account-resume]');
+      return [card, form?.dataset.actionVersion || '0'];
+    }));
     cards.forEach(card=>params.append('account',card.dataset.accountHeartbeat));
     const response=await fetch('/accounts/activity/?'+params,{cache:'no-store',credentials:'same-origin'});
     if (!response.ok || response.redirected) throw new Error();
@@ -289,13 +406,28 @@ async function refreshAutomationCards() {
       const data=states[card.dataset.accountHeartbeat];
       if (!data) {showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'});continue;}
       const scope=card.closest('.account-automation');
+      const resume=scope.querySelector('[data-account-resume]');
+      if (resume?.dataset.busy==='true' || (resume?.dataset.actionVersion || '0')!==versions.get(card)) continue;
       const notice=data.access_notice || {};
+      if(data.resume_pending && notice.can_resume!==false) {
+        data.state='Recovering connection';
+        data.message='Recovery requested. Waiting for the trading service to confirm this account’s status.';
+      }
       const proof=data.partner_feedback;
+      const verifiedBadge = scope.closest('.broker-card')?.querySelector('[data-affiliation-verified]');
+      if (verifiedBadge) verifiedBadge.hidden = proof?.state !== 'verified';
+      document.querySelectorAll('[data-partner-recheck="'+CSS.escape(card.dataset.accountHeartbeat)+'"]').forEach(form => {
+        form.dataset.eligible = String(Boolean(notice.can_recheck_partner));
+        form.hidden = !notice.can_recheck_partner && !form.matches('[aria-busy="true"]') && !form.querySelector('.check-feedback.is-open');
+        form.querySelector('button[type=submit]').disabled = !notice.can_recheck_partner || form.matches('[aria-busy="true"]');
+        form.querySelector('[data-partner-check-time]').textContent = notice.partner_check_time ? 'Last check: '+notice.partner_check_time : '';
+      });
       const panel=document.querySelector('[data-partner-result="'+CSS.escape(card.dataset.accountHeartbeat)+'"]');
       if (panel && proof && panel.dataset.state !== proof.state) {
         panel.dataset.state=proof.state;
         panel.querySelector('[data-partner-title]').textContent=proof.title;
         panel.querySelector('[data-partner-detail]').textContent=proof.detail;
+        panel.querySelector('[data-partner-guide]').hidden=proof.state!=='not_listed';
         panel.querySelector('[data-partner-recover]').hidden=proof.state!=='conflict';
         panel.closest('[data-account-fields]').querySelectorAll('[data-partner-issue]').forEach(issue => {
           issue.textContent=proof.title;
@@ -319,17 +451,18 @@ async function refreshAutomationCards() {
       }
       const container=scope.closest('.broker-card') || scope;
       container.querySelectorAll('[data-slot-actions]').forEach(actions => { actions.inert=Boolean(notice.card_locked); });
-      const resume=scope.querySelector('[data-account-resume]');
       if(resume){
         resume.hidden=!data.activated || notice.can_resume===false;
         const pending=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
+        const waitingForFeed=data.state==='Waiting for Telegram publisher';
         const ready=data.state==='Listening for signals';
-        resume.querySelector('button').disabled=!data.activated || pending || ready || notice.can_resume===false || resume.dataset.busy==='true';
-        resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':notice.resume_label || 'Resume trading';
+        resume.querySelector('button').setAttribute('aria-busy',String(pending));
+        resume.querySelector('button').disabled=!data.activated || pending || ready || waitingForFeed || notice.can_resume===false || resume.dataset.busy==='true';
+        resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':waitingForFeed?'Waiting for signal feed':notice.resume_label || 'Resume trading';
         if(resume.dataset.followRecovery==='true') {
           // Polling can still return the old blocked state immediately after acceptance.
           // Keep the acknowledgement visible without hiding the recorded account status.
-          if(pending || ready)delete resume.dataset.recoveryAcknowledgement;
+          if(pending || ready || waitingForFeed)delete resume.dataset.recoveryAcknowledgement;
           const acknowledgement=resume.dataset.recoveryAcknowledgement;
           scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':
             acknowledgement?acknowledgement+' Latest recorded status: '+(data.message || data.state):data.message || data.state;
@@ -348,7 +481,6 @@ async function refreshAutomationCards() {
       }
     }
   } catch {cards.forEach(card=>showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'}));}
-  finally {checkingCards=false;}
 }
 function showAccountHealth(card,data,hidden=false) {
   const panel=card.closest('[data-account-health]');
@@ -359,7 +491,8 @@ function showAccountHealth(card,data,hidden=false) {
   if(panel){
     panel.hidden=hidden;
     panel.dataset.tone=failed?'danger':ready?'success':off?'neutral':'warning';
-    const title=failed?'Trading needs attention':ready?'Listening for signals':off?'Automation is off':unavailable?'Status could not be checked':'Recovery in progress';
+    const recovering=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
+    const title=failed?'Trading needs attention':ready?'Listening for signals':off?'Automation is off':unavailable?'Status could not be checked':recovering?'Recovery in progress':data.state==='Waiting for Telegram publisher'?'Waiting for signal feed':data.state;
     const heading=panel.querySelector('[data-health-title]');
     if(heading.textContent!==title)heading.textContent=title;
     panel.querySelector('[data-health-icon]').textContent=failed || unavailable?'!':ready?'✓':off?'i':'↻';

@@ -114,13 +114,18 @@ class ContinuousTests(TestCase):
         self.assertFalse(self.controller.engine.read()['halted'])
         self.assertFalse(result['orders_enabled'])
 
-    def test_recovery_refuses_loss_budget_exhausted_and_account_change(self):
+    def test_recovery_preserves_losses_and_blocks_unfunded_entry(self):
         self.c.rehearse(); self.controller.persist([self.c.event(2)])
         self.f.close(0, -50); self.f.close(0, -50)
         self.controller.engine.stop()
-        # Nonpositive equity itself is invalid; either condition must preserve halt.
-        with self.assertRaises(ValueError): self.recover()
-        self.assertTrue(self.controller.engine.read()['halted'])
+        report = self.recover()
+        self.assertFalse(report['orders_enabled'])
+        self.assertLess(float(report['equity_usd']), 0)
+        self.assertGreater(float(report['loss_used_usd']), 0)
+        self.controller.persist([self.c.event(3)])
+        self.assertEqual(len(self.f.sends), 2)
+        latest = next(r for r in self.c.journal.rows.values() if r['observation']['message_id'] == 3)
+        self.assertEqual(latest['demo_decision']['outcome'], 'P2_ACCOUNT_EQUITY_NOT_POSITIVE')
 
     def test_stop_command_only_requests_shutdown_not_halt(self):
         result = request_stop(self.c.root)
@@ -195,14 +200,15 @@ class ContinuousTests(TestCase):
         class Worker:
             exitcode = None
             alive = True
+            elapsed = 0
             def start(worker): pass
             def is_alive(worker): return worker.alive
-            def join(worker, timeout=None): pass
+            def join(worker, timeout=None): worker.elapsed += 100
             def terminate(worker): worker.alive=False; worker.exitcode=-1
         worker = Worker()
         with patch('trading_app.services.p2_demo_run.load_settings', return_value=self.f.source.settings), \
              patch('trading_app.services.p2_demo_run.load_recorder_settings'), \
-             patch('trading_app.services.p2_demo_run.time.monotonic', side_effect=[0, 0, 100]), \
+             patch('trading_app.services.p2_demo_run.time.monotonic', side_effect=lambda: worker.elapsed), \
              patch('trading_app.services.p2_demo_run.multiprocessing.get_context') as context:
             context.return_value.Process.return_value = worker
             with self.assertRaisesRegex(RuntimeError, 'WORKER_FAILED'): run(root)

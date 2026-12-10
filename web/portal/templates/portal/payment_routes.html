@@ -5,7 +5,7 @@
       <strong>{{ route.label }}</strong>
       <p>{{ route.network_label }} · {{ route.active|yesno:'Active,Retired' }}</p>
       <code>{{ route.destination }}</code>
-      {% if route.active %}<details><summary>Retire receiving instructions</summary>{% include 'portal/form.html' with form=route.form %}</details>{% endif %}
+      {% if route.active %}<details data-edit-modal data-heading="Retire payment instructions" data-subject="{{ route.label }}"><summary>Retire receiving instructions</summary>{% include 'portal/form.html' with form=route.form %}</details>{% endif %}
     </article>
   {% empty %}<p>No receiving routes configured.</p>{% endfor %}
   {% include 'portal/pagination.html' with paging=payments.route_pages %}

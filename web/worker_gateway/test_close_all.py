@@ -17,7 +17,8 @@ class CloseGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
         super().setUp()
         self.identity=Worker.objects.create(pk=self.worker,label='close test');self.identity.accounts.add(self.a)
         self.key,self.secret=issue_key(self.identity,['runtime.lease','native.authorize'])
-        close_all.request(self.root,uuid4(),'Test only',confirmed=True)
+        from operations.legacy_close_fixture import historical_close
+        historical_close(self.root,uuid4(),'Test only',confirmed=True)
     def send(self,route,data,account=None,base='https://testserver'):
         path=f'/v1/accounts/{account or self.a.pk}/{route}/';body=json.dumps(data).encode()
         stamp=str(int(time.time()));nonce=uuid4().hex

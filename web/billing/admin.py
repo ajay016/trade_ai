@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.shortcuts import redirect
 from .models import PackageVersion, BillingPolicy, Subscription, Invoice, BillingAudit, ExtensionRequest, PaymentRoute, PaymentQuote, PaymentClaim
 
 
@@ -22,10 +23,16 @@ class RootAdmin(admin.ModelAdmin):
 
 @admin.register(PackageVersion)
 class PackageAdmin(RootAdmin):
-    list_display = ["name","version","mode","price","currency","bundle_size","active"]
+    list_display = ["name", "mode", "price", "currency", "bundle_size", "active"]
 
-    def get_readonly_fields(self, request, obj=None):
-        return ["name","version","mode","price","currency","bundle_size","billing_type","share_percent","minimum_profit"] if obj else []
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(historical_terms=False)
+
+    def add_view(self, request, form_url='', extra_context=None):
+        return redirect('/packages/?new=plan')
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        return redirect('edit-package', package_id=object_id)
 
 
 @admin.register(BillingPolicy)

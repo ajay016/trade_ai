@@ -7,8 +7,10 @@ import tempfile
 import time
 from unittest import skipUnless
 from unittest.mock import patch
+from uuid import uuid4
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import connection, transaction
 from django.test import TransactionTestCase, override_settings
@@ -17,7 +19,9 @@ from django.utils import timezone
 from billing.models import Invoice, PackageVersion, Subscription
 from trading.account_removal import remove
 from trading.models import TradingAccount
-from .models import TerminalCleanup, TerminalPreparation, TerminalSlot
+from .models import AccountExecutionApproval, AccountProcess, AccountRuntimeControl, ParkedTerminal, TerminalCleanup, TerminalPreparation, TerminalSlot
+from .runtime_controls import control
+from .terminal_capacity import reclaim, verification_slot
 from .provisioning import account_path, import_template, prepare, template_path
 from .terminal_cleanup import process_cleanup
 from .test_provisioning import PreparationFixtures
@@ -25,9 +29,45 @@ from .test_provisioning import PreparationFixtures
 
 @override_settings(LOCAL_MT5_NODE='node')
 class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
+    @skipUnless(os.name == 'nt', 'Windows process lookup')
+    def test_stop_already_absent_terminal_succeeds(self):
+        from .terminal_cleanup import stop_terminal
+        with tempfile.TemporaryDirectory() as folder:
+            stop_terminal(Path(folder)/'terminal64.exe')
+
     def prepare_pair(self):
         return [Path(prepare(self.root, acct.pk, self.template.pk)['terminal_path'])
                 for acct in (self.a, self.b)]
+
+    def test_disabled_slot_can_be_reused_but_reactivation_respects_machine_limit(self):
+        target, peer = self.prepare_pair()
+        slot = self.a.terminalpreparation.slot
+        TerminalSlot.objects.filter(pk=slot.pk).update(enabled=True)
+        with patch('operations.terminal_capacity.stop_terminal') as stop:
+            control(self.root,self.a.pk,'stop',uuid4(),'Disable first account',source='web')
+            stop.assert_called_once_with(target)
+            self.assertEqual(self.h.used_slots(), 1)
+            with self.assertRaisesMessage(ValidationError,'Read failed'), verification_slot(self.a.pk):
+                self.assertEqual(self.h.used_slots(), 2)
+                raise ValidationError('Read failed')
+            self.assertEqual(self.h.used_slots(), 1)
+            from .host_setup import resize_host
+            resize_host(self.root,self.h.name,1,2)
+            with self.assertRaisesMessage(ValidationError,'Please wait'):
+                reclaim(self.a.pk)
+            self.assertTrue(ParkedTerminal.objects.filter(pk=slot.pk).exists())
+            control(self.root,self.b.pk,'stop',uuid4(),'Free one place',source='web')
+            reclaim(self.a.pk)
+            reclaim(self.a.pk)
+            slot.refresh_from_db()
+            self.assertTrue(slot.enabled)
+            self.assertEqual(self.h.used_slots(),1)
+            self.assertTrue(target.is_file() and peer.is_file())
+        with patch('operations.terminal_cleanup.stop_terminal'):
+            remove(self.user,self.b.pk,self.b.label)
+        self.assertFalse(peer.exists())
+        self.assertFalse(ParkedTerminal.objects.exists())
+        self.assertEqual(self.h.used_slots(),1)
 
     def test_panel_delete_retry_after_restart_preserves_peer_base_and_invoice(self):
         target, peer = self.prepare_pair()
@@ -66,6 +106,24 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
         self.assertEqual(invoice.amount, 150)
         subscription.refresh_from_db()
         self.assertTrue(subscription.payment_hold)
+
+    def test_minute_task_releases_only_after_worker_exit(self):
+        target, peer = self.prepare_pair()
+        worker = AccountProcess.objects.create(account=self.a, host=self.h, state='STOPPING',
+                                               supervisor=uuid4(),revision=1)
+        with patch('operations.terminal_capacity.stop_terminal') as stop, patch(
+                'operations.management.commands.product_fleet.tick', return_value={'orders_sent':0}):
+            control(self.root,self.a.pk,'stop',uuid4(),'Finish stopping',source='web')
+            call_command('product_fleet','tick',host=self.h.name)
+            stop.assert_not_called()
+            self.assertEqual(self.h.used_slots(),2)
+            worker.state='EXITED'
+            worker.save(update_fields=['state'])
+            call_command('product_fleet','tick',host=self.h.name)
+            call_command('product_fleet','tick',host=self.h.name)
+            stop.assert_called_once_with(target)
+            self.assertEqual(self.h.used_slots(),1)
+            self.assertTrue(peer.is_file())
 
     def test_reject_misdirected_slot_and_skip_wrong_host(self):
         target, peer = self.prepare_pair()
@@ -122,6 +180,7 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
         self.assertTrue(peer.is_file())
 
     @skipUnless(os.name == 'nt' and os.environ.get('SIGNALDESK_TEST_MT5_BASE'), 'Opt-in Windows MT5 acceptance')
+    @override_settings(NATIVE_GRANTS_ENABLED=True, LIVE_SIGNALS_ENABLED=True)
     def test_running_disposable_mt5(self):
         base = Path(os.environ['SIGNALDESK_TEST_MT5_BASE']).resolve(strict=True)
         original = base.stat()
@@ -143,6 +202,25 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
                 try:
                     time.sleep(4)
                     self.assertIsNone(process.poll())
+                    first_pid = process.pid
+                    control(self.root,self.a.pk,'stop',uuid4(),'Disable disposable account',source='web')
+                    self.assertIsNotNone(process.poll())
+                    self.assertEqual(self.h.used_slots(),0)
+                    self.assertTrue(target.is_file())
+                    self.assertTrue(ParkedTerminal.objects.filter(slot__terminalpreparation__account=self.a).exists())
+                    AccountExecutionApproval.objects.create(account=self.a,actor=self.root,slot=self.a.terminalpreparation.slot,
+                        enabled=True,enrollment_version=uuid4(),expires_at=timezone.now()+timedelta(hours=1))
+                    control(self.root,self.a.pk,'start',uuid4(),'Re-enable disposable account',source='web')
+                    self.assertEqual(self.h.used_slots(),1)
+                    self.assertFalse(ParkedTerminal.objects.exists())
+                    # Supply the process launch in lieu of a credentialed trading worker.
+                    process = subprocess.Popen([str(target), '/portable', '/skipupdate'], cwd=target.parent,
+                                               startupinfo=startup)
+                    time.sleep(4)
+                    self.assertIsNone(process.poll())
+                    self.assertNotEqual(process.pid,first_pid)
+                    # Exercise deletion with a stopped controller and an open terminal.
+                    AccountRuntimeControl.objects.filter(account=self.a).update(desired='stopped')
                     # Windows denies deletion of an open file. This is an actual
                     # file lock, independent of the terminal's own process handle.
                     with (target.parent/'locked-by-test.log').open('wb'):

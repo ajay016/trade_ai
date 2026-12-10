@@ -30,6 +30,8 @@ class PaymentQuote(models.Model):
     invoice=models.ForeignKey("billing.Invoice",on_delete=models.PROTECT,related_name="payment_quotes")
     route=models.ForeignKey(PaymentRoute,on_delete=models.PROTECT)
     amount_usdt=models.DecimalField(max_digits=18,decimal_places=8)
+    # Historical quotes were issued for the full face value.
+    quoted_balance=models.DecimalField(max_digits=12,decimal_places=2,null=True,editable=False)
     expires_at=models.DateTimeField()
     active=models.BooleanField(default=True)
     created_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
@@ -42,7 +44,7 @@ class PaymentQuote(models.Model):
     def save(self,*args,**kwargs):
         if not self._state.adding:
             old=type(self).objects.get(pk=self.pk)
-            if any(getattr(old,k)!=getattr(self,k) for k in ("invoice_id","route_id","amount_usdt","expires_at","created_by_id")):
+            if any(getattr(old,k)!=getattr(self,k) for k in ("invoice_id","route_id","amount_usdt","quoted_balance","expires_at","created_by_id")):
                 raise ValidationError("Quote terms are immutable; publish a replacement.")
         super().save(*args,**kwargs)
 

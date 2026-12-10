@@ -106,3 +106,10 @@ Final private run `acceptance_demo_20261106_215543_0b8c1a`: Exness owner and IC 
 Final verification run `acceptance_demo_20261106_222222_df0172` checked each portable executable against MT5 Base and confirmed that no account login database existed before first verification. Both browser roles passed login, guarded activation and signal-history navigation. Both broker reconciliations passed with zero positions, pending orders and sends. Test terminals were closed afterward.
 
 The final Django/PostgreSQL suite passed 619 tests in 676.948 seconds, including Chromium. The separate controller suite passed 132 tests. A further three-account synthetic sequence exercised a rejected SL update, another account's successful update, a customer joining midstream and exact close targeting. A close published before the slower accounts filled was recorded as POSITION_OPENED_AFTER_INSTRUCTION. A fresh close after their fills closed the targeted allocations. No earlier command was applied to a position it predated. Operational records and test results are private under data/product_platform/acceptance.
+
+
+## Windows terminal slots
+
+As the owner, open **Accounts → Windows terminal slots**. Under **Your machines**, the first number is reserved capacity and the second is the limit. Choose **Edit terminal limit** to change it. The inventory below identifies the customer, account, Windows process, requested automation and reservation. A newly prepared account can hold a slot before its first connection.
+
+**Disable automation** stops that account’s worker. Once its in-flight worker and read-only checks finish, SignalDesk closes its private MT5 process and releases the slot. The installation and saved account settings stay available. **Activate trading** reserves capacity again before the usual entitlement, identity and broker checks. If all slots are reserved, another account must release one or the owner must change the machine limit. **Delete account** removes the private installation after the existing broker-exposure checks. A locked folder stays queued for cleanup. The MT5 base and adopted installations have separate ownership and are protected.

@@ -10,6 +10,39 @@ from trading_app.p2.demo.run_control import recover_verified_broker
 
 
 class ZeroMarginRecoveryTests(TestCase):
+    def test_first_connection_at_zero_and_restart_preserve_entry_guard(self):
+        from dataclasses import replace
+        from uuid import uuid4
+        from trading_app.p2.demo.equity_sizing import POLICY, PROVIDER_RISK
+        from trading_app.p2.demo.account_funds import require_entry_funds
+        for environment in ('demo', 'live'):
+            with self.subTest(environment=environment):
+                f = self.fixture(environment)
+                f.settings = replace(f.settings, lots_per_allocation=POLICY, max_combined_risk_usd=PROVIDER_RISK)
+                binding = replace(f.binding, account_id=str(uuid4()))
+                account = f.source.module.account_info()
+                account.equity = account.balance = account.margin_free = 0
+                broker = f.make(binding)
+                key = broker.account_key()
+                for observed in (broker, f.make(binding)):
+                    self.assertEqual(observed.account_key(), key)
+                    self.assertEqual(Decimal(observed.read()['starting_balance']), 0)
+                    with self.assertRaisesRegex(ValueError, 'EQUITY_NOT_POSITIVE'):
+                        require_entry_funds(observed.snapshot())
+                self.assertFalse(f.f.sends)
+
+    def test_zero_equity_does_not_establish_a_zero_fixed_margin_ceiling(self):
+        from dataclasses import replace
+        from uuid import uuid4
+        f = self.fixture('live')
+        binding = replace(f.binding, account_id=str(uuid4()))
+        account = f.source.module.account_info()
+        account.equity = account.balance = 0
+        with self.assertRaisesRegex(ValueError, 'ACCOUNT_OPENING_EQUITY_REQUIRED'):
+            f.make(binding)
+        self.assertFalse((f.root / binding.account_id / 'native.json').exists())
+        self.assertFalse(f.f.sends)
+
     def fixture(self, environment):
         helper = modes.AccountModeTests()
         self.addCleanup(helper.doCleanups)

@@ -29,8 +29,8 @@ def grant_trial(actor, owner, package, slots=1, days=None, at=None):
     if owner.ever_paid_at or not policy.trial_enabled or type(duration) is not int or duration <= 0 or not package.active:
         raise ValidationError("Trial is not eligible")
     package.cost(slots)
-    if slots != 1:
-        raise ValidationError('A trial allows one activated account.')
+    if slots > policy.trial_account_limit:
+        raise ValidationError(f'The trial account limit is {policy.trial_account_limit}.')
     if Subscription.objects.filter(owner=owner).exists():
         raise ValidationError("Subscription already exists; extend its trial instead")
     sub = Subscription.objects.create(owner=owner, package=package, slots=slots,
@@ -44,7 +44,7 @@ def grant_trial(actor, owner, package, slots=1, days=None, at=None):
 def extend_trial(actor, subscription_id, days, reason):
     root_required(actor)
     sub = Subscription.objects.select_for_update().select_related("owner").get(pk=subscription_id)
-    if sub.owner.ever_paid_at or not sub.trial_end or type(days) is not int or days <= 0 or not reason.strip():
+    if sub.owner.ever_paid_at or not sub.trial_start or not sub.trial_end or type(days) is not int or days <= 0 or not reason.strip():
         raise ValidationError("Only an unpaid trial can be extended with positive days and a reason")
     before = sub.trial_end
     sub.trial_end += timedelta(days=days)
@@ -65,27 +65,39 @@ def issue_invoice(subscription_id, at=None):
         if previous:
             return previous
         now = at or timezone.now()
-        return Invoice.objects.create(subscription=sub, kind='joining', period_start=now,
+        invoice = Invoice.objects.create(subscription=sub, issued_at=now, kind='joining', period_start=now,
             period_end=now+timedelta(seconds=1), access_end=now, maximum_access_end=now,
-            amount=sub.package.price, currency=sub.package.currency)
+            amount=sub.package.cost(sub.slots, now), discount_terms=sub.package.discount(sub.slots, now), currency=sub.package.currency, billed_package=sub.package, billed_slots=sub.slots)
+        return settle_free_offer(invoice, now)
     pending = sub.invoices.filter(kind='monthly',paid_at__isnull=True,review_required=False).first()
     if pending:
         return pending
     now = at or timezone.now()
     start = sub.paid_through or now
+    prepaid = sub.package_changes.filter(state='prepaid_return').select_related('target').first()
+    package = prepaid.target if prepaid else sub.package
+    slots = prepaid.slots if prepaid else sub.slots
     anchor = sub.anchor_day if sub.paid_through else start.astimezone(ZoneInfo(sub.billing_timezone)).day
     end = next_month(start, anchor, sub.billing_timezone,sub.anchor_time)
     policy, _ = BillingPolicy.objects.get_or_create(pk=1)
     # First-payment invoices grant no access. Renewal grace snapshots its policy.
     grace = policy.automatic_grace_days if sub.paid_through else 0
     maximum = policy.max_extension_days if sub.paid_through else 0
-    invoice = Invoice.objects.create(subscription=sub, period_start=start, period_end=end,
+    # A prepaid cycle must also start within the promotion window.
+    price_at = max(start, now)
+    invoice = Invoice.objects.create(subscription=sub, issued_at=now, period_start=start, period_end=end,
         access_end=start+timedelta(days=grace), maximum_access_end=start+timedelta(days=maximum),
-        amount=sub.package.cost(sub.slots), currency=sub.package.currency)
+        amount=package.cost(slots, price_at), discount_terms=package.discount(slots, price_at), currency=package.currency, billed_package=package, billed_slots=slots)
     # A delayed job cannot retroactively grant access during a suspension gap.
     # Settlement deducts only intervals that were actually made available.
     if grace and max(start, now) < invoice.access_end:
         AccessInterval.objects.create(invoice=invoice,start=max(start,now),end=invoice.access_end)
+    return settle_free_offer(invoice, now)
+
+
+def settle_free_offer(invoice, now):
+    if invoice.amount == 0 and invoice.discount_terms:
+        return settle_verified_invoice(invoice.pk, 'promotion:'+str(invoice.pk), invoice.amount, invoice.currency, now)
     return invoice
 
 
@@ -113,6 +125,16 @@ def extend_paid_access(actor, invoice_id, total_days, reason, at=None):
 
 @transaction.atomic
 def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
+    invoice = _settle_verified_invoice(invoice_id, reference, amount, currency, paid_at)
+    from operations.capacity import reconcile
+    # Reconciliation touches other customers. Release payer and invoice locks
+    # before booking the fleet. Admission and the billing worker also reconcile
+    # the same durable entitlement if this process stops after payment commits.
+    transaction.on_commit(reconcile, robust=True)
+    return invoice
+
+
+def _settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     """Internal adapter boundary only; deliberately no public settlement endpoint.
 
     Payment adapters must verify receipt before invoking this function.
@@ -137,7 +159,17 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
         verified = CryptoCheckout.objects.filter(invoice=invoice, pk=reference[7:], environment='production').first()
         if not verified or not CryptoPayment.objects.filter(checkout=verified,credited=True).exists() or payment_balance(invoice)!=0:
             raise ValidationError('Verified crypto receipts do not cover this invoice.')
-    if invoice.manual_payments.filter(voided_at__isnull=True).exists() and reference != 'manual:'+str(invoice.pk) and not crypto_reference:
+    claim_reference = reference.startswith('manual-usdt:')
+    if claim_reference:
+        from .models import PaymentClaim
+        from .payments import matches_balance
+        from .commercial import payment_balance
+        claim = PaymentClaim.objects.select_related('quote__invoice').filter(
+            quote__invoice=invoice, receipt_key=reference.removeprefix('manual-usdt:'), status='approved').first()
+        if (not claim or claim.received_at != paid_at or claim.received_amount_usdt < claim.quote.amount_usdt
+                or not matches_balance(claim.quote, payment_balance(invoice))):
+            raise ValidationError('The approved USDT receipt must match this invoice and its remaining balance.')
+    if invoice.manual_payments.filter(voided_at__isnull=True).exists() and reference != 'manual:'+str(invoice.pk) and not (crypto_reference or claim_reference):
         raise ValidationError('This invoice has partial manual payments. Record only its remaining balance through the payment screen.')
     from .account_choices import allocate
     now = timezone.now()
@@ -190,7 +222,7 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
         sub.anchor_time = expiry.astimezone(ZoneInfo(sub.billing_timezone)).time()
     sub.paid_through = expiry
     sub.trial_end = None
-    if sub.package.mode=='fixed':
+    if not sub.package_changes.filter(state='prepaid_return').exists() and sub.package.mode=='fixed':
         sub.slots=sub.package.bundle_size
     elif sub.package.mode=='bundle':
         sub.slots=((sub.slots+sub.package.bundle_size-1)//sub.package.bundle_size)*sub.package.bundle_size
@@ -203,22 +235,47 @@ def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     return invoice
 
 
+def withdraw_unused_renewal(sub, reason):
+    """Called with the subscription locked. Keep the issued amount and any payment evidence."""
+    if not sub.cancelled_at or not sub.paid_through or sub.cancelled_at >= sub.paid_through:
+        return
+    sub.invoices.filter(kind='monthly', period_start=sub.paid_through, paid_at__isnull=True,
+                        review_required=False, crypto_checkout__isnull=True,
+                        payment_quotes__isnull=True, manual_payments__isnull=True).update(
+                            review_required=True, review_reason=reason)
+
+
+OVERDUE_PROFIT_MESSAGE = "A daily profit-sharing payment is overdue. Open Billing to pay the outstanding invoice and restore trading access."
+
+
 def entitlement(sub, at=None):
     now = at or timezone.now()
     if sub.payment_hold:
         return {'state':'expired','access_until':None,'slots':sub.slots}
+    # A late correction to an earlier profit-sharing day follows the subscription
+    # even if its current package has already changed.
+    if sub.invoices.filter(kind__in=('profit','profit_adjustment'), paid_at__isnull=True,
+                           due_at__lte=now, review_required=False, amount__gt=0).exists():
+        return {'state':'expired','reason':'overdue_profit','access_until':None,'slots':sub.slots}
     if sub.package.billing_type == 'profit_share' and sub.profit_started_at:
-        overdue = sub.invoices.filter(kind__in=('profit','profit_adjustment'),paid_at__isnull=True,due_at__lte=now,review_required=False).exists()
-        eligible = not overdue and not sub.cancelled_at and sub.profit_started_at <= now
+        eligible = not sub.cancelled_at and sub.profit_started_at <= now
         return {'state':'paid' if eligible else 'expired','access_until':None,'slots':sub.slots}
     if sub.paid_through and now < sub.paid_through:
-        return {"state":"paid", "access_until":sub.paid_through.isoformat(), "slots":sub.slots}
+        prepaid_slots = sub.package_changes.filter(state='prepaid_return', invoice__period_start__lte=now).values_list('slots',flat=True).first()
+        return {"state":"paid", "access_until":sub.paid_through.isoformat(), "slots":prepaid_slots or sub.slots}
+    # A settled future cycle is valid at its boundary, even between scheduler ticks.
+    if sub.cancelled_at and sub.paid_through:
+        scheduled = sub.package_changes.filter(state__in=('scheduled','prepaid_switch'), invoice__review_required=False, invoice__period_start__lte=now,
+            invoice__service_end__gt=now, invoice__paid_at__isnull=False).values('slots', 'invoice__service_end').first()
+        if scheduled:
+            return {'state':'paid', 'access_until':scheduled['invoice__service_end'].isoformat(), 'slots':scheduled['slots']}
     if sub.paid_through and not sub.cancelled_at:
-        invoice = sub.invoices.filter(paid_at__isnull=True,period_start=sub.paid_through,review_required=False).first()
+        invoice = sub.invoices.filter(kind='monthly',paid_at__isnull=True,period_start=sub.paid_through,review_required=False).first()
         if invoice and invoice.access_intervals.filter(start__lte=now,end__gt=now).exists():
             return {"state":"grace", "access_until":invoice.access_end.isoformat(), "slots":sub.slots}
-    elif sub.trial_end and sub.trial_start <= now < sub.trial_end:
-        return {"state":"trial", "access_until":sub.trial_end.isoformat(), "slots":1}
+    elif sub.trial_start and sub.trial_end and sub.trial_start <= now < sub.trial_end:
+        limit = BillingPolicy.objects.values_list('trial_account_limit', flat=True).filter(pk=1).first()
+        return {"state":"trial", "access_until":sub.trial_end.isoformat(), "slots":limit or BillingPolicy().trial_account_limit}
     return {"state":"expired", "access_until":None, "slots":sub.slots}
 
 

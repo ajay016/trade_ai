@@ -1,6 +1,336 @@
-{% extends 'portal/base.html' %}{% block content %}
-<section class="hero"><div><p class="eyebrow">ONE WORKSPACE. EVERY ACCOUNT.</p><h1>Your trading activity.<br><em>A clearer picture.</em></h1><p class="hero-copy">Bring account reports, subscription details and operational history together in a private workspace built around you.</p><div class="hero-actions"><a class="primary button" href="/register/">Create your account →</a><a class="button" href="/login/">Sign in</a></div><p class="muted">Account activation and connection status are shown privately after sign-in. No performance guarantees.</p></div><aside class="hero-card"><div class="spread"><span class="eyebrow">YOUR WORKSPACE</span><span class="badge">Product preview</span></div><h2>Everything in view.</h2><div class="hero-item"><span>01</span><div><h3>Account reports</h3><p>Separate records for each account.</p></div></div><div class="hero-item"><span>02</span><div><h3>Clear subscription dates</h3><p>Know your plan, access and renewal status.</p></div></div><div class="hero-item"><span>03</span><div><h3>Activity you can trace</h3><p>Review recorded events and incidents.</p></div></div><p class="muted">Illustration of features—not live account data.</p></aside></section>
-<section id="how-it-works" class="landing-section"><p class="eyebrow">A SIMPLE START</p><h2>From account to workspace.</h2><div class="feature-grid"><article class="panel"><span class="step">01</span><h3>Create your profile</h3><p>Register and verify your email to access your private workspace.</p></article><article class="panel"><span class="step">02</span><h3>Choose a package</h3><p>Review owner-published packages and request an invoice. USDT payments require verified receipt.</p></article><article class="panel"><span class="step">03</span><h3>Keep track</h3><p>Register account details within your allowance and review available records. Broker connection is a separate step.</p></article></div></section>
-<section id="pricing" class="landing-section"><h2>Packages</h2>{% include 'billing/offer_cards.html' %}</section>
-<section class="landing-section"><h2>Questions, answered.</h2><details class="panel"><summary>Does creating an account start trading?</summary><p>No. Registration and subscription access do not connect a broker or place trades.</p></details><details class="panel"><summary>How do payments work?</summary><p>Use the USDT instructions shown on your invoice. The owner verifies your Binance Pay or wallet receipt before activating paid access.</p></details><details class="panel"><summary>Can I use this on my phone?</summary><p>Yes. The website adapts to phones, tablets and desktops. Native app packaging and device acceptance remain separate work.</p></details></section>
+{% extends 'portal/public_base.html' %}
+{% load static %}
+{% block page_assets %}{{ block.super }}<link rel="stylesheet" href="{% static 'billing/profit_offer.css' %}?v=9"><link rel="stylesheet" href="{% static 'billing/seasonal_cards.css' %}?v=4">{% endblock %}
+{% block content %}
+  <!-- ============ HERO ============ -->
+  <section class="hero" aria-labelledby="hero-title">
+    {# Owner background image slot: web/portal/static/portal/public/hero-chart-study.jpg (2400×1400). A texture shows until it exists. #}
+    <div class="hero__media" aria-hidden="true">
+      {% if hero_image %}<img src="{{ hero_image }}" width="2400" height="1400" alt="" fetchpriority="high" data-hero-img>{% endif %}
+    </div>
+    <div class="hero__overlay" aria-hidden="true"></div>
+
+    <div class="wrap hero__grid">
+      <div class="hero__copy">
+        <span class="eyebrow reveal">Automated trading · Exness MT5</span>
+        <h1 class="display reveal" id="hero-title" style="--d:.06s">Gold trading across your MT5 accounts.</h1>
+        <p class="lede reveal" style="--d:.14s">Set lot rules for each account, switch automation on or off, and see which trades filled, which were skipped and why.</p>
+        <div class="hero__actions reveal" style="--d:.22s">
+          {% if workspace_url %}
+            <a class="btn btn--primary btn--lg" href="{{ workspace_url }}">Return to workspace <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          {% elif trial_days %}
+            <a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Start the {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          {% else %}
+            <a class="btn btn--primary btn--lg" href="/register/">Create your account <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          {% endif %}
+          {% if workspace_url %}<a class="btn btn--secondary btn--lg" href="/trades/">View trade reports</a>{% else %}<a class="btn btn--secondary btn--lg" href="#how">See how it works</a>{% endif %}
+        </div>
+        {% if not workspace_url %}<p class="hero__note reveal" style="--d:.3s">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+          <span>Signing up creates your login. Trading starts only after you pick the trial or a package and switch an account on.</span>
+        </p>{% endif %}
+      </div>
+      <figure class="flow-wrap reveal" style="--d:.2s" aria-labelledby="flow-cap">
+        <div class="flow" data-flow>
+          <svg class="flow__wires" data-wires aria-hidden="true"></svg>
+          <div class="phone" data-phone>
+            <div class="phone__screen">
+              <div class="phone__island"></div>
+              <div class="phone__status"><span>09:41</span><span>5G</span></div>
+              <div class="phone__bar">
+                <svg class="icon" style="font-size:18px;color:#A09E92" aria-hidden="true"><use href="#i-chev"/></svg>
+                <div class="phone__avatar">GS</div>
+                <div><div class="phone__title">Gold trading desk</div><div class="phone__sub">XAUUSD · Activity</div></div>
+              </div>
+              <div class="phone__chat">
+                <span class="phone__day">Today</span>
+                <div class="bubble bubble--old">Session open. Watching gold.<div class="bubble__time">09:02</div></div>
+                <div class="bubble" data-bubble>
+                  <div class="bubble__from">Trade instruction</div>
+                  <strong>GOLD BUY NOW 4118.5</strong><br>SL 4109<br>TP1 4124<br>TP2 4131
+                  <div class="bubble__time">09:41</div>
+                </div>
+                <span class="receipt" data-receipt><span class="pill__dot"></span>Read · 09:41:07.312</span>
+              </div>
+            </div>
+          </div>
+          <div class="flow__vline" aria-hidden="true"></div>
+          <div class="flow__hub"><div class="hub" data-hub><svg aria-hidden="true"><use href="#logo"/></svg></div></div>
+          <div class="flow__vline" aria-hidden="true"></div>
+          <div class="flow__right">
+            <div class="instr" data-instr>
+              <div class="instr__head"><span class="instr__label">Instruction</span><span class="instr__label mono">XAUUSD</span></div>
+              <div class="chips">
+                <span class="chip chip--dir"><b>DIR</b>BUY</span><span class="chip"><b>ENTRY</b>4118.5</span><span class="chip"><b>SL</b>4109</span><span class="chip"><b>TP1</b>4124</span><span class="chip"><b>TP2</b>4131</span>
+              </div>
+            </div>
+            <article class="acct" data-acct="0" data-state="filled">
+              <div class="acct__top"><span class="acct__id"><span class="acct__name">Account 1</span><span class="acct__type">Standard</span></span><span class="pill pill--filled" data-pill><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Filled</span></div>
+              <p class="acct__detail mono" data-detail>2 × 0.02 lots at 4118.72</p>
+            </article>
+            <article class="acct" data-acct="1" data-state="skipped">
+              <div class="acct__top"><span class="acct__id"><span class="acct__name">Account 2</span><span class="acct__type">Pro</span></span><span class="pill pill--skipped" data-pill><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skipped</span></div>
+              <p class="acct__detail" data-detail>Price passed the entry limit first</p>
+            </article>
+            <article class="acct" data-acct="2" data-state="notsent">
+              <div class="acct__top"><span class="acct__id"><span class="acct__name">Account 3</span><span class="acct__type">Standard</span></span><span class="pill pill--notsent" data-pill><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Not sent</span></div>
+              <p class="acct__detail" data-detail>You paused this account</p>
+            </article>
+          </div>
+        </div>
+        <figcaption class="flow__label" id="flow-cap">Illustrative example · synthetic accounts</figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <!-- ============ FACT STRIP ============ -->
+  <div class="wrap">
+    <div class="facts reveal">
+      <div class="fact"><span class="fact__k">Trade history</span><span class="fact__v">Fills and rejection reasons</span></div>
+      <div class="fact"><span class="fact__k">Broker</span><span class="fact__v">Exness · MetaTrader 5</span></div>
+      <div class="fact"><span class="fact__k">First instrument</span><span class="fact__v">Gold · XAUUSD</span></div>
+      <div class="fact"><span class="fact__k">Per account</span><span class="fact__v">Own terminal, own rules</span></div>
+    </div>
+  </div>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section class="section" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">How it works</span>
+          <h2 class="h2 reveal" id="how-title">Why one account trades and another skips.</h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s">In this example, one account fills the gold order, another skips it because the price moved, and a third stays paused.</p>
+      </div>
+      <ol class="steps">
+        <li class="step reveal">
+          <div class="step__num"><span>01</span></div>
+          <h3 class="h3">The message arrives</h3>
+          <p>The account history records when the trade instruction arrived.</p>
+          <div class="step__demo" aria-hidden="true">
+            <div class="logline"><span class="dot-live"></span>09:41:07.312 received</div>
+            <div class="logline" style="color:var(--ink-3)">“GOLD BUY NOW 4118.5 …”</div>
+          </div>
+        </li>
+        <li class="step reveal" style="--d:.08s">
+          <div class="step__num"><span>02</span></div>
+          <h3 class="h3">It becomes an instruction</h3>
+          <p>Symbol, direction, entry, stop-loss, targets. Unclear messages are logged, never guessed.</p>
+          <div class="step__demo" aria-hidden="true">
+            <div class="chips"><span class="chip">XAUUSD</span><span class="chip chip--dir">BUY</span><span class="chip">4118.5</span><span class="chip"><b>SL</b>4109</span><span class="chip"><b>TP</b>4124 · 4131</span></div>
+            <div class="logline"><span class="dot-muted"></span>“Gold looking strong” → logged, no trade</div>
+          </div>
+        </li>
+        <li class="step reveal" style="--d:.16s">
+          <div class="step__num"><span>03</span></div>
+          <h3 class="h3">Each account checks itself</h3>
+          <p>Its own lot rule, entry and spread limits, open positions, broker permission.</p>
+          <div class="step__demo" aria-hidden="true">
+            <ul class="checks">
+              <li><svg class="icon"><use href="#i-check"/></svg>Lot rule for this equity</li>
+              <li><svg class="icon"><use href="#i-check"/></svg>Entry &amp; spread limits</li>
+              <li><svg class="icon"><use href="#i-check"/></svg>Open positions</li>
+              <li><svg class="icon"><use href="#i-check"/></svg>Broker permission</li>
+            </ul>
+          </div>
+        </li>
+        <li class="step reveal" style="--d:.24s">
+          <div class="step__num"><span>04</span></div>
+          <h3 class="h3">You see the verdict</h3>
+          <p>Filled, skipped or rejected, with the reason, in that account’s history.</p>
+          <div class="step__demo" aria-hidden="true">
+            <ul class="verdicts">
+              <li><span class="pill pill--filled">Filled</span>order executed</li>
+              <li><span class="pill pill--skipped">Skipped</span>entry limit passed</li>
+              <li><span class="pill pill--rejected">Rejected</span>broker refused</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ============ PACKAGES ============ -->
+  <section class="section" id="packages" aria-labelledby="pk-title" style="padding-top:0">
+    <div class="wrap">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">Packages</span>
+          <h2 class="h2 reveal" id="pk-title">Pay for the accounts you run. Every feature on every plan.</h2>
+        </div>
+        <div class="reveal" style="--d:.1s;display:grid;gap:14px;justify-items:start">
+          <p class="lede">{% if align %}Choose a monthly package or share daily trading profits with {{ align.name }}.{% else %}Choose a monthly package for the number of accounts you run.{% endif %}{% if trial_days and not trial_label %} You can also try the workspace free for {{ trial_days }} day{{ trial_days|pluralize }}.{% endif %}</p>
+          <a class="link-arrow" href="{% url 'public-pricing' %}">Compare packages <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+      {% include 'billing/public_packages.html' %}
+    </div>
+  </section>
+
+  <!-- ============ YOUR CONTROLS ============ -->
+  <section class="section" id="controls" aria-labelledby="controls-title">
+    <div class="wrap">
+      <div class="section__head">
+        <span class="eyebrow reveal">Your controls</span>
+        <h2 class="h2 reveal" id="controls-title">Your accounts. Your rules. One at a time.</h2>
+        <p class="lede reveal" style="--d:.08s">Every account is set up on its own. Change one, and the rest carry on exactly as they were.</p>
+      </div>
+      <div class="bento">
+        <article class="card reveal">
+          <div class="card__head">
+            <span class="card__tag">Automation</span>
+            <h3 class="h3">Switch accounts on and off, one by one.</h3>
+            <p>Pause one account and the others keep listening. Try it.</p>
+          </div>
+          <div class="panel" data-toggles>
+            <div class="panel__row">
+              <label class="switch"><input type="checkbox" checked aria-label="Automation for Account 1"><span class="switch__track"></span></label>
+              <div class="panel__label"><b>Account 1</b><span>Standard</span></div>
+              <span class="pill pill--live" data-tpill><span class="pill__dot"></span>Listening</span>
+            </div>
+            <div class="panel__row">
+              <label class="switch"><input type="checkbox" checked aria-label="Automation for Account 2"><span class="switch__track"></span></label>
+              <div class="panel__label"><b>Account 2</b><span>Pro</span></div>
+              <span class="pill pill--live" data-tpill><span class="pill__dot"></span>Listening</span>
+            </div>
+            <div class="panel__row">
+              <label class="switch"><input type="checkbox" aria-label="Automation for Account 3"><span class="switch__track"></span></label>
+              <div class="panel__label"><b>Account 3</b><span>Standard</span></div>
+              <span class="pill pill--paused" data-tpill><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Paused</span>
+            </div>
+          </div>
+          <p class="illus" aria-live="polite" data-toggle-msg>2 of 3 accounts listening · Illustrative</p>
+        </article>
+
+        <article class="card reveal" style="--d:.08s">
+          <div class="card__head">
+            <span class="card__tag">Lot size</span>
+            <h3 class="h3">Lots follow each account’s own equity.</h3>
+            <p>Set equity steps per account. Drag to see which lot size applies to every target.</p>
+          </div>
+          <div class="ladder" data-ladder>
+            <div class="ladder__slider">
+              <div class="ladder__readout"><span class="ladder__equity" data-eq-out>$1,450 equity</span><span class="ladder__lot" data-lot-out><b>0.02</b> lots per target</span></div>
+              <label class="sr-only" for="eq">Account equity in US dollars</label>
+              <input class="range" id="eq" type="range" min="0" max="4000" step="50" value="1450" data-eq>
+            </div>
+            <div class="tiers" role="list">
+              <div class="tier" role="listitem" data-tier="0"><span class="tier__from">$0+</span><span class="tier__lot">0.01</span><span class="tier__unit">per target</span></div>
+              <div class="tier is-active" role="listitem" data-tier="1000"><span class="tier__from">$1,000+</span><span class="tier__lot">0.02</span><span class="tier__unit">per target</span></div>
+              <div class="tier" role="listitem" data-tier="2200"><span class="tier__from">$2,200+</span><span class="tier__lot">0.03</span><span class="tier__unit">per target</span></div>
+            </div>
+            <div class="ladder__foot">
+              <svg class="icon" aria-hidden="true" style="font-size:17px"><use href="#i-lock"/></svg>
+              <span>Double / triple lots: <b>off</b> unless you allow them.</span>
+              <label class="switch"><input type="checkbox" disabled aria-label="Double or triple lots (off by default)"><span class="switch__track"></span></label>
+            </div>
+          </div>
+          <p class="illus">Example steps · you set your own</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="card__head">
+            <span class="card__tag">Connection</span>
+            <h3 class="h3">Your own MT5 login. Your exact server.</h3>
+            <p>Connect with your MT5 login, password and server. Account type and, where required, our Exness partner link are checked before anything runs.</p>
+          </div>
+          <div class="connect">
+            <div aria-hidden="true">
+              <div class="field"><span class="field__k">MT5 login</span><div class="input">5104 ••• 88</div></div>
+              <div class="field"><span class="field__k">Password</span><div class="input">•••••••••••<span class="caret"></span></div></div>
+              <div class="field"><span class="field__k">Server</span><div class="input input--server">Exness-MT5Real8 <svg class="icon" style="color:var(--ink-3)"><use href="#i-check"/></svg></div></div>
+            </div>
+            <ul class="verify">
+              <li><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Login verified</b><span>MT5 accepted the details</span></div></li>
+              <li><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Account type checked</b><span>Standard</span></div></li>
+              <li><span class="tick"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Partner link</b><span>Checked where the account type needs it</span></div></li>
+            </ul>
+          </div>
+          <p class="illus">Illustrative · synthetic account</p>
+        </article>
+
+        <article class="card reveal" style="--d:.08s">
+          <div class="card__head">
+            <span class="card__tag">History</span>
+            <h3 class="h3">Every decision, logged.</h3>
+          </div>
+          <ul class="log">
+            <li><time>09:41:08</time><div class="log__what"><b>Account 1</b><span class="pill pill--filled">Filled</span></div><span class="log__why mono">2 × 0.02 lots at 4118.72</span></li>
+            <li><time>09:41:08</time><div class="log__what"><b>Account 2</b><span class="pill pill--skipped">Skipped</span></div><span class="log__why">Price passed the entry limit first</span></li>
+            <li><time>09:41:07</time><div class="log__what"><b>Account 3</b><span class="pill pill--notsent">Not sent</span></div><span class="log__why">You paused this account</span></li>
+          </ul>
+          <div class="keepnote"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>History and invoices stay available after access ends.</div>
+          <p class="illus">Illustrative example · synthetic accounts</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STATUSES ============ -->
+  <section class="section inverse" id="statuses" aria-labelledby="status-title">
+    <div class="section__glow" aria-hidden="true"></div>
+    <div class="wrap" style="position:relative">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">Four statuses</span>
+          <h2 class="h2 reveal" id="status-title">Four statuses. Never mixed up.</h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s">Each one means one thing. A verified login is not a running account, and a running account is not a filled order.</p>
+      </div>
+      <div class="statuses reveal" data-statuses>
+        <span class="status-track" aria-hidden="true"></span>
+        <article class="status">
+          <div class="status__step"><span>1 / 4</span><span class="arrow">→</span></div>
+          <span class="pill pill--verified"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Login verified</span>
+          <h3>MT5 accepted your details.</h3>
+          <p>Your login, password and server work.</p>
+          <p class="status__not"><b>Not yet:</b> nothing trades at this point.</p>
+        </article>
+        <article class="status">
+          <div class="status__step"><span>2 / 4</span><span class="arrow">→</span></div>
+          <span class="pill pill--active"><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>Access active</span>
+          <h3>Your plan covers this account.</h3>
+          <p>The trial or your package includes it.</p>
+          <p class="status__not"><b>Not yet:</b> the terminal may still be switched off.</p>
+        </article>
+        <article class="status">
+          <div class="status__step"><span>3 / 4</span><span class="arrow">→</span></div>
+          <span class="pill pill--live"><span class="pill__dot"></span>Listening</span>
+          <h3>Terminal running.</h3>
+          <p>This account is ready to evaluate the next trade instruction.</p>
+          <p class="status__not"><b>Not yet:</b> receiving a signal is not placing an order.</p>
+        </article>
+        <article class="status">
+          <div class="status__step"><span>4 / 4</span><span class="arrow">✓</span></div>
+          <span class="pill pill--filled"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Filled</span>
+          <h3>The broker executed an order.</h3>
+          <p>Shown only once Exness confirms the fill.</p>
+          <p class="status__not"><b>Means:</b> executed by the broker, not just sent.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="section" id="faq" aria-labelledby="faq-title">
+    <div class="wrap faq-grid">
+      <div class="section__head">
+        <span class="eyebrow reveal">Questions</span>
+        <h2 class="h2 reveal" id="faq-title">Plain answers.</h2>
+        <p class="lede reveal">The things traders ask before they connect an account.</p>
+      </div>
+      <div class="faq reveal">
+        <details name="faq" open><summary>Does signing up start trading?<span class="pm" aria-hidden="true"></span></summary><div class="answer"><b>No.</b> Signing up only creates your login. You pick the trial or a package, connect an account and switch it on yourself.</div></details>
+        <details name="faq"><summary>Which accounts can I connect?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Exness MetaTrader 5 accounts you own. Some account types need our Exness partner link. The connection screen checks this for you.</div></details>
+        <details name="faq"><summary>Will every account take every signal?<span class="pm" aria-hidden="true"></span></summary><div class="answer"><b>No.</b> Each account checks its own rules (lot size, entry and spread limits, open positions, broker permission), and you see why it filled, skipped or rejected.</div></details>
+        <details name="faq"><summary>What if I have more accounts than my plan allows?<span class="pm" aria-hidden="true"></span></summary><div class="answer">All your accounts and their history stay. You choose which ones run.</div></details>
+        <details name="faq"><summary>What happens when access ends?<span class="pm" aria-hidden="true"></span></summary><div class="answer">New entries stop. Your history and invoices stay available.</div></details>
+        <details name="faq"><summary>Do you promise profits?<span class="pm" aria-hidden="true"></span></summary><div class="answer"><b>No.</b> Trading can lose money. TradeHum carries out the signals you choose to follow and does not give investment advice.</div></details>
+      </div>
+    </div>
+  </section>
+
+  {% include 'portal/public_cta.html' with cta_note='Connect an Exness MT5 account, set its rules, and watch each decision land in its history.' %}
 {% endblock %}

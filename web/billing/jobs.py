@@ -5,10 +5,10 @@ from django.db.models import F
 from django.utils import timezone
 from .models import Subscription, DailyProfit, BillingProgress, BillingRun
 from .commercial import calculate_day
-from .maintenance import renewals
+from .maintenance import RENEWAL_AHEAD_HOURS, renewals
 
 
-def tick(*, at=None, limit=100, ahead_hours=24):
+def tick(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
     now=at or timezone.now()
     result=renewals(at=now,limit=limit,ahead_hours=ahead_hours)
     run=BillingRun.objects.create()
@@ -51,13 +51,23 @@ def tick(*, at=None, limit=100, ahead_hours=24):
         if result['days_checked']>=limit:break
     from .models import PackageChange
     from .transitions import prepare_change
-    for change_id in list(PackageChange.objects.filter(state='waiting').values_list('pk',flat=True)[:limit]):
+    due = PackageChange.objects.filter(state__in=('scheduled','prepaid_return','prepaid_switch'), invoice__period_start__lte=now,
+        subscription__payment_hold=False, invoice__review_required=False).order_by('invoice__period_start','pk')
+    from django.db.models import Q
+    waiting = PackageChange.objects.filter(Q(state='waiting') | Q(state='payment', invoice__upgrade_terms__isnull=False,
+        invoice__period_end__lte=now, invoice__crypto_checkout__isnull=True, invoice__manual_payments__isnull=True,
+        invoice__payment_quotes__isnull=True)).order_by('pk')
+    for change_id in list(due.values_list('pk',flat=True)[:limit]) + list(waiting.values_list('pk',flat=True)[:limit]):
         try:prepare_change(change_id,at=now)
         except Exception as exc:
             result['errors']+=1
             result['failures'].append({'change':change_id,'step':'package_change','error_type':type(exc).__name__})
     from .notifications import deliver
     result.update(deliver(limit=min(limit,20)))
+    from operations.capacity import reconcile
+    from operations.capacity_alerts import deliver as deliver_capacity
+    reconcile(now)
+    deliver_capacity(limit=min(limit,20))
     if result['errors']:result['status']='BILLING_REVIEW_REQUIRED'
     run.finished_at=timezone.now();run.summary=result;run.save()
     return result

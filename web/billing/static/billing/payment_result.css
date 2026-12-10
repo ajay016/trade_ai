@@ -1,0 +1,12 @@
+.result-card { max-width: 44rem; margin: clamp(1rem, 6vh, 5rem) auto; overflow: hidden; color: var(--desk-ink); background: var(--desk-surface); border: 1px solid var(--desk-line); border-radius: 1.25rem; }
+.result-card header { display: flex; align-items: flex-start; gap: 1rem; padding: clamp(1.25rem, 4vw, 2rem); background: #17191b; color: #f1eedb; }
+.result-card h1 { margin: 0; color: inherit; font-size: clamp(1.45rem, 3vw, 2.15rem); line-height: 1.13; }
+.result-card header p { margin: .6rem 0 0; color: #d9dce1; line-height: 1.55; }
+.result-icon { display: grid; place-items: center; flex: none; width: 2.65rem; height: 2.65rem; border-radius: 50%; color: #ffab77; background: #362b24; font-size: 1.6rem; }
+.result-card[data-tone="success"] .result-icon { color: #cdf22b; background: #30391f; }
+.result-card[data-tone="error"] .result-icon, .result-card[data-tone="review"] .result-icon { color: #ffaaa4; background: #422726; }
+.result-card dl, .result-card nav { margin: 0; padding: 1rem clamp(1.25rem, 4vw, 2rem); }
+.result-card dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; padding: .65rem 0; border-bottom: 1px solid var(--desk-line); }
+.result-card dd { margin: 0; font-weight: 600; }
+.result-reference { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.result-card nav { display: flex; gap: .6rem; flex-wrap: wrap; padding-top: 0; padding-bottom: 1.4rem; }

@@ -49,6 +49,9 @@ class RecoveryFeedbackTests(TestCase):
     def test_unknown_code_has_safe_message(self):
         result=recovery_feedback('NEW_UNKNOWN_CODE')
         self.assertEqual(result['message'],'Recovery check did not pass.');self.assertFalse(result['ok'])
+        self.assertIn('Contact support', result['hint'])
+        self.assertNotIn('owner diagnostic', result['hint'])
+        self.assertIn('numeric value', recovery_feedback('P2_REPLAY_NUMBER_INVALID')['message'])
 
     @patch('operations.automation.set_automation')
     def test_activation_readiness_failure_is_readable_in_both_modes(self,activate):

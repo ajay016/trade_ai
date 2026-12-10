@@ -1,0 +1,8 @@
+{% extends 'portal/auth_shell.html' %}
+{% block title %}Link unavailable · TradeHum{% endblock %}
+{% block auth_content %}
+<h1 id="access-heading">This link is unavailable.</h1>
+<p class="auth-intro">It may have expired or already been used. {% if not reset %}If you’ve already verified your email, you can sign in.{% endif %}</p>
+<a class="btn btn--primary btn--lg" href="{% if reset %}{% url 'forgot-password' %}{% else %}{% url 'resend-verification' %}{% endif %}">{% if reset %}Request a reset link{% else %}Request a verification link{% endif %}</a>
+<p class="auth-switch"><a href="{% url 'login' %}">Sign in</a></p>
+{% endblock %}

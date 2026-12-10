@@ -1,12 +1,12 @@
 {% load presentation %}<section class="broker-editor" data-broker-panel>
 <header><div><p class="eyebrow">Account setup</p><h2>Manage brokers</h2><p>New accounts are currently limited to Exness. Customers enter the server supplied by Exness.</p></div><button type="button" data-close-brokers aria-label="Close brokers">×</button></header>
-{% for message in messages %}<p role="status" class="notice">{{ message }}</p>{% endfor %}
+{% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}" class="notice">{{ message }}</p>{% endfor %}
+<details data-edit-modal data-heading="Broker settings"><summary>Add broker</summary>
 <form method="post" action="{% url 'broker-catalogue' %}" class="broker-save-form">{% csrf_token %}
 <label class="broker-name-field">Broker name<input name="broker" maxlength="80" placeholder="Exness" required></label>
 <label class="broker-availability"><input type="checkbox" name="active" checked>Active in catalogue</label>
-<button class="primary" type="submit">Save broker</button></form>
-<p>Saving the same name updates availability. Existing accounts and running trades are unchanged.</p>
+<button class="primary" type="submit">Save broker</button></form></details>
 <form method="get" action="{% url 'broker-catalogue' %}" class="table-filters"><label>Search brokers<input name="search" value="{{ request.GET.search }}" maxlength="100"></label><button type="submit">Search</button></form>
 <div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th><a href="{{ headers.broker.url }}">Broker ↕</a></th><th>New accounts</th><th>Actions</th></tr></thead><tbody>{% for row in rows %}<tr><td>{% row_number paging forloop.counter0 %}</td><td>{{ row.name }}</td><td>{% if row.name|lower != "exness" %}Registration closed{% elif row.active %}Available{% else %}Unavailable{% endif %}</td><td><button type="button" data-edit-broker="{{ row.name }}" data-active="{{ row.active|yesno:'true,false' }}">Edit availability</button></td></tr>{% empty %}<tr><td colspan="4">No brokers found. Add a broker above.</td></tr>{% endfor %}</tbody></table></div>
-{% include 'portal/pagination.html' %}<p class="broker-feedback notice" role="status" aria-live="polite"></p>
+{% include 'portal/pagination.html' %}<p class="broker-feedback notice" tabindex="-1" role="status" aria-live="polite"></p>
 </section>

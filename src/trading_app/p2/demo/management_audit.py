@@ -89,24 +89,26 @@ def summarize(rows,native,engine,management,controller,*,now,retention_days,poli
     for key,record in engine.get('signals',{}).items():
         if key not in trades:continue
         legs={x['request']['allocation']:x['request'] for x in record.get('legs',[])}
-        if set(legs)!={1,2}:continue
+        if 1 not in legs or len(legs)<2:continue
         first=attempts.get(legs[1]['client_key'],{}).get('evidence',{})
-        runner=attempts.get(legs[2]['client_key'],{}).get('evidence',{})
-        own_close=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and
-                      a['status']=='CONFIRMED' for a in actions.values())
-        trigger=first.get('status')=='CLOSED' and first.get('history_verified') is True and (first.get('closed_by_tp') or own_close)
-        entry=(runner.get('fill') or {}).get('price')
-        entry_action=bool(trigger and entry is not None and any(
-            a['client_key']==legs[2]['client_key'] and a['kind']=='SLTP' and a['status']=='CONFIRMED' and
-            (number(a['protection']['sl'])-number(entry))*(1 if legs[2]['side']=='BUY' else -1)>=0 for a in actions.values()))
-        protected=bool(trigger and runner.get('status')=='FILLED' and entry is not None and runner.get('sl') is not None and
-            (number(runner['sl'])-number(entry))*(1 if legs[2]['side']=='BUY' else -1)>=0)
-        status=('RUNNER_CLOSED_VERIFIED' if trigger and runner.get('status')=='CLOSED' and runner.get('history_verified') is True else
-                'RUNNER_ENTRY_STOP_VERIFIED' if protected else
-                'RUNNER_PROTECTION_NOT_VERIFIED' if trigger else 'NO_CONFIRMED_TP1_TRIGGER')
-        lifecycles.append(dict(trade=key,first_status=first.get('status','UNAVAILABLE'),runner_status=runner.get('status','UNAVAILABLE'),
-            first_close_at=(first.get('close') or {}).get('at'),runner_close_at=(runner.get('close') or {}).get('at'),
-            entry_stop_action_confirmed=entry_action,status=status))
+        for allocation, request in legs.items():
+            if allocation == 1:continue
+            runner=attempts.get(request['client_key'],{}).get('evidence',{})
+            own_close=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and
+                          a['status']=='CONFIRMED' for a in actions.values())
+            trigger=first.get('status')=='CLOSED' and first.get('history_verified') is True and (first.get('closed_by_tp') or own_close)
+            entry=(runner.get('fill') or {}).get('price')
+            entry_action=bool(trigger and entry is not None and any(
+                a['client_key']==request['client_key'] and a['kind']=='SLTP' and a['status']=='CONFIRMED' and
+                (number(a['protection']['sl'])-number(entry))*(1 if request['side']=='BUY' else -1)>=0 for a in actions.values()))
+            protected=bool(trigger and runner.get('status')=='FILLED' and entry is not None and runner.get('sl') is not None and
+                (number(runner['sl'])-number(entry))*(1 if request['side']=='BUY' else -1)>=0)
+            status=('RUNNER_CLOSED_VERIFIED' if trigger and runner.get('status')=='CLOSED' and runner.get('history_verified') is True else
+                    'RUNNER_ENTRY_STOP_VERIFIED' if protected else
+                    'RUNNER_PROTECTION_NOT_VERIFIED' if trigger else 'NO_CONFIRMED_TP1_TRIGGER')
+            lifecycles.append(dict(trade=key,allocation=allocation,first_status=first.get('status','UNAVAILABLE'),runner_status=runner.get('status','UNAVAILABLE'),
+                first_close_at=(first.get('close') or {}).get('at'),runner_close_at=(runner.get('close') or {}).get('at'),
+                entry_stop_action_confirmed=entry_action,status=status))
     missing=[]
     if not policy_active:missing.append('MANAGEMENT_POLICY_NOT_ADOPTED')
     if not visible_actions:missing.append('NO_RETAINED_MANAGEMENT_ACTIONS')

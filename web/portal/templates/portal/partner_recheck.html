@@ -1,0 +1,5 @@
+<form method="post" action="{% url 'account-partner-recheck' account.id %}" data-inline-check data-partner-recheck="{{ account.id }}" {% if not account.access_notice.can_recheck_partner %}hidden{% endif %}>
+  {% csrf_token %}
+  <button type="submit" class="button primary">Recheck Exness affiliation</button>
+  <small data-partner-check-time>{% if account.access_notice.partner_check_time %}Last check: {{ account.access_notice.partner_check_time }}{% endif %}</small>
+</form>

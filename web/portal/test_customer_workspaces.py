@@ -20,6 +20,22 @@ class CustomerWorkspaceTests(TestCase):
                 kind='trade',origin='manual',currency='USD',symbol=f'SYMBOL{i}',side='BUY',profit=i+1)
         self.client.force_login(self.owner)
 
+    def test_usage_counts_all_customer_accounts_and_only_active_capacity(self):
+        from datetime import timedelta
+        from billing.models import PackageVersion, Subscription
+        customer = self.customers[0]
+        plan = PackageVersion.objects.create(name='Studio', mode='fixed', price=100, bundle_size=4)
+        sub = Subscription.objects.create(owner=customer, package=plan, slots=4,
+                                          paid_through=timezone.now()+timedelta(days=12))
+        for viewer, path in ((self.owner, f'/users/{customer.public_id}/accounts/'), (customer, '/accounts/')):
+            self.client.force_login(viewer)
+            page = self.client.get(path, {'q':'no matching account'})
+            self.assertEqual(page.context['account_usage'], {'added':1, 'remaining':3, 'limit':4})
+            self.assertContains(page, 'Slots left')
+        sub.paid_through = timezone.now()-timedelta(days=1)
+        sub.save(update_fields=['paid_through'])
+        self.assertEqual(self.client.get('/accounts/').context['account_usage'], {'added':1,'remaining':0,'limit':0})
+
     def test_personal_pages_do_not_mix_other_admin_or_customer_accounts(self):
         for user,index in [(self.owner,0),(self.partner,1),(self.customers[0],2)]:
             self.client.force_login(user)

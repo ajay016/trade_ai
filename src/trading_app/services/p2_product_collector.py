@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 from trading_app.p2.config import load_recorder_settings,local_path
-from trading_app.p2.demo.account_publisher import PublisherClient,PublisherOutbox,collect
+from trading_app.p2.demo.account_publisher import PublisherClient,LivePublisherOutbox,collect
 from trading_app.p2.demo.account_runtime import safe_error
 from trading_app.p2.storage.journal import WriterLock
 
@@ -47,8 +47,10 @@ def main(argv=None):
             from trading_app.p2.telegram_gateway.telethon_source import TelethonSource
             if not (folder/'telegram.session').exists():raise ValueError('PRODUCT_COLLECTOR_SEPARATE_LOGIN_REQUIRED')
             if (folder/'collector.stop').exists():raise ValueError('PRODUCT_COLLECTOR_STOP_REQUESTED')
+            outbox=LivePublisherOutbox(folder/'outbox.json',routes)
+            outbox.recover_interrupted_queue()
             source=TelethonSource(settings,folder/'telegram')
-            asyncio.run(collect(source,PublisherOutbox(folder/'outbox.json',routes),client,folder/'collector.stop',reload_path=args.routes.with_suffix('.reload')))
+            asyncio.run(collect(source,outbox,client,folder/'collector.stop',reload_path=args.routes.with_suffix('.reload')))
         return 0
     except KeyboardInterrupt:
         print('PRODUCT_COLLECTOR_STOPPED');return 130

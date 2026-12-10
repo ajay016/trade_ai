@@ -1,0 +1,8 @@
+{% load card_text %}
+<div class="card-copy">
+{% if description %}{{ description|card_html }}
+{% elif kind == 'trial' %}<ul><li>Set lot sizes for each account.</li><li>Follow signal outcomes in your workspace.</li><li>Keep your history when you move to a paid package.</li><li>Check whether your account is listening.</li></ul>
+{% elif kind == 'profit' %}<ul><li>Track fully closed positions across your accounts.</li><li>See the trades behind each daily profit-share invoice.</li><li>Review the positions behind each charge.</li></ul>
+{% elif kind == 'enterprise' %}<ul><li>Choose the account allowance you need.</li><li>Request pricing for your setup.</li><li>Discuss your rollout schedule.</li><li>Review the terms before choosing.</li></ul>
+{% else %}<ul><li>Set lot sizes for each trading account.</li><li>See which signals filled or were skipped.</li><li>Review trade history and monthly invoices.</li><li>Pause new entries per account.</li></ul>{% endif %}
+</div>

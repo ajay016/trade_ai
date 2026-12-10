@@ -24,18 +24,28 @@ class FakeMT5Module:
     SYMBOL_TRADE_MODE_DISABLED = 0
     COPY_TICKS_ALL = 0
     TIMEFRAME_M1 = 1
+    TIMEFRAME_M5 = 5
+    TIMEFRAME_M15 = 15
+    TIMEFRAME_H1 = 16385
     TIMEFRAME_H4 = 16388
     TIMEFRAME_D1 = 16408
 
     def __init__(self) -> None:
         self.initialize_result = True
-        self.account = SimpleNamespace(trade_mode=self.ACCOUNT_TRADE_MODE_DEMO)
+        self.account = SimpleNamespace(
+            trade_mode=self.ACCOUNT_TRADE_MODE_DEMO,
+            server="ICMarketsSC-Demo",
+            company="IC Markets",
+            currency="USD",
+        )
         self.symbol = _symbol_info()
+        self.symbols = [self.symbol]
         self.tick = _tick_info()
         self.history_ticks = [_history_tick_info()]
         self.history_bars = [_history_bar_info()]
         self.tick_range_calls = []
         self.bar_range_calls = []
+        self.bar_position_calls = []
         self.selected: list[tuple[str, bool]] = []
         self.shutdown_called = False
 
@@ -52,11 +62,14 @@ class FakeMT5Module:
         return self.account
 
     def symbol_info(self, symbol: str) -> SimpleNamespace | None:
-        return self.symbol if symbol == "XAUUSD" else None
+        return next((row for row in self.symbols if row.name == symbol), None)
+
+    def symbols_get(self) -> list[SimpleNamespace]:
+        return self.symbols
 
     def symbol_select(self, symbol: str, visible: bool) -> bool:
         self.selected.append((symbol, visible))
-        return symbol == "XAUUSD"
+        return any(row.name == symbol for row in self.symbols)
 
     def symbol_info_tick(self, symbol: str) -> SimpleNamespace | None:
         return self.tick if symbol == "XAUUSD" else None
@@ -68,6 +81,10 @@ class FakeMT5Module:
     def copy_rates_range(self, symbol, _timeframe, start, end):
         self.bar_range_calls.append((symbol, start, end))
         return self.history_bars if symbol == "XAUUSD" else None
+
+    def copy_rates_from_pos(self, symbol, timeframe, start, count):
+        self.bar_position_calls.append((symbol, timeframe, start, count))
+        return self.history_bars if any(row.name == symbol for row in self.symbols) else None
 
 
 class MT5ReadOnlyGatewayTests(TestCase):
@@ -153,6 +170,7 @@ class MT5ReadOnlyGatewayTests(TestCase):
         self.assertEqual(len(bars), 1)
         self.assertEqual(bars[0].timeframe, "M1")
         self.assertEqual(bars[0].tick_volume, 120)
+        self.assertEqual(bars[0].source_time_raw["time"], int(NOW.timestamp()))
         self.assertFalse(hasattr(gateway, "order_send"))
 
     def test_reads_supported_native_h4_and_d1_bars(self) -> None:
@@ -164,6 +182,36 @@ class MT5ReadOnlyGatewayTests(TestCase):
 
         self.assertEqual(h4[0].timeframe, "H4")
         self.assertEqual(d1[0].timeframe, "D1")
+
+    def test_bar_range_restores_a_hidden_symbol_after_reading(self) -> None:
+        mt5 = FakeMT5Module()
+        mt5.symbol.visible = False
+        gateway = MT5ReadOnlyGateway(mt5_module=mt5, clock=lambda: NOW + timedelta(hours=1))
+
+        bars = gateway.get_bars_range("XAUUSD", "M1", NOW, NOW + timedelta(minutes=1))
+
+        self.assertEqual(len(bars), 1)
+        self.assertEqual(mt5.selected, [("XAUUSD", True), ("XAUUSD", False)])
+
+    def test_reads_safe_demo_identity_symbol_catalog_and_history_metadata(self) -> None:
+        mt5 = FakeMT5Module()
+        mt5.symbols.append(_symbol_info(name="DXY", visible=False))
+        gateway = MT5ReadOnlyGateway(mt5_module=mt5, clock=lambda: NOW)
+
+        identity = gateway.get_demo_identity()
+        catalog = gateway.list_symbol_metadata()
+        availability = gateway.probe_bar_availability("DXY", "M15", 100)
+
+        self.assertEqual(identity.server, "ICMarketsSC-Demo")
+        self.assertEqual([row.broker_symbol for row in catalog], ["XAUUSD", "DXY"])
+        self.assertEqual(catalog[1].start_time, NOW - timedelta(days=30))
+        self.assertEqual(catalog[1].expiration_time, NOW + timedelta(days=60))
+        self.assertEqual(availability.bar_count, 1)
+        self.assertEqual(availability.first_bar_time, NOW)
+        self.assertFalse(availability.cap_reached)
+        self.assertIn(("DXY", True), mt5.selected)
+        self.assertIn(("DXY", False), mt5.selected)
+        self.assertFalse(hasattr(gateway, "order_send"))
 
     def test_rejects_non_native_timeframe(self) -> None:
         gateway = MT5ReadOnlyGateway(mt5_module=FakeMT5Module())
@@ -247,10 +295,11 @@ class MT5ReadOnlyGatewayTests(TestCase):
         )
 
 
-def _symbol_info() -> SimpleNamespace:
+def _symbol_info(name: str = "XAUUSD", visible: bool = True) -> SimpleNamespace:
     return SimpleNamespace(
-        name="XAUUSD",
-        path="Metals\\XAUUSD",
+        name=name,
+        path=f"Market\\{name}",
+        description=name,
         digits=2,
         point=0.01,
         trade_tick_size=0.01,
@@ -262,6 +311,15 @@ def _symbol_info() -> SimpleNamespace:
         trade_stops_level=20,
         trade_freeze_level=10,
         trade_mode=4,
+        visible=visible,
+        select=visible,
+        custom=False,
+        start_time=(
+            int((NOW - timedelta(days=30)).timestamp()) if name != "XAUUSD" else 0
+        ),
+        expiration_time=(
+            int((NOW + timedelta(days=60)).timestamp()) if name != "XAUUSD" else 0
+        ),
         filling_mode=3,
         currency_base="XAU",
         currency_profit="USD",

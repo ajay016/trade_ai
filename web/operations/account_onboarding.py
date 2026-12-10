@@ -11,7 +11,7 @@ def correct_unverified_type(actor, account_id, target):
     from django.db import transaction
     from django.utils import timezone
     from billing.models import Subscription
-    from billing.services import entitlement, owner_plan_exempt
+    from billing.services import owner_plan_exempt
     from trading.account_lock import account_change
     from trading.models import TradingAccount
     from trading.partner_verification import original_payment_due, RECOVER_PROFILE
@@ -28,8 +28,9 @@ def correct_unverified_type(actor, account_id, target):
             raise ValidationError(RECOVER_PROFILE)
         if not owner_plan_exempt(account.owner):
             sub = Subscription.objects.select_for_update().filter(owner=account.owner).first()
-            state = entitlement(sub)['state'] if sub else None
-            if state not in ('trial','paid','grace') or (target == 'demo' and state != 'trial'):
+            from billing.customer_access import trading_access
+            state = trading_access(account.owner, sub)['state']
+            if state not in ('trial','paid','grace','complimentary') or (target == 'demo' and state != 'trial'):
                 raise ValidationError('Your current package does not allow this account type.')
         worker = AccountWorker.objects.select_for_update().filter(account=account).first()
         row = BrokerEnrollment.objects.select_for_update().filter(account=account).first()
@@ -66,5 +67,8 @@ def connect_registered(actor, account_id, login, password):
         if result['status'] not in enrollment.READY_PREPARATIONS:
             raise ValidationError(result.get('detail') or result['status'])
     enrollment.enroll(actor, account_id, login, password)
+    from worker_gateway.models import HostConnection
+    if HostConnection.objects.filter(host__brokerenrollment__account_id=account.pk).exists():
+        return {'status':'REMOTE_VERIFICATION_PENDING', 'orders_sent':0}
     # The trusted template owner authorizes the read-only check for customer accounts.
     return enrollment.connect_once(template.actor, account_id)

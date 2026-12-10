@@ -12,7 +12,7 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from .models import Worker, Credential, Nonce, SecurityEvent, RequestBudget
 
-SCOPES={'commands.read','simulation.execute','native.authorize','signals.publish','signals.consume','runtime.lease'}
+SCOPES={'commands.read','simulation.execute','native.authorize','signals.publish','signals.consume','runtime.lease','host.sync'}
 WINDOW=60
 
 
@@ -58,6 +58,7 @@ def verify(headers,method,target,body,account_id,scope,now=None):
         if abs(now.timestamp()-int(stamp))>WINDOW:raise Rejected('STALE_REQUEST')
     except (KeyError,ValueError,TypeError):raise Rejected('INVALID_AUTH') from None
     failure=None
+    request_limit=120
     # Lock worker then key consistently. Revocation/account-scope changes take
     # effect at authentication; nonce consumption commits BEFORE business work.
     with transaction.atomic():
@@ -70,8 +71,28 @@ def verify(headers,method,target,body,account_id,scope,now=None):
             try:secret=cipher().decrypt(key.encrypted_secret.encode()).decode()
             except (InvalidToken,ImproperlyConfigured,UnicodeError):failure=Rejected('AUTH_UNAVAILABLE',503)
         if not failure and not hmac.compare_digest(signature(secret,key.id,method,target,stamp,nonce,body),supplied):failure=Rejected('INVALID_SIGNATURE')
-        resources=worker.streams if scope=='signals.publish' else worker.accounts
-        if not failure and (scope not in key.scopes or not resources.filter(pk=account_id).exists()):failure=Rejected('SCOPE_DENIED',403)
+        if not failure:
+            if scope == 'host.sync':
+                from .models import HostConnection
+                capacity = HostConnection.objects.filter(worker=worker, host_id=account_id,
+                    host__enabled=True).values_list('host__capacity',flat=True).first()
+                allowed = capacity is not None
+                if allowed:
+                    request_limit += 60*capacity
+            else:
+                resources = worker.streams if scope=='signals.publish' else worker.accounts
+                selected = resources.filter(pk=account_id)
+                if worker.host_agent_id and scope=='signals.publish':
+                    raise Rejected('SCOPE_DENIED',403)
+                if worker.host_agent_id:
+                    selected = selected.filter(accountworker__slot__host__enabled=True,
+                        accountworker__slot__host__hostconnection__worker_id=worker.host_agent_id,
+                        accountworker__slot__host__hostconnection__worker__active=True)
+                elif scope in ('signals.consume','runtime.lease','native.authorize'):
+                    selected = selected.filter(accountworker__slot__host__hostconnection__isnull=True)
+                allowed = selected.exists()
+            if scope not in key.scopes or not allowed:
+                failure=Rejected('SCOPE_DENIED',403)
         if not failure:
             if key.window_started is None or now-key.window_started>=timedelta(minutes=1):key.window_started=now;key.requests=0
             # Heartbeats and message polling must not exhaust the allowance for
@@ -79,7 +100,7 @@ def verify(headers,method,target,body,account_id,scope,now=None):
             # the locked credential serializes creation/increment across processes.
             budget,_=RequestBudget.objects.get_or_create(credential=key,scope=scope,defaults={'window_started':now})
             if now-budget.window_started>=timedelta(minutes=1):budget.window_started=now;budget.requests=0
-            if budget.requests>=120:failure=Rejected('RATE_LIMITED',429)
+            if budget.requests>=request_limit:failure=Rejected('RATE_LIMITED',429)
             else:
                 budget.requests+=1;budget.save(update_fields=['requests','window_started'])
                 key.requests+=1;key.save(update_fields=['requests','window_started'])

@@ -1,5 +1,42 @@
 # Deployment, Hardware, VPS, and Multi-User Plan
 
+## December 3 working plan for the Linux main server and Windows workers
+
+**Status.** [Phase 1](linux_central_phase1.md) runs locally with Linux services and external Windows PostgreSQL. [Phase 2](remote_windows_phase2.md) passed one-PC HTTPS enrollment, native two-leg demo execution, panel receipt verification and cold worker/terminal recovery. The Windows startup task still needs an elevated installation and a signed-out reboot on a host available for maintenance. Phase 3 is the physical LAN test, Phase 4 is native staging and Phase 5 is measured fleet capacity.
+
+[Phase 3 LAN setup and PC2 enrollment](lan_worker_phase3.md). The main host and restricted LAN gateway are running. PC2 is enrolled in the main project. Physical customer placement, automatic installation after waiting, reboot recovery and controlled transfer remain open. The [fleet implementation plan](windows_fleet_fix_register.md#implementation-plan) defines the three Phase 3 acceptance runs and carries the Linux/VPS and measured-load gates forward.
+
+The shared owner installation command downloads the reviewed release through the worker gateway. Promote the tested digest-named ZIP and manifest to native staging and supply that environment's gateway origin and trust configuration. Physical PC2 and VPS acceptance remain separate evidence gates.
+
+### Local PC
+
+1. **Define native Linux services and mirror them in local Docker Compose.** Inventory Windows dependencies in the central services. Specify Linux release, Python and PostgreSQL versions, startup commands, HTTPS, persistent storage and service users. On the development PC use an isolated test database and matching central services in Linux containers. Keep MT5 and its worker native on Windows. Verify central startup, migrations, persistence after restart and the payment and signal-processing regressions.
+2. **Connect a remote Windows worker.** Implement a reachable authenticated TLS gateway, one-time host enrollment, host-specific credentials and an installer that starts the worker after boot. Deliver each account’s MT5 credentials only to its assigned worker, with rotation and revocation. First exercise the full path on one physical PC. Verify a demo instruction, both trade legs and broker evidence in the panel.
+3. **Prove assignment, recovery and migration on the LAN.** Add the second Windows PC behind the same public IP. Verify host-specific reservations, demo account isolation and recovery after disconnect and reboot. Move one demo account with an open position and a pending order. Fence the old worker, transfer its execution journal and reconcile broker state before the replacement accepts signals. Check for missed protection, duplicate orders or two active workers for the same account.
+
+### Live server
+
+**LAN-to-VPS acceptance criterion for steps 2–4.** Record the Linux application release and Windows installer version tested on the LAN. Deploy that same application release natively on staging Linux and use the identical Windows installer on a fresh VPS. Each worker initiates an authenticated HTTPS connection to the configured gateway and enrolls with its own identity. Supply addresses, certificate trust, enrollment credentials and slot limits through deployment configuration. The LAN test must exercise the same enrollment, certificate validation, account assignment and execution paths used on the VPS. Verify a demo signal, broker acknowledgement, disconnect and reboot recovery on staging without editing source code. If a code fix is required, retest the corrected release in both environments.
+
+4. **Stage the native Linux main server and a Windows VPS** under platform 8.7c–f. Keep one website and database. Deploy native Linux services and verify boot, HTTPS, private worker connectivity, monitoring, backup and restore. Exercise repeatable Windows installation, update and rollback. A healthy demo round trip and reboot recovery qualify a new machine for capacity testing.
+5. **Measure capacity and expand the fleet** under platform 8.6g and 8.8d–e. Test simultaneous signals at the intended number of active accounts, measuring the slowest account and both order legs against the entry deadline. Set each host’s slot limit from the results. Verify low-capacity alerts, paid shortfalls and automatic reservation allocation after expansion. Forecast demand from paid account allowances plus owner accounts, including the 50-customer case. Evaluate queue changes only if timing evidence identifies a bottleneck.
+
+### Payment + email
+
+Keep checkout available for every package size when hosting fills. Exercise production-configured receipt verification, hosting notices and delivery to owner email, extra recipients and Telegram as separate acceptance checks. Current billing terms start on the applicable settlement or renewal schedule. Any credit or extension for waiting time remains a business decision. Provider purchase automation and a new queue technology remain optional.
+
+See the [fleet discussion record](product_secure_enrollment.md#december-3-discussion-points-for-the-later-deployment-plan) for the tested boundaries and open decisions.
+
+### Earlier rollout items carried forward
+
+| Platform phase | Open acceptance work |
+|---|---|
+| 8.3 / 8.6 / 8.8c | From two stopped, partner-affiliated customer MT5 accounts with broker automation permission, verify that one confirmed manual payment starts exactly one listener per account. Confirm both heartbeats and panel states. |
+| 8.7c–f / 8.8d–e | Deploy the domain, HTTPS, restricted service identities and always-on services including the billing scheduler. Verify operation after logout, restart and downtime, security, monitoring and alerts, actual backup restoration, and representative pilot load. Fleet steps 4–5 include this work. |
+| 8.4b–d/g / 8.8b | Verify the live merchant configuration and permitted USDT networks, signed callback and independent positive receipt against its invoice, customer and owner results, the authorized payment/refund acceptance, and delivery of verification and billing email from the production domain. Whop/cards remain deferred. |
+
+The [November 30 signed-in sandbox walkthrough](current_project_handoff.md#signed-in-customer-checkout-through-https-ngrok--november-30) verified the customer return through ngrok, a zero-funded provider result and a separate authorized simulated settlement. See the [original rollout checklist](product_nowpayments_billing_20261114.md) for the remaining funded and two-account checks.
+
 ## Bounded P2 delivery sequence — 21 September 2026
 
 See [p2_delivery_roadmap.md](p2_delivery_roadmap.md), Phases7–9. Single-account

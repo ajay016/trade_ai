@@ -1,0 +1,26 @@
+{% load presentation %}
+<header class="account-detail-heading">
+  <a class="detail-back" href="{% if selected_customer %}{% url 'customer-accounts' selected_customer.public_id %}{% else %}/accounts/{% endif %}">← {% if selected_customer %}Customer accounts{% else %}Accounts{% endif %}</a>
+  <div class="detail-title-row">
+    <div>
+      <h1>{{ account.label }}</h1>
+      <p>{{ account.broker }} · {% if account.environment == 'live' %}Real{% else %}Demo{% endif %} account{% if selected_customer %} · {{ selected_customer.email }}{% endif %}</p>
+    </div>
+    <a class="button" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">View account reports →</a>
+  </div>
+</header>
+<div class="account-detail-grid">
+  <section class="panel detail-automation" aria-labelledby="detail-automation-title">
+    <h2 id="detail-automation-title">Trading automation</h2>
+    {% include 'portal/account_controls.html' with detail_view=True %}
+  </section>
+  <section class="panel detail-connection" aria-labelledby="detail-connection-title">
+    <h2 id="detail-connection-title">MT5 connection</h2>
+    <dl>
+      <div><dt>MT5 login</dt><dd>{{ account.masked_login }}</dd></div>
+      <div><dt>MT5 server</dt><dd>{{ account.server|default:"Unavailable" }}</dd></div>
+      <div><dt>Verification</dt><dd>{% if account.access_notice.server_type_conflict %}Unverified registration{% elif account.connection_code %}{{ account.connection_code|connection_label }}{% else %}No verification recorded{% endif %}</dd></div>
+    </dl>
+    <a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.connection_code == 'LIVE_LOGIN_VERIFIED' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a>
+  </section>
+</div>

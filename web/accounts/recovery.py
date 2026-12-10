@@ -22,7 +22,7 @@ def notify(user_id, event):
     try:
         from .identity import mail_ready
         mail_ready()
-        sent = send_mail('SignalDesk security change',
+        sent = send_mail('TradeHum security change',
             f'{event}\nIf this was not you, contact the administrator immediately. No credentials are included in this email.',
             settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
         if sent != 1:

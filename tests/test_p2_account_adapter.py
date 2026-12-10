@@ -84,13 +84,158 @@ class AccountAdapterTests(TestCase):
         self.assertNotIn('123456',self.broker.path.read_text())
         self.assertEqual(self.make().account_key(),self.broker.account_key())
 
+    def test_demo_pair_submits_tp2_before_tp1_returns(self):
+        from threading import Event
+        second = Event()
+        send = self.f.m.order_send
+        def delayed(request):
+            if request['tp'] == 3010:
+                self.assertTrue(second.wait(3), 'TP2 waited for the TP1 acknowledgement')
+            else:
+                second.set()
+            return send(request)
+        self.f.m.order_send = delayed
+        self.assertEqual(self.execute()['state'], 'OPEN_PAIR')
+        self.assertEqual(self.execute()['state'], 'OPEN_PAIR')
+        self.assertEqual(sorted(r['tp'] for r in self.f.sends), [3010,3020])
+
+    def test_pair_rechecks_transient_quote_before_either_send(self):
+        original = self.broker.check
+        checked = []
+        def check(request, **kwargs):
+            checked.append(request['allocation'])
+            if checked == [1, 2]:
+                self.assertFalse(self.f.sends)
+                raise ValueError('P2_DEMO_STALE_QUOTE')
+            return original(request, **kwargs)
+        self.broker.check = check
+        result = self.execute()
+        self.assertEqual(result['state'], 'OPEN_PAIR')
+        self.assertEqual(checked, [1, 2, 1, 2])
+        self.assertEqual(len(self.f.sends), 2)
+        self.assertEqual(len(result['quote_rejections']), 1)
+
+    def test_pair_samples_one_executable_quote_after_slow_history_checks(self):
+        collect = self.broker._entry_snapshot
+        def slow_history(request):
+            snapshot = collect(request)
+            self.clock.sleep(2.1)
+            self.f.m.raw.time_msc = int(self.clock.now().timestamp() * 1000)
+            return snapshot
+        with patch.object(self.broker, '_entry_snapshot', side_effect=slow_history) as snapshots:
+            result = self.execute()
+        self.assertEqual(result['state'], 'OPEN_PAIR')
+        self.assertEqual(snapshots.call_count, 1)
+        self.assertFalse(result.get('quote_rejections'))
+        self.assertCountEqual([r['tp'] for r in self.f.sends], [3010,3020])
+
+    def test_price_outside_entry_range_on_shared_quote_withholds_both_orders(self):
+        collect = self.broker._entry_snapshot
+        def moved_quote(request):
+            snapshot = collect(request)
+            self.f.m.raw.bid, self.f.m.raw.ask = 3005.0, 3005.2
+            return snapshot
+        with patch.object(self.broker, '_entry_snapshot', side_effect=moved_quote):
+            result = self.execute()
+        self.assertEqual(result['retry_rejection'], 'P2_DEMO_ENTRY_DISTANCE')
+        self.assertEqual(result['unsent_allocations'], [1,2])
+        self.assertFalse(self.broker.read()['attempts'])
+        self.assertFalse(self.f.sends)
+
     def test_legacy_settings_and_ledger_scope_are_unchanged(self):
+        self.assertTrue(self.broker.paired_entries)
+        self.assertFalse(getattr(self.f.broker, 'paired_entries', False))
         legacy=self.f.settings
         self.assertEqual(legacy.digest,fingerprint(asdict(legacy)))
         self.assertNotIn('broker_name',asdict(legacy))
         self.assertEqual(self.f.broker.read()['scope'],'owner_demo')
         with self.assertRaisesRegex(ValueError,'CONFIG_INVALID'):
             replace(legacy,expected_server='ICMarkets-Demo')
+
+    def test_pair_denied_second_grant_records_both_unsent(self):
+        self.deny_second=True
+        record=self.execute()
+        self.assertEqual(record['unsent_allocations'],[1,2])
+        self.assertEqual(record['retry_rejection'],'SUBSCRIPTION_EXPIRED')
+        self.assertEqual(self.f.sends,[])
+        self.assertFalse(self.broker.read()['attempts'])
+        engine=Engine(self.broker.engine_path,self.settings,self.clock.now)
+        self.assertFalse(engine.reconcile(self.broker)['halted'])
+
+    def test_restart_after_rejected_pair_requires_both_unsent(self):
+        from trading_app.p2.demo.run_control import recover_verified_broker
+        self.deny_second = True
+        self.assertEqual(self.execute()['completion'], 'PAIR_PREFLIGHT_REJECTED')
+        audit = self.root / 'recovery.json'
+        result = recover_verified_broker(self.broker, self.settings, audit, self.clock.now)
+        self.assertEqual(result['status'], 'P2_DEMO_RESTART_CHECK_PASSED')
+        engine = Engine(self.broker.engine_path, self.settings, self.clock.now)
+        state = engine.read()
+        record = next(iter(state['signals'].values()))
+        record['unsent_allocations'] = [1]
+        atomic_json(engine.path, state)
+        with self.assertRaisesRegex(ValueError, 'RECONCILIATION_REQUIRED'):
+            recover_verified_broker(self.broker, self.settings, audit, self.clock.now)
+        self.assertFalse(self.f.sends)
+
+    def test_grant_expiry_after_journaling_withholds_the_whole_pair(self):
+        def slow_journal(path, state):
+            atomic_json(path, state)
+            if path == self.broker.path and len(state.get('attempts', {})) == 2:
+                self.clock.sleep(4)
+        with patch('trading_app.p2.demo.native_broker.atomic_json', side_effect=slow_journal):
+            record = self.execute()
+        self.assertEqual(record['unsent_allocations'], [1, 2])
+        self.assertEqual(record['retry_rejection'], 'PAIR_AUTHORIZATION_OR_ENTRY_WINDOW_EXPIRED')
+        self.assertFalse(self.broker.read()['attempts'])
+        self.assertFalse(self.f.sends)
+
+    def test_owner_stop_records_both_unsent_without_a_retry(self):
+        from trading_app.p2.demo.quote_guard import OwnerEntriesStopped
+        from unittest.mock import Mock
+        denied=Mock(side_effect=OwnerEntriesStopped())
+        self.broker.authorize_product=denied
+        record=self.execute()
+        self.assertEqual(record['retry_rejection'],'OWNER_ENTRIES_STOPPED')
+        self.assertEqual(record['unsent_allocations'],[1,2])
+        self.assertEqual(denied.call_count,1)
+        self.assertEqual(self.f.sends,[])
+        self.assertEqual(self.execute()['state'],'SETTLED')
+        self.assertEqual(denied.call_count,1)
+
+    def test_owner_stop_on_second_grant_withholds_both_legs(self):
+        from trading_app.p2.demo.quote_guard import OwnerEntriesStopped
+        denied=[]
+        def gate(binding,account_key,digest,operation,request):
+            if request['allocation']==2:
+                denied.append(2)
+                raise OwnerEntriesStopped()
+            return self.grant(binding,account_key,digest,operation,request)
+        self.broker.authorize_product=gate
+        result=self.execute()
+        self.assertEqual((result['state'],result['unsent_allocations']),('SETTLED',[1,2]))
+        self.assertEqual(result['retry_rejection'],'OWNER_ENTRIES_STOPPED')
+        self.assertEqual((len(self.f.sends),denied),(0,[2]))
+
+    def test_owner_stop_before_concurrent_pair_leaves_both_orders_unsent(self):
+        from trading_app.p2.demo.quote_guard import OwnerEntriesStopped
+        from unittest.mock import Mock
+        self.broker.authorize_product=Mock(side_effect=OwnerEntriesStopped())
+        result=self.execute()
+        self.assertEqual(result['retry_rejection'],'OWNER_ENTRIES_STOPPED')
+        self.assertEqual(result['unsent_allocations'],[1,2])
+        self.assertEqual(self.broker.authorize_product.call_count,1)
+        self.assertFalse(self.f.sends)
+
+    def test_independent_pair_one_rejected_keeps_other_fill_and_no_duplicate(self):
+        send=self.f.m.order_send
+        self.f.m.order_send=lambda r: Bag(retcode=10006,deal=0,order=0) if r['tp']==3010 else send(r)
+        result=self.execute()
+        self.assertEqual((result['state'],[leg['status'] for leg in result['legs']]),('OPEN_PARTIAL',['REJECTED','FILLED']))
+        self.execute()
+        self.assertEqual(len(self.f.sends),1)
+        engine=Engine(self.broker.engine_path,self.settings,self.clock.now)
+        self.assertEqual(next(iter(engine.reconcile(self.broker)['signals'].values()))['state'],'OPEN_PARTIAL')
 
     def test_icmarkets_explicit_profile_executes_without_impersonating_exness(self):
         self.source.settings=replace(self.source.settings,broker_name='ICMarkets',broker_server='ICMarkets-Demo',broker_symbol='XAUUSD')
@@ -115,13 +260,13 @@ class AccountAdapterTests(TestCase):
 
     def test_expiry_between_allocations_and_foreign_grant_never_authorize_send(self):
         self.deny_second=True
-        with self.assertRaisesRegex(ValueError,'SUBSCRIPTION_EXPIRED'):self.execute()
-        self.assertEqual(len(self.f.sends),1)
+        self.assertEqual(self.execute()['retry_rejection'], 'SUBSCRIPTION_EXPIRED')
+        self.assertEqual(len(self.f.sends),0)
         self.assertIsNone(self.broker.permit)
         with self.broker._operation('entry',{'allocation':1}):
             with patch.object(self.broker,'authorize_product',return_value=SendGrant(str(uuid.uuid4()),'x','x','entry','x',self.clock.now().isoformat())):
                 with self.assertRaisesRegex(ValueError,'FRESH_SEND_GRANT_REQUIRED'):self.broker.authorized()
-        self.assertEqual(len(self.f.sends),1)
+        self.assertEqual(len(self.f.sends),0)
 
     def test_context_cannot_be_reused_or_mixed_between_operations(self):
         with self.assertRaisesRegex(ValueError,'CONTEXT_REQUIRED'):self.broker.authorized()
@@ -144,26 +289,34 @@ class AccountAdapterTests(TestCase):
 
     def test_lost_ack_restart_never_replays_unknown_entry(self):
         self.f.behaviors=['lost_ack']
-        with self.assertRaises(TimeoutError):self.execute()
+        with self.assertRaisesRegex(ValueError,'UNCONFIRMED'):self.execute()
         reopened=self.make()
         with self.assertRaisesRegex(ValueError,'RECONCILIATION_REQUIRED'):reopened.snapshot()
         with self.assertRaisesRegex(ValueError,'HALTED'):self.execute(reopened)
-        self.assertEqual(len(self.f.sends),1)
+        self.assertEqual(len(self.f.sends),2)
 
-    def test_reject_partial_and_unprotected_fill_keep_second_leg_unsent(self):
-        for behavior in ('reject','partial','unprotected'):
+    def test_independent_pair_lost_ack_survives_restart_without_resubmission(self):
+        self.f.behaviors=['lost_ack']
+        with self.assertRaisesRegex(ValueError,'UNCONFIRMED'):self.execute()
+        reopened=self.make()
+        with self.assertRaisesRegex(ValueError,'HALTED'):self.execute(reopened)
+        self.assertEqual(len(self.f.sends),2)
+        self.assertEqual(len(reopened.read()['attempts']),2)
+
+    def test_partial_and_unprotected_fills_require_reconciliation(self):
+        for behavior in ('partial','unprotected'):
             with self.subTest(behavior=behavior):
                 fixture=AccountAdapterTests();fixture.setUp()
                 try:
                     fixture.f.behaviors=[behavior]
                     with self.assertRaisesRegex(ValueError,'UNCONFIRMED'):fixture.execute()
-                    self.assertEqual(len(fixture.f.sends),1)
+                    self.assertEqual(len(fixture.f.sends),2)
                     self.assertIsNone(fixture.broker.permit)
                 finally:fixture.doCleanups()
 
     def test_halted_account_does_not_halt_another_terminal_account(self):
         self.f.behaviors=['lost_ack']
-        with self.assertRaises(TimeoutError):self.execute()
+        with self.assertRaisesRegex(ValueError,'UNCONFIRMED'):self.execute()
         other=AccountAdapterTests();other.setUp()
         try:
             other.source.module.account_info().login=654321;other.source._account_token=None
@@ -242,6 +395,7 @@ class AccountAdapterTests(TestCase):
                 self.f.positions[index].sl=request['sl'];self.f.positions[index].tp=request['tp']
             else:
                 self.f.close(index,5)
+                self.f.deals[-1].comment=request['comment']
                 self.f.deals[-1].time_msc=int(self.clock.now().timestamp()*1000)
             return Bag(retcode=10009)
         self.f.m.order_send=send

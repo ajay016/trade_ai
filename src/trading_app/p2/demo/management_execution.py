@@ -84,17 +84,40 @@ def owned_position(broker,request,evidence):
     return p
 
 
+def close_attributed(key, action, evidence):
+    if (action['kind'] != 'CLOSE' or action['status'] not in ('ATTEMPTED', 'CONFIRMED')
+            or action.get('position_id') != evidence.get('position_id')
+            or action['client_key'] != evidence.get('client_key')):
+        return False
+    expected = action.get('before_position', {}).get('volume')
+    if expected is None:
+        return False
+    deal_id, order_id = action.get('broker_deal'), action.get('broker_order')
+    fills = (fill for fill in evidence.get('exit_fills', [])
+             if (deal_id and fill['ticket'] == deal_id)
+             or (order_id and fill['order'] == order_id)
+             or fill['management_comment'] == 'p2manage:' + key[:20])
+    return sum(number(fill['volume'], positive=True) for fill in fills) == number(expected, positive=True)
+
+
+def confirmed_early_close(state, evidence):
+    # Old journals could mark an externally closed position as CONFIRMED.
+    # Recheck their broker proof before using that status to manage a second leg.
+    return any(action['status'] == 'CONFIRMED' and close_attributed(key, action, evidence)
+               for key, action in state['actions'].items())
+
+
 def refresh(broker):
     """Read-only resolution of submitted intents, including rejected amendments."""
     if not path(broker).exists():return
     with WriterLock(path(broker).with_suffix('.lock')):
         state=read(broker);changed=False
-        for action in state['actions'].values():
+        for key, action in state['actions'].items():
             if action['status'] not in ('ATTEMPTED','RETRY_PENDING'):continue
             request=broker.read()['attempts'][action['client_key']]['request']
             evidence=broker.evidence(request)
             if evidence.get('status')=='CLOSED' and evidence.get('history_verified'):
-                action['status']='CONFIRMED' if action['kind']=='CLOSE' else 'SUPERSEDED_CLOSED'
+                action['status']='CONFIRMED' if close_attributed(key, action, evidence) else 'SUPERSEDED_CLOSED'
                 action['confirmed_at']=broker.clock().isoformat();changed=True
             elif action['kind']=='SLTP' and action.get('protection') and evidence.get('status')=='FILLED':
                 raw=broker.source.module.symbol_info(request['symbol'])
@@ -302,7 +325,7 @@ def contexts(controller):
     result=[]
     for record in controller.engine.read()['signals'].values():
         legs=record.get('legs',[])
-        if len(legs)!=2:continue
+        if len(legs)!=len(record.get('allocations', [1, 2])):continue
         requests=[x['request'] for x in legs];key=requests[0]['signal_key']
         originals=[r for r in controller.journal.rows.values() if fingerprint(r['key'])==key]
         if not originals or len({r['key'] for r in originals})!=1:continue
@@ -374,49 +397,56 @@ def process(controller,row):
 def protect_runner(controller):
     """Only native TP1 close evidence or our confirmed early close triggers this."""
     broker=controller.broker
-    from datetime import timedelta
     for record in controller.engine.read()['signals'].values():
+        if record.get('state') == 'SETTLED':continue
         legs={x['request']['allocation']:x['request'] for x in record.get('legs',[])}
-        if set(legs)!={1,2}:continue
-        first=broker.evidence(legs[1]);runner=broker.evidence(legs[2])
-        if first.get('status')!='CLOSED' or not first.get('history_verified') or runner.get('status')!='FILLED':continue
-        state=read(broker)
-        early=any(a['client_key']==legs[1]['client_key'] and a['kind']=='CLOSE' and a['status']=='CONFIRMED' for a in state['actions'].values())
-        if not early and not first.get('closed_by_tp'):continue
-        key=fingerprint(['TP1_TO_ENTRY',legs[2]['client_key']])
-        if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE','P2_MANAGEMENT_WAITING_GRANT'):continue
-        try:
-            controller.arm(require_entry_proof=False)
-            operation=dict(action='MOVE_SL_TO_ENTRY',allocation=2)
-            deadline=(controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat()
-            previous=state['actions'].get(key)
-            if previous:
-                operation=previous['operation']
-                if operation.get('entry_stop_policy'):deadline=previous['deadline']
-            else:
-                # Only a newly observed TP1 exit can authorize the close fallback.
-                # Old TP1 history after restart retains the legacy SL-only behavior.
-                closed_at=(first.get('close') or {}).get('at')
-                if closed_at:
-                    end=timestamp(closed_at)+timedelta(seconds=float(controller.settings.max_processing_age_seconds))
-                    from .exit_conditions import WAITING_CODES
-                    pending_exit=any(op['operation']['action']=='CLOSE'
-                        and target['client_key']==legs[2]['client_key']
-                        and event.get('target_outcomes',{}).get(action_key) in WAITING_CODES
-                        for event in state['events'].values()
-                        for op in event.get('plan',{}).get('operations',[])
-                        for target,action_key in zip(op['targets'],op['action_keys']))
-                    # A channel instruction to wait for a favorable exit wins
-                    # over the automatic runner fallback derived from TP1.
-                    if not pending_exit and controller.started_at<=timestamp(closed_at)<=controller.clock()<end:
-                        from .entry_stop_recovery import POLICY
-                        operation['entry_stop_policy']=POLICY;deadline=end.isoformat()
-            outcome=broker.manage(legs[2],operation,key,deadline)
-            if outcome=='RETRY_PENDING':controller.execution_reasons['P2_MANAGEMENT_RETRY_PENDING']+=1
-        except ValueError as error:
-            # Only the adapter's pre-send proof permits continuing. An identically
-            # named exception after order_send, or unknown confirmation, still halts.
-            if not isinstance(error,ManagementPreflightRejected) or str(error) not in UNSENT_RUNNER_REJECTIONS:
-                raise
-            controller.execution_reasons[str(error)]+=1
-        finally:broker.permit=None
+        if 1 not in legs or len(legs) < 2:continue
+        first = broker.evidence(legs[1])
+        if first.get('status') != 'CLOSED' or not first.get('history_verified'):continue
+        state = read(broker)
+        if not first.get('closed_by_tp') and not confirmed_early_close(state, first):continue
+        for allocation, request in legs.items():
+            if allocation != 1 and broker.evidence(request).get('status') == 'FILLED':
+                protect_remaining_position(controller, request, first, state)
+
+
+def protect_remaining_position(controller, request, first, state):
+    from datetime import timedelta
+    broker = controller.broker
+    key=fingerprint(['TP1_TO_ENTRY',request['client_key']])
+    if key in state['actions'] and state['actions'][key]['status'] not in ('RETRY_PENDING','NOT_SENT_EXPIRED','NOT_SENT_QUOTE_STALE','P2_MANAGEMENT_WAITING_GRANT'):return
+    try:
+        controller.arm(require_entry_proof=False)
+        operation=dict(action='MOVE_SL_TO_ENTRY',allocation=request['allocation'])
+        deadline=(controller.clock()+timedelta(seconds=float(controller.settings.max_processing_age_seconds))).isoformat()
+        previous=state['actions'].get(key)
+        if previous:
+            operation=previous['operation']
+            if operation.get('entry_stop_policy'):deadline=previous['deadline']
+        else:
+            # Only a newly observed TP1 exit can authorize the close fallback.
+            # Old TP1 history after restart retains the legacy SL-only behavior.
+            closed_at=(first.get('close') or {}).get('at')
+            if closed_at:
+                end=timestamp(closed_at)+timedelta(seconds=float(controller.settings.max_processing_age_seconds))
+                from .exit_conditions import WAITING_CODES
+                pending_exit=any(op['operation']['action']=='CLOSE'
+                    and target['client_key']==request['client_key']
+                    and event.get('target_outcomes',{}).get(action_key) in WAITING_CODES
+                    for event in state['events'].values()
+                    for op in event.get('plan',{}).get('operations',[])
+                    for target,action_key in zip(op['targets'],op['action_keys']))
+                # A channel instruction to wait for a favorable exit wins
+                # over the automatic runner fallback derived from TP1.
+                if not pending_exit and controller.started_at<=timestamp(closed_at)<=controller.clock()<end:
+                    from .entry_stop_recovery import POLICY
+                    operation['entry_stop_policy']=POLICY;deadline=end.isoformat()
+        outcome=broker.manage(request,operation,key,deadline)
+        if outcome=='RETRY_PENDING':controller.execution_reasons['P2_MANAGEMENT_RETRY_PENDING']+=1
+    except ValueError as error:
+        # Only the adapter's pre-send proof permits continuing. An identically
+        # named exception after order_send, or unknown confirmation, still halts.
+        if not isinstance(error,ManagementPreflightRejected) or str(error) not in UNSENT_RUNNER_REJECTIONS:
+            raise
+        controller.execution_reasons[str(error)]+=1
+    finally:broker.permit=None

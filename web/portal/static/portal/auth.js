@@ -6,7 +6,8 @@ document.querySelectorAll('[data-password-target]').forEach(button => {
     const reveal = input.type === 'password';
     input.type = reveal ? 'text' : 'password';
     button.textContent = reveal ? 'Hide' : 'Show';
-    button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+    const label = input.name === 'confirm_password' ? 'password confirmation' : 'password';
+    button.setAttribute('aria-label', (reveal ? 'Hide ' : 'Show ') + label);
     button.setAttribute('aria-pressed', String(reveal));
   });
 });

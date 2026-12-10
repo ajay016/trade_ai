@@ -9,7 +9,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from billing.models import Subscription
-from billing.services import entitlement, owner_plan_exempt
+from billing.services import owner_plan_exempt
 from trading.models import TradingAccount
 from .models import AccountWorker, BrokerEnrollment, AccountLease, PlatformControl, AccountRuntimeControl
 
@@ -30,17 +30,29 @@ def subscription_access(account, *, at=None):
     if original_payment_due(account.owner_id, now):
         return {'eligible':False,'code':'ORIGINAL_PROFILE_RECOVERY','state':'blocked','access_until':None,'slots':0}
     sub=Subscription.objects.select_related('package').filter(owner_id=account.owner_id).first()
+    from billing.customer_access import trading_access
+    access = trading_access(account.owner, sub, now)
+    if access['state'] == 'complimentary':
+        selected = access['selected_account']
+        if selected is None and TradingAccount.objects.filter(owner_id=account.owner_id).count() == 1:
+            selected = account.pk
+        eligible = account.pk == selected and account.environment == 'live'
+        return {'eligible':eligible, 'code':'SUBSCRIPTION_ACCESS_ACTIVE' if eligible else 'FREE_ACCOUNT_SELECTION_REQUIRED', **access}
     if sub is None:
         return {'eligible':False,'code':'SUBSCRIPTION_REQUIRED','state':'missing','access_until':None,'slots':0}
-    access=entitlement(sub,now)
     if access['state'] not in {'paid','trial','grace'}:
         return {'eligible':False,'code':'SUBSCRIPTION_EXPIRED',**access}
     if access['state']=='trial':
         others=AccountRuntimeControl.objects.filter(account__owner_id=account.owner_id,desired='running').exclude(account_id=account.pk).count()
-        if others>=1:
+        if others >= access['slots']:
             return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
         return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
     from billing.models import PackageAccountChoice
+    # Between the effective time and the billing tick, old selections must not
+    # authorize a larger fleet than the newly paid package covers.
+    boundary_changed = (sub.cancelled_at and sub.paid_through and now >= sub.paid_through) or access['slots'] < sub.slots
+    if boundary_changed and TradingAccount.objects.filter(owner_id=account.owner_id).count() > access['slots']:
+        return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
     choice = PackageAccountChoice.objects.filter(pk=account.pk).first()
     if choice:
         if account.environment != 'live' and not choice.selected:

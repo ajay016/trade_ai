@@ -50,6 +50,13 @@ class LiveSignalTests(LiveFixtures,TestCase):
     def get(self,**kw):return claim(self.a.pk,self.worker,self.lease.epoch,**kw)
     def ack(self,job,**kw):return acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED',**kw)
 
+    def test_history_shows_expired_permission_without_a_worker_decision(self):
+        ingest(self.stream.pk,self.publisher,payload(19))
+        LiveSignalDelivery.objects.filter(account=self.a).update(state='done', outcome='TRADING_PERMISSION_EXPIRED')
+        self.client.force_login(self.a.owner)
+        page = self.client.get(f'/accounts/{self.a.pk}/signals/?message=19')
+        self.assertContains(page, 'Skipped because trading permission had expired')
+
     def test_signal_history_saved_decision_is_private_and_idempotent(self):
         result=dict(revision='a'*64,outcome='PROVISIONAL_OPEN_PAIR',reason='',
                     legs=[dict(allocation=1,state='FILLED',order=717)],management=[])
@@ -60,7 +67,7 @@ class LiveSignalTests(LiveFixtures,TestCase):
         acknowledge(self.a.pk,self.worker,self.lease.epoch,job['delivery'],job['token'],'RECORDED')
         self.client.force_login(self.a.owner)
         page=self.client.get(f'/accounts/{self.a.pk}/signals/?message=19')
-        self.assertContains(page,'Entry pair recorded with temporary SL and targets')
+        self.assertContains(page,'Trade group recorded with temporary SL and targets')
         self.assertContains(page,'order 717')
         self.assertNotContains(self.client.get(f'/accounts/{self.a.pk}/signals/?message=9'),'order 717')
         from django.contrib.auth import get_user_model

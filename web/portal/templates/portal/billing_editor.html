@@ -2,5 +2,5 @@
   <header><h2 id="editor-title-{{ key }}">{{ heading }}</h2><a href="?tab={{ billing_tab }}" data-dismiss aria-label="Close editor">×</a></header>
   <div class="editor-body">
     {% if claim %}<dl class="claim-summary"><dt>Customer</dt><dd>{{ claim.username }}</dd><dt>Quoted amount</dt><dd>{{ claim.quote.amount_usdt }} USDT</dd><dt>Submitted reference</dt><dd>{{ claim.reference }}</dd></dl>{% endif %}
-    <div data-editor-feedback aria-live="polite"></div>{% include 'portal/form.html' %}</div>
+    <div data-editor-feedback aria-live="polite"></div>{% if key == 'plan' %}{% include 'billing/monthly_plan_form.html' with form=form csrf_token=csrf_token only %}{% else %}{% include 'portal/form.html' %}{% endif %}</div>
 </dialog>

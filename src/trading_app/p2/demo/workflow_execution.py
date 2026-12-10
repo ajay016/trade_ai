@@ -4,7 +4,7 @@ from copy import deepcopy
 from trading_app.p2.demo.workflow_binding import capture, freeze
 from trading_app.p2.demo.management_execution import read, path
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
-from trading_app.p2.signals.management import interpret
+from trading_app.p2.signals.management import management_event_id
 from trading_app.p2.signals.pipeline import observation_from_row
 from trading_app.p2.signals.workflow import WorkflowLedger
 from trading_app.p2.storage.journal import atomic_json
@@ -12,7 +12,7 @@ from trading_app.p2.storage.journal import atomic_json
 VERSION='CONTEXT_MANAGEMENT_1'
 
 
-def context(controller,row):
+def context(controller,row,*,reviewed_intent=None):
     """Reconstruct retained context only; never replay its commands as orders."""
     event=observation_from_row(row); w=WorkflowLedger(row['provider_id'],event.chat_id)
     decision_source_at=max(event.published_at,event.edited_at or event.published_at)
@@ -34,15 +34,22 @@ def context(controller,row):
     provisional_details=read_provisional(controller)['details']
     management_events=read(controller.broker)['events']
     for at,_,__,e,source_row in sorted(entries,key=lambda x:x[:3]):
-        r=w.apply(e,at)
+        r=w.apply(e,at,reviewed_intent=reviewed_intent if source_row['revision']==row['revision'] else None)
+        if r is None:  # An identical observation already supplied its causal record.
+            continue
         from trading_app.p2.demo.corrected_entries import restore_idea
         restore_idea(controller,w,r)
         restore_context(controller,w,r,records=provisional_records,details=provisional_details)
-        saved=management_events.get(interpret(e,row['provider_id'])['event_id'],{})
+        saved=management_events.get(management_event_id(e),{})
         node=w.state['nodes'].get(str(e.message_id),{})
         # Replies inherit the original frozen ownership, never today's surviving
         # position. Edited/deleted messages cannot revive an old target alias.
-        if (saved.get('workflow_version')==VERSION and saved.get('source')==source_row['key']
+        # A compound stop-and-add has two distinct groups: the protected parent
+        # and the resulting entry. Replies to the entry must keep the owned
+        # child (or no target if the addition failed), as restored above.
+        entry_boundary = any(o['action'] in ('PRECURSOR','ADD','HEDGE') and o.get('side') in ('BUY','SELL')
+                             for o in r['intent']['operations'])
+        if (not entry_boundary and saved.get('workflow_version')==VERSION and saved.get('source')==source_row['key']
                 and saved.get('revision')==source_row['revision'] and node and not node.get('invalidated')):
             targets=sorted({t['idea_id'] for op in saved['plan']['operations'] for t in op['targets']})
             if targets and all(t in w.state['ideas'] and not w.state['ideas'][t].get('invalidated') for t in targets):
@@ -115,18 +122,33 @@ def qualify_deleted(w,record,snapshot,row):
 
 
 
-def process(controller,row):
+def process(controller,row,*,stop_parent=None,reviewed_intent=None,workflow_context=None):
     broker=controller.broker;event=observation_from_row(row)
-    event_key=interpret(event,row['provider_id'])['event_id']
+    event_key=management_event_id(event)
     state=read(broker)
     # Existing events, including partially executed ones, are never resubmitted.
     # Native refresh resolves ATTEMPTED actions by broker evidence only.
     if event_key in state['events']:return 'MANAGEMENT_DUPLICATE'
-    w,record=context(controller,row);snapshot=capture(controller,w)
+    if reviewed_intent is not None and controller.clock() >= controller.reviewed_fallback[1]:
+        raise ValueError("P2_FALLBACK_EXPIRED")
+    w,record = workflow_context if workflow_context is not None else context(controller,row,reviewed_intent=reviewed_intent)
+    snapshot=capture(controller,w)
     qualify_unscoped(w,record,snapshot,controller,row)
     qualify_deleted(w,record,snapshot,row)
     from trading_app.p2.demo.ordinal_targets import qualify
     qualify(controller,w,record,snapshot,row)
+    if stop_parent is not None:
+        # Use the same already-resolved parent for protection and the add-on.
+        # freeze() still checks ownership, receipt time and each open allocation.
+        parents = [key for key, idea in w.state['ideas'].items()
+                   if not idea.get('invalidated') and fingerprint(idea['source_key']) == stop_parent]
+        if len(parents) != 1:
+            raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+        for link in record['links']:
+            if link['operation']['action'] == 'AMEND_SL':
+                if link['targets'] != parents:
+                    raise ValueError('P2_LINKED_ENTRY_PARENT_AMBIGUOUS_OR_MISSING')
+                link['reason'] = 'ADDON_PARENT'
     # A numeric correction may amend only an unambiguous prior SL directive.
     # Its receipt is a new decision time; neither the old price nor old action
     # is rewritten. Missing/multiple references stay non-executable.
@@ -162,6 +184,11 @@ def process(controller,row):
             link['operation']=corrected
     binding_path=broker.path.with_name(broker.path.stem+'.workflow-'+fingerprint([w.provider,w.chat_id])[:16]+'.json')
     plan=freeze(binding_path,w,record,snapshot,controller.settings,controller.clock())
+    if reviewed_intent is not None:
+        cutoff = controller.reviewed_fallback[1]
+        plan['deadline'] = min(timestamp(plan['deadline']), cutoff).isoformat()
+        for item in plan['operations']:
+            item['deadline'] = min(timestamp(item['deadline']), cutoff).isoformat()
     # New policy is stamped only on newly accepted messages. Loading an upgrade
     # must never reinterpret an old persisted instruction as a market close.
     from .entry_stop_recovery import POLICY as ENTRY_STOP_POLICY
@@ -238,7 +265,12 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                 record_outcome(broker,event_key,key,outcome)
             except Exception as error:
                 from trading_app.services.p2_demo_shadow import safe_code
-                record_outcome(broker,event_key,key,safe_code(error))
+                from .management_execution import ManagementPreflightRejected
+                code = safe_code(error)
+                if (item.get('group_protection') and isinstance(error, ManagementPreflightRejected)
+                        and code == 'P2_MANAGEMENT_QUOTE_STALE' and controller.clock() < timestamp(deadline)):
+                    code = 'P2_MANAGEMENT_WAITING_QUOTE'
+                record_outcome(broker,event_key,key,code)
                 # An uncertain send stops the basket; a deterministic preflight
                 # rejection can leave independent members processable.
                 if broker.engine_path.with_suffix('.stop').exists() or not isinstance(error,ValueError):raise
@@ -306,7 +338,8 @@ def first_closed(broker,request):
     first=[a['request'] for a in attempts.values() if a['request']['signal_key']==request['signal_key'] and a['request']['allocation']==1]
     if len(first)!=1:return False
     e=broker.evidence(first[0])
-    early=any(a['client_key']==first[0]['client_key'] and a['kind']=='CLOSE' and a['status']=='CONFIRMED' for a in read(broker)['actions'].values())
+    from .management_execution import confirmed_early_close
+    early=confirmed_early_close(read(broker), e)
     return e.get('status')=='CLOSED' and e.get('history_verified') is True and (e.get('closed_by_tp') or early)
 
 
@@ -324,6 +357,10 @@ def reconcile_events(state):
         for op in event['plan']['operations']:
             for key in op['action_keys']:
                 action=state['actions'].get(key)
+                if action and action['status'] == 'NOT_SENT_QUOTE_STALE' and op.get('group_protection'):
+                    # Preserve the heartbeat's wait, expiry or supersession decision.
+                    if event['target_outcomes'].get(key) not in (None, 'ATTEMPTED', 'NOT_SENT_QUOTE_STALE'):
+                        continue
                 # Expiry/source invalidation must not be undone by read-only
                 # reconciliation of a still-persisted rejected amendment.
                 if (action and action['status'] in ('RETRY_PENDING','P2_MANAGEMENT_WAITING_GRANT')

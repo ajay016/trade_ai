@@ -5,8 +5,9 @@ import json
 import re
 import uuid
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.db.models import Count
+from django.conf import settings
+from django.db import DatabaseError, transaction
+from django.db.models import Count, F
 from django.utils import timezone
 from trading.models import TradingAccount
 from .models import SignalStream,InterpretationBinding,LiveSignalRoute,LiveSignalReceipt,LiveSignalDelivery,LiveSignalRouteChange
@@ -56,6 +57,16 @@ def configure_route(actor,stream_id,account_id,enabled=False):
     return route
 
 
+def retire_expired_permission_deliveries(account_id, *, at=None):
+    """Finalize untouched deliveries received during a customer's expired approval."""
+    now = at or timezone.now()
+    return LiveSignalDelivery.objects.filter(
+        account_id=account_id, account__owner__is_superuser=False, state='queued', attempts=0,
+        account__accountexecutionapproval__expires_at__lte=now,
+        receipt__received_at__gte=F('account__accountexecutionapproval__expires_at'),
+    ).update(state='done', outcome='TRADING_PERMISSION_EXPIRED', completed_at=now)
+
+
 @transaction.atomic
 def ingest(stream_id,publisher,payload):
     clean,digest=checked(payload)
@@ -74,10 +85,23 @@ def ingest(stream_id,publisher,payload):
     targets=LiveSignalRoute.objects.filter(stream=stream,enabled=True,account__environment__in=('demo','live'),
         account__owner__is_active=True,account__accountruntimecontrol__desired='running')
     batch=[];count=0
-    for account_id in targets.values_list('account_id',flat=True).iterator(chunk_size=300):
-        batch.append(LiveSignalDelivery(receipt=receipt,account_id=account_id));count+=1
+    wake_accounts=[]
+    for account_id, owner, expiry in targets.values_list(
+            'account_id', 'account__owner__is_superuser', 'account__accountexecutionapproval__expires_at'
+    ).iterator(chunk_size=300):
+        delivery = LiveSignalDelivery(receipt=receipt, account_id=account_id)
+        if not owner and expiry is not None and expiry <= receipt.received_at:
+            delivery.state = 'done'
+            delivery.outcome = 'TRADING_PERMISSION_EXPIRED'
+            delivery.completed_at = receipt.received_at
+        else:
+            wake_accounts.append(account_id)
+        batch.append(delivery)
+        count += 1
         if len(batch)==300:LiveSignalDelivery.objects.bulk_create(batch);batch=[]
     if batch:LiveSignalDelivery.objects.bulk_create(batch)
+    from worker_gateway.signal_wakeup import notify
+    transaction.on_commit(lambda: notify(wake_accounts))
     return {'status':'LIVE_RECEIPT_RECORDED','sequence':receipt.sequence,'deliveries':count,'orders_sent':0}
 
 
@@ -85,7 +109,7 @@ def ingest(stream_id,publisher,payload):
 def claim(account_id,worker,epoch,*,at=None):
     now=at or timezone.now()
     if type(epoch) is not int or epoch<1 or timezone.is_naive(now):raise ValidationError('LIVE_LEASE_INVALID')
-    TradingAccount.objects.select_for_update().get(pk=account_id)
+    account = TradingAccount.objects.select_for_update().get(pk=account_id)
     lease=checked_lease(account_id,worker,epoch,now)
     # Preserve committed arrival order within each stream. A busy predecessor
     # cannot be bypassed by a later CLOSE or new entry from that stream.
@@ -93,14 +117,38 @@ def claim(account_id,worker,epoch,*,at=None):
     if row is None:return {'status':'EMPTY','orders_sent':0}
     if row.state not in ('queued','claimed'):raise ValidationError('LIVE_DELIVERY_STATE_INVALID')
     if row.lease_until and row.lease_until>now:return {'status':'BUSY','orders_sent':0}
+    extra = {}
+    mode = settings.SIGNAL_FALLBACK_MODE
+    # Older deployments explicitly enrolled demo accounts only. Preserve that grant
+    # and its wire format until the operator configures the shared execute mode.
+    legacy_demo = (mode == "demo" and account.environment == "demo"
+                   and str(account.pk) in settings.SIGNAL_FALLBACK_DEMO_ACCOUNTS)
+    enrolled = mode == "execute" and (
+        "*" in settings.SIGNAL_FALLBACK_ACCOUNTS or str(account.pk) in settings.SIGNAL_FALLBACK_ACCOUNTS)
+    if row.attempts == 0 and (enrolled or legacy_demo):
+        try:
+            with transaction.atomic():
+                from .fallback_service import fallback_delivery
+                extra = fallback_delivery(row.receipt, now)
+                if extra and legacy_demo:
+                    extra = {"demo_fallback": extra["fallback_proposal"]}
+        except (DatabaseError, ImportError, ValueError, TypeError, KeyError, ArithmeticError):
+            # Even a missing observer table must leave the original delivery usable.
+            import logging
+            logging.getLogger(__name__).warning("Interpretation unavailable; delivering original receipt")
+            extra = {}
+        if extra is None:
+            # No lease is taken. Heartbeats and position management continue;
+            # a newer receipt ends this wait on the next poll.
+            return {'status':'EMPTY','orders_sent':0}
     row.state='claimed';row.worker=worker;row.epoch=epoch;row.token=uuid.uuid4()
     row.lease_until=min(lease.expires_at,now+timedelta(seconds=30));row.attempts+=1;row.save()
     if not row.receipt.provider or not row.receipt.chat_id:raise ValidationError('LIVE_RECEIPT_BINDING_MISSING')
     return {'status':'CLAIMED','delivery':row.pk,'token':str(row.token),'account_id':str(account_id),
         'stream_id':row.receipt.stream_id,'sequence':row.receipt.sequence,'digest':row.receipt.digest,
         'provider':row.receipt.provider,'chat_id':row.receipt.chat_id,'payload':row.receipt.payload,
-        'server_received_at':row.receipt.received_at.isoformat(),'lease_until':row.lease_until.isoformat(),
-        'orders_sent':0}
+        'server_received_at':row.receipt.received_at.isoformat(),'gateway_claimed_at':now.isoformat(),'lease_until':row.lease_until.isoformat(),
+        'orders_sent':0, **extra}
 
 
 @transaction.atomic
@@ -128,11 +176,11 @@ def acknowledge(account_id,worker,epoch,delivery,token,outcome,*,decision=None,a
         if (not isinstance(decision,dict) or set(decision)!={'revision','outcome','reason','legs','management'}
                 or not isinstance(decision['revision'],str) or not re.fullmatch('[a-f0-9]{64}',decision['revision'])
                 or not code(decision['outcome']) or decision['reason']!='' and not code(decision['reason'])
-                or not isinstance(decision['legs'],list) or len(decision['legs'])>2
+                or not isinstance(decision['legs'],list) or len(decision['legs'])>3
                 or not isinstance(decision['management'],list) or len(decision['management'])>100
                 or not all(code(c) for c in decision['management'])
                 or not all(isinstance(leg,dict) and set(leg) in ({'allocation','order','state'},{'allocation','order','state','attempted_at'}) and attempt_stamp(leg)
-                           and type(leg['allocation']) is int and leg['allocation'] in (1,2) and code(leg['state'])
+                           and type(leg['allocation']) is int and leg['allocation'] in (1,2,3) and code(leg['state'])
                            and type(leg['order']) is int and leg['order']>=0 for leg in decision['legs'])):
             raise ValidationError('LIVE_DECISION_INVALID')
         row.decision=decision

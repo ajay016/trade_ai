@@ -14,6 +14,7 @@ class FixtureProvider:
     code='fixture';label='Synthetic provider';checkout_hosts=('checkout.example.test',)
     def configuration(self):return 'production','https://billing.example.test'
     def identifier(self,value):return str(value)
+    def prepare_payment(self, requested, currency, environment): return 'usdt', 0
     def create_invoice(self,item,invoice,origin):return '1001','https://checkout.example.test/pay'
     def fetch_receipt(self,item,payment_id):
         return {'invoice_id':'1001','payment_id':payment_id,'order_id':str(item.pk),

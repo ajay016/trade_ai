@@ -1,0 +1,49 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}?v=slot-balance-4">{% endblock %}
+{% block panel_body %}<main id="content" class="capacity-page">
+<header class="page-heading"><div><a href="{% url 'host-setup' %}">← Windows hosting</a><h1>Terminal capacity</h1></div><a class="button" href="{% url 'hosting-overview' %}">Servers &amp; waiting customers</a></header>
+<section class="capacity-summary" aria-labelledby="capacity-summary-title">
+<header><h2 id="capacity-summary-title">Slot availability</h2><p><strong>{{ committed }} of {{ limit }}</strong> slots committed across machines accepting bookings</p></header>
+<div class="capacity-metrics">
+  <div><span>Available to anyone</span><strong>{{ free }}</strong><small>Free for a new booking.</small></div>
+  <div><span>Reserved for users</span><strong>{{ reserved }}</strong><small>Held for a user until a terminal takes the slot.</small></div>
+  <div><span>Slots in use</span><strong>{{ installed }}</strong><small>Occupied by terminal installations, including those awaiting cleanup.</small></div>
+</div>
+<footer><span><b>{{ windows_open }}</b> confirmed open in Windows{% if windows_unknown %} · {{ windows_unknown }} installation{{ windows_unknown|pluralize }} with unknown process status{% endif %}</span>
+<a href="{% url 'host-terminals' %}">View terminal inventory →</a></footer></section>
+<section class="panel" id="customer-reservations"><h2>Windows slot balance</h2>
+<p class="slot-equation"><strong>{{ installed }} in use</strong> + {{ reserved }} reserved + {{ free }} free = <strong>{{ limit }} total slots</strong></p>
+<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>User / machine</th><th>In use</th><th>Reserved</th><th>Extra slots needed</th></tr></thead><tbody>
+{% for row in allocations %}<tr><td class="serial-cell" data-label="#">{% row_number allocations_page forloop.counter0 %}</td><td data-label="User / machine"><strong>{% if row.owner %}{{ row.owner.email|default:row.owner.username }}{% else %}No assigned user{% endif %}</strong><small>{{ row.machine|default:"No machine assigned" }}</small></td>
+<td data-label="In use"><strong class="slot-count">{{ row.used }}</strong>{% for label in row.used_labels %}<small>{{ label }}</small>{% endfor %}{% include "portal/pagination.html" with paging=row.used_labels_page page_anchor="customer-reservations" %}</td>
+<td data-label="Reserved"><strong class="slot-count">{{ row.held }}</strong>{% if row.available %}<small>{{ row.available }} for accounts this user can add</small>{% endif %}{% for label in row.linked %}<small>Reserved for {{ label }}</small>{% endfor %}{% include "portal/pagination.html" with paging=row.linked_page page_anchor="customer-reservations" %}</td>
+<td data-label="Extra slots needed">{% with s=row.shortage %}{% if s %}<strong class="slot-shortage">{{ s.waiting }} more slot{{ s.waiting|pluralize }} needed</strong>
+<small>{% if s.waiting == 1 %}For account {{ s.limit }} of {{ s.limit }}{% else %}For the full {{ s.limit }}-account allowance{% endif %} · {{ s.package }}</small>
+<small>{{ s.registered }} already registered · {{ s.can_add }} can be added now</small>{% else %}—{% endif %}{% endwith %}</td></tr>
+{% empty %}<tr><td colspan="5">No slots in use or reserved.</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th colspan="2" scope="row">Total</th>
+<td data-label="In use"><strong class="slot-count">{{ installed }}</strong></td>
+<td data-label="Reserved"><strong class="slot-count">{{ reserved }}</strong></td>
+<td data-label="Extra slots needed"><strong class="slot-count">{{ extra_slots_needed }}</strong></td>
+</tr></tfoot></table></div>{% include 'portal/pagination.html' with paging=allocations_page page_anchor='customer-reservations' %}
+{% if extra_slots_needed %}<p>{{ limit }} current slots + {{ extra_slots_needed }} extra needed = <strong>{{ limit|add:extra_slots_needed }} slots</strong> to cover the shortages shown.</p>{% endif %}
+</section>
+<section class="panel" id="customer-account-counts"><h2>MT5 accounts by customer</h2>
+<div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Customer / plan</th><th>Plan limit</th><th>MT5 accounts registered</th><th>Can add now</th><th>Waiting for space</th></tr></thead><tbody>
+{% for row in customer_rows %}<tr><td class="serial-cell" data-label="#">{% row_number customer_rows_page forloop.counter0 %}</td><td data-label="Customer / plan"><strong>{{ row.user.email|default:row.user.username }}</strong><small>{{ row.package }}{% if row.inactive %} · No active access{% endif %}</small></td>
+<td data-label="Plan limit">{% if row.limit == None %}No plan limit{% else %}{{ row.limit }}{% endif %}</td><td data-label="MT5 accounts registered">{{ row.registered }}{% if row.released_accounts %}<small>Slot released · {{ row.released_accounts|join:", " }}</small>{% endif %}{% include "portal/pagination.html" with paging=row.released_page page_anchor="customer-account-counts" %}</td>
+<td data-label="Can add now"><strong>{{ row.can_add }}</strong>{% if row.blocked %}<small>Payment required</small>{% elif row.shared %}<small>{{ row.shared }} from shared capacity</small>{% elif row.can_add %}<small>From this user's reserved slots</small>{% endif %}</td>
+<td data-label="Waiting for space">{% if row.waiting %}<strong class="slot-shortage">{{ row.waiting }} more Windows slot{{ row.waiting|pluralize }} needed</strong>{% elif row.waiting == None %}—{% else %}0{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6">No customers with packages or MT5 accounts.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' with paging=customer_rows_page page_anchor='customer-account-counts' %}</section>
+{% if excluded %}<section class="panel"><h2>Reservations outside the booking pool</h2><p>These machines are unavailable for bookings. Their slots are excluded from the totals above.</p>
+{% for seat in excluded %}<div class="capacity-request"><strong>{% row_number excluded_page forloop.counter0 %}. {{ seat.owner.email }}</strong><span>{{ seat.host.label }} · {{ seat.account.label|default:'For a new account' }}</span></div>{% endfor %}{% include 'portal/pagination.html' with paging=excluded_page %}</section>{% endif %}
+<section class="panel" id="hosting-requests"><h2>Hosting requests</h2>
+{% for item in incidents %}<article class="capacity-request" id="request-{{ item.pk }}"><div><strong>{% row_number incident_page forloop.counter0 %}. {{ item.owner.email }}</strong><small>{{ item.stage_label }} · {{ item.required }} slot{{ item.required|pluralize }} · {{ item.created_at|date:"d M Y H:i" }} UTC</small></div>
+<div><b>{% if item.resolved_at %}Capacity restored{% else %}Waiting for capacity{% endif %}</b>
+{% for row in item.deliveries.all %}<small>{% if row.channel == 'ready_email' %}Customer email{% else %}{{ row.channel|capfirst }}{% endif %} · {{ row.destination }} · {% if row.sent_at %}Sent{% elif row.issue %}{{ row.issue }}{% else %}Queued{% endif %}</small>{% endfor %}</div></article>
+{% empty %}<p>No capacity shortages have been reported.</p>{% endfor %}{% include 'portal/pagination.html' with paging=incident_page page_anchor='hosting-requests' %}</section>
+<section class="panel"><h2>Notification settings</h2><p>Active owners receive email for every new shortage. Add recipients or connect a Telegram group below.</p>
+<details {% if form.errors %}open{% endif %} data-edit-modal data-heading="Notification settings" data-subject="Windows hosting"><summary class="panel-action">Edit notification settings</summary>
+<form method="post" class="capacity-settings">{% csrf_token %}{{ form.as_p }}
+<small>{% if token_ready %}Bot token configured.{% else %}Set WEB_CAPACITY_TELEGRAM_BOT_TOKEN on the server to enable delivery.{% endif %} Add the bot to the destination chat.</small>
+<button class="primary">Save settings</button></form></details>{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}</section></main>{% endblock %}

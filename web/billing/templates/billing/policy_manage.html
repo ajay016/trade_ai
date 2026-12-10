@@ -1,0 +1,11 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/policy_admin.css' %}?v=editor-layout3">{% endblock %}
+{% block panel_body %}<main id="content" class="policy-admin">
+<h1>Website pages</h1>
+{% for message in messages %}<p class="notice" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
+{% if not operator %}<p class="notice" role="status"><strong>Add a public contact before submitting these pages for payment review.</strong> Customers need a working address for refund and privacy requests.</p>{% endif %}
+<div class="policy-cards">{% for row in rows %}<section class="panel"><h2>{{ row.title }}</h2><p>{{ row.summary }}</p>
+{% if row.policy %}<small>Published {{ row.policy.updated_at|date:"j M Y" }} · Version {{ row.policy.revision }}</small><div class="policy-actions"><a class="button primary" href="{% url 'edit-policy' row.slug %}">Edit page</a><a class="button" href="{{ row.url }}">View page</a></div>{% else %}<p>Awaiting initial page setup.</p>{% endif %}</section>{% endfor %}</div>
+<section class="panel"><h2>Public contact details</h2><p>These details appear on the company and policy pages. Use a mailbox you check for customer requests.</p>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}<div class="policy-fields">{% for field in form %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div><button class="primary" type="submit">Publish contact details</button></form></section>
+</main>{% endblock %}

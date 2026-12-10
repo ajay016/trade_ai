@@ -8,6 +8,7 @@ from django.core.management import call_command
 from .test_native_authorization import NativeAuthorizationFixtures
 from .models import PlatformControl,ExecutionCommand,CloseAllGrant,AccountLease
 from . import close_all
+from .legacy_close_fixture import historical_close
 
 
 @override_settings(NATIVE_GRANTS_ENABLED=True)
@@ -17,16 +18,44 @@ class CloseAllTests(NativeAuthorizationFixtures,TestCase):
         self.a.environment='live';self.a.save()
         BrokerEnrollment.objects.filter(account=self.a).update(code='LIVE_LOGIN_VERIFIED')
         batch,_=close_all.request(self.root,uuid4(),'All account closure',confirmed=True,include_real=True,at=self.now)
-        self.assertEqual(batch.scope,'all_accounts')
+        self.assertEqual(batch.scope,'positions_all_accounts')
         self.assertEqual(batch.commands.count(),2)
         job=self.claim()
-        self.assertEqual(self.grant(job)['command_id'],job['command_id'])
+        self.assertEqual(job['target'],'positions')
         with self.assertRaisesMessage(ValidationError,'CLOSE_ALL_REQUEST_CHANGED'):
             close_all.request(self.root,batch.request_id,batch.reason,confirmed=True,include_real=False)
 
     def request(self):
-        self.batch,_=close_all.request(self.root,uuid4(),'Emergency closure',confirmed=True,at=self.now)
+        self.batch,_=historical_close(self.root,uuid4(),'Emergency closure',confirmed=True,at=self.now)
         return self.batch
+
+    def test_scoped_positions_grants_and_account_totals(self):
+        batch,_=close_all.request(self.root,uuid4(),'Manual exits',confirmed=True,target='positions',at=self.now)
+        self.assertFalse(PlatformControl.objects.get().entries_blocked)
+        job=self.claim()
+        self.assertEqual((job['status'],job['target']),('OWNER_CLOSE_SCOPED','positions'))
+        with self.assertRaisesMessage(ValidationError,'CLOSE_ALL_SCOPE_CHANGED'):self.grant(job)
+        report=dict(status='COMPLETE',observed_at=self.now.isoformat(),positions=1,pending=4,
+                    matched=2,remaining=0,affected=2,unresolved=0)
+        with self.assertRaisesMessage(ValidationError,'CLOSE_ALL_SNAPSHOT_INVALID'):
+            close_all.acknowledge(self.a.pk,self.worker,3,job['command_id'],report,at=self.now)
+        for ticket in (11,12):
+            wire=dict(action=1,position=ticket,symbol='XAUUSD',volume=.01,type=1,price=3600.0,
+                      deviation=10,type_filling=1,comment='Owner close all')
+            digest=hashlib.sha256((json.dumps(wire,sort_keys=True,separators=(',',':'))+'\n').encode()).hexdigest()
+            self.grant(job,request=wire,request_digest=digest)
+        close_all.acknowledge(self.a.pk,self.worker,3,job['command_id'],report,at=self.now)
+        progress=close_all.progress(self.root,batch)
+        self.assertEqual(progress['counts']['affected'],1)
+        self.assertEqual(progress['effects'],2)
+
+    def test_scoped_limits_require_observed_limit_order_type(self):
+        close_all.request(self.root,uuid4(),'Resting limits',confirmed=True,target='limits',at=self.now)
+        job=self.claim()
+        for kind in (None,True,4,5,6,7):
+            with self.assertRaisesMessage(ValidationError,'CLOSE_ALL_SCOPE_CHANGED'):
+                self.grant(job,limit_type=kind)
+        self.assertEqual(self.grant(job,limit_type=3)['command_id'],job['command_id'])
     def claim(self):
         return close_all.claim(self.a.pk,self.worker,3,at=self.now)
     def grant(self,job,**changes):
@@ -37,9 +66,10 @@ class CloseAllTests(NativeAuthorizationFixtures,TestCase):
             terminal_path=self.approval.terminal_path)
         values.update(changes)
         return close_all.grant(self.a.pk,self.worker,3,**values,at=self.now)
-    def test_request_latches_entries_and_includes_disconnected_demo_accounts(self):
-        batch=self.request();self.assertFalse(batch.simulated)
-        self.assertTrue(PlatformControl.objects.get().entries_blocked)
+    def test_request_preserves_entries_and_includes_disconnected_demo_accounts(self):
+        batch,_=close_all.request(self.root,uuid4(),'Close positions',confirmed=True,at=self.now)
+        self.assertFalse(batch.simulated)
+        self.assertFalse(PlatformControl.objects.get().entries_blocked)
         self.assertEqual(batch.commands.count(),2)
         self.assertTrue(all(c.state=='queued' for c in batch.commands.all()))
         duplicate,created=close_all.request(self.root,batch.request_id,batch.reason,confirmed=True)
@@ -86,5 +116,5 @@ class CloseAllTests(NativeAuthorizationFixtures,TestCase):
         out=StringIO();call_command('product_close_all','status',owner=self.root.username,stdout=out)
         self.assertEqual(out.getvalue().strip(),'[]')
         call_command('product_close_all','request',owner=self.root.username,request_id=str(uuid4()),
-                     reason='CLI closure',confirm_all_demo_exposure=True,stdout=StringIO())
+                     reason='CLI closure',target='positions',confirm_all_demo_exposure=True,stdout=StringIO())
         self.assertEqual(ExecutionCommand.objects.count(),2)

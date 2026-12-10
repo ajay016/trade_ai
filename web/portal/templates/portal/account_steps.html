@@ -1,13 +1,32 @@
 {% load presentation %}
 <div data-account-fields>
+  {% if account.effective_partner_status %}
+  <section id="partner-check" aria-labelledby="partner-heading">
+    {% with proof=account.partner_feedback %}
+    <div class="affiliation-panel" data-partner-result="{{ account.pk }}" data-state="{{ proof.state }}">
+      <div class="affiliation-copy">
+        <h2 id="partner-heading" data-partner-title>{{ proof.title }}</h2>
+        <p data-partner-detail>{{ proof.detail }}</p>
+      </div>
+      <div class="affiliation-actions">
+        <a class="partner-guide-button" data-partner-guide href="{% url 'website-exness-partner' %}" target="_blank" rel="noopener" {% if proof.state != 'not_listed' %}hidden{% endif %}>How to link your Exness account ↗</a>
+        <a class="button" data-partner-recover href="/forgot-password/" {% if proof.state != 'conflict' %}hidden{% endif %}>Recover your original profile</a>
+        {% include 'portal/partner_recheck.html' %}
+      </div>
+    </div>
+    {% endwith %}
+  </section>
+  {% endif %}
   <div class="connection-layout">
   <section class="connection-task">
-    <header class="connection-task-heading"><span class="connection-mark" aria-hidden="true">↗</span><h2>MT5 connection</h2></header>
+    <header class="connection-task-heading"><h2>MT5 connection</h2></header>
   <div class="setup-feedback" data-setup-feedback tabindex="-1" aria-live="polite">
     {% if saved_type_error %}<p class="error" role="alert"><strong>Account type and MT5 server do not match.</strong> {{ saved_type_error }} This saved registration is unverified.</p>
     {% elif error %}<p class="error" role="alert">{{ error }}</p>
     {% elif result %}
       {% if result.accepted == False %}<p class="error" role="alert">This attempt could not be confirmed. Refresh the recorded status before trying again.</p>
+      {% elif result.status == 'REMOTE_VERIFICATION_PENDING' %}
+        <p class="notice" role="status">Verification requested. The assigned Windows worker will check your saved MT5 login. Refresh connection status for the result.</p>
       {% elif result.status == 'NOT_DUE_OR_BLOCKED' %}
         {% if connection.verified_at and connection.code == 'LIVE_LOGIN_VERIFIED' or connection.verified_at and connection.code == 'DEMO_LOGIN_VERIFIED' %}
           <p class="notice" role="status">Already verified successfully at {{ connection.verified_at|utcstamp }} UTC. No new verification was run. {{ result.reason }} This check does not activate trading.</p>
@@ -15,48 +34,47 @@
       {% elif result.status == 'REGISTRATION_TYPE_CORRECTED' %}<p class="notice" role="status">Account type corrected. Verify your MT5 connection next.</p>
       {% elif result.status == 'LIVE_LOGIN_VERIFIED' %}<p class="notice" role="status">Real MT5 login verified.</p>
       {% elif result.status == 'DEMO_LOGIN_VERIFIED' or result.status == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ result.status|connection_label }}</p>
-      {% else %}<p role="alert" class="error"><strong>Verification failed.</strong> {{ result.status|connection_label }} {% if connection.next_attempt_at %}Retry available from {{ connection.next_attempt_at|utcstamp }} UTC.{% endif %}</p>{% endif %}
+      {% else %}<p role="alert" class="error"><strong>Verification failed.</strong> {{ result.status|connection_label }}{% if result.status == 'BROKER_LOGIN_REJECTED' %}. Check your MT5 login, MT5 password and MT5 server against the details for this account before retrying.{% endif %} {% if connection.next_attempt_at %}Retry available from {{ connection.next_attempt_at|utcstamp }} UTC.{% endif %}</p>{% endif %}
     {% elif connection.checking %}<p class="notice" role="status">Checking the MT5 login. Refresh the status to see the result.</p>
     {% elif connection.code == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ connection.code|connection_label }}</p>
-    {% elif connection.code == 'DEMO_LOGIN_VERIFIED' or connection.code == 'LIVE_LOGIN_VERIFIED' %}<p class="notice" role="status">{{ connection.code|connection_label }}.</p>
     {% elif connection.failures %}<p class="error" role="alert"><strong>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}MT5 login rejected{% else %}Last verification failed{% endif %}</strong> {{ connection.code|connection_label }}</p>
     {% endif %}
   </div>
 
     {% if saved_type_error %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="correct-type"><input type="hidden" name="environment" value="{% if account.environment == 'demo' %}live{% else %}demo{% endif %}"><button type="submit" class="button primary">Change to {% if account.environment == 'demo' %}Real{% else %}Demo{% endif %}</button></form><p>Your account keeps its slot. Verify your login after correcting the type.</p><a class="panel-action danger" href="{% url 'account-removal' account.pk %}">Remove failed registration</a>
     {% elif not prepared %}
-      <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. SignalDesk will reserve a dedicated terminal on an available host.</p>
+      <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. TradeHum will reserve a dedicated terminal on an available host.</p>
       {% include 'portal/account_credentials_form.html' %}
     {% elif not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' %}
       <h3>{% if connection.credentials_saved %}Update MT5 credentials{% else %}Save your MT5 credentials{% endif %}</h3>
       {% include 'portal/account_credentials_form.html' %}
     {% else %}
-      {% if connection.code == 'LIVE_LOGIN_VERIFIED' %}<h2>Real MT5 login verified</h2><p>Last verified {{ connection.verified_at|utcstamp }} UTC. Review entry checks below. Activation uses real funds.</p>
-      {% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}<p class="account-kicker">Verified demo connection</p><h2>Demo login verified</h2><p>Last verified {{ connection.verified_at|utcstamp }} UTC. Review entry checks below for trading readiness.</p>
+      {% if connection.code == 'LIVE_LOGIN_VERIFIED' %}<h3 class="verified-heading">Real MT5 login verified</h3><p class="verified-date">Last verified {{ connection.verified_at|utcstamp }} UTC</p><p>Activating this account enables trading with real funds.</p>
+      {% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}<h3 class="verified-heading">Demo login verified</h3><p class="verified-date">Last verified {{ connection.verified_at|utcstamp }} UTC</p>
       {% elif connection.failures and not connection.checking %}
         <p class="connection-state failed">Verification failed</p>
         <h2>Check the MT5 connection</h2>
         {% if connection.code == 'MT5_CONNECTION_FAILED' %}<p>Check the exact server and login against your broker’s account page. Retry verification when available. If it fails again, ask the owner to check the Windows host.</p>{% endif %}
         {% if connection.code == 'MT5_SESSION_LOGIN_REQUIRED' %}<p>Ask the administrator to check this account’s dedicated MT5 terminal before retrying verification.</p>{% endif %}
-      {% else %}<p class="account-kicker">Step 3 of 3</p><h2>Verify the MT5 connection</h2>
+      {% else %}<h2>Verify the MT5 connection</h2>
       {% endif %}
       {% if connection.checking %}<p>Verification is already in progress. Refresh status to check its result.</p>
       {% elif verification_blocked %}<p>Verification is blocked. {{ connection.code|connection_label }}</p>{% if request.user.is_superuser %}<a class="button primary" href="/controllers/setup/">Review terminal setup</a>{% endif %}
       {% else %}
         {% if connection.next_attempt_at and connection.failures %}<p class="retry-time">Retry available from <strong>{{ connection.next_attempt_at|utcstamp }} UTC</strong></p>{% endif %}
-        <p>Verify the saved MT5 login on this account’s assigned terminal.</p>
+
         <div class="connection-actions">
-        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="primary">{% if connection.failures %}Retry verification{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% elif account.environment == 'live' %}Verify real account (no orders){% else %}Connect and verify demo account{% endif %}</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="{% if connection.verified_at and not connection.failures %}button{% else %}primary{% endif %}">{% if connection.failures %}Retry verification{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% elif account.environment == 'live' %}Verify real account (no orders){% else %}Connect and verify demo account{% endif %}</button></form>
         <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
-        <small>Uses the saved login and password. The first connection can take up to two minutes while MT5 searches for the server.</small></div>
+        {% if not connection.verified_at %}<small>The first verification can take up to two minutes.</small>{% endif %}</div>
       {% endif %}
-      <details class="credential-replacement"><summary>Replace saved credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
+      <details data-edit-modal data-heading="Update MT5 credentials" data-subject="{{ account.label }}" class="credential-replacement"><summary>Replace saved credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>
     {% endif %}
     {% if not prepared or not connection.credentials_saved or connection.code == 'BROKER_LOGIN_REJECTED' or connection.checking or verification_blocked %}
       <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
     {% endif %}
   </section>
-  <div class="connection-context"><aside class="connection-identity" aria-labelledby="terminal-heading">
+  <aside class="connection-identity" aria-labelledby="terminal-heading">
     <header><h2 id="terminal-heading">MT5 account</h2><span>{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span></header>
     <dl>
       <div><dt>Broker</dt><dd>{{ account.broker }}</dd></div>
@@ -64,22 +82,23 @@
       <div><dt>MT5 login</dt><dd>{{ account.masked_login|default:"Unavailable" }}</dd></div>
       <div><dt>MT5 password</dt><dd data-password-state>{% if connection.credentials_saved %}Saved securely{% else %}Not saved yet{% endif %}</dd></div>
     </dl>
-    <a href="/accounts/{{ account.pk }}/">View account details →</a>
+    {% if connection.capabilities %}
+      <details class="contract-specs"><summary>Verified broker capabilities</summary>
+        <dl>
+          <div><dt>Account currency</dt><dd>{{ connection.capabilities.currency|default:"Unavailable" }}</dd></div>
+          <div><dt>Position mode</dt><dd>{{ connection.capabilities.hedging|yesno:"Hedging,Netting or other account mode" }}</dd></div>
+          <div><dt>Tradeable gold contracts</dt><dd>{{ connection.capabilities.tradable_gold_symbols|join:", "|default:"None identified" }}</dd></div>
+        </dl>
+      </details>
+    {% endif %}
+    <nav class="identity-links" aria-label="Account information">
+      <a href="/accounts/{{ account.pk }}/">View account details →</a>
+      {% if connection.code == 'DEMO_LOGIN_VERIFIED' or connection.code == 'LIVE_LOGIN_VERIFIED' %}<a href="#section-entry-checks">Review entry checks ↓</a>{% endif %}
+    </nav>
   </aside>
-  {% if account.effective_partner_status %}<section id="partner-check" aria-live="polite">
-    {% with proof=account.partner_feedback %}
-    <div class="partner-result" data-partner-result="{{ account.pk }}" data-state="{{ proof.state }}">
-      <h2 data-partner-title>{{ proof.title }}</h2>
-      <p data-partner-detail>{{ proof.detail }}</p>
-      <a class="button" data-partner-recover href="/forgot-password/" {% if proof.state != 'conflict' %}hidden{% endif %}>Recover your original profile</a>
-    </div>
-    {% endwith %}
-  </section>{% endif %}
-  </div></div>
-  {% if connection.capabilities %}<section class="panel"><h2>Verified broker capabilities</h2>
-    <p>{{ connection.capabilities.currency }} · {{ connection.capabilities.hedging|yesno:"Hedging,Netting or other account mode" }}</p><p>Tradeable gold contracts: {{ connection.capabilities.tradable_gold_symbols|join:", "|default:"None identified" }}</p></section>{% endif %}
+  </div>
   {% if connection.code == 'DEMO_LOGIN_VERIFIED' or connection.code == 'LIVE_LOGIN_VERIFIED' %}
-    <a href="#section-entry-checks" class="text-link">Review entry checks ↓</a>
+
     {% include 'portal/account_readiness.html' %}
   {% endif %}
   <details class="setup-reference"><summary>Connection history{% if request.user.is_superuser %} &amp; commands{% endif %}</summary>

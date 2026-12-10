@@ -79,6 +79,15 @@ class ControllerStreamTests(TestCase):
         self.traces = []
         self.addCleanup(self.save_trace)
 
+    def test_controller_reuses_one_broker_snapshot_in_reconciliation(self):
+        self.f.emit('OPEN GOLD BUYS', 1)
+        self.assertEqual(len(self.f.n.sends), 2)
+        with patch.object(self.f.b, 'snapshot', wraps=self.f.b.snapshot) as snapshot:
+            self.f.c.reconcile()
+        snapshot.assert_called_once_with(require_fresh_quote=False, closed_proofs={})
+        self.assertEqual(len(self.f.c.result['positions']), 2)
+        self.assertEqual(len(self.f.n.sends), 2)
+
     def save_trace(self):
         if os.environ.get('P2_STREAM_RESULTS'):
             folder = Path(os.environ['P2_STREAM_RESULTS'])
@@ -372,11 +381,11 @@ class ControllerStreamTests(TestCase):
             if not enabled or fired:
                 return original(**kwargs)
             evidence = f.b.evidence
-            def close_during_read(request):
+            def close_during_read(request, **kwargs):
                 if not fired:
                     fired.append(True)
                     f.n.close(0, 6)
-                return evidence(request)
+                return evidence(request, **kwargs)
             with patch.object(f.b, 'evidence', side_effect=close_during_read):
                 return original(**kwargs)
         with patch.object(f.b, '_snapshot_once', side_effect=snapshot):
@@ -442,11 +451,13 @@ class ControllerStreamTests(TestCase):
         f = self.f
         def lose_ack():
             f.behavior = 'lost'
+            self.price(2998, 2998.2)  # short runner can protect entry after TP1
         self.run_stream([self.message(1, 'OPEN GOLD SELLS'),
                          self.message(2, 'Close TP1 here', 1, lose_ack),
                          self.message(3, 'OPEN GOLD SELLS')], complete=False)
         self.assert_state(4, 3)
-        self.assertEqual(len(f.calls), 1)  # The requested TP1 close, exactly once.
+        self.assertEqual(sum(r['action'] != f.m.TRADE_ACTION_SLTP for r in f.calls), 1)
+        self.assertEqual(sum(r['action'] == f.m.TRADE_ACTION_SLTP for r in f.calls), 1)
         from trading_app.p2.demo.management_execution import read
         self.assertTrue(all(a['status']=='CONFIRMED' for a in read(f.b)['actions'].values()))
         self.assertEqual(len(f.calls),len({(r['position'],r['action']) for r in f.calls}))

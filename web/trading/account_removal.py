@@ -55,14 +55,22 @@ def confirm_removal(actor, account, label):
     """The panel and the owner CLI both refresh the approved account's broker evidence."""
     from operations.account_configuration import reconcile
     from operations.automation import preset_for
+    from operations.terminal_capacity import verification_slot
+    from .account_lock import account_change
 
-    if label == account.label:
+    with account_change(account.pk):
+        account = TradingAccount.visible_to(actor).get(pk=account.pk)
+        if not actor.is_active or label != account.label:
+            raise ValidationError('Type the account label to confirm deletion.')
         cfg = op.AccountConfiguration.objects.filter(account=account, state='APPROVED').first()
         if cfg:
-            checked = reconcile(preset_for(account).actor, account.pk, cfg.pk)
-            if checked.recovery_result.get('status') != 'ACCOUNT_RECONCILED_START_SEPARATELY':
-                raise ValidationError(checked.code)
-    cleanup = remove(actor, account.pk, label)
+            with verification_slot(account.pk):
+                checked = reconcile(preset_for(account).actor, account.pk, cfg.pk)
+                if checked.recovery_result.get('status') != 'ACCOUNT_RECONCILED_START_SEPARATELY':
+                    raise ValidationError(checked.code)
+                cleanup = _remove(actor, account.pk, label)
+        else:
+            cleanup = _remove(actor, account.pk, label)
     return bool(cleanup and op.TerminalCleanup.objects.filter(pk=cleanup.pk).exists())
 
 

@@ -64,11 +64,16 @@ def install_broker_policy(actor,template_id,raw,*,renew=False):
     if broker==provisioning.SHARED_BASE and policy['source_clock']!='utc':
         raise ValidationError('A shared default needs a UTC feed. Publish a server-specific policy for a different broker clock.')
     from .gateway_tls import status
-    if policy['origin']!=status()['origin']:raise ValidationError('The policy must use this node’s trusted gateway.')
+    from worker_gateway.models import HostConnection
+    from django.conf import settings
+    remote=HostConnection.objects.filter(host=template.host).exists()
+    expected_origin=settings.REMOTE_WORKER_ORIGIN if remote else status()['origin']
+    if not expected_origin or policy['origin']!=expected_origin:raise ValidationError('The policy must use this node’s trusted gateway.')
     manifest=deepcopy(policy)
+    from .remote_runtime import WORKSPACE
     manifest.update(binding=dict(account_id=str(uuid4()),identity_fingerprint='0'*64,
-        terminal_path=str(provisioning.template_path(template))),key_id=str(uuid4()),
-        workspace=str(config.runtime_root()/'workspaces'),expires_at=(timezone.now()+timedelta(hours=1)).isoformat())
+        terminal_path=(r'C:\ProgramData\TradeHum\worker\broker\terminal64.exe' if remote else str(provisioning.template_path(template)))),key_id=str(uuid4()),
+        workspace=WORKSPACE if remote else str(config.runtime_root()/'workspaces'),expires_at=(timezone.now()+timedelta(hours=1)).isoformat())
     config.inspect_manifest(manifest)
     scope=provisioning.SHARED_BASE
     if template.broker==provisioning.SHARED_BASE and broker!=provisioning.SHARED_BASE:
@@ -87,13 +92,16 @@ def connection_template(account):
     reviewed=BrokerAutomationPreset.objects.filter(server=server,template__broker=broker,actor__is_active=True,actor__is_superuser=True).exists()
     if not (reviewed or provisioning.directory_server(account)):
         raise ValidationError('Choose a broker directory server name. Network addresses and unrelated server names cannot be used.')
-    choices=BrokerTerminalTemplate.objects.filter(broker__in=(broker,provisioning.SHARED_BASE),host__enabled=True,
+    choices=BrokerTerminalTemplate.objects.filter(broker__in=(broker,provisioning.SHARED_BASE),host__enabled=True,host__mode='mt5_readonly',
         actor__is_active=True,actor__is_superuser=True).select_related('host','actor').order_by('host_id')
     preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
     if preparation:choices=choices.filter(pk=preparation.template_id)
+    from .capacity import fits
     for template in sorted(choices,key=lambda t:t.broker==provisioning.SHARED_BASE):
-        if preparation or template.host.slots.count()<template.host.capacity:return template
-    raise ValidationError('No prepared Windows terminal is available for this broker.')
+        if preparation or fits(template.host, account):return template
+    if choices:
+        raise ValidationError(provisioning.FULL_HOST)
+    raise ValidationError(provisioning.FULL_HOST)
 
 
 def preset_for(account):
@@ -105,7 +113,8 @@ def preset_for(account):
     if preparation:
         choices=choices.filter(template_id=preparation.template_id)
     server=account.server.casefold()
-    available=[p for p in choices if preparation or p.template.host.slots.count()<p.template.host.capacity]
+    from .capacity import fits
+    available=[p for p in choices if preparation or fits(p.template.host, account)]
     available=[p for p in available if p.template.broker!=provisioning.SHARED_BASE or
                str(p.policy.get('settings',{}).get('broker_name','')).casefold() in (broker,provisioning.SHARED_BASE)]
     available.sort(key=lambda p:p.template.broker==provisioning.SHARED_BASE)
@@ -129,7 +138,7 @@ def preset_for(account):
     # apply only after verifying this server through its trusted terminal template.
     for preset in available:
         if preset.server=='*' and connection_template(account).pk==preset.template_id:return preset
-    raise ValidationError('No available Windows terminal slot with a reviewed policy for this broker and server.')
+    raise ValidationError(provisioning.FULL_HOST)
 
 
 def ensure_provisioned(account,preset):
@@ -164,7 +173,7 @@ def verified_manifest(account,preset):
     manifest['settings_digest']=hashlib.sha256(config.encoded(manifest['settings'])+b'\n').hexdigest()
     manifest.update(binding={'account_id':str(account.pk),'identity_fingerprint':account.identity_fingerprint,
                  'terminal_path':account.terminalpreparation.slot.terminal_path, 'environment':account.environment},
-        key_id=key['key_id'],workspace=str(config.runtime_root()/'workspaces'),
+        key_id=key['key_id'],workspace=config.manifest_workspace(account),
         expires_at=(min(timezone.datetime.fromisoformat(key['expires_at']), now+timedelta(days=7))).isoformat())
     row=config.stage(preset.actor,account.pk,json.dumps(manifest))
     row=config.prepare(preset.actor,account.pk,row.pk)
@@ -221,8 +230,12 @@ def _resume_locked(actor, account_id, request_id, *, source, reason='Resume requ
     from .managed_host import observed
     if observed(preset.template.host.pk).get('account_resume_supported') is not True:
         raise ValidationError('The trading service has not loaded the new recovery controls yet. The administrator must complete the service update.')
-    state=activities([account])[str(account.pk)]['state']
+    status=activities([account])[str(account.pk)]
+    if status.get('resume_pending'):
+        return 'Recovery is already requested. Waiting for the trading service to process it.'
+    state=status['state']
     if state=='Listening for signals':return 'This account is already listening for signals.'
+    if state=='Waiting for Telegram publisher':return status['message']
     if state in ('Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'):
         return 'Recovery is already in progress. The status below will update automatically.'
     control(actor,account.pk,'resume',request_id,reason,source=source,
@@ -245,6 +258,8 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
         raise ValidationError('An eligible subscription or trial is required for this account.')
     from trading.partner_verification import require_verified
     require_verified(account)
+    from .terminal_capacity import reclaim
+    reclaim(account_id)
     # Recheck an observed broker restriction before starting services or preparing
     # execution. Every new activation also checks live permissions in reconciliation.
     restricted = BrokerEnrollment.objects.filter(account=account, enabled=True,
@@ -254,8 +269,10 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
         result = enrollment.connect_once(verifier, account.pk, activation=True)
         if not result.get('accepted') or result['status'] != verified_code(account):
             raise ValidationError(result.get('reason') or 'MT5 could not verify the current account permissions. Check the connection and retry.')
-        if enrollment.status(actor, account.pk)['capabilities'].get('broker_trading_allowed') is not True:
-            raise ValidationError('ACCOUNT_BROKER_TRADING_DISABLED')
+        from .mt5_permissions import permission_error
+        restriction = permission_error(enrollment.status(actor, account.pk)['capabilities'])
+        if restriction:
+            raise ValidationError(restriction)
     require_execution_services()
     preset=preset_for(account)
     if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
@@ -268,7 +285,9 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
         result=enrollment.connect_once(preset.actor,account.pk)
         if result['status']!=verified_code(account):
             raise ValidationError(result.get('reason') or result['status'])
-    tick(preset.template.host_id)
+    from .remote_runtime import connection
+    if not connection(account_id):
+        tick(preset.template.host_id)
     account.refresh_from_db()
     row=verified_manifest(account,preset)
     checked=config.reconcile(preset.actor,account.pk,row.pk,activate_terminal=True)
@@ -279,8 +298,7 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
     with transaction.atomic():
         if actor.is_superuser:
             PlatformControl.objects.get_or_create(pk=1,defaults={'entries_blocked':False})
-        if not PlatformControl.objects.filter(pk=1,entries_blocked=False).exists():
-            raise ValidationError('The owner has stopped new entries for this platform.')
+        # Starting a worker also enables management. Each new order requires its own grant.
         event=control(actor,account.pk,'start',uuid4(),reason,source=source,
                       own_account=actor.pk==account.owner_id)
     # The scheduler-owned host checks committed intent before opening workers.

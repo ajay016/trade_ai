@@ -8,15 +8,28 @@ from operations import views as operations_views
 from accounts import identity
 from billing import payment_views
 from billing import crypto_views
+from billing import customer_access_views
+from billing import website_policies
 from billing import operations_views as billing_operations
 
 urlpatterns = [
+    path('billing/customer-access/', customer_access_views.manage, name='manage-customer-access'),
+    path('billing/customer-access/<str:kind>/customers/', customer_access_views.customer_options, name='access-customer-options'),
+    path('billing/free-account/', customer_access_views.free_selection, name='choose-free-account'),
+    path('exness-partner/', website_policies.public, {'slug': 'exness-partner'}, name='website-exness-partner'),
+    path('about/', website_policies.public, {'slug': 'about'}, name='website-about'),
+    path('terms/', website_policies.public, {'slug': 'terms'}, name='website-terms'),
+    path('privacy/', website_policies.public, {'slug': 'privacy'}, name='website-privacy'),
+    path('refunds/', website_policies.public, {'slug': 'refunds'}, name='website-refunds'),
+    path('workspace/policies/', website_policies.manage, name='manage-policies'),
+    path('workspace/policies/<slug:slug>/', website_policies.edit, name='edit-policy'),
     path('billing/processing/', billing_operations.maintenance),
     path('billing/invoices/<uuid:invoice_id>/refund/', billing_operations.refund),
     path('billing/invoices/<uuid:invoice_id>/activate/', billing_operations.activation),
     path('billing/subscriptions/<uuid:subscription_id>/change/', billing_operations.change),
     path('payments/nowpayments/ipn/', crypto_views.ipn),
-    path('billing/invoices/<uuid:invoice_id>/crypto/', crypto_views.payment),
+    path('billing/invoices/<uuid:invoice_id>/crypto/', crypto_views.payment, name='invoice-checkout'),
+    path('billing/invoices/<uuid:invoice_id>/result/', crypto_views.payment_result, name='invoice-result'),
     path("", include("portal.urls")),
     path("api/v1/payments/", payment_views.workspace),
     path("api/v1/payments/claims/", payment_views.claims),

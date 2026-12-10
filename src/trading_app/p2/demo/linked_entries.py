@@ -4,7 +4,7 @@ from trading_app.p2.demo.workflow_binding import capture
 from trading_app.p2.demo.workflow_execution import context
 from trading_app.p2.shadow.inputs import fingerprint, timestamp
 from trading_app.p2.signals.pipeline import observation_from_row
-from trading_app.p2.signals.workflow import entry_marker, entry_mode
+from trading_app.p2.signals.workflow import ENTRY_MARKER_SECONDS, entry_marker, entry_mode, is_entry_marker, understand
 
 
 def direction_conflict(operations, side, role):
@@ -17,7 +17,27 @@ def direction_conflict(operations, side, role):
     return False
 
 
+def possible_marker(journal, row):
+    """Only an earlier causal marker inside the linkage window can require ownership resolution."""
+    current = row['observation']
+    source_at = max(timestamp(current['published_at']), timestamp(current.get('edited_at') or current['published_at']))
+    observed_at = timestamp(current['observed_at'])
+    for prior in journal.rows.values():
+        obs = prior['observation']
+        if (prior['provider_id'] != row['provider_id'] or obs['chat_id'] != current['chat_id']
+                or not obs['published_at'] or timestamp(obs['observed_at']) > observed_at):
+            continue
+        at = max(timestamp(obs['published_at']), timestamp(obs.get('edited_at') or obs['published_at']))
+        if 0 < (source_at - at).total_seconds() <= ENTRY_MARKER_SECONDS:
+            intent = understand(observation_from_row(prior), prior['provider_id'])
+            if any(is_entry_marker(op.action, op.condition) for op in intent.operations):
+                return True
+    return False
+
+
 def resolve(controller, row):
+    if not possible_marker(controller.journal, row):
+        return None
     w,record=context(controller,row)
     events=[e for e in w.state['events'] if e is not record]
     at=timestamp(record['context_at']);mode=entry_mode(events,at)

@@ -106,6 +106,21 @@ class UnsentStreamTests(TestCase):
     def test_first_confirmed_second_expired_preserves_partial_success(self):
         p,q=self.inject({2},11)
         with p,q:self.sequence(['CONFIRMED','P2_MANAGEMENT_EXPIRED'])
+        from trading_app.p2.demo.account_messages import recorded_decision
+        report=recorded_decision(self.f.c,self.s.saved[2])
+        self.assertEqual(set(report['management']),{'TP1_PROTECTION_CONFIRMED','TP2_PROTECTION_P2_MANAGEMENT_EXPIRED'})
+
+    def test_product_details_confirm_each_allocation_without_duplicate_previews(self):
+        from trading_app.p2.demo.account_messages import recorded_decision
+        f=self.f
+        f.emit('OPEN GOLD BUYS',1)
+        with patch.object(f.b,'protection_preflight_at_send',True,create=True),patch.object(
+                f.c,'preview_management',side_effect=AssertionError('redundant preview')):
+            event=f.emit('NEW TRADE IDEA\nBUY GOLD @ 3001\nTP1: 3010\nTP2: 3020\nSL: 2981\nTrade accordingly and only trade with money you can afford to LOSE',2,reply_to_message_id=1)
+        report=recorded_decision(f.c,event)
+        self.assertEqual(set(report['management']),{'TP1_PROTECTION_CONFIRMED','TP2_PROTECTION_CONFIRMED'},report)
+        batch=next(iter(details(f.c)['details'].values()))
+        self.assertEqual(batch['preview_ms'],{})
 
     def test_both_allocations_refresh_stale_quotes_and_send_once_each(self):
         p,q=self.inject({1,2},float(self.f.b.settings.max_quote_age_seconds)+.1)

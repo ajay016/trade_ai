@@ -49,6 +49,9 @@ class Command(BaseCommand):
                     slot = register_slot(host, o['slot'] or '', o['terminal_path'] or '', account.broker, account.server, account.identity_fingerprint or '')
                     result = {'slot':slot.name, 'host':host.name, 'orders_sent':0}
                 elif action == 'tick':
+                    # The scheduled observer runs even when a supervisor loaded before an update is still serving.
+                    from operations.terminal_capacity import release_stopped
+                    release_stopped(host)
                     result = tick(host.pk)
                 else:
                     self.stdout.write('READ_ONLY_FLEET: Ctrl+C stops this observer; trading and MT5 are unchanged.')

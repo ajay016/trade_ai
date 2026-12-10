@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Packages — SignalDesk</title>
+  <meta name="description" content="SignalDesk packages: a 7-day free trial, monthly plans from 1 to 10 accounts, SignalDesk Align profit sharing, and Enterprise. Same features on every plan.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F1EEDB" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+  <script src="js/theme-init.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- Icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 12h10M11 6l6 6-6 6M20 5v14"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.4v.1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="logo" viewBox="0 0 32 32">
+    <defs>
+      <linearGradient id="lg-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="32" height="32" rx="9" fill="#FF5A1F"/>
+    <rect width="32" height="32" rx="9" fill="url(#lg-sheen)"/>
+    <g fill="none" stroke="#121417" stroke-width="2.4" stroke-linecap="round">
+      <path d="M11 16c4 0 5-6.5 10.5-6.5M11 16h10.5M11 16c4 0 5 6.5 10.5 6.5"/>
+    </g>
+    <circle cx="9" cy="16" r="3" fill="#121417"/>
+    <circle cx="23" cy="9.5" r="1.9" fill="#121417"/><circle cx="23" cy="16" r="1.9" fill="#121417"/><circle cx="23" cy="22.5" r="1.9" fill="#121417"/>
+  </symbol>
+</svg>
+
+<header class="site-header" data-header>
+  <div class="wrap nav">
+    <a class="brand" href="index.html" aria-label="SignalDesk home">
+      <svg class="brand__mark" aria-hidden="true"><use href="#logo"/></svg>
+      SignalDesk
+    </a>
+    <nav class="nav__links" aria-label="Primary">
+      <a href="index.html#how">How it works</a>
+      <a href="packages.html" aria-current="page">Packages</a>
+      <a href="index.html#controls">Your controls</a>
+      <a href="index.html#faq">Questions</a>
+    </nav>
+    <div class="nav__actions">
+      <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
+        <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      </button>
+      <a class="btn btn--ghost btn--sm nav__signin" href="#signin">Sign in</a>
+      <a class="btn btn--primary btn--sm nav__cta" href="#signup">Start free trial</a>
+      <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="mobile-menu" aria-label="Open menu" data-menu-btn>
+        <span class="bars" aria-hidden="true"><span class="bar"></span><span class="bar"></span><span class="bar"></span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobile-menu" data-menu>
+  <nav aria-label="Mobile">
+    <a href="index.html#how">How it works <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="packages.html">Packages <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="index.html#controls">Your controls <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="index.html#faq">Questions <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+  </nav>
+  <div class="mobile-menu__actions">
+    <a class="btn btn--primary btn--block" href="#signup">Start the 7-day free trial</a>
+    <a class="btn btn--secondary btn--block" href="#signin">Sign in</a>
+  </div>
+</div>
+
+<main id="main">
+
+  <!-- ============ PAGE HERO ============ -->
+  <section class="page-hero" aria-labelledby="pk-hero">
+    <div class="wrap page-hero__grid">
+      <div style="display:grid;gap:22px">
+        <span class="eyebrow reveal">Packages · USD</span>
+        <h1 class="display reveal" id="pk-hero" style="--d:.06s">Pay for the accounts you run. Nothing else changes.</h1>
+        <p class="lede reveal" style="--d:.12s">Every plan has every feature. Plans differ only in how many accounts run at once. Start free for 7 days, or join Align and share a slice of profitable days instead.</p>
+        <div class="hero__actions reveal" style="--d:.18s">
+          <a class="btn btn--primary btn--lg" href="#signup">Start the 7-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn--secondary btn--lg" href="#picker">Find my plan</a>
+        </div>
+      </div>
+      <ul class="tagline-list reveal" style="--d:.2s">
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Signing up creates your login only — nothing trades until you pick a plan and switch an account on.</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Accounts beyond your plan stay connected with their history. You choose which ones run.</li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>When access ends, new entries stop. History and invoices stay.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ PLANS + FINDER ============ -->
+  <section class="section" id="plans" aria-labelledby="finder-q" style="padding-top:0">
+    <div class="wrap">
+      <div class="trial reveal">
+        <div class="trial__price"><b>$0</b><span>for 7 days</span></div>
+        <div class="trial__body">
+          <h3 class="trial__title">Start with the free trial.</h3>
+          <ul class="trial__facts">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>1 account running</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Every feature included</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One trial per customer</li>
+          </ul>
+        </div>
+        <a class="btn btn--primary btn--lg" href="#signup">Start the 7-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+
+      <div class="finder reveal" id="picker" data-picker>
+        <h2 class="finder__q" id="finder-q">How many accounts will you run?</h2>
+        <div class="finder__controls">
+          <div class="stepper" role="group" aria-label="Number of accounts running at once">
+            <button class="stepper__btn" type="button" data-n-minus aria-label="One fewer account">−</button>
+            <div class="stepper__val">
+              <span class="stepper__num" data-n-num>3</span>
+              <span class="stepper__unit" data-n-unit>accounts at once</span>
+            </div>
+            <button class="stepper__btn" type="button" data-n-plus aria-label="One more account">+</button>
+          </div>
+          <div class="quick" role="group" aria-label="Quick picks">
+            <button type="button" data-n="1" aria-pressed="false">1</button>
+            <button type="button" data-n="2" aria-pressed="false">2</button>
+            <button type="button" data-n="4" aria-pressed="false">4</button>
+            <button type="button" data-n="6" aria-pressed="false">6</button>
+            <button type="button" data-n="8" aria-pressed="false">8</button>
+            <button type="button" data-n="10" aria-pressed="false">10</button>
+            <button type="button" data-n="11" aria-pressed="false">10+</button>
+          </div>
+        </div>
+        <p class="finder__rec" data-rec aria-live="polite"></p>
+      </div>
+
+      <div class="pkgs">
+      <article class="pkg reveal" data-plan="0" style="--d:0.00s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+          <span class="pkg__badge pill pill--brand" data-badge hidden>Best fit</span>
+            <h3 class="pkg__name">Solo</h3>
+            <p class="pkg__acc"><b>1</b> account at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">110</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$110.00 per account</span><span class="pkg__fit" data-fit></span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Solo</a>
+      </article>
+      <article class="pkg reveal" data-plan="1" style="--d:0.06s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+          <span class="pkg__badge pill pill--brand" data-badge hidden>Best fit</span>
+            <h3 class="pkg__name">Duo</h3>
+            <p class="pkg__acc"><b>2</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">150</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$75.00 per account</span><span class="pkg__fit" data-fit></span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Duo</a>
+      </article>
+      <article class="pkg reveal" data-plan="2" style="--d:0.12s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+          <span class="pkg__badge pill pill--brand" data-badge hidden>Best fit</span>
+            <h3 class="pkg__name">Desk</h3>
+            <p class="pkg__acc"><b>4</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">200</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$50.00 per account</span><span class="pkg__fit" data-fit></span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Desk</a>
+      </article>
+      <article class="pkg reveal" data-plan="3" style="--d:0.00s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+          <span class="pkg__badge pill pill--brand" data-badge hidden>Best fit</span>
+            <h3 class="pkg__name">Studio</h3>
+            <p class="pkg__acc"><b>6</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">250</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$41.67 per account</span><span class="pkg__fit" data-fit></span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Studio</a>
+      </article>
+      <article class="pkg reveal" data-plan="4" style="--d:0.06s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+          <span class="pkg__badge pill pill--brand" data-badge hidden>Best fit</span>
+            <h3 class="pkg__name">Portfolio</h3>
+            <p class="pkg__acc"><b>8</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">300</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$37.50 per account</span><span class="pkg__fit" data-fit></span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Portfolio</a>
+      </article>
+      <article class="pkg reveal" data-plan="5" style="--d:0.12s">
+        <div class="pkg__top">
+          <div class="pkg__id">
+          <span class="pkg__badge pill pill--brand" data-badge hidden>Best fit</span>
+            <h3 class="pkg__name">Fleet</h3>
+            <p class="pkg__acc"><b>10</b> accounts at once</p>
+          </div>
+          <div class="pkg__slots" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        </div>
+        <div class="pkg__price"><span class="pkg__cur">$</span><span class="pkg__amt">320</span><span class="pkg__per">/ month</span></div>
+        <div class="pkg__meta"><span>$32.00 per account</span><span class="pkg__fit" data-fit></span></div>
+        <a class="btn btn--secondary btn--block" href="#signup">Choose Fleet</a>
+      </article>
+      </div>
+
+      <div class="offers">
+        <article class="offer reveal" id="align-card">
+          <div class="offer__head"><h3 class="offer__name">SignalDesk Align</h3><span class="pill pill--verified">Profit sharing</span></div>
+          <div class="offer__row">
+            <div class="price"><span class="price__amt">$18</span><span class="price__per">once to join</span></div>
+            <p>Then <b>20% of the day’s net profit</b> from fully closed positions across all accounts — charged only when the day’s net is above $10. Above $10, the 20% applies to the full amount.</p>
+          </div>
+          <dl class="align-example">
+            <div><dt>Day’s net +$10</dt><dd>$0 fee</dd></div>
+            <div><dt>Day’s net +$42</dt><dd>$8.40 fee</dd></div>
+          </dl>
+          <a class="btn btn--secondary" href="#align">Work out an Align fee</a>
+        </article>
+        <article class="offer offer--outline reveal" style="--d:.08s" data-ent>
+          <div class="offer__head"><h3 class="offer__name">Enterprise</h3><span class="fine">Custom terms</span></div>
+          <p>More than 10 accounts, or terms of your own.</p>
+          <ul class="plan__list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Account count agreed with you</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Every feature, same as every plan</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>History and invoices kept, as on every plan</li>
+          </ul>
+          <a class="btn btn--secondary" href="#contact-sales">Contact sales <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </article>
+      </div>
+      <div class="pay-note">
+        <span><svg class="icon" aria-hidden="true"><use href="#i-card"/></svg>Payment methods are shown on your invoice.</span>
+        <span>All prices in USD · same features on every plan.</span>
+      </div>
+
+      <div class="features reveal">
+        <h3>Included in every plan</h3>
+        <ul style="display:grid;gap:10px">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Automation on/off per account</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Equity-based lot rules per account</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Entry and spread limits</li>
+        </ul>
+        <ul style="display:grid;gap:10px">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Every decision logged, with the reason</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Login and account-type checks on connection</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>History and invoices kept after access ends</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ALIGN ============ -->
+  <section class="section inverse" id="align" aria-labelledby="align-title">
+    <div class="section__glow" aria-hidden="true"></div>
+    <div class="wrap" style="position:relative">
+      <div class="section__head section__head--split">
+        <div style="display:grid;gap:18px">
+          <span class="eyebrow reveal">SignalDesk Align · profit sharing</span>
+          <h2 class="h2 reveal" id="align-title">$18 to join. Then a fee only on days that end above $10.</h2>
+        </div>
+        <p class="lede reveal" style="--d:.1s">Instead of a monthly price, Align takes 20% of the day’s net profit from fully closed positions across all your accounts — and nothing on days at $10 or below.</p>
+      </div>
+
+      <div class="calc">
+        <div class="calc__panel reveal" data-calc>
+          <label for="net" style="font-weight:620">Day’s net profit from fully closed positions</label>
+          <div class="money"><span aria-hidden="true">$</span><input id="net" type="number" inputmode="decimal" step="0.01" value="42" data-net aria-describedby="net-help"></div>
+          <div class="quick" role="group" aria-label="Example days">
+            <button type="button" data-set-net="-30" aria-pressed="false">−$30</button>
+            <button type="button" data-set-net="10" aria-pressed="false">+$10</button>
+            <button type="button" data-set-net="42" aria-pressed="false">+$42</button>
+            <button type="button" data-set-net="150" aria-pressed="false">+$150</button>
+          </div>
+          <p class="fine" id="net-help">Enter any figure to see how the fee is worked out. It’s a calculator, not a forecast.</p>
+          <ul class="rules">
+            <li><b>Closed positions only</b>Open positions don’t count toward the day.</li>
+            <li><b>Across all accounts</b>The day’s net is summed over every account.</li>
+            <li><b>$10 or less → $0</b>No fee on days at or below $10.</li>
+            <li><b>Above $10 → 20% of all of it</b>Not just the part above $10.</li>
+          </ul>
+        </div>
+        <div class="calc__result reveal" style="--d:.08s" aria-live="polite">
+          <span class="rec__label">Align fee for this day</span>
+          <div class="calc__fee" data-fee>$8.40</div>
+          <p class="calc__why" data-why>Above $10, so 20% applies to the full $42.00 → $8.40.</p>
+          <dl class="calc__rows">
+            <div><dt>Day’s net</dt><dd data-row-net>+$42.00</dd></div>
+            <div><dt>Charge threshold</dt><dd>above $10.00</dd></div>
+            <div><dt>Rate</dt><dd data-row-rate>20% of the full amount</dd></div>
+            <div><dt>Fee</dt><dd data-row-fee>$8.40</dd></div>
+          </dl>
+          <p class="fine">Plus a one-time $18 to join. Illustrative figures — trading can lose money.</p>
+          <a class="btn btn--primary" href="#signup" style="justify-self:start">Join Align <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BILLING FAQ ============ -->
+  <section class="section" id="billing-faq" aria-labelledby="bfaq-title">
+    <div class="wrap faq-grid">
+      <div class="section__head">
+        <span class="eyebrow reveal">Billing questions</span>
+        <h2 class="h2 reveal" id="bfaq-title">Before you pay.</h2>
+        <p class="lede reveal">Short answers about plans, the trial and Align.</p>
+      </div>
+      <div class="faq reveal">
+        <details name="bfaq" open>
+          <summary>Do plans differ in features?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer"><b>No.</b> Every plan has the same features. Plans differ only in how many accounts run at once.</div>
+        </details>
+        <details name="bfaq">
+          <summary>Does signing up charge me or start trading?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">Neither. Signing up creates your login. You pick the trial or a package, connect an account and switch it on yourself.</div>
+        </details>
+        <details name="bfaq">
+          <summary>How does the free trial work?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">$0 for 7 days with 1 account running and every feature included. There’s one trial per customer.</div>
+        </details>
+        <details name="bfaq">
+          <summary>What if I connect more accounts than my plan covers?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">All your accounts and their history stay. You choose which ones run, up to your plan’s number.</div>
+        </details>
+        <details name="bfaq">
+          <summary>How is the Align fee worked out?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">Take the day’s net profit from fully closed positions across all your accounts. If it’s $10 or less, the fee is $0. If it’s above $10, the fee is 20% of the full amount — so +$42 means an $8.40 fee. Joining costs $18 once.</div>
+        </details>
+        <details name="bfaq">
+          <summary>How do I pay?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">Payment methods are shown on your invoice. All prices are in USD.</div>
+        </details>
+        <details name="bfaq">
+          <summary>What happens when access ends?<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">New entries stop. History and invoices stay available.</div>
+        </details>
+        <details name="bfaq">
+          <summary>I need more than 10 accounts.<span class="pm" aria-hidden="true"></span></summary>
+          <div class="answer">That’s Enterprise. <a href="#contact-sales">Contact sales</a> and we’ll agree the account count and terms with you.</div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FINAL CTA ============ -->
+  <section aria-labelledby="cta-title">
+    <div class="wrap">
+      <div class="cta reveal">
+        <span class="pill pill--live"><span class="pill__dot"></span>7 days · 1 account · $0</span>
+        <h2 class="h2" id="cta-title">Your channel already sends the signals.</h2>
+        <p>Start with the free trial. Pick a package when you know how many accounts you want running.</p>
+        <div class="cta__actions">
+          <a class="btn btn--primary btn--lg" href="#signup">Start the 7-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <a class="btn btn--secondary btn--lg" href="#signin">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer__grid">
+      <div class="footer__brand">
+        <a class="brand" href="index.html"><svg class="brand__mark" aria-hidden="true"><use href="#logo"/></svg>SignalDesk</a>
+        <p>Your Telegram signal channel, carried out on your own Exness MT5 accounts — each with its own rules and its own record.</p>
+      </div>
+      <div class="footer__col">
+        <h4>Product</h4>
+        <ul>
+          <li><a href="index.html#how">How it works</a></li>
+          <li><a href="index.html#controls">Your controls</a></li>
+          <li><a href="packages.html">Packages</a></li>
+          <li><a href="index.html#faq">Questions</a></li>
+        </ul>
+      </div>
+      <div class="footer__col">
+        <h4>Account</h4>
+        <ul>
+          <li><a href="#signup">Start free trial</a></li>
+          <li><a href="#signin">Sign in</a></li>
+          <li><a href="#contact-sales">Contact sales</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="risk" role="note">
+      <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+      <p><strong>Risk warning.</strong> Trading leveraged products such as gold carries a high risk of loss. SignalDesk carries out signals you choose to follow and does not give investment advice. Examples are illustrative.</p>
+    </div>
+    <div class="footer__base">
+      <span>© <span data-year>2026</span> SignalDesk</span>
+      <span>Exness, MetaTrader and Telegram are trademarks of their owners.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/main.js" defer></script>
+</body>
+</html>

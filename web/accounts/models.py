@@ -4,7 +4,21 @@ from django.db import models
 from django.db.models.functions import Lower
 
 
+class Country(models.Model):
+    code = models.CharField(max_length=2, primary_key=True)
+    name = models.CharField(max_length=120)
+
+    class Meta:
+        ordering = ('name',)
+
+
 class User(AbstractUser):
+    country = models.ForeignKey(Country, null=True, blank=True, on_delete=models.PROTECT)
+
+    @property
+    def workspace_name(self):
+        return self.get_full_name() or self.email.partition('@')[0] or self.get_username()
+
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     email = models.EmailField(unique=True)
     timezone = models.CharField(max_length=64, default="UTC")
@@ -21,6 +35,14 @@ class LoginAttempt(models.Model):
     key = models.CharField(max_length=64, unique=True)
     failures = models.PositiveIntegerField(default=0)
     window_started_at = models.DateTimeField()
+
+
+class EmailLoginCode(models.Model):
+    user = models.OneToOneField(User, primary_key=True, on_delete=models.CASCADE)
+    challenge_id = models.CharField(max_length=32)
+    sent_at = models.DateTimeField()
+    digest = models.CharField(max_length=64, editable=False)
+    expires_at = models.DateTimeField()
 
 
 class RootAuthenticator(models.Model):

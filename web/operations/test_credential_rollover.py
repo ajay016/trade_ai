@@ -118,6 +118,21 @@ class RolloverTests(EntryAccessFixtures,TestCase):
         self.a.save(update_fields=['channel_lot_increases'])
         self.assertTrue(self.renew()['channel_lot_increases'])
 
+    def test_owner_lease_rolls_key_and_renews_policy_without_preset(self):
+        self.a.owner=self.root
+        self.a.save(update_fields=['owner'])
+        result=self.renew()
+        self.approval.refresh_from_db()
+        self.assertGreater(self.approval.expires_at,self.key.expires_at)
+        self.assertEqual(result['policy_expires_at'],self.approval.expires_at.isoformat())
+        self.assertEqual(result['epoch'],self.lease.epoch)
+        self.assertEqual(result['orders_sent'],0)
+        row=AccountConfiguration.objects.get(account=self.a,state='APPROVED')
+        self.assertEqual(row.manifest,{**self.manifest,'expires_at':result['policy_expires_at'],
+                                       'key_id':result['credential_rollover']['key_id']})
+        self.renew(result['credential_rollover']['key_id'])
+        self.assertEqual(AccountConfiguration.objects.filter(code='ACCOUNT_PERMISSION_RENEWED').count(),1)
+
     def test_policy_renewal_uses_successor_without_changing_risk(self):
         from .models import BrokerAutomationPreset
         preset=BrokerAutomationPreset.objects.create(template=self.template,server=self.a.server,actor=self.root,
