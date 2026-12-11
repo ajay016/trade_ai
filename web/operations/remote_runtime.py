@@ -36,6 +36,13 @@ def check(action, manifest):
         job.delete()
 
 
+def local_ledger_secret(account_id):
+    import hashlib
+    import hmac
+    from django.conf import settings
+    return hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(),str(account_id).encode(),hashlib.sha256).hexdigest()
+
+
 def payload(row, worker_id, config):
     from .account_configuration import digest
     from .account_credentials import SCOPES
@@ -55,6 +62,7 @@ def payload(row, worker_id, config):
     return {'manifest':manifest,'sha256':row.account.terminalpreparation.template.sha256,
             'accept_vendor_update':accepts_vendor_update(row.pk),
             'secrets':{'identity':identity,'identity_proof':proof,
+                       **({'ledger_secret':local_ledger_secret(row.pk)} if row.local_ledger_origin else {}),
                        'transport':cipher().decrypt(key.encrypted_secret.encode()).decode()}}
 
 

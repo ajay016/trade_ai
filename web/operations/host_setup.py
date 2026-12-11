@@ -55,7 +55,7 @@ def slot_inventory_rows(slots):
         desired=getattr(getattr(account,'accountruntimecontrol',None),'desired',None)
         windows=('Unknown' if paths is None or slot.host.name!=settings.LOCAL_MT5_NODE else
                  'Open' if slot.terminal_path.casefold() in paths else 'Closed')
-        rows.append(dict(machine=slot.host.label, machine_key=slot.host.name, account=account, label=account.label if account else
+        rows.append(dict(has_preparation=bool(prep), imported=bool(prep and prep.code=='EXISTING_OBSERVER_PREPARED'), machine=slot.host.label, machine_key=slot.host.name, account=account, label=account.label if account else
                          cleanup.label if cleanup else slot.name, windows=windows,
                          occupies=not hasattr(slot,'parked'),
                          reserved='Releasing after deletion' if cleanup else 'Released' if hasattr(slot,'parked') else 'In use',

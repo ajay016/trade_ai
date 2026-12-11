@@ -30,6 +30,19 @@ class AccountAdapterTests(TestCase):
         self.calls=[];self.deny_second=False
         self.broker=self.make()
 
+    def test_moved_local_ledger_keeps_account_key_with_scoped_remote_identity(self):
+        import hashlib
+        import hmac
+        scoped=b'new-host-scoped-identity-material'
+        proof=identity_fingerprint(self.settings,123456,scoped)
+        ledger=hmac.new(self.secret,self.binding.account_id.encode(),hashlib.sha256).digest()
+        fresh=AccountNativeBroker(self.source,self.settings,self.binding,self.root,scoped,self.broker.authorize_product,
+            clock=self.clock.now,identity_proof=proof,ledger_secret=ledger)
+        self.assertEqual(fresh.account_key(),self.broker.account_key())
+        with self.assertRaisesRegex(ValueError,'BINDING_CHANGED'):
+            AccountNativeBroker(self.source,self.settings,self.binding,self.root,scoped,self.broker.authorize_product,
+                clock=self.clock.now,identity_proof=proof,ledger_secret=b'x'*32)
+
     def test_discovered_gold_on_another_demo_broker_is_bound_to_the_verified_identity(self):
         from trading_app.p2.demo.product_source import ProductMT5Source
         from trading_app.p2.shadow.quote_capture import CaptureError

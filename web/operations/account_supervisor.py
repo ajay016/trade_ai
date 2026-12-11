@@ -196,6 +196,9 @@ class Supervisor:
             return False
 
     def prepared(self,account_id,host,now,*,close_only=False,for_recovery=False):
+        from .host_transfer import outstanding
+        if outstanding(account_id).exists():
+            raise ValidationError('ACCOUNT_TRANSFER_IN_PROGRESS')
         if AccountConfiguration.objects.filter(account_id=account_id,check_until__gt=now).exists():
             raise ValidationError('ACCOUNT_PREPARATION_BUSY')
         if not (settings.WORKER_GATEWAY_ENABLED and settings.NATIVE_GRANTS_ENABLED and (close_only or settings.LIVE_SIGNALS_ENABLED)):
@@ -248,55 +251,66 @@ class Supervisor:
         except Exception:raise ValidationError('ACCOUNT_CREDENTIAL_UNAVAILABLE') from None
         return path,secret
 
+    @transaction.atomic
+    def observe_child(self,account_id,process,now):
+        row=AccountProcess.objects.select_for_update().filter(pk=account_id,host_id=self.host_id).first()
+        if row is None:
+            # Old process evidence must never overwrite the destination's record.
+            self.children.pop(account_id,None)
+            self.healthy_since.pop(account_id,None)
+            return
+        try:result=process.poll()
+        except OSError:
+            row.state='UNKNOWN';row.code='PROCESS_OBSERVATION_UNAVAILABLE';row.save()
+            AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
+            return
+        if result is None:
+            row.state='RUNNING';row.code='PROCESS_ALIVE_READINESS_SEPARATE'
+            if row.recovery_attempts and account_auto_recovery.healthy_runtime(row,now):
+                since=self.healthy_since.setdefault(account_id,now)
+                if now-since>=timedelta(minutes=5):
+                    row.recovery_attempts=0
+                    account_auto_recovery.event(row,'RECOVERY_BUDGET_RESET_AFTER_HEALTHY_RUN')
+                    self.healthy_since.pop(account_id,None)
+            else:self.healthy_since.pop(account_id,None)
+        else:
+            self.healthy_since.pop(account_id,None)
+            row.state='EXITED';row.exit_code=result
+            failure=child_failure(process)
+            row.code=(failure or account_auto_recovery.exit_reason(row,now)) if result else 'PROCESS_ENDED_CHECK_ACCOUNT_STATUS'
+            if result:account_auto_recovery.event(row,row.code)
+            del self.children[account_id]
+            # A confirmed control-plane outage is not a crashed trading
+            # process budget. Keep a paced read-only recovery path alive
+            # until connectivity returns, even after a long outage. This
+            # cannot authorize a send: reconciliation and a new lease are
+            # still required, and unknown broker effects still block.
+            startup_transport=bool(result and failure=='PRODUCT_GRANT_UNAVAILABLE')
+            broker_transport=bool(result and failure in {
+                'P2_MT5_CONNECTION_FAILED','P2_MT5_ACCOUNT_INFO_UNAVAILABLE','PRODUCT_BROKER_UNAVAILABLE'})
+            # An owned child killed before its first report has no receipt.
+            # Like host loss, permit only reconciliation after lease expiry;
+            # unresolved effects still block the replacement process.
+            interrupted_child=(result and failure is None and row.recovery_attempts<3)
+            if startup_transport or broker_transport or interrupted_child or account_auto_recovery.recoverable_exit(row,now):
+                row.state='RECOVER_WAIT'
+                row.code=('WAITING_FOR_GATEWAY_RECOVERY' if startup_transport else
+                          'WAITING_FOR_BROKER_RECOVERY' if broker_transport else 'WAITING_FOR_READ_ONLY_RECOVERY')
+                row.next_recovery_at=now+timedelta(seconds=60 if startup_transport or broker_transport else 15*(2**row.recovery_attempts))
+                account_auto_recovery.event(row,row.code)
+        row.save()
+
     def step(self):
         host=WorkerHost.objects.get(pk=self.host_id);now=timezone.now()
         # Existing child handles are observed even when the host is disabled.
         for account_id,process in list(self.children.items()):
-            row=AccountProcess.objects.get(pk=account_id)
-            try:result=process.poll()
-            except OSError:
-                row.state='UNKNOWN';row.code='PROCESS_OBSERVATION_UNAVAILABLE';row.save()
-                AccountLease.objects.filter(account_id=account_id).update(expires_at=now)
-                continue
-            if result is None:
-                row.state='RUNNING';row.code='PROCESS_ALIVE_READINESS_SEPARATE'
-                if row.recovery_attempts and account_auto_recovery.healthy_runtime(row,now):
-                    since=self.healthy_since.setdefault(account_id,now)
-                    if now-since>=timedelta(minutes=5):
-                        row.recovery_attempts=0
-                        account_auto_recovery.event(row,'RECOVERY_BUDGET_RESET_AFTER_HEALTHY_RUN')
-                        self.healthy_since.pop(account_id,None)
-                else:self.healthy_since.pop(account_id,None)
-            else:
-                self.healthy_since.pop(account_id,None)
-                row.state='EXITED';row.exit_code=result
-                failure=child_failure(process)
-                row.code=(failure or account_auto_recovery.exit_reason(row,now)) if result else 'PROCESS_ENDED_CHECK_ACCOUNT_STATUS'
-                if result:account_auto_recovery.event(row,row.code)
-                del self.children[account_id]
-                # A confirmed control-plane outage is not a crashed trading
-                # process budget. Keep a paced read-only recovery path alive
-                # until connectivity returns, even after a long outage. This
-                # cannot authorize a send: reconciliation and a new lease are
-                # still required, and unknown broker effects still block.
-                startup_transport=bool(result and failure=='PRODUCT_GRANT_UNAVAILABLE')
-                broker_transport=bool(result and failure in {
-                    'P2_MT5_CONNECTION_FAILED','P2_MT5_ACCOUNT_INFO_UNAVAILABLE','PRODUCT_BROKER_UNAVAILABLE'})
-                # An owned child killed before its first report has no receipt.
-                # Like host loss, permit only reconciliation after lease expiry;
-                # unresolved effects still block the replacement process.
-                interrupted_child=(result and failure is None and row.recovery_attempts<3)
-                if startup_transport or broker_transport or interrupted_child or account_auto_recovery.recoverable_exit(row,now):
-                    row.state='RECOVER_WAIT'
-                    row.code=('WAITING_FOR_GATEWAY_RECOVERY' if startup_transport else
-                              'WAITING_FOR_BROKER_RECOVERY' if broker_transport else 'WAITING_FOR_READ_ONLY_RECOVERY')
-                    row.next_recovery_at=now+timedelta(seconds=60 if startup_transport or broker_transport else 15*(2**row.recovery_attempts))
-                    account_auto_recovery.event(row,row.code)
-            row.save()
+            self.observe_child(account_id,process,now)
         if not host.enabled:
-            AccountLease.objects.filter(account_id__in=self.children).update(expires_at=now)
+            AccountLease.objects.filter(account_id__in=self.children,account__accountworker__slot__host_id=self.host_id).update(expires_at=now)
             return dict(status='HOST_DISABLED',active=len(self.children))
-        query=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).order_by('updated_at')
+        from .models import TerminalTransfer
+        query=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(
+            account_id__in=TerminalTransfer.objects.filter(finished_at=None).values('account_id')).order_by('updated_at')
         launches=0
         for desired in query:
             account_id=desired.account_id
@@ -408,7 +422,7 @@ class Supervisor:
 
     def fence_owned(self):
         """Graceful supervisor exit: revoke new grants, never kill or liquidate."""
-        AccountLease.objects.filter(account_id__in=self.children).update(expires_at=timezone.now())
+        AccountLease.objects.filter(account_id__in=self.children,account__accountworker__slot__host_id=self.host_id).update(expires_at=timezone.now())
         for future in self.recovery_jobs.values():future.cancel()
         if self.owns_recovery_executor:
             self.recovery_executor.shutdown(wait=False,cancel_futures=True)

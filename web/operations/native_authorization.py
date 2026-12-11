@@ -22,7 +22,11 @@ def digest(value):
 
 @transaction.atomic
 def _grant(account_id,worker,epoch,operation,request_digest,account_key,settings_digest,identity,terminal_path,now,close_command=None,*,at=None,additional_digests=()):
-    account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    from .models import TerminalTransfer
+    account = TradingAccount.objects.select_for_update().get(pk=account_id)
+    # Read after acquiring the account lock so a concurrent transfer is visible.
+    if TerminalTransfer.objects.filter(account_id=account_id,finished_at=None).exists():
+        raise ValidationError('ACCOUNT_TRANSFER_IN_PROGRESS')
     control=AccountRuntimeControl.objects.filter(pk=account_id).first()
     emergency=bool(close_command and control and control.desired=='close_only')
     if not control or control.desired not in (('close_only',) if emergency else ('running',)):

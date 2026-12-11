@@ -5,6 +5,8 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 import socket
+import sys
+from urllib.parse import urlsplit
 import ssl
 import threading
 import time
@@ -106,6 +108,8 @@ class GatewayTLSTests(SimpleTestCase):
             self.assertEqual(bundle, (folder/'ca.pem').read_bytes())
 
     def test_running_https_gateway_renews_without_dropping_connection(self):
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[2]/'src'), *sys.path]):
+            from trading_app.p2.gateway_connection import connect_gateway
         today = datetime.now(timezone.utc)
         clock = self.clock(today - timedelta(days=24))
         async def app(scope, receive, send):
@@ -137,9 +141,7 @@ class GatewayTLSTests(SimpleTestCase):
                         clock.now.return_value = today
                         until = time.monotonic() + 8
                         while time.monotonic() < until:
-                            trusted = ssl.create_default_context(cafile=str(folder/'ca.pem'))
-                            with closing(http.client.HTTPSConnection('127.0.0.1', port, context=trusted, timeout=3)) as fresh:
-                                fresh.connect()
+                            with closing(connect_gateway(urlsplit(f'https://127.0.0.1:{port}'), folder/'ca.pem', timeout=3)) as fresh:
                                 served = x509.load_der_x509_certificate(fresh.sock.getpeercert(True))
                             if served.serial_number != cert.serial_number:
                                 break

@@ -2,7 +2,27 @@
 
 Owner review, 9 December 2026. These fix numbers are separate from the deployment phases. Keep a fix open until its acceptance evidence is recorded. This review changed documentation only.
 
-## 11 December · Local implementation and remaining acceptance
+## 11 December · Controlled terminal transfer and capacity cleanup
+
+| Phase | Implementation | Physical evidence still needed |
+| --- | --- | --- |
+| FIX-1 | Open **Windows hosting → Servers & waiting customers**, select the source server, then use **Terminals on this server → Move terminal**. Destinations and transfer history have independent server-side pagination and row numbers. The owner can search destinations and see the current stage. | Review on the main project after its services reload. |
+| FIX-2 | An expired trial loses its trading authority at the lifecycle tick. A private terminal can be shut down. For an imported installation, the host checks the exact executable and file identity before reporting that its process has exited. A running or unidentifiable shared process still occupies its place. | Disconnect PC2, expire a trial, reconnect, and compare the process and slot receipts. |
+| FIX-4.3–4.4 | Cross-host tests cover a paid monthly cancellation through the period boundary, immediate profit-share cancellation, grace, and refunds with and without access revocation. Ended paid requests leave the capacity queue. A full fleet keeps an unpaid customer's unresolved capacity notice. | Verify delivery to an actual paid tester and observe allocation/release on two physical machines. |
+| FIX-5.2 | The native Windows main host or an enrolled worker can move a verified private account to a compatible enrolled worker. The source must pause new assignments. Both machines hold a place while the destination reconciles the original account and journal against MT5. Old credentials and leases lose authority. A rollback before cutover retains the source installation and waits for destination cleanup where necessary. The main Windows publisher remains available for activated remote accounts after its last local account moves. | Demonstrate a controlled demo relocation with exposure, a failure before cutover, and no duplicate broker action on physical hosts. |
+| FIX-5.3 | The disposable Postgres benchmark includes four simultaneous allocators and 50, 500 and 1,000 paid customers competing for ten places. It measures wait for the allocation lock and time to the last commit. | Measure signal receipt to final MT5 submission, sustained broker/worker latency and Windows resource usage with the intended VPS and account count. |
+
+**Owner procedure.** Update the central application and run the matching enrolled worker release. Check the reported running version and a fresh heartbeat on the server detail page. Open the source, click **Pause new assignments**, find the account and click **Move terminal**. Check the confirmation on the destination row and submit. Trading management pauses for that account during the handover. Existing positions and orders remain at the broker. Refresh this page for the result. Use **Roll back transfer** before cutover if restoration is needed. Resume new assignments on the source when it should accept customers again.
+
+**Recovery boundaries.** A saved worker halt requires review on the source. An unrelated or existing destination folder is never adopted during a transfer. A previously occupied destination requires reconciliation before reuse. The old private installation stays on the source disk and its slot is released after a successful move. An unavailable participant can keep a transfer pending until it returns and its identity is verified. Enrollment replacement during an active move requires owner investigation. The transfer refuses an unexpected identity, stale reconciliation, unknown journal file, or changed renewal policy.
+
+**Deployment order.** Operations migration 0039 is additive and was applied to the main project's PostgreSQL on 11 December. Deployments start by applying the migration, then load the matching central web, gateway and native-host code, and finally stage the matching enrolled worker release. Physical Phase 3 is still open. No new environment variable is required.
+
+**Local measurements.** The 57-case PostgreSQL fleet, capacity, transfer and TLS run passed. At 1,000 customers the planner used six queries. One reconciliation allocated ten places and left 990 waiting in 0.507 seconds and 22 SQL queries. With four simultaneous allocator transactions, the slowest lock waits at 50, 500 and 1,000 customers were 0.407, 1.174 and 4.223 seconds. The last commits took 0.515, 1.409 and 5.287 seconds respectively. Other test suites were running on the main PC during these measurements. These timings measure slot allocation. Signal delivery, MT5 submissions and broker fills require separate measurements on the target servers.
+
+**Worker release.** The main project's update catalogue now serves SHA-256 `f9ab073a2cfbcee0c5517872e579a376e479e463c497ff2e2ca56a02942b73f1`. Seven packaged modules matched the working sources. A clean Windows environment imported the worker, transfer and MT5 modules using only the bundled wheels. The PC2-specific owner download was generated and checked against its registered host in memory. No worker was installed or restarted. The main database had zero recorded transfers after publication.
+
+## 11 December · Earlier local implementation and acceptance
 
 | Phase | Available in the main project | Acceptance still open |
 | --- | --- | --- |

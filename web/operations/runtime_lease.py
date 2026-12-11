@@ -19,7 +19,11 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
         or not isinstance(terminal_path,str) or len(terminal_path)>500
         or not PureWindowsPath(terminal_path).is_absolute()):
         raise ValidationError('INVALID_RUNTIME_LEASE')
-    account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    from .models import TerminalTransfer
+    account = TradingAccount.objects.select_for_update().get(pk=account_id)
+    # Read after acquiring the account lock so a concurrent transfer is visible.
+    if TerminalTransfer.objects.filter(account_id=account_id,finished_at=None).exists():
+        raise ValidationError('ACCOUNT_TRANSFER_IN_PROGRESS')
     control=AccountRuntimeControl.objects.filter(pk=account_id).first()
     purpose='close_all' if close_command else 'runtime'
     desired='close_only' if close_command else 'running'
@@ -40,6 +44,11 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
         or settings_digest!=approval.settings_digest or account_key!=approval.account_key
         or PureWindowsPath(terminal_path)!=PureWindowsPath(approval.terminal_path)
         or PureWindowsPath(terminal_path)!=PureWindowsPath(approval.slot.terminal_path)):
+        raise ValidationError('ACCOUNT_EXECUTION_BINDING_CHANGED')
+    from worker_gateway.models import HostConnection, Worker
+    assigned_host = HostConnection.objects.filter(host_id=enrollment.host_id).values_list('worker_id',flat=True).first()
+    if assigned_host and not Worker.objects.filter(pk=worker,host_agent_id=assigned_host,
+            active=True,host_agent__active=True,accounts__pk=account_id).exists():
         raise ValidationError('ACCOUNT_EXECUTION_BINDING_CHANGED')
     if epoch:
         # Renewal cannot resurrect an expired epoch or silently fence a newer worker.

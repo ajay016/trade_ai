@@ -1,3 +1,15 @@
+## 11 December · Moving a private terminal
+
+Run these commands on the central project from the directory containing the web folder. Replace the uppercase placeholders with actual identifiers. The transfer command requests a pause in management for the selected account. The Windows host handles the file and broker checks.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup drain --owner OWNER --name SOURCE
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup transfer --owner OWNER --name DESTINATION --account ACCOUNT_UUID
+```
+
+Use the owner transfer detail for progress. Before completion, the operator can request rollback with `product_host_setup rollback-transfer --owner OWNER --move TRANSFER_UUID`. Restore admission on the source when appropriate with `product_host_setup resume-admission --owner OWNER --name SOURCE`. Run the local transfer regressions with `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_host_transfer operations.test_capacity_reservations operations.test_fleet_scale --parallel 1`. On native Linux use the project Python executable in place of the Windows venv executable.
+
 ## 11 December · Enrolled worker updates and smaller packages
 
 On the main PC, open the trade_ai repository in VS Code and use its PowerShell terminal. In the owner panel open **Windows hosting → Servers & waiting customers**, select the enrolled Windows server and open **Worker software → Download worker update**. The owner CLI exports the same kit. Substitute the actual owner username, registered host name and an unused output file.

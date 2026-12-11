@@ -72,10 +72,12 @@ def park(host, account_id):
             from .trial_release import fence_downgrade
             if not fence_downgrade(release, timezone.now()):
                 return False
+        from .models import TerminalTransfer
+        if TerminalTransfer.objects.filter(account_id=account_id,finished_at=None).exists() and not release:
+            return False
         if not AccountRuntimeControl.objects.filter(pk=account_id,desired='stopped').exists():
             return False
-        prep = TerminalPreparation.objects.filter(pk=account_id,slot__host=host,slot__parked__isnull=True).exclude(
-            code='EXISTING_OBSERVER_PREPARED').first()
+        prep = TerminalPreparation.objects.filter(pk=account_id,slot__host=host,slot__parked__isnull=True).first()
         if not prep:
             return False
         worker = AccountWorker.objects.select_for_update().get(pk=account_id)
@@ -94,11 +96,19 @@ def park(host, account_id):
                 return False
         slot = TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)
         path = safe_path(slot.terminal_path)
-        if path != account_path(host.pk,account_id) or worker.slot_id not in (None,slot.pk):
+        imported = prep.code == 'EXISTING_OBSERVER_PREPARED'
+        if imported and not release:
+            return False
+        if worker.slot_id not in (None,slot.pk) or (not imported and path != account_path(host.pk,account_id)):
             raise ValidationError('Private terminal folder ownership could not be confirmed.')
         if AccountWorker.objects.filter(slot=slot).exclude(pk=account_id).exists():
             raise ValidationError('Another account uses this terminal.')
-        stop_terminal(path)
+        if imported:
+            from .terminal_process import imported_terminal_absent
+            if not imported_terminal_absent(path):
+                return False
+        else:
+            stop_terminal(path)
         ParkedTerminal.objects.create(slot=slot,was_enabled=slot.enabled)
         # Convert the physical slot into a booking on the same machine when a paid
         # allowance covers it. The host lock prevents a competing installation here.
@@ -126,11 +136,12 @@ def release_stopped(host):
     from django.db.models import Q
     rows = TerminalPreparation.objects.filter(slot__host=host,slot__parked__isnull=True).filter(
         Q(account__accountruntimecontrol__desired='stopped') | Q(account__trialterminalrelease__reason='downgrade',
-        account__trialterminalrelease__confirmed_at__isnull=True)).exclude(code='EXISTING_OBSERVER_PREPARED')
+        account__trialterminalrelease__confirmed_at__isnull=True)).filter(~Q(code='EXISTING_OBSERVER_PREPARED') | Q(
+        account__trialterminalrelease__isnull=False, account__trialterminalrelease__confirmed_at__isnull=True))
     for account_id in rows.values_list('account_id',flat=True):
         try:
             park(host,account_id)
-        except (ValidationError,OSError,subprocess.SubprocessError,TradingAccount.DoesNotExist):
+        except (ValidationError,OSError,ValueError,subprocess.SubprocessError,TradingAccount.DoesNotExist):
             logging.getLogger(__name__).warning('Terminal slot release deferred for account %s',account_id)
 
 

@@ -1,3 +1,9 @@
+## 11 December · Terminal handover and cleanup
+
+The rule owner is operations/host_transfer.py. The owner transfer view and product_host_setup command request transfers. The authenticated host sync handles enrolled workers. Operations/local_transfer.py is the native Windows source. Transfer_agent.py and transfer_files.py scope the filesystem work to one account and ticket. Grants, leases, reporting, observer claims, configuration changes, account removal and native supervision consult the same in-progress state. Remote runtime receives only the account-specific proof needed to retain the original journal. Database migration 0039 adds transfer receipts, temporary encrypted parts, worker capability reporting and the per-account ledger origin. Existing rows retain their original behavior.
+
+Owner pages are hosting_server.html and hosting_transfer.html. The customer uses the existing account and invoice screens throughout. Account-level business permissions still come from billing. Capacity.py reconciles expired paid waits, and terminal_capacity.py, terminal_process.py and remote_hosts.py verify imported terminal absence. Test_host_transfer, test_remote_hosts, test_capacity_reservations, test_fleet_scale, the portal browser journey and the native account adapter/TLS tests cover these paths. See the [fleet acceptance register](windows_fleet_fix_register.md).
+
 ## 11 December · Worker release and downgrade lifecycle
 
 Worker packaging uses deploy/windows/publish.py, Update-Worker.ps1 and worker_boot.py. The owner download and product_host_setup CLI share operations/worker_release.py. The enrolled agent and gateway use remote_agent.py and remote_hosts.py to exchange startup evidence. WorkerReleaseReport feeds the fleet directory and server detail. Fresh installs carry the release digest through worker_download.py and Install-Worker.ps1. Existing installations report their digest after they run a release with reporting support.

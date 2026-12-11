@@ -99,6 +99,8 @@ def _remove(actor,account_id,confirmed):
         if (not checked or now-checked>timedelta(minutes=1) or result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
                 or result.get('open_position_count')!=0 or result.get('pending_order_count')!=0):
             raise ValidationError('A fresh, flat broker recovery is required before deleting this account.')
+    if op.TerminalTransfer.objects.filter(account=account,finished_at=None).exists():
+        raise ValidationError('Complete or roll back this account transfer before deletion.')
     slot_ids=set(op.AccountWorker.objects.filter(account=account,slot__isnull=False).values_list('slot_id',flat=True))
     prep = op.TerminalPreparation.objects.select_for_update().filter(account=account).first()
     cleanup = None

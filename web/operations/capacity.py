@@ -110,6 +110,10 @@ def reconcile(at=None):
     queue_many(CapacityNotice.objects.bulk_create(new, batch_size=500), now)
     CapacityNotice.objects.bulk_update(revised, ['required'], batch_size=500)
     account_notices = [item.owner_id for item in notices if item.stage == 'account']
+    from billing.models import Invoice
+    formerly_paid = set(Invoice.objects.filter(subscription__owner_id__in=set(account_notices)-plan.targets.keys(),
+        kind__in=('monthly','joining','package_change'), paid_at__isnull=False)
+        .values_list('subscription__owner_id',flat=True).distinct())
     waiting = defaultdict(set)
     for owner, host in PendingAccountSetup.objects.filter(account__owner_id__in=account_notices,
             state='waiting').values_list('account__owner_id', 'account__windowsseat__host_id'):
@@ -120,6 +124,9 @@ def reconcile(at=None):
             resolved = plan.coverage[item.owner_id] >= plan.targets.get(item.owner_id, 0)
         elif item.stage == 'checkout':
             # Legacy checkout blockers no longer apply. Paid shortages have their own notices.
+            resolved = True
+        elif item.stage == 'account' and item.owner_id in formerly_paid:
+            # The paid request ended. A later subscription starts its own capacity wait.
             resolved = True
         elif item.stage == 'account' and item.owner_id in plan.targets:
             # Notify a paying customer only once a place is reserved specifically for them.

@@ -278,7 +278,7 @@ class Agent:
                 active = marker.read_text(encoding='ascii').strip()
                 target = os.environ.get('TRADEHUM_BOOT_TARGET', active)
                 try:
-                    self.post('release_status', target=target, active=active,
+                    self.post('release_status', target=target, active=active, transfer_protocol=1,
                               outcome='running' if target == active else 'rollback')
                 except Exception as exc:
                     logging.warning('Worker release report deferred: %s', type(exc).__name__)
@@ -320,6 +320,31 @@ class Agent:
             if account not in self.releases:
                 self.releases[account] = self.release_pool.submit(self.release_trial, account,
                     str(UUID(release['revision'])), 'downgrade', not (release['claimed'] or release.get('unstarted') is True))
+        imports = listing.get('imported_releases', [])
+        # A still-running shared installation must not starve the next customer.
+        previous = getattr(self, 'last_import_probe', {})
+        self.last_import_probe = {item['account']:previous.get(item['account'], 0) for item in imports}
+        for item in sorted(imports, key=lambda row:self.last_import_probe[row['account']]):
+            if len(self.releases) >= 2:
+                break
+            account = str(UUID(item['account']))
+            if account not in self.releases and time.monotonic() >= self.last_import_probe[account]:
+                self.last_import_probe[account] = time.monotonic() + 30
+                self.releases[account] = self.release_pool.submit(self.release_import, account,
+                    str(UUID(item['revision'])), item['reason'], item['path'])
+        transfers = listing.get('transfers', [])
+        previous = getattr(self,'transfer_retry',{})
+        self.transfer_retry = {(item['id'],item['phase']):previous.get((item['id'],item['phase']),0)
+                               for item in transfers}
+        for move in transfers:
+            if len(self.releases)>=2:
+                break
+            account = str(UUID(move['account']))
+            key = (move['id'],move['phase'])
+            if account not in self.releases and time.monotonic() >= self.transfer_retry[key]:
+                self.transfer_retry[key] = time.monotonic() + 30
+                from .transfer_agent import run_job
+                self.releases[account] = self.release_pool.submit(run_job,self,move)
         for account in accounts:
             if account in self.releases:
                 continue
@@ -327,6 +352,28 @@ class Agent:
                 self.process(str(UUID(account)))
             except Exception as exc:
                 logging.warning('Account %s: %s',account,type(exc).__name__)
+
+    def release_import(self, account, revision, reason, path):
+        from operations.terminal_process import imported_terminal_absent
+        if reason not in ('trial','downgrade'):
+            return
+        check = self.checks.get(account)
+        if check and not check.done():
+            return
+        if not imported_terminal_absent(path):
+            return
+        proof = dict(account=account,revision=revision,path=path)
+        if self.post('claim_'+reason+'_import', **proof).get('status') != 'RELEASE_AUTHORIZED':
+            return
+        # Fence and stop our own child; the imported MT5 process is externally owned.
+        child = self.children.get(account)
+        if child and child[1].poll() is None:
+            child[1].terminate()
+            child[1].wait(timeout=10)
+        if imported_terminal_absent(path):
+            self.post('confirm_'+reason+'_import', **proof)
+            self.children.pop(account, None)
+            self.checks.pop(account, None)
 
     def release_trial(self, account, revision, reason="trial", needs_observation=True):
         from operations.terminal_process import stop_terminal

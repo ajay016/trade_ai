@@ -87,7 +87,7 @@ def identity_fingerprint(settings,login,secret):
 
 class AccountNativeBroker(NativeBroker):
     requires_100_start_balance = False
-    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow,identity_proof=None):
+    def __init__(self,source,settings,binding,workspace_root,identity_secret,authorize,*,clock=utcnow,identity_proof=None,ledger_secret=None):
         if not isinstance(settings,AccountSettings) or not callable(authorize) or len(identity_secret)<32:
             raise ValueError('PRODUCT_ACCOUNT_ADAPTER_CONFIG_INVALID')
         self.identity_proof=identity_proof
@@ -121,7 +121,10 @@ class AccountNativeBroker(NativeBroker):
                 atomic_json(path,manifest)
         # Distinct product accounts cannot share an engine/native binding even
         # when a caller accidentally supplies the same broker account credentials.
-        secret=hmac.new(identity_secret,binding.account_id.encode(),hashlib.sha256).digest()
+        # A migrated local installation keeps its account-specific ledger signing key.
+        if ledger_secret is not None and (not identity_proof or type(ledger_secret) is not bytes or len(ledger_secret)!=32):
+            raise ValueError('PRODUCT_LEDGER_SECRET_INVALID')
+        secret=ledger_secret or hmac.new(identity_secret,binding.account_id.encode(),hashlib.sha256).digest()
         super().__init__(source,settings,folder/'native.json',folder/'engine.json',secret,
                          clock=clock,pending_enabled=settings.features.pending_enabled,ledger_scope=self._scope)
         self.workspace=folder

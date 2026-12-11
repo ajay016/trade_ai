@@ -53,9 +53,10 @@ urlpatterns += [
     path('controllers/hosts/gateway/', views.host_setup, {'section': 'gateway'}, name='host-gateway'),
     path('controllers/hosts/recovery/', views.host_setup, {'section': 'recovery'}, name='host-recovery'),
 ]
-from .hosting_overview import windows_installer, setup_requests, setup_history, server_detail
+from .hosting_overview import windows_installer, setup_requests, setup_history, server_detail, transfer_account
 urlpatterns += [path("controllers/hosting/requests/<uuid:account_id>/history/", setup_history, name="host-setup-history")]
-urlpatterns += [path("controllers/hosting/servers/<uuid:machine_id>/", server_detail, name="hosting-server")]
+urlpatterns += [path("controllers/hosting/servers/<uuid:machine_id>/", server_detail, name="hosting-server"),
+                path("controllers/hosting/accounts/<uuid:account_id>/transfer/", transfer_account, name="hosting-transfer")]
 urlpatterns += [path("controllers/hosting/requests/", setup_requests, name="host-setup-requests")]
 urlpatterns += [path('controllers/hosts/windows-installer/', windows_installer, name='main-windows-installer')]
 from .hosting_overview import overview as hosting_overview

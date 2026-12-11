@@ -5,7 +5,7 @@ import hmac
 import http.client
 import json
 import os
-import ssl
+from trading_app.p2.gateway_connection import connect_gateway
 import time
 from urllib.parse import urlsplit
 from uuid import UUID,uuid4
@@ -60,18 +60,10 @@ class GrantClient:
         headers={'Content-Type':'application/json','X-Worker-Key':self.key_id,'X-Worker-Timestamp':stamp,
             'X-Worker-Nonce':nonce,'X-Worker-Signature':hmac.new(self.secret.encode(),canonical,hashlib.sha256).hexdigest()}
         url=urlsplit(self.origin)
-        # A private node may trust its own CA without changing machine-wide trust.
-        # Certificate/hostname checks remain mandatory, including on localhost.
         try:
-            context=ssl.create_default_context(cafile=os.environ.get('PRODUCT_WORKER_CA_FILE') or None)
-        except (OSError,ValueError):
-            raise ValueError('PRODUCT_TLS_CA_UNAVAILABLE') from None
-        connection=http.client.HTTPSConnection(url.hostname,url.port or 443,timeout=2,context=context)
-        if url.hostname=='localhost':
-            # Our local gateway listens on IPv4. Dial it directly while leaving
-            # the HTTPS Host header, SNI and certificate validation on localhost.
-            dial=connection._create_connection
-            connection._create_connection=lambda address,*args,**kwargs: dial(('127.0.0.1',address[1]),*args,**kwargs)
+            connection = connect_gateway(url, os.environ.get('PRODUCT_WORKER_CA_FILE'))
+        except (OSError, http.client.HTTPException):
+            raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
         try:
             connection.request('POST',target,body=body,headers=headers)
             response=connection.getresponse();raw=response.read(limit+1)
@@ -92,4 +84,5 @@ class GrantClient:
             raise
         except (OSError,ValueError,TypeError,http.client.HTTPException):
             raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
-        finally:connection.close()
+        finally:
+            connection.close()

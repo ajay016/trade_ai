@@ -44,12 +44,14 @@ class Command(BaseCommand):
         elif options['recovery_task']:
             self.stdout.write(schedule_recovery(host, actor, options['recovery_task']))
         elif options['scheduled']:
-            from operations.models import AccountRuntimeControl
+            from operations.managed_host import active_controls
             if host.enabled and host.name == settings.LOCAL_MT5_NODE:
                 from operations.terminal_capacity import release_stopped
                 release_stopped(host)
-                active = AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped')
+                active = active_controls(host)
                 if not active.exists():
+                    from operations.local_transfer import process_local_moves
+                    process_local_moves(host)
                     from operations.terminal_cleanup import process_cleanup
                     process_cleanup(host)
                     # A settled package can be the first reason to start this host.

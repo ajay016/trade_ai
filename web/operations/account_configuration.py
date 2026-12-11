@@ -96,7 +96,14 @@ def binding(account,value,now):
             raise ValueError
         expiry=datetime.fromisoformat(value['expires_at'])
         if timezone.is_naive(expiry) or expiry<=now:raise ValueError
+        from worker_gateway.models import HostConnection
+        from .host_transfer import outstanding
+        if outstanding(account.pk).exists():
+            raise ValidationError('Account transfer in progress.')
+        connection = HostConnection.objects.filter(host_id=slot.host_id).first()
         key=Credential.objects.select_related('worker').get(pk=value['key_id'])
+        if (connection and not connection.worker_id) or key.worker.host_agent_id != (connection.worker_id if connection else None):
+            raise ValueError
         if (not key.active or not key.worker.active or key.expires_at<expiry
             or set(key.scopes)!={'native.authorize','signals.consume','runtime.lease'}
             or list(key.worker.accounts.values_list('pk',flat=True))!=[account.pk]

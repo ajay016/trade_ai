@@ -99,7 +99,8 @@ def place(host_id, *, at=None):
 def claim(account_id, host_id, *, at=None):
     now = clock(at)
     worker = AccountWorker.objects.select_for_update().get(pk=account_id)
-    if not worker.enabled or not worker.slot_id:
+    from .host_transfer import outstanding
+    if not worker.enabled or not worker.slot_id or outstanding(account_id).exists():
         return None
     slot = TerminalSlot.objects.select_related('host').get(pk=worker.slot_id)
     if slot.host_id != host_id or not slot.enabled or not slot.host.enabled or worker.state == 'blocked':

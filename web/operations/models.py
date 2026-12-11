@@ -132,6 +132,7 @@ class PendingAccountSetup(models.Model):
 
 
 class WorkerReleaseReport(models.Model):
+    transfer_protocol = models.PositiveSmallIntegerField(default=0,db_default=0)
     host = models.OneToOneField(WorkerHost, primary_key=True, on_delete=models.CASCADE)
     target = models.CharField(max_length=64)
     active = models.CharField(max_length=64, blank=True)
@@ -152,6 +153,56 @@ class SetupPlacementEvent(models.Model):
     host = models.ForeignKey(WorkerHost, on_delete=models.SET_NULL, null=True)
     recorded_at = models.DateTimeField(auto_now_add=True)
     reason = models.CharField(max_length=32)
+
+
+class TerminalTransfer(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey('trading.TradingAccount', on_delete=models.CASCADE)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    source = models.ForeignKey(WorkerHost, on_delete=models.PROTECT, related_name='outgoing_transfers')
+    destination = models.ForeignKey(WorkerHost, on_delete=models.PROTECT, related_name='incoming_transfers')
+    source_slot = models.ForeignKey('TerminalSlot', null=True, on_delete=models.SET_NULL, related_name='+')
+    destination_slot = models.ForeignKey('TerminalSlot', null=True, on_delete=models.SET_NULL, related_name='+')
+    template = models.ForeignKey('BrokerTerminalTemplate', on_delete=models.PROTECT)
+    config = models.ForeignKey('AccountConfiguration', null=True, on_delete=models.SET_NULL)
+    version = models.UUIDField()
+    source_agent = models.UUIDField(null=True)
+    sealed_source_login = models.BinaryField(default=bytes,editable=False)
+    destination_agent = models.UUIDField()
+    phase = models.CharField(max_length=16, default='export',choices=[('export','Waiting for source shutdown and journals'),
+        ('import','Verifying account on destination'),('clean_target','Releasing destination'),('return_source','Returning to source'),
+        ('complete','Complete'),('cancelled','Rolled back')])
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True)
+    destination_claimed = models.BooleanField(default=False)
+    archive_hash = models.CharField(max_length=64, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    issue = models.CharField(max_length=80, blank=True)
+
+    @property
+    def issue_message(self):
+        return {
+            'TRANSFER_SOURCE_BUSY':'Waiting for the source worker to finish its current operation.',
+            'TRANSFER_EXPORT_FAILED':'The source could not verify or copy its saved state. Check its worker log.',
+            'TRANSFER_IMPORT_FAILED':'Destination verification failed. Check its worker log or roll back the transfer.',
+            'TRANSFER_CLEANUP_FAILED':'Waiting for the destination to confirm cleanup.',
+            'TRANSFER_BINDING_CHANGED':'Account permissions or server settings changed. Rollback is in progress.',
+            'TRANSFER_ROLLBACK_REQUESTED':'The owner requested rollback.',
+        }.get(self.issue,'Waiting for a worker report.')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account'], condition=models.Q(finished_at=None),
+            name='one_unfinished_terminal_move')]
+
+
+class TransferPart(models.Model):
+    transfer = models.ForeignKey(TerminalTransfer, on_delete=models.CASCADE, related_name='parts')
+    number = models.PositiveIntegerField()
+    encrypted = models.BinaryField(editable=False)
+    digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['transfer','number'],name='terminal_move_part_once')]
 
 
 class TrialTerminalRelease(models.Model):
@@ -306,6 +357,7 @@ class PreparationEvent(models.Model):
 
 
 class BrokerEnrollment(models.Model):
+    local_ledger_origin = models.BooleanField(default=False,db_default=False)
     account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.PROTECT)
     host = models.ForeignKey(WorkerHost, on_delete=models.PROTECT)
     capabilities = models.JSONField(default=dict,blank=True)

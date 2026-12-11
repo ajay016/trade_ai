@@ -122,7 +122,8 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     from billing.models import PackageAccountChoice
     if not row.verified_at and PackageAccountChoice.objects.filter(pk=account_id,hosting_retained=False).exists():
         return None, 'This account is outside the new package allowance.'
-    if execution_busy(account_id):
+    from .host_transfer import outstanding
+    if outstanding(account_id).exists() or execution_busy(account_id):
         return None, 'A trading worker is using this account. Wait until it is available.'
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
         worker.account.environment not in ('demo','live') or worker.mode != 'mt5_readonly'):

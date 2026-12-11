@@ -82,10 +82,11 @@ def require_available_for_setup(account_id):
         raise ValidationError('Your previous terminal is finishing shutdown. Setup can resume after confirmation.')
 
 
-def remote_jobs(host, reason='trial'):
-    return TrialTerminalRelease.objects.filter(reason=reason, confirmed_at=None, account__terminalpreparation__slot__host=host,
-        account__terminalpreparation__slot__parked__isnull=True).exclude(
-        account__terminalpreparation__code='EXISTING_OBSERVER_PREPARED').order_by('deadline', 'pk')
+def remote_jobs(host, reason='trial', *, imported=False):
+    kind = Q(account__terminalpreparation__code='EXISTING_OBSERVER_PREPARED')
+    return TrialTerminalRelease.objects.filter(kind if imported else ~kind, reason=reason, confirmed_at=None,
+        account__terminalpreparation__slot__host=host, account__terminalpreparation__slot__parked__isnull=True
+        ).order_by('deadline', 'pk')
 
 
 def fresh_flat(worker, now):
@@ -129,12 +130,12 @@ def fence_downgrade(job, now):
     return True
 
 
-def claim_remote(host, account_id, revision, now, reason='trial'):
+def claim_remote(host, account_id, revision, now, reason='trial', *, imported=False):
     from worker_gateway.security import Rejected
     # Serialize with extension, settlement and retained-account selection.
     sub = Subscription.objects.select_for_update(of=('self',)).select_related('owner','package').filter(
         owner__tradingaccount__pk=account_id).first()
-    job = remote_jobs(host, reason).select_for_update(of=('self',)).filter(pk=account_id, revision=revision).first()
+    job = remote_jobs(host, reason, imported=imported).select_for_update(of=('self',)).filter(pk=account_id, revision=revision).first()
     if not job:
         raise Rejected('STALE_RELEASE', 409)
     if job.claimed_at is None and reason == 'downgrade':
@@ -148,11 +149,11 @@ def claim_remote(host, account_id, revision, now, reason='trial'):
     return {'status': 'RELEASE_AUTHORIZED'}
 
 
-def confirm_remote(host, account_id, revision, now, reason='trial'):
+def confirm_remote(host, account_id, revision, now, reason='trial', *, imported=False):
     from worker_gateway.security import Rejected
-    job = TrialTerminalRelease.objects.select_for_update(of=('self',)).filter(pk=account_id, revision=revision,
-        reason=reason, account__terminalpreparation__slot__host=host).exclude(
-        account__terminalpreparation__code='EXISTING_OBSERVER_PREPARED').first()
+    kind = Q(account__terminalpreparation__code='EXISTING_OBSERVER_PREPARED')
+    job = TrialTerminalRelease.objects.select_for_update(of=('self',)).filter(kind if imported else ~kind,
+        pk=account_id, revision=revision, reason=reason, account__terminalpreparation__slot__host=host).first()
     if job and job.confirmed_at:
         return {'status':'RELEASED'}
     from .models import PreparationEvent

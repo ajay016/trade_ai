@@ -36,6 +36,11 @@ def main(argv=None):
                     if not isinstance(proof,str) or len(proof)!=64 or any(c not in '0123456789abcdef' for c in proof):
                         raise ValueError('PRODUCT_SECRETS_INVALID')
                     remote={'identity_proof':proof}
+                    if 'ledger_secret' in values:
+                        secret_hex=values.pop('ledger_secret')
+                        if not isinstance(secret_hex,str) or len(secret_hex)!=64:
+                            raise ValueError('PRODUCT_LEDGER_SECRET_INVALID')
+                        remote['ledger_secret']=bytes.fromhex(secret_hex)
                 if set(values)!={'identity','transport'}:raise ValueError('PRODUCT_SECRETS_INVALID')
                 identity=values['identity'].encode();secret=values['transport']
             else:

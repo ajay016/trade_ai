@@ -102,11 +102,21 @@ def ensure_host(host,actor):
                          creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
 
 
+def active_controls(host):
+    from django.db.models import Q
+    # Windows central still publishes signals after its final local terminal moves.
+    scope = Q(account__accountworker__slot__host=host)
+    if host.name == settings.LOCAL_MT5_NODE:
+        scope |= Q(account__accountworker__slot__host__enabled=True,
+                   account__accountworker__slot__host__hostconnection__worker__active=True)
+    return AccountRuntimeControl.objects.filter(scope).exclude(desired='stopped')
+
+
 def recover_host(host, actor):
     """Only already-activated accounts may bring a stopped host back online."""
     if not host.enabled or host.name != settings.LOCAL_MT5_NODE:
         raise ValidationError('Select this machine’s enabled Windows host.')
-    if not AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped').exists():
+    if not active_controls(host).exists():
         return 'ALL_ACCOUNTS_DISABLED'
     ensure_host(host,actor)
     return 'HOST_CHECK_COMPLETED'
@@ -185,6 +195,8 @@ def paid_activation_checks(host):
                         from .terminal_capacity import release_stopped
                         release_stopped(host)
                         check_customer_accounts(host)
+                        from .local_transfer import process_local_moves
+                        process_local_moves(host)
                 except Exception as exc:
                     logging.getLogger(__name__).warning('Paid account activation check deferred (%s)', type(exc).__name__)
                 stopped.wait(30)
@@ -225,7 +237,7 @@ def _serve_locked(host,actor,supervisor):
         while True:
             if gateway.poll() is not None:
                 raise ValidationError('Managed HTTPS gateway exited; inspect gateway.log.')
-            active=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(desired='stopped').exists()
+            active=active_controls(host).exists()
             if (active and settings.SIGNAL_FALLBACK_MODE in {'observe','demo','execute'}
                     and (fallback is None or fallback.poll() is not None) and time.monotonic()>=fallback_retry):
                 fallback_retry=time.monotonic()+30

@@ -221,7 +221,9 @@ def server_detail(request, machine_id):
     release_jobs = {j.pk:j for j in cleanup.filter(pk__in=[row['account'].pk for row in rows if row['account']])}
     for row in rows:
         job = release_jobs.get(row['account'].pk) if row['account'] else None
-        if job:
+        if job and row['imported']:
+            row['cleanup'] = 'Imported terminal · waiting for its Windows process to exit. Capacity is still occupied.'
+        elif job:
             row['cleanup'] = ('Awaiting shutdown confirmation' if job.claimed_at else
                 'Trial ended · awaiting cleanup' if job.reason == 'trial' else 'Downgrade · awaiting a verified flat account')
     return render(request, 'portal/hosting_server.html', dict(title=host.label, host=host, counts=counts,
@@ -229,6 +231,51 @@ def server_detail(request, machine_id):
         report=report,report_pending=report_pending,remote=bool(connection and enrolled),
         brokers=[item['broker'] for item in templates], template_check=template_check,
         cleanup=cleanup.filter(reason='trial').count(), downgrade_cleanup=cleanup.filter(reason='downgrade').count()))
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def transfer_account(request, account_id):
+    from django.db.models import F
+    from operations.host_transfer import available_hosts, cancel, start
+    from operations.models import TerminalPreparation, TerminalTransfer
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    prep=get_object_or_404(TerminalPreparation.objects.select_related('account','slot__host','template'),pk=account_id)
+    history=TerminalTransfer.objects.filter(account_id=account_id).select_related('source','destination')
+    if request.method=='POST':
+        try:
+            if request.POST.get('action')=='cancel':
+                move=get_object_or_404(history,pk=request.POST.get('move'))
+                cancel(request.user,move.pk)
+                messages.success(request,'Rollback requested. The worker will confirm cleanup.')
+            elif request.POST.get('action')=='transfer':
+                if request.POST.get('confirm')!='yes':
+                    raise ValidationError('Confirm that trading management may pause during the transfer.')
+                start(request.user,account_id,request.POST.get('destination',''))
+                messages.success(request,'Transfer requested. Refresh to check progress.')
+            else:
+                return HttpResponse('Unknown transfer action.',status=400)
+        except ValidationError as exc:
+            messages.error(request,' '.join(exc.messages))
+        return redirect('hosting-transfer',account_id=account_id)
+    hosts=machines_with_counts().filter(pk__in=available_hosts(timezone.now()).filter(draining=False),
+        brokerterminaltemplate__broker=prep.template.broker,brokerterminaltemplate__sha256=prep.template.sha256,
+        brokerterminaltemplate__size=prep.template.size,brokerterminaltemplate__actor__is_active=True,
+        brokerterminaltemplate__actor__is_superuser=True).exclude(pk=prep.slot.host_id)
+    search=request.GET.get('q','')[:80]
+    hosts=hosts.filter(Q(name__icontains=search)|Q(display_name__icontains=search)).annotate(
+        free=F('capacity')-F('installed')-F('reserved')).filter(free__gt=0)
+    try:
+        choices, pages, _ = paginate(request,hosts,{'name':'name'},'name',prefix='server_')
+        moves, log_pages, _ = paginate(request,history,{'created':'created_at'},'-created',prefix='move_')
+    except ValueError:
+        return HttpResponse('Invalid page.',status=400)
+    return render(request,'portal/hosting_transfer.html',dict(title='Move terminal',prep=prep,
+        choices=choices,pages=pages,moves=moves,log_pages=log_pages,search=search,
+        pending=history.filter(finished_at=None).first()))
 
 
 @never_cache

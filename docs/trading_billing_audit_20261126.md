@@ -1,3 +1,7 @@
+## 11 December · Paid capacity during server changes
+
+Two transfer entry points share the owner service, through the server account detail and the CLI. Handover rechecks billing access before it exposes a broker credential or changes the active worker. The destination holds one physical slot through verification or rollback. Transfers preserve invoices and package dates. Reconciliation resolves a previously paid customer's outstanding account-capacity notice after access ends. Cross-host tests exercise refund with and without revocation, monthly and profit-share cancellation, grace and ready-email eligibility. Physical delivery and broker acceptance are tracked in the [Windows fleet register](windows_fleet_fix_register.md).
+
 ## 11 December · Downgrade and expiry review
 
 Two billing boundary handlers apply the same retained-account policy. The customer form and owner CLI share validation. Both remote and local terminal release paths require current account ownership and a private assignment. Retried receipts identify the specific machine, account and release revision. Retained accounts preserve existing trading eligibility subject to the normal broker and runtime checks. Physical PC2 acceptance, completed historical downgrades and external deliveries are tracked in the [fleet register](windows_fleet_fix_register.md).

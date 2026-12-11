@@ -68,6 +68,37 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(rows.first).to_contain_text('Queued-11')
             expect(rows.first).to_contain_text('Awaiting allocation')
 
+    def test_owner_can_find_transfer_destinations_on_desktop_and_mobile(self):
+        from django.urls import reverse
+        from operations.fleet import register_host
+        from operations.models import BrokerTerminalTemplate, TerminalPreparation, TerminalSlot, WorkerReleaseReport
+        from worker_gateway.models import HostConnection, Worker
+        def seed():
+            source=register_host('source','mt5_readonly',2,1)
+            template=BrokerTerminalTemplate.objects.create(host=source,broker='fixture',actor=self.owner,size=100)
+            slot=TerminalSlot.objects.create(host=source,name='source-account',terminal_path='C:/fixture/terminal64.exe')
+            TerminalPreparation.objects.create(account=self.account,template=template,slot=slot,
+                actor=self.owner,code='PREPARED_AWAITING_VERIFIED_LOGIN')
+            for n in range(12):
+                host=register_host(f'target-{n:02}','mt5_readonly',2,1)
+                host.heartbeat_at=timezone.now()
+                host.save()
+                HostConnection.objects.create(host=host,worker=Worker.objects.create(label=host.name))
+                WorkerReleaseReport.objects.create(host=host,transfer_protocol=1,reported_at=host.heartbeat_at)
+                BrokerTerminalTemplate.objects.create(host=host,broker=template.broker,actor=self.owner,size=100)
+            return source.pk
+        source=self.db(seed)
+        self.login('owner')
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.go(reverse('hosting-server',args=[source]))
+            self.page.get_by_role('link',name='Move terminal').click()
+            expect(self.page.get_by_role('heading',name='Move Alice account')).to_be_visible()
+            self.page.get_by_role('link',name='Next page').click()
+            expect(self.page.get_by_role('cell',name='11',exact=True)).to_be_visible()
+            expect(self.page.get_by_role('button',name='Move to this server').first).to_be_disabled()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width+1)
+
     def test_owner_sidebar_scrollbar_on_windows_hosting(self):
         self.login('owner')
         # Headless Chromium normally suppresses the native scrollbar in screenshots.

@@ -62,6 +62,29 @@ class GrantClientTests(TestCase):
         self.assertEqual(factory.call_args.args,('localhost',8443))
         self.assertTrue(factory.call_args.kwargs['context'].check_hostname)
 
+    def test_handshake_rollover_reloads_changed_loopback_trust_before_post(self):
+        module = 'trading_app.p2.gateway_connection.'
+        for origin, replacement, recovered in (('localhost','changed',True),
+                ('localhost','initial',False), ('worker.example.test','changed',False)):
+            with self.subTest(origin=origin,replacement=replacement):
+                first, second = Mock(), Mock()
+                first.connect.side_effect = ssl.SSLCertVerificationError('issuer changed')
+                second.getresponse.return_value = self.response
+                client = GrantClient('https://'+origin,self.client.key_id,self.client.secret,3)
+                with patch.dict('os.environ',{'PRODUCT_WORKER_CA_FILE':'private.pem'}), patch(
+                        module+'Path.read_text',side_effect=['initial',replacement]), patch(
+                        module+'ssl.create_default_context'), patch(
+                        module+'http.client.HTTPSConnection',side_effect=[first,second]):
+                    if recovered:
+                        client.post('/example',{})
+                        second.request.assert_called_once()
+                    else:
+                        with self.assertRaisesRegex(ValueError,'PRODUCT_GRANT_UNAVAILABLE'):
+                            client.post('/example',{})
+                        second.request.assert_not_called()
+                    first.close.assert_called_once()
+                    first.request.assert_not_called()
+
     def test_refuses_http_userinfo_query_and_invalid_keys(self):
         for origin in ('http://localhost','https://user:pass@host','https://host/?key=secret','https://host/extra','https://host/#x'):
             with self.subTest(origin=origin),self.assertRaises(ValueError):GrantClient(origin,self.client.key_id,self.client.secret,3)

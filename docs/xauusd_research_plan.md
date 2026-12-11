@@ -1,3 +1,7 @@
+## 11 December · Deployment checkpoint
+
+Local fleet implementation and PC2 acceptance are tracked in the [Windows fleet fix register](windows_fleet_fix_register.md). Phase 3 requires a second physical host and read-only broker reconciliation during transfer. VPS terminal and signal-load measurements follow in the deployment phases. This work concerns infrastructure for existing strategies.
+
 ## 11 December · Hosting acceptance dependency
 
 The Windows release rollout and lifecycle checks are tracked in the [fleet register](windows_fleet_fix_register.md). Measure the time from a shared signal arriving to each terminal submission on the actual VPS fleet. Report the slowest account separately from the median. The PostgreSQL allocation benchmark measures a different operation.

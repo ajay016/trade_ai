@@ -10,9 +10,10 @@ from operations.services import _root
 class Command(BaseCommand):
     help='Owner hosting catalogue; does not install services or start any worker.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        p.add_argument('action',choices=['transfer','rollback-transfer','update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
         from uuid import UUID
         p.add_argument('--account',type=UUID)
+        p.add_argument('--move',type=UUID)
         p.add_argument('--output')
         p.add_argument('--code')
         p.add_argument('--preset',type=int)
@@ -23,6 +24,22 @@ class Command(BaseCommand):
     def handle(self,*args,**o):
         try:
             actor=get_user_model().objects.get(username=o['owner']);_root(actor)
+            if o['action'] in ('transfer','rollback-transfer'):
+                from operations.host_transfer import start,cancel
+                from operations.models import TerminalTransfer
+                from trading.models import TradingAccount
+                if o['action']=='transfer' and (not o['account'] or not o['name']):
+                    raise CommandError('Supply the account UUID and destination server name.')
+                if o['action']=='rollback-transfer' and not o['move']:
+                    raise CommandError('Supply the transfer UUID.')
+                try:
+                    move=start(actor,o['account'],o['name']) if o['action']=='transfer' else cancel(actor,o['move'])
+                except TerminalTransfer.DoesNotExist:
+                    raise CommandError('Unknown transfer.') from None
+                except TradingAccount.DoesNotExist:
+                    raise CommandError('Unknown trading account.') from None
+                self.stdout.write(json.dumps({'transfer':str(move.pk),'state':move.get_phase_display()}))
+                return
             if o['action']=='update-kit':
                 from pathlib import Path
                 from operations.worker_release import update_kit

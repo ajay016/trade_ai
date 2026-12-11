@@ -13,7 +13,7 @@ from cryptography.fernet import InvalidToken
 from billing.models import BillingAudit
 from worker_gateway.models import HostConnection, Worker
 from worker_gateway.security import cipher, issue_key, Rejected
-from .models import AccountWorker, BrokerEnrollment, WorkerHost
+from .models import AccountWorker, BrokerEnrollment, WorkerHost, TerminalTransfer
 from .services import _root
 
 PREFIX = b'remote-broker-v1:'
@@ -181,7 +181,7 @@ def assigned(host):
     return BrokerEnrollment.objects.filter(host=host, enabled=True, account__owner__is_active=True,
         account__accountworker__enabled=True, account__terminalpreparation__slot__host=host,
         account__terminalpreparation__slot__parked__isnull=True,
-    ).exclude(account__trialterminalrelease__claimed_at__isnull=False,
+    ).exclude(account_id__in=TerminalTransfer.objects.filter(finished_at=None).values('account_id')).exclude(account__trialterminalrelease__claimed_at__isnull=False,
               account__trialterminalrelease__confirmed_at__isnull=True).filter(Q(account__accountworker__slot__isnull=True) |
              Q(account__accountworker__slot_id=F('account__terminalpreparation__slot_id'))
     ).select_related('account__terminalpreparation__template__actor', 'account__terminalpreparation__slot',
@@ -234,6 +234,9 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     from worker_gateway.api import json_object
     from uuid import UUID
     data = json_object(body)
+    if data.get('action')=='transfer':
+        from .host_transfer import exchange
+        return exchange(host_id,worker_id,data)
     host = WorkerHost.objects.select_for_update().filter(pk=host_id, enabled=True,
         hostconnection__worker_id=worker_id, hostconnection__worker__active=True).first()
     if not host:
@@ -269,7 +272,7 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     if data.get('action') == 'release_status':
         import re
         from .models import WorkerReleaseReport
-        if set(data) != {'action','target','active','outcome'}:
+        if set(data) - {'transfer_protocol'} != {'action','target','active','outcome'} or type(data.get('transfer_protocol',0)) is not int or data.get('transfer_protocol',0) not in (0,1):
             raise Rejected('INVALID_RELEASE_REPORT',400)
         active, target = data['active'], data['target']
         if (not isinstance(target,str) or not re.fullmatch('[0-9a-f]{64}',target)
@@ -277,7 +280,7 @@ def sync(host_id, worker_id, body, *, credential_id=None):
                 or data['outcome'] != ('running' if active == target else 'rollback')):
             raise Rejected('INVALID_RELEASE_REPORT',400)
         WorkerReleaseReport.objects.update_or_create(host=host,defaults=dict(target=target,active=active,
-            outcome=data['outcome'],reported_at=now))
+            outcome=data['outcome'],reported_at=now,transfer_protocol=data.get('transfer_protocol',0)))
         return {'status':'RECORDED'}
     rows = assigned(host)
     if data.get('action') == 'health_report' and set(data) == {'action','challenge','facts'}:
@@ -301,6 +304,18 @@ def sync(host_id, worker_id, body, *, credential_id=None):
             for pk,rev,claim,unstarted in paid.values_list('pk','revision','claimed_at','unstarted')[:100]]
         if paid_releases:
             result['downgrade_releases'] = paid_releases
+        # Separate protocol: older agents must never map an imported path onto their private tree.
+        imports = []
+        for reason in ('trial','downgrade'):
+            candidates = remote_jobs(host,reason,imported=True)
+            for pk,revision,path in candidates.values_list('pk','revision','account__terminalpreparation__slot__terminal_path')[:host.capacity]:
+                imports.append(dict(account=str(pk),revision=str(revision),reason=reason,path=path))
+        if imports:
+            result['imported_releases'] = imports
+        from .host_transfer import listing
+        transfers = listing(host,now)
+        if transfers:
+            result['transfers'] = transfers
         from .server_health import pending
         challenge = pending(host, now).values_list('challenge', flat=True).first()
         if challenge:
@@ -310,14 +325,23 @@ def sync(host_id, worker_id, body, *, credential_id=None):
         pk = UUID(data.get('account',''))
     except (ValueError, TypeError, AttributeError):
         raise Rejected('INVALID_ACCOUNT',400) from None
-    if data.get('action') in ('claim_trial_release', 'confirm_trial_release','claim_downgrade_release','confirm_downgrade_release') and set(data) == {'action','account','revision'}:
+    if data.get('action') in ('claim_trial_release', 'confirm_trial_release','claim_downgrade_release','confirm_downgrade_release',
+            'claim_trial_import','confirm_trial_import','claim_downgrade_import','confirm_downgrade_import'):
+        imported = data['action'].endswith('_import')
+        fields = {'action','account','revision','path'} if imported else {'action','account','revision'}
+        if set(data) != fields:
+            raise Rejected('INVALID_RELEASE',400)
+        from .models import TerminalPreparation
+        if imported and not TerminalPreparation.objects.filter(account_id=pk,slot__host=host,
+                code='EXISTING_OBSERVER_PREPARED',slot__terminal_path=data['path']).exists():
+            raise Rejected('STALE_RELEASE',409)
         from .trial_release import claim_remote, confirm_remote
         try:
             revision = UUID(data['revision'])
         except (ValueError, TypeError, AttributeError):
             raise Rejected('INVALID_RELEASE', 400) from None
         handler = claim_remote if data['action'].startswith('claim_') else confirm_remote
-        return handler(host, pk, revision, now, reason=data['action'].split('_')[1])
+        return handler(host, pk, revision, now, reason=data['action'].split('_')[1], imported=data['action'].endswith('_import'))
     row = rows.filter(pk=pk).first()
     if not row:
         raise Rejected('ASSIGNMENT_CHANGED',403)

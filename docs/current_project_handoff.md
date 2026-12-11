@@ -1,3 +1,9 @@
+## 11 December · Windows fleet handover
+
+The owner now has controlled private-terminal relocation with original journal continuity, reversible staging, and current broker reconciliation. A native Windows source can transfer to an enrolled remote worker. Enrolled workers can transfer to another enrolled worker. The customer's original account UUID remains in use. Trial and downgrade cleanup now distinguish an imported MT5 process from a TradeHum-owned terminal. Capacity notices reflect revoked coverage, and the local HTTPS client can recover a changed trust bundle before sending an authenticated request.
+
+Operations migration 0039 was applied to the native main project. The matching worker update was published and checked against PC2’s registered host. Existing workers still require a maintenance-window reload or update. The focused 57-case fleet suite, 65 supervisor/transfer cases, five Windows packaging tests and the new desktop/mobile transfer journey passed. The final full-suite results follow in the register. The [fleet fix register](windows_fleet_fix_register.md) contains the owner procedure and restrictions. Physical PC2 verification, VPS capacity, production checkout, and real inbox delivery stay open.
+
 ## 11 December · Worker update and downgrade handoff
 
 The central database has billing 0036 and operations 0038. Enrolled Windows workers now have an owner-downloadable staged upgrade. The fleet and server pages show reported release and cleanup status. A smaller paid package applies the customer's account choices at its billing boundary. Excess private terminals with exposure continue managing it. Trial expiry can release a private terminal without a broker position check. An interrupted acknowledgement can be retried against its original assignment.

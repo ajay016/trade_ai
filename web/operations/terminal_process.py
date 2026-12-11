@@ -2,6 +2,44 @@ import os
 import subprocess
 
 
+def imported_terminal_absent(terminal):
+    """Observe an imported installation without attaching to MT5 or stopping it."""
+    import json
+    from pathlib import Path
+    terminal = Path(terminal)
+    if (os.name != 'nt' or not terminal.is_absolute() or terminal.name.lower() != 'terminal64.exe'
+            or terminal.drive.startswith('\\\\') or '..' in terminal.parts):
+        return False
+    if any(part.is_symlink() or part.is_junction() for part in (terminal, *terminal.parents)):
+        return False
+    script = """
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$images = @(foreach ($process in [System.Diagnostics.Process]::GetProcessesByName('terminal64')) {
+    if ($process.HasExited) { continue }
+    if (-not $process.Path) { throw 'Cannot identify terminal process' }
+    $process.Path
+})
+ConvertTo-Json -InputObject $images -Compress
+"""
+    result = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',script],
+        capture_output=True, encoding='utf-8', errors='strict', timeout=10, check=True,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    try:
+        images = json.loads(result.stdout)
+    except (UnicodeError, ValueError):
+        return False
+    if not isinstance(images,list):
+        return False
+    for name in images:
+        if not isinstance(name,str) or not Path(name).is_absolute():
+            return False
+        # Compare actual file identities too, including short paths and hard links.
+        if Path(name) == terminal or (terminal.exists() and terminal.samefile(name)):
+            return False
+    return True
+
+
 def stop_terminal(terminal):
     # Keep a process handle while checking its image and waiting for exit.
     # A PID alone can be recycled, and other accounts run the same binary name.

@@ -62,6 +62,9 @@ def _collect(account, owner, terminal_path, *, interval=60, now=None, legacy=Tru
                 if not cursor.fetchone()[0]:
                     return {'status':'COLLECTOR_BUSY', 'orders_sent':0}
                 acquired.append(key)
+        from operations.host_transfer import outstanding
+        if outstanding(account.pk).exists():
+            return {'status':'ACCOUNT_TRANSFER_IN_PROGRESS','orders_sent':0}
         return _locked_tick(account, owner, terminal, interval, now or timezone.now(), legacy=legacy)
     finally:
         with connection.cursor() as cursor:

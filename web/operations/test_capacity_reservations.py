@@ -201,6 +201,85 @@ class ReservationTests(TransactionTestCase):
         self.assertTrue(WindowsSeat.objects.filter(host=extra, account=account).exists())
         self.assertTrue(CapacityNotice.objects.filter(owner=self.other,stage='payment',resolved_at=None).exists())
 
+    def split_paid_reservations(self):
+        from worker_gateway.models import HostConnection, Worker
+        resize_host(self.root,self.host.name,1,2)
+        host = register_host('second-node','mt5_readonly',1,1)
+        HostConnection.objects.create(host=host,worker=Worker.objects.create(label='second worker'))
+        BrokerTerminalTemplate.objects.create(host=host,broker='*',actor=self.root,size=100)
+        host.heartbeat_at=self.now
+        host.save(update_fields=['heartbeat_at'])
+        return host
+
+    def test_refund_with_access_revoked_removes_both_bookings_and_suppresses_wait_email(self):
+        from billing.adjustments import record_refund
+        from .capacity import notice
+        from decimal import Decimal
+        host = self.split_paid_reservations()
+        self.pay()
+        invoice=self.sub.invoices.get()
+        self.assertEqual(set(WindowsSeat.objects.values_list('host_id',flat=True)),{self.host.pk,host.pk})
+        notice(self.user.pk,'account',1,self.now)
+        reconcile()
+        self.assertTrue(CapacityDelivery.objects.filter(channel='ready_email').exists())
+        refund=dict(amount=Decimal('1.00'),reference='returned-1',reason='Correction',refunded_at=timezone.now())
+        record_refund(self.root,invoice.pk,**refund)
+        reconcile()
+        self.assertEqual(WindowsSeat.objects.filter(owner=self.user).count(),2)
+        refund.update(reference='returned-2',revoke_access=True)
+        for _ in range(2):
+            record_refund(self.root,invoice.pk,**refund)
+            reconcile()
+        deliver()
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
+        self.assertFalse(any(self.user.email in message.to for message in mail.outbox))
+        invoice.refresh_from_db()
+        self.assertIsNotNone(invoice.paid_at)
+        self.assertEqual(invoice.adjustments.count(),2)
+
+    def test_cancel_preserves_monthly_entitlement_to_boundary_and_ends_profit_share_immediately(self):
+        from billing.commercial import cancel_subscription
+        from .capacity import notice
+        self.split_paid_reservations()
+        self.pay()
+        self.sub.refresh_from_db()
+        cancel_subscription(self.user,self.sub.pk)
+        reconcile()
+        self.assertEqual(WindowsSeat.objects.filter(owner=self.user).count(),2)
+        share=PackageVersion.objects.create(name='Share',mode='fixed',billing_type='profit_share',price=19)
+        other=Subscription.objects.create(owner=self.other,package=share,slots=1)
+        joining=issue_invoice(other.pk)
+        settle_verified_invoice(joining.pk,'share-joining',joining.amount,joining.currency,self.now)
+        notice(self.other.pk,'account',1,self.now)
+        cancel_subscription(self.other,other.pk)
+        reconcile()
+        self.assertFalse(CapacityNotice.objects.filter(owner=self.other,stage='account',resolved_at=None).exists())
+        self.assertFalse(CapacityDelivery.objects.filter(notice__owner=self.other,channel='ready_email').exists())
+        reconcile(self.sub.paid_through)
+        self.assertFalse(WindowsSeat.objects.exists())
+        self.assertTrue(other.invoices.filter(paid_at__isnull=False).exists())
+
+    def test_no_space_preserves_unpaid_account_wait(self):
+        self.pay()
+        from .capacity import notice
+        notice(self.other.pk,'account',1,self.now)
+        reconcile()
+        self.assertTrue(CapacityNotice.objects.filter(owner=self.other,stage='account',resolved_at=None).exists())
+
+    def test_two_host_grace_retains_existing_places_until_interval_ends(self):
+        from billing.models import BillingPolicy
+        self.split_paid_reservations()
+        self.pay()
+        before=set(WindowsSeat.objects.values_list('id','host_id'))
+        self.sub.refresh_from_db()
+        BillingPolicy.objects.update_or_create(pk=1,defaults={'automatic_grace_days':1})
+        renewal=issue_invoice(self.sub.pk,at=self.sub.paid_through)
+        reconcile(self.sub.paid_through)
+        self.assertEqual(set(WindowsSeat.objects.values_list('id','host_id')),before)
+        reconcile(renewal.access_end)
+        self.assertFalse(WindowsSeat.objects.exists())
+        self.assertFalse(CapacityDelivery.objects.filter(channel='ready_email').exists())
+
     def test_unconfigured_fleet_fails_closed_signup_still_available(self):
         self.template.delete()
         check_signup(self.other)
@@ -393,6 +472,38 @@ class ReservationTests(TransactionTestCase):
         self.sub.save()
         sweep(self.now)
         self.assertTrue(AccountWorker.objects.get(pk=account.pk).enabled)
+
+    def test_imported_release_requires_correct_host_path_and_separate_confirmation(self):
+        from .models import TerminalPreparation
+        from .trial_release import sweep
+        from .remote_hosts import sync
+        from worker_gateway.models import HostConnection, Worker
+        from worker_gateway.security import Rejected
+        import json
+        self.sub.trial_start,self.sub.trial_end = self.now-timedelta(days=1),self.now+timedelta(seconds=20)
+        self.sub.save()
+        account,_ = create_draft_account(self.user,payload('555127'))
+        prep = reserve(self.root,account.pk,self.template.pk)
+        TerminalPreparation.objects.filter(pk=account.pk).update(code='EXISTING_OBSERVER_PREPARED')
+        agent = Worker.objects.create(label='authenticated')
+        HostConnection.objects.create(host=self.host,worker=agent)
+        sweep(self.sub.trial_end)
+        def post(action, **data):
+            return sync(self.host.pk, agent.pk, json.dumps(dict(action=action,**data)).encode())
+        listing = post('list')
+        self.assertNotIn('trial_releases',listing)
+        record, = listing['imported_releases']
+        record.pop('reason')
+        with patch('operations.remote_hosts.timezone.now',return_value=self.sub.trial_end):
+            with self.assertRaises(Rejected):
+                post('claim_trial_release',account=record['account'],revision=record['revision'])
+            with self.assertRaises(Rejected):
+                post('claim_trial_import',**{**record,'path':record['path']+'wrong'})
+            self.assertEqual(post('claim_trial_import',**record)['status'],'RELEASE_AUTHORIZED')
+            self.assertEqual(self.host.used_slots(),1)
+            for _ in range(2):
+                self.assertEqual(post('confirm_trial_import',**record)['status'],'RELEASED')
+            self.assertEqual(self.host.used_slots(),0)
 
     def test_settlement_during_claimed_shutdown_fences_reactivation_until_receipt(self):
         from .trial_release import claim_remote, confirm_remote, remote_jobs, sweep

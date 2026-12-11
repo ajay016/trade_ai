@@ -51,6 +51,22 @@ class RemoteHostTests(PreparationFixtures,TestCase):
             agent.post.assert_called_once_with('heartbeat', account=account, observation=facts)
             agent.post.reset_mock()
 
+    def test_imported_release_observes_external_process_and_checks_again_before_confirmation(self):
+        from unittest.mock import Mock, patch
+        from .remote_agent import Agent
+        agent = object.__new__(Agent)
+        agent.children, agent.checks = {}, {}
+        agent.post = Mock(return_value={'status':'RELEASE_AUTHORIZED'})
+        args = (str(uuid4()),str(uuid4()),'trial',r'C:\Broker\terminal64.exe')
+        for evidence, expected in (([False],[]),([True,False],['claim_trial_import']),
+                ([True,True],['claim_trial_import','confirm_trial_import'])):
+            with patch('operations.terminal_process.imported_terminal_absent',side_effect=evidence), patch(
+                    'operations.terminal_process.stop_terminal') as terminate:
+                agent.release_import(*args)
+                self.assertEqual([call.args[0] for call in agent.post.call_args_list],expected)
+                terminate.assert_not_called()
+            agent.post.reset_mock()
+
     def redeem(self):
         invitation=invite(self.root,self.h.pk)
         self.token=invitation.split('.')[1]
