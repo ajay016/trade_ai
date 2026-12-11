@@ -1,5 +1,12 @@
 # Deployment, Hardware, VPS, and Multi-User Plan
 
+## December 12 · Website first on native Linux
+
+1. Point the public domain at the Linux host. Preserve the domain's mail routing and sender authentication records.
+2. Clone the full project into `/opt/tradehum`, use `/opt/tradehum/.venv`, and configure PostgreSQL and the per-service environment files from [the Linux settings example](../deploy/linux/central.env.example). Serve the website over HTTPS and set its canonical public and identity URLs.
+3. Configure the website and billing services with the domain mailbox. Check **Connections & delivery → Email connection check**, verify a real signup message and reply, and publish the public address under **Workspace settings → Website pages → Public contact details**.
+4. Submit the public site for merchant review with live payments disabled. The physical Phase 3 worker checks, Windows VPS enrollment, broker acceptance, and production payment verification remain separate. DNS configuration, a website release and approval to take payments have independent completion evidence.
+
 ## December 3 working plan for the Linux main server and Windows workers
 
 **Status.** [Phase 1](linux_central_phase1.md) runs locally with Linux services and external Windows PostgreSQL. [Phase 2](remote_windows_phase2.md) passed one-PC HTTPS enrollment, native two-leg demo execution, panel receipt verification and cold worker/terminal recovery. The Windows startup task still needs an elevated installation and a signed-out reboot on a host available for maintenance. Phase 3 is the physical LAN test, Phase 4 is native staging and Phase 5 is measured fleet capacity.
