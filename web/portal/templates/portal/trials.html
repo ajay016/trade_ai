@@ -1,0 +1,16 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/trials.css' %}">{% endblock %}
+{% block panel_body %}<main class="panel" id="content"><header><h1>Free trials</h1></header>
+<form method="get" class="actions"><label>Status <select name="status">{% for key,label in filters.items %}<option value="{{ key }}"{% if key == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Customer <input type="search" name="q" value="{{ query }}" placeholder="Email or username"></label><button>Filter</button></form>
+<div id="trial-results"><div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th>Customer</th><th>Package</th><th>Slots</th><th>Requested (UTC)</th><th>Status</th><th>Server</th><th>Decision (UTC)</th><th>Action</th></tr></thead><tbody>
+{% for item in rows %}<tr><td>{% row_number paging forloop.counter0 %}</td><td>{{ item.owner.email }}</td><td>{{ item.package.name }}</td><td>{{ item.slots }}</td><td>{{ item.submitted_at|date:"d M Y · H:i" }}<small>{{ item.submitted_at|timesince }} ago</small></td><td>{% for k,label in filters.items %}{% if item.status == k %}{{ label }}{% endif %}{% endfor %}</td><td>{{ item.host_label|default:"—" }}</td><td>{% if item.decided_at %}{{ item.decided_at|date:"d M Y · H:i" }}{% if item.decided_by %}<small>{{ item.decided_by.get_username }}</small>{% endif %}{% else %}—{% endif %}</td>
+<td>{% if item.status == 'pending' %}<button type="button" data-review="{{ item.owner.email }}" data-decision="{% url 'trial-decision' item.pk %}" data-servers="{% url 'trial-servers' item.pk %}">Review</button>{% else %}—{% endif %}</td></tr>
+{% empty %}<tr><td colspan="9">No requests match these filters.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' %}</div>
+<dialog id="trial-review" class="panel-edit-dialog" aria-labelledby="trial-title"><header><h2 id="trial-title">Review free trial</h2><button type="button" class="edit-close" data-close aria-label="Close">×</button></header><div class="panel-edit-body"><p class="edit-subject" data-customer></p><form>{% csrf_token %}
+<label>Find a server <input type="search" data-host-search placeholder="Server name"></label>
+<label>Assign server <select name="server"><option value="">Automatic · most available slots</option></select></label>
+<button type="button" data-more hidden>More servers</button>
+<div class="actions"><button name="action" value="approve" class="primary">Approve &amp; auto-assign</button><button name="action" value="decline">Decline trial</button></div></form>
+<p role="status" aria-live="polite" data-result></p></div></dialog></main>
+<script defer src="{% static 'portal/trials.js' %}"></script>{% endblock %}

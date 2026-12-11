@@ -13,7 +13,7 @@
         <p>{% if trial_days %}{{ cta_note }}{% else %}Create your account, then choose a package when you know how many accounts you want running.{% endif %}</p>
         <div class="cta__actions">
           {% if trial_days %}
-            <a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Start the {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Request a {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           {% else %}
             <a class="btn btn--primary btn--lg" href="/register/">Create your account <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           {% endif %}

@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.core import mail
 from playwright.sync_api import sync_playwright, expect
 from billing.models import PackageVersion, Subscription, ExtensionRequest
-from billing.services import grant_trial
+from tests.trial_fixtures import legacy_trial as grant_trial
 from billing.maintenance import renewals
 from trading.models import TradingAccount
 from reporting.services import record_deal, record_observation
@@ -2990,6 +2990,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(f.get_by_label('Plan name')).to_have_value('Four accounts')
         self.page.keyboard.press('Escape')
         expect(self.page.get_by_role('dialog')).to_have_count(0)
+        from tests.trial_fixtures import trial_host
+        self.db(lambda: trial_host(self.owner))
         self.go('/users/');self.page.get_by_role('button',name='Set trial access').click();f=self.form('Grant trial')
         f.get_by_label('Customer',exact=True).select_option(str(self.b.public_id));f.get_by_label('Package',exact=True).select_option(str(self.package.pk))
         f.get_by_role('button').click();self.saved()

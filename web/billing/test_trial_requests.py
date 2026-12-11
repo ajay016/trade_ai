@@ -1,0 +1,209 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from threading import Barrier
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.exceptions import ValidationError
+from django.db import close_old_connections
+from django.test import Client, TransactionTestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from operations.capacity import reconcile, seat_for_registration
+from operations.models import CapacitySettings, TrialNotification, TrialRequest, WindowsSeat
+from tests.trial_fixtures import trial_host
+from .commercial import choose_plan, request_paid_access
+from .models import PackageVersion, Subscription
+from .services import settle_verified_invoice
+from .trial_notifications import deliver
+from .trials import decide, pending, request_trial, requests
+
+
+@override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=True, LOCAL_MT5_NODE='test-host',
+                   CAPACITY_HOSTLESS_FIXTURE=False, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+class TrialApprovals(TransactionTestCase):
+    def setUp(self):
+        users = get_user_model().objects
+        self.root = users.create_superuser('owner','owner@example.test')
+        self.user = users.create_user('first','first@example.test',email_verified_at=timezone.now())
+        self.other = users.create_user('second','second@example.test',email_verified_at=timezone.now())
+        self.plan = PackageVersion.objects.create(name='Solo', mode='per_account', price=10)
+        self.root,self.host = trial_host(self.root,capacity=1)
+        CapacitySettings.objects.create(pk=1,extra_emails='alerts@example.test', telegram_enabled=True)
+
+    def request(self,user):
+        return request_trial(user,self.plan.pk)
+
+    def test_one_request_no_access_until_approved_and_delivery_retry(self):
+        item = self.request(self.user)
+        self.assertEqual(self.request(self.user).pk,item.pk)
+        self.assertFalse(Subscription.objects.filter(owner=self.user).exists())
+        self.assertEqual(WindowsSeat.objects.count(),0)
+        self.assertEqual(TrialNotification.objects.count(),3)
+        with patch('billing.trial_notifications.send_telegram') as telegram:
+            deliver(8)
+            self.assertEqual(telegram.call_count,1)
+        self.assertEqual(len(mail.outbox),2)
+        self.assertIn('Free trial awaiting approval',mail.outbox[0].subject)
+        self.assertIn(self.user.email,mail.outbox[0].body)
+        decide(self.root,item.pk,'approve',self.host.pk)
+        decide(self.root,item.pk,'approve',self.host.pk)
+        reconcile()
+        self.assertEqual(WindowsSeat.objects.get(owner=self.user).host_id,self.host.pk)
+        self.assertEqual(seat_for_registration(self.user).host_id,self.host.pk)
+        self.assertEqual(requests().get(pk=item.pk).status,'active')
+        with patch('billing.trial_notifications.send_mail',side_effect=OSError):
+            deliver(2)
+        alert=TrialNotification.objects.get(kind='approved')
+        self.assertTrue(alert.issue)
+        self.assertIsNone(alert.sent_at)
+        TrialNotification.objects.filter(pk=alert.pk).update(retry_at=timezone.now())
+        deliver(1)
+        self.assertEqual(mail.outbox[-1].to,[self.user.email])
+        Subscription.objects.filter(owner=self.user).update(trial_end=timezone.now()-timedelta(seconds=1))
+        reconcile()
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
+        self.assertEqual(requests().get(pk=item.pk).status,'expired')
+
+    def test_auto_assignment_manual_choice_and_paged_host_search(self):
+        from operations.models import BrokerTerminalTemplate, WorkerHost
+        from worker_gateway.models import Worker, HostConnection
+        now = timezone.now()
+        for i in range(27):
+            host = WorkerHost.objects.create(name=f'server-{i:02}', capacity=i+2, heartbeat_at=now,
+                                             mode='mt5_readonly', enabled=True)
+            BrokerTerminalTemplate.objects.create(host=host, broker='*', actor=self.root, size=100)
+            HostConnection.objects.create(host=host, worker=Worker.objects.create(label=host.name))
+        first, second = self.request(self.user), self.request(self.other)
+        self.client.force_login(self.root)
+        url = reverse('trial-servers', args=[first.pk])
+        results = self.client.get(url).json()
+        self.assertEqual(len(results['servers']), 25)
+        self.assertEqual(results['next'], 2)
+        self.assertEqual(len(self.client.get(url, {'page':2}).json()['servers']), 3)
+        match = self.client.get(url, {'q':'server-07'}).json()['servers']
+        self.assertEqual(len(match), 1)
+        self.assertEqual(decide(self.root, first.pk, 'approve').host.name, 'server-26')
+        manual = decide(self.root, second.pk, 'approve', match[0]['id'])
+        self.assertEqual(manual.host.name, 'server-07')
+        WindowsSeat.objects.filter(owner=self.other).delete()
+        reconcile()
+        self.assertEqual(WindowsSeat.objects.get(owner=self.other).host_id, manual.host_id)
+
+    def test_direct_owner_grant_uses_real_capacity_and_owner_permissions(self):
+        from django.core.exceptions import PermissionDenied
+        from .services import grant_trial
+        with self.assertRaises(PermissionDenied):
+            grant_trial(self.other, self.user, self.plan)
+        grant_trial(self.root, self.user, self.plan)
+        self.assertTrue(TrialRequest.objects.filter(owner=self.user, state='approved').exists())
+        with self.assertRaises(ValidationError):
+            grant_trial(self.root, self.other, self.plan)
+        self.assertFalse(Subscription.objects.filter(owner=self.other).exists())
+
+    def test_disabled_policy_and_full_server_preserve_wait(self):
+        from .models import BillingPolicy
+        item = self.request(self.user)
+        BillingPolicy.objects.filter(pk=1).update(trial_enabled=False)
+        with self.assertRaises(ValidationError):
+            decide(self.root,item.pk,'approve')
+        self.assertFalse(Subscription.objects.filter(owner=self.user).exists())
+        BillingPolicy.objects.filter(pk=1).update(trial_enabled=True)
+        other = self.request(self.other)
+        decide(self.root,other.pk,'approve')
+        self.client.force_login(self.root)
+        rejected = self.client.post(reverse('trial-decision',args=[item.pk]), {'action':'approve','server':str(self.host.pk)})
+        self.assertEqual(rejected.status_code,409)
+        self.assertIn('still pending',rejected.json()['error'])
+        self.assertEqual(pending().get().pk,item.pk)
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
+
+    def test_two_reviewers_competing_for_last_slot(self):
+        barrier=Barrier(2)
+        items=[self.request(user).pk for user in (self.user,self.other)]
+        def approve(pk):
+            close_old_connections()
+            try:
+                barrier.wait(timeout=5)
+                try:
+                    return decide(self.root,pk,'approve').state
+                except ValidationError:
+                    return 'waiting'
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertCountEqual(pool.map(approve,items),['approved','waiting'])
+        self.assertEqual((pending().count(),WindowsSeat.objects.count(),Subscription.objects.count()),(1,1,1))
+
+    def test_approval_racing_verified_payment_preserves_paid_access(self):
+        sub = choose_plan(self.user,self.plan.pk)
+        invoice = sub.invoices.get()
+        item = self.request(self.user)
+        start = Barrier(2)
+        def change(action):
+            close_old_connections()
+            try:
+                start.wait(timeout=5)
+                if action == 'pay':
+                    settle_verified_invoice(invoice.pk, 'verified-fixture', invoice.amount, invoice.currency, timezone.now())
+                else:
+                    try:
+                        decide(self.root, item.pk, 'approve')
+                    except ValidationError:
+                        pass  # Payment can acquire the subscription first.
+            finally:
+                close_old_connections()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(change, ['pay','approve']))
+        reconcile()
+        sub.refresh_from_db()
+        self.assertIsNotNone(sub.paid_through)
+        self.assertEqual(requests().get(pk=item.pk).status,'subscribed')
+        self.assertEqual(WindowsSeat.objects.filter(owner=self.user).count(),1)
+        self.assertFalse(pending().exists())
+
+    def test_paid_conversion_and_offline_host(self):
+        item=self.request(self.user)
+        self.host.draining=True
+        self.host.save(update_fields=['draining'])
+        with self.assertRaises(ValidationError):decide(self.root,item.pk,'approve',self.host.pk)
+        sub=choose_plan(self.user,self.plan.pk)
+        self.assertEqual(requests().get(pk=item.pk).status,'pending')
+        invoice=sub.invoices.get()
+        settle_verified_invoice(invoice.pk,'fixture-paid',invoice.amount,invoice.currency,timezone.now())
+        self.assertEqual(requests().get(pk=item.pk).status,'subscribed')
+        self.assertFalse(pending().exists())
+        with self.assertRaises(ValidationError):decide(self.root,item.pk,'approve')
+
+    def test_active_trial_converts_to_paid_and_retains_its_slot_after_trial_expiry(self):
+        item = self.request(self.user)
+        decide(self.root,item.pk,'approve')
+        sub = Subscription.objects.get(owner=self.user)
+        invoice = request_paid_access(self.user,sub.pk)
+        self.assertEqual(requests().get(pk=item.pk).status,'active')
+        now = timezone.now()
+        settle_verified_invoice(invoice.pk,'paid-after-approval',invoice.amount,invoice.currency,now)
+        reconcile(now + timedelta(days=8))
+        self.assertEqual(requests(now+timedelta(days=8)).get(pk=item.pk).status,'subscribed')
+        self.assertEqual(WindowsSeat.objects.get(owner=self.user).host_id,self.host.pk)
+
+    def test_access_decline_and_pagination(self):
+        item=self.request(self.user)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('trial-queue')).status_code,403)
+        self.assertEqual(self.client.post(reverse('trial-decision',args=[item.pk]),{'action':'approve'}).status_code,403)
+        self.client.force_login(self.root)
+        csrf=Client(enforce_csrf_checks=True)
+        csrf.force_login(self.root)
+        self.assertEqual(csrf.post(reverse('trial-decision',args=[item.pk]),{'action':'approve'}).status_code,403)
+        self.assertContains(self.client.get(reverse('trial-queue')),self.user.email)
+        self.assertEqual(self.client.get(reverse('trial-servers',args=[item.pk])).json()['servers'][0]['free'],1)
+        self.assertEqual(self.client.post(reverse('trial-decision',args=[item.pk]),{'action':'decline'}).json()['pending'],0)
+        self.assertContains(self.client.get(reverse('trial-queue')+'?status=declined'),self.user.email)
+        users = get_user_model().objects.bulk_create([get_user_model()(username=f'q{i}',email=f'q{i}@example.test') for i in range(505)])
+        TrialRequest.objects.bulk_create([TrialRequest(owner=u,package=self.plan,slots=1) for u in users])
+        page=self.client.get(reverse('trial-queue')+'?page=51')
+        self.assertEqual(page.context['paging']['start'],501)
+        self.assertEqual(len(page.context['rows']),5)

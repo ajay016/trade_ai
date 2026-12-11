@@ -66,6 +66,14 @@ def reviewed_action(text):
     clause = text.strip().rstrip(".!").strip().lower()
     # A reason can qualify an already imperative close. Require the entire
     # reason to match, preserving conditional wording and side restrictions.
+    basket = re.fullmatch(r"(?:move|shift|adjust|slide|set|change) (?:all|every) (?:the |our )?"
+                          r"(?:gold|xauusd) (?:atoplosses|stop[- ]?loss(?:es)?|stops?|sls?) "
+                          r"(?:back )?(?:to|at) (entry|breakeven|[0-9]{1,8}(?:\.[0-9]{1,4})?)", clause)
+    if basket:
+        if basket[1] in {"entry", "breakeven"}:
+            return Operation("MOVE_SL_TO_ENTRY", scope="BASKET")
+        if float(basket[1]) > 0:
+            return Operation("AMEND_SL", scope="BASKET", price=basket[1])
     close = re.fullmatch(r"(close now|exit now|flatten this group|exit this trade)"
                          r"(?:[.!]?\s+|[,;]\s*)(?:i\s+)?(?:don['’]t|do not) "
                          r"(?:wanna|want to) risk(?: it)?", clause)
@@ -91,7 +99,7 @@ def agreed_intent(text, proposal):
     if not op:
         return None
     expected = dict(action={"CLOSE":"close", "AMEND_SL":"move_sl", "MOVE_SL_TO_ENTRY":"move_sl_to_entry"}[op.action],
-                    side=op.side.lower() if op.side else "unspecified", scope="all_on_side" if op.side else "trade_group",
+                    side=op.side.lower() if op.side else "unspecified", scope="all_gold" if op.scope == "BASKET" else "all_on_side" if op.side else "trade_group",
                     allocation="all_open", price=op.price, condition=None, evidence=text.strip())
     if proposal != {"outcome":"proposal", "actions":[expected]}:
         return None

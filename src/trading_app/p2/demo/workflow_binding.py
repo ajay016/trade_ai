@@ -39,7 +39,7 @@ def deleted_reference(controller, workflow, request):
     return matches[0],matches[0][len(prefix):]
 
 
-def capture(controller, workflow):
+def capture(controller, workflow, *, signal_key=None):
     """Join engine requests, durable broker attempts, source rows and native evidence.
 
     Caller supplies an already connected controller; this does not connect, arm,
@@ -58,7 +58,8 @@ def capture(controller, workflow):
     positions=[position_contract(p) for p in before]; allocations=[]; closed_clients=set()
     target_aliases = None
     source_rows = None
-    for record in engine['signals'].values():
+    records = engine['signals'].values() if signal_key is None else [engine['signals'][signal_key]]
+    for record in records:
         for leg in record.get('legs',[]):
             request=leg['request']; client=request['client_key']
             attempt=attempts.get(client)
@@ -203,13 +204,13 @@ def bind(workflow, record, snapshot, settings, now):
         # Claims, incomplete entries, corrections and price conditions are not
         # executable commands. The future executor must explicitly support them.
         extra_only = (op['action'] == 'CLOSE' and op['scope'] == 'SIDE' and op['side'] in ('BUY','SELL')
-                      and op.get('condition') == 'EXTRA_GROUPS_ONLY')
+                      and op.get('condition') in ('EXTRA_GROUPS_ONLY', 'EXTRA_ENTRY_REFERENCE'))
         replied_extra = (op['action'] == 'MOVE_SL_TO_ENTRY' and op['scope'] == 'CONTEXT'
                          and op.get('condition') == 'REPLIED_EXTRA_ONLY'
                          and node.get('reply') is not None)
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
             reason='CONTEXT_OR_DEPENDENCY_ONLY'
-        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None and not (extra_only or replied_extra):
+        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','BROKER_TP_HIT','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None and not (extra_only or replied_extra):
             # Recognizing a conditional exit is not permission to drop its
             # trigger/tolerance. No new price or risk policy is inferred here.
             reason='PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY'
@@ -235,11 +236,11 @@ def bind(workflow, record, snapshot, settings, now):
         # immediate amendments in the same message retain the short deadline.
         conditional_close=op['action']=='CLOSE' and (exit_band is not None or op.get('condition') in ('ENTRY_AT_OR_BETTER','ENTRY_REFERENCE_AT_OR_BETTER'))
         operation_deadline=(timestamp(record['source_at'])+timedelta(seconds=float(settings.max_signal_age_seconds))
-                            if conditional_close else deadline)
+                            if conditional_close or op.get('condition') == 'BROKER_TP_HIT' else deadline)
         # Once multiple owned tickets have been bound in time, give the group
         # one processing interval for execution. Never renew it on a retry.
         group_protection = len(targets) > 1 and op['action'] in ('MOVE_SL_TO_ENTRY', 'AMEND_SL', 'AMEND_TP')
-        if group_protection:
+        if group_protection and op.get('condition') != 'BROKER_TP_HIT':
             operation_deadline = min(now + timedelta(seconds=float(settings.max_processing_age_seconds)),
                                      timestamp(record['source_at']) + timedelta(seconds=float(settings.max_signal_age_seconds)))
         result['operations'].append(dict(index=index,operation=op,reason=reason,source_reason=link['reason'],targets=targets,

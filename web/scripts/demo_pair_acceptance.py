@@ -154,6 +154,7 @@ def bootstrap(use_existing=False,retry=None,setup_only=False, recovery_test=Fals
     env=dict(os.environ, WEB_DB_HOST='127.0.0.1',WEB_DB_PORT='55438',WEB_DB_NAME=name,
              WEB_DB_USER='platform_bootstrap',WEB_DB_PASSWORD=secret,WEB_ACCOUNT_RUNTIME_ROOT=str(work/'runtime'),
              WEB_WORKER_GATEWAY_ENABLED='1',WEB_LIVE_SIGNALS_ENABLED='1',WEB_NATIVE_GRANTS_ENABLED='1')
+    env['WEB_LOCAL_MT5_NODE'] = 'clean-host' if clean_base and not execution else 'acceptance-node'
     # A separate loopback port prevents the fixture gateway from colliding with
     # or sending acceptance traffic into the running operational gateway.
     with socket.socket() as port_probe:
@@ -183,7 +184,7 @@ def _browser_logins(items, base):
     from django.conf import settings
     from django.contrib.auth import get_user_model
     from billing.models import PackageVersion
-    from billing.services import grant_trial
+    from tests.trial_fixtures import legacy_trial as grant_trial
     from operations import automation, provisioning
     from operations.fleet import register_host
     from operations.windows_secrets import unseal
@@ -195,6 +196,8 @@ def _browser_logins(items, base):
     package=PackageVersion.objects.create(name='Acceptance',mode='per_account',price='25')
     grant_trial(owner,customer,package)
     host=register_host('clean-host','mt5_readonly',3,2)
+    host.heartbeat_at=datetime.now(timezone.utc)
+    host.save(update_fields=['heartbeat_at'])
     base=provisioning.safe_path(base)
     if not base.is_relative_to(provisioning.safe_path(settings.MT5_INSTALL_ROOT)):
         raise RuntimeError('Base must be inside the configured installation folder.')
@@ -295,7 +298,7 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
     from operations.windows_secrets import unseal
     from trading.services import create_draft_account
     from billing.models import PackageVersion
-    from billing.services import grant_trial
+    from tests.trial_fixtures import legacy_trial as grant_trial
     runtime=Path(settings.ACCOUNT_RUNTIME_ROOT)
     runtime.mkdir(parents=True,exist_ok=True)
     users=get_user_model()
@@ -370,6 +373,12 @@ def exercise(items,setup_only=False, recovery_test=False,base=None,full_sequence
             actor=root if i==0 else customer
             cred=unseal(base64.b64decode(item['ciphertext']),item['id'],item['host'],item['version'])
             src=item['manifest']
+            # This disposable host runs the local agent. Account admission needs a
+            # current heartbeat and an approved public enrollment template as well.
+            host.heartbeat_at = clock.now()
+            host.save(update_fields=['heartbeat_at'])
+            if not base and i == 0 and item['broker'].casefold() != 'exness':
+                provisioning.import_template(root,host.pk,provisioning.SHARED_BASE,src['binding']['terminal_path'])
             template=provisioning.import_template(root,host.pk,provisioning.SHARED_BASE if base else item['broker'],
                                                   base or src['binding']['terminal_path'])
             policy={k:src[k] for k in automation.PRESET_FIELDS}

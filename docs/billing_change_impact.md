@@ -1,3 +1,7 @@
+## 11 December · Owner-approved free trials
+
+Catalogue and signup create a pending request. An owner decision atomically starts the trial, reserves the selected host and queues the customer's approval email. The billing tick handles deliveries and expiry. Verified paid settlement takes precedence in the queue. Paid checkout, existing active trials, and retained grants remain covered by lifecycle tests. See the [fleet register](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) for assignment and physical acceptance.
+
 ## 11 December · Paid capacity during server changes
 
 Two transfer entry points share the owner service, through the server account detail and the CLI. Handover rechecks billing access before it exposes a broker credential or changes the active worker. The destination holds one physical slot through verification or rollback. Transfers preserve invoices and package dates. Reconciliation resolves a previously paid customer's outstanding account-capacity notice after access ends. Cross-host tests exercise refund with and without revocation, monthly and profit-share cancellation, grace and ready-email eligibility. Physical delivery and broker acceptance are tracked in the [Windows fleet register](windows_fleet_fix_register.md).

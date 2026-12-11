@@ -7,7 +7,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from accounts.views import authenticated
 from .models import Subscription, PackageVersion, ExtensionRequest, BillingAudit
-from .services import entitlement, grant_trial, decide_extension, extend_trial, extend_paid_access, issue_invoice, subscription_revision
+from .services import entitlement, decide_extension, extend_trial, extend_paid_access, issue_invoice, subscription_revision
 
 
 def customer_subscription_state(sub):
@@ -167,8 +167,11 @@ def root_trial(request):
         days=body.get("days")
         if days is not None and (type(days) is not int or not 1<=days<=366):
             raise ValueError
-        sub=grant_trial(request.user,owner,package,body.get("slots",1),days=days)
-    except (ValueError,TypeError,KeyError,ValidationError,get_user_model().DoesNotExist,PackageVersion.DoesNotExist):
+        from .services import grant_trial
+        sub = grant_trial(request.user, owner, package, body.get('slots', 1), days=days)
+    except ValidationError as exc:
+        return JsonResponse({"error":"invalid_trial", "detail":" ".join(exc.messages)}, status=400)
+    except (ValueError,TypeError,KeyError,get_user_model().DoesNotExist,PackageVersion.DoesNotExist):
         return JsonResponse({"error":"invalid_trial","detail":"Check eligibility, package, slots and trial duration."},status=400)
     return JsonResponse({"id":str(sub.id),**entitlement(sub)},status=201)
 

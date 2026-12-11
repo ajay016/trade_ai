@@ -20,24 +20,16 @@ def root_required(actor):
 
 @transaction.atomic
 def grant_trial(actor, owner, package, slots=1, days=None, at=None):
+    """Owner grants use the same eligibility and capacity transaction as the review queue."""
+    from operations.capacity import lock_pool
+    from .trials import decide, request_trial
     root_required(actor)
-    now = at or timezone.now()
-    owner = get_user_model().objects.select_for_update().get(pk=owner.pk)
-    package = type(package).objects.select_for_update().get(pk=package.pk)
-    policy, _ = BillingPolicy.objects.get_or_create(pk=1)
-    duration = policy.trial_days if days is None else days
-    if owner.ever_paid_at or not policy.trial_enabled or type(duration) is not int or duration <= 0 or not package.active:
-        raise ValidationError("Trial is not eligible")
-    package.cost(slots)
-    if slots > policy.trial_account_limit:
-        raise ValidationError(f'The trial account limit is {policy.trial_account_limit}.')
-    if Subscription.objects.filter(owner=owner).exists():
-        raise ValidationError("Subscription already exists; extend its trial instead")
-    sub = Subscription.objects.create(owner=owner, package=package, slots=slots,
-                                      trial_start=now, trial_end=now+timedelta(days=duration))
-    BillingAudit.objects.create(actor=actor,subscription=sub,action="trial_granted",reason="Root granted trial",
-                                after={"trial_end":sub.trial_end.isoformat(),"days":duration,"package":str(package.pk)})
-    return sub
+    lock_pool()
+    item = request_trial(owner, package.pk, requested_slots=slots, at=at)
+    if item.slots != slots or item.package_id != package.pk:
+        raise ValidationError('Review the existing request in Free trials before changing its allowance or package.')
+    decide(actor, item.pk, 'approve', days=days, at=at)
+    return Subscription.objects.get(owner=owner)
 
 
 @transaction.atomic
@@ -293,7 +285,7 @@ def entitlement(sub, at=None):
         if invoice and invoice.access_intervals.filter(start__lte=now,end__gt=now).exists():
             return {"state":"grace", "access_until":invoice.access_end.isoformat(), "slots":sub.slots}
     elif sub.trial_start and sub.trial_end and sub.trial_start <= now < sub.trial_end:
-        limit = BillingPolicy.objects.values_list('trial_account_limit', flat=True).filter(pk=1).first()
+        limit = sub.approved_trial_slots or BillingPolicy.objects.values_list('trial_account_limit', flat=True).filter(pk=1).first()
         return {"state":"trial", "access_until":sub.trial_end.isoformat(), "slots":limit or BillingPolicy().trial_account_limit}
     return {"state":"expired", "access_until":None, "slots":sub.slots}
 

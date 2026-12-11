@@ -10,6 +10,36 @@ def size_note(line):
     return re.sub(r'\b(?:LOTSZIE|LOTSOZE|LOTSIXE)\b', 'LOTSIZE', line)
 
 
+def management_wording(lines):
+    """Normalize complete, observed directives while retaining the untouched evidence."""
+    number = r'[0-9]+(?:[.][0-9]+)?'
+    lines = [re.sub(r'^MOVE ALL GOLD ATOPLOSSES TO (' + number + r')$',
+                    r'MOVE ALL GOLD STOPLOSSES TO \1', line) for line in lines]
+    if lines[1:] == ['WE GONNA OPEN EXTRA GOLD BUYS SOON, BE READY', 'WE GOING FOR THE JACKPOT']:
+        if re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO ' + number, lines[0]):
+            return lines[:1]
+    if lines[:2] == ['NICE', "THAT'S ANOTHER OPPORTUNITY. WAIT FOR MY SIGN"] and len(lines) == 3:
+        if re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO ' + number, lines[2]):
+            return lines[2:]
+    if lines[:3] == ['IT IS A RISK', 'NEWS CAN BE ALSO AGAINST MY POSITIONS', 'TIME WILL SHOW. 15 MINUTES'] and len(lines) == 4:
+        match = re.fullmatch(r'TO BE SAFE FROM ANY KIND OF LIQUIDITY WICKS I AM MOVING ALL MY GOLD STOPLOSSES TO (' + number + ')', lines[3])
+        if match:
+            return ['MOVE ALL GOLD STOPLOSSES TO ' + match[1]]
+    if lines == ['MOVE ALL GOLD STOPLOSSES TO ENTRY', "LET'S RIDE IT OUT ALL RISK FREE", 'SIMPLEEEEEEE']:
+        return lines[:1]
+    if len(lines) >= 3 and lines[-1] == 'MOVE YOUR SL BACK TO ENTRY' and lines[0].startswith('TP '):
+        historical = (r'I USED DOUBLE LOTSIZE SO THAT MEANS \+ [0-9]+ PIPS PROFIT|'
+                      r'& I ALSO OPENED (?:ONE|[0-9]+) EXTRA GOLD (?:SELL|BUYS?) POSITIONS? WHICH I JUST CLOSED (?:WITH )?\+ [0-9]+ PIPS')
+        return [line for line in lines if not re.fullmatch(historical, line)]
+    if lines[:2] == ['COME IN', 'ANYONE WITH BALLS?'] and len(lines) == 3:
+        if re.fullmatch(r'OPENING EXTRA GOLD (BUYS|SELLS) HERE', lines[2]):
+            return lines[2:]
+    if len(lines) == 2 and lines[1] in ("LET'S GO UP NOW", "LET'S GO DOWN NOW"):
+        if re.fullmatch(r'OPENING ONE EXTRA GOLD (?:BUY|SELL) HERE AT ' + number, lines[0]):
+            return lines[:1]
+    return lines
+
+
 def lines_for_workflow(lines):
     if (len(lines) == 2 and lines[0] == 'IF YOU HAVE BALLS'
             and re.fullmatch(r'OPEN MORE GOLD (BUYS|SELLS)', lines[1])):

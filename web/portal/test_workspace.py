@@ -4,7 +4,7 @@ from django.test import TestCase, Client, override_settings
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from billing.models import PackageVersion, Subscription, PaymentClaim
-from billing.services import grant_trial
+from tests.trial_fixtures import legacy_trial as grant_trial
 from billing.payments import invoice_customer, create_route, quote_invoice
 from trading.models import TradingAccount
 

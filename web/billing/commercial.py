@@ -221,6 +221,9 @@ def trial_available(owner, sub, policy):
 def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     """Verified customers choose their own plan; this never confirms payment."""
     from .services import issue_invoice
+    if trial:
+        from .trials import request_trial
+        return request_trial(actor, package_id, at)
     now = at or timezone.now()
     if timezone.is_naive(now):
         raise ValidationError('Use a timezone-aware date.')
@@ -234,21 +237,11 @@ def choose_plan(actor, package_id, *, trial=False, slots=1, at=None):
     elif not trial and package.mode=='bundle':slots=((slots+package.bundle_size-1)//package.bundle_size)*package.bundle_size
     existing = Subscription.objects.select_for_update().filter(owner=owner).first()
     policy, _ = BillingPolicy.objects.get_or_create(pk=1)
-    if trial and not trial_available(owner, existing, policy):
-        raise ValidationError('A new trial is not available for this customer.')
     if existing:
-        if not trial:
-            raise ValidationError('You already have a subscription. Use your billing page to manage it.')
-        existing.trial_start = now
-        existing.trial_end = now + timedelta(days=policy.trial_days)
-        existing.save(update_fields=['trial_start', 'trial_end'])
-        audit(actor, existing, 'trial_granted', package=str(existing.package_id), days=policy.trial_days)
-        return existing
-    sub = Subscription.objects.create(owner=owner, package=package, slots=1 if trial else slots,
-        trial_start=now if trial else None, trial_end=now+timedelta(days=policy.trial_days) if trial else None)
-    audit(actor, sub, 'plan_selected', package=str(package.pk), trial=trial, slots=sub.slots)
-    if not trial:
-        issue_invoice(sub.pk, at=now)
+        raise ValidationError('You already have a subscription. Use your billing page to manage it.')
+    sub = Subscription.objects.create(owner=owner, package=package, slots=slots)
+    audit(actor, sub, 'plan_selected', package=str(package.pk), trial=False, slots=sub.slots)
+    issue_invoice(sub.pk, at=now)
     return sub
 
 

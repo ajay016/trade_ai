@@ -151,7 +151,7 @@ def read(controller):
     return state
 
 
-def restore_context(controller, workflow, event_record, *, records=None, details=None):
+def restore_context(controller, workflow, event_record, *, records=None, details=None, source_revision=None):
     """Expose owned short-call groups and detail reply aliases to normal management."""
     if not event_record:
         return
@@ -191,7 +191,22 @@ def restore_context(controller, workflow, event_record, *, records=None, details
         workflow.state['ideas'].pop(mid, None)
         node = workflow.state['nodes'].get(mid)
         if node and not node.get('invalidated'):
+            node['targets'] = []
+            node.pop('confirmed_detail_target', None)
+            if not source_revision:
+                return
+            if source_revision != detail.get('revision'):
+                from trading_app.p2.signals.management import conflicting_management_revision
+                original = controller.journal.rows.get(detail.get('revision'))
+                current = controller.journal.rows.get(source_revision)
+                if (not original or not current or original['key'] != source_key or current['key'] != source_key
+                        or conflicting_management_revision(controller.journal, original)):
+                    return
+            if detail.get('target_key') != fingerprint(f'telegram-mtproto:{workflow.chat_id}:{target}'):
+                return
             node['targets'] = [target]
+            if detail.get('status') == 'UPDATED':
+                node['confirmed_detail_target'] = target
 
 
 def require_linked_entry(controller, role):
@@ -423,7 +438,7 @@ def amend_details(controller, row, parsed, target):
     for attempt in range(3):
         validate_preview()
         try:
-            owned = [a for a in capture(controller, workflow)['allocations']
+            owned = [a for a in capture(controller, workflow, signal_key=target)['allocations']
                      if a['idea_id'] == str(original['observation']['message_id'])]
             if any(a['state'] not in ('OPEN', 'CLOSED') for a in owned):
                 raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
@@ -493,6 +508,13 @@ def amend_details(controller, row, parsed, target):
                 reject_targets()
         key = fingerprint([VERSION, row['key'], row['revision'], a['client_key']])
         operations.append(dict(key=key, client_key=a['client_key'], operation=op))
+    # Use the same bounded execution window as other multi-ticket amendments.
+    # Admission must finish on time. Persist this deadline once for all legs.
+    if len(operations) > 1:
+        check_send_time(controller.broker, deadline)
+        deadline = min(controller.clock() + timedelta(seconds=float(controller.settings.max_processing_age_seconds)),
+                       timestamp(row['observation']['published_at']) + timedelta(
+                           seconds=float(controller.settings.max_signal_age_seconds))).isoformat()
     saved = dict(target_key=target, target_message_id=original['observation']['message_id'],
                  revision=row['revision'], status='PREPARED', operations=operations, outcomes={},
                  deadline=deadline, at=controller.clock().isoformat(), quote_rejections=quote_rejections,

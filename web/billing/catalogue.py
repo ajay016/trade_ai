@@ -39,6 +39,10 @@ def published():
 def trial_unavailable_reason(user, sub, policy):
     if user.is_superuser:
         return 'Included with owner access'
+    from operations.models import TrialRequest
+    decision = TrialRequest.objects.filter(owner=user).values_list('state', flat=True).first()
+    if not user.ever_paid_at and decision in ('pending', 'declined'):
+        return 'Pending approval' if decision == 'pending' else 'Trial request declined'
     if trial_available(user, sub, policy):
         return ''
     if user.ever_paid_at or (sub and (sub.paid_through or sub.profit_started_at)):
@@ -116,6 +120,9 @@ def landing(request, owner_only=False):
     if request.session.get('preferred_offer'):
         return '/billing/offers/'
     if not request.user.is_superuser:
+        from .trials import pending
+        if pending().filter(owner=request.user).exists():
+            return '/billing/'
         sub = Subscription.objects.filter(owner=request.user).select_related('package').first()
         from .customer_access import trading_access
         access = trading_access(request.user, sub)
@@ -200,8 +207,7 @@ def _offers(request):
                     try:
                         choose_plan(request.user, trial_plan.pk, trial=True)
                         request.session.pop('preferred_offer', None)
-                        messages.success(request, 'Your free trial has started. You can now add a trading account.')
-                        return redirect('/accounts/')
+                        return redirect('/billing/')
                     except ValidationError as exc:
                         form.add_error(None, ' '.join(exc.messages))
                 else:
@@ -235,7 +241,7 @@ def _offers(request):
                         form.add_error(None, 'This package is no longer available. Refresh to see current offers.')
                     except (ValueError, ValidationError) as exc:
                         form.add_error(None, ' '.join(exc.messages) if isinstance(exc, ValidationError) else str(exc))
-    trial_label = trial_unavailable_reason(request.user, sub, policy) if not can_trial else ''
+    trial_label = trial_unavailable_reason(request.user, sub, policy)
     profit_offer = next((offer for offer, _ in choices if offer.billing_type == 'profit_share'), None)
     return render(request, 'billing/offers.html', {'title':'Choose a package', 'form':form,
                   'active_package_key': active_package_key, **first_invoice_context(sub), 'align':align_terms(profit_offer) if profit_offer else None,

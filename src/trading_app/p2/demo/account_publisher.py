@@ -39,6 +39,8 @@ class PublisherOutbox:
                 unchanged={stream for channel,stream in old_routes.items() if self.binding.get(channel)==stream}
                 if any(not isinstance(row,dict) or row.get('stream') not in unchanged for row in pending):
                     raise ValueError('PRODUCT_PUBLISHER_ROUTES_CHANGED')
+                previous['last_live_ids'] = {str(k):v for k,v in previous.get('last_live_ids', {}).items() if int(k) in unchanged}
+                previous['publish_timings'] = [row for row in previous.get('publish_timings', []) if row['stream'] in unchanged]
                 atomic_json(self.path,{**previous,'routes':self.binding})
             self.read()
 
@@ -90,6 +92,10 @@ class PublisherOutbox:
                             observed_at=row['payload']['observed_at'], started_at=started.isoformat(),
                             acknowledged_at=utcnow().isoformat(), status=result['status']))
         state['publish_timings'] = timings
+        if row['payload']['capture_mode'] == 'LIVE_CAPTURE':
+            checkpoint = state.setdefault('last_live_ids', {})
+            key = str(row['stream'])
+            checkpoint[key] = max(checkpoint.get(key, 0), row['payload']['message_id'])
         state['pending'].pop(0);atomic_json(self.path,state)
         return 'PUBLISHED'
 
@@ -160,6 +166,72 @@ class LivePublisherOutbox(PublisherOutbox):
         return self._publish_head(state, client)
 
 
+def reconnect_checkpoints(outbox):
+    state = outbox.read()
+    checkpoints = dict(state.get('last_live_ids', {}))
+    # Older live collectors already persisted acknowledged receipt timings.
+    for timing in state.get('publish_timings', []):
+        key = str(timing['stream'])
+        if key not in state.get('last_live_ids', {}):
+            checkpoints[key] = max(checkpoints.get(key, 0), timing['message_id'])
+    return checkpoints
+
+
+async def audit_reconnect(source, outbox, checkpoints):
+    """Archive visible posts during disconnection as history, outside the trading queue."""
+    import asyncio
+    from trading_app.p2.telegram_gateway.recorder_source import SourceError, RetryableSourceError
+    async def recover_stream(chat, stream):
+        floor = checkpoints.get(str(stream))
+        if not hasattr(source, 'history') or not getattr(source, 'live_since', None):
+            return
+        folder = outbox.path.parent / 'receipt_review' / ('stream-' + str(stream))
+        if folder.is_symlink() or folder.is_junction() or folder.parent.is_symlink() or folder.parent.is_junction():
+            raise ValueError('PRODUCT_PUBLISHER_PATH_REDIRECTED')
+        cursor = folder / 'recovery.json'
+        previous = json.loads(cursor.read_text('utf-8')) if cursor.exists() else {}
+        if previous.get('chat') == chat and previous.get('state') == 'pending':
+            floor = min(floor, previous['floor']) if floor else previous['floor']
+        if not floor:
+            return
+        # Restart from the newest page on each reconnect. This includes any new
+        # outage while a prior gap was being scanned. Files are keyed by message.
+        marker = dict(state='pending', chat=chat, floor=floor, until=source.live_since.isoformat())
+        atomic_json(cursor, marker)
+        before = 0
+        while True:
+            try:
+                page = await source.history(chat, before, 100)
+            except RetryableSourceError as exc:
+                atomic_json(cursor, {**marker, 'issue': exc.code})
+                await asyncio.sleep(max(2, exc.retry_after))
+                continue
+            except SourceError:
+                atomic_json(cursor, {**marker, 'issue': 'HISTORY_UNAVAILABLE'})
+                break
+            for event in page.events:
+                if event.message_id <= floor or event.published_at is None:
+                    continue
+                if event.published_at >= source.live_since or event.kind in (MessageEventKind.REDACT, MessageEventKind.DELETE):
+                    continue
+                await asyncio.to_thread(atomic_json, folder / (str(event.message_id) + '.json'), {
+                    'stream': stream, 'message_id': event.message_id, 'capture_mode': 'HISTORICAL_BACKFILL',
+                    'published_at': event.published_at.isoformat(), 'text': event.text or event.caption or '',
+                    'reason': 'RECOVERED_AFTER_DISCONNECT', 'orders_enabled': False})
+            if page.exhausted or page.next_before <= floor:
+                atomic_json(cursor, {**marker, 'state': 'complete'})
+                break
+            if before and page.next_before >= before:
+                atomic_json(cursor, {**marker, 'issue': 'HISTORY_CURSOR_INVALID'})
+                break
+            before = page.next_before
+            await asyncio.sleep(0)
+
+    async with asyncio.TaskGroup() as jobs:
+        for chat, stream in outbox.routes.items():
+            jobs.create_task(recover_stream(chat, stream))
+
+
 async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,reload_path=None):
     """Receive-only collector with bounded reconnects and no history-as-live."""
     import asyncio
@@ -167,13 +239,21 @@ async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,rel
     from trading_app.p2.storage.journal import status_json,utcnow
     sleep=sleep or asyncio.sleep
     polls=failures=0;connected=False
+    recovery = None
+    async def finish_recovery():
+        if recovery is not None:
+            recovery.cancel()
+            await asyncio.gather(recovery, return_exceptions=True)
     def report(state,code=None):
         nonlocal pending
         queue = outbox.read()
         pending = bool(queue['pending'])
         status_json(outbox.path.with_suffix('.status.json'),dict(state=state,heartbeat_at=utcnow().isoformat(),
             routes=outbox.binding,pending=len(queue['pending']),last_review=queue.get('last_review'),
-            reviewed_count=queue.get('reviewed_count',0),last_error=code,orders_enabled=False))
+            reviewed_count=queue.get('reviewed_count',0),last_error=code,
+            history_audit=('REVIEW_REQUIRED' if recovery and recovery.done() and not recovery.cancelled()
+                           and recovery.exception() else 'IDLE' if not recovery or recovery.done() else 'RUNNING'),
+            orders_enabled=False))
     pending = bool(outbox.read()['pending'])
     try:
         while max_polls is None or polls<max_polls:
@@ -186,7 +266,10 @@ async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,rel
                         break
                     continue
                 if not connected:
+                    await finish_recovery()
                     await source.connect();connected=True
+                    baseline = reconnect_checkpoints(outbox)
+                    recovery = asyncio.create_task(audit_reconnect(source, outbox, baseline))
                 events=await source.poll(.001 if pending else .5)
                 if events:outbox.enqueue(events)
                 # A slow HTTPS request cannot block Telethon's receive callbacks.
@@ -207,5 +290,6 @@ async def collect(source,outbox,client,stop_path,*,max_polls=None,sleep=None,rel
         report('FAILED','PRODUCT_COLLECTOR_FAILED')
         raise
     finally:
+        await finish_recovery()
         await source.close()
     report('STOPPED')

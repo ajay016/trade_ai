@@ -1,11 +1,14 @@
 from django.urls import path
-from . import views
+from . import views, trials
 from .legacy_console import console as legacy_console
 from .options import options
 from .telegram_login import connection as telegram_connection
 from .capacity import dashboard as capacity_dashboard
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
+urlpatterns += [path('users/free-trials/', trials.queue, name='trial-queue'),
+                path('users/free-trials/<int:pk>/servers/', trials.servers, name='trial-servers'),
+                path('users/free-trials/<int:pk>/decision/', trials.decision, name='trial-decision')]
 from billing import catalogue as billing_catalogue
 urlpatterns += [path('pricing/', billing_catalogue.pricing, name='public-pricing'),
                 path('pricing/select/<str:choice>/', billing_catalogue.select_offer, name='select-offer'),

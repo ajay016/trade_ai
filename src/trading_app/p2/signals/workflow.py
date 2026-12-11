@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-18'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-19'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -85,10 +85,43 @@ def _parse_intent(event, provider, parsed):
     if not evidence:return Intent('MEDIA_OR_EMPTY',reason='NO_TEXT')
     if len(evidence)>32:return Intent('UNSUPPORTED',reason='LINE_LIMIT')
     lines=[re.sub(r'\s+',' ',unicodedata.normalize('NFKC',x).upper()).replace('\u2019',"'").strip(' .!') for x in evidence]
-    from trading_app.p2.signals.reviewed_language import lines_for_workflow,extra_clause
+    from trading_app.p2.signals.reviewed_language import lines_for_workflow,extra_clause,management_wording
+    lines = management_wording(lines)
     # Match the entire stop-and-add message. A connector inside a TP claim,
     # negation or conditional sentence cannot become an independent order.
     joined = '\n'.join(lines)
+    explicit_extra = re.fullmatch(r'OPENING ONE EXTRA GOLD (BUY|SELL) HERE AT (' + NUMBER + ')', joined)
+    if explicit_extra:
+        return Intent('INTERPRETED', (Operation('ADD', scope='NONE', side=explicit_extra[1],
+                      price=explicit_extra[2], condition='MISSING_COMPLETE_CONTRACT'),), evidence=evidence)
+    close_extra = re.fullmatch(r'(?:NICE\n)?EXTRA (BUY|SELL) OF (' + NUMBER +
+                               r') IS RUNNING \+ [0-9]+ PIPS PROFIT\nTAKE PROFITS ON THAT ONE HERE', joined)
+    if not close_extra:
+        close_extra = re.fullmatch(r'THE EXTRA GOLD (BUY|SELL) OF (' + NUMBER +
+                                   r') YOU CAN CLOSE HERE WITH \+ [0-9]+ PIPS', joined)
+    if close_extra:
+        return Intent('INTERPRETED', (Operation('CLOSE', scope='SIDE', side=close_extra[1],
+                      price=close_extra[2], condition='EXTRA_ENTRY_REFERENCE'),), evidence=evidence)
+    side_exit = re.fullmatch(r'CLOSE ALL GOLD (BUYS|SELLS) HERE!*\s*WITH SMALL LOSS', joined)
+    if side_exit:
+        return Intent('INTERPRETED', (Operation('CLOSE', scope='SIDE',
+                      side='BUY' if side_exit[1]=='BUYS' else 'SELL'),), evidence=evidence)
+    if joined == 'IF A TP HITS\nMOVE YOUR SL BACK TO ENTRY DIRECTLY':
+        return Intent('INTERPRETED', (Operation('MOVE_SL_TO_ENTRY', condition='BROKER_TP_HIT'),), evidence=evidence)
+    limit_note = re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO (' + NUMBER +
+                              r')\nOPEN THE GOLD SELL LIMIT WITH DOUBLE LOTSIZE\n' + NUMBER + '-' + NUMBER +
+                              r' AREA IS A PERFECT SELL AREA', joined)
+    if limit_note:
+        # A reference to a previously published limit lacks its own complete SL/TP contract.
+        return Intent('INTERPRETED', (Operation('AMEND_SL', scope='BASKET', price=limit_note[1]),
+                      Operation('SIZE', scope='NONE', condition='DOUBLE_REQUEST_ONLY')), evidence=evidence)
+    new_extra = re.fullmatch(r'MOVE GOLD STOPLOSSES ONE MORE TIME TO (' + NUMBER +
+                             r')\n&\nOPEN EXTRA GOLD (BUYS|SELLS) HERE(?: AT (' + NUMBER + '))?', joined)
+    if new_extra:
+        return Intent('INTERPRETED', (Operation('AMEND_SL', scope='BASKET', price=new_extra[1]),
+                      Operation('ADD', scope='NONE', side='BUY' if new_extra[2]=='BUYS' else 'SELL',
+                                price=new_extra[3], condition='MISSING_COMPLETE_CONTRACT')),
+                      reason='STOP_THEN_ADD', evidence=evidence)
     reversal = re.fullmatch(r'CLOSE WITH LOSS\nOPEN GOLD (BUYS|SELLS)(?:\n(DOUBLE LOT))?', joined)
     if reversal:
         ops = (Operation('CLOSE'), Operation('PRECURSOR', scope='NONE',
@@ -424,7 +457,7 @@ class WorkflowLedger:
                     targets=candidates if len(candidates)==1 else []
                     reason='UNIQUE_SOURCE_CONTEXT' if targets else 'AMBIGUOUS_SOURCE_CONTEXT' if candidates else 'NO_MATCHING_IDEAS'
                     extra['candidates']=candidates
-                if op.condition in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER'):
+                if op.condition in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','EXTRA_ENTRY_REFERENCE'):
                     targets=[k for k in targets if ideas[k].get('entry_low') is not None and
                              Decimal(ideas[k]['entry_low'])<=Decimal(op.price)<=Decimal(ideas[k]['entry_high'])]
                     if not event.reply_to_message_id:

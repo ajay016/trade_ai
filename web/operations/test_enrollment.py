@@ -308,7 +308,8 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         from billing.commercial import choose_plan
         from billing.models import PackageVersion
         plan = PackageVersion.objects.create(name='Fixture monthly', mode='fixed', price=1)
-        choose_plan(self.user, plan.pk, trial=True)
+        from tests.trial_fixtures import active_trial
+        active_trial(self.user, plan)
         self.client.force_login(self.user)
         url=f'/accounts/{self.a.pk}/connection/'
         body={'action':'enroll','login':'123','password':'fixture-private-password'}

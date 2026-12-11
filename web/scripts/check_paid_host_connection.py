@@ -47,7 +47,8 @@ def main():
     from django.test import Client, override_settings
     from django.utils import timezone
     from billing.commercial import choose_plan, record_payment, request_paid_access
-    from billing.models import PackageAccountChoice, PackageVersion
+    from billing.models import PackageAccountChoice, PackageVersion, Subscription
+    from billing.trials import decide
     from operations.fleet import register_host
     from operations.models import AccountExecutionApproval, AccountRuntimeControl, BrokerEnrollment, BrokerTerminalTemplate
     from operations.provisioning import import_template
@@ -70,12 +71,16 @@ def main():
     ), transaction.atomic():
         users = get_user_model().objects
         owner = users.create_superuser(host_name, f'{host_name}@example.test')
-        customer = users.create_user(host_name + '-customer', f'{host_name}-customer@example.test')
+        customer = users.create_user(host_name + '-customer', f'{host_name}-customer@example.test', email_verified_at=timezone.now())
         host = register_host(host_name, 'mt5_readonly', 1, 1)
+        host.heartbeat_at = timezone.now()
+        host.save(update_fields=['heartbeat_at'])
         import_template(owner, host.pk, '*', area / 'MT5 Base' / 'terminal64.exe')
         broker, _ = Broker.objects.get_or_create(name='Exness')
         plan = PackageVersion.objects.create(name=host_name, mode='fixed', price=110, bundle_size=1)
-        sub = choose_plan(customer, plan.pk, trial=True)
+        item = choose_plan(customer, plan.pk, trial=True)
+        decide(owner, item.pk, 'approve', host.pk)
+        sub = Subscription.objects.get(owner=customer)
         panel = Client(HTTP_HOST='localhost')
         panel.force_login(customer)
         response = panel.post('/accounts/new/', dict(label='Acceptance account', environment='live',

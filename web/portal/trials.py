@@ -1,0 +1,64 @@
+from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import HttpResponseBadRequest, JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+from billing.portal import access
+from billing.trials import FILTERS, available_hosts, decide, pending, requests
+from operations.models import TrialRequest
+from .tables import paginate
+
+
+@never_cache
+@require_GET
+def queue(request):
+    denied = access(request, root=True)
+    if denied:
+        return denied
+    status = request.GET.get('status', 'pending')
+    if status not in FILTERS:
+        return HttpResponseBadRequest('Unknown trial status.')
+    rows = requests().filter(status=status)
+    query = request.GET.get('q', '').strip()
+    if query:
+        rows = rows.filter(Q(owner__email__icontains=query) | Q(owner__username__icontains=query))
+    try:
+        if request.GET.get('request'):
+            rows = rows.filter(pk=int(request.GET['request']))
+        page, paging, _ = paginate(request, rows, {'date':'submitted_at'}, 'date')
+    except ValueError:
+        return HttpResponseBadRequest('Invalid request or page.')
+    return render(request, 'portal/trials.html', {'title':'Free trials', 'rows':page, 'paging':paging,
+                  'filters':FILTERS, 'status':status, 'query':query})
+
+
+@require_GET
+def servers(request, pk):
+    denied = access(request, root=True)
+    if denied:
+        return denied
+    item = get_object_or_404(pending(), pk=pk)
+    query = request.GET.get('q', '').strip().casefold()
+    matches = [(host, free) for host, free in available_hosts(item.slots)
+               if query in (host.display_name or host.name).casefold() or query in host.name.casefold()]
+    page = Paginator(matches, 25).get_page(request.GET.get('page', 1))
+    return JsonResponse({'servers':[{'id':str(host.pk), 'name':host.display_name or host.name, 'free':free}
+                                    for host, free in page], 'next':page.next_page_number() if page.has_next() else None})
+
+
+@require_POST
+def decision(request, pk):
+    denied = access(request, root=True)
+    if denied:
+        return denied
+    try:
+        item = decide(request.user, pk, request.POST.get('action'), request.POST.get('server') or None)
+    except TrialRequest.DoesNotExist:
+        return JsonResponse({'error':'Trial request no longer exists.'}, status=404)
+    except ValidationError as exc:
+        return JsonResponse({'error':' '.join(exc.messages)}, status=409)
+    message = ('Trial request declined.' if item.state == 'declined' else
+               f'Trial approved. {item.slots} slot{"s" if item.slots != 1 else ""} reserved on {item.host_label}.')
+    return JsonResponse({'message':message, 'status':item.state, 'pending':pending().count()})

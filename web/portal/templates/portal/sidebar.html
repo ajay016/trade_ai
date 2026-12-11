@@ -13,7 +13,7 @@
       {% for item in group.list %}
         <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
           {% if not group.grouper %}<span class="nav-glyph" aria-hidden="true"><svg class="desk-icon"><use href="#desk-{{ item.key }}"></use></svg></span>{% endif %}
-          <span>{{ item.label }}</span>
+          <span>{{ item.label }}</span>{% if item.trial_count != None %}<strong data-trial-count aria-label="pending trial requests">{{ item.trial_count }}</strong>{% endif %}
         </a>
       {% endfor %}
       {% if group.grouper %}</div></details>{% endif %}

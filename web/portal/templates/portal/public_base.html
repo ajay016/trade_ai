@@ -87,7 +87,7 @@
       <a class="btn btn--primary btn--block" href="{{ workspace_url }}">Open workspace</a>
       <form method="post" action="/logout/">{% csrf_token %}<button class="btn btn--secondary btn--block" type="submit">Sign out</button></form>
     {% else %}
-      <a class="btn btn--primary btn--block" href="{% if trial_days %}{% url 'select-offer' 'trial' %}{% else %}/register/{% endif %}">{% if trial_days %}Start the {{ trial_days }}-day free trial{% else %}Create your account{% endif %}</a>
+      <a class="btn btn--primary btn--block" href="{% if trial_days %}{% url 'select-offer' 'trial' %}{% else %}/register/{% endif %}">{% if trial_days %}Request a {{ trial_days }}-day free trial{% else %}Create your account{% endif %}</a>
       <a class="btn btn--secondary btn--block" href="/login/">Sign in</a>
     {% endif %}
   </div>{% endblock %}

@@ -92,7 +92,7 @@
       <div class="faq reveal">
         <details name="bfaq" open><summary>Do plans differ in features?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Every plan includes the same trading features. Packages differ in price, billing terms and the number of accounts you can run.</div></details>
         <details name="bfaq"><summary>Does signing up charge me or start trading?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Neither. Signing up creates your login. You pick {% if trial_days %}the trial or {% endif %}a package, connect an account and switch it on yourself.</div></details>
-        {% if trial_days %}<details name="bfaq"><summary>How does the free trial work?<span class="pm" aria-hidden="true"></span></summary><div class="answer">$0 for {{ trial_days }} day{{ trial_days|pluralize }} with {{ trial_account_limit }} account{{ trial_account_limit|pluralize }} running and every feature included. There’s one trial per customer.</div></details>{% endif %}
+        {% if trial_days %}<details name="bfaq"><summary>How does the free trial work?<span class="pm" aria-hidden="true"></span></summary><div class="answer">$0 for {{ trial_days }} day{{ trial_days|pluralize }} with {{ trial_account_limit }} account{{ trial_account_limit|pluralize }} running and every feature included. There’s one trial per customer. We usually review requests in 1–2 days and email you when your trial begins.</div></details>{% endif %}
         <details name="bfaq"><summary>What if I connect more accounts than my plan covers?<span class="pm" aria-hidden="true"></span></summary><div class="answer">All your accounts and their history stay. You choose which ones run, up to your plan’s number.</div></details>
         {% if align %}<details name="bfaq"><summary>How is the {{ align.name }} fee worked out?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Take the day’s net profit from fully closed positions across all your accounts. If it’s {{ align.symbol }}{{ align.minimum }} or less, the fee is {{ align.symbol }}0. If it’s above {{ align.symbol }}{{ align.minimum }}, the fee is {{ align.share }}% of the full amount, so +{{ align.symbol }}{{ align.example_net }} means a {{ align.symbol }}{{ align.example_fee }} fee. Joining costs {{ align.symbol }}{{ align.price }} once.</div></details>{% endif %}
         <details name="bfaq"><summary>How do I pay?<span class="pm" aria-hidden="true"></span></summary><div class="answer">Payment methods are shown on your invoice.</div></details>
@@ -104,5 +104,5 @@
     </div>
   </section>
 
-  {% include 'portal/public_cta.html' with cta_note='Start with the free trial. Pick a package when you know how many accounts you want running.' %}
+  {% include 'portal/public_cta.html' with cta_note='Request a free trial. Pick a package when you know how many accounts you want running.' %}
 {% endblock %}

@@ -1,3 +1,17 @@
+## Free trial review and December signal verification
+
+On the main PC open the TradeHum project in VS Code. Sign in as an owner and open **Customer management → Free trials**. Select **Review**, then **Approve & auto-assign** or choose a server. The confirmation names the host and reserved allowance. If capacity changes during review the popup explains the outcome and the request stays pending. The customer sees the pending notice on **Subscription**.
+
+Run these from the `trade_ai` directory in PowerShell. The test runner uses disposable PostgreSQL and mail fixtures. The CLI example changes one specified request and accepts an optional `--server UUID`.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_trial_requests operations.test_fallback_service operations.test_fallback_api --keepdb
+.\venv\Scripts\python.exe -m unittest discover -s tests -p test_p2_dec11_signal_repairs.py -v
+.\web\.venv\Scripts\python.exe web/manage.py product_trial_review approve --owner OWNER_USERNAME --request REQUEST_ID
+~~~
+
+Run the full Django suite with `web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 4` using the web interpreter. For the full native suite set `$env:PYTHONPATH = 'src;web/scripts'` in that PowerShell session, then run `.\venv\Scripts\python.exe -m unittest discover -s tests -q`. The import path includes the demo acceptance helpers. Successful runs end with `OK`. Install the two new migrations with `web/manage.py migrate` before loading the updated central application. Existing notification and worker configuration supplies all settings.
+
 ## 11 December · Moving a private terminal
 
 Run these commands on the central project from the directory containing the web folder. Replace the uppercase placeholders with actual identifiers. The transfer command requests a pause in management for the selected account. The Windows host handles the file and broker checks.

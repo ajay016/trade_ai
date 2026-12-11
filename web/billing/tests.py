@@ -9,7 +9,8 @@ from django.db import close_old_connections
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from .dates import next_month, resumed_expiry
 from .models import PackageVersion, BillingPolicy, Subscription, Invoice, BillingAudit, ExtensionRequest
-from .services import grant_trial, extend_trial, issue_invoice, extend_paid_access, settle_verified_invoice, entitlement, decide_extension, subscription_revision
+from billing.services import extend_trial, issue_invoice, extend_paid_access, settle_verified_invoice, entitlement, decide_extension, subscription_revision
+from tests.trial_fixtures import legacy_trial as grant_trial
 
 
 def dt(month,day,hour=8,year=2026):

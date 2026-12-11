@@ -39,7 +39,8 @@ def context(controller,row,*,reviewed_intent=None):
             continue
         from trading_app.p2.demo.corrected_entries import restore_idea
         restore_idea(controller,w,r)
-        restore_context(controller,w,r,records=provisional_records,details=provisional_details)
+        restore_context(controller,w,r,records=provisional_records,details=provisional_details,
+                        source_revision=source_row['revision'])
         saved=management_events.get(management_event_id(e),{})
         node=w.state['nodes'].get(str(e.message_id),{})
         # Replies inherit the original frozen ownership, never today's surviving
@@ -107,13 +108,18 @@ def qualify_deleted(w,record,snapshot,row):
             visited.add(key)
             if key in deleted:target=key;break
             node=w.state['nodes'].get(key,{})
-            if node.get('invalidated') or node.get('reply') is None:break
+            if node.get('invalidated'):break
+            alias = node.get('confirmed_detail_target')
+            if alias in deleted and deleted[alias]['source_key'] == f'telegram-mtproto:{w.chat_id}:{alias}':
+                target = alias
+                break
+            if node.get('reply') is None:break
             key=str(node['reply'])
     for link in record['links']:
         op=link['operation']
         if op.get('condition')=='FIRST_ENTRY_AT_OR_BETTER':continue
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):continue
-        if op.get('condition') in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER'):continue  # Removed advertised entry is not recoverable.
+        if op.get('condition') in ('ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','EXTRA_ENTRY_REFERENCE'):continue  # Removed advertised entry is not recoverable.
         if target and op.get('side') in (None,deleted[target]['side']):
             link.update(targets=[target],reason='EXACT_OWNED_DELETED_REFERENCE')
         elif reply is None and op['scope'] in ('BASKET','SIDE'):
@@ -244,6 +250,8 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                 if fingerprint(request)!=target['request_digest']:raise ValueError('P2_BINDING_REQUEST_CHANGED')
                 op=item['operation']
                 if op['action']=='HOLD':outcome='HOLD_RECORDED'
+                elif op.get('condition') == 'BROKER_TP_HIT' and not group_tp_hit(broker, request):
+                    outcome = 'WAITING_BROKER_TP_HIT'
                 elif op.get('condition')=='CONFIRMED_TP1_CLOSE' and not first_closed(broker,request):
                     outcome='WAITING_CONFIRMED_TP1_CLOSE'
                 else:
@@ -331,6 +339,17 @@ def blocking_operations(plan):
     """
     return [op for op in plan['operations'] if not op['targets'] and op['reason']!='ALREADY_CLOSED' and not (
         op['reason']=='CONTEXT_OR_DEPENDENCY_ONLY' and op['operation']['action'] in ('CLAIM','SIZE'))]
+
+
+def group_tp_hit(broker, request):
+    for attempt in broker.read()['attempts'].values():
+        leg = attempt['request']
+        if leg['signal_key'] != request['signal_key']:
+            continue
+        evidence = broker.evidence(leg)
+        if evidence.get('status') == 'CLOSED' and evidence.get('history_verified') and evidence.get('closed_by_tp'):
+            return True
+    return False
 
 
 def first_closed(broker,request):

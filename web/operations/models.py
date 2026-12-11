@@ -205,6 +205,34 @@ class TransferPart(models.Model):
         constraints = [models.UniqueConstraint(fields=['transfer','number'],name='terminal_move_part_once')]
 
 
+class TrialRequest(models.Model):
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trial_request')
+    package = models.ForeignKey('billing.PackageVersion', on_delete=models.PROTECT)
+    slots = models.PositiveIntegerField()
+    state = models.CharField(max_length=12, default='pending', db_index=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    host = models.ForeignKey('WorkerHost', null=True, on_delete=models.SET_NULL)
+    host_label = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['state', 'submitted_at', 'id'], name='trial_queue_order')]
+
+
+class TrialNotification(models.Model):
+    request = models.ForeignKey(TrialRequest, on_delete=models.CASCADE)
+    kind = models.CharField(max_length=15)
+    destination = models.CharField(max_length=254)
+    attempts = models.PositiveIntegerField(default=0)
+    retry_at = models.DateTimeField(db_index=True)
+    sent_at = models.DateTimeField(null=True)
+    issue = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['request', 'kind', 'destination'], name='trial_notification_once')]
+
+
 class TrialTerminalRelease(models.Model):
     reason = models.CharField(max_length=12, default='trial', db_default='trial')
     account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
@@ -433,7 +461,7 @@ class SignalFallbackReview(models.Model):
         names = {"close": "Close", "move_sl": "Move stop-loss", "move_sl_to_entry": "Move stop-loss to entry",
                  "move_tp": "Move take-profit", "hold": "Hold"}
         for action in self.proposal.get("actions", []):
-            scope = {"trade_group":"trade group", "all_on_side":"all groups on this side", "unclear":"unclear scope"}
+            scope = {"trade_group":"trade group", "all_on_side":"all groups on this side", "all_gold":"all managed gold positions", "unclear":"unclear scope"}
             allocation = {"all_open":"all open legs", "tp1":"TP1", "tp2":"TP2"}
             details = [names[action["action"]], scope[action["scope"]], allocation[action["allocation"]]]
             if action["side"] != "unspecified":

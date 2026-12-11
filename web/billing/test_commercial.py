@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase, override_settings
+from tests.trial_fixtures import active_trial, trial_host
 from .commercial import choose_plan, configure_policy, publish_package, record_payment, payment_balance, cancel_subscription, calculate_day, set_customer_rate
 from .models import PackageVersion, BillingPolicy, Subscription, Invoice, ManualPayment, DailyProfit
 from .services import issue_invoice, settle_verified_invoice, entitlement, grant_trial
@@ -146,7 +147,7 @@ class CommercialTests(TestCase):
 
     def test_trial_one_slot_and_individual_duration(self):
         configure_policy(self.root,trial_days=9,trial_enabled=True,automatic_grace_days=1,max_extension_days=15)
-        sub=choose_plan(self.user,self.monthly.pk,trial=True,slots=4,at=at(10))
+        sub=active_trial(self.user,self.monthly,at=at(10))
         self.assertEqual(sub.slots,1);self.assertEqual(sub.trial_end,at(19))
         with self.assertRaises(ValidationError):grant_trial(self.root,self.other,self.monthly,2)
         self.assertEqual(entitlement(sub,at(11))['slots'],1)
@@ -164,7 +165,7 @@ class CommercialTests(TestCase):
 
     def test_package_management_preserves_membership_and_excludes_inactive_offers(self):
         from .commercial import manage_package
-        sub=choose_plan(self.user,self.monthly.pk,trial=True,at=at(10))
+        sub=active_trial(self.user,self.monthly,at=at(10))
         before=entitlement(sub,at(11))
         manage_package(self.root,self.monthly.pk,'deactivate')
         with self.assertRaises(ValidationError):
@@ -359,8 +360,12 @@ class CommercialTests(TestCase):
         sub = choose_plan(self.user, self.monthly.pk, slots=4)
         invoice = sub.invoices.get()
         self.client.force_login(self.user)
-        self.assertContains(self.client.get('/billing/offers/'), 'Start free trial')
+        self.assertContains(self.client.get('/billing/offers/'), 'Request free trial')
         self.assertEqual(self.client.post('/billing/offers/', {'package':'trial', 'accounts':1}).status_code, 302)
+        from .trials import decide
+        trial_host(self.root)
+        self.assertIsNone(Subscription.objects.get(pk=sub.pk).trial_start)
+        decide(self.root,self.user.trial_request.pk,'approve')
         sub.refresh_from_db()
         self.assertEqual(entitlement(sub)['slots'], 1)
         self.assertEqual(sub.slots, 4)
@@ -372,7 +377,7 @@ class CommercialTests(TestCase):
     def test_trial_can_prepare_paid_bundle_invoice_without_early_access(self):
         from .commercial import request_paid_access
         from django.utils import timezone
-        sub=choose_plan(self.user,self.monthly.pk,trial=True)
+        sub=active_trial(self.user,self.monthly)
         inv=request_paid_access(self.user,sub.pk,3)
         sub.refresh_from_db();self.assertEqual(sub.slots,4)
         self.assertEqual(entitlement(sub)['slots'],1);self.assertEqual(inv.amount,100)

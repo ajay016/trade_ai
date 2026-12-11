@@ -123,6 +123,10 @@ def transmit(row):
             f'Capacity alert #{row.notice_id}. Open Operations → Capacity alerts in the owner panel.')
     if row.notice.resolved_at:
         body += ' Capacity has since been restored.'
+    send_telegram(body)
+
+
+def send_telegram(body):
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
     if not config.telegram_enabled:
         raise ValueError('Telegram disabled')
@@ -138,6 +142,8 @@ def transmit(row):
 
 def deliver(limit=20):
     """Skip locked deliveries so two schedulers cannot send the same row concurrently."""
+    from billing.trial_notifications import deliver as deliver_trials
+    deliver_trials(limit)
     for _ in range(limit):
         now = timezone.now()
         with transaction.atomic():

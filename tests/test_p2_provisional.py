@@ -96,11 +96,11 @@ class ProvisionalTests(TestCase):
         self.emit('OPEN GOLD BUY', 1)
         capture = workflow_binding.capture
         reads = []
-        def changing_once(*args):
+        def changing_once(*args, **kwargs):
             reads.append(True)
             if len(reads) == 1:
                 raise ValueError('P2_BINDING_SNAPSHOT_CHANGED')
-            return capture(*args)
+            return capture(*args, **kwargs)
         with patch.object(workflow_binding, 'capture', side_effect=changing_once):
             self.detail()
         self.assertGreaterEqual(len(reads), 2)

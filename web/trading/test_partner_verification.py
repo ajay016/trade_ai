@@ -1,3 +1,4 @@
+from tests.trial_fixtures import active_trial
 import hashlib
 import hmac
 import json
@@ -138,7 +139,7 @@ class PartnerVerificationTests(TransactionTestCase):
         from billing.commercial import choose_plan
         from billing.models import PackageVersion
         tier = PackageVersion.objects.create(name='Customer test plan', price=25, mode='per_account')
-        choose_plan(self.one, tier.pk, trial=True)
+        active_trial(self.one, tier)
         for reply, label in [(self.report(), 'Exness partner link required'),
                              (exness_report.ReportUnavailable(), 'Verification temporarily unavailable'),
                              (self.report(21), 'Exness partner verified')]:
@@ -177,7 +178,7 @@ class PartnerVerificationTests(TransactionTestCase):
             self.client.force_login(self.one)
             self.assertEqual(self.client.get(url).status_code, 405)
             self.assertRedirects(self.client.post(url), '/billing/offers/?access=required', fetch_redirect_response=False)
-            choose_plan(self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price=25).pk, trial=True)
+            active_trial(self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price=25))
             BrokerEnrollment.objects.filter(pk=account.pk).update(code='BROKER_LOGIN_REJECTED')
             self.assertEqual(self.client.post(url).status_code, 302)
             lookup.assert_not_called()
@@ -188,7 +189,7 @@ class PartnerVerificationTests(TransactionTestCase):
         account = self.account(self.one, 31)
         TradingAccount.objects.filter(pk=account.pk).update(partner_status='')
         account.refresh_from_db()
-        choose_plan(self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price=25).pk, trial=True)
+        active_trial(self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price=25))
         self.client.force_login(self.one)
         url = f'/accounts/{account.pk}/connection/'
         with self.assertRaisesMessage(ValidationError, 'Pending partner verification'):
@@ -216,7 +217,7 @@ class PartnerVerificationTests(TransactionTestCase):
 
     def test_customer_registers_from_panel_then_retries_after_delayed_report(self):
         from billing.models import PackageVersion
-        from billing.services import grant_trial
+        from tests.trial_fixtures import legacy_trial as grant_trial
         from trading.models import Broker
         root = get_user_model().objects.create_superuser('root', 'r@example.test')
         grant_trial(root, self.one, PackageVersion.objects.create(name='Trial', mode='per_account', price='25', bundle_size=1))
@@ -246,7 +247,7 @@ class PartnerVerificationTests(TransactionTestCase):
 
     def test_first_conflicting_add_fails_inline_and_releases_the_login_and_plan_slot(self):
         from billing.models import Invoice, PackageVersion
-        from billing.services import grant_trial
+        from tests.trial_fixtures import legacy_trial as grant_trial
         from trading.models import AccountIdentityClaim, Broker
         from trading.services import create_draft_account
         root = get_user_model().objects.create_superuser('root', 'root@example.test')

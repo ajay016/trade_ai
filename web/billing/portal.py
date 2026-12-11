@@ -225,7 +225,7 @@ def choose(request):
         try:
             chosen = choose_plan(request.user,form.cleaned_data['package'].pk,trial=form.cleaned_data['trial'],slots=form.cleaned_data['slots'])
             if form.cleaned_data['trial']:
-                messages.success(request,'Trial started.')
+                return redirect('/billing/')
             elif chosen.invoices.filter(paid_at__isnull=False, amount=0).exists():
                 messages.success(request,'Your offer covers the package. Access is active.')
             else:
@@ -371,7 +371,9 @@ def customer(request, customer_id=None):
     capacity_choice = (sub and access_state['state'] in ('paid', 'grace') and
                        PackageAccountChoice.objects.filter(account__owner=owner, selected=False).exists() and
                        TradingAccount.objects.filter(owner=owner).count() > access_state['slots'])
-    return response(request,'billing/customer.html',{'title':'Customer billing' if customer_id else 'My billing',
+    from .trials import requests as trial_requests
+    trial_request = trial_requests().filter(owner=owner).first()
+    return response(request,'billing/customer.html',{'trial_request':trial_request, 'title':'Customer billing' if customer_id else 'My billing',
         'billing_summary':summary, 'is_billing_overview':True, **display,
         'initial_invoice':initial_invoice, 'can_open_first_payment':before_paid_access and not initial_invoice and not sub.payment_hold,
         'billing_owner':owner,'selected_customer':owner if customer_id else None,'events':events,'event_pages':event_pages,

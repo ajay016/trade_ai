@@ -5,11 +5,12 @@
 <header class="rate-head"><span class="rate-kind">Trial package</span><h2 class="rate-name">Free trial</h2></header>
 <p class="rate-price"><strong>$0<small class="rate-cents">.00</small></strong><span>for {{ trial_days }} day{{ trial_days|pluralize }}</span></p>
 <dl class="rate-facts"><div><dt>Trading accounts</dt><dd>Up to {{ trial_account_limit }}</dd></div></dl>
+<p>Reviews usually take 1–2 days. We’ll email you when your trial is approved.</p>
 {% include 'billing/card_copy.html' with description=trial_description kind='trial' only %}
-{% if public_catalogue %}<a class="button primary" href="{% url 'select-offer' 'trial' %}">Start free trial</a>
-{% elif preview %}<button disabled>Start free trial</button>
+{% if public_catalogue %}<a class="button primary" href="{% url 'select-offer' 'trial' %}">Request free trial</a>
+{% elif preview %}<button disabled>Request free trial</button>
 {% elif trial_label %}<button disabled>{{ trial_label }}</button>
-{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="accounts" value="1"><button class="primary" name="package" value="trial">Start free trial</button></form>{% endif %}</article>{% endif %}
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="accounts" value="1"><button class="primary" name="package" value="trial">Request free trial</button></form>{% endif %}</article>{% endif %}
 {% for offer,total in monthly_choices %}{% package_price offer offer.card_slots False offer.card_at as price %}
 {% if price.discount %}{% include 'billing/festival_card.html' with kind='monthly' quoted_invoice=offer.existing_quote action_template='billing/panel_monthly_action.html' %}{% else %}
 <article class="package-card package-monthly{% if preferred_offer == offer.pk|stringformat:'s' %} highlighted{% endif %}">

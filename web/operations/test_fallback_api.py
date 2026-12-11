@@ -64,6 +64,7 @@ class ResponsesTests(unittest.TestCase):
         item = dict(action="move_sl", side="unspecified", scope="trade_group", allocation="all_open",
                     price="3640", condition=None, evidence=text)
         for changes in ({"price":"364"}, {"price":None}, {"evidence":"other trade"}, {"scope":"all_on_side"},
-                        {"condition":"once TP1 closes"}, {"action":"close"}, {"price":"-3"}, {"ticket":19}):
+                        {"condition":"once TP1 closes"}, {"scope":"all_gold", "side":"sell"},
+                        {"scope":"all_gold", "allocation":"tp2"}, {"action":"close"}, {"price":"-3"}, {"ticket":19}):
             with self.subTest(changes=changes), self.assertRaises(FallbackFailure):
                 validate(dict(outcome="proposal", actions=[dict(item, **changes)]), text)

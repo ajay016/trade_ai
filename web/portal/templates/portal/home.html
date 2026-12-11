@@ -19,7 +19,7 @@
           {% if workspace_url %}
             <a class="btn btn--primary btn--lg" href="{{ workspace_url }}">Return to workspace <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           {% elif trial_days %}
-            <a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Start the {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Request a {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           {% else %}
             <a class="btn btn--primary btn--lg" href="/register/">Create your account <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
           {% endif %}

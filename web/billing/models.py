@@ -205,6 +205,7 @@ class Subscription(models.Model):
     anchor_day = models.PositiveSmallIntegerField(default=1)
     anchor_time = models.TimeField(null=True,blank=True)
     paid_through = models.DateTimeField(null=True, blank=True)
+    approved_trial_slots = models.PositiveIntegerField(null=True, blank=True)
     trial_start = models.DateTimeField(null=True, blank=True)
     trial_end = models.DateTimeField(null=True, blank=True)
     profit_started_at = models.DateTimeField(null=True, blank=True)

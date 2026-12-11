@@ -177,6 +177,8 @@ def booking_plan(hosts, now):
             if account_id:
                 active[owner_id].add(account_id)
     targets = {}
+    from .models import TrialRequest
+    trial_hosts = dict(TrialRequest.objects.filter(state='approved').values_list('owner_id', 'host_id'))
     limits_by_owner = {}
     from billing.customer_access import trading_access
     subs = Subscription.objects.filter(owner__is_active=True, owner__is_superuser=False).select_related(
@@ -199,7 +201,8 @@ def booking_plan(hosts, now):
             sub = Subscription.objects.filter(owner_id=owner).select_related('package').first()
             access = trading_access(seat.owner, sub, now)
             limits_by_owner[owner] = access['slots'] if access['state'] in REGISTRATION_ACCESS_STATES else 0
-        allowance = limits_by_owner.get(owner, 0) if seat.account_id else targets.get(owner, 0)
+        trial_seats = limits_by_owner.get(owner, 0) if owner in trial_hosts else 0
+        allowance = limits_by_owner.get(owner, 0) if seat.account_id else targets.get(owner, trial_seats)
         keep = seat.owner.is_active and (seat.owner.is_superuser and seat.account_id or
             len(active[owner]) + len(bookings[owner]) < allowance)
         if seat.host_id not in limits or seat.account_id in active[owner] or not keep:
@@ -281,6 +284,17 @@ def booking_plan(hosts, now):
             bookings[owner].append(seat)
             used[host] += 1
 
+    # A trial account can be removed and added again during its approved period.
+    for owner, host in trial_hosts.items():
+        if owner in targets or host not in accepting:
+            continue
+        missing = limits_by_owner.get(owner, 0) - len(active[owner]) - len(bookings[owner])
+        for _ in range(min(missing, limits[host] - used[host])):
+            seat = WindowsSeat(host_id=host, owner_id=owner)
+            additions.append(seat)
+            bookings[owner].append(seat)
+            used[host] += 1
+
     free = {host: max(0, limits[host] - used[host]) if host in accepting else 0 for host in limits}
     coverage = Counter({owner: len(accounts) for owner, accounts in active.items()})
     coverage.update({owner: len(items) for owner, items in bookings.items()})
@@ -301,6 +315,9 @@ def seat_for_registration(owner, at=None, *, paid_subscription=None):
     seat = WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts(at)).order_by('pk').first()
     if seat:
         return seat
+    from .models import TrialRequest
+    if not owner.ever_paid_at and TrialRequest.objects.filter(owner=owner, state='approved').exists():
+        raise ValidationError(FULL, code='windows_capacity_full')
     host = next((key for key, free in state[0].items() if free > 0), None)
     if host:
         held = WindowsSeat.objects.filter(owner=owner, account=None).order_by('pk').first()

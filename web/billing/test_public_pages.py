@@ -39,7 +39,7 @@ class PublicPageTests(TestCase):
             # Profit-share terms come from the published offer, not the design's example numbers.
             self.assertContains(page, '<dt>Platform share</dt><dd>12.5%</dd>')
             self.assertContains(page, 'net profit exceeds $15')
-            self.assertContains(page, 'Start the 9-day free trial')
+            self.assertContains(page, 'Request a 9-day free trial')
             self.assertContains(page, '2 accounts running')
             self.assertContains(page, '/pricing/select/trial/')
             self.assertContains(page, '/pricing/select/sales/')
@@ -82,9 +82,9 @@ class PublicPageTests(TestCase):
             BillingPolicy.objects.filter(pk=1).update(trial_days=days)
             for path in ('/', '/pricing/'):
                 page = self.client.get(path)
-                self.assertContains(page, f'Start the {days}-day free trial')
+                self.assertContains(page, f'Request a {days}-day free trial')
                 self.assertContains(page, f'Start {days}-day trial')
-                self.assertNotContains(page, 'Start the 7-day free trial')
+                self.assertNotContains(page, 'Request a 7-day free trial')
 
     def test_empty_catalogue_still_offers_signup_and_enterprise(self):
         PackageVersion.objects.all().delete()

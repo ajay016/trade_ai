@@ -94,7 +94,7 @@ class PaymentForm(forms.Form):
 
 class SelectionForm(forms.Form):
     package = forms.ModelChoiceField(queryset=PackageVersion.objects.filter(active=True))
-    trial = forms.BooleanField(required=False,initial=True,label='Start with the free trial')
+    trial = forms.BooleanField(required=False,initial=True,label='Request a free trial')
     slots = forms.IntegerField(min_value=1,max_value=1000,initial=1,label='Paid account allowance')
 
 

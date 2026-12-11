@@ -6,6 +6,7 @@
 <section class="panel owner-billing-home"><h2>Customer billing</h2><p>Your owner workspace is subscription-free. Open the invoice register to review customer balances and payments.</p>
 <div class="actions"><a class="button primary" href="/packages/?tab=invoices">View customer invoices</a><a class="button" href="/packages/?tab=receipts">Review receipts</a><a class="button" href="/users/">Customers</a></div></section>
 {% else %}
+{% if trial_request.status == 'pending' %}<section class="panel" role="status"><h2>Free trial · Pending approval</h2><p>We’ve received your free trial request. Reviews usually take 1–2 days. We’ll email you when your trial is approved and you can add your MT5 account.</p><small>Requested {{ trial_request.submitted_at|date:"d M Y · H:i" }} UTC</small></section>{% elif trial_request.status == 'declined' %}<section class="panel"><h2>Free trial request declined</h2><p>You can still choose a paid package.</p></section>{% endif %}
 {% if free_accounts %}<section class="panel billing-compact"><h2>Your free trading account</h2><form class="billing-form" method="post" action="{% url 'choose-free-account' %}">{% csrf_token %}
 <label>Trading account<select required name="account">{% for acct in free_accounts %}<option value="{{ acct.pk }}" {% if acct.pk == free_selected %}selected{% endif %}>{{ acct.label }} · {{ acct.masked_login }}</option>{% endfor %}</select></label><button class="primary" type="submit">Use this account</button>
 </form></section>{% endif %}

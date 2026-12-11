@@ -2,6 +2,7 @@
 from datetime import timedelta
 import hashlib
 import json
+import re
 import time
 
 from django.conf import settings
@@ -65,9 +66,15 @@ def superseded(receipt):
     }).exists()
 
 
+MANAGEMENT_CUE = re.compile(r"\b(?:move|close|stops?|stoploss\w*|atoploss\w*|sl|protect|exit|profits?|breakeven|flatten|adjust|tighten)\b", re.I)
+
+
 def fallback_delivery(receipt, now):
     payload = receipt.payload
-    if payload["kind"] != "new" or payload["capture_mode"] != "LIVE_CAPTURE" or not reviewed_action(payload["text"]):
+    if payload["kind"] != "new" or payload["capture_mode"] != "LIVE_CAPTURE":
+        return {}
+    body = payload.get('text') or ''
+    if not MANAGEMENT_CUE.search(body) and not reviewed_action(body):
         return {}
     event = observation(payload, receipt.chat_id)
     deadline = min(receipt.received_at, event.published_at) + WINDOW
@@ -76,6 +83,8 @@ def fallback_delivery(receipt, now):
         return {}
     review = getattr(receipt, "fallback_review", None)
     if review is None or review.state == "running":
+        # A newer receipt supersedes this wait on the next poll. Local decisions never wait.
+        # Marketing chatter may be interpreted independently of the execution queue.
         return None
     if review.state == "proposal" and agreed_intent(event.text, review.proposal):
         return {"fallback_proposal": review.proposal}

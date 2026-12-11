@@ -9,7 +9,8 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from billing.models import PackageVersion
-from billing.services import grant_trial, issue_invoice, settle_verified_invoice
+from billing.services import issue_invoice, settle_verified_invoice
+from tests.trial_fixtures import legacy_trial as grant_trial
 from trading.services import create_draft_account
 from reporting.services import record_deal, record_observation
 from operations.services import request_simulation, acquire_lease

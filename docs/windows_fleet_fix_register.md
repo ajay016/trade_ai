@@ -4,7 +4,9 @@ This register tracks the Windows fleet fixes and their acceptance tests. The new
 
 ## Free trial requests and owner approval
 
-**Planned December 11 · Local PC · FIX-2.4–2.8.** This extends the trial lifecycle in FIX-2.1–2.3. Deployment Phase 3 remains the physical main-PC/PC2 test. Existing active trials keep their start, expiry and recorded access. The change applies to new trial requests.
+**Implemented locally on December 11.** The main database has billing migration 0037 and operations migration 0040. Approvals, declines, server selection and the pending count are under **Customer management → Free trials**. Duplicate requests and approvals reuse the original decision. A server losing capacity leaves the request pending. The approval clock starts with the successful reservation. The existing billing delivery job sends the notifications. The browser tests cover a pending customer, an approval with a named server and a capacity error in the approval dialog. PostgreSQL integration tests cover competition for the final slot and concurrent paid conversion. The native suite passed 3,566 tests. The Django suite passed 1,407 and skipped two platform-specific checks, both of which passed in separate runs. Delivery to real inboxes and Telegram, a new trial terminal on PC2, and capacity under real multi-server load still need operational verification. See the [test and operator commands](project_commands.md#free-trial-review-and-december-signal-verification).
+
+**December 11 · Local PC · FIX-2.4–2.8.** This extends the trial lifecycle in FIX-2.1–2.3. Deployment Phase 3 remains the physical main-PC/PC2 test. Existing active trials keep their start, expiry and recorded access. The change applies to new trial requests.
 
 | Subphase | Work | Acceptance example |
 | --- | --- | --- |

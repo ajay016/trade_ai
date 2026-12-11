@@ -9,7 +9,7 @@ from django.db import close_old_connections
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from billing.models import PackageVersion, Subscription
-from billing.services import grant_trial
+from tests.trial_fixtures import legacy_trial as grant_trial
 from .models import TradingAccount
 from .services import create_draft_account
 

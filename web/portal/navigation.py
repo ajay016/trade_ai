@@ -25,6 +25,7 @@ OWNER_GROUPS = (
     ('Customer management', (
         ('users', 'Customers', '/users/'),
         ('customer-access', 'Customer access', 'manage-customer-access'),
+        ('users', 'Free trials', 'trial-queue'),
         ('users', 'Sales enquiries', 'sales-enquiries'),
     )),
     ('Plans & billing', (
@@ -96,6 +97,11 @@ def panel_navigation(request):
     from operations.models import CapacityNotice, PlatformControl
     pending = CapacityNotice.objects.filter(resolved_at=None)
     items = destinations(owner, request.path)
+    if owner:
+        from billing.trials import pending as pending_trials
+        for item in items:
+            if item['url'] == reverse('trial-queue'):
+                item['trial_count'] = pending_trials().count()
     active_group = next((item['group'] for item in items if item['active']), '')
     entry_pause = (section in ('accounts','overview','controllers','trades') and request.path != reverse('owner-close-all')
                    and PlatformControl.objects.filter(pk=1,entries_blocked=True).exists())

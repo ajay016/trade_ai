@@ -10,7 +10,8 @@ The customer panel keeps using billing/offer_cards.html.
 <div class="trial reveal">
   <div class="trial__price"><b>$0<small class="rate-cents">.00</small></b><span>for {{ trial_days }} day{{ trial_days|pluralize }}</span></div>
   <div class="trial__body">
-    <h3 class="trial__title">{% if trial_label %}Free trial{% else %}Start with the free trial.{% endif %}</h3>
+    <h3 class="trial__title">{% if trial_label %}Free trial{% else %}Try TradeHum free.{% endif %}</h3>
+    <p>We’ll review your request in 1–2 days and email you when your trial starts.</p>
     <ul class="trial__facts">
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>{{ trial_account_limit }} account{{ trial_account_limit|pluralize }} running</li>
       <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Full workspace access</li>
@@ -19,7 +20,7 @@ The customer panel keeps using billing/offer_cards.html.
     {% include 'billing/card_copy.html' with description=trial_description kind='trial' only %}
   </div>
   {% if trial_label %}<button class="btn btn--secondary" type="button" disabled>{{ trial_label }}</button>
-  {% else %}<a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Start the {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
+  {% else %}<a class="btn btn--primary btn--lg" href="{% url 'select-offer' 'trial' %}">Request a {{ trial_days }}-day free trial <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>{% endif %}
 </div>
 {% endif %}
 

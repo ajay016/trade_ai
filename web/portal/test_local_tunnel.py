@@ -69,7 +69,7 @@ class TunnelRegistrationTests(TestCase):
         from uuid import uuid4
         from unittest.mock import patch
         from billing.models import PackageVersion
-        from billing.services import grant_trial
+        from tests.trial_fixtures import legacy_trial as grant_trial
         from trading.models import Broker, TradingAccount
 
         users = get_user_model().objects
@@ -132,7 +132,7 @@ class TunnelRegistrationTests(TestCase):
 
     def test_customer_form_post_reaches_password_validation_through_tunnel(self):
         from billing.models import PackageVersion
-        from billing.services import grant_trial
+        from tests.trial_fixtures import legacy_trial as grant_trial
         from trading.models import TradingAccount
 
         users = get_user_model().objects

@@ -1,0 +1,6 @@
+#trial-review form[hidden], #trial-review [hidden] {display:none}
+#trial-review [data-result]:empty {display:none}
+#trial-review [data-result] {padding:.75rem 1rem;border-radius:.65rem;margin:.8rem 0 0}
+#trial-review .form-success {background:#d7f4df;color:#124923}
+#trial-review .form-error {background:#ffe5de;color:#781e10}
+[data-trial-count] {margin-inline-start:auto;min-width:1.4rem;text-align:center;border-radius:.65rem;padding:0 .35rem;background:#d4f52b;color:#17200b;font-variant-numeric:tabular-nums}

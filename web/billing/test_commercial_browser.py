@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 import json
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.db import connections
@@ -745,8 +746,29 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 page.evaluate('window.scrollTo(0,0)');page.screenshot(path=str(self.folder/f'settings-{width}.png'),full_page=True,animations='disabled')
             page.set_viewport_size({'width':1440,'height':960})
             page.get_by_role('button',name='Sign out',exact=True).click();login(customer.email)
-            page.get_by_role('button',name='Start free trial').click()
-            page.wait_for_url('**/accounts/')
+            page.get_by_role('button',name='Request free trial').click()
+            page.wait_for_url('**/billing/')
+            expect(page.get_by_role('heading', name='Free trial · Pending approval')).to_be_visible()
+            from tests.trial_fixtures import trial_host
+            self.db(lambda:trial_host(root))
+            page.get_by_role('button',name='Sign out',exact=True).click();login(root.email)
+            go('/users/free-trials/')
+            page.evaluate('window.trialMarker=91')
+            page.set_viewport_size({'width':390,'height':850})
+            page.get_by_role('button',name='Review',exact=True).click()
+            expect(page.get_by_label('Assign server')).to_be_visible()
+            from operations.models import WorkerHost
+            self.db(lambda:WorkerHost.objects.filter(name=settings.LOCAL_MT5_NODE).update(draining=True))
+            page.get_by_role('button',name='Approve & auto-assign').click()
+            expect(page.locator('dialog [data-result]')).to_contain_text('still pending')
+            self.assertEqual(page.evaluate('window.trialMarker'),91)
+            self.db(lambda:WorkerHost.objects.filter(name=settings.LOCAL_MT5_NODE).update(draining=False))
+            page.set_viewport_size({'width':1440,'height':960})
+            page.get_by_role('button',name='Approve & auto-assign').click()
+            expect(page.locator('dialog [data-result]')).to_contain_text('2 slots reserved on')
+            self.assertEqual(page.evaluate('window.trialMarker'),91)
+            page.get_by_role('button',name='Close',exact=True).click()
+            page.get_by_role('button',name='Sign out',exact=True).click();login(customer.email)
             go('/billing/')
             expect(page.get_by_role('heading',name='My billing',exact=True)).to_be_visible()
             expect(page.locator('main')).to_contain_text('Your trial covers 2 trading accounts')
