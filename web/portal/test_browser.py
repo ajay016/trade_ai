@@ -3524,8 +3524,12 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         from operations.models import WorkerHost
         from unittest.mock import patch
         from django.core.exceptions import ValidationError
-        self.db(lambda:WorkerHost.objects.create(name='local-pc',display_name='This computer',mode='simulation'))
-        self.login('owner');self.go('/controllers/hosts/recovery/')
+        from django.conf import settings
+        # The recovery screen targets the configured local host on each Windows deployment.
+        self.db(lambda: WorkerHost.objects.create(name=settings.LOCAL_MT5_NODE,
+            display_name='This computer', mode='simulation'))
+        self.login('owner')
+        self.assertEqual(self.go('/controllers/hosts/recovery/').status, 200)
         self.page.evaluate('window.reloadMarker=42')
         self.page.get_by_role('button',name='Reload trading services · This computer',exact=True).click()
         dialog=self.page.locator('#host-reload-dialog')

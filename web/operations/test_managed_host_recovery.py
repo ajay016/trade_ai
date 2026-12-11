@@ -20,7 +20,7 @@ class ManagedHostRecoveryTests(SimpleTestCase):
     def test_interpreter_start_failure_leaves_supervised_workers_running(self):
         class EndCycle(Exception):
             pass
-        host = SimpleNamespace(pk='host')
+        host = SimpleNamespace(pk='host', name='local-pc')
         supervisor = MagicMock()
         gateway = MagicMock()
         gateway.poll.return_value = None

@@ -138,12 +138,18 @@ class ProductPartialTests(TestCase):
         self.assertFalse(f.n.positions,p.c.execution_error);self.assertEqual(len(f.n.sends),2)
 
     def test_manual_partial_tp1_then_broker_tp_moves_runner_to_entry(self):
-        p=self.p;f=p.f;p.send('OPEN GOLD BUYS',40);reduce(f.n)
-        f.clock.sleep(1);f.n.close(0,5)
+        p=self.p;f=p.f;p.send('OPEN GOLD BUYS',40)
+        # MT5 can return the runner first when both buy orders are submitted together.
+        f.n.positions.sort(key=lambda position: position.tp, reverse=True)
+        runner, first_target = f.n.positions
+        self.assertLess(first_target.tp, runner.tp)
+        tp1_index = f.n.positions.index(first_target)
+        reduce(f.n, tp1_index)
+        f.clock.sleep(1);f.n.close(tp1_index,5)
         f.n.deals[-1].reason=5;f.n.deals[-1].time_msc=int(f.clock.now().timestamp()*1000)
         f.m.raw.bid=3007;f.m.raw.ask=3007.2;f.m.raw.time_msc=int(f.clock.now().timestamp()*1000)
         p.c.status('CONNECTED_IDLE')
-        self.assertEqual(len(f.n.positions),1)
+        self.assertEqual([position.identifier for position in f.n.positions], [runner.identifier])
         self.assertEqual(f.n.positions[0].sl,f.n.positions[0].price_open,p.c.execution_error)
         calls=len(f.calls);self.restart();p.c.status('CONNECTED_IDLE')
         self.assertEqual(len(f.calls),calls);self.assertEqual(len(f.n.sends),2)
