@@ -1,6 +1,6 @@
 # Windows fleet fix register and Phase 3 acceptance
 
-Owner review, 9 December 2026. These fix numbers are separate from the deployment phases. Keep a fix open until its acceptance evidence is recorded. This review changed documentation only.
+This register tracks the Windows fleet fixes and their acceptance tests. The newest entry comes first. FIX numbers identify engineering work. Deployment Phase 3 covers the two-PC test, and Phases 4–5 cover staging and production verification.
 
 ## 11 December · Controlled terminal transfer and capacity cleanup
 
@@ -18,7 +18,13 @@ Owner review, 9 December 2026. These fix numbers are separate from the deploymen
 
 **Deployment order.** Operations migration 0039 is additive and was applied to the main project's PostgreSQL on 11 December. Deployments start by applying the migration, then load the matching central web, gateway and native-host code, and finally stage the matching enrolled worker release. Physical Phase 3 is still open. No new environment variable is required.
 
-**Local measurements.** The 57-case PostgreSQL fleet, capacity, transfer and TLS run passed. At 1,000 customers the planner used six queries. One reconciliation allocated ten places and left 990 waiting in 0.507 seconds and 22 SQL queries. With four simultaneous allocator transactions, the slowest lock waits at 50, 500 and 1,000 customers were 0.407, 1.174 and 4.223 seconds. The last commits took 0.515, 1.409 and 5.287 seconds respectively. Other test suites were running on the main PC during these measurements. These timings measure slot allocation. Signal delivery, MT5 submissions and broker fills require separate measurements on the target servers.
+**Local measurements.** The 57-case PostgreSQL fleet, capacity, transfer and TLS run passed. At 1,000 customers the planner used six queries. One reconciliation allocated ten places and left 990 waiting in 0.507 seconds and 22 SQL queries. With four simultaneous allocator transactions, the slowest lock waits at 50, 500 and 1,000 customers were 0.407, 1.174 and 4.223 seconds. The last commits took 0.515, 1.409 and 5.287 seconds respectively. The main PC had an Intel Core i5-9600K with six logical processors and 31.9 GiB of RAM. Other test suites were running during these measurements. These timings measure slot allocation. Signal delivery, MT5 submissions and broker fills require separate measurements on the target servers.
+
+**Full product verification.** The final PostgreSQL and Chromium matrix ran all 1,400 distinct cases in two disposable databases. One group passed 95 of 95 browser cases. The other ran 1,305 cases including the owner recovery browser test and the disposable Windows MT5 lifecycle. It passed 1,304 and skipped the Linux-only collector subprocess check. Earlier runs exposed a recovery fixture that omitted the machine name and a browser fixture that assumed the local machine was named local-pc. Both have been corrected. A separate run with a custom machine name passed all five recovery checks. The new owner transfer journey passed at widths of 1,440 and 390 pixels.
+
+**Allocation during final verification.** Ten seats were assigned and 990 shortages recorded in 0.886 seconds at 1,000 paid customers, using 22 SQL statements. Four concurrent allocator transactions at this size finished in 1.026 seconds. The other concurrent run above reached 5.287 seconds on the same development PC. Both measurements are local allocation timings.
+
+**Native verification.** All 3,560 native tests passed in a single run. The partial-close test now puts TP2 first in the broker’s position list, records a partial manual exit followed by the TP1 fill, and verifies that the remaining runner moves its stop to entry under both simulated account identities. The Windows packaging and staged-update checks passed all five cases.
 
 **Worker release.** The main project's update catalogue now serves SHA-256 `f9ab073a2cfbcee0c5517872e579a376e479e463c497ff2e2ca56a02942b73f1`. Seven packaged modules matched the working sources. A clean Windows environment imported the worker, transfer and MT5 modules using only the bundled wheels. The PC2-specific owner download was generated and checked against its registered host in memory. No worker was installed or restarted. The main database had zero recorded transfers after publication.
 
