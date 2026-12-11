@@ -1,0 +1,25 @@
+[Unit]
+Description=TradeHum Telegram signal collector
+After=network-online.target postgresql.service tradehum@collector.service
+Wants=network-online.target
+Conflicts=tradehum@collector.service
+
+[Service]
+Type=simple
+User=tradehum
+Group=tradehum
+WorkingDirectory=/opt/tradehum
+EnvironmentFile=/etc/tradehum/collector.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py collector
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/tradehum/data /opt/tradehum/web/data
+
+[Install]
+WantedBy=multi-user.target

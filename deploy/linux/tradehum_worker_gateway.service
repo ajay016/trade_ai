@@ -1,0 +1,25 @@
+[Unit]
+Description=TradeHum Windows worker gateway
+After=network-online.target postgresql.service tradehum@gateway.service
+Wants=network-online.target
+Conflicts=tradehum@gateway.service
+
+[Service]
+Type=simple
+User=tradehum
+Group=tradehum
+WorkingDirectory=/opt/tradehum
+EnvironmentFile=/etc/tradehum/gateway.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py gateway
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/tradehum/data /opt/tradehum/web/data
+
+[Install]
+WantedBy=multi-user.target

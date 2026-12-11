@@ -25,16 +25,41 @@ The reference userland is Debian 12, CPython 3.13 and PostgreSQL 18. On native L
 
 | Responsibility | Native process | Configuration and storage |
 | --- | --- | --- |
-| Website, customer/owner panel, invoices, verification and payment callbacks | `tradehum@web` runs Django ASGI through Uvicorn on loopback 8000 | The same Django settings, PostgreSQL models and collected static assets serve all pages. Provision MFA and other applicable encryption keys before using real accounts. |
-| Worker and publisher HTTPS API | `tradehum@gateway` runs the existing FastAPI app on loopback 8001 | Retains the existing host allowlist, request authentication, replay protection, account bindings and trading gates. |
-| Scheduled billing | `tradehum@billing` runs `billing_worker --interval 60` | Run one scheduler per operational database. It reads subscription state and records results in PostgreSQL. |
-| Signal interpretation | `tradehum@interpreter` runs `product_signal_fallback` | Enable on one host. The local stack uses observation with an empty queue and no provider key. Supply any provider key through interpreter configuration. |
-| Telegram ingestion | `tradehum@collector` runs the existing product collector | One publisher per feed. Give it a separate authorized Telegram session, route map and publish-only gateway credential. Session, writer lock and outbox live in `data/product_platform/telegram_collector`. The local stack tests allowlist validation offline. Its optional `collector` profile uses separate storage and `deploy/phase1/collector.env`. |
+| Website, customer/owner panel, invoices, verification and payment callbacks | `tradehum_web` runs Django ASGI through Uvicorn on loopback 8000 | The same Django settings, PostgreSQL models and collected static assets serve all pages. Provision MFA and other applicable encryption keys before using real accounts. |
+| Worker and publisher HTTPS API | `tradehum_worker_gateway` runs the existing FastAPI app on loopback 8001 | Retains the existing host allowlist, request authentication, replay protection, account bindings and trading gates. |
+| Scheduled billing | `tradehum_billing` runs `billing_worker --interval 60` | Run one scheduler per operational database. It reads subscription state and records results in PostgreSQL. |
+| Signal interpretation | `tradehum_signal_interpreter` runs `product_signal_fallback` | Enable on one host. The local stack uses observation with an empty queue and no provider key. Supply any provider key through interpreter configuration. |
+| Telegram ingestion | `tradehum_signal_collector` runs the existing product collector | One publisher per feed. Give it a separate authorized Telegram session, route map and publish-only gateway credential. Session, writer lock and outbox live in `data/product_platform/telegram_collector`. The local stack tests allowlist validation offline. Its optional `collector` profile uses separate storage and `deploy/phase1/collector.env`. |
 | MT5 installation, account process, broker connection and history collection | Existing native Windows host and per-account worker | These use Windows executables, DPAPI, terminal folders, resource probes and scheduled tasks. Live host enrollment, credential delivery and migration are later phases. |
 
 Keep release files and the virtual environment administrator-owned. Create a non-login `tradehum` service user and give it write access to `/opt/tradehum/data` and `/opt/tradehum/web/data`. Keep both directories across releases. Keep database backups, restore instructions, encryption keys, publisher sessions and deployment secrets outside the release tree. Store each service's required settings in its own root-owned mode-0600 `/etc/tradehum/<service>.env`. Start from `deploy/linux/central.env.example` and the relevant application settings in `web/.env.example`. For the collector supply `P2_API_ID`, `P2_API_HASH`, `P2_CHANNELS`, `P2_RETENTION_DAYS`, `P2_TERMS_REVIEWED_ON` and `PRODUCT_PUBLISHER_HMAC_SECRET` in its environment. The Linux panel's offline route validator needs the five P2 settings if the owner prepares a publisher there.
 
-Install `deploy/linux/tradehum@.service` in `/etc/systemd/system/`. Before starting instances, run `.venv/bin/python web/manage.py collectstatic --noinput` and `.venv/bin/python deploy/central.py migrate` from the release directory with the intended web environment loaded. Run `systemctl daemon-reload`. Enable the web, gateway and billing instances for the chosen database. Enable the interpreter and collector only after configuring those processes and stopping the previous publisher/interpreter for that same feed. Systemd invokes the same entry points as Compose.
+From the repository root, install the named units once (repeat when a release changes a unit file):
+
+```bash
+cd /opt/tradehum
+install -m 0644 deploy/linux/tradehum_*.service /etc/systemd/system/
+systemctl daemon-reload
+```
+
+If updating a host with the previous template installed, inspect `systemctl list-units --all 'tradehum@*.service'` and `systemctl list-unit-files 'tradehum@*.service'`. An unused template needs no service cutover. For each enabled instance, disable the old name so it cannot return at boot. For each running instance, stop it during the maintenance window, then start its named replacement. Enable that replacement if the old instance was enabled. For example, an enabled and running website uses `systemctl disable --now tradehum@web` followed by `systemctl enable --now tradehum_web`. The same role-to-service mapping is shown in the table above. Inspect and port any host-specific systemd overrides before switching. Each new unit conflicts with its old instance to prevent duplicate schedulers or collectors.
+
+Complete migrations, static collection and environment setup before first start. For the website-first launch use `systemctl enable --now tradehum_web tradehum_billing`. Add gateway, interpreter and collector only when their corresponding features and credentials are ready.
+
+For routine releases from the existing root login, use the checkout owner's existing Git key. `deployer` is the Linux account created during initial Git setup; it owns the checkout and the read-only key. The application runs as `tradehum`. After one-time PostgreSQL access for maintenance is verified, take a database backup, then run each line in order and stop on error:
+
+```bash
+cd /opt/tradehum
+source .venv/bin/activate
+sudo -u deployer -H git pull --ff-only origin main
+cd web
+python manage.py migrate
+python manage.py collectstatic --noinput
+systemctl restart tradehum_web tradehum_billing
+systemctl is-active tradehum_web tradehum_billing
+```
+
+When requirements change, update the venv as its owner before migrations. Reinstall changed unit files and reload systemd before restarting. For Celery rollout the proposed service names are `tradehum_celery_worker` and `tradehum_celery_beat`; currently background billing runs the Django billing worker.
 
 Terminate HTTPS at a reverse proxy on the Linux server. Redirect public HTTP to HTTPS, use the configured public web hostname for 8000 and the private worker hostname for 8001. Forward the validated Host and overwrite X-Forwarded-Proto with the scheme seen by the proxy. Only loopback is trusted for proxy headers. Configure `WEB_DEBUG=0`, `WEB_ALLOWED_HOSTS`, `WEB_PUBLIC_URL`, `WEB_WORKER_ALLOWED_HOSTS` and the applicable HTTPS callback origins. The native default bind is 127.0.0.1. Local Compose binds inside its network and publishes only website port 18080 on the PC's loopback interface.
 

@@ -8823,3 +8823,7 @@ Deployment Phase 3 now targets the main customer queue. The private gateway, ope
 Deployment Phase 3 PC2 acceptance: the retired-worker archive retry passed local Windows lock tests. Physical enrollment and its first main-project heartbeat still require a fresh installer run on PC2.
 
 2026-12-09 panel update: the Windows terminal inventory was exercised with 500 test installations across hosts, including the last page in mobile Chromium. This verifies inventory browsing. Physical PC2 terminal launch and broker login remain separate deployment checks.
+
+## Native Linux service names · 12 December
+
+Deployment-only update: native systemd service names and the [Linux service contract](linux_central_phase1.md#native-linux-deployment-contract) changed. Signal research and fleet acceptance retain their existing milestones.

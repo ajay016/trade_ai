@@ -12256,3 +12256,7 @@ Run `web\.venv\Scripts\python.exe deploy/windows/test_worker_archive.py -v` from
 
 ### Verify scalable account lists on Windows
 From trade_ai run `web\.venv\Scripts\python.exe web/manage.py test operations.test_host_setup portal.test_tables portal.test_repair_pages_browser --settings=config.test_settings --keepdb --noinput`. The suite uses test records in the test database. Owner navigation: Windows hosting → Windows terminal limits → Terminal inventory. Search by account label, customer email or machine. The inventory page position is independent of the machines list.
+
+## Native Linux service names · 12 December
+
+From a root SSH login, use `systemctl status tradehum_web tradehum_billing` for the website and billing scheduler. After a reviewed release and successful Django migrations and static collection, use `systemctl restart tradehum_web tradehum_billing`. Follow the [native installation and upgrade steps](linux_central_phase1.md#native-linux-deployment-contract) when installing new unit files.

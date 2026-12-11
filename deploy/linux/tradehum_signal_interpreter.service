@@ -1,16 +1,17 @@
 [Unit]
-Description=TradeHum central service %i
-After=network-online.target postgresql.service
+Description=TradeHum signal interpreter
+After=network-online.target postgresql.service tradehum@interpreter.service
 Wants=network-online.target
+Conflicts=tradehum@interpreter.service
 
 [Service]
 Type=simple
 User=tradehum
 Group=tradehum
 WorkingDirectory=/opt/tradehum
-EnvironmentFile=/etc/tradehum/%i.env
+EnvironmentFile=/etc/tradehum/interpreter.env
 Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py %i
+ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py interpreter
 Restart=on-failure
 RestartSec=5
 UMask=0077

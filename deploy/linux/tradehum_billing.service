@@ -1,0 +1,25 @@
+[Unit]
+Description=TradeHum billing scheduler
+After=network-online.target postgresql.service tradehum@billing.service
+Wants=network-online.target
+Conflicts=tradehum@billing.service
+
+[Service]
+Type=simple
+User=tradehum
+Group=tradehum
+WorkingDirectory=/opt/tradehum
+EnvironmentFile=/etc/tradehum/billing.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py billing
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/tradehum/data /opt/tradehum/web/data
+
+[Install]
+WantedBy=multi-user.target
