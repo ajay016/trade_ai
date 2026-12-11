@@ -227,6 +227,8 @@ Planning only: no application implementation, migrations, runtime tests, payment
 
 # XAUUSD research plan
 
+December 10–11 operational findings. Gaps remain in channel capture, management instruction handling and completion of protection updates across all legs. [Signal audit](signal_audit_20261210_11.md)
+
 <!-- live-message-transport-20261103-start -->
 ## November 3 continuation — authenticated live receipt transport
 

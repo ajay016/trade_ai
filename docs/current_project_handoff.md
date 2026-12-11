@@ -853,6 +853,8 @@ do not complete real trading-day, customer-demo or production acceptance.
 
 # Current project handoff
 
+December 10–11 signal audit (Ajay Demo 3). The Friday stop change to 3695 did not reach six open buys. Thursday’s two missing close calls occurred after the last recorded automated sell had closed. [Signal audit](signal_audit_20261210_11.md)
+
 November4 planning-only clarification after the external architecture discussion:
 owner confirmed continuing the current plan. Added explicit queue/supervisor
 comparison, real MT5/latency capacity metrics, Windows service/user-session

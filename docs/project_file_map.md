@@ -583,6 +583,8 @@ November4 product files: `web/operations/account_configuration.py` implements im
 
 # Project file map
 
+December 10–11 signal audit. Channel message IDs, receipt coverage, worker decisions, protection deadlines and broker outcomes. [Signal audit](signal_audit_20261210_11.md)
+
 ## November 4 account runtime and supervisor files
 
 [product_account_runtime.md](product_account_runtime.md#files-added-and-changed)

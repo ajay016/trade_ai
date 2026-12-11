@@ -582,6 +582,8 @@ Product-only November4 addition: [Account configuration and read-only recovery c
 
 # Project command reference
 
+For the December 10–11 retrospective, compare channel history, worker acknowledgements and broker stop levels using the evidence sources in the audit. [Signal audit](signal_audit_20261210_11.md)
+
 ## November 4 product account workers and controls
 
 Current website, owner status/start/stop/restart, host supervisor and collector
