@@ -58,5 +58,7 @@ def resend(actor,notice_id):
         from django.core.exceptions import ValidationError
         raise ValidationError('An email attempt is still in progress. Wait before requesting another.')
     item.state='pending';item.detail='Administrator requested another delivery attempt.';item.save()
+    from .background import request_work
+    request_work('billing_mail')
     BillingAudit.objects.create(actor=actor,subscription=item.invoice.subscription,action='billing_email_retry',
         reason='Owner explicitly requested redelivery',after={'notice':item.pk})

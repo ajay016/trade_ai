@@ -1,12 +1,7 @@
-from datetime import timedelta
-from urllib.error import URLError
-import smtplib
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from operations.models import TrialNotification
 from operations.capacity_alerts import send_telegram
 
@@ -35,23 +30,9 @@ def transmit(row):
     else:
         html = render_to_string('billing/trial_email.html', {'title':subject, 'detail':detail,'action':action,'link':link})
         if send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [row.destination], html_message=html) != 1:
-            raise OSError('Email not accepted')
+            raise ValueError('Email not accepted')
 
 
 def deliver(limit):
-    for _ in range(limit):
-        now = timezone.now()
-        with transaction.atomic():
-            row = TrialNotification.objects.select_for_update(skip_locked=True).filter(
-                sent_at=None, retry_at__lte=now).order_by('retry_at','pk').first()
-            if row is None:
-                return
-            row.attempts += 1
-            try:
-                issue = transmit(row)
-            except (OSError, smtplib.SMTPException, URLError, ValueError):
-                row.issue = 'Delivery failed. Retry scheduled.'
-                row.retry_at = now + timedelta(minutes=min(60, 2 ** min(row.attempts - 1, 6)))
-            else:
-                row.sent_at, row.issue = now, issue or ''
-            row.save()
+    from operations.delivery import process_outbox
+    process_outbox(TrialNotification.objects.all(), transmit, limit)

@@ -78,8 +78,8 @@ def resize_host(actor, name, capacity, previous):
     BillingAudit.objects.create(actor=actor, action='host_capacity_changed', reason='Owner adjusted terminal slots',
         before={'host':str(host.pk),'capacity':previous}, after={'host':str(host.pk),'capacity':capacity})
     if capacity > previous:
-        from .capacity import reconcile
-        transaction.on_commit(reconcile, robust=True)
+        from billing.background import capacity_changed
+        capacity_changed()
     return host
 
 
@@ -106,6 +106,6 @@ def set_host_drain(actor, name, drain):
         host.save(update_fields=['draining'])
         BillingAudit.objects.create(actor=actor, action='host_admission_changed', reason='Owner changed new assignments',
             before={'host':str(host.pk), 'draining':not drain}, after={'host':str(host.pk), 'draining':drain})
-        from .capacity import reconcile
-        transaction.on_commit(reconcile, robust=True)
+        from billing.background import capacity_changed
+        capacity_changed()
     return host

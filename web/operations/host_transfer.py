@@ -17,7 +17,8 @@ from worker_gateway.models import HostConnection, Worker
 from worker_gateway.security import Rejected, cipher, issue_key
 from . import account_configuration as config
 from .account_credentials import SCOPES, scoped_keys
-from .capacity import lock_pool, occupied, reconcile
+from .capacity import lock_pool, occupied
+from billing.background import capacity_changed
 from .entry_access import subscription_access
 from .models import (AccountConfiguration, AccountExecutionApproval, AccountLease, AccountProcess,
     AccountRuntimeControl, AccountWorker, BrokerAutomationPreset, BrokerEnrollment, BrokerTerminalTemplate, ExecutionCommand,
@@ -255,7 +256,7 @@ def close(move,now):
     move.save(update_fields=['phase','finished_at','issue','sealed_source_login'])
     move.parts.all().delete()
     event(move,'TRANSFER_COMPLETE' if move.phase=='complete' else 'TRANSFER_ROLLED_BACK')
-    transaction.on_commit(reconcile,robust=True)
+    capacity_changed()
 
 
 def number(data,limit):

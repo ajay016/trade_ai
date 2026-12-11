@@ -1,3 +1,7 @@
+## 12 December · Central scheduler rollout
+
+All seven job groups use the same domain services under a database-backed choice of scheduler. Checkout validation, invoice amounts, discount snapshots and subscription access are still decided by the billing transaction. Paid seat shortages and host arrivals can wake the capacity job in that transaction. Trial, capacity and setup email claims are committed before contacting the provider. The processing panel and CLI expose interrupted deliveries for an audited retry. See [job ownership, recovery and tests](celery_operations.md).
+
 ## 11 December · Owner-approved free trials
 
 Catalogue and signup create a pending request. An owner decision atomically starts the trial, reserves the selected host and queues the customer's approval email. The billing tick handles deliveries and expiry. Verified paid settlement takes precedence in the queue. Paid checkout, existing active trials, and retained grants remain covered by lifecycle tests. See the [fleet register](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) for assignment and physical acceptance.

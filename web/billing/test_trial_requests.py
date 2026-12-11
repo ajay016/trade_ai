@@ -54,7 +54,7 @@ class TrialApprovals(TransactionTestCase):
         self.assertEqual(WindowsSeat.objects.get(owner=self.user).host_id,self.host.pk)
         self.assertEqual(seat_for_registration(self.user).host_id,self.host.pk)
         self.assertEqual(requests().get(pk=item.pk).status,'active')
-        with patch('billing.trial_notifications.send_mail',side_effect=OSError):
+        with patch('billing.trial_notifications.send_mail',side_effect=ConnectionRefusedError()):
             deliver(2)
         alert=TrialNotification.objects.get(kind='approved')
         self.assertTrue(alert.issue)

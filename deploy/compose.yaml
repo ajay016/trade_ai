@@ -116,7 +116,57 @@ services:
         bind:
           create_host_path: false
 
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    profiles: [celery]
+    env_file:
+      - path: phase1/broker.env
+        required: false
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - broker-state:/var/lib/rabbitmq
+      - ./phase1/rabbitmq.conf:/etc/rabbitmq/conf.d/20-tradehum.conf:ro
+    hostname: tradehum-broker
+    networks: [jobs]
+
+  celery-finance: &celery
+    <<: *runtime
+    profiles: [celery]
+    env_file:
+      - phase1/.env
+      - path: phase1/broker.env
+        required: false
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    networks: [default, jobs]
+    command: [python, deploy/central.py, celery_finance]
+  celery-capacity:
+    <<: *celery
+    command: [python, deploy/central.py, celery_capacity]
+  celery-reporting:
+    <<: *celery
+    command: [python, deploy/central.py, celery_reporting]
+  celery-communications:
+    <<: *celery
+    command: [python, deploy/central.py, celery_communications]
+  celery-beat:
+    <<: *celery
+    command: [python, deploy/central.py, celery_beat]
+
+networks:
+  jobs:
+    internal: true
+
 volumes:
+  broker-state:
   central-state:
   web-state:
   collector-state:

@@ -1,3 +1,4 @@
 .env
 collector.env
 collector-routes.json
+broker.env

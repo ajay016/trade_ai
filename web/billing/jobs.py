@@ -5,14 +5,11 @@ from django.db.models import F
 from django.utils import timezone
 from .models import Subscription, DailyProfit, BillingProgress, BillingRun
 from .commercial import calculate_day
-from .maintenance import RENEWAL_AHEAD_HOURS, renewals
+from .maintenance import RENEWAL_AHEAD_HOURS
 
 
-def tick(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
-    now=at or timezone.now()
-    result=renewals(at=now,limit=limit,ahead_hours=ahead_hours)
-    run=BillingRun.objects.create()
-    result.update(days_checked=0,pending_days=0,errors=0,failures=[])
+def statements(now, limit):
+    result = dict(days_checked=0, pending_days=0, errors=0, failures=[])
     today=now.astimezone(utc.utc).date()
     # Oldest processed customers first; one customer's incomplete history must
     # not monopolise all later ticks or silently create bills with guessed data.
@@ -49,6 +46,11 @@ def tick(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
             result['errors']+=1
             result['failures'].append({'subscription':str(sub_id),'step':'daily_statement','error_type':type(exc).__name__})
         if result['days_checked']>=limit:break
+    return result
+
+
+def changes(now, limit):
+    result = dict(errors=0, failures=[])
     from .models import PackageChange
     from .transitions import prepare_change
     due = PackageChange.objects.filter(state__in=('scheduled','prepaid_return','prepaid_switch'), invoice__period_start__lte=now,
@@ -62,16 +64,32 @@ def tick(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
         except Exception as exc:
             result['errors']+=1
             result['failures'].append({'change':change_id,'step':'package_change','error_type':type(exc).__name__})
-    from .notifications import deliver
-    result.update(deliver(limit=min(limit,20)))
-    from operations.capacity import reconcile
-    from operations.capacity_alerts import deliver as deliver_capacity
-    from operations.trial_release import sweep
-    sweep(now)
-    reconcile(now)
-    from operations.pending_setup import process_pending
-    process_pending(limit=min(limit, 20))
-    deliver_capacity(limit=min(limit,20))
-    if result['errors']:result['status']='BILLING_REVIEW_REQUIRED'
-    run.finished_at=timezone.now();run.summary=result;run.save()
+    return result
+
+
+def tick(*, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOURS):
+    """Compatibility entry point for Windows, CLI and the legacy service."""
+    from .background import execute
+    started_at = timezone.now()
+    now = at or started_at
+    if (timezone.is_naive(now) or type(limit) is not int or not 1 <= limit <= 1000
+            or type(ahead_hours) is not int or not 0 <= ahead_hours <= RENEWAL_AHEAD_HOURS):
+        raise ValueError("Invalid billing limit, lookahead or timestamp.")
+    result = dict(status="BILLING_MAINTENANCE_COMPLETE", days_checked=0, pending_days=0,
+                  errors=0, failures=[], payments_sent=0, orders_sent=0)
+    ran = False
+    for name in ("renewals", "statements", "changes", "billing_mail", "capacity", "capacity_mail"):
+        summary = execute(name, "legacy", at=now, limit=limit, ahead_hours=ahead_hours)
+        if summary is None:
+            continue
+        ran = True
+        result["errors"] += summary.get("errors", 0)
+        result["failures"].extend(summary.get("failures", []))
+        result.update({key: value for key, value in summary.items() if key not in ("errors", "failures")})
+    if result["errors"]:
+        result["status"] = "BILLING_REVIEW_REQUIRED"
+    if ran:
+        BillingRun.objects.create(started_at=started_at, finished_at=timezone.now(), summary=result)
+    else:
+        result["status"] = "NO_LEGACY_JOBS_CLAIMED"
     return result

@@ -1,3 +1,4 @@
+import os
 from decimal import Decimal, InvalidOperation
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseBadRequest
@@ -15,6 +16,8 @@ from .transitions import request_change,prepare_change
 @never_cache
 @require_http_methods(['GET','POST'])
 def maintenance(request):
+    from operations.delivery import MODELS, retry_delivery, review_rows
+    from .background import control, run_now, status
     denied=access(request,True)
     if denied:return denied
     error='';notice='';schedule=None
@@ -25,10 +28,24 @@ def maintenance(request):
                 from .scheduler import configure
                 schedule=configure(request.user,action)
                 notice=('Automatic billing is enabled while this Windows user is signed in.' if schedule.get('enabled') else 'Automatic billing is not enabled.')
+            elif action == 'retry_delivery':
+                retry_delivery(request.user, request.POST.get('kind'), request.POST.get('record'))
+                notice = 'Delivery queued after owner review.'
+            elif action == 'job_control':
+                from .job_groups import LABELS
+                operation, group = request.POST.get('operation'), request.POST.get('group')
+                control(request.user, operation, group)
+                subject = LABELS.get(group, 'All background jobs')
+                notice = (f'Check requested for {subject.lower()}.' if operation == 'retry'
+                          else f'{subject} now use the {operation.capitalize()} scheduler.')
             elif action=='tick':
-                from .jobs import tick
-                result=tick(limit=100)
-                notice=f"Checked {result['days_checked']} daily statements; {result['pending_days']} await broker evidence. {result['errors']} processing errors. No orders or payments were sent."
+                result = run_now(request.user)
+                notice = f"{len(result['queued'])} Celery checks requested. " if result['queued'] else ""
+                if result['status'] != 'NO_LEGACY_JOBS_CLAIMED':
+                    notice += f"Checked {result['days_checked']} daily statements. {result['errors']} processing errors."
+                else:
+                    notice += "Check each job’s last start and success below."
+                notice += " No orders or payments were sent."
             elif action=='review':
                 accept_review(request.user,int(request.POST.get('review_id','')),request.POST.get('reason',''))
                 notice='Statement correction recorded.'
@@ -43,14 +60,18 @@ def maintenance(request):
         'runs': BillingRun.objects.order_by('-pk'),
         'reviews': ProfitReview.objects.filter(resolved_at__isnull=True).select_related('day__subscription__owner','day__invoice').order_by('pk'),
     }
-    context = {}
+    context = {'interrupted': []}
     try:
+        for kind in MODELS:
+            rows, page = paginate_ordered(request, review_rows(kind), prefix=kind + '_delivery_')
+            context['interrupted'].append(dict(rows=rows, page=page, kind=kind, title=f'Unconfirmed {kind} deliveries'))
         for name, records in sections.items():
             context[name], context[name+'_page'] = paginate_ordered(request,records,prefix=name+'_')
     except ValueError:
         return HttpResponseBadRequest('Invalid billing page.')
     return response(request,'billing/maintenance.html',{'title':'Billing processing','error':error,
-        'schedule':schedule, **context},notice,400 if error else 200)
+        'schedule':schedule, 'jobs':status(), 'windows_scheduler':os.name == 'nt',
+        **context},notice,400 if error else 200)
 
 
 @never_cache

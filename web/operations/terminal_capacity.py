@@ -125,8 +125,8 @@ def park(host, account_id):
                 from billing.downgrade import restore_covered
                 if PackageAccountChoice.objects.filter(pk=account_id,hosting_retained=True).exists():
                     restore_covered([account_id])
-            from .capacity import reconcile
-            transaction.on_commit(reconcile, robust=True)
+            from billing.background import capacity_changed
+            capacity_changed()
         slot.enabled=False
         slot.save(update_fields=['enabled'])
         return True

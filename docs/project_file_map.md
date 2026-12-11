@@ -1,3 +1,9 @@
+## 12 December · Celery job ownership and delivery
+
+The seven job names and queue routing live in `web/billing/job_groups.py`. `web/billing/background.py` owns the PostgreSQL fence, scheduling and backend switch. Beat enters through `config/celery_app.py` and `billing/tasks.py`; the Windows task, Linux compatibility service and CLI enter through `billing/jobs.py`. The owner panel and `product_billing_operations` share permissions and control services. Eight former capacity callbacks in settlement, fleet configuration, host sync, release and transfer paths request the same durable capacity pass. Account registration and trial approval still validate and reserve synchronously under the pool lock. Customer trading and payment validation keep their existing entry points.
+
+`web/operations/delivery.py` owns interrupted sends and reviewed retries. Migrations billing 0038 and operations 0041 add job state and nullable delivery claims. Existing schedules default to legacy. Tests are in `billing/test_background.py`, the existing billing/fleet suites and `deploy/phase1/celery_acceptance.py`. See [operator commands](celery_operations.md).
+
 ## 11 December · Terminal handover and cleanup
 
 The rule owner is operations/host_transfer.py. The owner transfer view and product_host_setup command request transfers. The authenticated host sync handles enrolled workers. Operations/local_transfer.py is the native Windows source. Transfer_agent.py and transfer_files.py scope the filesystem work to one account and ticket. Grants, leases, reporting, observer claims, configuration changes, account removal and native supervision consult the same in-progress state. Remote runtime receives only the account-specific proof needed to retain the original journal. Database migration 0039 adds transfer receipts, temporary encrypted parts, worker capability reporting and the per-account ledger origin. Existing rows retain their original behavior.

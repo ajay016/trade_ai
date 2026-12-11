@@ -247,8 +247,8 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     host.save(update_fields=['heartbeat_at'])
     if was_offline:
         # Reconciliation locks the whole pool. Release the heartbeat's host lock first.
-        from .capacity import reconcile
-        transaction.on_commit(reconcile, robust=True)
+        from billing.background import capacity_changed
+        capacity_changed()
     if credential_id is not None:
         from worker_gateway.models import Credential
         key=Credential.objects.select_for_update().filter(pk=credential_id,worker_id=worker_id,active=True).first()

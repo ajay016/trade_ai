@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Never load the repository .env: it belongs to the running trading process.
 load_dotenv(BASE_DIR / ".env")
+BACKGROUND_BROKER_URL = os.environ.get("WEB_CELERY_BROKER_URL", "")
 # Management subprocesses inherit the web environment. The interpreter uses
 # its Django setting directly so account workers do not inherit this credential.
 SIGNAL_FALLBACK_API_KEY = os.environ.pop("OPENAI_API_KEY", "")

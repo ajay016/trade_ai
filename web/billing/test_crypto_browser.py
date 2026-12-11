@@ -236,7 +236,8 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
             def widths(name):
                 for width in (1440,768,390):
                     page.set_viewport_size({'width':width,'height':960})
-                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+                    measured = page.evaluate('document.documentElement.scrollWidth')
+                    self.assertLessEqual(measured, width + 1, f'{name} overflows the {width}px viewport')
                     page.screenshot(path=str(folder/f'{name}-{width}.png'),full_page=True,animations='disabled')
             login(user.email)
             expect(page).to_have_url(self.live_server_url + '/billing/')

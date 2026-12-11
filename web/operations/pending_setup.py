@@ -43,8 +43,10 @@ def save_details(account, login, password, now):
     PendingAccountSetup.objects.update_or_create(account=account, defaults={
         'state': 'waiting', 'protected_details': cipher().encrypt(json.dumps(payload).encode()),
         'expires_at': now + timedelta(days=7), 'retry_at': now, 'attempts': 0,
-        'completed_email_at': None,
+        'completed_email_at': None, 'delivery_started_at': None,
     })
+    from billing.background import request_work
+    request_work('capacity')
 
 
 def set_state(job, state):
@@ -135,9 +137,9 @@ def dispatch(account_id, now):
 
 
 @transaction.atomic
-def notify_result(account_id, now):
+def claim_result(account_id, now):
     job = PendingAccountSetup.objects.select_for_update(skip_locked=True, of=('self',)).select_related(
-        'account__owner').filter(pk=account_id, completed_email_at=None, retry_at__lte=now).first()
+        'account__owner').filter(pk=account_id, completed_email_at=None, delivery_started_at=None, retry_at__lte=now).first()
     if not job:
         return
     row = BrokerEnrollment.objects.filter(pk=account_id).first()
@@ -148,6 +150,17 @@ def notify_result(account_id, now):
             set_state(job, 'attention')
     if job.state not in ('connected', 'attention') or not job.account.owner.is_active:
         return
+    job.delivery_started_at = now
+    job.save(update_fields=['delivery_started_at'])
+    return job
+
+
+def notify_result(account_id, now):
+    from .delivery import ambiguous
+    job = claim_result(account_id, now)
+    if job is None:
+        return
+    claim = PendingAccountSetup.objects.filter(pk=account_id, delivery_started_at=now)
     subject = 'Your MT5 account is connected' if job.state == 'connected' else 'Your MT5 account needs attention'
     origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
     link = origin + reverse('account-connection', args=[account_id])
@@ -158,16 +171,15 @@ def notify_result(account_id, now):
         sent = send_mail(subject, f'{subject}. Open the connection details for {job.account.label}: {link}',
                          settings.DEFAULT_FROM_EMAIL, [job.account.owner.email], html_message=html)
         if sent != 1:
-            raise OSError('Email was not accepted.')
-    except (OSError, ImproperlyConfigured):
+            raise ValueError('Email was not accepted.')
+    except (OSError, ValueError, ImproperlyConfigured) as exc:
+        if ambiguous(exc):
+            return
         # SMTP availability cannot undo a broker verification or hide a required correction.
-        job.retry_at = now + timedelta(minutes=2)
-        job.attempts += 1
-        job.save(update_fields=['retry_at', 'attempts'])
+        claim.update(delivery_started_at=None, retry_at=now + timedelta(minutes=2), attempts=F('attempts') + 1)
         logging.getLogger(__name__).warning('Deferred account setup notification for %s', account_id)
         return
-    job.completed_email_at = now
-    job.save(update_fields=['completed_email_at'])
+    claim.update(completed_email_at=now, delivery_started_at=None)
 
 
 @transaction.atomic
@@ -184,12 +196,12 @@ def retry_setup(actor, request_id, *, now=None):
         job.save(update_fields=['retry_at'])
         BillingAudit.objects.create(actor=actor, action='mt5_setup_retry', reason='Owner requested a setup retry',
                                     after={'account':str(request_id)})
-    from .capacity import reconcile
-    transaction.on_commit(reconcile, robust=True)
+    from billing.background import capacity_changed
+    capacity_changed()
     return job
 
 
-def process_pending(limit=20):
+def process_pending(limit=20, *, setups=True, notifications=True):
     now = timezone.now()
     seats = WindowsSeat.objects.filter(account_id=OuterRef('pk'))
     prepared = TerminalPreparation.objects.filter(pk=OuterRef('pk'))
@@ -205,13 +217,19 @@ def process_pending(limit=20):
         Q(account__packageaccountchoice__hosting_retained=False) | Q(expires_at__lte=now) | Q(account__owner__is_active=False))
     finished = BrokerEnrollment.objects.filter(pk=OuterRef('pk')).filter(
         Q(verified_at__isnull=False) | Q(code__in=enrollment.PERMANENT))
-    alerts = due.filter(completed_email_at=None).filter(
+    alerts = due.filter(account__owner__is_active=True, completed_email_at=None, delivery_started_at=None).filter(
         Q(state__in=['attention', 'connected']) | (Q(state='verifying') & Exists(finished)))
-    for query, handler in ((waiting, dispatch), (alerts, notify_result)):
-        for pk in list(query.order_by('retry_at', 'submitted_at', 'pk').values_list('pk', flat=True)[:limit]):
+    for enabled, query, handler in ((setups, waiting, dispatch), (notifications, alerts, notify_result)):
+        if not enabled:
+            continue
+        ids = list(query.order_by('retry_at', 'submitted_at', 'pk').values_list('pk', flat=True)[:limit])
+        for pk in ids:
             try:
                 handler(pk, now)
             except (OSError, ValidationError, ObjectDoesNotExist, ImproperlyConfigured):
                 PendingAccountSetup.objects.filter(pk=pk).update(
                     retry_at=now + timedelta(minutes=2), attempts=F('attempts') + 1)
                 logging.getLogger(__name__).warning('Deferred MT5 setup retry for account %s', pk)
+        if len(ids) == limit:
+            from billing.background import request_work
+            request_work('capacity' if handler is dispatch else 'capacity_mail')

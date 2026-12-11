@@ -367,9 +367,23 @@ class BillingProgress(models.Model):
 
 
 class BillingRun(models.Model):
-    started_at=models.DateTimeField(auto_now_add=True)
+    started_at=models.DateTimeField(default=timezone.now)
     finished_at=models.DateTimeField(null=True)
     summary=models.JSONField(default=dict)
+
+
+class BackgroundJob(models.Model):
+    """One durable schedule per job family, shared by every scheduler process."""
+    name = models.CharField(primary_key=True, max_length=32)
+    backend = models.CharField(max_length=8, default="legacy")
+    due_at = models.DateTimeField(default=timezone.now)
+    requested_at = models.DateTimeField(null=True)
+    polled_at = models.DateTimeField(null=True)
+    started_at = models.DateTimeField(null=True)
+    succeeded_at = models.DateTimeField(null=True)
+    failures = models.PositiveIntegerField(default=0)
+    issue = models.CharField(max_length=100, blank=True)
+    summary = models.JSONField(default=dict)
 
 
 class BillingNotice(models.Model):

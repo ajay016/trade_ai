@@ -5,6 +5,7 @@ from pathlib import Path
 
 UNITS = Path(__file__).resolve().parent
 SERVICES = {
+    **{"tradehum_celery_" + role: "celery_" + role for role in ("beat", "finance", "reporting", "communications", "capacity")},
     "tradehum_web": "web",
     "tradehum_billing": "billing",
     "tradehum_worker_gateway": "gateway",
@@ -23,7 +24,7 @@ class NativeServiceTests(unittest.TestCase):
                 unit = configparser.ConfigParser(interpolation=None)
                 unit.read(UNITS / f"{name}.service", encoding="utf-8")
                 service = unit["Service"]
-                self.assertEqual(service["EnvironmentFile"], f"/etc/tradehum/{role}.env")
+                self.assertEqual(service["EnvironmentFile"], f"/etc/tradehum/{'web' if role.startswith('celery_') else role}.env")
                 self.assertEqual(service["ExecStart"].split(), [
                     "/opt/tradehum/.venv/bin/python", "/opt/tradehum/deploy/central.py", role,
                 ])
@@ -33,6 +34,9 @@ class NativeServiceTests(unittest.TestCase):
                 self.assertTrue(service.getboolean("ProtectHome"))
                 self.assertTrue(service.getboolean("NoNewPrivileges"))
                 legacy = f"tradehum@{role}.service"
-                self.assertIn(legacy, unit["Unit"]["Conflicts"].split())
-                self.assertIn(legacy, unit["Unit"]["After"].split())
+                if role.startswith("celery_"):
+                    self.assertIn("rabbitmq-server.service", unit["Unit"]["After"].split())
+                else:
+                    self.assertIn(legacy, unit["Unit"]["Conflicts"].split())
+                    self.assertIn(legacy, unit["Unit"]["After"].split())
                 self.assertEqual(unit["Install"]["WantedBy"], "multi-user.target")

@@ -150,3 +150,11 @@
   .checkout-heading h1 {display:none}
   .checkout-heading::before {content:"Invoice";font-size:16pt;font-weight:700}
 }
+.app main.billing-workspace:has(.background-jobs) {
+    grid-template-columns: minmax(0, 1fr);
+}
+.background-jobs .table-scroll {
+    position: relative;
+    max-width: 100%;
+    overflow-x: auto;
+}

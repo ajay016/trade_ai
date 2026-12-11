@@ -1,3 +1,7 @@
+## 12 December · Background workers
+
+Open **Plans & billing → Billing processing → Background jobs** to see each queue's last contact, request a pass or change schedulers. The [Celery operations guide](celery_operations.md) contains the native service names, PowerShell Docker commands, matching owner CLI commands and group rollback. From the repository root on the main PC, run `.\web\.venv\Scripts\python.exe -u deploy/phase1/celery_acceptance.py` to exercise disposable RabbitMQ, PostgreSQL, SMTP timeout and worker recovery.
+
 ## Free trial review and December signal verification
 
 On the main PC open the TradeHum project in VS Code. Sign in as an owner and open **Customer management → Free trials**. Select **Review**, then **Approve & auto-assign** or choose a server. The confirmation names the host and reserved allowance. If capacity changes during review the popup explains the outcome and the request stays pending. The customer sees the pending notice on **Subscription**.

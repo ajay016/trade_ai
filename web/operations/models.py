@@ -121,6 +121,7 @@ class PendingAccountSetup(models.Model):
     expires_at = models.DateTimeField()
     submitted_at = models.DateTimeField(auto_now_add=True)
     retry_at = models.DateTimeField(db_index=True)
+    delivery_started_at = models.DateTimeField(null=True)
     attempts = models.PositiveIntegerField(default=0)
     completed_email_at = models.DateTimeField(null=True)
 
@@ -224,6 +225,7 @@ class TrialNotification(models.Model):
     request = models.ForeignKey(TrialRequest, on_delete=models.CASCADE)
     kind = models.CharField(max_length=15)
     destination = models.CharField(max_length=254)
+    delivery_started_at = models.DateTimeField(null=True)
     attempts = models.PositiveIntegerField(default=0)
     retry_at = models.DateTimeField(db_index=True)
     sent_at = models.DateTimeField(null=True)
@@ -259,6 +261,7 @@ class CapacityDelivery(models.Model):
     notice = models.ForeignKey(CapacityNotice, on_delete=models.CASCADE, related_name='deliveries')
     channel = models.CharField(max_length=12)
     destination = models.CharField(max_length=254)
+    delivery_started_at = models.DateTimeField(null=True)
     attempts = models.PositiveIntegerField(default=0)
     retry_at = models.DateTimeField(db_index=True)
     sent_at = models.DateTimeField(null=True)

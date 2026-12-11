@@ -1,3 +1,7 @@
+## 12 December · Central billing and capacity jobs
+
+The owner processing screen, management command and scheduled workers share one PostgreSQL execution lock per job. Eight capacity event paths now request reconciliation through the same scheduler choice. The billing transaction still determines settlement and entitlement. The [acceptance procedure](celery_operations.md) exercises duplicate settlement, process death across invoice commit, scheduler rollback, interrupted notification delivery and allocation parity with the existing worker.
+
 ## 11 December · Owner-approved free trials
 
 Catalogue and signup create a pending request. An owner decision atomically starts the trial, reserves the selected host and queues the customer's approval email. The billing tick handles deliveries and expiry. Verified paid settlement takes precedence in the queue. Paid checkout, existing active trials, and retained grants remain covered by lifecycle tests. See the [fleet register](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) for assignment and physical acceptance.

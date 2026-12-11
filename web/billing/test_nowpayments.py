@@ -15,7 +15,7 @@ from .nowpayments import minimum_payment
 from .services import entitlement
 
 
-@override_settings(NOWPAYMENTS_ENABLED=True,NOWPAYMENTS_ENVIRONMENT='production',
+@override_settings(NOWPAYMENTS_ENABLED=True,NOWPAYMENTS_ENVIRONMENT='production',NOWPAYMENTS_PUBLIC_URL='',
     NOWPAYMENTS_API_KEY='fixture-key',NOWPAYMENTS_IPN_SECRET='fixture-secret',PUBLIC_WEB_URL='https://billing.example.test',
     REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CryptoTests(TestCase):

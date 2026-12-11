@@ -27,7 +27,8 @@ The reference userland is Debian 12, CPython 3.13 and PostgreSQL 18. On native L
 | --- | --- | --- |
 | Website, customer/owner panel, invoices, verification and payment callbacks | `tradehum_web` runs Django ASGI through Uvicorn on loopback 8000 | The same Django settings, PostgreSQL models and collected static assets serve all pages. Provision MFA and other applicable encryption keys before using real accounts. |
 | Worker and publisher HTTPS API | `tradehum_worker_gateway` runs the existing FastAPI app on loopback 8001 | Retains the existing host allowlist, request authentication, replay protection, account bindings and trading gates. |
-| Scheduled billing | `tradehum_billing` runs `billing_worker --interval 60` | Run one scheduler per operational database. It reads subscription state and records results in PostgreSQL. |
+| Background jobs | Celery Beat, four dedicated workers and private RabbitMQ | [Setup, job ownership, routine releases and rollback](celery_operations.md). |
+| Legacy billing | `tradehum_billing` runs `billing_worker --interval 60` | Run one scheduler per operational database. It reads subscription state and records results in PostgreSQL. |
 | Signal interpretation | `tradehum_signal_interpreter` runs `product_signal_fallback` | Enable on one host. The local stack uses observation with an empty queue and no provider key. Supply any provider key through interpreter configuration. |
 | Telegram ingestion | `tradehum_signal_collector` runs the existing product collector | One publisher per feed. Give it a separate authorized Telegram session, route map and publish-only gateway credential. Session, writer lock and outbox live in `data/product_platform/telegram_collector`. The local stack tests allowlist validation offline. Its optional `collector` profile uses separate storage and `deploy/phase1/collector.env`. |
 | MT5 installation, account process, broker connection and history collection | Existing native Windows host and per-account worker | These use Windows executables, DPAPI, terminal folders, resource probes and scheduled tasks. Live host enrollment, credential delivery and migration are later phases. |
@@ -44,7 +45,7 @@ systemctl daemon-reload
 
 If updating a host with the previous template installed, inspect `systemctl list-units --all 'tradehum@*.service'` and `systemctl list-unit-files 'tradehum@*.service'`. An unused template needs no service cutover. For each enabled instance, disable the old name so it cannot return at boot. For each running instance, stop it during the maintenance window, then start its named replacement. Enable that replacement if the old instance was enabled. For example, an enabled and running website uses `systemctl disable --now tradehum@web` followed by `systemctl enable --now tradehum_web`. The same role-to-service mapping is shown in the table above. Inspect and port any host-specific systemd overrides before switching. Each new unit conflicts with its old instance to prevent duplicate schedulers or collectors.
 
-Complete migrations, static collection and environment setup before first start. For the website-first launch use `systemctl enable --now tradehum_web tradehum_billing`. Add gateway, interpreter and collector only when their corresponding features and credentials are ready.
+Complete migrations, static collection and environment setup before first start. For a fresh launch follow the [Celery startup and ownership instructions](celery_operations.md#fresh-ubuntu-2404-central-server). Add gateway, interpreter and collector only when their corresponding features and credentials are ready.
 
 For routine releases from the existing root login, use the checkout owner's existing Git key. `deployer` is the Linux account created during initial Git setup; it owns the checkout and the read-only key. The application runs as `tradehum`. After one-time PostgreSQL access for maintenance is verified, take a database backup, then run each line in order and stop on error:
 
@@ -55,11 +56,11 @@ sudo -u deployer -H git pull --ff-only origin main
 cd web
 python manage.py migrate
 python manage.py collectstatic --noinput
-systemctl restart tradehum_web tradehum_billing
-systemctl is-active tradehum_web tradehum_billing
+systemctl restart tradehum_web tradehum_celery_finance tradehum_celery_reporting tradehum_celery_capacity tradehum_celery_communications tradehum_celery_beat
+systemctl is-active tradehum_web tradehum_celery_finance tradehum_celery_reporting tradehum_celery_capacity tradehum_celery_communications tradehum_celery_beat
 ```
 
-When requirements change, update the venv as its owner before migrations. Reinstall changed unit files and reload systemd before restarting. For Celery rollout the proposed service names are `tradehum_celery_worker` and `tradehum_celery_beat`; currently background billing runs the Django billing worker.
+When requirements change, update the venv as its owner before migrations. Reinstall changed unit files and reload systemd before restarting. Each Celery unit reads the shared `/etc/tradehum/web.env`. The named legacy billing service is available for group rollback.
 
 Terminate HTTPS at a reverse proxy on the Linux server. Redirect public HTTP to HTTPS, use the configured public web hostname for 8000 and the private worker hostname for 8001. Forward the validated Host and overwrite X-Forwarded-Proto with the scheme seen by the proxy. Only loopback is trusted for proxy headers. Configure `WEB_DEBUG=0`, `WEB_ALLOWED_HOSTS`, `WEB_PUBLIC_URL`, `WEB_WORKER_ALLOWED_HOSTS` and the applicable HTTPS callback origins. The native default bind is 127.0.0.1. Local Compose binds inside its network and publishes only website port 18080 on the PC's loopback interface.
 

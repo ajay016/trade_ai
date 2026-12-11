@@ -7,9 +7,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+CELERY_QUEUES = ("finance", "reporting", "communications", "capacity")
+CELERY_ROLES = ("celery_beat", *("celery_" + q for q in CELERY_QUEUES))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("service", choices=("web", "gateway", "billing", "interpreter", "migrate", "collector"))
+    parser.add_argument("service", choices=("web", "gateway", "billing", "interpreter", "migrate", "collector", *CELERY_ROLES))
     args = parser.parse_args()
     os.chdir(ROOT / "web")
     os.environ["PYTHONPATH"] = str(ROOT / "src")
@@ -21,6 +25,14 @@ def main():
         if not web and (os.environ.get("TRADEHUM_GATEWAY_CERT") or os.environ.get("TRADEHUM_GATEWAY_KEY")):
             command += ["--ssl-certfile", os.environ["TRADEHUM_GATEWAY_CERT"],
                         "--ssl-keyfile", os.environ["TRADEHUM_GATEWAY_KEY"]]
+    elif args.service in CELERY_ROLES:
+        command = ["-m", "celery", "-A", "config.celery_app:app"]
+        if args.service == "celery_beat":
+            command += ["beat", "--loglevel=INFO", "--schedule", str(ROOT / "data" / "celerybeat-schedule")]
+        else:
+            queue = args.service.removeprefix("celery_")
+            command += ["worker", "--queues", queue, "--concurrency", "1", "--hostname", queue + "@%h",
+                        "--without-gossip", "--without-mingle", "--loglevel=WARNING"]
     elif args.service == "collector":
         command = ["-m", "trading_app.services.p2_product_collector", "run",
                    "--routes", os.environ["TRADEHUM_COLLECTOR_ROUTES"],

@@ -14,6 +14,14 @@ class Command(BaseCommand):
     def add_arguments(self,parser):
         parser.add_argument('--owner',required=True)
         actions=parser.add_subparsers(dest='action',required=True)
+        actions.add_parser('run-now')
+        from billing.job_groups import GROUPS
+        delivery = actions.add_parser('retry-delivery')
+        delivery.add_argument('--kind', choices=['capacity', 'trial', 'setup'], required=True)
+        delivery.add_argument('--record', required=True)
+        jobs = actions.add_parser('jobs')
+        jobs.add_argument('operation', choices=['status', 'celery', 'legacy', 'retry'])
+        jobs.add_argument('--group', choices=['all', *GROUPS], default='all')
         schedule=actions.add_parser('schedule');schedule.add_argument('--operation',choices=['Install','Status','Disable'],required=True)
         create=actions.add_parser('crypto-checkout');create.add_argument('--invoice',required=True)
         create.add_argument('--network', default='', help='Configured USDT network code')
@@ -37,7 +45,21 @@ class Command(BaseCommand):
         try:
             actor=get_user_model().objects.get(username=options['owner']);root_required(actor)
             action=options['action']
-            if action=='keep-and-renew':
+            if action == 'run-now':
+                from billing.background import run_now
+                result = run_now(actor)
+            elif action == 'retry-delivery':
+                from operations.delivery import retry_delivery
+                retry_delivery(actor, options['kind'], options['record'])
+                result = {'delivery': options['record'], 'status': 'queued'}
+            elif action == 'jobs':
+                from billing.background import status, control
+                if options['operation'] == 'status':
+                    result = [{key: getattr(row, key) for key in ('name', 'backend', 'due_at', 'requested_at',
+                              'polled_at', 'started_at', 'succeeded_at', 'failures', 'issue', 'summary')} for row in status()]
+                else:
+                    result = control(actor, options['operation'], options['group'])
+            elif action=='keep-and-renew':
                 from billing.transitions import keep_current_and_renew
                 invoice=keep_current_and_renew(actor,options['subscription'],options['change'])
                 result={'invoice':str(invoice.pk),'amount':str(invoice.amount),'currency':invoice.currency}

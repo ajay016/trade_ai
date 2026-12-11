@@ -186,7 +186,7 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(WindowsSeat.objects.filter(host=self.host,owner=self.user).count(), 2)
         self.assertEqual(WindowsSeat.objects.filter(host=extra,owner=self.other).count(), 3)
         reconcile()
-        with patch('operations.capacity_alerts.send_mail', side_effect=OSError('offline')):
+        with patch('operations.capacity_alerts.send_mail', side_effect=ConnectionRefusedError('offline')):
             deliver()
         queued = CapacityDelivery.objects.get(channel='ready_email')
         self.assertIsNone(queued.sent_at)
@@ -308,7 +308,7 @@ class ReservationTests(TransactionTestCase):
         check_signup(self.other)
         self.assertEqual(CapacityNotice.objects.filter(stage='signup').count(), 1)
         self.assertEqual(CapacityDelivery.objects.count(), 3)
-        with patch('operations.capacity_alerts.http.urlopen', side_effect=OSError('offline')), self.settings(CAPACITY_TELEGRAM_BOT_TOKEN='test'):
+        with patch('operations.capacity_alerts.http.urlopen', side_effect=ConnectionRefusedError('offline')), self.settings(CAPACITY_TELEGRAM_BOT_TOKEN='test'):
             deliver()
         self.assertEqual(len(mail.outbox), 2)
         incident = CapacityNotice.objects.get(stage='signup',owner=self.other)
@@ -430,7 +430,7 @@ class ReservationTests(TransactionTestCase):
             process_pending()
             self.assertFalse(mail.outbox)
             BrokerEnrollment.objects.filter(pk=account.pk).update(code='LIVE_LOGIN_VERIFIED',verified_at=self.now)
-            with patch('operations.pending_setup.send_mail', side_effect=OSError('offline')):
+            with patch('operations.pending_setup.send_mail', side_effect=ConnectionRefusedError('offline')):
                 process_pending()
             job.refresh_from_db()
             self.assertEqual(job.state, 'connected')

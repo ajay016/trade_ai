@@ -1,3 +1,7 @@
+## 12 December · Deployment dependency for central background work
+
+The [Celery rollout](deployment_and_multiuser_plan.md#celery-migration-for-central-background-jobs) isolates central allocation and billing from reporting and notification delays. Its load fixtures measure central placement and enrollment. Signal timing and live MT5 fill measurements still belong to the separate Windows and VPS acceptance phases.
+
 ## 11 December · Deployment checkpoint
 
 Local fleet implementation and PC2 acceptance are tracked in the [Windows fleet fix register](windows_fleet_fix_register.md). Phase 3 requires a second physical host and read-only broker reconciliation during transfer. VPS terminal and signal-load measurements follow in the deployment phases. This work concerns infrastructure for existing strategies.

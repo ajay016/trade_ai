@@ -37,6 +37,8 @@ def queue_alerts(item, now):
         destinations.add(('telegram', 'configured chat'))
     TrialNotification.objects.bulk_create([TrialNotification(request=item, kind=kind, destination=dest, retry_at=now)
                                           for kind, dest in sorted(destinations)], ignore_conflicts=True)
+    from .background import request_work
+    request_work("capacity_mail")
 
 
 def validate(owner, package, sub, policy):
@@ -128,6 +130,8 @@ def decide(actor, pk, action, host_id=None, *, days=None, at=None):
                                     after={'host':str(host.pk),'slots':item.slots,'trial_end':sub.trial_end.isoformat()})
         TrialNotification.objects.get_or_create(request=item, kind='approved', destination=owner.email,
                                                 defaults={'retry_at':now})
+        from .background import request_work
+        request_work("capacity_mail")
     item.state, item.decided_by, item.decided_at = desired, actor, now
     item.save()
     return item

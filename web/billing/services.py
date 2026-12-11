@@ -118,11 +118,11 @@ def extend_paid_access(actor, invoice_id, total_days, reason, at=None):
 @transaction.atomic
 def settle_verified_invoice(invoice_id, reference, amount, currency, paid_at):
     invoice = _settle_verified_invoice(invoice_id, reference, amount, currency, paid_at)
-    from operations.capacity import reconcile
+    from billing.background import capacity_changed
     # Reconciliation touches other customers. Release payer and invoice locks
     # before booking the fleet. Admission and the billing worker also reconcile
     # the same durable entitlement if this process stops after payment commits.
-    transaction.on_commit(reconcile, robust=True)
+    capacity_changed()
     return invoice
 
 

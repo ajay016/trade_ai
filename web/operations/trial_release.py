@@ -179,6 +179,6 @@ def confirm_remote(host, account_id, revision, now, reason='trial', *, imported=
         from billing.downgrade import restore_covered
         if PackageAccountChoice.objects.filter(pk=account_id, hosting_retained=True).exists():
             restore_covered([account_id])
-    from .capacity import reconcile
-    transaction.on_commit(reconcile, robust=True)
+    from billing.background import capacity_changed
+    capacity_changed()
     return {'status': 'RELEASED'}

@@ -1,19 +1,14 @@
 """Durable per-recipient delivery of Windows capacity incidents."""
-from datetime import timedelta
 import json
 import re
-import smtplib
 from urllib import request as http
-from urllib.error import URLError
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from .models import CapacityDelivery, CapacityNotice, CapacitySettings, WindowsSeat
 
 
@@ -55,12 +50,17 @@ def queue_many(items, now):
     CapacityDelivery.objects.bulk_create([CapacityDelivery(notice=item, channel=channel, destination=destination,
                                                           retry_at=now) for item in items for channel, destination in destinations],
                                          batch_size=500, ignore_conflicts=True)
+    from billing.background import request_work
+    request_work("capacity_mail")
 
 
 def queue_account_ready(item, now):
-    CapacityDelivery.objects.get_or_create(
+    _, created = CapacityDelivery.objects.get_or_create(
         notice=item, channel='ready_email', destination=item.owner.email, defaults={'retry_at': now}
     )
+    if created:
+        from billing.background import request_work
+        request_work("capacity_mail")
 
 
 def send_account_ready(row):
@@ -86,7 +86,7 @@ def send_account_ready(row):
     html = render_to_string('operations/account_ready_email.html', {'link': link})
     row.destination = owner.email
     if send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [owner.email], html_message=html) != 1:
-        raise OSError('Email not accepted')
+        raise ValueError('Email not accepted')
     return True
 
 
@@ -116,7 +116,7 @@ def transmit(row):
             'requested':requested, 'action':action, 'link':link,
         })
         if send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [row.destination], html_message=html) != 1:
-            raise OSError('Email not accepted')
+            raise ValueError('Email not accepted')
         return
     subject = 'TradeHum · Windows terminal capacity needed'
     body = (f'{STAGES[row.notice.stage]} requires {row.notice.required} Windows slot(s). '
@@ -136,34 +136,26 @@ def send_telegram(body):
     payload = json.dumps({'chat_id': config.telegram_chat, 'text': body}).encode()
     req = http.Request(url, data=payload, headers={'Content-Type': 'application/json'})
     with http.urlopen(req, timeout=5) as response:
-        if json.load(response).get('ok') is not True:
-            raise OSError('Message not accepted')
+        try:
+            result = json.load(response)
+        except ValueError as exc:
+            raise OSError('Telegram delivery unconfirmed') from exc
+        if isinstance(result, dict) and result.get('ok') is False:
+            raise ValueError('Message not accepted')
+        if not isinstance(result, dict) or result.get('ok') is not True:
+            raise OSError('Telegram delivery unconfirmed')
+
+
+def send_delivery(row):
+    if row.channel == 'ready_email':
+        if not send_account_ready(row):
+            return False
+    else:
+        transmit(row)
 
 
 def deliver(limit=20):
-    """Skip locked deliveries so two schedulers cannot send the same row concurrently."""
     from billing.trial_notifications import deliver as deliver_trials
+    from .delivery import process_outbox
     deliver_trials(limit)
-    for _ in range(limit):
-        now = timezone.now()
-        with transaction.atomic():
-            row = CapacityDelivery.objects.select_for_update(skip_locked=True, of=('self',)).select_related('notice').filter(
-                sent_at=None, retry_at__lte=now).order_by('retry_at', 'pk').first()
-            if not row:
-                return
-            row.attempts += 1
-            try:
-                if row.channel == 'ready_email':
-                    if not send_account_ready(row):
-                        row.delete()
-                        continue
-                else:
-                    transmit(row)
-            except (OSError, smtplib.SMTPException, URLError, ValueError) as exc:
-                row.issue = ('Telegram setup required' if row.channel == 'telegram' and isinstance(exc, ValueError)
-                             else 'Delivery failed. Retry scheduled.')
-                row.retry_at = now + timedelta(minutes=min(60, 2 ** min(6, row.attempts - 1)))
-            else:
-                row.sent_at = now
-                row.issue = ''
-            row.save()
+    process_outbox(CapacityDelivery.objects.select_related("notice"), send_delivery, limit)
