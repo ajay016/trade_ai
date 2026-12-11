@@ -583,6 +583,8 @@ November4 product files: `web/operations/account_configuration.py` implements im
 
 # Project file map
 
+The [trial approval plan](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) maps the planned billing, allocation, owner queue and notification changes. The [stop-loss plan](openai_signal_fallback_plan.md#december-11--phase-5-follow-up-for-missed-stop-loss-instructions) maps the parser, model schema, gateway and worker changes.
+
 December 10–11 signal audit. Channel message IDs, receipt coverage, worker decisions, protection deadlines and broker outcomes. [Signal audit](signal_audit_20261210_11.md)
 
 ## November 4 account runtime and supervisor files

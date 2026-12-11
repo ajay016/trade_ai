@@ -853,6 +853,8 @@ do not complete real trading-day, customer-demo or production acceptance.
 
 # Current project handoff
 
+The [free trial approval plan](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) extends FIX-2 with subphases 2.4–2.8. The [fallback Phase 5 follow-up](openai_signal_fallback_plan.md#december-11--phase-5-follow-up-for-missed-stop-loss-instructions) covers the December 11 typo, all-gold scope and early acknowledgements. Both are planned. Deployment Phase 3 remains open.
+
 December 10–11 signal audit (Ajay Demo 3). The Friday stop change to 3695 did not reach six open buys. Thursday’s two missing close calls occurred after the last recorded automated sell had closed. [Signal audit](signal_audit_20261210_11.md)
 
 November4 planning-only clarification after the external architecture discussion:

@@ -227,6 +227,8 @@ Planning only: no application implementation, migrations, runtime tests, payment
 
 # XAUUSD research plan
 
+The December 11 [fallback Phase 5 follow-up](openai_signal_fallback_plan.md#december-11--phase-5-follow-up-for-missed-stop-loss-instructions) calls for replay of unfamiliar basket stop amendments and broker confirmation per eligible leg. Current evidence includes a local spelling comparison.
+
 December 10–11 operational findings. Gaps remain in channel capture, management instruction handling and completion of protection updates across all legs. [Signal audit](signal_audit_20261210_11.md)
 
 <!-- live-message-transport-20261103-start -->

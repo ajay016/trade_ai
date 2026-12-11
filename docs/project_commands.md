@@ -582,6 +582,8 @@ Product-only November4 addition: [Account configuration and read-only recovery c
 
 # Project command reference
 
+Planned owner approval and manual or automatic placement commands will share the authorization and allocation service specified in [FIX-2.5–2.6](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval).
+
 For the December 10–11 retrospective, compare channel history, worker acknowledgements and broker stop levels using the evidence sources in the audit. [Signal audit](signal_audit_20261210_11.md)
 
 ## November 4 product account workers and controls
