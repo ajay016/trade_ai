@@ -20,6 +20,28 @@ With 50, 500 and 1,000 simulated waiting accounts and ten available places per b
 
 Final release results on 12 December: 3,566 native tests passed. The 1,418-test Django suite finished with 1,416 passes and two platform-specific skips. The Linux-only collector test passed in the isolated Linux image. The opt-in Windows lifecycle test passed with a disposable MT5 terminal and no broker login, including slot release and terminal cleanup from a fresh process. An earlier attempt at that test timed out during the cleanup subprocess. Both systemd configuration tests passed. Browser checks covered the owner scheduler switch and billing at 390, 768 and 1,440 pixels. See the [commands and expected results](celery_operations.md#local-pc).
 
+## 11 December · P1 five-PDF strategy review (no trading changes)
+
+Read all 52 pages and visually inspected rendered diagrams in the owner's BOX,
+HUNT, PIN, SNIPER and TRAP PDFs. See [review and recommendation](p1_strategy_pdf_review.md)
+for page-specific rules, ambiguity/leakage issues, external research and code reuse.
+These are illustrative hypotheses, not verified profit records. Proposed priority:
+one bounded SNIPER versus HUNT/PIN development prediction screen, each with/without
+a tick-activity filter; not implemented or inserted into frozen S2. Indian-market
+timings and trade-volume claims cannot be silently transferred to gold. No model,
+environment, sealed outcome or P2 process was changed. No owner run command.
+
+## 11 December · P1 saved-reel review (preliminary, no runtime changes)
+
+The owner asked to review seven saved trading reels. Public sources, caption rules,
+sampled chart observations and missing definitions are recorded in the
+[P1 strategy notebook](p1_instagram_strategy_ideas.md). Full spoken narration was
+not reviewed; video export failed on the first reel. These are untested ideas,
+not approved strategies or new research results. Next: complete a small subset's
+explanations before specifying any experiment. Existing P1 Phase 2/S2 and its
+budget remain unchanged; sealed outcomes and all P2 execution were untouched.
+Only documentation was changed; no new run commands or environment settings.
+
 ## 11 December · Windows fleet handover
 
 The owner now has controlled private-terminal relocation with original journal continuity, reversible staging, and current broker reconciliation. A native Windows source can transfer to an enrolled remote worker. Enrolled workers can transfer to another enrolled worker. The customer's original account UUID remains in use. Trial and downgrade cleanup now distinguish an imported MT5 process from a TradeHum-owned terminal. Capacity notices reflect revoked coverage, and the local HTTPS client can recover a changed trust bundle before sending an authenticated request.

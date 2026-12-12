@@ -12,6 +12,24 @@ The seven job names and queue routing live in `web/billing/job_groups.py`. `web/
 
 `web/operations/delivery.py` owns interrupted sends and reviewed retries. Migrations billing 0038 and operations 0041 add job state and nullable delivery claims. Existing schedules default to legacy. Tests are in `billing/test_background.py`, the existing billing/fleet suites and `deploy/phase1/celery_acceptance.py`. See [operator commands](celery_operations.md).
 
+## 11 December · P1 PDF playbook review
+
+[`p1_strategy_pdf_review.md`](p1_strategy_pdf_review.md) owns the five-PDF review:
+source rules/page references, chart checks, research citations, P1 reuse audit and
+a proposed bounded follow-up. Handoff, plan and reel notebook link it. No runtime
+callers, screens, background jobs, settings or existing-data migration changed.
+Source coverage, local links and documentation diffs were checked; no ML/backtest
+or software regression run is implied. No new command is introduced.
+
+## 11 December · P1 saved-reel evidence catalogue
+
+[`p1_instagram_strategy_ideas.md`](p1_instagram_strategy_ideas.md) records seven
+public reel sources, verified caption/visual details, missing spoken rules and
+overlap with existing research. It is not executable strategy code. The shared
+handoff and research plan link it. No runtime callers, screens, background jobs,
+data migrations or trading-rule consumers changed. Documentation links and scope
+are the applicable checks; no new CLI or software regression tests are needed.
+
 ## 11 December · Terminal handover and cleanup
 
 The rule owner is operations/host_transfer.py. The owner transfer view and product_host_setup command request transfers. The authenticated host sync handles enrolled workers. Operations/local_transfer.py is the native Windows source. Transfer_agent.py and transfer_files.py scope the filesystem work to one account and ticket. Grants, leases, reporting, observer claims, configuration changes, account removal and native supervision consult the same in-progress state. Remote runtime receives only the account-specific proof needed to retain the original journal. Database migration 0039 adds transfer receipts, temporary encrypted parts, worker capability reporting and the per-account ledger origin. Existing rows retain their original behavior.

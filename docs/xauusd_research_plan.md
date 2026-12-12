@@ -6,6 +6,25 @@ The central platform targets Django 6.1.4 pending release and independent qualif
 
 The [Celery rollout](deployment_and_multiuser_plan.md#celery-migration-for-central-background-jobs) isolates central allocation and billing from reporting and notification delays. Its load fixtures measure central placement and enrollment. Signal timing and live MT5 fill measurements still belong to the separate Windows and VPS acceptance phases.
 
+## 11 December · PDF hypotheses reviewed, not approved models
+
+[Five-PDF review](p1_strategy_pdf_review.md): SNIPER and HUNT/PIN offer reasonably
+specifiable continuation/rejection hypotheses; TRAP overlaps existing retest
+components, and BOX's Indian-session clock is not a gold rule. Proposed next
+screen: two families with/without tick activity, prediction-first development
+evaluation, no parameter sweep. It is a recommendation, not a frozen or executed
+experiment. Existing Phase 2/S2, budget and final-test reservations remain intact.
+No change to P2, live-server or payment/email work.
+
+## 11 December · P1 reel ideas — separate from active experiments
+
+See the [preliminary strategy notebook](p1_instagram_strategy_ideas.md) for seven
+owner-supplied reel sources. Captions and selected frames were reviewed, not the
+complete narration. Resolve missing definitions before proposing a test; do not
+treat a component-feature test as a faithful test of a creator's complete setup.
+This adds an evidence catalogue only. Existing Phase 2/S2, training-budget limits,
+reserved outcomes and P2 boundaries are unchanged; no new experiment was run.
+
 ## 11 December · Deployment checkpoint
 
 Local fleet implementation and PC2 acceptance are tracked in the [Windows fleet fix register](windows_fleet_fix_register.md). Phase 3 requires a second physical host and read-only broker reconciliation during transfer. VPS terminal and signal-load measurements follow in the deployment phases. This work concerns infrastructure for existing strategies.
