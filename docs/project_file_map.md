@@ -1,3 +1,7 @@
+## 12 December · Workspace page finder
+
+`web/portal/navigation.py` still supplies role-specific links and the current destination. The shared `panel_header.html` includes `web/portal/templates/portal/page_finder.html` in three layouts, `panel_base.html`, `workspace.html` and `web/templates/admin/base_site.html`. The admin layout and `web/portal/templates/portal/base.html` version the shared assets together. Under `web/portal/static/portal/`, `workspace_navigation.css` styles the dialog and results scrollbar. `page_finder.js` filters links and visible sections and handles keyboard navigation. No jobs, stored data, access rules or slot calculations change. Chromium coverage in `web/portal/test_browser.py` includes both roles, maintenance, small screens, same-page jumps, scrollbars and keyboard operation.
+
 ## 12 December · Account removal without broker access
 
 * The portal and owner CLI call `confirm_removal` in `web/trading/account_removal.py`. The portal queues work after exact confirmation, while `web/operations/management/commands/product_account_delete.py` also attempts a first pass. Internal registration rollbacks remain a separate path. `web/trading/account_lock.py` and `web/operations/deletion_check.py` guard concurrent edits.

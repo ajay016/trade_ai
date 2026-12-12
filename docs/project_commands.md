@@ -1,3 +1,33 @@
+## 12 December · Find a page
+
+Sign in at [Windows terminal limits](http://127.0.0.1:8000/controllers/hosts/) and choose **Find a page** in the top bar. Scroll the list, search for `terminal`, and use the arrow keys and Enter to open a result. Esc closes the dialog. Search and close controls should remain visible. If the old white panel appears, refresh the page and check the port. The Docker lab on 18080 uses its own image.
+
+From the `trade_ai` directory in VS Code PowerShell, run the two focused Chromium checks against the local PostgreSQL test database.
+
+```powershell
+web\.venv\Scripts\python.exe web/manage.py test portal.test_browser.TemplateBrowserTests.test_page_finder_layout_and_keyboard_navigation portal.test_browser.TemplateBrowserTests.test_page_finder_customer_destinations_and_appearance --settings=config.test_settings --keepdb --noinput
+```
+
+Expect two passing tests and screenshots in `data/product_platform/browser/`. The separate `test_owner_sidebar_scrollbar_on_windows_hosting` check also captures the Windows scrollbar at 884 × 744.
+
+For the broader navigation regression run, paste the whole block in PowerShell from the same directory. It includes both focused tests. The last two commands check JavaScript syntax and Git whitespace.
+
+```powershell
+web\.venv\Scripts\python.exe web/manage.py test `
+  portal.test_browser.TemplateBrowserTests.test_shared_tradehum_navigation_brand_and_type `
+  portal.test_browser.TemplateBrowserTests.test_page_finder_layout_and_keyboard_navigation `
+  portal.test_browser.TemplateBrowserTests.test_page_finder_customer_destinations_and_appearance `
+  portal.test_browser.TemplateBrowserTests.test_owner_sidebar_scrollbar_on_windows_hosting `
+  portal.test_browser.TemplateBrowserTests.test_owner_dialog_and_actions_animate_without_a_motion_setting `
+  portal.test_browser.TemplateBrowserTests.test_directory_package_edit_and_customer_records_navigation `
+  portal.test_browser.TemplateBrowserTests.test_shared_navigation_on_operational_panels `
+  portal.test_browser.TemplateBrowserTests.test_customer_navigation_mobile_tablet_desktop `
+  portal.test_browser.TemplateBrowserTests.test_owner_hosting_shortcuts_on_desktop_and_mobile `
+  --settings=config.test_settings --keepdb --noinput
+node --check web/portal/static/portal/page_finder.js
+git diff --check
+```
+
 ## 12 December · Confirmed account deletion
 
 In **Accounts → Delete account**, type the name in the highlighted box exactly. Confirm only for an account you intend to remove. TradeHum disables account actions and withdraws automation access. It never signs in to the broker to delete a registration. Open positions and pending orders stay at the broker, and TradeHum stops managing them. Bills and profile obligations remain.

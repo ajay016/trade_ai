@@ -1,3 +1,7 @@
+## 12 December · Page finder
+
+The shared navigation update is confined to the web interface. Research, trading, terminal capacity and deployment milestones are unchanged.
+
 ## 12 December · Confirmed account removal
 
 Local PC testing covers permanent registration removal independently of broker availability, stopping account workers and releasing slots. Production and Deployment Phase 3 still need an authorized rollout with disposable remote verification. Payment and email policy is unchanged. No changes to price calculations, entries, exits or signal handling. Once removed, TradeHum stops managing that account. Existing orders and positions remain at the broker.

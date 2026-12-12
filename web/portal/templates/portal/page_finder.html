@@ -1,12 +1,49 @@
-<button class="finder-launch" type="button" data-find-pages aria-haspopup="dialog" aria-label="Find a page"><span aria-hidden="true">⌕</span><span>Find a page</span></button>
-<dialog id="page-finder" aria-labelledby="finder-title">
-  <header><h2 id="finder-title">Find a page</h2><form method="dialog"><button aria-label="Close page finder">×</button></form></header>
-  <label>Search the panel<input type="search" autocomplete="off" placeholder="Accounts, invoices, reports…" data-page-query></label>
-  <section hidden data-finder-sections><h3>On this page</h3><div></div></section>
-  <h3>Pages</h3>
-  <nav aria-label="Page results">
-    {% for item in panel_nav %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}
-    <a href="/billing/#invoices">Invoice history</a>{% if panel_owner %}<a href="/billing/offers/">Package catalogue</a>{% else %}<a href="/profile/security/">Sign-in security</a>{% endif %}
-    <a href="/trades/?kind=trade">Trading history</a>
-  </nav><p hidden data-no-pages role="status">No matching pages.</p>
+<button class="finder-launch" type="button" data-find-pages aria-haspopup="dialog" aria-label="Find a page">
+  <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+  <span>Find a page</span>
+</button>
+<dialog id="page-finder" aria-labelledby="finder-title" closedby="any">
+  <header>
+    <h2 id="finder-title">Find a page</h2>
+    <form method="dialog">
+      <button aria-label="Close page finder"><svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </form>
+    <div class="finder-search">
+      <svg class="desk-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input type="search" aria-label="Search the panel" placeholder="Search pages and sections…" autocomplete="off" autofocus data-page-query>
+    </div>
+  </header>
+  <div class="finder-results">
+    <section hidden data-finder-sections><h3>On this page</h3><div></div></section>
+    <nav aria-label="Page results">
+      {% regroup panel_nav by group as groups %}
+      {% for group in groups %}
+        <div class="finder-group">
+          <h3>{% if group.grouper %}{{ group.grouper }}{% elif forloop.first %}Workspace{% else %}More{% endif %}</h3>
+          {% for item in group.list %}
+            <a href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>
+              <svg class="desk-icon" aria-hidden="true"><use href="#desk-{{ item.key }}"></use></svg>
+              <span>{{ item.label }}</span>
+              {% if item.active %}<small aria-hidden="true">Current</small>{% endif %}
+            </a>
+          {% endfor %}
+          {% if forloop.last %}
+            <a href="/billing/#invoices"><svg class="desk-icon" aria-hidden="true"><use href="#desk-subscription"></use></svg><span>Invoice history</span></a>
+            {% if panel_owner %}
+              <a href="/billing/offers/"><svg class="desk-icon" aria-hidden="true"><use href="#desk-offers"></use></svg><span>Package catalogue</span></a>
+            {% else %}
+              <a href="/profile/security/"><svg class="desk-icon" aria-hidden="true"><use href="#desk-customer-access"></use></svg><span>Sign-in security</span></a>
+            {% endif %}
+            <a href="/trades/?kind=trade"><svg class="desk-icon" aria-hidden="true"><use href="#desk-trades"></use></svg><span>Trading history</span></a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </nav>
+    <p hidden data-no-pages role="status"><strong>No matching pages or sections</strong>Try a different search.</p>
+  </div>
+  <div class="finder-keys" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+    <span><kbd>Enter</kbd> Open</span>
+    <span><kbd>Esc</kbd> Close</span>
+  </div>
 </dialog>
