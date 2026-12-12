@@ -190,7 +190,7 @@ def run_connection(job):
         process = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'),
                                   str(Path(__file__).with_name('enrollment_probe.py'))],
             input=json.dumps(payload), text=True, capture_output=True,
-            timeout=110 if job.get('discover_server') or job.get('deletion_workspace') else 65, env=env,
+            timeout=110 if job.get('discover_server') else 65, env=env,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if process.returncode:
             return {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}

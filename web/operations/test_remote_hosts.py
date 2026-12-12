@@ -79,11 +79,12 @@ class RemoteHostTests(PreparationFixtures,TestCase):
 
     def test_remote_terminal_removal_requires_current_claim_and_retries_failure(self):
         from .models import TerminalCleanup, TerminalSlot
-        from trading.account_removal import confirm_removal
+        from trading.account_removal import confirm_removal, process_deletions
         self.redeem()
         provisioning.prepare(self.root,self.a.pk,self.template.pk)
         slot=self.a.terminalpreparation.slot_id
-        self.assertTrue(confirm_removal(self.root,self.a,self.a.label))
+        self.assertTrue(confirm_removal(self.root,self.a,self.a.label,schedule=False))
+        process_deletions()
         request=dict(account=str(self.a.pk),slot=str(slot))
         self.assertEqual(self.post(action='list')['cleanups'],[request])
         with self.assertRaises(Rejected):
@@ -123,9 +124,25 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         self.assertEqual([call.args[0] for call in agent.post.call_args_list],['claim_cleanup','confirm_cleanup'])
         self.assertEqual(agent.post.call_args.kwargs['claim'],'a')
 
-    def test_remote_deletion_check_is_bound_to_the_enrolled_account(self):
+    def test_imported_cleanup_is_never_sent_as_a_private_slot(self):
+        from trading.account_removal import confirm_removal, process_deletions
+        from .models import TerminalPreparation
+        self.redeem()
+        provisioning.prepare(self.root,self.a.pk,self.template.pk)
+        TerminalPreparation.objects.filter(pk=self.a.pk).update(code='EXISTING_OBSERVER_PREPARED')
+        request = dict(account=str(self.a.pk), slot=str(self.a.terminalpreparation.slot_id))
+        confirm_removal(self.root,self.a,self.a.label,schedule=False)
+        process_deletions()
+        listing = self.post(action='list')
+        self.assertNotIn('cleanups',listing)
+        self.assertEqual(listing['runtime_cleanups'],[request])
+        proof = self.post(action='claim_cleanup',**request)
+        self.assertTrue(proof['runtime_only'])
+        self.assertEqual(self.post(action='confirm_cleanup',claim=proof['claim'],**request)['status'],'REMOVED')
+
+    def test_remote_deletion_never_requests_credentials_or_a_login(self):
         from .models import AccountConfiguration
-        from .deletion_check import begin,release
+        from trading.account_removal import confirm_removal, process_deletions
         from worker_gateway.models import HostCheck
         from django.conf import settings
         self.redeem()
@@ -140,30 +157,16 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         self.post(action='observation',account=account,version=login['version'],token=login['token'],result=result)
         cfg=AccountConfiguration.objects.create(account=self.a,actor=self.root,state='APPROVED',digest='a'*64,
             manifest={},enrollment_version=login['version'])
-        original,token,_,_,remote=begin(self.a.pk,cfg.pk)
-        self.assertTrue(remote)
-        job=HostCheck.objects.create(config=cfg,worker_id=self.worker,token=token,action='delete_check',
-                                     expires_at=timezone.now()+timedelta(seconds=30))
-        request={'account':account,'job':str(job.pk)}
-        listing=self.post(action='list')
+        slot = self.a.terminalpreparation.slot_id
+        confirm_removal(self.root,self.a,self.a.label,schedule=False)
+        listing = self.post(action='list')
         self.assertNotIn(account,listing['accounts'])
-        self.assertEqual(listing['deletion_checks'],[request])
+        self.assertNotIn('deletion_checks',listing)
+        self.assertFalse(HostCheck.objects.exists())
         with self.assertRaises(Rejected):
             self.post(action='credentials',account=account)
-        with self.assertRaises(Rejected):
-            self.post(action='claim_delete_check',account=str(self.b.pk),job=str(job.pk))
-        probe=self.post(action='claim_delete_check',**request)
-        self.assertEqual(probe['host'],str(self.h.pk))
-        self.assertEqual(probe['account'],account)
-        self.assertNotIn('deletion_checks',self.post(action='list'))
-        with self.assertRaises(Rejected):
-            self.post(action='claim_delete_check',**request)
-        self.post(action='delete_check_result',result={**result,'extra':'never saved'},**request)
-        job.refresh_from_db()
-        self.assertEqual(job.result,result)
-        release(original,token)
-        with self.assertRaises(Rejected):
-            self.post(action='delete_check_result',result=result,**request)
+        process_deletions()
+        self.assertEqual(self.post(action='list')['cleanups'],[dict(account=account,slot=str(slot))])
 
     def test_scope_rotation_replay_and_revocation(self):
         key=self.redeem()

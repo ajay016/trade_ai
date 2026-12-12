@@ -300,12 +300,21 @@ class ParkedTerminal(models.Model):
     was_enabled = models.BooleanField()
 
 
+class AccountDeletion(models.Model):
+    """A confirmed request survives a web or capacity worker restart."""
+    account = models.OneToOneField('trading.TradingAccount', primary_key=True, on_delete=models.CASCADE)
+    retry_at = models.DateTimeField(db_index=True)
+    retrying = models.BooleanField(default=False)
+
+
 class TerminalCleanup(models.Model):
     """Survives removal of the trading registration and keeps its slot reserved."""
-    account_id = models.UUIDField(primary_key=True)
+    # A transferred account can have a private installation on several hosts.
+    account_id = models.UUIDField(db_index=True)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     label = models.CharField(max_length=100)
-    slot = models.OneToOneField(TerminalSlot, on_delete=models.PROTECT)
+    slot = models.OneToOneField(TerminalSlot, primary_key=True, on_delete=models.PROTECT)
+    runtime_only = models.BooleanField(default=False)
     retry_at = models.DateTimeField(db_index=True)
     issue = models.CharField(max_length=32, blank=True)
 

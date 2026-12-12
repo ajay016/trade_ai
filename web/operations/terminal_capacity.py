@@ -136,7 +136,8 @@ def park(host, account_id):
 
 def release_stopped(host):
     from django.db.models import Q
-    rows = TerminalPreparation.objects.filter(slot__host=host,slot__parked__isnull=True).filter(
+    rows = TerminalPreparation.objects.filter(slot__host=host,slot__parked__isnull=True,
+                                              account__accountdeletion__isnull=True).filter(
         Q(account__accountruntimecontrol__desired='stopped') | Q(account__trialterminalrelease__reason='downgrade',
         account__trialterminalrelease__confirmed_at__isnull=True)).filter(~Q(code='EXISTING_OBSERVER_PREPARED') | Q(
         account__trialterminalrelease__isnull=False, account__trialterminalrelease__confirmed_at__isnull=True))

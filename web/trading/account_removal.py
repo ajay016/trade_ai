@@ -1,8 +1,11 @@
 """Remove only records belonging to the confirmed account, in one transaction."""
 from datetime import timedelta
 from functools import partial
+import logging
+from concurrent.futures import ThreadPoolExecutor
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connections, transaction
+from django.db.models import F
 from django.utils import timezone
 from operations import models as op
 from reporting import models as reports
@@ -51,31 +54,81 @@ def remove(actor,account_id,confirmed):
         return _remove(actor,account_id,confirmed)
 
 
-def confirm_removal(actor, account, label):
-    """The panel and the owner CLI both refresh the approved account's broker evidence."""
-    from operations.account_configuration import reconcile
-    from operations.automation import preset_for
-    from operations.deletion_check import check_and_remove
-    from .account_lock import account_change
+@transaction.atomic
+def confirm_removal(actor, account, label, *, schedule=True):
+    """Fence the account and persist the request. Never wait for MT5 or file removal."""
+    if (actor.is_active and account.label == label and
+            op.AccountDeletion.objects.filter(pk=account.pk, account__in=TradingAccount.visible_to(actor),
+                                              account__label=label).exists()):
+        return True
+    account = TradingAccount.visible_to(actor).select_for_update().get(pk=account.pk)
+    if not actor.is_active or label != account.label:
+        raise ValidationError('Enter the exact account name shown above.')
+    now = timezone.now()
+    _, created = op.AccountDeletion.objects.get_or_create(account=account, defaults={'retry_at': now})
+    if not created:
+        return True
 
-    with account_change(account.pk):
-        account = TradingAccount.visible_to(actor).get(pk=account.pk)
-        if not actor.is_active or label != account.label:
-            raise ValidationError('Type the account label to confirm deletion.')
-        cfg = op.AccountConfiguration.objects.filter(account=account, state='APPROVED').first()
-        if cfg and op.TerminalPreparation.objects.filter(pk=account.pk).exclude(code='EXISTING_OBSERVER_PREPARED').exists():
-            cleanup = check_and_remove(actor, account, cfg, label)
-        else:
-            if cfg:
-                checked = reconcile(preset_for(account).actor, account.pk, cfg.pk)
-                if checked.recovery_result.get('status') != 'ACCOUNT_RECONCILED_START_SEPARATELY':
-                    raise ValidationError('The broker check failed. Review the account connection before deleting.')
-            cleanup = _remove(actor, account.pk, label)
-    return bool(cleanup and op.TerminalCleanup.objects.filter(pk=cleanup.pk).exists())
+    # Revoke new work before acknowledgement, including stale dispatches and recovery.
+    op.AccountWorker.objects.filter(account=account).update(
+        enabled=False, code='DELETION_PENDING', token=None, lease_until=None, generation=F('generation') + 1)
+    op.AccountRuntimeControl.objects.filter(account=account).update(
+        desired='stopped', close_command=None, revision=F('revision') + 1, updated_at=now)
+    op.AccountLease.objects.filter(account=account).update(expires_at=now)
+    from operations.account_credentials import scoped_keys
+    scoped_keys(account.pk).update(active=False)
+    for model in (op.AccountExecutionApproval, op.SignalRoute, op.LiveSignalRoute):
+        model.objects.filter(account=account).update(enabled=False)
+    op.PendingAccountSetup.objects.filter(account=account).delete()
+    op.BrokerEnrollment.objects.filter(account=account).update(
+        enabled=False, code='DELETION_PENDING', token=None, lease_until=None, protected_secret=b'')
+    op.AccountConfiguration.objects.filter(account=account).update(check_token=None, check_until=None)
+    op.TerminalTransfer.objects.filter(account=account, finished_at=None).update(
+        phase='cancelled', finished_at=now, sealed_source_login=b'')
+    op.WindowsSeat.objects.filter(account=account).delete()
+    if schedule:
+        transaction.on_commit(partial(wake_deletion, account.pk), robust=True)
+    return True
+
+
+# The local Windows installation can run without a Celery broker. Its host sweep
+# also drains the database queue after a process exit or an interrupted request.
+_local_deletions = ThreadPoolExecutor(max_workers=1, thread_name_prefix='account-removal')
+
+
+def wake_deletion(account_id):
+    from billing.background import request_work
+    if not request_work('capacity'):
+        _local_deletions.submit(_local_pass, account_id)
+
+
+def _local_pass(account_id):
+    try:
+        process_deletions(account_id=account_id)
+    finally:
+        connections.close_all()
+
+
+def process_deletions(*, account_id=None, limit=10):
+    from .account_lock import account_change
+    due = op.AccountDeletion.objects.filter(retry_at__lte=timezone.now())
+    if account_id is not None:
+        due = due.filter(pk=account_id)
+    for key in list(due.order_by('retry_at', 'pk').values_list('pk', flat=True)[:limit]):
+        try:
+            with account_change(key, deleting=True), transaction.atomic():
+                account = TradingAccount.objects.select_for_update().filter(pk=key).first()
+                if account and op.AccountDeletion.objects.filter(pk=key).exists():
+                    _erase_records(account)
+        except Exception:
+            # Retry a single failed account without rolling back other users' cleanups.
+            logging.getLogger(__name__).exception('Account removal deferred for %s', key)
+            op.AccountDeletion.objects.filter(pk=key).update(
+                retrying=True, retry_at=timezone.now() + timedelta(seconds=10))
 
 
 @transaction.atomic
-def _remove(actor,account_id,confirmed,*,verified_config=None):
+def _remove(actor,account_id,confirmed):
     account=TradingAccount.visible_to(actor).select_for_update().get(pk=account_id)
     if not actor.is_active or confirmed!=account.label:
         raise ValidationError('Type the account label to confirm deletion.')
@@ -92,14 +145,6 @@ def _remove(actor,account_id,confirmed,*,verified_config=None):
     if (op.ExecutionCommand.objects.filter(account=account,state__in=('dispatching','uncertain')).exists()
             or op.CloseAllGrant.objects.filter(command__account=account,command__state='queued').exists()):
         raise ValidationError('Reconcile the outstanding broker command before deletion.')
-    cfg=op.AccountConfiguration.objects.filter(account=account,state='APPROVED').first()
-    if cfg and cfg.pk != verified_config:
-        from django.utils.dateparse import parse_datetime
-        result=cfg.recovery_result
-        checked=parse_datetime(result.get('checked_at','')) if result.get('checked_at') else None
-        if (not checked or now-checked>timedelta(minutes=1) or result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
-                or result.get('open_position_count')!=0 or result.get('pending_order_count')!=0):
-            raise ValidationError('A fresh, flat broker recovery is required before deleting this account.')
     if op.TerminalTransfer.objects.filter(account=account,finished_at=None).exists():
         raise ValidationError('Complete or roll back this account transfer before deletion.')
     return _erase_records(account)
@@ -108,20 +153,32 @@ def _remove(actor,account_id,confirmed,*,verified_config=None):
 def _erase_records(account):
     """Purge the locked registration and durably queue its private files in the same transaction."""
     now = timezone.now()
-    slot_ids=set(op.AccountWorker.objects.filter(account=account,slot__isnull=False).values_list('slot_id',flat=True))
+    private = set()
+    slots = set(op.AccountWorker.objects.filter(account=account, slot__isnull=False).values_list('slot_id', flat=True))
     prep = op.TerminalPreparation.objects.select_for_update().filter(account=account).first()
-    cleanup = None
     if prep:
-        slot_ids.add(prep.slot_id)
+        slots.add(prep.slot_id)
         if prep.code != 'EXISTING_OBSERVER_PREPARED':
-            slot = op.TerminalSlot.objects.select_for_update().get(pk=prep.slot_id)
-            if op.AccountWorker.objects.filter(slot=slot).exclude(account=account).exists():
-                raise ValidationError('Another account is using this terminal. Contact support before deleting it.')
+            private.add(prep.slot_id)
+    # Past transfers can leave parked source terminals, and interrupted transfers
+    # can leave a destination copy. Each host must confirm its own cleanup.
+    moves = op.TerminalTransfer.objects.select_for_update().filter(account=account)
+    for source, destination in moves.values_list('source_slot_id', 'destination_slot_id'):
+        private.update(key for key in (source, destination) if key)
+    # Adopted installations are external, but TradeHum still owns the worker
+    # configuration and workspace. Internal registration rollbacks have no runtime.
+    runtime_only = (slots - private) if op.AccountDeletion.objects.filter(pk=account.pk).exists() else set()
+    jobs = []
+    for slot in op.TerminalSlot.objects.select_for_update().filter(pk__in=slots | private).order_by('pk'):
+        if (op.AccountWorker.objects.filter(slot=slot).exclude(account=account).exists()
+                or op.TerminalPreparation.objects.filter(slot=slot).exclude(account=account).exists()):
+            raise ValidationError('Another account is using this terminal.')
+        if slot.pk in private or slot.pk in runtime_only:
             slot.enabled = False
             slot.save(update_fields=['enabled'])
-            cleanup = op.TerminalCleanup.objects.create(account_id=account.pk, owner_id=account.owner_id,
-                label=account.label, slot=slot, retry_at=now)
-            slot_ids.remove(slot.pk)
+            jobs.append(op.TerminalCleanup.objects.create(account_id=account.pk, owner_id=account.owner_id,
+                label=account.label, slot=slot, retry_at=now, runtime_only=slot.pk in runtime_only))
+    op.WindowsSeat.objects.filter(account=account).delete()
     for model,lookup in [
         (op.OrderIntentEvent,'intent__account'),(op.AccountOrderIntent,'account'),(op.InterpretationResult,'delivery__account'),
         (op.InterpretationAttempt,'interpretation__account'),(op.AccountInterpretation,'account'),(op.SignalDelivery,'account'),
@@ -147,11 +204,10 @@ def _erase_records(account):
             worker.delete()
     op.CloseAllPlan.objects.filter(batch__scope=str(account.pk),batch__commands__isnull=True).delete()
     op.CommandBatch.objects.filter(scope=str(account.pk),commands__isnull=True).delete()
-    op.TerminalSlot.objects.filter(pk__in=slot_ids,assignment__isnull=True).delete()
+    op.TerminalSlot.objects.filter(pk__in=slots - private - runtime_only, assignment__isnull=True).delete()
     account.delete()
-    if cleanup:
-        from operations.terminal_cleanup import attempt_local_cleanup
-        # A web process can exit at any point. The host must already have a
-        # committed job before Windows is allowed to close or remove anything.
-        transaction.on_commit(partial(attempt_local_cleanup, slot.host, cleanup.pk), robust=True)
-    return cleanup
+    from operations.terminal_cleanup import attempt_local_cleanup
+    for job in jobs:
+        # The durable cleanup record must commit before touching any private files.
+        transaction.on_commit(partial(attempt_local_cleanup, job.slot.host, job.account_id), robust=True)
+    return jobs[0] if jobs else None

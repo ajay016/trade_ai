@@ -79,6 +79,8 @@ def start(actor, account_id, destination_name):
     _root(actor)
     lock_pool()
     account = TradingAccount.objects.select_for_update().get(pk=account_id)
+    from .deletion_check import require_not_deleting
+    require_not_deleting(account.pk)
     old = outstanding(account.pk).first()
     if old:
         if old.destination.name == destination_name:

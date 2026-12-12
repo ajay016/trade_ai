@@ -1,3 +1,7 @@
+## 12 December · Confirmed account deletion
+
+Two callers (account confirmation and the owner CLI) revoke the registration's automation permissions without reading, closing or cancelling broker positions or orders. The capacity job and Windows cleanup paths retire the registration, its bound booking and each private terminal. Billing history, subscriptions and unrelated promised seats survive. The directory, detail, confirmation and host limits screens follow this state. See [file map](project_file_map.md) for test and deployment boundaries.
+
 ## 12 December · Central billing and capacity jobs
 
 Migration 0039 changes initial scheduler ownership only. The single owner processing screen and its CLI equivalent still share the same seven groups. Fresh broker-configured installations use Celery from first startup. Existing schedules, invoice rules, trade permissions and customer screens are unchanged. The isolated acceptance test verifies the first seven receipts before any manual switch.

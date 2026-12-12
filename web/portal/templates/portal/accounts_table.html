@@ -1,9 +1,10 @@
 {% load presentation %}
 <section class="panel accounts-directory{% if selected_customer %} customer-accounts-directory{% endif %}" id="account-directory">
-{% for removal in terminal_cleanups %}<div class="deletion-progress" data-terminal-cleanup="{{ removal.pk }}" role="status"><strong>{% row_number cleanup_page forloop.counter0 %}. {{ removal.label }} · Deleting terminal</strong>
+{% for removal in terminal_cleanups %}<div class="deletion-progress" data-terminal-cleanup="{{ removal.account_id }}" role="status"><strong>{% row_number cleanup_page forloop.counter0 %}. {{ removal.label }} · {% if removal.runtime_only %}Removing worker files{% else %}Deleting terminal{% endif %}</strong>
 <p>This account has been removed from trading. All account actions are disabled.</p>
 <p>{% if removal.issue == 'ownership' %}Cleanup paused because the folder could not be confirmed as exclusive to this account. Contact support. The slot stays reserved.
 {% elif removal.issue == 'files' %}Windows could not finish removing the terminal. TradeHum will retry automatically while the host is running.
+{% elif removal.runtime_only %}TradeHum will remove its worker data and release the slot. The external installation stays in place.
 {% else %}The Windows host will close the dedicated terminal, remove its files and release the slot.{% endif %}</p></div>{% endfor %}{% include "portal/pagination.html" with paging=cleanup_page %}
 {% if directory_empty %}
   {% include 'portal/accounts_empty.html' %}
@@ -24,8 +25,8 @@
 {% for account in accounts %}
 <article class="broker-card {% if account.environment == 'live' %}real-card{% endif %}">
   {% if account.deleting %}
-  <h3>{{ account.label }}</h3><div class="deletion-progress" data-checking-deletion role="status"><strong>Checking before deletion</strong>
-  <p>Account actions are locked while TradeHum checks MT5 for open positions and pending orders.</p></div>
+  <h3>{{ account.label }}</h3><div class="deletion-progress" data-terminal-cleanup="{{ account.id }}" role="status"><strong>Deletion in progress</strong>
+  <p>Account actions are locked while TradeHum removes this account.</p></div>
   {% else %}
   {% if selected_customer %}<div class="customer-account-identity">{% endif %}<header><span class="broker-mark" aria-hidden="true">{{ account.broker|first|upper }}</span>
   <span class="type-chip">{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span>

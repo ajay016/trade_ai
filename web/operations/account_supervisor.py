@@ -253,7 +253,26 @@ class Supervisor:
 
     @transaction.atomic
     def observe_child(self,account_id,process,now):
-        row=AccountProcess.objects.select_for_update().filter(pk=account_id,host_id=self.host_id).first()
+        from django.db.models import Exists, OuterRef
+        from .models import AccountDeletion
+        from trading.models import TradingAccount
+        row = (AccountProcess.objects.select_for_update().filter(pk=account_id, host_id=self.host_id)
+               .annotate(deleting=Exists(AccountDeletion.objects.filter(pk=OuterRef('pk')))).first())
+        if ((row and row.deleting)
+                or (row is None and not TradingAccount.objects.filter(
+                    pk=account_id, accountdeletion__isnull=True).exists())):
+            # The request can be purged between supervisor cycles. Only signal
+            # the child this supervisor actually launched, never a recorded PID.
+            try:
+                if process.poll() is None:
+                    process.terminate()
+                    return
+            except OSError:
+                logging.getLogger(__name__).warning('Worker shutdown deferred for %s', account_id)
+                return
+            self.children.pop(account_id, None)
+            self.healthy_since.pop(account_id, None)
+            return
         if row is None:
             # Old process evidence must never overwrite the destination's record.
             self.children.pop(account_id,None)
@@ -309,7 +328,8 @@ class Supervisor:
             AccountLease.objects.filter(account_id__in=self.children,account__accountworker__slot__host_id=self.host_id).update(expires_at=now)
             return dict(status='HOST_DISABLED',active=len(self.children))
         from .models import TerminalTransfer
-        query=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host).exclude(
+        query=AccountRuntimeControl.objects.filter(account__accountworker__slot__host=host,
+            account__accountdeletion__isnull=True).exclude(
             account_id__in=TerminalTransfer.objects.filter(finished_at=None).values('account_id')).order_by('updated_at')
         launches=0
         for desired in query:

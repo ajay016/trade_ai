@@ -29,6 +29,7 @@
           directory.replaceWith(nextDirectory);
           window.initializePanelSelects?.(nextDirectory);
           bindDirectory(nextDirectory);
+          document.dispatchEvent(new Event('tradehum:removal'));
           history.replaceState(null, '', url);
           return;
         }
@@ -36,6 +37,7 @@
         const count = page.querySelector('.accounts-directory .count-pill');
         if (!results || !count) throw new Error();
         directory.querySelector('[data-account-results]').replaceWith(results);
+        document.dispatchEvent(new Event('tradehum:removal'));
         const usage = page.querySelector('[data-account-usage]');
         if (usage) document.querySelector('[data-account-usage]')?.replaceWith(usage);
         directory.querySelector('.count-pill').textContent = count.textContent;
@@ -73,6 +75,7 @@
     });
   }
   bindDirectory(document.querySelector('.accounts-directory'));
+  document.addEventListener('tradehum:removed', () => filterAfterCreate?.());
   // Fetch a fresh form on each open so every registration gets a distinct idempotency key.
   const app = document.querySelector('.app');
   let dialog;
@@ -427,15 +430,27 @@ async function readAutomationCards() {
           const state = document.createElement('div');
           state.className = 'deletion-progress';
           state.setAttribute('role','status');
-          state.dataset.checkingDeletion = '';
-          state.textContent = data?.deleting ? 'Checking before deletion. Account actions are locked.' : 'This account is no longer available.';
+          state.dataset.terminalCleanup = card.dataset.accountHeartbeat;
+          state.textContent = data?.deleting ? 'Deletion in progress. Account actions are locked.' : 'This account is no longer available.';
           const heading = document.createElement('h3');
           heading.textContent = item.querySelector('h3')?.textContent || 'Account';
           item.replaceChildren(heading, state);
+          document.dispatchEvent(new Event("tradehum:removal"));
           continue;
         }
-        if (data?.deleting) { location.replace('/accounts/'); return; }
-        showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'});
+        const details = card.closest('main') || card.closest('.account-automation');
+        if (details) {
+          const state = document.createElement('div');
+          state.className = 'deletion-progress';
+          state.dataset.terminalCleanup = card.dataset.accountHeartbeat;
+          state.setAttribute('role', 'status');
+          state.textContent = 'Account actions are unavailable.';
+          const link = document.createElement('a');
+          link.href = '/accounts/';
+          link.textContent = 'Back to accounts';
+          details.replaceChildren(state, link);
+          document.dispatchEvent(new Event('tradehum:removal'));
+        }
         continue;
       }
       const scope=card.closest('.account-automation');
@@ -535,23 +550,3 @@ function showAccountHealth(card,data,hidden=false) {
 }
 refreshAutomationCards();
 setInterval(refreshAutomationCards,15000);
-
-// Only refresh while the server still owns a deletion check or a cleanup job.
-let readingRemoval = false;
-setInterval(async () => {
-  const selector = '[data-checking-deletion],[data-terminal-cleanup]';
-  if (readingRemoval || document.hidden || !document.querySelector(selector) ||
-      document.querySelector('dialog[open], .table-filters:focus-within')) return;
-  readingRemoval = true;
-  try {
-    const url = location.href;
-    const response = await fetch(url,{cache:'no-store', credentials:'same-origin'});
-    if (url !== location.href || response.redirected) return;
-    if (response.status === 404) { location.replace('/accounts/'); return; }
-    if (!response.ok) return;
-    const fresh = new DOMParser().parseFromString(await response.text(),'text/html');
-    const signature = doc => Array.from(doc.querySelectorAll(selector),el=>el.textContent.trim()).join('|');
-    if (signature(document) !== signature(fresh)) location.replace(url);
-  } catch { /* A temporary network error must never re-enable a deleted account. */ }
-  finally { readingRemoval = false; }
-}, 5000);

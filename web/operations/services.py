@@ -46,6 +46,8 @@ def acquire_lease(account, worker, *, at=None, seconds=30, purpose='runtime', cl
         raise ValidationError("Lease needs an aware clock and bounded lifetime")
     worker = UUID(str(worker))
     TradingAccount.objects.select_for_update().get(pk=account.pk)
+    from .deletion_check import require_not_deleting
+    require_not_deleting(account.pk)
     lease = AccountLease.objects.filter(account=account).first()
     if lease and lease.expires_at > now:
         if lease.worker != worker or lease.purpose!=purpose or lease.close_command_id!=close_command:

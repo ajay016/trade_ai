@@ -67,6 +67,7 @@ urlpatterns += [path('controllers/hosting/', hosting_overview, name='hosting-ove
 urlpatterns += [path('controllers/capacity/', capacity_dashboard, name='capacity-alerts')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
 urlpatterns += [path('accounts/<uuid:account_id>/partner-check/', views.account_partner_recheck, name='account-partner-recheck')]
+urlpatterns += [path('accounts/removals/', views.removal_status, name='account-removal-status')]
 urlpatterns += [path('accounts/activity/',views.account_activity,name='account-activities')]
 urlpatterns += [path('accounts/<uuid:account_id>/activity/',views.account_activity,name='account-activity')]
 urlpatterns += [path('accounts/<uuid:account_id>/automation/', views.account_automation,name='account-automation'),path('accounts/<uuid:account_id>/delete/',views.account_removal,name='account-removal')]

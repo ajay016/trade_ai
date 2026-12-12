@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from .models import AccountWorker, WorkerControlRequest, WorkerEvent
 from .services import _root
+from .deletion_check import require_not_deleting
 
 ACTIONS = ('start', 'stop', 'resume', 'restart', 'recheck')
 
@@ -15,6 +16,7 @@ ACTIONS = ('start', 'stop', 'resume', 'restart', 'recheck')
 def relocate_observer(actor, account_id, terminal_path, *, probe_runner=None, source='cli'):
     """Verify the same registered identity before replacing a terminal installation path."""
     _root(actor)
+    require_not_deleting(account_id)
     if source not in ('web', 'cli'):
         raise ValidationError('Invalid operation source')
     from .fleet_runtime import run_probe
@@ -39,6 +41,7 @@ def relocate_observer(actor, account_id, terminal_path, *, probe_runner=None, so
         _root(get_user_model().objects.select_for_update().get(pk=actor.pk))
         WorkerHost.objects.select_for_update().get(pk=worker.slot.host_id)
         saved = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
+        require_not_deleting(account_id)
         if saved.slot_id != original_slot or saved.account.identity_fingerprint != job['fingerprint'] or not saved.account.owner.is_active or (saved.account.broker, saved.account.server) != (job['broker'],job['server']):
             raise ValidationError('Account assignment changed; verify again')
         slot = TerminalSlot.objects.select_for_update().get(pk=original_slot)
@@ -114,6 +117,7 @@ def control_observer(actor, account_id, action, request_id, reason, *, source):
             raise ValidationError('Request identifier already used with different details')
         return old, False
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
+    require_not_deleting(account_id)
     now = timezone.now()
     reading = bool(worker.lease_until and worker.lease_until > now)
     if action == 'stop':

@@ -248,6 +248,18 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.assertEqual(AccountProcess.objects.get(pk=self.a.pk).recovery_attempts,0)
         self.assertEqual(AccountProcess.objects.get(pk=self.b.pk).state,'RUNNING')
 
+    def test_deletion_stops_only_the_currently_owned_worker_handle(self):
+        from trading.account_removal import confirm_removal
+        child = Mock()
+        child.poll.side_effect = [None, 1]
+        self.supervisor.children[self.a.pk] = child
+        confirm_removal(self.root, self.a, self.a.label, schedule=False)
+        self.supervisor.step()
+        child.terminate.assert_called_once_with()
+        self.supervisor.step()
+        self.assertNotIn(self.a.pk, self.supervisor.children)
+        self.assertFalse(self.launched)
+
     def test_start_once_and_actual_handle_observed_without_readiness_claim(self):
         self.supervisor.step();self.supervisor.step()
         self.assertEqual(len(self.launched),1)

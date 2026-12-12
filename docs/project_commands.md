@@ -1,10 +1,25 @@
-## 12 December · Removing a trading account and adjusting Windows capacity
+## 12 December · Confirmed account deletion
 
-Use **Accounts → Delete account** for a disposable registration. Match the highlighted name exactly. During the check the form is locked. A rejected check leaves the registration intact. After acceptance the directory either confirms deletion or shows terminal cleanup until the host confirms. Check **Windows hosting → Windows terminal slots** for the affected installation. An offline host needs to reconnect with the updated worker. Never clear another account's folder to free capacity.
+In **Accounts → Delete account**, type the name in the highlighted box exactly. Confirm only for an account you intend to remove. TradeHum disables account actions and withdraws automation access. It never signs in to the broker to delete a registration. Open positions and pending orders stay at the broker, and TradeHum stops managing them. Bills and profile obligations remain.
 
-On **Windows hosting → Windows terminal limits → Edit terminal limit**, review occupied slots, reservations and concurrent checks. A parked registration keeps its private installation without occupying a slot. A deletion check can temporarily require physical capacity. Saving a smaller limit never evicts other users.
+**Deletion in progress** is safe to leave. The account's own Windows machine must confirm private file removal before its physical slot can be reused. If a machine is offline, bring its updated agent online. Windows file locks retry automatically. An ownership warning means the installation path requires review. Never remove another user's installation to clear this warning. The Accounts page shows the result without repeated navigation. A rejected login from an older build did not queue deletion. Repeat the confirmation on the updated page.
 
-Optional owner equivalents from `trade_ai/web` with the web virtual environment active follow. Replace each placeholder. The last two commands change state. The last one permanently deletes the specified registration if its checks pass.
+In VS Code open the `trade_ai` root, select `web\.venv\Scripts\python.exe` and open PowerShell. On the local development database, apply the two operations migrations and run Django if it is not already running.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py migrate
+.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000
+```
+
+Open [Accounts](http://127.0.0.1:8000/accounts/). The first authorized confirmation returns HTTP 202 for JavaScript. Subsequent requests read small batches of status from `/accounts/removals/`. Check that only one POST is made, other cards still work, and no document navigation occurs. Account deleted means all tracked slots are clear. The owner CLI accepts the same label and performs its first cleanup pass immediately. A parked account does not use an extra slot for deletion.
+
+For a later authorized live release, apply both migrations before restarting web, worker gateway and capacity processes. Run `python manage.py collectstatic --noinput` from `/opt/tradehum/web` with `/opt/tradehum/.venv` active. Update the Windows agent separately. A running Celery capacity worker and scheduler are required when capacity uses Celery. Verify with a disposable remote account and a second unaffected account.
+
+### Optional owner commands
+
+Use **Windows hosting → Windows terminal limits → Edit terminal limit** to check how many slots are occupied or reserved. The minimum also covers concurrent checks. A lower limit cannot evict existing users. A parked registration keeps its files without occupying an active slot.
+
+For operator equivalents, work from `trade_ai/web` with the web virtual environment active. Replace each placeholder. The first command lists hosts. The second changes one limit. The final command permanently removes a single confirmed registration. It can report a queued retry or pending Windows cleanup. Follow the result on [Accounts](http://127.0.0.1:8000/accounts/). Do not run the last two commands as routine verification.
 
 ```powershell
 python manage.py product_host_setup list --owner OWNER_USERNAME
@@ -12,16 +27,21 @@ python manage.py product_host_setup resize --owner OWNER_USERNAME --name MACHINE
 python manage.py product_account_delete --owner OWNER_USERNAME --account ACCOUNT_UUID --confirm-label "EXACT ACCOUNT NAME"
 ```
 
-For regression tests, open the repository root in VS Code, select the web Python interpreter and use a PowerShell terminal. The test runner needs the isolated PostgreSQL cluster on port 55438 and Chromium. The optional environment variable identifies a trusted MT5 base executable for a temporary unsigned-in portable copy. Never point the test at a customer installation. Without this setting the Windows process acceptance test is skipped.
+### Tests from the repository root
+
+Use the isolated project PostgreSQL cluster on 55438, Playwright Chromium and a trusted unsigned-in MT5 base for the following regression runs. Replace the example path with that base executable. The environment variable is scoped to this PowerShell session. Never point the disposable terminal test at a customer installation. The host test skips without the variable.
 
 ```powershell
 node --check web/portal/static/portal/account_setup.js
 node --check web/portal/static/portal/account_removal.js
 $env:SIGNALDESK_TEST_MT5_BASE = 'FULL_PATH_TO_APPROVED_BASE\terminal64.exe'
-.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits portal.test_browser.TemplateBrowserTests.test_account_actions_have_distinct_visible_targets_at_each_width operations.test_host_setup operations.test_terminal_cleanup trading.test_account_lifecycle operations.test_capacity_reservations operations.test_enrollment operations.test_worker_release --parallel 1 -v 2
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup operations.test_remote_hosts operations.test_host_transfer operations.test_account_supervisor operations.test_host_setup operations.test_capacity_reservations operations.test_enrollment operations.test_worker_release trading.test_account_lifecycle billing.test_background portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_account_actions_have_distinct_visible_targets_at_each_width --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup operations.test_remote_hosts operations.test_host_transfer operations.test_account_supervisor operations.test_controls operations.test_worker_release billing.test_background trading.test_account_lifecycle portal.test_browser.TemplateBrowserTests.test_queued_deletion_never_reloads_or_posts_twice portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_account_supervisor.AccountSupervisorTests.test_deletion_stops_only_the_currently_owned_worker_handle operations.test_terminal_cleanup.TerminalCleanupTests.test_parked_deletion_on_fully_booked_machine_locks_actions_and_leaves_reservations portal.test_browser.TemplateBrowserTests.test_queued_deletion_never_reloads_or_posts_twice --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup operations.test_remote_hosts operations.test_host_transfer operations.test_account_supervisor operations.test_controls operations.test_native_authorization trading.test_account_lifecycle portal.test_browser.TemplateBrowserTests.test_queued_deletion_never_reloads_or_posts_twice portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete --parallel 1 -v 1
 ```
 
-Expect the test summary to say `OK`. This suite exercises isolated rows, simulated broker observations, local Windows process cleanup and authenticated host protocol fixtures. It does not exercise a connected second Windows machine.
+Expect `OK` with no skips on the Windows verification machine. The first run covers capacity, enrollment, hosting and the account lifecycle. The second includes observer controls, imported worker data, local locked-file retry and remote cleanup. The short run checks supervisor shutdown, parked reservations and a delayed capacity job in two browser tabs. It calls the Celery job handler on the test database without a production message broker. The last run covers the final supervisor correction and includes native authorization checks.
 
 ## 12 December · Empty Accounts layout
 

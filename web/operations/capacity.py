@@ -40,8 +40,8 @@ def occupied(host):
 
 
 def fits(host, account):
-    from .deletion_check import physical_load
-    if physical_load(host) >= host.capacity:
+    from .deletion_check import pending
+    if host.used_slots() >= host.capacity or pending().filter(pk=account.pk).exists():
         return False
     if not ready_hosts(WorkerHost.objects.filter(pk=host.pk, enabled=True)).exists():
         return False

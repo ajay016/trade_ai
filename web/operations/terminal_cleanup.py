@@ -16,13 +16,17 @@ from .terminal_process import stop_terminal, remove_private_files
 
 def terminal_for(job):
     slot = job.slot
+    if slot.enabled or hasattr(slot, 'assignment') or hasattr(slot, 'terminalpreparation'):
+        raise ValidationError('Terminal ownership needs review')
+    if job.runtime_only:
+        return None
     root = safe_path(settings.PROVISIONING_ROOT)
     if not root.is_dir():
         raise OSError('Provisioning storage unavailable')
     terminal = safe_path(slot.terminal_path)
     allowed = (root / 'a' / job.account_id.hex / 'terminal64.exe',
                root / 'accounts' / str(slot.host_id) / str(job.account_id) / 'terminal64.exe')
-    if terminal not in allowed or slot.enabled or hasattr(slot, 'assignment') or hasattr(slot, 'terminalpreparation'):
+    if terminal not in allowed:
         raise ValidationError('Terminal ownership needs review')
     for other in TerminalSlot.objects.filter(host_id=slot.host_id).exclude(pk=slot.pk).values_list('terminal_path', flat=True):
         if Path(other).is_relative_to(terminal.parent):
@@ -40,7 +44,8 @@ def clean_one(host, account_id):
         return
     try:
         terminal = terminal_for(job)
-        stop_terminal(terminal)
+        if terminal is not None:
+            stop_terminal(terminal)
         from .account_configuration import runtime_root
         remove_private_files(runtime_root(), account_id, terminal)
     except (ValidationError, ValueError, OSError, subprocess.SubprocessError) as exc:
@@ -62,18 +67,18 @@ def remote_cleanup(host, account_id, data, now):
     from .provisioning import account_path
     from billing.background import capacity_changed
     job = TerminalCleanup.objects.select_for_update().select_related('slot').filter(
-        pk=account_id, slot__host=host, slot__enabled=False).first()
+        account_id=account_id, slot__host=host, slot__enabled=False).first()
     claiming = data['action'] == 'claim_cleanup'
     fields = {'account','action','slot'} if claiming else {'account','action','slot','claim'}
     if (not job or set(data) != fields or data['slot'] != str(job.slot_id)
             or hasattr(job.slot, 'assignment') or hasattr(job.slot, 'terminalpreparation')
-            or PureWindowsPath(job.slot.terminal_path) != account_path(host.pk, account_id)):
+            or (not job.runtime_only and PureWindowsPath(job.slot.terminal_path) != account_path(host.pk, account_id))):
         raise Rejected('INVALID_TERMINAL_CLEANUP', 409)
     if claiming:
         if job.retry_at > now:
             raise Rejected('CLEANUP_BUSY', 409)
         folder = PureWindowsPath(job.slot.terminal_path).parent
-        if any(PureWindowsPath(p).is_relative_to(folder) for p in TerminalSlot.objects.filter(
+        if not job.runtime_only and any(PureWindowsPath(p).is_relative_to(folder) for p in TerminalSlot.objects.filter(
                 host=host).exclude(pk=job.slot_id).values_list('terminal_path',flat=True)):
             job.issue = 'ownership'
             job.retry_at = now + timedelta(minutes=1)
@@ -82,7 +87,7 @@ def remote_cleanup(host, account_id, data, now):
         job.issue = 'cleaning:' + uuid4().hex[:23]
         job.retry_at = now + timedelta(seconds=60)
         job.save(update_fields=['issue','retry_at'])
-        return {'status':'CLEANUP_AUTHORIZED','claim':job.issue}
+        return {'status':'CLEANUP_AUTHORIZED','claim':job.issue, 'runtime_only':job.runtime_only}
     if (not job.issue.startswith('cleaning:') or data['claim'] != job.issue or job.retry_at <= now
             or data['action'] not in ('cleanup_failed','confirm_cleanup')):
         raise Rejected('STALE_CLEANUP', 409)
@@ -106,6 +111,8 @@ def attempt_local_cleanup(host, account_id):
 def process_cleanup(host):
     if host.name != settings.LOCAL_MT5_NODE or not host.enabled:
         return
+    from trading.account_removal import process_deletions
+    process_deletions(limit=4)
     due = TerminalCleanup.objects.filter(slot__host=host, retry_at__lte=timezone.now()).order_by('retry_at')
     for account_id in list(due.values_list('account_id', flat=True)[:4]):
         clean_one(host, account_id)

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
-from trading.account_removal import confirm_removal
+from trading.account_removal import confirm_removal, process_deletions
 from trading.models import TradingAccount
 
 
@@ -21,9 +21,16 @@ class Command(BaseCommand):
         try:
             owner = users.objects.get(username=options['owner'], is_active=True, is_superuser=True)
             account = TradingAccount.visible_to(owner).get(pk=options['account'])
-            pending = confirm_removal(owner, account, options['confirm_label'])
+            confirm_removal(owner, account, options['confirm_label'], schedule=False)
+            process_deletions(account_id=account.pk)
         except (users.DoesNotExist, TradingAccount.DoesNotExist) as exc:
             raise CommandError('Active owner and registered account required.') from exc
         except ValidationError as exc:
             raise CommandError(' '.join(exc.messages)) from exc
-        self.stdout.write('Account removed. Terminal cleanup pending.' if pending else 'Account deleted.')
+        from operations.models import AccountDeletion, TerminalCleanup
+        if AccountDeletion.objects.filter(pk=account.pk).exists():
+            self.stdout.write('Deletion queued for retry.')
+        elif TerminalCleanup.objects.filter(account_id=account.pk).exists():
+            self.stdout.write('Account removed. Terminal cleanup pending.')
+        else:
+            self.stdout.write('Account deleted.')

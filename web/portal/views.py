@@ -1543,32 +1543,63 @@ def account_removal(request,account_id):
     from django.shortcuts import get_object_or_404
     from trading.models import TradingAccount
     from trading.account_removal import confirm_removal
-    from operations.deletion_check import pending
-    from django.core.exceptions import ObjectDoesNotExist
-    from django.db.models.deletion import ProtectedError
-    account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
-    error=None
-    if request.method=='POST':
-        denied = _account_edit_redirect(request, account)
-        if denied:
-            return denied
+    from operations.models import AccountDeletion
+    account = get_object_or_404(TradingAccount.visible_to(request.user), pk=account_id)
+    error = None
+    if request.method == 'POST':
+        inline = request.headers.get('x-requested-with') == 'XMLHttpRequest'
         try:
-            confirm=request.POST.get('confirmation')
-            if confirm_removal(request.user, account, confirm):
-                messages.info(request, 'Account removed from trading. Its terminal is queued for deletion.')
-            else:
-                messages.success(request,'Account deleted.')
-            return redirect('/accounts/')
+            # Ending an existing registration never requires a new subscription,
+            # a spare terminal, or credentials for a successful broker login.
+            confirm_removal(request.user, account, request.POST.get('confirmation'))
         except ValidationError as exc:
-            error=' '.join(exc.messages)
-        except ProtectedError:
-            error='Another operation still uses this account. Contact support to check the linked records.'
-        except ObjectDoesNotExist:
-            if not TradingAccount.visible_to(request.user).filter(pk=account_id).exists():
-                return redirect('/accounts/')
-            error='The account connection is incomplete. Review the connection before deleting.'
-    return render(request,'portal/account_removal.html',{'account':account,'error':error,
-        'deleting':pending().filter(account_id=account_id).exists()})
+            error = ' '.join(exc.messages)
+            if inline:
+                return JsonResponse({'error': error}, status=400)
+        except TradingAccount.DoesNotExist:
+            # Another confirmed request finished between lookup and locking.
+            if inline:
+                return JsonResponse({'state': 'accepted'}, status=202)
+            return redirect('/accounts/')
+        else:
+            if inline:
+                return JsonResponse({'state': 'accepted'}, status=202)
+            messages.info(request, 'Deletion requested. You can follow progress on Accounts.')
+            return redirect('/accounts/')
+    return render(request, 'portal/account_removal.html', {'account': account, 'error': error,
+        'deleting': AccountDeletion.objects.filter(pk=account_id).exists()})
+
+
+@never_cache
+@require_http_methods(['GET'])
+def removal_status(request):
+    if not allowed(request):
+        return JsonResponse({}, status=403)
+    from operations.models import TerminalCleanup
+    from trading.models import TradingAccount
+    keys = request.GET.getlist('account')
+    if not 0 < len(keys) <= 100:
+        return JsonResponse({}, status=400)
+    try:
+        ids = {UUID(key) for key in keys}
+    except ValueError:
+        return JsonResponse({}, status=400)
+    # Read registrations first. A deletion atomically replaces the registration
+    # with one cleanup per private slot, never a gap between those two states.
+    rows = TradingAccount.visible_to(request.user).filter(pk__in=ids).values_list('pk','accountdeletion__retrying')
+    states = {str(pk): 'active' if retrying is None else 'retrying' if retrying else 'removing'
+              for pk, retrying in rows}
+    jobs = TerminalCleanup.objects.filter(account_id__in=ids)
+    if not request.user.is_superuser:
+        jobs = jobs.filter(owner=request.user)
+    for pk, issue in jobs.values_list('account_id', 'issue'):
+        key = str(pk)
+        if issue == 'ownership' or (issue == 'files' and states.get(key) != 'ownership'):
+            states[key] = issue
+        elif states.get(key) not in ('files', 'ownership'):
+            states[key] = 'cleaning'
+    return JsonResponse(states)
+
 
 @never_cache
 @require_http_methods(['GET'])

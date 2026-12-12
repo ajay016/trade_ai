@@ -2,7 +2,7 @@ import os
 import subprocess
 
 
-def remove_private_files(root, account_id, terminal):
+def remove_private_files(root, account_id, terminal=None):
     """Remove only the UUID-scoped worker data and the verified private installation."""
     import hashlib
     import re
@@ -11,17 +11,20 @@ def remove_private_files(root, account_id, terminal):
     from .transfer_files import checked
 
     account = str(UUID(str(account_id)))
-    if terminal.parent.name.lower() not in (account, UUID(account).hex) or terminal.name.lower() != 'terminal64.exe':
-        raise ValueError('Invalid private terminal')
-    checked(terminal)
     workspace = checked(root / 'workspaces' / account)
-    lock = hashlib.sha256(str(terminal.resolve()).casefold().encode()).hexdigest() + '.lock'
-    checked(workspace.parent / '.terminal-locks' / lock).unlink(missing_ok=True)
+    folders = [workspace]
+    if terminal is not None:
+        if terminal.parent.name.lower() not in (account, UUID(account).hex) or terminal.name.lower() != 'terminal64.exe':
+            raise ValueError('Invalid private terminal')
+        checked(terminal)
+        lock = hashlib.sha256(str(terminal.resolve()).casefold().encode()).hexdigest() + '.lock'
+        checked(workspace.parent / '.terminal-locks' / lock).unlink(missing_ok=True)
+        folders.append(checked(terminal.parent))
     configs = checked(root / 'configs')
     for path in configs.glob(account + '*.json'):
         if re.fullmatch(re.escape(account) + r'(?:\.[0-9a-f]{64})?\.json', path.name):
             checked(path).unlink(missing_ok=True)
-    for folder in (workspace, checked(terminal.parent)):
+    for folder in folders:
         try:
             folder.stat()
         except FileNotFoundError:

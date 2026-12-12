@@ -20,7 +20,7 @@ def check(action, manifest):
     config = AccountConfiguration.objects.get(account_id=manifest['binding']['account_id'],
                                               check_token__isnull=False, manifest=manifest)
     host = connection(config.account_id)
-    if not host or not host.worker_id or action not in ('prepare','reconcile','activate','delete_check'):
+    if not host or not host.worker_id or action not in ('prepare','reconcile','activate'):
         raise ValidationError('ACCOUNT_REMOTE_HOST_UNAVAILABLE')
     job = HostCheck.objects.create(config=config, token=config.check_token, worker_id=host.worker_id,
                                   action=action, expires_at=config.check_until)

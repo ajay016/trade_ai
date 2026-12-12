@@ -701,11 +701,49 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go(f'/accounts/{self.account.pk}/')
         self.page.get_by_role('link',name='Delete account').click()
         self.page.get_by_label('Type Alice account to confirm').fill('Alice account')
+        self.page.evaluate("window.originalRemovalPage = true")
         self.page.get_by_role('button',name='Permanently delete account').click()
-        expect(self.page.get_by_text('Account deleted.',exact=True)).to_be_visible()
+        expect(self.page.get_by_text('Account deleted.',exact=True)).to_be_visible(timeout=15000)
+        self.assertTrue(self.page.evaluate("window.originalRemovalPage"))
+        expect(self.page.locator('[data-delete-form]')).to_be_hidden()
+        self.page.locator('main a[href="/accounts/"]').first.click()
         expect(self.page.locator('[data-account-usage] dd')).to_have_text(['0', '1'])
         self.assertFalse(self.db(lambda:TradingAccount.objects.filter(pk=self.account.pk).exists()))
         self.assertTrue(self.db(lambda:TradingAccount.objects.filter(pk=self.other.pk).exists()))
+
+    def test_queued_deletion_never_reloads_or_posts_twice(self):
+        from billing.background import execute
+        from billing.models import BackgroundJob
+        self.db(lambda: BackgroundJob.objects.update_or_create(name='capacity', defaults={
+            'backend': 'celery', 'requested_at': None, 'due_at': timezone.now()+timedelta(hours=1)}))
+        self.login()
+        self.go(f'/accounts/{self.account.pk}/delete/')
+        self.page.evaluate("window.originalRemovalPage = true")
+        requests = []
+        self.page.on('request', lambda request: requests.append((request.method,request.resource_type,request.url)))
+        self.page.get_by_label('Type Alice account to confirm').fill('Alice account')
+        self.page.get_by_role('button',name='Permanently delete account').click()
+        expect(self.page.locator('[data-delete-status]')).to_have_attribute('data-state', 'removing')
+        expect(self.page.locator('[data-delete-form]')).to_be_hidden()
+        self.assertIsNotNone(self.db(lambda: BackgroundJob.objects.get(name='capacity').requested_at))
+        # Hold the capacity task across the old refresh interval, including a second tab.
+        directory = self.context.new_page()
+        directory.goto(self.live_server_url + '/accounts/')
+        directory.evaluate("window.originalDirectory = true")
+        expect(directory.locator('[data-terminal-cleanup]')).to_be_visible()
+        expect(directory.locator('.broker-card button, .broker-card a')).to_have_count(0)
+        directory.wait_for_timeout(5300)
+        self.assertTrue(directory.evaluate("window.originalDirectory"))
+        self.assertIsNotNone(self.db(lambda: execute('capacity', 'celery')))
+        expect(directory.locator('.broker-card')).to_have_count(0, timeout=20000)
+        self.assertTrue(directory.evaluate("window.originalDirectory"))
+        directory.close()
+        self.page.bring_to_front()
+        expect(self.page.locator('[data-delete-status]')).to_have_attribute('data-state','removed', timeout=25000)
+        self.assertEqual(sum(method == 'POST' for method, _, _ in requests), 1)
+        self.assertFalse(any(kind == 'document' for _, kind, _ in requests))
+        self.assertFalse(any(url.endswith('/delete/') and method == 'GET' for method, _, url in requests))
+        self.assertTrue(self.page.evaluate("window.originalRemovalPage"))
 
     def test_account_actions_have_distinct_visible_targets_at_each_width(self):
         self.login('alice')
@@ -905,7 +943,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         folder = Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-actions'
         folder.mkdir(parents=True, exist_ok=True)
         self.page.locator('.focused-task').screenshot(path=str(folder/'delete-validation.png'), animations='disabled')
-        self.page.locator('[data-delete-form]').evaluate("form=>form.addEventListener('submit',event=>event.preventDefault())")
+        self.page.route('**/delete/', lambda route: route.fulfill(status=202, json={'state':'accepted'}))
         submit.click()
         submitted = self.page.locator('[data-delete-form] button[type=submit]')
         expect(submitted).to_be_disabled()

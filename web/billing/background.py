@@ -43,6 +43,8 @@ def perform(name, now, limit, ahead_hours):
         from operations.trial_release import sweep
         from operations.capacity import reconcile
         from operations.pending_setup import process_pending
+        from trading.account_removal import process_deletions
+        process_deletions(limit=min(limit, 10))
         sweep(now)
         reconcile(now)
         process_pending(limit=min(limit, 20), notifications=False)

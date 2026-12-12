@@ -1,6 +1,6 @@
-## 12 December · Account retirement
+## 12 December · Confirmed account removal
 
-Local cleanup uses a read-only broker observation for stopped, approved private terminals. It grants no trading rights. No changes to signal interpretation, strategy, sizing, entry or exit logic. The remaining deployment check uses a disposable demo registration on an updated remote worker and verifies that another account stays operational.
+Local PC testing covers permanent registration removal independently of broker availability, stopping account workers and releasing slots. Production and Deployment Phase 3 still need an authorized rollout with disposable remote verification. Payment and email policy is unchanged. No changes to price calculations, entries, exits or signal handling. Once removed, TradeHum stops managing that account. Existing orders and positions remain at the broker.
 
 ## 12 December · Accounts presentation
 

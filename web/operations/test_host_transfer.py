@@ -156,6 +156,24 @@ class TransferTests(NativeAuthorizationFixtures,TestCase):
         self.post(self.source,'exported',size=len(raw),sha256=self.sha)
         self.post(self.dest,'destination')
 
+    def test_deletion_during_transfer_requires_both_host_receipts(self):
+        from trading.account_removal import confirm_removal, process_deletions
+        from .models import TerminalCleanup
+        self.begin()
+        confirm_removal(self.root, self.a, self.a.label, schedule=False)
+        self.assertFalse(service.listing(self.source, timezone.now()))
+        process_deletions()
+        self.assertEqual(TerminalCleanup.objects.filter(account_id=self.a.pk).count(), 2)
+        for host, slot, remaining in [(self.dest, self.move.destination_slot_id, 1),
+                                      (self.source, self.move.source_slot_id, 0)]:
+            def send(action, **data):
+                return sync(host.pk, host.hostconnection.worker_id, json.dumps(dict(
+                    action=action, account=str(self.a.pk), slot=str(slot), **data)).encode())
+            claim = send('claim_cleanup')['claim']
+            self.assertEqual(send('confirm_cleanup', claim=claim)['status'], 'REMOVED')
+            self.assertEqual(TerminalCleanup.objects.filter(account_id=self.a.pk).count(), remaining)
+            self.assertFalse(TerminalSlot.objects.filter(pk=slot).exists())
+
     def test_two_host_transfer_preserves_binding_and_rejects_foreign_or_stale_receipts(self):
         self.begin()
         self.assertEqual(service.start(self.root,self.a.pk,self.dest.name).pk,self.move.pk)

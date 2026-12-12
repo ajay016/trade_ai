@@ -290,17 +290,13 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     if data == {'action': 'list'}:
         from .trial_release import remote_jobs
         from .models import TerminalCleanup
-        from worker_gateway.models import HostCheck
         result = {'accounts': [str(pk) for pk in rows.values_list('account_id', flat=True)]}
         cleanups = TerminalCleanup.objects.filter(slot__host=host, retry_at__lte=now).order_by('retry_at','pk')
-        removals = [dict(account=str(pk),slot=str(slot)) for pk,slot in cleanups.values_list('pk','slot_id')[:100]]
-        if removals:
-            result['cleanups'] = removals
-        checks = HostCheck.objects.filter(worker_id=worker_id,action='delete_check',claimed=False,
-            config__in=pending_deletions(),expires_at__gt=now).order_by('expires_at')
-        probes = [dict(account=str(pk),job=str(job)) for pk,job in checks.values_list('config__account_id','pk')[:100]]
-        if probes:
-            result['deletion_checks'] = probes
+        # Older workers only understand private terminal removal. Never give
+        # them an imported installation under the private cleanup protocol.
+        for pk, slot, runtime_only in cleanups.values_list('account_id','slot_id','runtime_only')[:100]:
+            field = 'runtime_cleanups' if runtime_only else 'cleanups'
+            result.setdefault(field, []).append(dict(account=str(pk), slot=str(slot)))
         releases = [{'account': str(pk), 'revision': str(revision)} for pk, revision in
                     remote_jobs(host).values_list('pk','revision')[:100]]
         if releases:
@@ -340,9 +336,6 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     if data.get('action') in ('claim_cleanup','confirm_cleanup','cleanup_failed'):
         from .terminal_cleanup import remote_cleanup
         return remote_cleanup(host, pk, data, now)
-    if data.get('action') in ('claim_delete_check','delete_check_result'):
-        from .deletion_check import remote_probe
-        return remote_probe(host, worker_id, pk, data, now)
     if data.get('action') in ('claim_trial_release', 'confirm_trial_release','claim_downgrade_release','confirm_downgrade_release',
             'claim_trial_import','confirm_trial_import','claim_downgrade_import','confirm_downgrade_import'):
         imported = data['action'].endswith('_import')

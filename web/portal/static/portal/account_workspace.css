@@ -377,6 +377,7 @@
 }
 .app .hosting-page .hosting-shortcuts {display:flex; flex-wrap:wrap; gap:10px; margin:0 0 18px}
 .app .remove-account [hidden] {display:none!important}
+.app .remove-account [data-delete-status] {margin:16px 0 0}
 .app .remove-account form {display:grid; gap:12px; margin-top:20px; max-width:none; grid-template-columns:minmax(0,1fr)}
 .app .remove-account label,.app .remove-account form input[name="confirmation"] {width:100%;max-width:none}
 .app .remove-account .delete-name {display:block; padding:12px 16px; border-radius:10px; background:#141718;
@@ -385,6 +386,9 @@
 .app .remove-account .danger:disabled {opacity:.56;cursor:not-allowed}
 .app .deletion-progress {padding:16px; border-radius:12px; background:rgba(230,157,25,.12);overflow-wrap:anywhere;margin-bottom:14px}
 .app .deletion-progress p {margin:5px 0 0}
+.app .deletion-progress[data-state="removed"] {background:rgba(42,160,92,.13);border-inline-start:4px solid #328155}
+.app .deletion-progress:is([data-state="ownership"],[data-state="unavailable"]) {border-inline-start:4px solid #c75235}
+.app .deletion-progress:is([data-state="removed"],[data-state="ownership"],[data-state="unavailable"]) strong::before {display:none}
 .app .deletion-progress strong::before {content:"";display:inline-block;width:12px;height:12px;
   border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;margin-right:9px}
 @media (prefers-reduced-motion:no-preference) {
