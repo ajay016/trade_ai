@@ -1,3 +1,7 @@
+## 12 December · Private media storage
+
+Uploads saved through Django's default storage now use `data/media/`. Current replay, manifest and policy imports still parse their inputs directly. Three media tests passed on Windows and Linux after a new test indentation error was corrected. Both Linux service checks passed. With read-only code and a disposable volume, the Linux `tradehum` user saved a nested file, read it after container replacement and deleted it. Both media and static URL probes returned 404. The temporary volume was removed. No live VPS changes. Verify native directory ownership, service operation and Nginx routing on deployment. See [commands](project_commands.md).
+
 ## 12 December · Django 6.1.4 compatibility
 
 The final product suite reported 1,419 tests with 1,417 passes and two skips. The Linux collector and disposable Windows MT5 tests both passed separately. The test logs are local under `data/django614-verified.log`, `data/django614-linux-checks.log`, `data/django614-terminal-retest.log`, `data/django614-wire-retest.log` and `data/django62-native.log` (framework-independent native suite).

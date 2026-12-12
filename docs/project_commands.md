@@ -1,3 +1,23 @@
+## 12 December · Private media permissions
+
+From the VS Code PowerShell terminal at the `trade_ai` repository root run the multipart storage tests and the service unit checks.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py tests.test_media_storage --verbosity 2
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/linux
+```
+
+Expect three storage tests and two service tests to pass. No extra environment variable is required. The Linux Compose checks below also run the storage tests.
+
+During a fresh Ubuntu installation, after the `tradehum` account and writable `/opt/tradehum/data` parent exist, run as root.
+
+```bash
+install -d -o tradehum -g tradehum -m 0700 /opt/tradehum/data/media
+sudo -u tradehum test -w /opt/tradehum/data/media && echo "Media directory writable"
+```
+
+If the message is missing, check the directory owner and parent permissions with `namei -l /opt/tradehum/data/media`. Keep media private and separate from `web/staticfiles`. Never serve the media tree directly in Nginx. Include it in private persistent backups when retaining files.
+
 ## 12 December · Django 6.1.4 checks
 
 Open the `trade_ai` repository in VS Code on the main PC. Choose `web\.venv\Scripts\python.exe` under **Python → Select Interpreter**. In a PowerShell terminal at the repository root run the following commands. Install dependencies in a fresh environment or with the local web processes stopped. The native Windows trading environment is separate.

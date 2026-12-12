@@ -52,6 +52,7 @@ services:
       - --keepdb
       - --noinput
       - --parallel=1
+      - tests.test_media_storage
       - billing.test_nowpayments
       - billing.test_billing_completion
       - billing.test_crypto_browser

@@ -1,3 +1,7 @@
+## 12 December · Private media storage
+
+`web/config/settings.py` places default Django storage under the existing persistent data directory. File and directory modes apply only to uploads. Public assets still use staticfiles storage. The three existing import handlers in `web/portal/views.py` read submissions directly. No new public download route, customer screen, database migration or background job. `web/tests/test_media_storage.py` covers multipart storage, access boundaries and traversal. `deploy/compose.yaml` includes it in Linux checks. `deploy/linux/test_service_units.py` protects the web and Celery write path and umask.
+
 ## 12 December · Django 6.1.4 and mail delivery
 
 - `web/requirements.in` limits the Django series. `web/requirements.txt` pins the Windows and Linux web, gateway and Celery builds. The native MT5 environment has its own dependencies.

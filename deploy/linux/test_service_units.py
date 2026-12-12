@@ -31,6 +31,9 @@ class NativeServiceTests(unittest.TestCase):
                 self.assertEqual(service["User"], "tradehum")
                 self.assertEqual(service["Group"], "tradehum")
                 self.assertEqual(service["ProtectSystem"], "strict")
+                if role == "web" or role.startswith("celery_"):
+                    self.assertIn("/opt/tradehum/data", service["ReadWritePaths"].split())
+                    self.assertEqual(service["UMask"], "0077")
                 self.assertTrue(service.getboolean("ProtectHome"))
                 self.assertTrue(service.getboolean("NoNewPrivileges"))
                 legacy = f"tradehum@{role}.service"

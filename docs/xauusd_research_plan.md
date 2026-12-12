@@ -1,3 +1,7 @@
+## 12 December · Central storage deployment check
+
+The Linux media check passed in Docker. Confirm ownership and private access on the native VPS during deployment. This change does not affect trading or research inputs.
+
 ## 12 December · Django 6.1.4 compatibility
 
 The central platform targets Django 6.1.4 pending release and independent qualification of 6.2 LTS. This framework change has no effect on the native research environment, signal policy or lot sizing. The separate multi-host latency and MT5 execution checks remain open.
