@@ -22,6 +22,41 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_remote_lookup_failure_and_success_refresh_without_activation(self):
+        from operations.fleet import register_host
+        from operations.models import BrokerEnrollment
+        from worker_gateway.models import HostConnection, Worker
+        def seed():
+            host=register_host('pc2','mt5_readonly',1,1)
+            host.heartbeat_at=timezone.now()
+            host.save(update_fields=['heartbeat_at'])
+            HostConnection.objects.create(host=host,worker=Worker.objects.create(label=host.name))
+            account=TradingAccount.objects.create(owner=self.owner,label='Remote real',environment='live',
+                broker='Exness',server='Exness-MT5Real24',masked_login='***1234')
+            BrokerEnrollment.objects.create(account=account,host=host,protected_secret=b'fixture',
+                failures=3,next_attempt_at=timezone.now()+timedelta(minutes=3),code='PORTABLE_DIRECTORY_UNAVAILABLE')
+            return account.pk
+        pk=self.db(seed)
+        self.login('owner')
+        self.go('/accounts/')
+        card=self.page.locator('.broker-card').filter(has_text='Remote real')
+        button=card.get_by_role('button',name='Activate trading')
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':850})
+            expect(card.locator('[data-access-title]')).to_have_text('Broker server lookup failed')
+            expect(card.locator('[data-access-message]')).to_contain_text('Next automatic attempt')
+            expect(card.locator('[data-login-status]')).to_have_text('MT5 login unverified')
+            expect(card.locator('[data-account-health]')).to_be_hidden()
+            expect(button).to_be_disabled()
+            self.assertTrue(card.evaluate('el=>el.scrollWidth<=el.clientWidth+1'))
+        self.db(lambda:BrokerEnrollment.objects.filter(pk=pk).update(code='LIVE_LOGIN_VERIFIED',
+                verified_at=timezone.now(),failures=0,next_attempt_at=None))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(card.locator('[data-login-status]')).to_have_text('Real MT5 login verified')
+        expect(card.locator('[data-account-access]')).to_be_hidden()
+        expect(card.get_by_text('Automation is off',exact=True)).to_be_visible()
+        expect(button).to_be_enabled()
+
     def test_smaller_package_account_preferences_across_pages(self):
         from billing.models import PackageChange
         def seed():

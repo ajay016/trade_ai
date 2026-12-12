@@ -16,9 +16,11 @@ def exness_partner_summary():
 
 ACCOUNT_ISSUES = {
     'CREDENTIALS_REQUIRED': 'Enter your MT5 login and trading password',
-    'REMOTE_VERIFICATION_PENDING': 'The assigned Windows worker will verify your saved MT5 login',
+    'REMOTE_VERIFICATION_PENDING': 'Your MT5 login is queued for verification',
     'CREDENTIALS_ENROLLED': 'Credentials saved. Verify your MT5 login to check the connection.',
     'DEMO_LOGIN_CHECKING': 'Checking the MT5 login',
+    'LIVE_LOGIN_CHECKING': 'Checking the real MT5 login',
+    'LOGIN_UNVERIFIED': 'MT5 login unverified',
     'DEMO_LOGIN_VERIFIED': 'Demo login verified',
     'LIVE_LOGIN_VERIFIED': 'Real MT5 login verified',
     'MT5_SESSION_LOGIN_REQUIRED': 'MT5 could not sign in to its saved session. The new password has not been checked.',
@@ -62,7 +64,7 @@ ACCOUNT_ISSUES = {
     'ACCOUNT_WORKER_UNAVAILABLE': 'The account worker is unavailable.',
     'ACCOUNT_BROKER_BINDING_CHANGED': 'The account’s broker assignment has changed.',
     'HOST_HEARTBEAT_STALE': 'The host needs a fresh status report.',
-    'PORTABLE_DIRECTORY_UNAVAILABLE': 'MT5 could not search its broker directory. Check the terminal build, language and broker server, then retry.',
+    'PORTABLE_DIRECTORY_UNAVAILABLE': 'MT5 could not complete the broker server lookup.',
     'BROKER_TRADING_PERMISSION_REQUIRED': 'The broker login does not allow automated trading. Check the MT5 trading password and account permissions.',
     'IDENTITY_ALREADY_VERIFIED': 'This MT5 account is already verified on another registration.',
     'BROKER_OBSERVATION_STALE': 'A fresh broker observation is needed.',

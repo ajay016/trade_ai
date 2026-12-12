@@ -7,6 +7,7 @@ from billing.models import Subscription
 from .entry_access import subscription_access
 from .models import AccountExecutionApproval, AccountRuntimeControl, BrokerEnrollment
 from .mt5_permissions import PERMISSION_MESSAGES, permission_error
+from .enrollment import verification_hold
 
 
 def saved_permissions(account):
@@ -46,6 +47,17 @@ def access_status(account, *, at=None, viewer=None):
     if access['code'] == 'FREE_ACCOUNT_SELECTION_REQUIRED':
         return notice('Choose your free trading account', 'One real account can use the free allowance. Choose it on the subscription page.',
                       'Manage free account', billing_url)
+    if access['eligible'] or (access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED' and access['remaining']):
+        enrollment = getattr(account, 'brokerenrollment', None)
+        hold = verification_hold(account, enrollment, now)
+        if hold:
+            title, message = hold
+            result.update(verification_required=True)
+            if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED':
+                result['unselected'] = True
+            if enrollment.code == 'BROKER_LOGIN_REJECTED':
+                return notice(title, message, 'Correct MT5 login', f'/accounts/{account.pk}/connection/#mt5-credentials')
+            return notice(title, message, 'Review connection', f'/accounts/{account.pk}/connection/', tone='warning')
     if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED':
         remaining = access['remaining']
         if remaining:
@@ -102,10 +114,6 @@ def access_status(account, *, at=None, viewer=None):
             if TerminalPreparation.objects.filter(pk=account.pk,code='PREPARED_AWAITING_VERIFIED_LOGIN').exists():
                 return notice('Finish MT5 sign-in', 'Your terminal is ready. Save your MT5 login and trading password, then verify the connection. Exness partner verification follows a successful login.',
                               'Finish connection', f'/accounts/{account.pk}/connection/#mt5-credentials', tone='warning')
-        if partner_status == 'pending' and getattr(getattr(account, 'brokerenrollment', None), 'code', '') == 'BROKER_LOGIN_REJECTED':
-            return notice('MT5 login rejected', 'Check the MT5 login, trading password and server with Exness. '
-                          'Partner verification starts automatically when MT5 accepts the login.',
-                          'Correct MT5 login', f'/accounts/{account.pk}/connection/#mt5-credentials')
         title, message = MESSAGES.get(partner_status, MESSAGES['unavailable'])
         enrollment = getattr(account, 'brokerenrollment', None)
         if (partner_status in ('pending', 'not_listed', 'unavailable') and account.identity_fingerprint

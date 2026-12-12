@@ -1,3 +1,9 @@
+## 12 December · Require remote login proof before activation
+
+| Rule | Enforcement | Remaining acceptance |
+| --- | --- | --- |
+| A queued or failed remote login cannot activate or resume trading. | Three server checks cover manual selection before slot allocation, direct activation including paid retries, and resume. Account registration, cards, account details and the connection screen reflect login state. Existing billing, partner and execution checks still apply. A verified owner login does not replay a blocked activation click. | Verify the running release and actual login on PC2 separately. No live trade is required for this check. |
+
 ## 12 December · Confirmed account deletion
 
 Two callers (account confirmation and the owner CLI) revoke the registration's automation permissions without reading, closing or cancelling broker positions or orders. The capacity job and Windows cleanup paths retire the registration, its bound booking and each private terminal. Billing history, subscriptions and unrelated promised seats survive. The directory, detail, confirmation and host limits screens follow this state. See [file map](project_file_map.md) for test and deployment boundaries.

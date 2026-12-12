@@ -192,6 +192,10 @@ def set_automation(actor,account_id,enable):
     with account_change(account_id):
         from billing.account_choices import release, select_for_activation
         account = enrollment.account_access(actor, account_id)
+        if enable:
+            # A stale account card must not reserve a package slot or start a
+            # second verification while the assigned host is already retrying.
+            enrollment.require_verified_enrollment(account)
         generation = select_for_activation(account) if enable else None
         try:
             result = _set_automation(actor, account_id, enable)
@@ -222,6 +226,7 @@ def _resume_locked(actor, account_id, request_id, *, source, reason='Resume requ
         raise ValidationError('An eligible subscription or trial is required for this account.')
     if not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
         raise ValidationError('Choose Activate trading first. This account is currently disabled.')
+    enrollment.require_verified_enrollment(account)
     if not AccountProcess.objects.filter(account=account).exists():
         raise ValidationError('Initial activation is still pending. Wait for the first worker status.')
     require_execution_services()
@@ -256,6 +261,8 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
         raise ValidationError(RECOVER_PROFILE)
     if not access['eligible']:
         raise ValidationError('An eligible subscription or trial is required for this account.')
+    # Payment activation also calls this path directly.
+    enrollment.require_verified_enrollment(account)
     from trading.partner_verification import require_verified
     require_verified(account)
     from .terminal_capacity import reclaim

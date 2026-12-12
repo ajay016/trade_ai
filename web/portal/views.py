@@ -663,7 +663,7 @@ def account_partner_recheck(request, account_id):
 def registration_status(request, request_id):
     """A receipt lookup must still work when billing or the terminal is unavailable."""
     from trading.models import TradingAccount
-    from operations.account_mode import verified_code
+    from operations.enrollment import login_verified
     from trading.partner_verification import MESSAGES
 
     if not allowed(request):
@@ -676,15 +676,16 @@ def registration_status(request, request_id):
     if receipt:
         return JsonResponse(dict(receipt, found=True, url=reverse('account-connection', args=[account.pk])))
     from operations.models import BrokerEnrollment
-    code = BrokerEnrollment.objects.filter(pk=account.pk).values_list('code', flat=True).first()
-    login_verified = code == verified_code(account)
-    partner = account.effective_partner_status if login_verified else ''
+    row = BrokerEnrollment.objects.filter(pk=account.pk).only('enabled','code','verified_at','token').first()
+    code = getattr(row,'code',None)
+    verified = login_verified(account, row)
+    partner = account.effective_partner_status if verified else ''
     message = (f'Account saved as {account.label} ({account.masked_login}). '
-               + ('MT5 login verified.' if login_verified else
+               + ('MT5 login verified.' if verified else
                   'MT5 verification has not been confirmed. Open connection details to check its status.'))
     title, detail = MESSAGES.get(partner, ('', ''))
     return JsonResponse({'found':True, 'url':reverse('account-connection', args=[account.pk]),
-                         'message':message, 'status':code, 'verified':login_verified and partner in ('','verified'),
+                         'message':message, 'status':code, 'verified':verified and partner in ('','verified'),
                          'partner_title':title, 'partner_detail':detail,
                          'partner_guide_url':reverse('website-exness-partner') if partner=='not_listed' else ''})
 
@@ -766,7 +767,7 @@ def account_register(request):
                 if inline:
                     return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code,
                                          'partner_guide_url': partner_guide_url, 'partner_title': partner_title, 'partner_detail': partner_detail})
-                (messages.info if verified else messages.error)(request, message)
+                (messages.info if verified or code == 'REMOTE_VERIFICATION_PENDING' else messages.error)(request, message)
                 return redirect(url)
             error = result.get('detail') or 'Account registration could not be completed.'
             if inline and result.get('check_registration'):
@@ -1348,9 +1349,11 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 row['activated']=str(row['id']) in requested
                 row['worker_online']=str(row['id']) in observed & leased
             from operations.account_access_status import access_status
+            from operations.enrollment import connection_status, with_connection_status
             from trading.models import TradingAccount
-            notices={str(a.pk):access_status(a,viewer=request.user) for a in
-                     TradingAccount.visible_to(request.user).filter(pk__in=keys).select_related('owner')}
+            visible_accounts = with_connection_status(TradingAccount.visible_to(request.user).filter(pk__in=keys))
+            notices={str(a.pk):access_status(a,viewer=request.user) for a in visible_accounts}
+            states={str(a.pk):connection_status(a) for a in visible_accounts}
             from operations.models import PendingAccountSetup
             setup = {str(job.pk):job.display_state for job in PendingAccountSetup.objects.filter(
                 pk__in=keys).exclude(state='connected').only('account_id','state')}
@@ -1366,7 +1369,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             deleting = {str(k) for k in pending().filter(account_id__in=keys).values_list('account_id', flat=True)}
             for row in displayed:
                 row['deleting'] = str(row['id']) in deleting
-            from operations.models import BrokerEnrollment, TerminalCleanup
+            from operations.models import TerminalCleanup
             if not account_id:
                 subject = selected_customer or request.user
                 # A search with no matches still needs filters and a reset action.
@@ -1388,9 +1391,8 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                     limit = entitlement['slots'] if entitlement['state'] in REGISTRATION_ACCESS_STATES else 0
                     added = TradingAccount.objects.filter(owner=subject).count()
                     c['account_usage'] = {'added':added, 'remaining':max(0, limit-added), 'limit':limit}
-            states = {str(key):code for key,code in BrokerEnrollment.objects.filter(pk__in=keys).values_list('pk','code')}
             for row in displayed:
-                row['connection_code'] = states.get(str(row['id']))
+                row['connection_code'], row['login_verified'] = states.get(str(row['id']), (None,False))
         if page=='trades':
             from reporting import outcome_views
             from .tables import link
@@ -1605,20 +1607,29 @@ def removal_status(request):
 @require_http_methods(['GET'])
 def account_activity(request,account_id=None):
     if not allowed(request):return redirect('/login/')
-    from django.shortcuts import get_object_or_404
     from trading.models import TradingAccount
     from operations.account_activity import activities
-    if account_id is not None:
-        account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
-        return JsonResponse(activities([account],viewer=request.user)[str(account.pk)])
-    keys=request.GET.getlist('account')
+    keys=[str(account_id)] if account_id is not None else request.GET.getlist('account')
     if not 0<len(keys)<=100:return HttpResponse('Use 1â€“100 account IDs',status=400)
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
     from operations.deletion_check import pending
-    states=activities(TradingAccount.visible_to(request.user).filter(pk__in=ids).select_related('owner'),viewer=request.user)
+    from operations.enrollment import connection_status, with_connection_status
+    from .templatetags.presentation import connection_label
+    accounts=with_connection_status(TradingAccount.visible_to(request.user).filter(pk__in=ids))
+    states=activities(accounts,viewer=request.user)
+    for account in accounts:
+        state=states[str(account.pk)]
+        code, verified = connection_status(account)
+        if code and not state['access_notice'].get('server_type_conflict'):
+            state['connection_label']=connection_label(code)
+            state['login_verified']=verified
     for key in pending().filter(account_id__in=states.keys()).values_list('account_id',flat=True):
         states[str(key)]['deleting']=True
+    if account_id is not None:
+        if str(account_id) not in states:
+            return HttpResponse(status=404)
+        return JsonResponse(states[str(account_id)])
     return JsonResponse(states)
 
 

@@ -235,7 +235,8 @@
         }
         filterAfterCreate?.();
         feedback.className = 'setup-feedback registration-result';
-        const queued = ['SETUP_WAITING', 'SETUP_VERIFYING'].includes(result.status);
+        const queued = ['SETUP_WAITING', 'SETUP_VERIFYING', 'REMOTE_VERIFICATION_PENDING',
+          'CREDENTIALS_ENROLLED', 'LIVE_LOGIN_CHECKING', 'DEMO_LOGIN_CHECKING'].includes(result.status);
         feedback.setAttribute('role', result.verified || queued ? 'status' : 'alert');
         const actions = document.createElement('div');
         actions.className = 'registration-result-actions';
@@ -284,7 +285,7 @@
         if (target) TradeHumCheckFeedback.show(target, message, message.querySelector('[role=alert]') ? 'error' : 'success');
       }
       message.focus();
-      if (action === 'connect' || refresh) refreshAutomationCards();
+      if (action === 'connect' || action === 'enroll' || refresh) refreshAutomationCards();
     } catch (error) {
       if (registration) form.elements.password.value = '';
       feedback.className = 'setup-feedback error';
@@ -385,7 +386,8 @@ document.addEventListener('submit', async event => {
     delete form.dataset.busy;
     // Discard activity reads started before the server finished this action.
     if (resumeForm) resumeForm.dataset.actionVersion=String(Number(resumeForm.dataset.actionVersion || 0)+1);
-    button.disabled=action==='resume' && form.dataset.followRecovery==='true';
+    // A stale Activate click must stay locked until the fresh status arrives.
+    button.disabled=action==='activate' && button.value==='activate' || action==='resume' && form.dataset.followRecovery==='true';
     refreshAutomationCards();
   }
 });
@@ -457,6 +459,17 @@ async function readAutomationCards() {
       const resume=scope.querySelector('[data-account-resume]');
       if (resume?.dataset.busy==='true' || (resume?.dataset.actionVersion || '0')!==versions.get(card)) continue;
       const notice=data.access_notice || {};
+      const login=scope.closest('.broker-card, .account-detail-grid')?.querySelector('[data-login-status]');
+      if (login && data.connection_label) {
+        const label=notice.verification_required && login.classList.contains('card-state')
+          ? 'MT5 login unverified' : data.connection_label;
+        if (login.textContent!==label) login.textContent=label;
+        login.classList.toggle('is-verified',Boolean(data.login_verified && !notice.verification_required));
+      }
+      if (notice.verification_required && scope.dataset.waitingForLogin!=='true') {
+        scope.querySelector('.automation-feedback').textContent='';
+      }
+      scope.dataset.waitingForLogin=String(Boolean(notice.verification_required));
       if(data.resume_pending && notice.can_resume!==false) {
         data.state='Recovering connection';
         data.message='Recovery requested. Waiting for the trading service to confirm this account’s status.';

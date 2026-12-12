@@ -27,7 +27,7 @@
     {% elif result %}
       {% if result.accepted == False %}<p class="error" role="alert">This attempt could not be confirmed. Refresh the recorded status before trying again.</p>
       {% elif result.status == 'REMOTE_VERIFICATION_PENDING' %}
-        <p class="notice" role="status">Verification requested. The assigned Windows worker will check your saved MT5 login. Refresh connection status for the result.</p>
+        <p class="notice" role="status">{{ result.reason|default:"MT5 login verification is queued." }} Refresh connection status for the result.</p>
       {% elif result.status == 'NOT_DUE_OR_BLOCKED' %}
         {% if connection.verified_at and connection.code == 'LIVE_LOGIN_VERIFIED' or connection.verified_at and connection.code == 'DEMO_LOGIN_VERIFIED' %}
           <p class="notice" role="status">Already verified successfully at {{ connection.verified_at|utcstamp }} UTC. No new verification was run. {{ result.reason }} This check does not activate trading.</p>

@@ -1,3 +1,52 @@
+## 12 December · Windows worker broker lookup
+
+1. On the main PC, sign in to the local owner panel. In **Windows hosting → Servers & waiting customers**, open the assigned machine. Under **Worker software**, download **TradeHum-Worker-Update.zip** for that machine. The existing [owner command](#11-december--enrolled-worker-updates-and-smaller-packages) exports the same kit. Never use a kit issued for another host.
+2. Transfer only that ZIP to the target PC. Verify the source. On Windows, open its **Properties** and use **Unblock** only if the trusted download is marked as blocked. Select **Extract All**. In the extracted folder containing `Update-Worker.ps1`, copy the folder path from the address bar. Open **Windows PowerShell → Run as administrator** on the target PC and run these two commands individually, substituting that path.
+
+~~~powershell
+Set-Location -LiteralPath 'C:\path\to\extracted\folder'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Update-Worker.ps1
+~~~
+
+3. Wait for **Release staged** or **This version is already selected for the next worker start**. Restart only the worker PC once it is safe to interrupt all its accounts. The update reuses its existing enrollment. If staging fails, check the exact error before restarting.
+4. On the main PC, reopen the same server. Confirm the heartbeat is current and **Running release** equals **Published release**. A rollback indicates startup failed. **Unreported** means the running version has not been confirmed. See [Accounts](http://127.0.0.1:8000/accounts/) and check **View connection**. A due remote retry runs on the worker’s next available polling cycle. A directory failure does not establish that a password is incorrect. A verified login and **Automation is off** are the expected result for a previously inactive owner account. Do not activate trading as a verification test.
+
+### Local verification commands
+
+Open the `trade_ai` repository in VS Code. Select `web\.venv\Scripts\python.exe` as interpreter. Use PowerShell in that repository with the isolated product PostgreSQL cluster running. The temporary variable below enables one disposable Windows terminal test on a copy of the approved binary. Omit it on machines without an approved copy and expect that test to be skipped. No broker password is needed.
+
+~~~powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:/Software/MetaTrader5 Apps/MT5 Base/terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts `
+  operations.test_enrollment `
+  operations.test_account_access_status `
+  operations.test_account_onboarding `
+  billing.test_account_choices `
+  operations.test_terminal_activation `
+  operations.test_worker_release `
+  trading.test_partner_verification `
+  operations.test_provisioning `
+  operations.test_terminal_cleanup `
+  operations.test_host_transfer `
+  portal.test_local_tunnel `
+  portal.test_browser.TemplateBrowserTests.test_remote_lookup_failure_and_success_refresh_without_activation `
+  portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real `
+  portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page `
+  portal.test_browser.TemplateBrowserTests.test_account_card_readable_recovery_status_desktop_tablet_mobile `
+  portal.test_browser.TemplateBrowserTests.test_account_credential_browser_never_displays_secret_or_starts_worker `
+  portal.test_browser.TemplateBrowserTests.test_failed_recovery_card_explains_action_for_owner_and_customer `
+  portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete `
+  portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure `
+  portal.test_browser.TemplateBrowserTests.test_registration_recovers_saved_account_after_lost_response `
+  --parallel 1 --keepdb -v 1
+Remove-Item Env:SIGNALDESK_TEST_MT5_BASE
+web\.venv\Scripts\python.exe -m unittest discover -s deploy/windows -p 'test_worker*.py' -v
+node --check web/portal/static/portal/account_setup.js
+git diff --check
+~~~
+
+Expect the Django verification, release, registration, cleanup and Chromium tests and the separate PowerShell update tests to report **OK**. The last two commands should exit successfully without errors. These checks cannot confirm the broker login on a physical remote machine.
+
 ## 12 December · Find a page
 
 Sign in at [Windows terminal limits](http://127.0.0.1:8000/controllers/hosts/) and choose **Find a page** in the top bar. Scroll the list, search for `terminal`, and use the arrow keys and Enter to open a result. Esc closes the dialog. Search and close controls should remain visible. If the old white panel appears, refresh the page and check the port. The Docker lab on 18080 uses its own image.

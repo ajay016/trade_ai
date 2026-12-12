@@ -15,6 +15,7 @@ from django.db.models import Case, Value, When
 from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from trading.models import TradingAccount
+from .account_mode import verified_code as expected_login_code
 from .models import (AccountWorker, TerminalPreparation, BrokerEnrollment, EnrollmentEvent,
                      TerminalSlot, WorkerEvent)
 from .provisioning import account_path, safe_path
@@ -44,6 +45,76 @@ def account_access(actor, account_id):
     if not actor.is_superuser and account.owner_id != actor.pk:
         raise PermissionDenied('Account access denied')
     return account
+
+
+def with_connection_status(accounts):
+    """One read for the account cards and their verification state, excluding credentials."""
+    return accounts.select_related('owner','brokerenrollment__host__hostconnection').defer(
+        'brokerenrollment__protected_secret','brokerenrollment__host__hostconnection__invitation_digest')
+
+
+def _host_unavailable(host, now):
+    remote = getattr(host, 'hostconnection', None)
+    return not host.enabled or bool(remote and (not remote.worker_id or not host.heartbeat_at or
+                                               host.heartbeat_at < now-timedelta(seconds=90)))
+
+
+def login_verified(account, row):
+    return bool(row and row.enabled and row.verified_at and not row.token and
+                row.code == expected_login_code(account))
+
+
+def connection_status(account):
+    row = getattr(account, 'brokerenrollment', None)
+    if row is None:
+        return None, False
+    verified = login_verified(account, row)
+    if not verified and row.code in ('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED'):
+        return 'LOGIN_UNVERIFIED', False
+    return row.code, verified
+
+
+def verification_hold(account, row, now):
+    """Shared activation gate for a saved login. A pending check is never proof."""
+    if not row:
+        return None
+    if not row.enabled:
+        return ('MT5 verification paused', 'Review the saved connection before activating trading.')
+    if login_verified(account, row):
+        return None
+    if row.code == 'BROKER_LOGIN_REJECTED':
+        return ('MT5 login rejected', 'Check the MT5 login, trading password and broker server, then update the saved connection.')
+    if row.code in PERMANENT:
+        return ('MT5 verification blocked', 'Review the connection details and resolve the issue before activating trading.')
+    if row.lease_until and row.lease_until > now:
+        return ('Verifying MT5 login', 'Verification is in progress. Trading can be activated after the login is verified.')
+    remote = getattr(row.host, 'hostconnection', None)
+    # A first local check can run synchronously inside activation. A remote
+    # host can only return a queued request, never a synchronous login proof.
+    if not remote and row.code == 'CREDENTIALS_ENROLLED' and not row.token:
+        return None
+    if _host_unavailable(row.host, now):
+        return ('Waiting for a connection', 'Verification is paused until the verification service reconnects.')
+    if row.code in TRANSIENT:
+        if row.code == 'PORTABLE_DIRECTORY_UNAVAILABLE':
+            title = 'Broker server lookup failed'
+            issue = f'MT5 could not look up {account.server}.'
+        else:
+            title = 'MT5 verification incomplete'
+            issue = 'The last login check did not complete.'
+        if row.next_attempt_at and row.next_attempt_at > now:
+            retry = f'Next automatic attempt from {row.next_attempt_at:%H:%M:%S UTC}.'
+        else:
+            retry = 'Waiting for the next automatic check.'
+        return title, f'{issue} {retry}'
+    return ('MT5 verification pending', 'Your login is waiting to be checked. Trading can be activated after verification.')
+
+
+def require_verified_enrollment(account):
+    row = BrokerEnrollment.objects.select_related('host__hostconnection').defer('protected_secret').filter(pk=account.pk).first()
+    hold = verification_hold(account, row, timezone.now())
+    if hold:
+        raise ValidationError(f'{hold[0]}. {hold[1]}')
 
 
 @sensitive_variables()
@@ -129,7 +200,7 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
         return None, 'A trading worker is using this account. Wait until it is available.'
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
         worker.account.environment not in ('demo','live') or worker.mode != 'mt5_readonly'):
-        return None, 'Check that the customer, enrollment, host and read-only demo worker are enabled.'
+        return None, 'Check that the customer, enrollment, host and read-only worker are enabled.'
     if row.lease_until and row.lease_until > now or worker.lease_until and worker.lease_until > now:
         return None, 'Another check is using this terminal. Wait for it to finish.'
     # An explicit activation can recheck a previously verified but restricted login
@@ -150,7 +221,8 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):
         raise ValidationError('Managed terminal identity or location changed')
-    row.token, row.lease_until, row.code = uuid.uuid4(), now+timedelta(seconds=135 if prep.template.broker=='*' else 90), 'DEMO_LOGIN_CHECKING'
+    row.token, row.lease_until = uuid.uuid4(), now+timedelta(seconds=135 if prep.template.broker=='*' else 90)
+    row.code = 'LIVE_LOGIN_CHECKING' if worker.account.environment == 'live' else 'DEMO_LOGIN_CHECKING'
     row.save()
     # Block observer claims during the login check, including recovery after an
     # expired login lease. This never clears an execution/legacy-controller lease.
@@ -290,14 +362,23 @@ def connect_once(actor, account_id, *, runner=None, activation=False):
     from worker_gateway.models import HostConnection
     if HostConnection.objects.filter(host__brokerenrollment__account_id=account_id).exists():
         _root(actor)
-        row=BrokerEnrollment.objects.get(pk=account_id)
+        row=BrokerEnrollment.objects.select_related('host__hostconnection').defer('protected_secret').get(pk=account_id)
         if not row.enabled or row.code in PERMANENT:
             return {'status':'NOT_DUE_OR_BLOCKED','reason':'Review the saved credentials and connection status.','orders_sent':0}
         if execution_busy(account_id):
             return {'status':'NOT_DUE_OR_BLOCKED','reason':'The trading worker is using this terminal.','orders_sent':0}
+        now = timezone.now()
+        if row.lease_until and row.lease_until > now:
+            return {'status':'REMOTE_VERIFICATION_PENDING','reason':'MT5 login verification is already in progress.','orders_sent':0}
+        if _host_unavailable(row.host, now):
+            return {'status':'REMOTE_VERIFICATION_PENDING','reason':'Waiting for the verification service to reconnect.','orders_sent':0}
+        if row.code in TRANSIENT and row.next_attempt_at and row.next_attempt_at > now:
+            return {'status':'REMOTE_VERIFICATION_PENDING',
+                    'reason':f'The next automatic check is scheduled from {row.next_attempt_at:%H:%M:%S UTC}.','orders_sent':0}
         if row.verified_at and not row.token:
-            BrokerEnrollment.objects.filter(pk=account_id,version=row.version,token__isnull=True).update(next_attempt_at=timezone.now())
-        return {'status':'REMOTE_VERIFICATION_PENDING','reason':'The assigned Windows worker will check this login.','orders_sent':0}
+            BrokerEnrollment.objects.filter(pk=account_id,version=row.version,token__isnull=True,
+                code=row.code,enabled=True).update(next_attempt_at=now)
+        return {'status':'REMOTE_VERIFICATION_PENDING','reason':'MT5 login verification is queued. Trading remains off.','orders_sent':0}
     job, reason = _claim_with_reason(actor, account_id, activation=activation)
     if job is None:
         return {'status':'NOT_DUE_OR_BLOCKED','reason':reason,'orders_sent':0}

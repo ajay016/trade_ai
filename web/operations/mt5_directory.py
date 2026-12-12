@@ -82,27 +82,43 @@ def discover(process, terminal, server):
                 if name.value.replace('&','')=='Open an Account':
                     return user.GetMenuItemID(sub,i)
         return None
-    deadline=time.monotonic()+12
-    requested=False
-    while time.monotonic()<deadline and process.poll() is None:
-        visible=windows()
-        dialog=next((w for w in visible if label(w)=='Open an Account'),None)
-        if dialog:break
-        if not requested:
-            for w in visible:
-                cmd=menu_command(w)
-                if cmd is not None:
-                    requested=bool(user.PostMessageW(w,0x111,cmd,0))
-                    break
-        time.sleep(.15)
-    else:raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
-    cancel=user.GetDlgItem(dialog,2)
-    if not cancel or label(cancel)!='Cancel':raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
-    try:
+    def controls(dialog):
         children=windows(dialog)
         find=next((w for w in children if label(w)=='Find your company'),None)
         edit=user.GetDlgItem(user.GetParent(find),10814) if find else None
-        if not edit or edit not in children:raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+        cancel=user.GetDlgItem(dialog,2)
+        if edit in children and cancel in children and label(cancel)=='Cancel':
+            return dialog,find,edit,cancel
+
+    def directories():
+        return [w for w in windows() if label(w)=='Open an Account']
+
+    def wizard():
+        # MT5 opens its own wizard asynchronously on a clean profile. Sending
+        # the menu command during startup can stack two modal windows.
+        requested=False
+        ready_since=None
+        deadline=time.monotonic()+20
+        while time.monotonic()<deadline and process.poll() is None:
+            dialogs=directories()
+            for dialog in dialogs:
+                found=controls(dialog)
+                if found and all(user.IsWindowEnabled(w) for w in found):return found
+            if not requested and not dialogs:
+                main=next((w for w in windows() if user.IsWindowEnabled(w) and user.GetMenu(w)),None)
+                if main is None:
+                    ready_since=None
+                elif ready_since is None:
+                    ready_since=time.monotonic()
+                elif time.monotonic()-ready_since>=2:
+                    cmd=menu_command(main)
+                    if cmd is not None:
+                        requested=bool(user.PostMessageW(main,0x111,cmd,0))
+            time.sleep(.15)
+        raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+
+    _,find,edit,_=wizard()
+    try:
         value=ctypes.create_unicode_buffer(server)
         if not user.SendMessageTimeoutW(edit,0x000c,0,ctypes.byref(value),2,1000,None):
             raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
@@ -117,7 +133,19 @@ def discover(process, terminal, server):
             if stamp()!=before and user.IsWindowEnabled(find):break
         # A search can return a cached list. Only the subsequent exact account login is proof.
     finally:
-        user.PostMessageW(cancel,0x00f5,0,0)
-    deadline=time.monotonic()+3
-    while user.IsWindowVisible(dialog) and time.monotonic()<deadline:time.sleep(.1)
-    if user.IsWindowVisible(dialog):raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+        # A previous failed probe can leave a second wizard blocking IPC.
+        # Only dismiss recognized company-search controls on this exact PID.
+        # Post IDCANCEL to both before waiting. Nested modal loops can keep
+        # the first window visible until the other window receives its cancel.
+        sent=set()
+        deadline=time.monotonic()+4
+        while process.poll() is None and time.monotonic()<deadline:
+            dialogs=directories()
+            if not dialogs:break
+            for dialog in dialogs:
+                if dialog in sent:continue
+                found=controls(dialog)
+                if found and user.IsWindowEnabled(found[3]) and user.PostMessageW(dialog,0x111,2,found[3]):
+                    sent.add(dialog)
+            time.sleep(.1)
+        else:raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')

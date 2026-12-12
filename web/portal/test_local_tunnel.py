@@ -96,6 +96,7 @@ class TunnelRegistrationTests(TestCase):
 
     def test_saved_registration_receipt_is_private_and_independent_of_subscription(self):
         from uuid import uuid4
+        from django.utils import timezone
         from operations.models import BrokerEnrollment, WorkerHost
         from trading.models import TradingAccount
 
@@ -112,10 +113,16 @@ class TunnelRegistrationTests(TestCase):
         self.assertIn('no-store', pending['Cache-Control'])
         self.assertFalse(pending.json()['verified'])
         self.assertIn('Original label (***1623)', pending.json()['message'])
-        BrokerEnrollment.objects.create(account=account, host=WorkerHost.objects.create(name='fixture'),
-                                        code='LIVE_LOGIN_VERIFIED', protected_secret=b'never-in-receipt')
+        row = BrokerEnrollment.objects.create(account=account, host=WorkerHost.objects.create(name='fixture'),
+                                              code='LIVE_LOGIN_VERIFIED', protected_secret=b'never-in-receipt')
         account.partner_status = 'not_listed'
         account.save(update_fields=['partner_status'])
+        incomplete = self.client.get(url, **host).json()
+        self.assertFalse(incomplete['verified'])
+        self.assertFalse(incomplete['partner_guide_url'])
+        self.assertNotIn('MT5 login verified.', incomplete['message'])
+        row.verified_at = timezone.now()
+        row.save(update_fields=['verified_at'])
         blocked = self.client.get(url, **host).json()
         self.assertFalse(blocked['verified'])
         self.assertTrue(blocked['partner_guide_url'])

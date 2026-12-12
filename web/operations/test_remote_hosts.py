@@ -207,6 +207,62 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         HostConnection.objects.filter(host=self.h).update(invitation_expires=timezone.now()-timedelta(seconds=1))
         with self.assertRaises(Rejected): enroll_host(self.h.pk,token)
 
+    def test_remote_real_directory_error_blocks_activation_until_verified(self):
+        from django.conf import settings
+        from django.urls import reverse
+        self.redeem()
+        login='12345'
+        self.a.owner=self.root
+        self.a.environment='live'
+        self.a.server='Exness-MT5Real24'
+        raw=json.dumps([self.a.broker.lower(),self.a.server.lower(),login]).encode()
+        self.a.identity_fingerprint=hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(),raw,hashlib.sha256).hexdigest()
+        self.a.save()
+        provisioning.prepare(self.root,self.a.pk,self.template.pk)
+        enrollment.enroll(self.root,self.a.pk,login,'test-only-password')
+        account=str(self.a.pk)
+        self.client.force_login(self.root)
+        def activate():
+            return self.client.post(reverse('account-automation',args=[account]),{'action':'activate'},
+                                    HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        def state():
+            return self.client.get(reverse('account-activity',args=[account])).json()
+        self.assertEqual(activate().status_code,409)
+        job=self.post(action='credentials',account=account)
+        self.assertEqual(BrokerEnrollment.objects.get(pk=account).code,'LIVE_LOGIN_CHECKING')
+        self.assertEqual(state()['access_notice']['title'],'Verifying MT5 login')
+        self.post(action='observation',account=account,version=job['version'],token=job['token'],
+                  result={'status':'PORTABLE_DIRECTORY_UNAVAILABLE','orders_sent':0})
+        row=BrokerEnrollment.objects.get(pk=account)
+        self.assertIsNotNone(row.next_attempt_at)
+        blocked=activate()
+        self.assertEqual(blocked.status_code,409)
+        self.assertIn('Broker server lookup failed',blocked.json()['error'])
+        self.assertIn('scheduled',enrollment.connect_once(self.root,account)['reason'])
+        self.assertEqual(BrokerEnrollment.objects.get(pk=account).next_attempt_at,row.next_attempt_at)
+        notice=state()['access_notice']
+        self.assertTrue(notice['verification_required'] and notice['blocked'])
+        self.assertIn('Exness-MT5Real24',notice['message'])
+        self.assertFalse(notice['can_resume'])
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a).exists())
+        self.h.heartbeat_at=timezone.now()-timedelta(minutes=5)
+        self.h.save(update_fields=['heartbeat_at'])
+        self.assertEqual(state()['access_notice']['title'],'Waiting for a connection')
+        self.assertIn('reconnect',enrollment.connect_once(self.root,account)['reason'])
+        self.post(action='list')
+        BrokerEnrollment.objects.filter(pk=account).update(next_attempt_at=None)
+        job=self.post(action='credentials',account=account)
+        self.post(action='observation',account=account,version=job['version'],token=job['token'],
+                  result={'status':'LIVE_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}})
+        recovered=state()
+        self.assertTrue(recovered['login_verified'])
+        self.assertFalse(recovered['access_notice']['blocked'])
+        self.assertFalse(recovered['activated'])
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a,desired='running').exists())
+        BrokerEnrollment.objects.filter(pk=account).update(code='DEMO_LOGIN_VERIFIED')
+        self.assertFalse(state()['login_verified'])
+        self.assertEqual(activate().status_code,409)
+
     def test_first_login_is_account_bound_and_stays_stopped(self):
         from django.conf import settings
         self.redeem()

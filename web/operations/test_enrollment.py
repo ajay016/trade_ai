@@ -373,6 +373,69 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertEqual(run.call_count,1)
 
 
+class DirectoryStartupTests(SimpleTestCase):
+    def discover(self, mode):
+        """Simulate the Win32 message order, including nested modal loops."""
+        from . import mt5_directory
+        user=Mock()
+        process=Mock(pid=1)
+        process.poll.return_value=None
+        now=[0.]
+        dialogs=[]
+        cancelled=[]
+        def top(visit, unused):
+            visit(1,0)
+            visit(90,0)  # another terminal's search wizard
+            if mode!='manual' and now[0]>=.6 and not dialogs and not cancelled:
+                dialogs.extend([10,20] if mode=='nested' else [10])
+            for w in dialogs:
+                visit(w,0)
+        def post(w,msg,param,control):
+            if msg==0x111 and param==2:
+                self.assertIn(w,dialogs)
+                self.assertEqual(control,w+3)
+                cancelled.append(w)
+                if set(dialogs)==set(cancelled):
+                    dialogs.clear()
+            elif msg==0x111:
+                self.assertEqual((mode,w,param),('manual',1,42))
+                self.assertGreaterEqual(now[0],2)
+                dialogs.append(10)
+            else:
+                self.assertEqual((w,msg),(dialogs[-1]+1,0xf5))
+            return True
+        user.EnumWindows.side_effect=top
+        user.EnumChildWindows.side_effect=lambda w,fn,_:[fn(w+i,0) for i in (1,2,3)]
+        user.GetWindowThreadProcessId.side_effect=lambda w,p:setattr(p._obj,'value',2 if w>=90 else 1)
+        user.GetWindowTextW.side_effect=lambda w,b,_:setattr(b,'value',
+            {0:'Open an Account',1:'Find your company',3:'Cancel'}.get(w%10,''))
+        user.GetParent.side_effect=lambda w:w-1
+        user.GetDlgItem.side_effect=lambda w,n:w+(2 if n==10814 else 3)
+        user.IsWindowEnabled.side_effect=lambda w:not (mode=='nested' and w==10)
+        user.GetMenuItemCount.return_value=1
+        user.GetMenuStringW.side_effect=lambda m,i,b,n,f:setattr(b,'value','Open an &Account')
+        user.GetMenuItemID.return_value=42
+        user.PostMessageW.side_effect=post
+        clock=Mock()
+        clock.monotonic.side_effect=lambda:now[0]
+        clock.sleep.side_effect=lambda duration:now.__setitem__(0,now[0]+duration)
+        with patch.object(mt5_directory.ctypes,'WinDLL',return_value=user,create=True), \
+             patch.object(mt5_directory.ctypes,'WINFUNCTYPE',return_value=lambda fn:fn,create=True), \
+             patch.object(mt5_directory,'time',clock):
+            mt5_directory.discover(process,Path('fixture/terminal64.exe'),'Exness-MT5Real24')
+        user.SendMessageTimeoutW.assert_called_once()
+        self.assertEqual(cancelled,[10,20] if mode=='nested' else [10])
+
+    def test_waits_for_automatic_wizard(self):
+        self.discover('auto')
+
+    def test_uses_menu_once_on_existing_profile(self):
+        self.discover('manual')
+
+    def test_dismisses_both_nested_wizards_without_touching_other_terminals(self):
+        self.discover('nested')
+
+
 class ConnectionProbeTests(SimpleTestCase):
     def setUp(self):
         self.path=Path('C:/managed/terminal64.exe').resolve()

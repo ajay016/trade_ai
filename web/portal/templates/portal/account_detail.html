@@ -19,7 +19,7 @@
     <dl>
       <div><dt>MT5 login</dt><dd>{{ account.masked_login }}</dd></div>
       <div><dt>MT5 server</dt><dd>{{ account.server|default:"Unavailable" }}</dd></div>
-      <div><dt>Verification</dt><dd>{% if account.access_notice.server_type_conflict %}Unverified registration{% elif account.connection_code %}{{ account.connection_code|connection_label }}{% else %}No verification recorded{% endif %}</dd></div>
+      <div><dt>Verification</dt><dd data-login-status>{% if account.access_notice.server_type_conflict %}Unverified registration{% elif account.connection_code %}{{ account.connection_code|connection_label }}{% else %}No verification recorded{% endif %}</dd></div>
     </dl>
     <a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.connection_code == 'LIVE_LOGIN_VERIFIED' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a>
   </section>

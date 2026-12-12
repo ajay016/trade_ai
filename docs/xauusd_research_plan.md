@@ -1,3 +1,11 @@
+## 12 December · Deployment Phase 3 remains open
+
+**Local PC** · Correct MT5 company search at startup, verify the activation gate and distribute an update for existing Windows workers. Physical acceptance still requires checking the reported release, heartbeat and login result on PC2 with automation off.
+
+**Live server** · No rollout. Upgrade the web application, gateway and Windows worker together in a separately authorized deployment.
+
+**Payment + email** · No configuration or payment change. Neither research nor trading strategy milestones change.
+
 ## 12 December · Page finder
 
 The shared navigation update is confined to the web interface. Research, trading, terminal capacity and deployment milestones are unchanged.
