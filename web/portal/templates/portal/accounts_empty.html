@@ -1,0 +1,27 @@
+<div class="account-welcome">
+  <svg class="account-preview" viewBox="0 0 200 120" fill="none" aria-hidden="true">
+    <rect x="42" y="18" width="124" height="84" rx="13" fill="var(--desk-band)" stroke="var(--desk-line)" transform="rotate(8 104 60)"/>
+    <rect x="34" y="16" width="124" height="84" rx="13" fill="var(--desk-sidebar)"/>
+    <path d="M34 38h124M48 57h96M48 74h96M64 38v50M96 38v50M128 38v50" stroke="#fff" stroke-opacity=".12"/>
+    <path d="M47 27h1m7 0h1m7 0h1" stroke="var(--desk-sidebar-muted)" stroke-width="4" stroke-linecap="round"/>
+    <path d="m48 81 18-15 14 6 18-16 13 6 17-14 11 3" stroke="var(--desk-on-dark-accent)" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+    <circle cx="139" cy="51" r="4" fill="var(--desk-on-dark-accent)"/>
+    <circle cx="154" cy="91" r="20" fill="var(--desk-accent)" stroke="var(--desk-surface)" stroke-width="4"/>
+    <path d="M147 91h14m-7-7v14" stroke="var(--desk-action-ink)" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  {% if selected_customer %}
+    <h2>No trading accounts</h2>
+    <p>This customer has no trading accounts yet.</p>
+  {% else %}
+    <h2>No trading accounts yet</h2>
+    <p>Add your first MT5 account to check its connection and view trade reports here.</p>
+    <a class="account-add" href="{% url 'account-register' %}"><span aria-hidden="true">＋</span> Add account</a>
+  {% endif %}
+</div>
+{% if root and not selected_customer %}
+<nav class="account-shortcuts" aria-label="Account setup tools">
+  <a href="/controllers/brokers/" data-broker-editor><svg aria-hidden="true"><use href="#desk-accounts"/></svg>Add / manage brokers</a>
+  <a href="{% url 'host-terminals' %}"><svg aria-hidden="true"><use href="#desk-controllers"/></svg>Windows terminal slots</a>
+  <a href="/controllers/setup/"><svg aria-hidden="true"><use href="#desk-overview"/></svg>Account setup centre</a>
+</nav>
+{% endif %}

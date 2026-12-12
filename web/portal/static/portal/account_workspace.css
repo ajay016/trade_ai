@@ -91,6 +91,37 @@
 .app .new-account-tile { display:grid; align-content:center; justify-items:center; gap:6px; padding:16px; border-radius:16px; border:1px dashed var(--desk-accent-line); background:var(--desk-sunken); color:var(--desk-accent-ink); }
 .new-account-tile span { display:grid; place-items:center; width:38px; height:38px; border-radius:10px; background:var(--desk-accent-soft); font-size:22px; }
 .app .directory-feedback:empty { display:none; }
+.app .account-welcome, .app .account-no-matches {
+  display:grid; justify-items:center; text-align:center; gap:10px;
+  padding:clamp(32px,5vw,76px) 12px;
+}
+.app .account-welcome .account-preview {
+  width:clamp(144px,16vw,190px); height:auto; margin-bottom:8px;
+  filter:drop-shadow(0 8px 8px rgb(18 20 23 / 10%));
+}
+.app .account-welcome h2, .app .account-no-matches h3 {
+  color:var(--desk-ink); font-size:clamp(21px,2vw,28px); line-height:1.2; letter-spacing:-.035em; margin:0;
+}
+.app .account-welcome p, .app .account-no-matches p {
+  color:var(--desk-muted); max-width:42ch; font-size:15px; line-height:1.55; margin:0; text-wrap:balance;
+}
+.app .account-welcome .account-add { margin-top:12px; max-width:260px; padding-inline:24px; }
+.app .account-welcome .account-add:focus-visible { box-shadow:0 0 0 5px var(--desk-sidebar); }
+.app .account-shortcuts {
+  display:flex; justify-content:center; flex-wrap:wrap; gap:6px clamp(8px,2vw,32px);
+  padding-top:16px; border-top:1px solid var(--desk-line-soft);
+}
+.app .account-shortcuts a {
+  display:flex; gap:10px; align-items:center; padding:10px 14px; min-height:44px;
+  color:var(--desk-ink); font-size:14px; font-weight:500; border-radius:10px;
+}
+.app .account-shortcuts a:hover, .app .account-shortcuts a:focus-visible { background:var(--desk-control); }
+.app .account-shortcuts svg { width:18px; height:18px; fill:none; stroke:var(--desk-accent-ink); stroke-width:1.7; }
+.app .account-shortcuts a::after { content:""; width:6px; height:6px; border:solid var(--desk-muted); border-width:1.5px 1.5px 0 0; transform:rotate(45deg); margin-left:auto; }
+@media(max-width:850px) {
+  .app .account-shortcuts { display:grid; grid-template-columns:1fr; gap:2px; padding-top:10px; }
+  .app .account-shortcuts a { padding-inline:6px; }
+}
 .broker-card header { display:flex; align-items:center; gap:8px; width:100%; }
 .broker-mark { display:grid; place-items:center; width:34px; height:34px; border-radius:11px; background:var(--desk-sidebar); color:var(--desk-on-dark-accent); font-size:18px; font-weight:650; }
 .type-chip,.card-state { padding:3px 9px; border-radius:8px; background:var(--desk-surface); color:var(--desk-accent-ink); font-size:12px; }

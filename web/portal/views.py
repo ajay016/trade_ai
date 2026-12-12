@@ -1359,6 +1359,10 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             from operations.models import BrokerEnrollment, TerminalCleanup
             if not account_id:
                 subject = selected_customer or request.user
+                # A search with no matches still needs filters and a reset action.
+                c['directory_empty'] = not c['accounts'] and not (
+                    request.GET.get('search', '').strip() or request.GET.get('environment')
+                )
                 from .tables import paginate_ordered
                 try:
                     c['terminal_cleanups'], c['cleanup_page'] = paginate_ordered(request,

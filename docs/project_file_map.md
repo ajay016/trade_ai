@@ -1,3 +1,9 @@
+## 12 December · Accounts directory
+
+`web/portal/views.py` distinguishes an empty directory from zero filter matches using the existing scoped page. Under `web/portal/templates/portal/`, `workspace.html` includes `accounts_heading.html` and `accounts_table.html`, which uses `accounts_empty.html` for the owner, customer and owner viewing a customer. The last view has no registration link. The owner’s personal directory keeps three setup shortcuts. `workspace.html` and `base.html` version the changed assets.
+
+Under `web/portal/static/portal/`, `account_workspace.css` styles the layout and `account_setup.js` refreshes the banner and directory on first registration, reusing `panel.js` for row counts. Existing records, permissions, background jobs and registration rules are unchanged. See `web/portal/test_browser.py` and [regression commands](project_commands.md).
+
 ## 12 December · First deployment scheduler ownership
 
 `web/billing/migrations/0039_fresh_celery_jobs.py` initializes the seven existing job groups on an empty database with a broker URL. Existing job choices, users or billing history prevent takeover. `deploy/compose.celery.yaml` supplies broker settings at migrate time for opted-in Compose installs. The processing page and CLI read the same stored decisions as the workers. No new customer controls or payment rules. Tests live in `web/billing/test_background.py` and `deploy/phase1/celery_acceptance.py`.

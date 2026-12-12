@@ -484,6 +484,64 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('.success')).to_contain_text('added successfully')
         self.assertTrue(self.db(lambda:get_user_model().objects.filter(email='browsercreated@example.test',is_superuser=False).exists()))
 
+    def test_empty_accounts_first_registration_and_filter_reset(self):
+        from unittest.mock import patch
+        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/accounts-empty'
+        folder.mkdir(parents=True, exist_ok=True)
+        self.login('owner')
+        self.go('/accounts/')
+        directory = self.page.locator('#account-directory')
+        add = self.page.get_by_role('link', name='Add account', exact=True)
+        expect(directory.locator('.table-filters, .card-sorts, .new-account-tile, .count-pill')).to_have_count(0)
+        expect(directory.locator('.account-shortcuts a')).to_have_count(3)
+        for width in (1903, 768, 390):
+            self.page.set_viewport_size({'width':width, 'height':900})
+            expect(add).to_be_in_viewport()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+            self.page.screenshot(path=str(folder / f'owner-{width}.png'), animations='disabled')
+        add.click()
+        form = self.form('Connect account')
+        for name, value in [('Account label','First demo'), ('MT5 server','Exness-Demo'),
+                            ('MT5 login','123456'), ('MT5 password','fixture-password')]:
+            form.get_by_label(name, exact=True).fill(value)
+        with patch('operations.account_onboarding.connect_registered', return_value={'status':'DEMO_LOGIN_VERIFIED'}):
+            form.get_by_role('button', name='Connect account').click()
+            expect(self.page.get_by_role('link', name='View connected account')).to_be_visible()
+            expect(directory.locator('.broker-card')).to_contain_text('First demo')
+        self.page.keyboard.press('Escape')
+        expect(add).to_be_focused()
+        expect(directory.locator('.account-welcome')).to_have_count(0)
+        expect(directory.get_by_role('button', name='10 rows per page')).to_be_visible()
+        for width in (390, 1440):
+            self.page.set_viewport_size({'width':width, 'height':900})
+            directory.get_by_label('Search accounts').fill('unmatched')
+            directory.get_by_role('button', name='Apply filters').click()
+            expect(directory.get_by_role('heading', name='No matching accounts')).to_be_visible()
+            expect(directory.locator('.new-account-tile, .card-sorts, .account-welcome')).to_have_count(0)
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+            directory.get_by_role('link', name='Reset').click()
+            expect(directory.locator('.broker-card')).to_contain_text('First demo')
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+        self.db(lambda: TradingAccount.objects.bulk_create([
+            TradingAccount(owner=self.owner, label=f'Extra demo {n:02d}', broker='Fixture') for n in range(10)
+        ]))
+        directory.get_by_role('button', name='10 rows per page').click()
+        directory.get_by_role('link', name='Next page').click()
+        expect(directory.locator('.card-serial')).to_have_text(['#11'])
+        expect(directory.locator('.broker-card')).to_contain_text('First demo')
+
+    def test_empty_personal_customer_directory(self):
+        self.db(lambda: TradingAccount.objects.filter(owner=self.b).update(owner=self.a))
+        self.db(lambda: grant_trial(self.owner, self.b, self.package, 1))
+        self.login('bob')
+        self.go('/accounts/')
+        expect(self.page.locator('[data-account-usage] dd')).to_have_text(['0', '1'])
+        expect(self.page.locator('.account-shortcuts, .table-filters, .new-account-tile')).to_have_count(0)
+        for width in (1440, 390):
+            self.page.set_viewport_size({'width':width, 'height':900})
+            expect(self.page.get_by_role('link', name='Add account', exact=True)).to_be_in_viewport()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+
     def test_owner_personal_accounts_and_explicit_customer_workspace(self):
         self.db(lambda:TradingAccount.objects.create(owner=self.owner,label='Owner personal',broker='Fixture'))
         self.login('owner');self.go('/accounts/')

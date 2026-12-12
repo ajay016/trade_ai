@@ -10,5 +10,5 @@
     <div><dt>Slots left</dt><dd>{{ account_usage.remaining }}</dd></div>
   </dl>
   {% endif %}
-  {% if selected_customer %}<a class="button" href="/users/">Back to customers</a>{% else %}<a class="account-add" href="{% url 'account-register' %}"><span aria-hidden="true">＋</span> Add account</a>{% endif %}
+  {% if selected_customer %}<a class="button" href="/users/">Back to customers</a>{% elif not directory_empty %}<a class="account-add" href="{% url 'account-register' %}"><span aria-hidden="true">＋</span> Add account</a>{% endif %}
 </header>

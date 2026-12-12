@@ -1,3 +1,7 @@
+## 12 December · Accounts presentation
+
+The empty Accounts directory now guides first registration and keeps search recovery separate. This is a portal change only. Research, execution and broker acceptance gates remain unchanged.
+
 ## 12 December · Fresh deployment checks
 
 Central Celery startup now has an automatic first-migration path for a new broker-configured database. Verify seven successful job timestamps on Ubuntu. This deployment check does not involve signal routing, trade placement or research data.

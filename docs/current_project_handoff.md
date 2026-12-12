@@ -1,3 +1,13 @@
+## 12 December · Empty Accounts directory
+
+All 35 targeted tests passed on rerun, including six Chromium journeys. The initial pagination assertion ran before the ten old cards were replaced. The revised assertion waits for exactly one serial, #11. Both changed JavaScript files passed `node --check`.
+
+**Local PC** — The owner and customer directories show a single first-account action. The owner viewing a customer gets a read-only empty state. A filtered search keeps Reset available. Registration refreshes the directory and restores row-count controls without navigating away. Inspected Chromium owner previews at 1903, 768 and 390 pixels. See [files](project_file_map.md) and [test command](project_commands.md).
+
+**Live server** — No deployment. Publish templates and static assets together. Verify `/accounts/` after deployment.
+
+**Payment + email** — Unchanged. Browser tests use isolated data and simulated broker verification.
+
 ## 12 December · Fresh Celery deployment
 
 **Local PC** — Billing migration 0039 seeds all seven Celery jobs if a broker URL is present and the database has no users, job rows or billing history. Prior ownership and standalone operation are preserved. The Celery Compose overlay passes broker settings to migration. See [commands](project_commands.md). The isolated PostgreSQL runner passed 27 tests including five new scheduler tests and two Linux service tests passed separately. The first Docker run passed automatic startup but timed out on a later renewal claim. The crash fixture locked unrelated reads on the shared queue. After restricting its lock to invoice writes and controlling when renewals start, a complete repeat passed actual RabbitMQ and Beat startup without owner intervention, outage and slow-mail isolation, worker death around transaction commit, duplicate checks and 50/500/1,000 waiting-customer placement checks with simulated remote enrollment. The test stack was removed.

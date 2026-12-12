@@ -71,7 +71,7 @@
       document.querySelector('.nav-toggle')?.focus();
     }
   });
-  document.querySelectorAll('select[data-page-size]').forEach(select => {
+  function initializePageSize(select) {
     const choices=document.createElement('span');choices.className='page-size-choices';
     choices.setAttribute('role','group');choices.setAttribute('aria-label','Rows per page choices');
     for(const option of select.options){
@@ -82,7 +82,7 @@
       choices.append(button);
     }
     select.hidden=true;select.after(choices);
-  });
+  }
   const $ = window.jQuery;
   app?.addEventListener('click', event => {
     const selection = event.target.closest('.select2-selection--single');
@@ -99,6 +99,7 @@
     }
   });
   function initializeSelects(root) {
+    root.querySelectorAll('select[data-page-size]:not([hidden])').forEach(initializePageSize);
     if (!$?.fn.select2) return;
     $(root).find('select:not([data-native], .select2-hidden-accessible)').each(function () {
       const node = this;

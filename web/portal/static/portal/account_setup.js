@@ -3,10 +3,10 @@
   if (location.pathname === '/accounts/' && location.hash === '#add-account') {
     queueMicrotask(() => document.querySelector('.account-add')?.click());
   }
-  const directory = document.querySelector('.accounts-directory');
   let filterAfterCreate;
-  if (directory) {
-    const filters = directory.querySelector('form');
+  function bindDirectory(directory) {
+    if (!directory) return;
+    const filters = directory.querySelector('form.table-filters');
     const notice = directory.querySelector('.directory-feedback');
     let active;
     async function filter(url) {
@@ -18,6 +18,20 @@
         const response = await fetch(url, {signal:thisRequest.signal, credentials:'same-origin', cache:'no-store'});
         if (!response.ok) throw new Error();
         const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        // The first registration moves Add account to the banner and introduces filters.
+        const nextDirectory = page.querySelector('.accounts-directory');
+        if (thisRequest.signal.aborted) return;
+        if (!nextDirectory) throw new Error();
+        if (!filters || nextDirectory.querySelector('.account-welcome')) {
+          const banner = page.querySelector('.account-banner');
+          if (!banner) throw new Error();
+          document.querySelector('.account-banner').replaceWith(banner);
+          directory.replaceWith(nextDirectory);
+          window.initializePanelSelects?.(nextDirectory);
+          bindDirectory(nextDirectory);
+          history.replaceState(null, '', url);
+          return;
+        }
         const results = page.querySelector('[data-account-results]');
         const count = page.querySelector('.accounts-directory .count-pill');
         if (!results || !count) throw new Error();
@@ -36,6 +50,7 @@
       }
     }
     filterAfterCreate = () => filter(location.href);
+    if (!filters) return;
     filters.addEventListener('change', event => {
       if (event.target.name === 'environment') filters.requestSubmit();
     });
@@ -57,6 +72,7 @@
       filter(link.href);
     });
   }
+  bindDirectory(document.querySelector('.accounts-directory'));
   // Fetch a fresh form on each open so every registration gets a distinct idempotency key.
   const app = document.querySelector('.app');
   let dialog;
@@ -214,7 +230,7 @@
           for (const name of ['label', 'login', 'server']) form.elements[name].readOnly = true;
           for (const mode of form.querySelectorAll('[name=environment]:not(:checked)')) mode.disabled = true;
         }
-        if (directory) filterAfterCreate();
+        filterAfterCreate?.();
         feedback.className = 'setup-feedback registration-result';
         const queued = ['SETUP_WAITING', 'SETUP_VERIFYING'].includes(result.status);
         feedback.setAttribute('role', result.verified || queued ? 'status' : 'alert');

@@ -1,3 +1,13 @@
+## 12 December · Empty Accounts layout
+
+Run in VS Code PowerShell at the repository root with the web virtual environment, Playwright Chromium and isolated test PostgreSQL available.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_workspace portal.test_customer_workspaces portal.test_tables portal.test_browser.TemplateBrowserTests.test_empty_accounts_first_registration_and_filter_reset portal.test_browser.TemplateBrowserTests.test_empty_personal_customer_directory portal.test_browser.TemplateBrowserTests.test_packages_sidebar_icon_and_empty_customer_accounts portal.test_browser.TemplateBrowserTests.test_broker_catalogue_owner_edit_and_customer_search portal.test_browser.TemplateBrowserTests.test_owner_personal_accounts_and_explicit_customer_workspace portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure --parallel 1 -v 1
+```
+
+Expect `OK` for the owner and customer directories, first registration with simulated broker verification, filtered results, paging, broker tools and workspace permissions. Check the owner screenshots in `data/product_platform/browser/accounts-empty/`. A connection failure on port 55438 means the test cluster needs checking. Keep tests off the production database.
+
 ## 12 December · Automatic Celery startup
 
 Run from the repository root in VS Code PowerShell with the isolated product PostgreSQL cluster available. The acceptance test also needs Docker Desktop and the Phase 1 local database bootstrap.
