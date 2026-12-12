@@ -14,7 +14,7 @@ from .scheduler import configure
 
 
 @override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,BILLING_EMAIL_ENABLED=True,
-    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL='https://billing.example.test',
+    PUBLIC_WEB_URL='https://billing.example.test',
     PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class DeliveryTests(TestCase):
     setUp=helpers.CryptoTests.setUp

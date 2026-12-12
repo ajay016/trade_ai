@@ -17,7 +17,7 @@ PASSWORD='fixture-Customer-strong-password-8391'
 NEW_PASSWORD='fixture-Replacement-strong-password-5192'
 
 
-@override_settings(DEBUG=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL='http://127.0.0.1:5178',REQUIRE_VERIFIED_EMAIL=True,REQUIRE_ROOT_MFA=False)
+@override_settings(DEBUG=True,IDENTITY_EMAIL_ENABLED=True,PUBLIC_WEB_URL='http://127.0.0.1:5178',REQUIRE_VERIFIED_EMAIL=True,REQUIRE_ROOT_MFA=False)
 class IdentityFlowTests(TestCase):
     @classmethod
     def setUpTestData(cls):

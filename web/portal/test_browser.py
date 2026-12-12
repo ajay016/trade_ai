@@ -792,6 +792,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(all_rows).to_have_css('cursor', 'not-allowed')
         self.go(f'/admin/accounts/user/{self.a.pk}/change/')
         expect(self.page.locator('.checkbox-row #id_is_active')).to_be_visible()
+        for kind in ('Date', 'Time'):
+            expect(self.page.get_by_role('button', name=f'Choose a {kind}', exact=True)).to_have_count(2)
         for width in (390,768,1440):
             self.page.set_viewport_size({'width':width,'height':900})
             self.assertEqual(self.checkbox_alignment_issues(), [], f'User permissions at {width}px')
@@ -1102,14 +1104,23 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                         return [...split];
                     }''')
                     if broken_words:issues.append((role,width,path,'button label splits inside a word',broken_words))
-                    unnamed = self.page.locator("input:not([type=hidden]), select, textarea, button").evaluate_all('''controls=>controls.filter(el=>{
+                    controls = self.page.locator("input:not([type=hidden]), select, textarea, button")
+                    candidates = controls.evaluate_all('''controls=>controls.filter(el=>{
                         if (!el.getClientRects().length || el.closest('[aria-hidden=true]') || el.getAttribute('aria-hidden')==='true') return false;
                         const labelled = (el.getAttribute('aria-labelledby') || '').split(' ').some(id=>document.getElementById(id)?.textContent.trim());
                         const label = [...(el.labels || [])].some(l=>l.textContent.trim() || l.getAttribute('aria-label')?.trim() || l.querySelector('img[alt]:not([alt=""])'));
                         return !(labelled || label || el.getAttribute('aria-label')?.trim() || el.title.trim() ||
                             (el.tagName==='BUTTON' && el.textContent.trim()) ||
                             (['submit','reset','button'].includes(el.type) && el.value));
-                    }).map(el=>el.tagName+':'+(el.name||el.className||el.id))''')
+                    }).map(el=>[controls.indexOf(el),el.tagName+':'+(el.name||el.className||el.id)])''')
+                    # Django's picker buttons reference an icon title via aria-labelledby.
+                    # Check the computed accessible name before reporting a missing label.
+                    unnamed = []
+                    for index, description in candidates:
+                        try:
+                            expect(controls.nth(index)).to_have_accessible_name(re.compile(r'\S'), timeout=1000)
+                        except AssertionError:
+                            unnamed.append(description)
                     if unnamed:issues.append((role,width,path,'unlabelled controls',unnamed))
                     if role != 'public':
                         palette_issues = self.page.evaluate(r"""() => {
@@ -3232,7 +3243,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_identity_signup_verify_and_password_recovery(self):
         password='Strong-fixture-password-492!'
-        with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL=self.live_server_url):
+        with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,PUBLIC_WEB_URL=self.live_server_url):
             from accounts.models import Country
             self.db(lambda: Country.objects.get_or_create(code='BD', defaults={'name':'Bangladesh'}))
             self.go('/register/')

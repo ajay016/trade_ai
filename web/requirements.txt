@@ -13,7 +13,7 @@ click-repl==0.4.1
 click==8.5.0
 colorama==0.4.6
 cryptography==50.0.2
-Django==5.2.18
+Django==6.1.4
 fastapi==0.162.0
 greenlet==3.5.6
 h11==0.16.0

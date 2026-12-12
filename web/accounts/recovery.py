@@ -24,7 +24,7 @@ def notify(user_id, event):
         mail_ready()
         sent = send_mail('TradeHum security change',
             f'{event}\nIf this was not you, contact the administrator immediately. No credentials are included in this email.',
-            settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+            settings.DEFAULT_FROM_EMAIL, [user.email])
         if sent != 1:
             raise OSError('Email not accepted')
     except (OSError, smtplib.SMTPException, ImproperlyConfigured):

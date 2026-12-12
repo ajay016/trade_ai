@@ -8,7 +8,7 @@ from .models import Country, EmailLoginCode, User
 
 
 @override_settings(DEBUG=True, IDENTITY_EMAIL_ENABLED=True, REQUIRE_VERIFIED_EMAIL=True, REQUIRE_ROOT_MFA=True,
-                   PUBLIC_WEB_URL='http://localhost:8000', EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+                   PUBLIC_WEB_URL='http://localhost:8000',
                    MFA_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=',
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CustomerEmailFlowTests(TestCase):

@@ -1,3 +1,15 @@
+## 12 December · Django 6.1.4 compatibility
+
+The final product suite reported 1,419 tests with 1,417 passes and two skips. The Linux collector and disposable Windows MT5 tests both passed separately. The test logs are local under `data/django614-verified.log`, `data/django614-linux-checks.log`, `data/django614-terminal-retest.log`, `data/django614-wire-retest.log` and `data/django62-native.log` (framework-independent native suite).
+
+The Windows web environment and Linux test images use Django 6.1.4. All 46 pinned packages matched on both systems, direct imports succeeded and `pip check` found no conflicts. The lockfile also resolved on a clean Windows dry run. The SMTP configuration uses Django mailers with the same environment variables. The production identity guard still requires TLS. No schema change or pending migration was found locally. A separate 6.2 development build passed only system and migration checks and was removed. Recheck dependency support and the full suite before a future LTS upgrade.
+
+The original browser audit found misaligned Django admin checkbox labels and missed the accessible names of date and time buttons. The admin stylesheet now targets the inner checkbox wrapper. Chromium verifies the accessible names and the new report has zero findings across 468 screen captures. The Linux profile passed 245 tests. Native tests passed 3,566, with 13 more checks for scheduled tasks, service units and installer behavior. Starlette still reports a test-client deprecation for httpx.
+
+With concurrent builds and tests, slot placement exceeded the five-second target at 1,000 waiting customers (5.967 seconds) and the disposable MT5 cleanup child exceeded 60 seconds. Both passed unchanged in separate runs. The terminal test took 16.845 seconds. All seven Celery checks passed with real RabbitMQ and test PostgreSQL. With 10 free places, reservations appeared in 1.026, 1.410 and 1.009 seconds for queues of 50, 500 and 1,000. These are local results. Recheck timing under representative server load.
+
+See [reproduction commands](project_commands.md). No production rollout, live trades, external payments or customer email deliveries were performed for this upgrade. Physical PC2, VPS rollout, SMTP delivery and live payment acceptance remain separate.
+
 ## 12 December · Central background jobs
 
 Seven job groups can now run under Celery with RabbitMQ and PostgreSQL. Four workers isolate capacity, finance, reporting and communications. See [local setup, Ubuntu services, panel and rollback instructions](celery_operations.md) and the [deployment phases](deployment_and_multiuser_plan.md#celery-migration-for-central-background-jobs). Real VPS reboot/restore, physical Windows placement, live provider approval and inbox delivery remain separate acceptance steps.

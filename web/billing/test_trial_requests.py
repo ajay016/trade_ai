@@ -22,7 +22,7 @@ from .trials import decide, pending, request_trial, requests
 
 
 @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=True, LOCAL_MT5_NODE='test-host',
-                   CAPACITY_HOSTLESS_FIXTURE=False, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+                   CAPACITY_HOSTLESS_FIXTURE=False)
 class TrialApprovals(TransactionTestCase):
     def setUp(self):
         users = get_user_model().objects

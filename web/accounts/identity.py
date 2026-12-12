@@ -40,7 +40,8 @@ def mail_ready():
         raise ImproperlyConfigured("Identity email delivery is not configured")
     if parsed.scheme != "https" and not (settings.DEBUG and parsed.scheme == "http" and parsed.hostname in ("127.0.0.1", "localhost")):
         raise ImproperlyConfigured("Identity links require HTTPS outside local development")
-    if not settings.DEBUG and (not settings.EMAIL_HOST or not settings.EMAIL_USE_TLS or settings.DEFAULT_FROM_EMAIL.endswith(".invalid")):
+    smtp = settings.MAILERS["default"].get("OPTIONS", {})
+    if not settings.DEBUG and (not smtp.get("host") or not smtp.get("use_tls") or settings.DEFAULT_FROM_EMAIL.endswith(".invalid")):
         raise ImproperlyConfigured("Production identity email requires an explicit TLS mail service")
     return origin.rstrip('/')
 
@@ -58,7 +59,7 @@ def send_identity(user, purpose):
         html = render_to_string('accounts/identity_email.html', {
             'subject':subject, 'link':link, 'verify':purpose == 'verify', 'name':user.first_name,
             'minutes':minutes})
-        if send_mail(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False, html_message=html) != 1:
+        if send_mail(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email], html_message=html) != 1:
             raise OSError("Email was not accepted")
     except (OSError, smtplib.SMTPException):
         # Preserve the same public response for known/unknown addresses even when

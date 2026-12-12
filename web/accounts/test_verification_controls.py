@@ -13,7 +13,7 @@ PASSWORD='fixture-Customer-strong-password-8391'
 
 
 @override_settings(DEBUG=True,IDENTITY_EMAIL_ENABLED=True,
-    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL='http://127.0.0.1:8000',
+    PUBLIC_WEB_URL='http://127.0.0.1:8000',
     REQUIRE_VERIFIED_EMAIL=True,REQUIRE_ROOT_MFA=False)
 class VerificationControlsTests(TestCase):
     def setUp(self):
@@ -124,7 +124,7 @@ from .verification import send_for_customer
 
 
 @override_settings(DEBUG=True,IDENTITY_EMAIL_ENABLED=True,
-    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',PUBLIC_WEB_URL='http://127.0.0.1:8000')
+    PUBLIC_WEB_URL='http://127.0.0.1:8000')
 class ConcurrentVerificationTests(TransactionTestCase):
     def test_two_admin_requests_send_once(self):
         owner=User.objects.create_superuser('owner','owner@example.test',PASSWORD)

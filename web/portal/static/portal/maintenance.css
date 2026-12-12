@@ -40,9 +40,11 @@ body.app.maintenance { display:block;background:var(--desk-canvas);color:var(--d
 /* Django's inner row wrapper also needs a width constraint; clipping the outer
    fieldset alone hides the edge of mobile inputs without fixing their size. */
 .maintenance .form-row>div { width:100%;min-width:0;max-width:100%;box-sizing:border-box }
-.maintenance .form-row .flex-container.checkbox-row { display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:.65rem }
-.maintenance .form-row .checkbox-row > input { margin:0 }
-.maintenance .form-row .checkbox-row > label { min-width:0;width:auto;margin:0;padding:0;line-height:24px }
+/* Django 6.1 groups the input and label inside .checkbox. Help and errors
+   remain separate, full-width rows in the outer flex container. */
+.maintenance .form-row .checkbox-row > .checkbox { display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:.65rem }
+.maintenance .form-row .checkbox-row > .checkbox > input { margin:0 }
+.maintenance .form-row .checkbox-row > .checkbox > label { min-width:0;width:auto;margin:0;padding:0;line-height:24px }
 .maintenance .form-row input:not([type=checkbox]):not([type=radio]):not([type=submit]) { width:min(100%,360px) }
 .maintenance .form-row textarea { width:min(100%,600px) }
 .maintenance .selector-chosen-title label { color:var(--desk-on-sidebar) }

@@ -1,3 +1,48 @@
+## 12 December · Django 6.1.4 checks
+
+Open the `trade_ai` repository in VS Code on the main PC. Choose `web\.venv\Scripts\python.exe` under **Python → Select Interpreter**. In a PowerShell terminal at the repository root run the following commands. Install dependencies in a fresh environment or with the local web processes stopped. The native Windows trading environment is separate.
+
+```powershell
+.\web\.venv\Scripts\python.exe -m pip install -r web/requirements.txt
+.\web\.venv\Scripts\python.exe -m pip check
+.\web\.venv\Scripts\python.exe -m django --version
+.\web\.venv\Scripts\python.exe web/manage.py check
+.\web\.venv\Scripts\python.exe web/manage.py makemigrations --check --dry-run
+.\web\.venv\Scripts\python.exe web/manage.py migrate --plan
+```
+
+The lock installs Django 6.1.4. Check for `No broken requirements found`, no system issues and no model changes. Review any pending migrations before applying them. Keep the same `WEB_EMAIL_*` and `WEB_FROM_EMAIL` values in the private `web/.env`. A missing setting or an unreachable PostgreSQL server needs configuration before the checks can complete.
+
+After [initializing the isolated test cluster](product_platform_commands.md), run the web suite including browser and SMTP checks. The runner creates temporary test databases. The separate native suite uses the repository's other interpreter. The temporary Python search path lets it import source modules, fixtures and Windows launchers.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 4
+$env:PYTHONPATH = 'src;tests;web/scripts'
+.\venv\Scripts\python.exe -m unittest discover -s tests
+Remove-Item Env:PYTHONPATH
+.\web\.venv\Scripts\python.exe -m unittest discover -s web/scripts -p test_product_task_hidden.py
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/windows
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/linux
+```
+
+With Docker Desktop running and the Phase 1 PostgreSQL test setup available, exercise the Linux image, Chromium and real RabbitMQ queues on local test data.
+
+```powershell
+docker compose -f deploy/compose.yaml --profile checks run --rm --build --no-deps tests
+.\web\.venv\Scripts\python.exe -u deploy/phase1/celery_acceptance.py
+docker run --rm --network none tradehum-celery:acceptance python -m pip check
+```
+
+The Windows suite skips the Linux collector and the opt-in terminal test. The Linux suite covers the collector. To run the Windows cleanup test separately, use a clean MT5 template with no customer profile. The variable points to the source for the disposable copy. It only applies to this terminal session.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:/Software/MetaTrader5 Apps/MT5 Base/terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup.TerminalCleanupTests.test_running_disposable_mt5 --parallel 1
+Remove-Item Env:SIGNALDESK_TEST_MT5_BASE
+```
+
+Expect `OK` for each test runner and `PASS` for broker recovery and isolation checks. Run the timing tests without competing builds. Review any skips for OS-specific requirements. Rebuild services from the updated lock and refresh collected static assets when rolling out. Keep the exact pin through deployment and repeat these checks before considering 6.2 LTS.
+
 ## 12 December · Background workers
 
 Open **Plans & billing → Billing processing → Background jobs** to see each queue's last contact, request a pass or change schedulers. The [Celery operations guide](celery_operations.md) contains the native service names, PowerShell Docker commands, matching owner CLI commands and group rollback. From the repository root on the main PC, run `.\web\.venv\Scripts\python.exe -u deploy/phase1/celery_acceptance.py` to exercise disposable RabbitMQ, PostgreSQL, SMTP timeout and worker recovery.

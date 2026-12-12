@@ -1,3 +1,7 @@
+## 12 December · Django 6.1.4 compatibility
+
+The central platform targets Django 6.1.4 pending release and independent qualification of 6.2 LTS. This framework change has no effect on the native research environment, signal policy or lot sizing. The separate multi-host latency and MT5 execution checks remain open.
+
 ## 12 December · Deployment dependency for central background work
 
 The [Celery rollout](deployment_and_multiuser_plan.md#celery-migration-for-central-background-jobs) isolates central allocation and billing from reporting and notification delays. Its load fixtures measure central placement and enrollment. Signal timing and live MT5 fill measurements still belong to the separate Windows and VPS acceptance phases.

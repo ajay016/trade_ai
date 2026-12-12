@@ -1,3 +1,11 @@
+## 12 December · Django 6.1.4 and mail delivery
+
+- `web/requirements.in` limits the Django series. `web/requirements.txt` pins the Windows and Linux web, gateway and Celery builds. The native MT5 environment has its own dependencies.
+- `web/config/settings.py` maps the existing SMTP environment variables to the default Django mailer. `accounts/identity.py` validates production TLS before account verification, password recovery and login codes. `accounts/recovery.py` sends security notifications. `billing/notifications.py` uses the same mailer for invoice notices. Trial and capacity alerts also share the default transport.
+- `web/accounts/mail_check.py` checks authentication for the owner email screen and `product_email_check`. Its longer timeout only affects the probe. `test_mail_check.py` verifies SMTP negotiation, safe failures, timeout isolation and the production identity guard. Email, trial, capacity and portal tests use Django's in-memory test mailer.
+- Django admin uses an inner checkbox wrapper in 6.1. `web/portal/static/portal/maintenance.css` and the cache version in `web/templates/admin/base_site.html` keep the user and billing policy forms aligned. `web/portal/test_browser.py` checks the calendar and clock button names and tests the computed accessible name of controls that lack a plain text label.
+- No new schema or changes to billing rules, trade execution or customer data. See the [test commands](project_commands.md).
+
 ## 12 December · Celery job ownership and delivery
 
 The seven job names and queue routing live in `web/billing/job_groups.py`. `web/billing/background.py` owns the PostgreSQL fence, scheduling and backend switch. Beat enters through `config/celery_app.py` and `billing/tasks.py`; the Windows task, Linux compatibility service and CLI enter through `billing/jobs.py`. The owner panel and `product_billing_operations` share permissions and control services. Eight former capacity callbacks in settlement, fleet configuration, host sync, release and transfer paths request the same durable capacity pass. Account registration and trial approval still validate and reserve synchronously under the pool lock. Customer trading and payment validation keep their existing entry points.

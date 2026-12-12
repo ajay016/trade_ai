@@ -22,7 +22,7 @@ from .provisioning import reserve
 
 
 @override_settings(LOCAL_MT5_NODE='host-a', CAPACITY_HOSTLESS_FIXTURE=False, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
-                   ACCOUNT_FINGERPRINT_KEY=KEY, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+                   ACCOUNT_FINGERPRINT_KEY=KEY)
 class ReservationTests(TransactionTestCase):
     def setUp(self):
         User = get_user_model()

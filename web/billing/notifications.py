@@ -41,7 +41,7 @@ def deliver(limit=20):
         try:
             message=EmailMessage('TradeHum — '+title,body,settings.DEFAULT_FROM_EMAIL,[invoice.subscription.owner.email],
                 headers={'Message-ID':f'<billing-{item.pk}-{item.kind}@{origin.hostname}>'})
-            if message.send(fail_silently=False)!=1:raise RuntimeError('Delivery not confirmed')
+            if message.send()!=1:raise RuntimeError('Delivery not confirmed')
             BillingNotice.objects.filter(pk=item.pk).update(state='sent',sent_at=timezone.now(),detail='Email delivery accepted by the mail server.')
             sent+=1
         except Exception:

@@ -242,7 +242,7 @@ class CustomerAccessPilotTests(TestCase):
         sub=choose_plan(self.user,self.plan.pk)
         self.assertIsNone(self.open_checkout(sub.invoices.get()).tester_grant_id)
 
-    @override_settings(DEBUG=True, IDENTITY_EMAIL_ENABLED=True, EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    @override_settings(DEBUG=True, IDENTITY_EMAIL_ENABLED=True,
                        PUBLIC_WEB_URL='http://127.0.0.1:8000', REQUIRE_VERIFIED_EMAIL=True)
     def test_invited_email_signs_up_verifies_and_buys_first_package(self):
         import re

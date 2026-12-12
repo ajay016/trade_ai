@@ -1,34 +1,61 @@
 import smtplib
 from unittest.mock import patch
+from django.core.exceptions import ImproperlyConfigured
+from django.core.mail import mailers
 from django.test import SimpleTestCase,override_settings
+from .identity import mail_ready
 from .mail_check import check
 
 
-@override_settings(EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',IDENTITY_EMAIL_ENABLED=True,EMAIL_HOST='smtp.gmail.com',EMAIL_HOST_USER='fixture@example.test',
-                   EMAIL_HOST_PASSWORD='abcdefghijklmnop',DEFAULT_FROM_EMAIL='fixture@example.test')
+def smtp_mailers(password="abcdefghijklmnop"):
+    return {"default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {"host": "smtp.gmail.com", "username": "fixture@example.test",
+                    "password": password, "port": 587, "use_tls": True, "timeout": 5},
+    }}
+
+
+@override_settings(MAILERS=smtp_mailers(), IDENTITY_EMAIL_ENABLED=True, DEFAULT_FROM_EMAIL="fixture@example.test")
+@patch("django.core.mail.backends.smtp.smtplib.SMTP")
 class MailCheckTests(SimpleTestCase):
-    @patch('accounts.mail_check.get_connection')
-    def test_authentication_only_no_message(self,factory):
-        self.assertEqual(check(),{'status':'SMTP_AUTHENTICATION_PASSED','emails_sent':0})
-        factory.return_value.open.assert_called_once();factory.return_value.close.assert_called_once()
-        factory.return_value.send_messages.assert_not_called()
+    def test_authentication_only_no_message(self, factory):
+        self.assertEqual(check(), {"status": "SMTP_AUTHENTICATION_PASSED", "emails_sent": 0})
+        self.assertEqual(factory.call_args.args, ("smtp.gmail.com", 587))
+        self.assertEqual(factory.call_args.kwargs["timeout"], 20)
+        self.assertEqual(mailers.default.timeout, 5)
+        factory.return_value.starttls.assert_called_once()
+        factory.return_value.login.assert_called_once_with("fixture@example.test", "abcdefghijklmnop")
+        factory.return_value.quit.assert_called_once()
+        factory.return_value.sendmail.assert_not_called()
 
-    @override_settings(EMAIL_HOST_PASSWORD='short')
-    @patch('accounts.mail_check.get_connection')
-    def test_wrong_gmail_secret_shape_does_not_attempt_login(self,factory):
-        self.assertEqual(check()['status'],'GMAIL_APP_PASSWORD_REQUIRED');factory.assert_not_called()
+    @override_settings(MAILERS=smtp_mailers("short"))
+    def test_wrong_gmail_secret_shape_does_not_attempt_login(self, factory):
+        self.assertEqual(check()["status"], "GMAIL_APP_PASSWORD_REQUIRED")
+        factory.assert_not_called()
 
-    @patch('accounts.mail_check.get_connection')
-    def test_errors_are_sanitized(self,factory):
-        for error,status in [(smtplib.SMTPAuthenticationError(535,b'private'),'SMTP_AUTHENTICATION_REJECTED'),
-                             (smtplib.SMTPServerDisconnected('private'),'SMTP_CONNECTION_FAILED')]:
-            factory.return_value.open.side_effect=error
-            result=check();self.assertEqual(result['status'],status);self.assertNotIn('private',str(result))
+    def test_errors_are_sanitized(self, factory):
+        for error, status in [(smtplib.SMTPAuthenticationError(535, b"private"), "SMTP_AUTHENTICATION_REJECTED"),
+                              (smtplib.SMTPServerDisconnected("private"), "SMTP_CONNECTION_FAILED")]:
+            factory.return_value.login.side_effect = error
+            result = check()
+            self.assertEqual(result["status"], status)
+            self.assertNotIn("private", str(result))
 
-    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
-    @patch('accounts.mail_check.get_connection')
-    def test_fake_backend_cannot_be_reported_as_smtp_success(self,factory):
-        self.assertEqual(check()['status'],'SMTP_BACKEND_REQUIRED');factory.assert_not_called()
+    @override_settings(MAILERS={"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend"}})
+    def test_fake_backend_cannot_be_reported_as_smtp_success(self, factory):
+        self.assertEqual(check()["status"], "SMTP_BACKEND_REQUIRED")
+        factory.assert_not_called()
+
+    @override_settings(DEBUG=False, IDENTITY_PUBLIC_URL="https://example.test")
+    def test_production_identity_still_requires_tls_and_a_host(self, factory):
+        self.assertEqual(mail_ready(), "https://example.test")
+        for missing in ({"use_tls": False}, {"host": ""}):
+            config = smtp_mailers()
+            config["default"]["OPTIONS"].update(missing)
+            with self.subTest(missing=missing), override_settings(MAILERS=config):
+                with self.assertRaisesMessage(ImproperlyConfigured, "TLS mail service"):
+                    mail_ready()
+        factory.assert_not_called()
 
 
 from django.test import TestCase,Client

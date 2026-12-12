@@ -77,13 +77,19 @@ NOWPAYMENTS_API_KEY = os.environ.get('WEB_NOWPAYMENTS_API_KEY', '')
 NOWPAYMENTS_IPN_SECRET = os.environ.get('WEB_NOWPAYMENTS_IPN_SECRET', '')
 NOWPAYMENTS_USDT_NETWORKS = os.environ.get('WEB_NOWPAYMENTS_USDT_NETWORKS', 'usdtbsc')
 BILLING_EMAIL_ENABLED = os.environ.get('WEB_BILLING_EMAIL_ENABLED', '0') == '1'
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.environ.get("WEB_EMAIL_HOST", "")
-EMAIL_PORT = int(os.environ.get("WEB_EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.environ.get("WEB_EMAIL_USER", "")
-EMAIL_HOST_PASSWORD = os.environ.get("WEB_EMAIL_PASSWORD", "")
-EMAIL_USE_TLS = os.environ.get("WEB_EMAIL_USE_TLS", "1") == "1"
-EMAIL_TIMEOUT = 5
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": os.environ.get("WEB_EMAIL_HOST", ""),
+            "port": int(os.environ.get("WEB_EMAIL_PORT", "587")),
+            "username": os.environ.get("WEB_EMAIL_USER", ""),
+            "password": os.environ.get("WEB_EMAIL_PASSWORD", ""),
+            "use_tls": os.environ.get("WEB_EMAIL_USE_TLS", "1") == "1",
+            "timeout": 5,
+        },
+    }
+}
 CAPACITY_TELEGRAM_BOT_TOKEN = os.environ.get('WEB_CAPACITY_TELEGRAM_BOT_TOKEN', '').strip()
 DEFAULT_FROM_EMAIL = os.environ.get("WEB_FROM_EMAIL", "noreply@example.invalid")
 PASSWORD_RESET_TIMEOUT = 1800

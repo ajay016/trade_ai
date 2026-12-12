@@ -20,7 +20,7 @@ PASSWORD='fixture-Customer-strong-password-8391'
 
 
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=True,REQUIRE_VERIFIED_EMAIL=True,
-    IDENTITY_EMAIL_ENABLED=True,EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    IDENTITY_EMAIL_ENABLED=True,
     MFA_ENCRYPTION_KEY=Fernet.generate_key().decode(),PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CustomerVerificationBrowserTests(StaticLiveServerTestCase):
     def test_signup_admin_resend_verification_and_customer_mfa(self):

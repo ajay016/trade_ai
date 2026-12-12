@@ -1,4 +1,4 @@
-Django>=5.2,<5.3
+Django>=6.1.4,<6.2
 nh3>=0.3.8,<0.4
 psycopg[binary]>=3.2,<4
 python-dotenv>=1,<2
