@@ -63,6 +63,7 @@ def validate_credentials(account, login, password):
 @sensitive_variables()
 @transaction.atomic
 def enroll(actor, account_id, login, password):
+    from .deletion_check import require_not_deleting
     account = account_access(actor, account_id)
     if account.environment not in ('demo','live') or not account.owner.is_active:
         raise ValidationError('An active customer MT5 account is required')
@@ -70,6 +71,7 @@ def enroll(actor, account_id, login, password):
     from .trial_release import require_available_for_setup
     require_available_for_setup(account_id)
     worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
+    require_not_deleting(account_id)
     if execution_busy(account.pk):raise ValidationError('Stop this account trading worker before changing its connection')
     prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)
     if prep.code not in READY_PREPARATIONS or worker.mode != 'mt5_readonly':
@@ -187,7 +189,8 @@ def run_connection(job):
     try:
         process = subprocess.run([str(settings.BASE_DIR.parent/'venv/Scripts/python.exe'),
                                   str(Path(__file__).with_name('enrollment_probe.py'))],
-            input=json.dumps(payload), text=True, capture_output=True, timeout=110 if job.get('discover_server') else 65, env=env,
+            input=json.dumps(payload), text=True, capture_output=True,
+            timeout=110 if job.get('discover_server') or job.get('deletion_workspace') else 65, env=env,
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         if process.returncode:
             return {'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}

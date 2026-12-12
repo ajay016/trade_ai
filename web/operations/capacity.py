@@ -40,6 +40,9 @@ def occupied(host):
 
 
 def fits(host, account):
+    from .deletion_check import physical_load
+    if physical_load(host) >= host.capacity:
+        return False
     if not ready_hosts(WorkerHost.objects.filter(pk=host.pk, enabled=True)).exists():
         return False
     booking = WindowsSeat.objects.filter(account=account).first()

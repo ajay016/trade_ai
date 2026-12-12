@@ -30,6 +30,8 @@ def control(actor,account_id,action,request_id,reason,*,source,own_account=False
         # from being activated concurrently by an administrator.
         get_user_model().objects.select_for_update().get(pk=account_owner_id)
     account=TradingAccount.objects.select_for_update().get(pk=account_id)
+    from .deletion_check import require_not_deleting
+    require_not_deleting(account_id)
     if action in ('start','resume','restart') and not self_service:
         from .entry_access import subscription_access
         access=subscription_access(account)

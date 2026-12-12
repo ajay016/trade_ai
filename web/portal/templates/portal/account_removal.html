@@ -1,6 +1,30 @@
-{% extends 'portal/panel_base.html' %}{% block title %}Delete {{ account.label }} · TradeHum{% endblock %}{% block panel_body %}<main id="content" class="focused-pane"><a href="/accounts/">← Accounts</a>
-<section class="panel focused-task"><h1>Delete {{ account.label }}?</h1><p>This permanently deletes this account’s saved credentials, trade reports, automation settings and history from TradeHum. Your broker account stays with your broker.</p>
-<p>TradeHum closes and removes the terminal it created for this account, then releases the Windows slot. You can check cleanup on Accounts. Your invoices and unpaid dues stay on your profile.</p>
-<form method="post">{% csrf_token %}<label>Type {{ account.label }} to confirm<input name="confirmation" required autocomplete="off"></label>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<div class="actions"><button class="panel-action danger" type="submit">Permanently delete account</button> <a class="panel-action" href="/accounts/">Cancel</a></div></form></section></main>{% endblock %}
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block title %}Delete {{ account.label }} · TradeHum{% endblock %}
+{% block page_styles %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=deletion1">
+<script src="{% static 'portal/account_removal.js' %}?v=1" defer></script>
+{% endblock %}
+{% block panel_body %}
+<main id="content" class="focused-pane"><a href="/accounts/">← Accounts</a>
+<section class="panel focused-task remove-account">
+<h1>Delete {{ account.label }}?</h1>
+{% if deleting %}
+<p role="status">Deletion check in progress. Account actions are locked. Follow progress on Accounts.</p>
+{% else %}
+<p>This permanently removes saved credentials, trade reports, automation settings and history from TradeHum. Your broker account stays with your broker. Your invoices and unpaid dues stay on your profile.</p>
+<p>TradeHum closes and removes the terminal it created for this account, then releases the Windows slot. You can check cleanup on Accounts.</p>
+{% if error %}<div class="error" role="alert"><strong>Account not deleted</strong><p>{{ error }}</p></div>{% endif %}
+<form method="post" data-delete-form>{% csrf_token %}
+<div id="delete-instruction">To confirm deletion, type the exact name shown below, including spaces and capital letters.</div>
+<strong class="delete-name" id="delete-name">{{ account.label }}</strong>
+<label>Account name to confirm
+<input name="confirmation" aria-label="Type {{ account.label }} to confirm" aria-describedby="delete-instruction delete-name delete-error" required autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+<p class="error" role="alert" id="delete-error" hidden>The name must match exactly. Check the spelling, spaces and capital letters.</p>
+<div class="actions"><button class="panel-action danger" type="submit">Permanently delete account</button>
+<a class="panel-action" href="/accounts/">Cancel</a></div>
+</form>
+<div role="status" class="deletion-progress" data-delete-status hidden>
+<strong>Deletion in progress</strong><p>Checking the account and removing its data. Please wait. We’ll show the result here or on Accounts.</p></div>
+{% endif %}
+</section></main>
+{% endblock %}

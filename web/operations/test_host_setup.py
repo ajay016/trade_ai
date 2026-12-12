@@ -95,6 +95,24 @@ class HostSetupTests(TestCase):
         self.assertEqual(self.client.post('/controllers/hosts/',{'name':'node','label':'Windows server','capacity':'2','concurrency':'1'}).status_code,302)
         self.assertContains(self.client.get('/controllers/hosts/'),'Windows server')
 
+    def test_resize_five_to_three_counts_bookings_but_ignores_parked_accounts(self):
+        from .models import TerminalSlot, WindowsSeat, ParkedTerminal
+        from .host_setup import machine_counts, machines_with_counts
+        host=save_host(self.root,'node','Windows',5,3)
+        for i in range(4):
+            slot=TerminalSlot.objects.create(host=host,name=f'slot{i}',terminal_path=f'C:/{i}/terminal64.exe')
+            if i>=2:
+                ParkedTerminal.objects.create(slot=slot,was_enabled=True)
+        for _ in range(3):
+            WindowsSeat.objects.create(host=host,owner=self.customer)
+        counts=machine_counts(machines_with_counts().get(pk=host.pk))
+        self.assertEqual((counts['installed'],counts['reserved'],counts['minimum']),(2,3,5))
+        with self.assertRaises(ValidationError):
+            resize_host(self.root,'node',3,5)
+        WindowsSeat.objects.filter(host=host).delete()
+        self.assertEqual(machine_counts(machines_with_counts().get(pk=host.pk))['minimum'],3)
+        self.assertEqual(resize_host(self.root,'node',3,5).capacity,3)
+
     def test_resize_rejects_stale_changes_customers_and_reserved_slots(self):
         from .models import TerminalSlot
         host=save_host(self.root,'node','Windows',2,1)

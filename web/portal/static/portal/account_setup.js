@@ -421,7 +421,23 @@ async function readAutomationCards() {
     const states=await response.json();
     for (const card of cards) {
       const data=states[card.dataset.accountHeartbeat];
-      if (!data) {showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'});continue;}
+      if (data?.deleting || !data) {
+        const item = card.closest('.broker-card');
+        if (item) {
+          const state = document.createElement('div');
+          state.className = 'deletion-progress';
+          state.setAttribute('role','status');
+          state.dataset.checkingDeletion = '';
+          state.textContent = data?.deleting ? 'Checking before deletion. Account actions are locked.' : 'This account is no longer available.';
+          const heading = document.createElement('h3');
+          heading.textContent = item.querySelector('h3')?.textContent || 'Account';
+          item.replaceChildren(heading, state);
+          continue;
+        }
+        if (data?.deleting) { location.replace('/accounts/'); return; }
+        showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'});
+        continue;
+      }
       const scope=card.closest('.account-automation');
       const resume=scope.querySelector('[data-account-resume]');
       if (resume?.dataset.busy==='true' || (resume?.dataset.actionVersion || '0')!==versions.get(card)) continue;
@@ -519,3 +535,23 @@ function showAccountHealth(card,data,hidden=false) {
 }
 refreshAutomationCards();
 setInterval(refreshAutomationCards,15000);
+
+// Only refresh while the server still owns a deletion check or a cleanup job.
+let readingRemoval = false;
+setInterval(async () => {
+  const selector = '[data-checking-deletion],[data-terminal-cleanup]';
+  if (readingRemoval || document.hidden || !document.querySelector(selector) ||
+      document.querySelector('dialog[open], .table-filters:focus-within')) return;
+  readingRemoval = true;
+  try {
+    const url = location.href;
+    const response = await fetch(url,{cache:'no-store', credentials:'same-origin'});
+    if (url !== location.href || response.redirected) return;
+    if (response.status === 404) { location.replace('/accounts/'); return; }
+    if (!response.ok) return;
+    const fresh = new DOMParser().parseFromString(await response.text(),'text/html');
+    const signature = doc => Array.from(doc.querySelectorAll(selector),el=>el.textContent.trim()).join('|');
+    if (signature(document) !== signature(fresh)) location.replace(url);
+  } catch { /* A temporary network error must never re-enable a deleted account. */ }
+  finally { readingRemoval = false; }
+}, 5000);

@@ -550,6 +550,12 @@ class PageError(Exception):
 
 
 def _account_edit_redirect(request, account, *, inline=False):
+    from operations.deletion_check import pending, BUSY
+    if pending().filter(account=account).exists():
+        if inline:
+            return JsonResponse({'error': BUSY}, status=409)
+        messages.error(request, BUSY)
+        return redirect('/accounts/')
     if request.user.is_superuser:
         return None
     required = _account_plan_redirect(request)
@@ -1356,6 +1362,10 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 if (row['access_notice'] or {}).get('unselected'):
                     row['activated']=False
         if page=='accounts':
+            from operations.deletion_check import pending
+            deleting = {str(k) for k in pending().filter(account_id__in=keys).values_list('account_id', flat=True)}
+            for row in displayed:
+                row['deleting'] = str(row['id']) in deleting
             from operations.models import BrokerEnrollment, TerminalCleanup
             if not account_id:
                 subject = selected_customer or request.user
@@ -1533,6 +1543,9 @@ def account_removal(request,account_id):
     from django.shortcuts import get_object_or_404
     from trading.models import TradingAccount
     from trading.account_removal import confirm_removal
+    from operations.deletion_check import pending
+    from django.core.exceptions import ObjectDoesNotExist
+    from django.db.models.deletion import ProtectedError
     account=get_object_or_404(TradingAccount.visible_to(request.user),pk=account_id)
     error=None
     if request.method=='POST':
@@ -1548,7 +1561,14 @@ def account_removal(request,account_id):
             return redirect('/accounts/')
         except ValidationError as exc:
             error=' '.join(exc.messages)
-    return render(request,'portal/account_removal.html',{'account':account,'error':error})
+        except ProtectedError:
+            error='Another operation still uses this account. Contact support to check the linked records.'
+        except ObjectDoesNotExist:
+            if not TradingAccount.visible_to(request.user).filter(pk=account_id).exists():
+                return redirect('/accounts/')
+            error='The account connection is incomplete. Review the connection before deleting.'
+    return render(request,'portal/account_removal.html',{'account':account,'error':error,
+        'deleting':pending().filter(account_id=account_id).exists()})
 
 @never_cache
 @require_http_methods(['GET'])
@@ -1564,7 +1584,11 @@ def account_activity(request,account_id=None):
     if not 0<len(keys)<=100:return HttpResponse('Use 1â€“100 account IDs',status=400)
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
-    return JsonResponse(activities(TradingAccount.visible_to(request.user).filter(pk__in=ids).select_related('owner'),viewer=request.user))
+    from operations.deletion_check import pending
+    states=activities(TradingAccount.visible_to(request.user).filter(pk__in=ids).select_related('owner'),viewer=request.user)
+    for key in pending().filter(account_id__in=states.keys()).values_list('account_id',flat=True):
+        states[str(key)]['deleting']=True
+    return JsonResponse(states)
 
 
 @never_cache

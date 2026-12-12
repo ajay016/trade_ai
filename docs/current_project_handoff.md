@@ -1,3 +1,15 @@
+## 12 December · Account deletion and local customer reset
+
+The final combined run on isolated PostgreSQL passed all 122 targeted tests in 371.444 seconds, with zero skips. It included four Chromium journeys, a disposable Windows MT5 installation with locked-file retry and restart, and remote protocol tests. No orders were sent by these checks. The earlier browser runs caught two incorrect test selectors. The spacing measurement now targets the visible panel and the disabled button assertion includes hidden elements. Both JavaScript syntax checks passed. The full unrelated product suite was not run. See [commands](project_commands.md) and [changed files](project_file_map.md).
+
+The local database initially had no free terminal slots. The main host had three occupied and two reserved, and the second host had one reserved. Both highlighted demo registrations belonged to the owner and had already given up their slots. No deletion had been queued. Verification tried to reclaim a reserved slot and surfaced a registration message.
+
+The owner requested removal of all local customer profiles while retaining the admin and its registrations. Removed seven non-admin profiles, nine customer sessions, six sandbox invoices and their associated sandbox data, reservations and two registrations. One stopped registration failed broker authentication. Its latest observation was stale. The explicitly requested local reset removed its local data after checking the exact customer, stopped process, absence of live leases, acknowledged commands and private path. Current broker exposure was unverified. No broker orders were sent or closed. The ordinary portal and owner CLI still reject failed checks.
+
+Verified one admin with four registrations, zero customer registrations, zero bookings and zero cleanup jobs. Both removed registrations had no remaining private terminal, workspace, manifest, session lock, matching process, service or scheduled task. Shared host services remain. Main host now has two occupied and three free. Second host has one free. A rolled-back resize to three succeeded. Saved main-host limit remains five.
+
+Stopped managed terminals get a short, read-only check without reclaiming customer reservations. The UI shows the exact name, protects the submit action, distinguishes a rejected request from pending cleanup, and hides other actions during verification. Host cleanup retains the installation record until verified deletion. Imported installations are preserved. No changes to production, broker orders or trading policy. The updated remote agent still needs publication, installation and a disposable demo test on a second Windows machine.
+
 ## 12 December · Empty Accounts directory
 
 All 35 targeted tests passed on rerun, including six Chromium journeys. The initial pagination assertion ran before the ten old cards were replaced. The revised assertion waits for exactly one serial, #11. Both changed JavaScript files passed `node --check`.

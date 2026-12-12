@@ -1,8 +1,9 @@
 {% load presentation %}
 <section class="panel accounts-directory{% if selected_customer %} customer-accounts-directory{% endif %}" id="account-directory">
-{% for removal in terminal_cleanups %}<div class="notice" role="status"><strong>{% row_number cleanup_page forloop.counter0 %}. {{ removal.label }} · Deleting terminal</strong>
+{% for removal in terminal_cleanups %}<div class="deletion-progress" data-terminal-cleanup="{{ removal.pk }}" role="status"><strong>{% row_number cleanup_page forloop.counter0 %}. {{ removal.label }} · Deleting terminal</strong>
+<p>This account has been removed from trading. All account actions are disabled.</p>
 <p>{% if removal.issue == 'ownership' %}Cleanup paused because the folder could not be confirmed as exclusive to this account. Contact support. The slot stays reserved.
-{% elif removal.issue %}Windows could not finish removing the terminal. TradeHum will retry automatically while the host is running.
+{% elif removal.issue == 'files' %}Windows could not finish removing the terminal. TradeHum will retry automatically while the host is running.
 {% else %}The Windows host will close the dedicated terminal, remove its files and release the slot.{% endif %}</p></div>{% endfor %}{% include "portal/pagination.html" with paging=cleanup_page %}
 {% if directory_empty %}
   {% include 'portal/accounts_empty.html' %}
@@ -22,6 +23,10 @@
 <div class="broker-cards" data-card-row>
 {% for account in accounts %}
 <article class="broker-card {% if account.environment == 'live' %}real-card{% endif %}">
+  {% if account.deleting %}
+  <h3>{{ account.label }}</h3><div class="deletion-progress" data-checking-deletion role="status"><strong>Checking before deletion</strong>
+  <p>Account actions are locked while TradeHum checks MT5 for open positions and pending orders.</p></div>
+  {% else %}
   {% if selected_customer %}<div class="customer-account-identity">{% endif %}<header><span class="broker-mark" aria-hidden="true">{{ account.broker|first|upper }}</span>
   <span class="type-chip">{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span>
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
@@ -30,6 +35,7 @@
   {% if account.partner_status or account.access_notice.can_recheck_partner %}<p class="card-state is-verified" data-affiliation-verified {% if account.partner_status != 'verified' %}hidden{% endif %}>Exness partner verified</p>{% endif %}
   {% if selected_customer %}</div>{% endif %}{% if not account.setup_state %}{% include 'portal/account_controls.html' %}{% endif %}
   <footer data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %}><a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a class="panel-action" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>
+  {% endif %}
 </article>
 {% endfor %}
 {% if not selected_customer %}<a class="new-account-tile" href="{% url 'account-register' %}"><span aria-hidden="true">＋</span><strong>Register another account</strong><small>Select a broker and enter your server</small></a>{% endif %}

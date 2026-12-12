@@ -39,6 +39,82 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
         return [Path(prepare(self.root, acct.pk, self.template.pk)['terminal_path'])
                 for acct in (self.a, self.b)]
 
+    def parked_with_full_bookings(self):
+        from .models import AccountConfiguration, AccountWorker, BrokerEnrollment, WindowsSeat
+        target, peer = self.prepare_pair()
+        slot = self.a.terminalpreparation.slot
+        AccountWorker.objects.filter(pk=self.a.pk).update(slot=slot)
+        ParkedTerminal.objects.create(slot=slot,was_enabled=True)
+        WindowsSeat.objects.create(owner=self.root,host=self.h)
+        row=BrokerEnrollment.objects.create(account=self.a,host=self.h,protected_secret=b'test',verified_at=timezone.now())
+        AccountConfiguration.objects.create(actor=self.root,account=self.a,manifest={},digest='x'*64,
+            state='APPROVED',enrollment_version=row.version)
+        self.client.force_login(self.root)
+        return target, peer
+
+    @skipUnless(os.name == 'nt','Windows deletion probe')
+    def test_parked_deletion_on_fully_booked_machine_locks_actions_and_leaves_reservations(self):
+        from .deletion_check import pending, physical_load
+        from .models import WindowsSeat
+        target, peer = self.parked_with_full_bookings()
+        account = self.a.pk
+        root = self.folder/'runtime'
+        private=root/'workspaces'/str(account)
+        private.mkdir(parents=True)
+        (private/'binding.json').write_text('{}')
+        (root/'configs').mkdir()
+        config=root/'configs'/f'{account}.{"f"*64}.json'
+        config.write_text('{}')
+        other=root/'configs'/f'{self.b.pk}.json'
+        other.write_text('{}')
+        def read_only(job):
+            self.assertTrue(pending().filter(account=self.a).exists())
+            self.assertEqual(physical_load(self.h),2)
+            self.assertEqual(Path(job['terminal_path']),target)
+            self.assertEqual(WindowsSeat.objects.get().owner,self.root)
+            with self.assertRaisesMessage(ValidationError,'Deletion is already'):
+                reclaim(account)
+            with self.assertRaisesMessage(ValidationError,'Deletion is already'):
+                control(self.root,account,'start',uuid4(),'Concurrent activation',source='web')
+            locked=self.client.get(f'/users/{self.user.public_id}/accounts/')
+            self.assertContains(locked,'Checking before deletion')
+            self.assertNotContains(locked,f'/accounts/{account}/delete/')
+            self.assertTrue(self.client.get(f'/accounts/activity/?account={account}').json()[str(account)]['deleting'])
+            return dict(status='DEMO_LOGIN_VERIFIED',orders_sent=0,snapshot=dict(positions=0,pending=0))
+        with override_settings(ACCOUNT_RUNTIME_ROOT=root), patch('operations.deletion_check.stop_terminal'), patch(
+                'operations.terminal_cleanup.stop_terminal'), patch('operations.enrollment.run_connection',side_effect=read_only):
+            response=self.client.post(f'/accounts/{account}/delete/',{'confirmation':self.a.label})
+        self.assertRedirects(response,'/accounts/',fetch_redirect_response=False)
+        self.assertFalse(TradingAccount.objects.filter(pk=account).exists())
+        self.assertFalse(target.parent.exists() or config.exists() or private.exists())
+        self.assertTrue(peer.exists() and other.exists())
+        self.assertEqual(WindowsSeat.objects.get().owner,self.root)
+        self.assertFalse(TerminalCleanup.objects.exists())
+        self.assertEqual(physical_load(self.h),1)
+
+    @skipUnless(os.name == 'nt','Windows deletion probe')
+    def test_deletion_failure_keeps_account_and_returns_actionable_error(self):
+        from .deletion_check import pending
+        from .models import AccountWorker
+        target, _ = self.parked_with_full_bookings()
+        url=f'/accounts/{self.a.pk}/delete/'
+        with patch('operations.enrollment.run_connection') as probe,patch('operations.deletion_check.stop_terminal'):
+            self.assertContains(self.client.post(url,{'confirmation':'incorrect'}),'Account not deleted')
+            probe.assert_not_called()
+            for facts, text in [
+                    (dict(status='BROKER_LOGIN_REJECTED'),'rejected the saved login'),
+                    (dict(status='DEMO_LOGIN_VERIFIED',orders_sent=0,snapshot=dict(positions=1,pending=2)),'Open positions: 1'),
+                    (dict(status='DEMO_LOGIN_VERIFIED',orders_sent=0,snapshot=dict(positions=False,pending=0)),'could not verify'),
+                    (dict(status='LIVE_LOGIN_VERIFIED',orders_sent=0,snapshot=dict(positions=0,pending=0)),'could not verify')]:
+                probe.return_value=facts
+                result=self.client.post(url,{'confirmation':self.a.label})
+                self.assertContains(result,text)
+                self.assertNotContains(result,'prepare access')
+                self.assertFalse(pending().exists())
+                self.assertIsNone(AccountWorker.objects.get(pk=self.a.pk).lease_until)
+                self.assertTrue(target.exists())
+                self.assertFalse(TerminalCleanup.objects.exists())
+
     def test_disabled_slot_can_be_reused_but_reactivation_respects_machine_limit(self):
         target, peer = self.prepare_pair()
         slot = self.a.terminalpreparation.slot

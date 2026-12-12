@@ -20,7 +20,7 @@ def check(action, manifest):
     config = AccountConfiguration.objects.get(account_id=manifest['binding']['account_id'],
                                               check_token__isnull=False, manifest=manifest)
     host = connection(config.account_id)
-    if not host or not host.worker_id or action not in ('prepare','reconcile','activate'):
+    if not host or not host.worker_id or action not in ('prepare','reconcile','activate','delete_check'):
         raise ValidationError('ACCOUNT_REMOTE_HOST_UNAVAILABLE')
     job = HostCheck.objects.create(config=config, token=config.check_token, worker_id=host.worker_id,
                                   action=action, expires_at=config.check_until)
@@ -75,7 +75,7 @@ def terminal_activation(row):
 def work(row, worker_id, data):
     now=timezone.now()
     jobs=HostCheck.objects.filter(worker_id=worker_id,config__account=row.account,
-        expires_at__gt=now,result__isnull=True,config__enrollment_version=row.version)
+        expires_at__gt=now,result__isnull=True,config__enrollment_version=row.version).exclude(action='delete_check')
     if data.get('action')=='result':
         from uuid import UUID
         try:

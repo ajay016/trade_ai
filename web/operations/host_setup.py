@@ -10,22 +10,27 @@ def machines_with_counts():
     from django.db.models import Count, Exists, OuterRef, Subquery
     from django.db.models.functions import Coalesce
     from .capacity import accepting_hosts
+    from .deletion_check import pending
     from .models import TerminalSlot, WindowsSeat
     # Count independently; joining both one-to-many relations multiplies seats by slots.
     installed = TerminalSlot.objects.filter(host_id=OuterRef('pk'),parked__isnull=True)
     reserved = WindowsSeat.objects.filter(host_id=OuterRef('pk'))
-    def count_per_host(rows):
-        return Coalesce(Subquery(rows.order_by().values('host_id').annotate(n=Count('pk')).values('n')),0)
+    checking = pending().filter(account__terminalpreparation__slot__host_id=OuterRef('pk'),
+                                account__terminalpreparation__slot__parked__isnull=False)
+    def count_per_host(rows, field='host_id'):
+        return Coalesce(Subquery(rows.order_by().values(field).annotate(n=Count('pk')).values('n')),0)
     return WorkerHost.objects.select_related('hostconnection').annotate(
         installed=count_per_host(installed), reserved=count_per_host(reserved),
+        checking=count_per_host(checking, 'account__terminalpreparation__slot__host_id'),
         accepts_bookings=Exists(accepting_hosts().filter(pk=OuterRef('pk'))))
 
 
 def machine_counts(host):
     committed = host.installed + host.reserved
+    minimum = max(1, committed, host.installed + host.checking, host.concurrency)
     return dict(installed=host.installed, reserved=host.reserved, committed=committed,
-                available=max(0,host.capacity-committed) if host.accepts_bookings else 0,
-                unused=max(0,host.capacity-committed), minimum=max(1,committed,host.concurrency), accepts_bookings=host.accepts_bookings)
+                available=max(0,host.capacity-committed) if host.accepts_bookings else 0, checking=host.checking,
+                unused=max(0,host.capacity-committed), minimum=minimum, accepts_bookings=host.accepts_bookings)
 
 
 def inventory_slots():
@@ -70,7 +75,8 @@ def resize_host(actor, name, capacity, previous):
     if not host or host.capacity != previous:
         raise ValidationError('The host or its slot limit has changed. Refresh before saving.')
     from .capacity import occupied
-    minimum = max(1, occupied(host), host.concurrency)
+    from .deletion_check import physical_load
+    minimum = max(1, occupied(host), physical_load(host), host.concurrency)
     if not minimum <= capacity <= 300:
         raise ValidationError(f'Choose a limit between {minimum} and 300 to cover existing slots and concurrent checks.')
     host.capacity = capacity

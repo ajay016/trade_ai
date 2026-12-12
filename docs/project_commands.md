@@ -1,3 +1,28 @@
+## 12 December · Removing a trading account and adjusting Windows capacity
+
+Use **Accounts → Delete account** for a disposable registration. Match the highlighted name exactly. During the check the form is locked. A rejected check leaves the registration intact. After acceptance the directory either confirms deletion or shows terminal cleanup until the host confirms. Check **Windows hosting → Windows terminal slots** for the affected installation. An offline host needs to reconnect with the updated worker. Never clear another account's folder to free capacity.
+
+On **Windows hosting → Windows terminal limits → Edit terminal limit**, review occupied slots, reservations and concurrent checks. A parked registration keeps its private installation without occupying a slot. A deletion check can temporarily require physical capacity. Saving a smaller limit never evicts other users.
+
+Optional owner equivalents from `trade_ai/web` with the web virtual environment active follow. Replace each placeholder. The last two commands change state. The last one permanently deletes the specified registration if its checks pass.
+
+```powershell
+python manage.py product_host_setup list --owner OWNER_USERNAME
+python manage.py product_host_setup resize --owner OWNER_USERNAME --name MACHINE_ID --previous OLD_LIMIT --capacity NEW_LIMIT
+python manage.py product_account_delete --owner OWNER_USERNAME --account ACCOUNT_UUID --confirm-label "EXACT ACCOUNT NAME"
+```
+
+For regression tests, open the repository root in VS Code, select the web Python interpreter and use a PowerShell terminal. The test runner needs the isolated PostgreSQL cluster on port 55438 and Chromium. The optional environment variable identifies a trusted MT5 base executable for a temporary unsigned-in portable copy. Never point the test at a customer installation. Without this setting the Windows process acceptance test is skipped.
+
+```powershell
+node --check web/portal/static/portal/account_setup.js
+node --check web/portal/static/portal/account_removal.js
+$env:SIGNALDESK_TEST_MT5_BASE = 'FULL_PATH_TO_APPROVED_BASE\terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits portal.test_browser.TemplateBrowserTests.test_account_actions_have_distinct_visible_targets_at_each_width operations.test_host_setup operations.test_terminal_cleanup trading.test_account_lifecycle operations.test_capacity_reservations operations.test_enrollment operations.test_worker_release --parallel 1 -v 2
+```
+
+Expect the test summary to say `OK`. This suite exercises isolated rows, simulated broker observations, local Windows process cleanup and authenticated host protocol fixtures. It does not exercise a connected second Windows machine.
+
 ## 12 December · Empty Accounts layout
 
 Run in VS Code PowerShell at the repository root with the web virtual environment, Playwright Chromium and isolated test PostgreSQL available.

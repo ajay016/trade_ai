@@ -1,4 +1,4 @@
-{% extends 'portal/panel_base.html' %}{% load presentation static %}{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=account-actions6">{% endblock %}{% block panel_body %}<main id="content" class="hosting-page">
+{% extends 'portal/panel_base.html' %}{% load presentation static %}{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=deletion1">{% endblock %}{% block panel_body %}<main id="content" class="hosting-page">
 <header class="page-heading"><div><a href="{% url 'hosting-overview' %}">Windows hosting</a><h1>{{ title }}</h1></div></header>
 {% for message in messages %}<div role="{% if message.level >= 40 %}alert{% else %}status{% endif %}" class="notice">{{ message }}</div>{% endfor %}
 {% include hosting_template %}

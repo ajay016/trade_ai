@@ -55,7 +55,7 @@ def confirm_removal(actor, account, label):
     """The panel and the owner CLI both refresh the approved account's broker evidence."""
     from operations.account_configuration import reconcile
     from operations.automation import preset_for
-    from operations.terminal_capacity import verification_slot
+    from operations.deletion_check import check_and_remove
     from .account_lock import account_change
 
     with account_change(account.pk):
@@ -63,19 +63,19 @@ def confirm_removal(actor, account, label):
         if not actor.is_active or label != account.label:
             raise ValidationError('Type the account label to confirm deletion.')
         cfg = op.AccountConfiguration.objects.filter(account=account, state='APPROVED').first()
-        if cfg:
-            with verification_slot(account.pk):
+        if cfg and op.TerminalPreparation.objects.filter(pk=account.pk).exclude(code='EXISTING_OBSERVER_PREPARED').exists():
+            cleanup = check_and_remove(actor, account, cfg, label)
+        else:
+            if cfg:
                 checked = reconcile(preset_for(account).actor, account.pk, cfg.pk)
                 if checked.recovery_result.get('status') != 'ACCOUNT_RECONCILED_START_SEPARATELY':
-                    raise ValidationError(checked.code)
-                cleanup = _remove(actor, account.pk, label)
-        else:
+                    raise ValidationError('The broker check failed. Review the account connection before deleting.')
             cleanup = _remove(actor, account.pk, label)
     return bool(cleanup and op.TerminalCleanup.objects.filter(pk=cleanup.pk).exists())
 
 
 @transaction.atomic
-def _remove(actor,account_id,confirmed):
+def _remove(actor,account_id,confirmed,*,verified_config=None):
     account=TradingAccount.visible_to(actor).select_for_update().get(pk=account_id)
     if not actor.is_active or confirmed!=account.label:
         raise ValidationError('Type the account label to confirm deletion.')
@@ -89,10 +89,11 @@ def _remove(actor,account_id,confirmed):
             or op.BrokerEnrollment.objects.filter(account=account,lease_until__gt=now).exists()
             or (worker and worker.lease_until and worker.lease_until > now)):
         raise ValidationError('Disable automation and wait for this account’s checks and workers to finish.')
-    if op.ExecutionCommand.objects.filter(account=account,state__in=('dispatching','uncertain')).exists():
+    if (op.ExecutionCommand.objects.filter(account=account,state__in=('dispatching','uncertain')).exists()
+            or op.CloseAllGrant.objects.filter(command__account=account,command__state='queued').exists()):
         raise ValidationError('Reconcile the outstanding broker command before deletion.')
     cfg=op.AccountConfiguration.objects.filter(account=account,state='APPROVED').first()
-    if cfg:
+    if cfg and cfg.pk != verified_config:
         from django.utils.dateparse import parse_datetime
         result=cfg.recovery_result
         checked=parse_datetime(result.get('checked_at','')) if result.get('checked_at') else None
@@ -101,6 +102,12 @@ def _remove(actor,account_id,confirmed):
             raise ValidationError('A fresh, flat broker recovery is required before deleting this account.')
     if op.TerminalTransfer.objects.filter(account=account,finished_at=None).exists():
         raise ValidationError('Complete or roll back this account transfer before deletion.')
+    return _erase_records(account)
+
+
+def _erase_records(account):
+    """Purge the locked registration and durably queue its private files in the same transaction."""
+    now = timezone.now()
     slot_ids=set(op.AccountWorker.objects.filter(account=account,slot__isnull=False).values_list('slot_id',flat=True))
     prep = op.TerminalPreparation.objects.select_for_update().filter(account=account).first()
     cleanup = None

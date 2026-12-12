@@ -875,17 +875,24 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('[data-remove]').first).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
         self.go(f'/accounts/{self.account.pk}/delete/')
         submit = self.page.get_by_role('button', name='Permanently delete account')
+        expect(self.page.locator('#delete-name')).to_have_text('Alice account')
+        expect(submit).to_be_disabled()
         self.page.get_by_label('Type Alice account to confirm').fill('Wrong label')
-        submit.click()
+        expect(submit).to_be_disabled()
         alert = self.page.get_by_role('alert')
         for theme in ('reference', 'jade'):
+            self.page.get_by_label('Type Alice account to confirm').fill('Wrong label')
             self.page.evaluate('theme => document.documentElement.dataset.panelTheme = theme', theme)
             self.page.mouse.move(0, 0)
             expect(alert).to_be_visible()
-            for element in (alert, submit):
-                expect(element).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
-                expect(element).to_have_css('color', 'rgb(133, 26, 21)')
-                expect(element).to_have_css('opacity', '1')
+            expect(alert).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
+            expect(alert).to_have_css('color', 'rgb(133, 26, 21)')
+            self.page.get_by_label('Type Alice account to confirm').fill('Alice account')
+            expect(submit).to_be_enabled()
+            expect(alert).to_be_hidden()
+            expect(submit).to_have_css('background-color', 'rgba(240, 43, 31, 0.1)')
+            expect(submit).to_have_css('color', 'rgb(133, 26, 21)')
+            expect(submit).to_have_css('opacity', '1')
             submit.hover()
             expect(submit).to_have_css('background-color', 'rgba(240, 43, 31, 0.18)')
             self.page.mouse.move(0, 0)
@@ -898,6 +905,12 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         folder = Path(__file__).resolve().parents[2]/'data/product_platform/browser/account-actions'
         folder.mkdir(parents=True, exist_ok=True)
         self.page.locator('.focused-task').screenshot(path=str(folder/'delete-validation.png'), animations='disabled')
+        self.page.locator('[data-delete-form]').evaluate("form=>form.addEventListener('submit',event=>event.preventDefault())")
+        submit.click()
+        submitted = self.page.locator('[data-delete-form] button[type=submit]')
+        expect(submitted).to_be_disabled()
+        expect(submitted).to_be_hidden()
+        expect(self.page.locator('[data-delete-status]')).to_contain_text('Deletion in progress')
         self.assertTrue(self.db(lambda: TradingAccount.objects.filter(pk=self.account.pk).exists()))
 
     def test_signin_error_tint_in_light_and_dark(self):
@@ -1917,7 +1930,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_windows_host_setup_browser_and_unchanged_limits(self):
         from operations.models import WorkerHost
+        from django.urls import reverse
         self.login('owner');self.go('/controllers/')
+        self.go(reverse('host-setup'))
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            gap = self.page.locator('.hosting-shortcuts').evaluate('el=>el.parentElement.querySelector("section.panel").getBoundingClientRect().top-el.getBoundingClientRect().bottom')
+            self.assertGreaterEqual(gap,16)
+        self.page.set_viewport_size({'width':1440,'height':900})
+        self.go('/controllers/')
         self.page.get_by_role('link',name='Manage Windows hosting',exact=True).click()
         self.go('/accounts/')
         self.page.locator('main').get_by_role('link',name='Windows terminal slots',exact=True).click()

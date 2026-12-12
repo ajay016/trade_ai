@@ -77,6 +77,94 @@ class RemoteHostTests(PreparationFixtures,TestCase):
     def post(self,**data):
         return sync(self.h.pk,self.worker,json.dumps(data).encode())
 
+    def test_remote_terminal_removal_requires_current_claim_and_retries_failure(self):
+        from .models import TerminalCleanup, TerminalSlot
+        from trading.account_removal import confirm_removal
+        self.redeem()
+        provisioning.prepare(self.root,self.a.pk,self.template.pk)
+        slot=self.a.terminalpreparation.slot_id
+        self.assertTrue(confirm_removal(self.root,self.a,self.a.label))
+        request=dict(account=str(self.a.pk),slot=str(slot))
+        self.assertEqual(self.post(action='list')['cleanups'],[request])
+        with self.assertRaises(Rejected):
+            self.post(action='confirm_cleanup',claim='stale',**request)
+        claim=self.post(action='claim_cleanup',**request)['claim']
+        self.assertNotIn('cleanups',self.post(action='list'))
+        self.assertEqual(self.post(action='cleanup_failed',claim=claim,**request)['status'],'RETRY')
+        self.assertFalse(TerminalSlot.objects.get(pk=slot).enabled)
+        TerminalCleanup.objects.update(retry_at=timezone.now())
+        current=self.post(action='claim_cleanup',**request)['claim']
+        with self.assertRaises(Rejected):
+            self.post(action='confirm_cleanup',claim=claim,**request)
+        self.assertEqual(self.post(action='confirm_cleanup',claim=current,**request)['status'],'REMOVED')
+        self.assertFalse(TerminalSlot.objects.filter(pk=slot).exists())
+        self.assertFalse(TerminalCleanup.objects.exists())
+
+    def test_remote_agent_cleans_only_the_claimed_terminal_and_its_runtime_files(self):
+        from unittest.mock import Mock, patch
+        from . import remote_agent
+        agent=object.__new__(remote_agent.Agent)
+        agent.post=Mock(return_value={'status':'CLEANUP_AUTHORIZED','claim':'a'})
+        agent.children,agent.checks,agent.next_start,agent.next_observe={},{},{},{}
+        account=str(self.a.pk)
+        terminal=self.folder/'terminals'/self.a.pk.hex/'terminal64.exe'
+        terminal.parent.mkdir(parents=True)
+        terminal.write_bytes(b'fixture')
+        workspaces=self.folder/'workspaces'
+        (workspaces/account).mkdir(parents=True)
+        peer=workspaces/str(self.b.pk)
+        peer.mkdir()
+        with patch.object(remote_agent,'ROOT',self.folder),patch.object(remote_agent,'TERMINALS',terminal.parent.parent),patch(
+                'operations.terminal_process.stop_terminal') as stop:
+            agent.cleanup(account,{'slot':str(uuid4())})
+        stop.assert_called_once_with(terminal)
+        self.assertFalse(terminal.parent.exists() or (workspaces/account).exists())
+        self.assertTrue(peer.exists())
+        self.assertEqual([call.args[0] for call in agent.post.call_args_list],['claim_cleanup','confirm_cleanup'])
+        self.assertEqual(agent.post.call_args.kwargs['claim'],'a')
+
+    def test_remote_deletion_check_is_bound_to_the_enrolled_account(self):
+        from .models import AccountConfiguration
+        from .deletion_check import begin,release
+        from worker_gateway.models import HostCheck
+        from django.conf import settings
+        self.redeem()
+        account=str(self.a.pk)
+        raw=json.dumps([self.a.broker.lower(),self.a.server.lower(),'12345']).encode()
+        self.a.identity_fingerprint=hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(),raw,hashlib.sha256).hexdigest()
+        self.a.save()
+        provisioning.prepare(self.root,self.a.pk,self.template.pk)
+        enrollment.enroll(self.user,self.a.pk,'12345','test-only-password')
+        login=self.post(action='credentials',account=account)
+        result=dict(status='DEMO_LOGIN_VERIFIED',orders_sent=0,snapshot=dict(positions=0,pending=0))
+        self.post(action='observation',account=account,version=login['version'],token=login['token'],result=result)
+        cfg=AccountConfiguration.objects.create(account=self.a,actor=self.root,state='APPROVED',digest='a'*64,
+            manifest={},enrollment_version=login['version'])
+        original,token,_,_,remote=begin(self.a.pk,cfg.pk)
+        self.assertTrue(remote)
+        job=HostCheck.objects.create(config=cfg,worker_id=self.worker,token=token,action='delete_check',
+                                     expires_at=timezone.now()+timedelta(seconds=30))
+        request={'account':account,'job':str(job.pk)}
+        listing=self.post(action='list')
+        self.assertNotIn(account,listing['accounts'])
+        self.assertEqual(listing['deletion_checks'],[request])
+        with self.assertRaises(Rejected):
+            self.post(action='credentials',account=account)
+        with self.assertRaises(Rejected):
+            self.post(action='claim_delete_check',account=str(self.b.pk),job=str(job.pk))
+        probe=self.post(action='claim_delete_check',**request)
+        self.assertEqual(probe['host'],str(self.h.pk))
+        self.assertEqual(probe['account'],account)
+        self.assertNotIn('deletion_checks',self.post(action='list'))
+        with self.assertRaises(Rejected):
+            self.post(action='claim_delete_check',**request)
+        self.post(action='delete_check_result',result={**result,'extra':'never saved'},**request)
+        job.refresh_from_db()
+        self.assertEqual(job.result,result)
+        release(original,token)
+        with self.assertRaises(Rejected):
+            self.post(action='delete_check_result',result=result,**request)
+
     def test_scope_rotation_replay_and_revocation(self):
         key=self.redeem()
         with self.assertRaises(Rejected):

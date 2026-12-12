@@ -20,6 +20,8 @@ from .terminal_cleanup import stop_terminal
 
 @transaction.atomic
 def reclaim(account_id):
+    from .deletion_check import require_not_deleting
+    require_not_deleting(account_id)
     from .trial_release import require_available_for_setup
     require_available_for_setup(account_id)
     prep = TerminalPreparation.objects.filter(pk=account_id, slot__parked__isnull=False).values('slot_id','slot__host_id').first()

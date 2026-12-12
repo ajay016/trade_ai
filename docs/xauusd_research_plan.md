@@ -1,3 +1,7 @@
+## 12 December · Account retirement
+
+Local cleanup uses a read-only broker observation for stopped, approved private terminals. It grants no trading rights. No changes to signal interpretation, strategy, sizing, entry or exit logic. The remaining deployment check uses a disposable demo registration on an updated remote worker and verifies that another account stays operational.
+
 ## 12 December · Accounts presentation
 
 The empty Accounts directory now guides first registration and keeps search recovery separate. This is a portal change only. Research, execution and broker acceptance gates remain unchanged.

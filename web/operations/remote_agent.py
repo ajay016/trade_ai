@@ -305,7 +305,15 @@ class Agent:
                 try:
                     future.result()
                 except Exception as exc:
-                    logging.warning('Trial terminal release deferred: %s', type(exc).__name__)
+                    logging.warning('Terminal maintenance deferred: %s', type(exc).__name__)
+        for field, method in [('deletion_checks',self.deletion_check), ('cleanups',self.cleanup)]:
+            for item in listing.get(field, []):
+                if len(self.releases) >= 2:
+                    break
+                account = str(UUID(item['account']))
+                future = self.checks.get(account)
+                if account not in accounts and account not in self.releases and (not future or future.done()):
+                    self.releases[account] = self.release_pool.submit(method, account, item)
         for release in listing.get('trial_releases', []):
             if len(self.releases) >= 2:
                 break
@@ -352,6 +360,54 @@ class Agent:
                 self.process(str(UUID(account)))
             except Exception as exc:
                 logging.warning('Account %s: %s',account,type(exc).__name__)
+
+    def deletion_check(self, account, item):
+        from .terminal_process import stop_terminal
+        from .transfer_files import checked
+        request = dict(account=account, job=str(UUID(item['job'])))
+        child = self.children.get(account)
+        if child and child[1].poll() is None:
+            return
+        job = self.post('claim_delete_check', **request)
+        if job['account'] != account or job['host'] != self.data['host']:
+            raise ValueError('Deletion check binding changed')
+        target = assigned_path(account, job['terminal_path'])
+        checked(ROOT / 'workspaces' / account / 'session.lock')
+        job['deletion_workspace'] = str(ROOT / 'workspaces')
+        result = {'status':'CHECK_FAILED'}
+        try:
+            try:
+                if target.is_file():
+                    result = probe(job, Path(self.data['template']))
+            finally:
+                if job['parked']:
+                    stop_terminal(target)
+        except Exception as exc:
+            logging.warning('Deletion check failed: %s', type(exc).__name__)
+            result = {'status':'CHECK_FAILED'}
+        self.post('delete_check_result', **request, result=result)
+
+    def cleanup(self, account, item):
+        from .terminal_process import stop_terminal, remove_private_files
+        request = dict(account=account, slot=str(UUID(item['slot'])))
+        claim = self.post('claim_cleanup', **request)
+        if claim.get('status') != 'CLEANUP_AUTHORIZED':
+            return
+        request['claim'] = claim['claim']
+        try:
+            target = assigned_path(account, str(TERMINALS / UUID(account).hex / 'terminal64.exe'))
+            child = self.children.get(account)
+            if child and child[1].poll() is None:
+                child[1].terminate()
+                child[1].wait(timeout=10)
+            stop_terminal(target)
+            remove_private_files(ROOT, account, target)
+            for cache in (self.children, self.checks, self.next_start, self.next_observe):
+                cache.pop(account, None)
+        except Exception:
+            self.post('cleanup_failed', **request)
+            raise
+        self.post('confirm_cleanup', **request)
 
     def release_import(self, account, revision, reason, path):
         from operations.terminal_process import imported_terminal_absent

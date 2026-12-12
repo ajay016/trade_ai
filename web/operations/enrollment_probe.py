@@ -29,16 +29,19 @@ def connect(mt5, job, credentials, start, process_check):
         fresh=not (terminal.parent/'Config'/'accounts.dat').exists()
         if start is start_terminal:
             from operations.terminal_start_file import login_config
-            # Only a virgin, account-specific installation may receive blind startup credentials.
-            if fresh:
+            # A deletion probe has already verified its private path and enrollment binding.
+            if fresh or job.get('deletion_workspace'):
                 with login_config(terminal,credentials,job['server'],'[Experts]'+CONFIG.split('[Experts]',1)[1]) as cfg:
                     process=start(terminal,dict(job,config=cfg.name))
                     with deferred_startup_update(process):
                         wait_config(terminal,process,cfg)
+                        if job.get('deletion_workspace'):
+                            from operations.provisioning_files import verify_managed_release
+                            verify_managed_release(terminal, job['sha256'], job.get('update_reference'))
                         if job.get('discover_server'):
                             from operations.mt5_directory import discover
                             discover(process,terminal,job['server'])
-                        result=attach(mt5,terminal,job,credentials,existing,fresh)
+                        result=attach(mt5,terminal,job,credentials,existing,True)
                         if result['status']=='MT5_CONNECTION_FAILED' and process_check(terminal):
                             # The first IPC timeout can precede broker directory
                             # synchronization. Retry the same running executable
@@ -156,7 +159,7 @@ def attach(mt5,terminal,job,credentials,existing,first_install):
     # All IPC calls name the dedicated executable. No discovery/default login.
     init_options={'timeout':20000 if first_install else 10000,'portable':not existing}
     if first_install:
-        # Only a newly provisioned account-specific terminal has no identity to resume.
+        # Cold starts use explicit credentials for new or identity-bound deletion checks.
         init_options.update(login=int(credentials['login']),password=credentials['password'],server=job['server'])
     real=job.get('environment','demo')=='live'
     expected_mode=mt5.ACCOUNT_TRADE_MODE_REAL if real else mt5.ACCOUNT_TRADE_MODE_DEMO
@@ -247,7 +250,14 @@ def main():
         import MetaTrader5 as mt5
         verify_managed_release(Path(job['terminal_path']), job['sha256'], job.get('update_reference'))
         credentials = unseal(base64.b64decode(job['protected_secret'], validate=True), job['account'], job['host'], job['version'])
-        result = connect(mt5, job, credentials, start_terminal, running_terminal)
+        if job.get('deletion_workspace'):
+            from trading_app.p2.demo.account_session import terminal_session_lock
+            from trading_app.p2.storage.journal import WriterLock
+            workspace = Path(job['deletion_workspace'])
+            with terminal_session_lock(workspace, job['terminal_path']), WriterLock(workspace/job['account']/'session.lock'):
+                result = connect(mt5, job, credentials, start_terminal, running_terminal)
+        else:
+            result = connect(mt5, job, credentials, start_terminal, running_terminal)
     except SecretUnavailable:
         result = {'status':'WINDOWS_SECRET_UNAVAILABLE','orders_sent':0}
     except ValueError as exc:

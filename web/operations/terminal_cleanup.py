@@ -2,7 +2,6 @@
 from datetime import timedelta
 from pathlib import Path
 import os
-import shutil
 import subprocess
 
 from django.conf import settings
@@ -12,7 +11,7 @@ from django.utils import timezone
 
 from .models import TerminalCleanup, TerminalSlot
 from .provisioning import safe_path
-from .terminal_process import stop_terminal
+from .terminal_process import stop_terminal, remove_private_files
 
 
 def terminal_for(job):
@@ -42,21 +41,61 @@ def clean_one(host, account_id):
     try:
         terminal = terminal_for(job)
         stop_terminal(terminal)
-        folder = safe_path(terminal.parent)
-        try:
-            folder.stat()
-        except FileNotFoundError:
-            pass
-        else:
-            shutil.rmtree(folder)
-    except (ValidationError, OSError, subprocess.SubprocessError) as exc:
-        job.issue = 'ownership' if isinstance(exc, ValidationError) else 'files'
-        job.retry_at = timezone.now() + timedelta(minutes=1)
+        from .account_configuration import runtime_root
+        remove_private_files(runtime_root(), account_id, terminal)
+    except (ValidationError, ValueError, OSError, subprocess.SubprocessError) as exc:
+        job.issue = 'ownership' if isinstance(exc, (ValidationError, ValueError)) else 'files'
+        job.retry_at = timezone.now() + timedelta(seconds=60 if job.issue == 'ownership' else 10)
         job.save(update_fields=['issue', 'retry_at'])
         return
     slot = job.slot
     job.delete()
     slot.delete()
+    from billing.background import capacity_changed
+    capacity_changed()
+
+
+def remote_cleanup(host, account_id, data, now):
+    from pathlib import PureWindowsPath
+    from uuid import uuid4
+    from worker_gateway.security import Rejected
+    from .provisioning import account_path
+    from billing.background import capacity_changed
+    job = TerminalCleanup.objects.select_for_update().select_related('slot').filter(
+        pk=account_id, slot__host=host, slot__enabled=False).first()
+    claiming = data['action'] == 'claim_cleanup'
+    fields = {'account','action','slot'} if claiming else {'account','action','slot','claim'}
+    if (not job or set(data) != fields or data['slot'] != str(job.slot_id)
+            or hasattr(job.slot, 'assignment') or hasattr(job.slot, 'terminalpreparation')
+            or PureWindowsPath(job.slot.terminal_path) != account_path(host.pk, account_id)):
+        raise Rejected('INVALID_TERMINAL_CLEANUP', 409)
+    if claiming:
+        if job.retry_at > now:
+            raise Rejected('CLEANUP_BUSY', 409)
+        folder = PureWindowsPath(job.slot.terminal_path).parent
+        if any(PureWindowsPath(p).is_relative_to(folder) for p in TerminalSlot.objects.filter(
+                host=host).exclude(pk=job.slot_id).values_list('terminal_path',flat=True)):
+            job.issue = 'ownership'
+            job.retry_at = now + timedelta(minutes=1)
+            job.save(update_fields=['issue','retry_at'])
+            return {'status':'OWNERSHIP_CONFLICT'}
+        job.issue = 'cleaning:' + uuid4().hex[:23]
+        job.retry_at = now + timedelta(seconds=60)
+        job.save(update_fields=['issue','retry_at'])
+        return {'status':'CLEANUP_AUTHORIZED','claim':job.issue}
+    if (not job.issue.startswith('cleaning:') or data['claim'] != job.issue or job.retry_at <= now
+            or data['action'] not in ('cleanup_failed','confirm_cleanup')):
+        raise Rejected('STALE_CLEANUP', 409)
+    if data['action'] == 'cleanup_failed':
+        job.issue = 'files'
+        job.retry_at = now + timedelta(seconds=10)
+        job.save(update_fields=['issue','retry_at'])
+        return {'status':'RETRY'}
+    slot = job.slot
+    job.delete()
+    slot.delete()
+    capacity_changed()
+    return {'status':'REMOVED'}
 
 
 def attempt_local_cleanup(host, account_id):
