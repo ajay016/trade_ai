@@ -1,3 +1,7 @@
+## 12 December · First deployment scheduler ownership
+
+`web/billing/migrations/0039_fresh_celery_jobs.py` initializes the seven existing job groups on an empty database with a broker URL. Existing job choices, users or billing history prevent takeover. `deploy/compose.celery.yaml` supplies broker settings at migrate time for opted-in Compose installs. The processing page and CLI read the same stored decisions as the workers. No new customer controls or payment rules. Tests live in `web/billing/test_background.py` and `deploy/phase1/celery_acceptance.py`.
+
 ## 12 December · Private media storage
 
 `web/config/settings.py` places default Django storage under the existing persistent data directory. File and directory modes apply only to uploads. Public assets still use staticfiles storage. The three existing import handlers in `web/portal/views.py` read submissions directly. No new public download route, customer screen, database migration or background job. `web/tests/test_media_storage.py` covers multipart storage, access boundaries and traversal. `deploy/compose.yaml` includes it in Linux checks. `deploy/linux/test_service_units.py` protects the web and Celery write path and umask.

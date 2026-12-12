@@ -1,3 +1,7 @@
+## 12 December · Fresh deployment checks
+
+Central Celery startup now has an automatic first-migration path for a new broker-configured database. Verify seven successful job timestamps on Ubuntu. This deployment check does not involve signal routing, trade placement or research data.
+
 ## 12 December · Central storage deployment check
 
 The Linux media check passed in Docker. Confirm ownership and private access on the native VPS during deployment. This change does not affect trading or research inputs.

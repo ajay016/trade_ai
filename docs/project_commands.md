@@ -1,3 +1,15 @@
+## 12 December · Automatic Celery startup
+
+Run from the repository root in VS Code PowerShell with the isolated product PostgreSQL cluster available. The acceptance test also needs Docker Desktop and the Phase 1 local database bootstrap.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_background billing.test_maintenance tests.test_media_storage --parallel 1
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/linux -p test_service_units.py
+.\web\.venv\Scripts\python.exe -u deploy/phase1/celery_acceptance.py
+```
+
+Expect two OK summaries and the fresh migration PASS line, followed by recovery and load checks. See [Celery operations](celery_operations.md) for setup and existing installations.
+
 ## 12 December · Private media permissions
 
 From the VS Code PowerShell terminal at the `trade_ai` repository root run the multipart storage tests and the service unit checks.

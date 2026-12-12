@@ -1,0 +1,6 @@
+# Opt in at first migrate only when starting the RabbitMQ + Celery profile.
+# Plain Compose and Windows-only deployments keep their standalone scheduler.
+services:
+  migrate:
+    env_file:
+      - phase1/broker.env

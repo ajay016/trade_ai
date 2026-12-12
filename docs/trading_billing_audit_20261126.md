@@ -1,5 +1,7 @@
 ## 12 December · Central billing and capacity jobs
 
+Migration 0039 changes initial scheduler ownership only. The single owner processing screen and its CLI equivalent still share the same seven groups. Fresh broker-configured installations use Celery from first startup. Existing schedules, invoice rules, trade permissions and customer screens are unchanged. The isolated acceptance test verifies the first seven receipts before any manual switch.
+
 The owner processing screen, management command and scheduled workers share one PostgreSQL execution lock per job. Eight capacity event paths now request reconciliation through the same scheduler choice. The billing transaction still determines settlement and entitlement. The [acceptance procedure](celery_operations.md) exercises duplicate settlement, process death across invoice commit, scheduler rollback, interrupted notification delivery and allocation parity with the existing worker.
 
 ## 11 December · Owner-approved free trials

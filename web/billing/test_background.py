@@ -1,12 +1,14 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from io import BytesIO
+from importlib import import_module
 from unittest.mock import patch
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connections, transaction
+from django.db import connection, connections, transaction
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -15,7 +17,47 @@ from operations.models import CapacityDelivery, CapacityNotice
 from .background import control, execute, fence, request_work
 from .job_groups import GROUPS
 from .jobs import tick
-from .models import BackgroundJob, BillingAudit, Invoice, Subscription, PackageVersion
+from .models import BackgroundJob, BillingAudit, BillingRun, Invoice, Subscription, PackageVersion
+
+
+@override_settings(BACKGROUND_BROKER_URL="amqp://fixture:fixture@localhost/fixture")
+class FreshSchedulerTests(TransactionTestCase):
+    def initialize(self):
+        migration = import_module("billing.migrations.0039_fresh_celery_jobs")
+        with connection.schema_editor() as editor:
+            migration.initialize_jobs(apps, editor)
+
+    def test_first_migrate_assigns_all_jobs_and_keeps_rollback(self):
+        self.initialize()
+        self.assertEqual(dict(BackgroundJob.objects.values_list("name", "backend")), dict.fromkeys(GROUPS, "celery"))
+        self.assertEqual(tick()["status"], "NO_LEGACY_JOBS_CLAIMED")
+        for name in GROUPS:
+            self.assertIsNotNone(execute(name, "celery"))
+            self.assertIsNone(execute(name, "celery"))
+        BackgroundJob.objects.filter(pk="capacity").update(backend="legacy")
+        self.initialize()
+        self.assertEqual(BackgroundJob.objects.get(pk="capacity").backend, "legacy")
+
+    @override_settings(BACKGROUND_BROKER_URL="")
+    def test_no_broker_keeps_standalone_scheduler(self):
+        self.initialize()
+        self.assertFalse(BackgroundJob.objects.exists())
+        self.assertIsNotNone(execute("capacity", "legacy"))
+
+    def test_preexisting_account_keeps_previous_scheduler(self):
+        get_user_model().objects.create_user("existing")
+        self.initialize()
+        self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_existing_billing_history_keeps_previous_scheduler(self):
+        BillingRun.objects.create(finished_at=timezone.now(), summary={})
+        self.initialize()
+        self.assertFalse(BackgroundJob.objects.exists())
+
+    def test_preserve_partial_rollout(self):
+        BackgroundJob.objects.create(name="capacity", backend="legacy")
+        self.initialize()
+        self.assertEqual(dict(BackgroundJob.objects.values_list("name", "backend")), {"capacity": "legacy"})
 
 
 @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)

@@ -1,3 +1,11 @@
+## 12 December · Fresh Celery deployment
+
+**Local PC** — Billing migration 0039 seeds all seven Celery jobs if a broker URL is present and the database has no users, job rows or billing history. Prior ownership and standalone operation are preserved. The Celery Compose overlay passes broker settings to migration. See [commands](project_commands.md). The isolated PostgreSQL runner passed 27 tests including five new scheduler tests and two Linux service tests passed separately. The first Docker run passed automatic startup but timed out on a later renewal claim. The crash fixture locked unrelated reads on the shared queue. After restricting its lock to invoice writes and controlling when renewals start, a complete repeat passed actual RabbitMQ and Beat startup without owner intervention, outage and slow-mail isolation, worker death around transaction commit, duplicate checks and 50/500/1,000 waiting-customer placement checks with simulated remote enrollment. The test stack was removed.
+
+**Live server** — No VPS deployment. Push this change before cloning. Set the broker URL before the first migrate. Verify all seven job receipts under Billing processing on Ubuntu. Offline Linux checks passed with disposable secrets for Django deploy checks, ASGI import, ten routes and private storage. The private runbook stays outside Git.
+
+**Payment + email** — Only simulated payment callbacks and a test SMTP endpoint were used. Verify Hostinger delivery and HTTPS separately. Live payments and Windows trading stay off during website review.
+
 ## 12 December · Private media storage
 
 Uploads saved through Django's default storage now use `data/media/`. Current replay, manifest and policy imports still parse their inputs directly. Three media tests passed on Windows and Linux after a new test indentation error was corrected. Both Linux service checks passed. With read-only code and a disposable volume, the Linux `tradehum` user saved a nested file, read it after container replacement and deleted it. Both media and static URL probes returned 404. The temporary volume was removed. No live VPS changes. Verify native directory ownership, service operation and Nginx routing on deployment. See [commands](project_commands.md).

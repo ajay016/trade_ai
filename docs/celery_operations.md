@@ -17,11 +17,11 @@ Open the repository folder containing `deploy` and `web` in VS Code. Use a Power
 
 ```powershell
 .\web\.venv\Scripts\python.exe deploy/phase1/broker.py
-docker compose -f deploy/compose.yaml --profile celery up -d --build web celery-beat celery-finance celery-capacity celery-reporting celery-communications
-docker compose -f deploy/compose.yaml --profile celery ps
+docker compose -f deploy/compose.yaml -f deploy/compose.celery.yaml --profile celery up -d --build web celery-beat celery-finance celery-capacity celery-reporting celery-communications
+docker compose -f deploy/compose.yaml -f deploy/compose.celery.yaml --profile celery ps
 ```
 
-Expect a healthy RabbitMQ container and five running Celery services. The broker has a dedicated internal network and no published port. Keep the generated, Git-ignored `deploy/phase1/broker.env` for the life of the broker volume. For the Phase 2 worker-gateway configuration include `-f deploy/compose.worker.yaml` in the same Compose invocation. Sign in to the Phase 1 owner panel and open **Plans & billing → Billing processing → Background jobs**. Each row should get a **Last Celery check-in** before you switch it to **Use Celery**. The database defaults existing and new groups to **legacy** so migration alone cannot switch a running installation.
+Expect a healthy RabbitMQ container and five running Celery services. Keep the generated, Git-ignored `deploy/phase1/broker.env` for the life of the broker volume. The Celery overlay gives the first migration the broker configuration. For Phase 2 include `-f deploy/compose.worker.yaml` in the same invocation. Open **Plans & billing → Billing processing → Background jobs**. On a clean broker-configured database migration 0039 assigns all seven groups to Celery. Confirm both **Last Celery check-in** and **Last success** advance. Existing users, billing history or job rows prevent automatic cutover. Standalone installations without a configured broker keep the legacy scheduler.
 
 For disposable broker, crash, receipt-replay and load acceptance, run the following from the same terminal. It creates and removes its own PostgreSQL database, containers and volumes. It prints a PASS line for each scenario and exits with an error on failure.
 
@@ -83,27 +83,26 @@ Use the root PuTTY session for native package and systemd installation. The exam
    ```bash
    cd /opt/tradehum
    source .venv/bin/activate
-   python -m pip install -r web/requirements.txt
+   python -m pip install -r web/requirements.txt Telethon==1.44.0
    cd web
    python manage.py migrate
    python manage.py migrate --check
    python manage.py collectstatic --noinput
    cd /opt/tradehum
-   install -m 0644 deploy/linux/tradehum_*.service /etc/systemd/system/
+   install -m 0644 deploy/linux/tradehum_web.service deploy/linux/tradehum_celery_*.service /etc/systemd/system/
    systemctl daemon-reload
    systemctl enable --now tradehum_web tradehum_celery_finance tradehum_celery_reporting tradehum_celery_communications tradehum_celery_capacity tradehum_celery_beat
    systemctl is-active tradehum_web tradehum_celery_finance tradehum_celery_reporting tradehum_celery_communications tradehum_celery_capacity tradehum_celery_beat
    ```
 
-6. Sign in as the website owner. In **Plans & billing → Billing processing → Background jobs**, check the timestamp on each row, select **Use Celery**, then **Apply**. The **Last success** column should advance. For a fresh deployment you can select all seven at once in the existing activated venv. Substitute your actual website owner username:
+6. Set the broker URL **before the first migrate in step 5**. Fresh installations start all seven groups under Celery automatically. After creating the website owner, check **Plans & billing → Billing processing → Background jobs**. Verify that all rows show Celery and both check-in and last success advance. Substitute your owner username in this read-only check.
 
    ```bash
    cd /opt/tradehum/web
-   python manage.py product_billing_operations --owner OWNER_USERNAME jobs celery
    python manage.py product_billing_operations --owner OWNER_USERNAME jobs status
    ```
 
-   On an upgrade, switch and observe one group at a time. Example: append `--group renewals` to the `jobs celery` command. A busy-job response means its current transaction is protected. Retry once the pass finishes. The entire switch is atomic when you select all groups.
+   Existing sites and sites that first migrated without a broker retain their scheduler. For a planned cutover, wait for worker check-ins and switch one group at a time with **Use Celery → Apply** or `python manage.py product_billing_operations --owner OWNER_USERNAME jobs celery --group renewals`. A busy job must finish first. To roll back later, install the optional `deploy/linux/tradehum_billing.service` in `/etc/systemd/system/` and reload systemd before following the rollback section.
 
 ## Routine release
 
@@ -112,9 +111,8 @@ Back up the database, then pull as the checkout owner. Use the account that owns
 ```bash
 cd /opt/tradehum
 source .venv/bin/activate
-# For the existing deployer-owned checkout:
-sudo -u deployer -H git pull --ff-only origin main
-python -m pip install -r web/requirements.txt
+git pull --ff-only origin main
+python -m pip install -r web/requirements.txt Telethon==1.44.0
 cd web
 python manage.py migrate
 python manage.py collectstatic --noinput

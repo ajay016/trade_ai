@@ -45,14 +45,15 @@ systemctl daemon-reload
 
 If updating a host with the previous template installed, inspect `systemctl list-units --all 'tradehum@*.service'` and `systemctl list-unit-files 'tradehum@*.service'`. An unused template needs no service cutover. For each enabled instance, disable the old name so it cannot return at boot. For each running instance, stop it during the maintenance window, then start its named replacement. Enable that replacement if the old instance was enabled. For example, an enabled and running website uses `systemctl disable --now tradehum@web` followed by `systemctl enable --now tradehum_web`. The same role-to-service mapping is shown in the table above. Inspect and port any host-specific systemd overrides before switching. Each new unit conflicts with its old instance to prevent duplicate schedulers or collectors.
 
-Complete migrations, static collection and environment setup before first start. For a fresh launch follow the [Celery startup and ownership instructions](celery_operations.md#fresh-ubuntu-2404-central-server). Add gateway, interpreter and collector only when their corresponding features and credentials are ready.
+For a fresh launch follow the [Celery startup and ownership instructions](celery_operations.md#fresh-ubuntu-2404-central-server). Set the broker URL before the initial migration. Uvicorn and all Celery processes share the root-owned `/etc/tradehum/web.env`. For direct Django commands as root, link `web/.env` to it. A root-only file works for systemd. If the service account needs direct file access for a storage check, restrict the directory to root:tradehum 0710 and the file to root:tradehum 0640. Complete migrations and static collection before startup. Add gateway, interpreter and collector only when their corresponding features and credentials are ready.
 
-For routine releases from the existing root login, use the checkout owner's existing Git key. `deployer` is the Linux account created during initial Git setup; it owns the checkout and the read-only key. The application runs as `tradehum`. After one-time PostgreSQL access for maintenance is verified, take a database backup, then run each line in order and stop on error:
+For a root-owned checkout use the existing root login and its read-only repository key. The application runs as `tradehum`. Verify PostgreSQL maintenance access once. Before a routine release, back up the database and review the incoming changes. Stop services first for migrations incompatible with the previous version.
 
 ```bash
 cd /opt/tradehum
 source .venv/bin/activate
-sudo -u deployer -H git pull --ff-only origin main
+git pull --ff-only origin main
+python -m pip install -r web/requirements.txt Telethon==1.44.0
 cd web
 python manage.py migrate
 python manage.py collectstatic --noinput

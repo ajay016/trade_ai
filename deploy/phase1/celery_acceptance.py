@@ -92,10 +92,10 @@ def scenario(compose, db):
     from billing.job_groups import GROUPS
     from billing.models import BackgroundJob, Invoice, PackageVersion, Subscription
 
+    assert dict(BackgroundJob.objects.values_list("name", "backend")) == dict.fromkeys(GROUPS, "celery")
     owner = get_user_model().objects.create_superuser("scheduler-owner", "owner@example.invalid")
-    control(owner, "celery", "all")
     until(lambda: BackgroundJob.objects.exclude(succeeded_at=None).count() == len(GROUPS), "all seven real jobs")
-    print("PASS all queues consumed Beat messages", flush=True)
+    print("PASS fresh migration and all seven Beat jobs without manual cutover", flush=True)
 
     plan = PackageVersion.objects.create(name="Acceptance", mode="fixed", bundle_size=1, price=25)
     compose("stop", "rabbitmq")
@@ -128,15 +128,17 @@ def scenario(compose, db):
     assert not deliveries.exclude(attempts=1).exists()
     print("PASS slow SMTP and ambiguous delivery isolated from capacity", flush=True)
 
-    # Block the first business read after the scheduler claim. A second session
-    # can then hold the completion row across the real invoice commit.
+    # Block new invoices, but allow the package-change job on the same
+    # single-consumer queue to read invoices and finish ahead of renewals.
+    # A second session holds the completion row across the real invoice commit.
+    drain_and_switch(owner, "legacy", "renewals")
     customer = get_user_model().objects.create_user("renewal", "renew@example.invalid")
     sub = Subscription.objects.create(owner=customer, package=plan, paid_through=timezone.now(), slots=1)
     for after_commit in (False, True):
         before = timezone.now()
         with psycopg.connect(**db) as domain, psycopg.connect(**db) as receipt:
-            domain.execute("LOCK TABLE billing_invoice IN ACCESS EXCLUSIVE MODE")
-            request_work("renewals")
+            domain.execute("LOCK TABLE billing_invoice IN SHARE MODE")
+            drain_and_switch(owner, "celery", "renewals")
             until(lambda: BackgroundJob.objects.filter(pk="renewals", started_at__gte=before).exists(), "worker claim")
             try:
                 control(owner, "legacy", "renewals")
@@ -153,6 +155,7 @@ def scenario(compose, db):
         until(lambda: BackgroundJob.objects.filter(pk="renewals", succeeded_at__gte=before).exists(), "worker recovery")
         assert Invoice.objects.filter(subscription=sub, paid_at=None).count() == 1
         if not after_commit:
+            drain_and_switch(owner, "legacy", "renewals")
             customer = get_user_model().objects.create_user("second-renewal", "second@example.invalid")
             sub = Subscription.objects.create(owner=customer, package=plan, paid_through=timezone.now(), slots=1)
     print("PASS process killed before and after commit, rollback fence and duplicate invoice check", flush=True)
