@@ -1,3 +1,33 @@
+## 13 December · A deleted account still holds a Windows slot
+
+1. On the main PC sign in to the [local owner panel](http://127.0.0.1:8000/controllers/hosts/). Open **Windows hosting → Windows terminal limits**. The fraction counts slots in use. Reservations and cleanup holds appear separately. A one-slot host can show **0 / 1 in use**, **0 reserved**, **1 awaiting cleanup** and **0 available** at the same time.
+2. Click **awaiting cleanup** on the machine, then **View affected terminals**. The inventory filter keeps the machine and supports searches by the deleted account’s label. A slot held for cleanup cannot be used for another account. Check the machine’s connection, release and cleanup status. A heartbeat alone does not verify the installed code.
+3. For the local PC2 test, open [PC2 worker software](http://127.0.0.1:8000/controllers/hosting/servers/0be2445d-2a32-491f-9f35-7447826e0e74/#worker-software) on the main PC. If the worker cannot claim a deletion and has an older or unreported release, use **Download worker update**. The owner command below exports the same host-specific package. Run it in the VS Code PowerShell terminal at the trade_ai repository root only when another copy is needed. The absolute output path must be unused because manage.py changes directory to web.
+
+~~~powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup update-kit --owner platformowner --name pc2 --output "$PWD\TradeHum-Worker-Update.zip"
+~~~
+
+4. Transfer only the ZIP to PC2. Save it under Downloads as **TradeHum-Worker-Update.zip**. Check the source and use file **Properties → Unblock → Apply** if Windows marks this trusted file as blocked. Choose **Extract All** and keep the default folder. On PC2 open **Windows PowerShell → Run as administrator**. Run this one line in the same Windows profile.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "$env:USERPROFILE\Downloads\TradeHum-Worker-Update\Update-Worker.ps1"
+~~~
+
+5. After **Release staged** or **This version is already selected for the next worker start**, restart PC2 when safe. A restart interrupts other work on that machine. Keep the existing enrollment. On the main PC confirm the release is up to date with a fresh heartbeat. Open [PC2 terminal limits](http://127.0.0.1:8000/controllers/hosts/?machine=pc2). Once the worker confirms removal, the cleanup entry disappears. The available count increases unless another booking takes the slot or the machine is unavailable. A rollback, an unclaimed job or a file error requires investigation. Never force an acknowledgement or delete the slot directly.
+
+### Cleanup regression tests
+
+Open trade_ai in VS Code, choose `web\.venv\Scripts\python.exe` and use its PowerShell terminal. Use the dedicated test cluster and a trusted, unconfigured MT5 base only. The variable enables the Windows disposable process test for this session. Omit the assignment to skip that optional acceptance test on machines without the fixture.
+
+~~~powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:/Software/MetaTrader5 Apps/MT5 Base/terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts operations.test_terminal_cleanup operations.test_host_setup operations.test_worker_release operations.test_capacity_reservations operations.test_host_transfer portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits portal.test_browser.TemplateBrowserTests.test_owner_hosting_shortcuts_on_desktop_and_mobile portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_cleanup_hold_and_automatic_release_on_terminal_limits --parallel 1 --keepdb -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_host_setup operations.test_capacity_reservations.ReservationTests.test_drain_blocks_new_work_and_preserves_existing_use_and_bookings portal.test_browser.TemplateBrowserTests.test_cleanup_hold_and_automatic_release_on_terminal_limits operations.test_remote_hosts.RemoteHostTests.test_deleted_remote_account_holds_only_cleanup_until_worker_cycle_confirms --parallel 1 --keepdb -v 1
+~~~
+
+The first command exercises deletion, worker updates, capacity, transfers and browser flows. The shorter run covers the owner-only status response, second-page isolation, parked capacity, the worker cycle and the browser. Expect **OK**. PC2 still needs a separate on-machine acceptance check.
+
 ## 12 December · Windows worker broker lookup
 
 1. On the main PC, sign in to the local owner panel. In **Windows hosting → Servers & waiting customers**, open the assigned machine. Under **Worker software**, download **TradeHum-Worker-Update.zip** for that machine. The existing [owner command](#11-december--enrolled-worker-updates-and-smaller-packages) exports the same kit. Never use a kit issued for another host.

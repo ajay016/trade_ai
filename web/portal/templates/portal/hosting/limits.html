@@ -3,8 +3,43 @@
 <a class="button" href="{% url 'host-terminals' %}{% if request.GET.machine %}?machine={{ request.GET.machine|urlencode }}{% endif %}">View terminal inventory</a>
 <a class="button" href="{% url 'host-pairing' %}{% if request.GET.machine %}?machine={{ request.GET.machine|urlencode }}{% endif %}">Connect a Windows worker</a></div>
 <script src="{% static 'portal/hosting_bookmarks.js' %}" defer></script>
-<p data-machine-feedback role="status" tabindex="-1" hidden></p><section class="panel"><h2 id="section-machines">Your machines</h2><div class="table-scroll"><table class="data-table"><thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th><th>Machine</th><th>Terminal slots</th><th>Concurrent checks</th><th>Latest heartbeat</th><th>Configuration</th></tr></thead><tbody>{% for host in hosts %}<tr data-machine="{{ host.name }}"><td class="serial-cell">{% row_number paging forloop.counter0 %}</td><td data-label="Machine"><strong data-machine-label>{{ host.label }}</strong><small>{{ host.name }}</small></td><td data-label="Terminal slots"><span class="machine-capacity"><span data-slot-count="committed">{{ host.counts.committed }}</span> / <span data-machine-limit>{{ host.capacity }}</span></span><small>committed</small><meter class="slot-meter" aria-label="Committed terminal slots" value="{{ host.counts.committed }}" min="0" max="{{ host.capacity }}"></meter>
-<small><b data-slot-count="installed">{{ host.counts.installed }}</b> in use · <b data-slot-count="reserved">{{ host.counts.reserved }}</b> reserved for users</small>
-<small><b data-slot-count="available">{{ host.counts.available }}</b> available to anyone</small>
-<small data-bookings-unavailable {% if host.counts.accepts_bookings %}hidden{% endif %}>Machine unavailable for bookings</small></td><td data-label="Concurrent checks">{{ host.concurrency }}</td><td data-label="Latest heartbeat">{% if host.heartbeat_at %}{{ host.heartbeat_at|utcstamp }} UTC{% else %}No heartbeat received{% endif %}</td><td data-label="Configuration"><div class="machine-actions"><details data-edit-modal data-subject="{{ host.label }}" data-heading="Terminal limit"><summary class="panel-action">Edit terminal limit</summary><form method="post" data-machine-edit>{% csrf_token %}<input type="hidden" name="action" value="resize"><input type="hidden" name="name" value="{{ host.name }}"><input type="hidden" name="previous" value="{{ host.capacity }}"><label>Maximum terminal slots<input type="number" name="capacity" value="{{ host.capacity }}" min="{{ host.counts.minimum }}" max="300" required></label><small><strong>Minimum allowed now is <span data-slot-count="minimum">{{ host.counts.minimum }}</span>.</strong><br>{{ host.counts.installed }} in use + {{ host.counts.reserved }} reserved. The limit must also cover {{ host.concurrency }} concurrent checks.</small><button class="primary">Save terminal limit</button></form></details><details data-edit-modal data-subject="{{ host.label }}" data-heading="Machine display name"><summary>Edit display name</summary><form method="post" data-machine-edit>{% csrf_token %}<input type="hidden" name="action" value="rename"><input type="hidden" name="name" value="{{ host.name }}"><input type="hidden" name="capacity" value="{{ host.capacity }}"><input type="hidden" name="concurrency" value="{{ host.concurrency }}"><label>Machine display name<input name="label" value="{{ host.label }}" maxlength="80" required></label><button>Save machine name</button></form></details></div></td></tr>{% empty %}<tr><td colspan="6">No machines registered.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' %}<p><a class="panel-action" href="/controllers/resources/">View resource measurements</a></p></section>
-<script src="{% static 'portal/host_reload.js' %}?v=20261202-capacity" defer></script>
+<p data-machine-feedback role="status" tabindex="-1" hidden></p>
+<section class="panel"><h2 id="section-machines">Your machines</h2>
+<div class="table-scroll"><table class="data-table">
+<thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th><th>Machine</th><th>Terminal slots</th><th>Concurrent checks</th><th>Latest heartbeat</th><th>Configuration</th></tr></thead>
+<tbody>{% for host in hosts %}
+<tr data-machine="{{ host.name }}">
+<td class="serial-cell">{% row_number paging forloop.counter0 %}</td>
+<td data-label="Machine"><a href="{% url 'hosting-server' host.pk %}"><strong data-machine-label>{{ host.label }}</strong></a><small>{{ host.name }}</small></td>
+<td data-label="Terminal slots">
+  <span class="machine-capacity"><span data-slot-count="in_use">{{ host.counts.in_use }}</span> / <span data-machine-limit>{{ host.capacity }}</span> in use</span>
+  <meter class="slot-meter" aria-label="Terminal slots in use" value="{{ host.counts.in_use }}" min="0" max="{{ host.capacity }}"></meter>
+  <small><b data-slot-count="reserved">{{ host.counts.reserved }}</b> reserved for users · <b data-slot-count="available">{{ host.counts.available }}</b> available to anyone</small>
+  <small data-cleanup-hold role="status" {% if not host.counts.cleaning %}hidden{% endif %}>
+    <a href="{% url 'hosting-server' host.pk %}#terminal-cleanup"><b data-slot-count="cleaning">{{ host.counts.cleaning }}</b> awaiting cleanup</a>
+    <span data-cleanup-overdue {% if not host.counts.cleanup_overdue %}hidden{% endif %}> · Worker hasn’t started cleanup</span>
+  </small>
+  <small data-bookings-unavailable {% if host.counts.accepts_bookings %}hidden{% endif %}>Machine unavailable for bookings</small>
+</td>
+<td data-label="Concurrent checks">{{ host.concurrency }}</td>
+<td data-label="Latest heartbeat" data-machine-heartbeat>{% if host.heartbeat_at %}{{ host.heartbeat_at|utcstamp }} UTC{% else %}No heartbeat received{% endif %}</td>
+<td data-label="Configuration"><div class="machine-actions">
+  <details data-edit-modal data-subject="{{ host.label }}" data-heading="Terminal limit"><summary class="panel-action">Edit terminal limit</summary>
+    <form method="post" data-machine-edit>{% csrf_token %}
+    <input type="hidden" name="action" value="resize"><input type="hidden" name="name" value="{{ host.name }}"><input type="hidden" name="previous" value="{{ host.capacity }}">
+    <label>Maximum terminal slots<input type="number" name="capacity" value="{{ host.capacity }}" min="{{ host.counts.minimum }}" max="300" required></label>
+    <small><strong>Minimum allowed now is <span data-slot-count="minimum">{{ host.counts.minimum }}</span>.</strong><br>
+    <span data-slot-count="in_use">{{ host.counts.in_use }}</span> in use + <span data-slot-count="reserved">{{ host.counts.reserved }}</span> reserved + <span data-slot-count="cleaning">{{ host.counts.cleaning }}</span> awaiting cleanup.
+    The limit must also cover {{ host.concurrency }} concurrent checks.</small>
+    <button class="primary">Save terminal limit</button></form>
+  </details>
+  <details data-edit-modal data-subject="{{ host.label }}" data-heading="Machine display name"><summary>Edit display name</summary>
+    <form method="post" data-machine-edit>{% csrf_token %}
+    <input type="hidden" name="action" value="rename"><input type="hidden" name="name" value="{{ host.name }}"><input type="hidden" name="capacity" value="{{ host.capacity }}"><input type="hidden" name="concurrency" value="{{ host.concurrency }}">
+    <label>Machine display name<input name="label" value="{{ host.label }}" maxlength="80" required></label><button>Save machine name</button></form>
+  </details>
+</div></td></tr>
+{% empty %}<tr><td colspan="6">No machines registered.</td></tr>{% endfor %}
+</tbody></table></div>{% include 'portal/pagination.html' %}
+<p><a class="panel-action" href="/controllers/resources/">View resource measurements</a></p></section>
+<script src="{% static 'portal/host_reload.js' %}?v=20261213-cleanup" defer></script>

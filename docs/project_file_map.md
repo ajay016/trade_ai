@@ -1,3 +1,11 @@
+## 13 December · Slot counts during account deletion
+
+- **Owner of the rule** · `web/operations/host_setup.py` reports usage, pending removals, customer reservations and available slots. Physical installations still count toward the resize floor and transfer limits until their host confirms deletion. Parked terminals are excluded. An unclaimed request overdue by 90 seconds raises a diagnostic. The diagnostic cannot release a slot.
+- **Callers** · Three count consumers in `web/portal/views.py` cover initial limits, resize and rename. Two more in `web/portal/hosting_overview.py` cover server detail and fleet rows. The transfer selector still subtracts all unparked installations. The owner-only limits status request reuses the same pagination and machine filter. Inventory and server detail can find the label on a cleanup job.
+- **Owner screens** · Four surfaces in `web/portal/templates/portal/` changed. They are `hosting/limits.html`, `hosting/terminals.html`, `hosting_overview.html` and `hosting_server.html`. `base.html` versions the visibility fix in `web/portal/static/portal/panel_review.css`. Adjacent `host_reload.js` refreshes visible pending counts in place. Customer screens are unchanged.
+- **Data and jobs** · No migrations or backfill. Existing `TerminalCleanup` rows drive the display. The deletion service, Windows worker, authenticated gateway and capacity reconciler keep their existing responsibilities. No changes to account routing, release authorization or billing. See [billing impact](billing_change_impact.md).
+- **Regression coverage** · `web/operations/test_remote_hosts.py`, `web/operations/test_host_setup.py`, and `web/portal/test_browser.py` cover worker confirmation, sibling files, parked slots, edit preservation, access and pagination. [Commands](project_commands.md#cleanup-regression-tests).
+
 ## 12 December · MT5 verification and activation
 
 - `web/operations/mt5_directory.py` owns the signed portable terminal search. Both paths in `enrollment_probe.connect` use it, on first launch and when attaching to an existing installation. The worker build allowlist already includes it. A directory lookup alone cannot verify identity.

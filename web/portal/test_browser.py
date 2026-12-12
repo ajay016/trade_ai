@@ -2011,6 +2011,65 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(form.get_by_label('One-time worker invitation')).to_have_count(0)
         self.assertTrue(self.page.evaluate('window.remoteHostPage'))
 
+    def test_cleanup_hold_and_automatic_release_on_terminal_limits(self):
+        from django.urls import reverse
+        from operations.fleet import register_host
+        from operations.models import BrokerTerminalTemplate, TerminalCleanup, TerminalSlot
+        from operations.provisioning import account_path
+        from operations.remote_hosts import sync
+        from worker_gateway.models import HostConnection, Worker
+        import json
+
+        account = uuid.uuid4()
+        def seed():
+            host = register_host('pc2','mt5_readonly',1,1)
+            worker = Worker.objects.create(label=host.name)
+            HostConnection.objects.create(host=host,worker=worker)
+            host.heartbeat_at = timezone.now()
+            host.save(update_fields=['heartbeat_at'])
+            BrokerTerminalTemplate.objects.create(host=host,broker='*',size=120,actor=self.owner)
+            slot = TerminalSlot.objects.create(host=host, name='account-'+str(account), enabled=False,
+                                               terminal_path=str(account_path(host.pk,account)))
+            TerminalCleanup.objects.create(account_id=account, slot=slot, owner=self.owner,
+                label='Removed real account', retry_at=timezone.now()-timedelta(minutes=3))
+            return host.pk, worker.pk, str(slot.pk)
+        host, worker, slot = self.db(seed)
+        def post(action, **data):
+            return self.db(lambda: sync(host, worker, json.dumps(dict(
+                action=action,account=str(account),slot=slot,**data)).encode()))
+
+        self.login('owner')
+        limits = reverse('host-setup')+'?machine=pc2'
+        self.go(limits)
+        row = self.page.locator('tr[data-machine="pc2"]')
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            expect(row.locator('.machine-capacity')).to_have_text('0 / 1 in use')
+            expect(row.locator('[data-label="Terminal slots"]')).to_contain_text('0 reserved for users · 0 available')
+            expect(row.locator('[data-bookings-unavailable]')).to_be_hidden()
+            expect(row.locator('[data-cleanup-overdue]')).to_be_visible()
+            expect(row.locator('.slot-meter')).to_have_attribute('value','0')
+        row.get_by_role('link',name='1 awaiting cleanup').click()
+        expect(self.page.locator('.page-heading')).to_contain_text('No free slots · awaiting cleanup')
+        expect(self.page.locator('#terminal-cleanup')).to_contain_text('hasn’t reported its version')
+        self.page.get_by_role('link',name='View affected terminals').click()
+        expect(self.page.locator('#terminal-slots')).to_contain_text('Removed real account')
+        expect(self.page.locator('#terminal-slots')).to_contain_text('Waiting for the worker to start cleanup')
+        self.go(reverse('hosting-server',args=[host])+'?q=Removed')
+        expect(self.page.locator('tbody')).to_contain_text('Removed real account')
+        claim = post('claim_cleanup')['claim']
+        self.go(limits)
+        expect(row.locator('[data-cleanup-overdue]')).to_be_hidden()
+        self.page.evaluate('window.sameDocument = true')
+        row.get_by_text('Edit terminal limit', exact=True).click()
+        editor = self.page.get_by_role('dialog')
+        editor.get_by_label('Maximum terminal slots').fill('4')
+        self.assertEqual(post('confirm_cleanup',claim=claim)['status'], 'REMOVED')
+        expect(row.locator('[data-cleanup-hold]')).to_be_hidden(timeout=12000)
+        expect(row.locator('[data-slot-count="available"]')).to_have_text('1')
+        expect(editor.get_by_label('Maximum terminal slots')).to_have_value('4')
+        self.assertTrue(self.page.evaluate('window.sameDocument'))
+
     def test_windows_host_setup_browser_and_unchanged_limits(self):
         from operations.models import WorkerHost
         from django.urls import reverse

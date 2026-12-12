@@ -77,6 +77,69 @@ class RemoteHostTests(PreparationFixtures,TestCase):
     def post(self,**data):
         return sync(self.h.pk,self.worker,json.dumps(data).encode())
 
+    def test_deleted_remote_account_holds_only_cleanup_until_worker_cycle_confirms(self):
+        from concurrent.futures import Future
+        from unittest.mock import Mock, patch
+        from trading.account_removal import confirm_removal, process_deletions
+        from . import remote_agent
+        from .host_setup import machine_counts, machines_with_counts
+        from .models import TerminalCleanup, TerminalSlot
+
+        self.redeem()
+        self.h.capacity = 1
+        self.h.save(update_fields=['capacity'])
+        self.template.broker = '*'
+        self.template.save(update_fields=['broker'])
+        provisioning.prepare(self.root, self.a.pk, self.template.pk)
+        account = str(self.a.pk)
+        target = self.folder / 'terminals' / self.a.pk.hex / 'terminal64.exe'
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'fixture')
+        workspace = self.folder / 'workspaces' / account
+        workspace.mkdir(parents=True)
+        peer = self.folder / 'terminals' / self.b.pk.hex
+        peer.mkdir()
+        config = self.folder / 'configs' / (account + '.json')
+        config.parent.mkdir()
+        config.write_text('{}')
+        def counts():
+            row = machine_counts(machines_with_counts().get(pk=self.h.pk))
+            return tuple(row[key] for key in ('in_use','reserved','cleaning','available','cleanup_overdue'))
+
+        self.assertEqual(counts(), (1,0,0,0,False))
+        confirm_removal(self.root, self.a, self.a.label, schedule=False)
+        process_deletions()
+        self.assertEqual(counts(), (0,0,1,0,False))
+        self.assertEqual(self.h.used_slots(), 1)
+        TerminalCleanup.objects.update(retry_at=timezone.now()-timedelta(minutes=3))
+        self.assertEqual(counts(), (0,0,1,0,True))
+        agent = object.__new__(remote_agent.Agent)
+        agent.state = agent.health_task = None
+        agent.release_reported = True
+        agent.releases, agent.checks, agent.next_start, agent.next_observe = {}, {}, {}, {}
+        process = Mock()
+        process.poll.return_value = None
+        agent.children = {account: ('fixture', process)}
+        agent.post = lambda action, **fields: self.post(action=action, **fields)
+        # Keep the real agent and sync handler on the same test transaction.
+        def inline(fn, *args):
+            future = Future()
+            future.set_result(fn(*args))
+            return future
+        agent.release_pool = Mock()
+        agent.release_pool.submit.side_effect = inline
+        with patch.object(remote_agent,'ROOT',self.folder), patch.object(remote_agent,'TERMINALS',target.parent.parent), patch(
+                'operations.terminal_process.stop_terminal') as stop:
+            agent.cycle()
+            agent.cycle()
+        process.terminate.assert_called_once()
+        process.wait.assert_called_once()
+        stop.assert_called_once_with(target)
+        self.assertTrue(peer.is_dir())
+        self.assertFalse(config.exists() or target.parent.exists() or workspace.exists())
+        self.assertFalse(TerminalCleanup.objects.exists() or TerminalSlot.objects.filter(host=self.h).exists())
+        self.assertEqual(counts(), (0,0,0,1,False))
+
     def test_remote_terminal_removal_requires_current_claim_and_retries_failure(self):
         from .models import TerminalCleanup, TerminalSlot
         from trading.account_removal import confirm_removal, process_deletions

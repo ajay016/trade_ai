@@ -28,7 +28,8 @@
 {% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><a href="{% url 'hosting-server' server.pk %}"><strong>{{ server.label }}</strong></a><small>{{ server.name }}</small></td>
 <td data-label="Connection"><span class="badge">{{ server.connection_status }}</span>{% if server.workerreleasereport %}<small>{% if server.workerreleasereport.outcome == 'rollback' %}Rolled back{% else %}Running release{% endif %} · {{ server.workerreleasereport.active|truncatechars:13|default:"Legacy" }}</small>{% endif %}</td>
 <td data-label="Latest heartbeat">{{ server.heartbeat_at|date:"d M Y H:i:s T"|default:"Never reported" }}</td>
-<td data-label="Customer slots">{{ server.counts.installed }} in use · {{ server.counts.reserved }} reserved · {{ server.counts.available }} available
+<td data-label="Customer slots">{{ server.counts.in_use }} in use · {{ server.counts.reserved }} reserved · {{ server.counts.available }} available
+{% if server.counts.cleaning %}<small><a href="{% url 'hosting-server' server.pk %}#terminal-cleanup">{{ server.counts.cleaning }} awaiting cleanup</a>{% if server.counts.cleanup_overdue %} · Worker hasn’t started cleanup{% endif %}</small>{% endif %}
 {% if not server.counts.accepts_bookings %}<small>Outside customer booking pool</small>{% endif %}</td>
 <td data-label="Controls"><a class="button" href="{% url 'host-setup' %}?machine={{ server.name|urlencode }}#section-machines">Manage server</a></td></tr>
 {% empty %}<tr><td colspan="6">No Windows servers registered.</td></tr>{% endfor %}</tbody></table></div>

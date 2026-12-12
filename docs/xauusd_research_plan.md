@@ -1,3 +1,11 @@
+## 13 December · Deployment Phase 3, remote account deletion
+
+**Local PC** · The local gateway was refreshed. Cleanup holds, reservations and usage are shown separately. The host-specific package was exported and validated. The physical PC2 acceptance remains open. Confirm the updated worker reports its release, removes the deleted account’s private runtime, acknowledges the held slot and leaves the shared worker running. Verify admission afterward without assuming an unused slot stays free if a queue exists.
+
+**Live server** · No deployment performed. During rollout verify the gateway and workers support the same cleanup protocol. Check an isolated deletion on a test host before approving remote cleanup.
+
+**Payment + email** · No change to payments, subscriptions, notices or email delivery.
+
 ## 12 December · Deployment Phase 3 remains open
 
 **Local PC** · Correct MT5 company search at startup, verify the activation gate and distribute an update for existing Windows workers. Physical acceptance still requires checking the reported release, heartbeat and login result on PC2 with automation off.

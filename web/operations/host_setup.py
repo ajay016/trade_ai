@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 from billing.models import BillingAudit
 from .services import _root
 from .fleet import register_host
@@ -12,19 +15,28 @@ def machines_with_counts():
     from .capacity import accepting_hosts
     from .models import TerminalSlot, WindowsSeat
     # Count independently; joining both one-to-many relations multiplies seats by slots.
+    # Transfer and admission checks still count disabled installations until
+    # Windows confirms removal. Parked terminals have already returned capacity.
     installed = TerminalSlot.objects.filter(host_id=OuterRef('pk'),parked__isnull=True)
+    cleaning = installed.filter(terminalcleanup__isnull=False)
     reserved = WindowsSeat.objects.filter(host_id=OuterRef('pk'))
     def count_per_host(rows, field='host_id'):
         return Coalesce(Subquery(rows.order_by().values(field).annotate(n=Count('pk')).values('n')),0)
+    now = timezone.now()
     return WorkerHost.objects.select_related('hostconnection').annotate(
         installed=count_per_host(installed), reserved=count_per_host(reserved),
-        accepts_bookings=Exists(accepting_hosts().filter(pk=OuterRef('pk'))))
+        cleaning=count_per_host(cleaning),
+        cleanup_overdue=Exists(cleaning.filter(terminalcleanup__issue='',
+                                               terminalcleanup__retry_at__lte=now-timedelta(seconds=90))),
+        accepts_bookings=Exists(accepting_hosts(now).filter(pk=OuterRef('pk'))))
 
 
 def machine_counts(host):
     committed = host.installed + host.reserved
     minimum = max(1, committed, host.concurrency)
-    return dict(installed=host.installed, reserved=host.reserved, committed=committed,
+    return dict(installed=host.installed, in_use=host.installed-host.cleaning,
+                cleaning=host.cleaning, cleanup_overdue=host.cleanup_overdue,
+                reserved=host.reserved, committed=committed,
                 available=max(0,host.capacity-committed) if host.accepts_bookings else 0,
                 unused=max(0,host.capacity-committed), minimum=minimum, accepts_bookings=host.accepts_bookings)
 
@@ -45,6 +57,18 @@ def local_terminal_paths():
         return None
 
 
+def cleanup_status(job):
+    if job.issue == 'ownership':
+        return 'Terminal path conflict. Check which installation belongs to this account.'
+    if job.issue == 'files':
+        return 'Windows could not finish removing files. TradeHum will retry automatically.'
+    if job.issue.startswith('cleaning:') and job.retry_at > timezone.now():
+        return 'Windows is removing the account files.'
+    if job.issue.startswith('cleaning:'):
+        return 'Removal was not confirmed. Waiting for the worker to retry.'
+    return 'Waiting for the worker to start cleanup.'
+
+
 def slot_inventory_rows(slots):
     from django.conf import settings
     paths = local_terminal_paths() if any(slot.host.name==settings.LOCAL_MT5_NODE for slot in slots) else None
@@ -58,6 +82,7 @@ def slot_inventory_rows(slots):
                  'Open' if slot.terminal_path.casefold() in paths else 'Closed')
         rows.append(dict(has_preparation=bool(prep), imported=bool(prep and prep.code=='EXISTING_OBSERVER_PREPARED'), machine=slot.host.label, machine_key=slot.host.name, account=account, label=account.label if account else
                          cleanup.label if cleanup else slot.name, windows=windows,
+                         removal_status=cleanup_status(cleanup) if cleanup else '',
                          occupies=not hasattr(slot,'parked'),
                          reserved='Releasing after deletion' if cleanup else 'Released' if hasattr(slot,'parked') else 'In use',
                          automation={'running':'Requested on','close_only':'Closing positions'}.get(desired,'Off')))

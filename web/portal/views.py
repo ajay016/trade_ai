@@ -1136,6 +1136,8 @@ def host_setup(request, section='limits'):
         from django.db.models import Q
         try:
             inventory=inventory_slots()
+            if request.GET.get('cleanup') == '1':
+                inventory=inventory.filter(terminalcleanup__isnull=False, parked__isnull=True)
             if request.GET.get('machine'):
                 inventory=inventory.filter(host__name=request.GET['machine'])
             search=request.GET.get('slot_search','').strip()
@@ -1170,6 +1172,13 @@ def host_setup(request, section='limits'):
         if section == 'limits':
             for host in hosts:
                 host.counts = machine_counts(host)
+            if request.headers.get('X-TradeHum-Slots') == 'status':
+                from .templatetags.presentation import utcstamp
+                return JsonResponse({'machines': [
+                    {'name': host.name, 'capacity': host.capacity,
+                     'heartbeat': f'{utcstamp(host.heartbeat_at)} UTC' if host.heartbeat_at else 'No heartbeat received',
+                     'counts': host.counts} for host in hosts
+                ]})
         else:
             from operations.worker_release import compatible_presets
             context['reference_host'] = settings.WORKER_REFERENCE_HOST

@@ -179,13 +179,16 @@ def server_detail(request, machine_id):
     issue = ('Disabled' if not host.enabled else 'New assignments paused' if host.draining else
              'Worker enrollment required' if not enrolled else 'Waiting for a current heartbeat'
              if heartbeat_age is None or not 0 <= heartbeat_age <= 90 else
-             'Approved terminal template required' if not host.accepts_bookings else 'Ready for assignments')
+             'Approved terminal template required' if not host.accepts_bookings else
+             'No free slots · awaiting cleanup' if counts['cleaning'] and not counts['available'] else
+             'Ready for assignments')
     search = request.GET.get('q','').strip()
     if len(search)>254:
         return HttpResponse('Invalid search.',status=400)
     slots = inventory_slots().filter(host=host).select_related('assignment','terminalpreparation__account__accountworker')
     if search:
-        slots = slots.filter(Q(terminalpreparation__account__label__icontains=search) |
+        slots = slots.filter(Q(terminalcleanup__label__icontains=search) |
+                             Q(terminalpreparation__account__label__icontains=search) |
                              Q(assignment__account__label__icontains=search) |
                              Q(terminalpreparation__account__owner__email__icontains=search) |
                              Q(assignment__account__owner__email__icontains=search))

@@ -95,6 +95,41 @@ class HostSetupTests(TestCase):
         self.assertEqual(self.client.post('/controllers/hosts/',{'name':'node','label':'Windows server','capacity':'2','concurrency':'1'}).status_code,302)
         self.assertContains(self.client.get('/controllers/hosts/'),'Windows server')
 
+    def test_cleanup_refresh_is_owner_only_paged_and_excludes_parked_slots(self):
+        from uuid import uuid4
+        from django.utils import timezone
+        from .models import ParkedTerminal, TerminalCleanup, TerminalSlot, WindowsSeat
+        for index in range(11):
+            name = f'host-{index:02}'
+            host = save_host(self.root, name, name, 3, 1)
+        for index in range(3):
+            slot = TerminalSlot.objects.create(host=host,name=f'slot-{index}',
+                                               terminal_path=f'C:/{index}/terminal64.exe',enabled=index == 0)
+            if index:
+                TerminalCleanup.objects.create(account_id=uuid4(),slot=slot,owner=self.root,
+                    label=f'Removed {index}',retry_at=timezone.now())
+            if index == 2:
+                ParkedTerminal.objects.create(slot=slot,was_enabled=True)
+        WindowsSeat.objects.create(host=host,owner=self.customer)
+        def status(query):
+            return self.client.get('/controllers/hosts/?'+query, HTTP_X_TRADEHUM_SLOTS='status')
+        self.client.force_login(self.customer)
+        self.assertEqual(status('page=2').status_code,403)
+        self.client.force_login(self.root)
+        second = status('page=2').json()['machines']
+        self.assertEqual([row['name'] for row in second],['host-10'])
+        counts = second[0]['counts']
+        self.assertEqual([counts[k] for k in ('in_use','cleaning','reserved','committed','minimum','available')],
+                         [1,1,1,3,3,0])
+        self.assertFalse(counts['accepts_bookings'])
+        self.assertEqual(status('machine=host-10').json()['machines'],second)
+        self.assertEqual(status('machine=missing').json()['machines'],[])
+        with self.assertRaises(ValidationError):
+            resize_host(self.root,host.name,2,3)
+        page = self.client.get('/controllers/hosting/servers/'+str(host.pk)+'/')
+        self.assertContains(page, 'Removed 1')
+        self.assertContains(page, 'Waiting for the worker to start cleanup')
+
     def test_resize_five_to_three_counts_bookings_but_ignores_parked_accounts(self):
         from .models import TerminalSlot, WindowsSeat, ParkedTerminal
         from .host_setup import machine_counts, machines_with_counts

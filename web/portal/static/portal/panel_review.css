@@ -34,6 +34,9 @@
 .app .hosting-page .table-scroll {padding:0;border:0}
 .app .hosting-page .data-table td {vertical-align:middle}
 .app .hosting-page .data-table td small {display:block}
+.app .hosting-page .data-table td small[hidden] {display:none}
+.app .hosting-page [data-cleanup-hold] {margin-top:.4rem;max-width:28ch}
+.app .hosting-page [data-cleanup-hold] a {font-weight:650;text-decoration:underline;text-underline-offset:.18em}
 .app .hosting-page .section-intro {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.85rem}
 .app .hosting-page .section-intro h2 {margin:0}
 .app .hosting-page .machine-capacity {font-variant-numeric:tabular-nums;font-weight:650}

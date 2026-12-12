@@ -28,11 +28,66 @@
     finally{busy=false;form.querySelectorAll('button').forEach(button=>button.disabled=false);}
   });
 })();
+(() => {
+const machines = Array.from(document.querySelectorAll('tr[data-machine]'));
+if (!machines.length) return;
+let editVersion = 0;
+let timer;
+let refreshing = false;
+function updateCounts(row, counts) {
+  row.querySelector('.slot-meter').value = counts.in_use;
+  for (const total of row.querySelectorAll('[data-slot-count]')) {
+    total.textContent = counts[total.dataset.slotCount];
+  }
+  row.querySelector('[data-bookings-unavailable]').hidden = counts.accepts_bookings;
+  row.querySelector('[data-cleanup-hold]').hidden = !counts.cleaning;
+  row.querySelector('[data-cleanup-overdue]').hidden = !counts.cleanup_overdue;
+  row.querySelector('input[name=capacity][min]').min = counts.minimum;
+}
+function scheduleRefresh() {
+  clearTimeout(timer);
+  const pending = machines.filter(row => !row.querySelector('[data-cleanup-hold]').hidden);
+  if (!pending.length || document.hidden) return;
+  const stalled = pending.every(row => !row.querySelector('[data-cleanup-overdue]').hidden);
+  timer = setTimeout(refresh, stalled ? 30000 : 5000);
+}
+async function refresh() {
+  if (refreshing || document.hidden) return;
+  refreshing = true;
+  const version = editVersion;
+  try {
+    const response = await fetch(location.href, {cache:'no-store', credentials:'same-origin',
+      headers:{'X-TradeHum-Slots':'status'}});
+    if (response.redirected || !response.ok || !response.headers.get('content-type')?.includes('application/json')) return;
+    const data = await response.json();
+    // Never replace an open editor, its optimistic lock or a more recent save.
+    if (version !== editVersion) return;
+    const latest = new Map(data.machines.map(item => [item.name, item]));
+    for (const row of machines) {
+      const item = latest.get(row.dataset.machine);
+      if (!item || row.querySelector('[aria-busy="true"]') ||
+          item.capacity !== Number(row.querySelector('[data-machine-limit]').textContent)) continue;
+      row.querySelector('[data-machine-heartbeat]').textContent = item.heartbeat;
+      updateCounts(row, item.counts);
+    }
+  } catch {
+    // Keep the last confirmed count through a temporary network outage.
+  } finally {
+    refreshing = false;
+    scheduleRefresh();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(timer);
+  if (!document.hidden) refresh();
+});
+scheduleRefresh();
 document.addEventListener('submit', async event => {
   const form = event.target;
   if (!form.matches('[data-machine-edit]') || !form.closest('dialog')) return;
   event.preventDefault();
   if (form.getAttribute('aria-busy') === 'true') return;
+  editVersion++;
   const row = form.closest('[data-machine]');
   const dialog = form.closest('dialog');
   const feedback = dialog.querySelector('[data-edit-feedback]');
@@ -50,12 +105,8 @@ document.addEventListener('submit', async event => {
     row.querySelector('[data-machine-label]').textContent = data.label;
     row.querySelector('[data-machine-limit]').textContent = data.capacity;
     row.querySelector('.slot-meter').max = data.capacity;
-    row.querySelector('.slot-meter').value = data.counts.committed;
-    for (const total of row.querySelectorAll('[data-slot-count]')) {
-      total.textContent = data.counts[total.dataset.slotCount];
-    }
-    row.querySelector('[data-bookings-unavailable]').hidden = data.counts.accepts_bookings;
-    row.querySelector('input[name=capacity][min]').min = data.counts.minimum;
+    updateCounts(row, data.counts);
+    scheduleRefresh();
     for (const field of row.querySelectorAll('input[name=previous],input[name=capacity],input[name=label]')) {
       field.defaultValue = field.value = field.name === 'label' ? data.label : data.capacity;
     }
@@ -82,3 +133,4 @@ document.addEventListener('submit', async event => {
     form.removeAttribute('aria-busy');
   }
 });
+})();
