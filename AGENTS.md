@@ -105,3 +105,25 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
 ## Continuing authorized product implementation
 - Give the owner clickable dashboard paths for normal setup and operations, including authentication. Server commands belong in the operator reference as optional equivalents. If a routine step only exists in a terminal, implement its owner screen before handing it off.
 - When the owner asks to continue through local phases, proceed to the next independent subphase after tests and documentation. Do not stop merely to ask for another implementation command. Respect external dependencies and existing no-trading/risk/ML boundaries.
+
+## Implementation and Verification Rules
+
+- Never claim a task is complete unless its implementation has been verified.
+- Never claim tests have passed unless they were actually executed successfully.
+- Do not conceal failed tests, missing dependencies, inaccessible files, incomplete implementations, or environmental limitations.
+- Do not silently reduce the requested scope or substitute mock implementations for working functionality.
+- Preserve existing functionality and user modifications.
+- Do not make destructive changes, deploy to production, modify production databases, or change security configurations without explicit authorization.
+- Distinguish verified facts from assumptions.
+- Continue resolving ordinary technical obstacles independently when it is safe and authorized.
+
+At the end of every implementation task, report:
+
+1. Completed functionality.
+2. Modified files.
+3. Tests actually executed and their results.
+4. Unverified functionality.
+5. Remaining issues and blockers.
+6. Decisions made without explicit user guidance.
+
+A partially completed task reported accurately is preferable to an incomplete task reported as successful.
