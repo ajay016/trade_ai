@@ -1,3 +1,7 @@
+## 13 December · Main PC background processing
+
+The development-only scheduler decision in `billing.background` applies to four paths, namely execution, wake requests, owner retry and status. Three consumers read status, namely the owner billing operations screen, the management command and the Windows billing task. The seven existing job definitions, customer-facing forms, payment rules, production configuration and stored choices are unchanged. Local credential setup runs on Windows. Remote setup stays with the capacity worker. `billing.test_background` covers handoff and explicit controls. `operations.test_group_placement` checks mixed native and remote work. See [startup verification](current_project_handoff.md#13-december--main-pc-compose-startup).
+
 ## 13 December · Single-server admission
 
 The placement rule belongs to `operations.placement`. Three paths use it for new paid reservations, trial decisions and the owner's next registration. Five consumers of `booking_plan` cover automatic reconciliation, the dashboard, approved distribution, the owner's registration preview and trial choices. Two entry points each for paid distribution and trial approval share the same validated services through the owner panel and management commands. The Add account form also submits a registration-specific choice for owners without a subscription.

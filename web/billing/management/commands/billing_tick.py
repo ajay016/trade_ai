@@ -1,4 +1,6 @@
 import json
+import os
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from billing.jobs import tick
 from billing.maintenance import RENEWAL_AHEAD_HOURS
@@ -16,4 +18,9 @@ class Command(BaseCommand):
             result=tick(limit=options["limit"],ahead_hours=options["ahead_hours"])
         except ValueError as exc:
             raise CommandError(str(exc)) from exc
+        if os.name == "nt" and settings.LOCAL_COMPOSE:
+            from billing.background import status
+            if any(row.name == "capacity" and row.backend == "celery" for row in status()):
+                from operations.pending_setup import process_pending
+                process_pending(limit=min(20, options["limit"]), notifications=False, native_only=True)
         self.stdout.write(json.dumps(result,sort_keys=True))

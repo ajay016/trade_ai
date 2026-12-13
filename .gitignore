@@ -241,3 +241,6 @@ __marimo__/
 
 # Retired React workspace: ignored local dependency/build/native artifacts only.
 /frontend/
+
+# Machine-specific local Compose provider installed by deploy/local/setup.py
+/compose.override.yaml

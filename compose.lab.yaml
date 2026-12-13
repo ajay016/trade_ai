@@ -1,0 +1,8 @@
+# Explicit, isolated deployment lab. This preserves its original project and volumes.
+name: tradehum-phase1
+include:
+  - path:
+      - deploy/compose.yaml
+      - deploy/compose.worker.yaml
+      - deploy/compose.lan.yaml
+    env_file: deploy/phase3/private/lan.env

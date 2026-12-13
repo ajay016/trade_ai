@@ -13,6 +13,10 @@ Payment callbacks validate receipts in the web process. Login and verification e
 
 ## Local PC
 
+For the **main Windows project**, follow [Start the main site](project_commands.md#13-december--start-the-main-site-or-the-docker-lab). Plain `docker compose up` runs RabbitMQ, Beat and all four workers by default. The existing Windows scheduled task still handles pending native MT5 setup. On this development setup, a worker poll within the last 55 seconds gives Celery responsibility for that job unless an owner explicitly selected the legacy scheduler. When polling stops, the Windows task can run those previously unconfigured jobs again. A job explicitly configured for Celery stays on Celery. The shared database locks remain in force.
+
+### Separate Phase 1 lab
+
 Open the repository folder containing `deploy` and `web` in VS Code. Use a PowerShell terminal, Docker Desktop in Linux-container mode and the existing Windows PostgreSQL instance. With the [Phase 1 database bootstrap](linux_central_phase1.md#run-and-verify-locally) complete, run:
 
 ```powershell

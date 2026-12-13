@@ -1,8 +1,89 @@
-# Default developer stack, also discovered from web/ by Docker Compose.
-name: tradehum-phase1
-include:
-  - path:
-      - deploy/compose.yaml
-      - deploy/compose.worker.yaml
-      - deploy/compose.lan.yaml
-    env_file: deploy/phase3/private/lan.env
+# Main development site. The separate Windows deployment lab is compose.lab.yaml.
+name: tradehum-local
+
+x-app: &app
+  image: tradehum-local:dev
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+    target: central
+  environment:
+    WEB_DB_HOST: host.docker.internal
+    WEB_DB_NAME: product_platform
+    WEB_LOCAL_COMPOSE: "1"
+    PYTHONUNBUFFERED: "1"
+  env_file: deploy/local/broker.env
+  # Django reads web/.env with the same parser as Windows. Do not interpolate
+  # passwords with Compose, copy secrets into images or mount the project root.
+  volumes:
+    - ./web:/opt/tradehum/web:ro
+    - ./src:/opt/tradehum/src:ro
+    - ./deploy/central.py:/opt/tradehum/deploy/central.py:ro
+    - ./data/media:/opt/tradehum/data/media
+    - ./web/data:/opt/tradehum/web/data
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  init: true
+
+x-jobs: &jobs
+  <<: *app
+  networks: [default, jobs]
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    rabbitmq:
+      condition: service_healthy
+  restart: on-failure
+  stop_grace_period: 40s
+
+services:
+  migrate:
+    <<: *app
+    command: [python, web/manage.py, migrate, --noinput]
+  web:
+    <<: *app
+    command: [python, web/manage.py, runserver, "0.0.0.0:8000"]
+    ports: ["127.0.0.1:${TRADEHUM_WEB_PORT:-8000}:8000"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=4)"]
+      interval: 10s
+      timeout: 6s
+      retries: 10
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: tradehum-local-broker
+    env_file: deploy/local/broker.env
+    networks: [jobs]
+    volumes:
+      - broker-state:/var/lib/rabbitmq
+      - ./deploy/phase1/rabbitmq.conf:/etc/rabbitmq/conf.d/20-tradehum.conf:ro
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+    restart: on-failure
+  celery-finance:
+    <<: *jobs
+    command: [python, deploy/central.py, celery_finance]
+  celery-reporting:
+    <<: *jobs
+    command: [python, deploy/central.py, celery_reporting]
+  celery-capacity:
+    <<: *jobs
+    command: [python, deploy/central.py, celery_capacity]
+  celery-communications:
+    <<: *jobs
+    command: [python, deploy/central.py, celery_communications]
+  celery-beat:
+    <<: *jobs
+    command: [python, deploy/central.py, celery_beat]
+
+networks:
+  jobs:
+    internal: true
+volumes:
+  broker-state:

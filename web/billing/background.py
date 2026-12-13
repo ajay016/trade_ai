@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.models import F
@@ -10,6 +11,21 @@ from django.utils import timezone
 from .maintenance import RENEWAL_AHEAD_HOURS, renewals
 from .models import BackgroundJob, BillingAudit, BillingRun
 from .job_groups import GROUPS, LABELS
+
+
+def effective_backend(row, now):
+    """A recent local poll leases only an unconfigured development job.
+
+    Keep the stored scheduler untouched. An explicit owner choice takes
+    precedence and the scheduled Windows pass resumes after a broker outage.
+    """
+    if (not settings.LOCAL_COMPOSE or row.backend != "legacy" or not row.polled_at
+            or not now - timedelta(seconds=55) <= row.polled_at <= now):
+        return row.backend
+    if BillingAudit.objects.filter(action="background_job_control", after__operation="legacy",
+                                   after__jobs__contains=[row.name]).exists():
+        return "legacy"
+    return "celery"
 
 
 @contextmanager
@@ -68,9 +84,10 @@ def execute(name, backend, *, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOUR
         row, _ = BackgroundJob.objects.get_or_create(name=name)
         if not row.polled_at or row.polled_at < now - timedelta(seconds=20):
             BackgroundJob.objects.filter(pk=name).update(polled_at=now)
+            row.polled_at = now
         # Most polls are idle. Recheck ownership and due time under the fence
         # before acting, including after a manual wake or backend change.
-        if row.backend != backend or (row.due_at > now and row.requested_at is None):
+        if (row.due_at > now and row.requested_at is None) or effective_backend(row, now) != backend:
             return None
     with fence(name) as acquired:
         if not acquired:
@@ -78,7 +95,7 @@ def execute(name, backend, *, at=None, limit=100, ahead_hours=RENEWAL_AHEAD_HOUR
         now = timezone.now()
         with transaction.atomic():
             row, _ = BackgroundJob.objects.select_for_update().get_or_create(name=name)
-            if row.backend != backend:
+            if effective_backend(row, now) != backend:
                 return None
             if backend == "celery" and row.due_at > now and row.requested_at is None:
                 return None
@@ -115,7 +132,14 @@ def failed(row, issue, summary=None):
 
 def request_work(name):
     """Coalesce events in PostgreSQL. A broker outage cannot lose the wakeup."""
-    rows = BackgroundJob.objects.filter(pk=name, backend="celery")
+    rows = BackgroundJob.objects.filter(pk=name)
+    if settings.LOCAL_COMPOSE:
+        row = rows.first()
+        if not row or effective_backend(row, timezone.now()) != "celery":
+            return False
+        rows = rows.filter(backend=row.backend)
+    else:
+        rows = rows.filter(backend="celery")
     if rows.filter(requested_at__isnull=True).update(requested_at=timezone.now()):
         return True
     return rows.exists()
@@ -153,7 +177,7 @@ def control(actor, action, name):
             if not cursor.fetchone()[0]:
                 raise ValidationError("A job is running. Retry after it finishes.")
         row, _ = BackgroundJob.objects.select_for_update().get_or_create(name=item)
-        if action == "retry" and row.backend != "celery":
+        if action == "retry" and effective_backend(row, timezone.now()) != "celery":
             raise ValidationError("Select a job managed by Celery.")
         if action != "retry":
             row.backend = action
@@ -170,6 +194,7 @@ def status():
     result = []
     for name in GROUPS:
         row = rows.get(name) or BackgroundJob(name=name, due_at=None)
+        row.backend = effective_backend(row, timezone.now())
         row.queue = GROUPS[name][1]
         row.label = LABELS[name]
         result.append(row)

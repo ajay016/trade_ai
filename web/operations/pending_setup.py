@@ -89,7 +89,7 @@ def correct_pending(account, login, password):
 
 @sensitive_variables()
 @transaction.atomic
-def dispatch(account_id, now):
+def dispatch(account_id, now, *, native_only=False):
     # Match settlement's subscription-before-request order when both race at the boundary.
     sub = Subscription.objects.select_for_update(of=('self',)).filter(owner__tradingaccount__pk=account_id).first()
     job = PendingAccountSetup.objects.select_for_update(of=('self',), skip_locked=True).select_related(
@@ -111,6 +111,13 @@ def dispatch(account_id, now):
         return
     from .capacity import accepting_hosts
     host_id = seat.host_id if seat else prep.slot.host_id
+    # Recheck after locking. A seat can move between the batch scan and dispatch.
+    if native_only or settings.LOCAL_COMPOSE_CONTAINER:
+        from .models import WorkerHost
+        local = WorkerHost.objects.filter(pk=host_id, name=settings.LOCAL_MT5_NODE,
+                                          hostconnection__isnull=True).exists()
+        if local != native_only:
+            return
     if not accepting_hosts(now).filter(pk=host_id).exists():
         job.retry_at = now + timedelta(minutes=1)
         job.save(update_fields=['retry_at'])
@@ -201,7 +208,7 @@ def retry_setup(actor, request_id, *, now=None):
     return job
 
 
-def process_pending(limit=20, *, setups=True, notifications=True):
+def process_pending(limit=20, *, setups=True, notifications=True, native_only=False):
     now = timezone.now()
     seats = WindowsSeat.objects.filter(account_id=OuterRef('pk'))
     prepared = TerminalPreparation.objects.filter(pk=OuterRef('pk'))
@@ -215,6 +222,12 @@ def process_pending(limit=20, *, setups=True, notifications=True):
         Exists(overdue) | Q(account__owner__subscription__isnull=True) |
         Q(account__packageaccountchoice__selected=False,account__packageaccountchoice__hosting_retained__isnull=True) |
         Q(account__packageaccountchoice__hosting_retained=False) | Q(expires_at__lte=now) | Q(account__owner__is_active=False))
+    if native_only or settings.LOCAL_COMPOSE_CONTAINER:
+        # Local terminal preparation requires the Windows filesystem and DPAPI.
+        # Exclude it before slicing so it cannot obstruct remote work.
+        local = Exists(seats.filter(host__name=settings.LOCAL_MT5_NODE, host__hostconnection__isnull=True)) | Exists(
+            prepared.filter(slot__host__name=settings.LOCAL_MT5_NODE, slot__host__hostconnection__isnull=True))
+        waiting = waiting.filter(local if native_only else ~local)
     finished = BrokerEnrollment.objects.filter(pk=OuterRef('pk')).filter(
         Q(verified_at__isnull=False) | Q(code__in=enrollment.PERMANENT))
     alerts = due.filter(account__owner__is_active=True, completed_email_at=None, delivery_started_at=None).filter(
@@ -225,7 +238,10 @@ def process_pending(limit=20, *, setups=True, notifications=True):
         ids = list(query.order_by('retry_at', 'submitted_at', 'pk').values_list('pk', flat=True)[:limit])
         for pk in ids:
             try:
-                handler(pk, now)
+                if native_only and handler is dispatch:
+                    dispatch(pk, now, native_only=True)
+                else:
+                    handler(pk, now)
             except (OSError, ValidationError, ObjectDoesNotExist, ImproperlyConfigured):
                 PendingAccountSetup.objects.filter(pk=pk).update(
                     retry_at=now + timedelta(minutes=2), attempts=F('attempts') + 1)

@@ -1,4 +1,10 @@
-## 13 December · Local startup at 12:15 Dhaka
+## 13 December · Main PC Compose startup
+
+The [startup commands](project_commands.md#13-december--start-the-main-site-or-the-docker-lab) supersede the separate startup below. The default project is now `tradehum-local`. From `web` or the repository root, `docker compose up` starts the main site via a Windows provider, plus migration, private RabbitMQ, Beat and four workers in Docker. The owner starts the site on port 8000. The older `tradehum-phase1` project is isolated in `compose.lab.yaml` and was left running on 18080.
+
+Local setup and image build completed. Verified a read-only connection from Docker to the main PostgreSQL database. The acceptance runs used disposable databases and brokers. Detached startup served health on port 58000. Foreground startup from `web` served health, login and home with HTTP 200 on port 49222. Both ran all seven job families, preserved the saved scheduler settings and released the test ports on stop. Focused regressions passed 75 of 76 with the opt-in MT5 terminal test skipped. No production changes or live-account tests. The owner's real-data startup and physical PC2 acceptance remain open.
+
+## 13 December · Earlier startup at 12:15 Dhaka
 
 The old Docker image was built on 8 December. Its web process passed four health checks and shut down cleanly. The shutdown trigger was not established. Rebuilt the shared lab image, started Compose detached and verified lab migrations through operations 0044, five services running and a healthy web service. The main development database had no pending migrations. Started the main Django development server separately in the background. Both sites returned HTTP 200 for the homepage, login and health, and redirected signed-out hosting requests to login. The main PC2 panel is on 8000. The Docker lab is on 18080. See [startup commands](project_commands.md#13-december--start-the-main-site-or-the-docker-lab). Physical worker acceptance remains open.
 

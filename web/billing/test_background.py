@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from operations.delivery import process_outbox, review_rows, retry_delivery
 from operations.models import CapacityDelivery, CapacityNotice
-from .background import control, execute, fence, request_work
+from .background import control, execute, fence, request_work, status
 from .job_groups import GROUPS
 from .jobs import tick
 from .models import BackgroundJob, BillingAudit, BillingRun, Invoice, Subscription, PackageVersion
@@ -66,6 +66,36 @@ class BackgroundTests(TransactionTestCase):
         users = get_user_model().objects
         self.owner = users.create_superuser("owner", "owner@example.test")
         self.customer = users.create_user("customer", "cust@example.test")
+
+    @override_settings(LOCAL_COMPOSE=True)
+    def test_local_compose_uses_live_worker_until_it_stops_polling(self):
+        row = BackgroundJob.objects.create(name="capacity")
+        self.assertIsNotNone(execute("capacity", "celery"))
+        self.assertIsNone(execute("capacity", "legacy"))
+        self.assertEqual(next(item.backend for item in status() if item.name == "capacity"), "celery")
+        self.assertTrue(request_work("capacity"))
+        control(self.owner, "retry", "capacity")
+        self.assertIsNotNone(execute("capacity", "celery"))
+        row.refresh_from_db()
+        self.assertEqual(row.backend, "legacy")
+        BackgroundJob.objects.filter(pk=row.pk).update(polled_at=timezone.now()-timedelta(minutes=2))
+        self.assertFalse(request_work("capacity"))
+        self.assertIsNotNone(execute("capacity", "legacy"))
+
+    @override_settings(LOCAL_COMPOSE=True)
+    def test_local_compose_respects_explicit_legacy_and_celery_choices(self):
+        control(self.owner, "legacy", "all")
+        self.assertIsNone(execute("changes", "celery"))
+        self.assertFalse(request_work("changes"))
+        self.assertIsNotNone(execute("changes", "legacy"))
+        control(self.owner, "celery", "changes")
+        self.assertIsNone(execute("changes", "legacy"))
+        self.assertIsNotNone(execute("changes", "celery"))
+
+    def test_outside_local_compose_a_poll_cannot_take_over_legacy(self):
+        self.assertIsNone(execute("capacity", "celery"))
+        self.assertFalse(request_work("capacity"))
+        self.assertIsNotNone(execute("capacity", "legacy"))
 
     def test_checkout_renewal_and_cutover_replay(self):
         plan = PackageVersion.objects.create(name="Package", mode="fixed", bundle_size=1, price=25)

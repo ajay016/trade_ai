@@ -1,4 +1,6 @@
-**Local startup** · [Startup commands](project_commands.md#13-december--start-the-main-site-or-the-docker-lab) cover the native `web/manage.py` site and the independent lab. Root `compose.yaml` includes the deployment files. `deploy/compose.yaml` sets the lab database and 18080 port, `deploy/compose.lan.yaml` provides the lab LAN gateway, and `deploy/Dockerfile` copies source into the shared image at build time.
+**Local startup** · [Startup commands](project_commands.md#13-december--start-the-main-site-or-the-docker-lab) use `compose.yaml` for the main development database. `deploy/local/setup.py` generates the ignored provider override, executable and private broker settings. `deploy/local/windows_web.py` runs auto-reloading Django on Windows and follows the lifetime of the project's Beat container. `deploy/local/acceptance.py` exercises a disposable project. The original lab is available via `compose.lab.yaml` on 18080.
+
+**Local scheduler** · `web/config/settings.py` limits the development behavior to the local setup. `web/billing/background.py` selects the effective scheduler for the owner operations screen, CLI, job execution and event requests. `billing_tick` and `operations/pending_setup.py` route pending Windows-only setup separately from remote work. Customer account forms and stored scheduler selections are unchanged. See [billing impact](billing_change_impact.md), `billing.test_background` and `operations.test_group_placement`.
 
 ## 13 December · Single-server assignment and reviewed distribution
 

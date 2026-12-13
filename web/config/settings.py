@@ -25,6 +25,16 @@ SECRET_KEY = os.environ.get("WEB_SECRET_KEY", "")
 if len(SECRET_KEY) < 32 or SECRET_KEY.startswith("replace-"):
     raise ImproperlyConfigured("Set WEB_SECRET_KEY (at least 32 random characters) in web/.env")
 DEBUG = os.environ.get("WEB_DEBUG", "0") == "1"
+# The local Compose installer selects the Windows development checkout only.
+# Never use a recent test-worker heartbeat to change a production scheduler.
+if os.environ.get("WEB_LOCAL_COMPOSE") == "1" and not DEBUG:
+    raise ImproperlyConfigured("Local Compose requires a development web/.env with WEB_DEBUG=1.")
+LOCAL_COMPOSE = os.environ.get("WEB_LOCAL_COMPOSE") == "1" or (
+    DEBUG and os.name == "nt" and os.environ.get("WEB_DB_NAME") == "product_platform"
+    and os.environ.get("WEB_DB_HOST") in ("localhost", "127.0.0.1", "::1")
+    and (BASE_DIR.parent / "deploy/local/broker.env").is_file()
+)
+LOCAL_COMPOSE_CONTAINER = LOCAL_COMPOSE and os.name != "nt"
 ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 LOCAL_NGROK_HOST = os.environ.get("WEB_LOCAL_NGROK_HOST", "").strip().lower()
 # Private request metadata set by our local-agent middleware. HTTP request

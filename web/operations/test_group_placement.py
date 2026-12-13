@@ -209,6 +209,28 @@ class GroupPlacementTests(TransactionTestCase):
         with self.assertRaises(CommandError):
             command('allocate-across-servers', self.root, approval=plan['token'])
 
+    def test_local_compose_routes_native_setup_and_remote_setup_separately(self):
+        from cryptography.fernet import Fernet
+        from .models import PendingAccountSetup
+        from .pending_setup import dispatch, process_pending
+        second, item = self.fragmented()
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            local, remote = [create_draft_account(self.user, paid_payload(str(890000+i)), setup_password='fixture')[0]
+                             for i in range(2)]
+            distribute(self.root, item.pk, review(self.root, item.pk)['token'])
+            reconcile()
+            self.assertEqual(WindowsSeat.objects.get(account=local).host, self.host)
+            self.assertEqual(WindowsSeat.objects.get(account=remote).host, second)
+            with self.settings(LOCAL_COMPOSE=True, LOCAL_COMPOSE_CONTAINER=True):
+                dispatch(local.pk, timezone.now())
+                process_pending(limit=1, notifications=False)
+            self.assertEqual(PendingAccountSetup.objects.get(pk=remote.pk).state, 'verifying')
+            self.assertEqual(PendingAccountSetup.objects.get(pk=local.pk).state, 'waiting')
+            with patch('operations.pending_setup.dispatch') as claim:
+                process_pending(limit=1, notifications=False, native_only=True)
+                self.assertEqual(claim.call_args.args[0], local.pk)
+                self.assertTrue(claim.call_args.kwargs['native_only'])
+
     def test_owner_approval_dispatches_already_submitted_accounts_once(self):
         from cryptography.fernet import Fernet
         from .models import PendingAccountSetup, SetupPlacementEvent
