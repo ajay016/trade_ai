@@ -53,6 +53,8 @@ def _issue(public_key, now):
 
 
 def initialize(folder=None):
+    if folder is None and settings.LOCAL_COMPOSE_CONTAINER:
+        raise ValidationError('The Linux gateway manages its HTTPS certificate automatically.')
     folder=Path(folder or directory())
     if folder.exists():raise ValidationError('GATEWAY_TLS_DIRECTORY_EXISTS')
     cipher()
@@ -82,6 +84,21 @@ def _material(folder):
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(str(folder/'server.pem'), str(folder/'server-key.pem'), settings.WORKER_ENCRYPTION_KEY)
     return cert, _issuer(cert, folder)
+
+
+def compose_status():
+    """Inspect the certificate actually served, without giving the website its signing key."""
+    import socket
+    from urllib.parse import urlsplit
+    try:
+        origin = settings.REMOTE_WORKER_ORIGIN
+        context = ssl.create_default_context(cafile=settings.WORKER_RELEASE_CA)
+        with socket.create_connection(('gateway', 8001), timeout=3) as sock:
+            with context.wrap_socket(sock, server_hostname=urlsplit(origin).hostname) as secure:
+                cert = x509.load_der_x509_certificate(secure.getpeercert(binary_form=True))
+        return dict(origin=origin, expires_at=cert.not_valid_after_utc.isoformat(), expired=False)
+    except (OSError, ValueError) as exc:
+        raise ValidationError('Could not verify the Linux gateway certificate.') from exc
 
 
 def status(folder=None, *, allow_expired=False):

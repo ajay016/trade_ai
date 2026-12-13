@@ -7,29 +7,32 @@ Set-Location 'E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai
 docker compose up
 ```
 
-Leave that terminal open. Wait for migrations to exit with code 0 and RabbitMQ to become healthy. Beat and four workers then start. Allow a few seconds for [login](http://127.0.0.1:8000/login/) and [health](http://127.0.0.1:8000/api/v1/health/) to respond. The [main owner panel](http://127.0.0.1:8000/controllers/hosting/) uses `product_platform` and the existing PC2 gateway on 18445. To stop the main project press **Ctrl+C** once or use `docker compose down` in a second terminal. This leaves the Windows supervisor, gateway and PostgreSQL running.
+Leave that terminal open. For detached startup use `docker compose up -d --wait --wait-timeout 160` instead. Wait for migrations to exit with code 0. Open [login](http://127.0.0.1:8000/login/) or [health](http://127.0.0.1:8000/api/v1/health/). The [main owner panel](http://127.0.0.1:8000/controllers/hosting/) uses the existing Windows PostgreSQL database `product_platform`. Nginx forwards port 8000 to Linux Uvicorn. The Linux HTTPS gateway serves the worker installer on the configured LAN address at port 18445 on this PC. **Ctrl+C** stops the foreground stack. Use `docker compose down` for detached startup. Stopping the stack disconnects remote workers. Windows PostgreSQL, the local MT5 supervisor and its private loopback connection on 8443 have separate lifetimes.
 
-Compose launches the auto-reloading Django site through a [Windows provider](https://docs.docker.com/compose/how-tos/provider-services/) so saved credentials and local MT5 files remain accessible. Do not launch a second web server. Only containers appear in `docker compose ps`. In a second PowerShell terminal in `trade_ai\web`, check the containers, broker, Django log and seven job families individually.
+There is no separate Django startup step. In a second PowerShell terminal in `trade_ai\web`, check the services, broker, Django configuration, logs and seven job families.
 
 ```powershell
 docker compose ps -a
 docker compose exec -T rabbitmq rabbitmq-diagnostics -q ping
-Get-Content ..\data\product_platform\tradehum-local-web.log -Tail 25
-.\.venv\Scripts\python.exe manage.py product_billing_operations --owner ajay jobs status
+docker compose logs --tail 25 web nginx gateway
+docker compose exec -T web python web/manage.py check
+docker compose exec -T web python web/manage.py product_billing_operations --owner ajay jobs status
 ```
 
-Look for recent `polled_at` and `succeeded_at` times. Explicit owner scheduler choices persist. See [Celery operations](celery_operations.md) for fallback behavior. If the page stays down, check the web log and `docker compose logs --tail 50 migrate rabbitmq celery-beat`. If port 8000 is busy, stop the earlier development server in its original terminal. Restart Compose after worker code changes. After dependency changes run `docker compose build migrate` to refresh the shared image.
+Expect healthy web, nginx, gateway and rabbitmq containers, four Celery workers and one Beat process. Look for recent `polled_at` and `succeeded_at` times. Explicit scheduler choices persist. See [Celery operations](celery_operations.md). If startup fails, check `docker compose logs --tail 50 migrate rabbitmq celery-beat` and verify Windows PostgreSQL is running. If port 8000 is busy, stop the earlier development server in its original terminal. Web Python edits reload automatically. After worker code changes run `docker compose restart celery-beat celery-capacity celery-communications celery-finance celery-reporting`. After dependency changes run `docker compose build migrate`, then `docker compose up`.
 
-**One-time Windows setup on a relocated checkout or after recreating the virtual environment.** Select `web\.venv\Scripts\python.exe` as the VS Code interpreter. With the existing development `web\.env`, dependencies and database ready, run these commands from `trade_ai`. The setup reuses its ignored broker password and generates the local provider executable and ignored override. Keep these files local.
+**One-time Windows setup for an existing main development checkout.** Select `web\.venv\Scripts\python.exe` as the VS Code interpreter. With the development `web\.env`, PostgreSQL, existing certificates, worker release and Windows supervisor ready, run these commands from `trade_ai`. The script reuses the private broker credentials, generates an ignored override with read-only worker status mounts and preserves the current LAN selection. Keep both generated files local.
 
 ```powershell
 .\web\.venv\Scripts\python.exe deploy/local/setup.py
 docker compose build migrate
 ```
 
+On first setup the gateway defaults to loopback port 18446. This PC already uses `--publish-lan`. To migrate a previously configured Windows LAN gateway, first stop Compose and verify the configured private address and existing certificate. In **Administrator PowerShell**, open Task Scheduler with `taskschd.msc`, disable and end only **TradeHum Main LAN Worker Gateway**. Run `.\web\.venv\Scripts\python.exe deploy/local/setup.py --publish-lan` from `trade_ai` and start Compose. Check **Windows hosting → Gateway certificate** and the gateway log. For rollback, stop Compose, run setup with `--loopback`, then enable and run that original task before restarting Compose. Never let both listeners claim 18445.
+
 **Optional deployment lab only.** From `trade_ai\web` use `docker compose -f ..\compose.lab.yaml up` or `docker compose -f ..\compose.lab.yaml stop`. This targets the [old lab](http://127.0.0.1:18080/login/), its separate `tradehum_phase1_local` database and port 18444. PC2 paired to the main project uses 18445.
 
-**Developer verification.** From `trade_ai`, run `.\web\.venv\Scripts\python.exe deploy/local/acceptance.py` with the existing local lab role and the shared image built. It creates a disposable database and broker, runs foreground Compose from `web` on a random high port, checks HTTP and job completions, then tears down that test project. Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_background operations.test_capacity_reservations operations.test_group_placement operations.test_terminal_cleanup --parallel 1 -v 1` against the disposable PostgreSQL cluster on 55438 to check scheduler handoff, placement and cleanup.
+**Developer verification.** From `trade_ai`, run `.\web\.venv\Scripts\python.exe deploy/local/acceptance.py` with the existing local lab role and the shared image built. It creates a disposable database and broker, runs foreground Compose from `web` on temporary ports, checks Linux Uvicorn, HTTP, CSS, TLS, installer download and seven job completions, then tears down that test project. Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_group_placement operations.test_capacity_reservations operations.test_gateway_tls operations.test_terminal_cleanup billing.test_account_choices billing.test_background --parallel 1 -v 1` against the disposable PostgreSQL cluster on 55438. Use one test process and avoid load testing while MT5 is active.
 
 ## 13 December · Assign all accounts together
 

@@ -22,6 +22,15 @@ def main():
         command = ["-m", "uvicorn", "config.central_asgi:application" if web else "worker_gateway.api:app",
                    "--host", os.environ.get("TRADEHUM_BIND_HOST", "127.0.0.1"),
                    "--port", "8000" if web else "8001", "--forwarded-allow-ips", "127.0.0.1"]
+        if web and os.environ.get("WEB_LOCAL_COMPOSE") == "1":
+            # Nginx shares loopback with Uvicorn. Preserve Django's local-only
+            # development checks without trusting browser-supplied proxy headers.
+            # Docker Desktop file metadata checks cross the Windows/VM boundary.
+            # Watch app packages only, keeping runtime data out of each scan.
+            command += ["--no-proxy-headers", "--reload", "--reload-delay", "4"]
+            for app in sorted((ROOT / "web").iterdir()):
+                if (app / "__init__.py").is_file():
+                    command += ["--reload-dir", str(app)]
         if not web and (os.environ.get("TRADEHUM_GATEWAY_CERT") or os.environ.get("TRADEHUM_GATEWAY_KEY")):
             command += ["--ssl-certfile", os.environ["TRADEHUM_GATEWAY_CERT"],
                         "--ssl-keyfile", os.environ["TRADEHUM_GATEWAY_KEY"]]

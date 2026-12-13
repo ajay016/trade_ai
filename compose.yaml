@@ -11,14 +11,31 @@ x-app: &app
     WEB_DB_HOST: host.docker.internal
     WEB_DB_NAME: product_platform
     WEB_LOCAL_COMPOSE: "1"
+    WEB_WORKER_RELEASE_CA: /run/tradehum-lan/ca.pem
+    WEB_WORKER_RELEASE_DIR: /run/worker-releases
+    WEB_WORKER_CA_FILE: /run/local-worker-ca.pem
     PYTHONUNBUFFERED: "1"
   env_file: deploy/local/broker.env
   # Django reads web/.env with the same parser as Windows. Do not interpolate
   # passwords with Compose, copy secrets into images or mount the project root.
   volumes:
-    - ./web:/opt/tradehum/web:ro
-    - ./src:/opt/tradehum/src:ro
+    # Mount source, never the Windows interpreter, virtualenv or collected assets.
+    - ./web/.env:/opt/tradehum/web/.env:ro
+    - ./web/manage.py:/opt/tradehum/web/manage.py:ro
+    - ./web/accounts:/opt/tradehum/web/accounts:ro
+    - ./web/billing:/opt/tradehum/web/billing:ro
+    - ./web/config:/opt/tradehum/web/config:ro
+    - ./web/operations:/opt/tradehum/web/operations:ro
+    - ./web/portal:/opt/tradehum/web/portal:ro
+    - ./web/reporting:/opt/tradehum/web/reporting:ro
+    - ./web/templates:/opt/tradehum/web/templates:ro
+    - ./web/trading:/opt/tradehum/web/trading:ro
+    - ./web/worker_gateway:/opt/tradehum/web/worker_gateway:ro
+    - ./src/trading_app:/opt/tradehum/src/trading_app:ro
     - ./deploy/central.py:/opt/tradehum/deploy/central.py:ro
+    - ./data/product_platform/windows-releases:/run/worker-releases:ro
+    - ./data/product_platform/main-lan-tls/ca.pem:/run/tradehum-lan/ca.pem:ro
+    - ./data/product_platform/gateway_tls/ca.pem:/run/local-worker-ca.pem:ro
     - ./data/media:/opt/tradehum/data/media
     - ./web/data:/opt/tradehum/web/data
   security_opt: [no-new-privileges:true]
@@ -39,11 +56,12 @@ x-jobs: &jobs
 services:
   migrate:
     <<: *app
-    command: [python, web/manage.py, migrate, --noinput]
+    command: [python, deploy/central.py, migrate]
   web:
     <<: *app
-    command: [python, web/manage.py, runserver, "0.0.0.0:8000"]
-    ports: ["127.0.0.1:${TRADEHUM_WEB_PORT:-8000}:8000"]
+    command: [python, deploy/central.py, web]
+    # Only the proxy in this network namespace can reach Uvicorn on loopback.
+    ports: ["127.0.0.1:${TRADEHUM_WEB_PORT:-8000}:8080"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -52,17 +70,71 @@ services:
       interval: 10s
       timeout: 6s
       retries: 10
+  nginx:
+    image: nginx:stable-alpine
+    user: nginx
+    entrypoint: [nginx, -g, "daemon off;"]
+    network_mode: service:web
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - ./deploy/local/nginx.conf:/etc/nginx/nginx.conf:ro
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8080/api/v1/health/"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+  gateway:
+    <<: *app
+    # Reuse the encrypted key, certificate renewal and authenticated worker
+    # API. Only this container needs access to the LAN signing material.
+    command: [python, web/manage.py, main_worker_gateway]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports: ["127.0.0.1:${TRADEHUM_GATEWAY_PORT:-18446}:8001"]
+    volumes:
+      - ./web/.env:/opt/tradehum/web/.env:ro
+      - ./web/accounts:/opt/tradehum/web/accounts:ro
+      - ./web/billing:/opt/tradehum/web/billing:ro
+      - ./web/config:/opt/tradehum/web/config:ro
+      - ./web/operations:/opt/tradehum/web/operations:ro
+      - ./web/portal:/opt/tradehum/web/portal:ro
+      - ./web/reporting:/opt/tradehum/web/reporting:ro
+      - ./web/trading:/opt/tradehum/web/trading:ro
+      - ./web/worker_gateway:/opt/tradehum/web/worker_gateway:ro
+      - ./src/trading_app:/opt/tradehum/src/trading_app:ro
+      - ./data/product_platform/main-lan-tls:/run/tradehum-lan
+      - ./data/product_platform/windows-releases:/run/worker-releases:ro
+      - ./deploy/local/check_gateway.py:/opt/tradehum/deploy/check_gateway.py:ro
+    healthcheck:
+      test: [CMD, python, deploy/check_gateway.py]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+    restart: on-failure
   rabbitmq:
     image: rabbitmq:4-alpine
     hostname: tradehum-local-broker
     env_file: deploy/local/broker.env
+    environment:
+      # Keep diagnostic commands lightweight on the shared development PC.
+      RABBITMQ_CTL_ERL_ARGS: "+S 1:1"
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
     networks: [jobs]
     volumes:
       - broker-state:/var/lib/rabbitmq
       - ./deploy/phase1/rabbitmq.conf:/etc/rabbitmq/conf.d/20-tradehum.conf:ro
     healthcheck:
       test: [CMD, rabbitmq-diagnostics, -q, ping]
-      interval: 6s
+      start_period: 30s
+      start_interval: 5s
+      interval: 30s
       timeout: 6s
       retries: 15
     restart: on-failure

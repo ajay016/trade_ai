@@ -231,6 +231,25 @@ class GroupPlacementTests(TransactionTestCase):
                 self.assertEqual(claim.call_args.args[0], local.pk)
                 self.assertTrue(claim.call_args.kwargs['native_only'])
 
+    @override_settings(LOCAL_COMPOSE=True)
+    def test_linux_owner_registration_waits_for_windows_without_creating_capacity_alert(self):
+        from cryptography.fernet import Fernet
+        from .models import PendingAccountSetup
+        from .pending_setup import correct_pending, process_pending, package_covers_setup
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode(), LOCAL_COMPOSE_CONTAINER=True):
+            details = dict(paid_payload('890012'), request_id=str(uuid4()))
+            account, _ = create_draft_account(self.root, details, setup_password='fixture-setup')
+            self.assertTrue(package_covers_setup(account, None, timezone.now()))
+            with self.assertRaises(ValidationError):
+                correct_pending(account, '999999', 'fixture')
+            self.assertTrue(correct_pending(account, '890012', 'fixture-updated'))
+            process_pending(notifications=False)
+            job = PendingAccountSetup.objects.get(pk=account.pk)
+            self.assertEqual(job.state, 'waiting')
+            self.assertNotIn(b'fixture', bytes(job.protected_details))
+            self.assertFalse(CapacityNotice.objects.filter(owner=self.root).exists())
+            self.assertEqual(account.windowsseat.host, self.host)
+
     def test_owner_approval_dispatches_already_submitted_accounts_once(self):
         from cryptography.fernet import Fernet
         from .models import PendingAccountSetup, SetupPlacementEvent

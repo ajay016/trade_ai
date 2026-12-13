@@ -56,7 +56,14 @@ def set_state(job, state):
 
 
 def package_covers_setup(account, sub, now):
-    if not sub or not account.owner.is_active:
+    if not account.owner.is_active:
+        return False
+    if settings.LOCAL_COMPOSE:
+        from .entry_access import subscription_access
+        access = subscription_access(account, at=now)
+        if access["state"] in {"owner", "trial", "complimentary"}:
+            return access["eligible"]
+    if not sub:
         return False
     access = entitlement(sub, now)
     if access['state'] not in ('paid', 'grace'):
@@ -69,18 +76,32 @@ def package_covers_setup(account, sub, now):
     return TradingAccount.objects.filter(owner_id=account.owner_id).count() <= access['slots']
 
 
+def native_target(account_id):
+    """An existing Windows-managed installation has no paired remote agent."""
+    return (WindowsSeat.objects.filter(account_id=account_id, host__name=settings.LOCAL_MT5_NODE,
+                                        host__hostconnection__isnull=True).exists()
+            or TerminalPreparation.objects.filter(pk=account_id, slot__host__name=settings.LOCAL_MT5_NODE,
+                                                   slot__host__hostconnection__isnull=True).exists())
+
+
 @sensitive_variables()
 @transaction.atomic
 def correct_pending(account, login, password):
     sub = Subscription.objects.select_for_update().filter(owner=account.owner).first()
     job = PendingAccountSetup.objects.select_for_update().filter(pk=account.pk).first()
-    if not job or job.state not in ('waiting', 'attention', 'cancelled'):
+    native = settings.LOCAL_COMPOSE_CONTAINER and native_target(account.pk)
+    if not native and (not job or job.state not in ('waiting', 'attention', 'cancelled')):
         return False
+    if native:
+        from .deletion_check import require_not_deleting
+        require_not_deleting(account.pk)
+        if enrollment.execution_busy(account.pk) or (job and job.state == 'verifying'):
+            raise ValidationError('Stop the account worker or wait for verification before changing its connection.')
     enrollment.validate_credentials(account, login, password)
     now = timezone.now()
     if not package_covers_setup(account, sub, now):
         raise ValidationError('This MT5 account needs a place in your active package before setup can continue.')
-    if job.state == 'cancelled':
+    if job and job.state == 'cancelled':
         # A renewed entitlement starts a new wait at the time of the new submission.
         PendingAccountSetup.objects.filter(pk=account.pk).update(submitted_at=now)
     save_details(account, login, password, now)
@@ -141,6 +162,33 @@ def dispatch(account_id, now, *, native_only=False):
     # Commit the host-bound enrollment and removal of the staging ciphertext together.
     # The existing local onboarding loop or remote agent performs the broker check.
     set_state(job, 'verifying')
+
+
+def verify_native_setups(limit=20):
+    """Run on Windows only. A container must never open a terminal or use DPAPI."""
+    from .terminal_capacity import verification_slot
+    if settings.LOCAL_COMPOSE_CONTAINER:
+        return
+    now = timezone.now()
+    submitted = PendingAccountSetup.objects.filter(pk=OuterRef('pk'), state='verifying', retry_at__lte=now)
+    waiting = BrokerEnrollment.objects.filter(
+        host__name=settings.LOCAL_MT5_NODE, host__hostconnection__isnull=True, enabled=True,
+    ).exclude(code__in=enrollment.PERMANENT).filter(
+        Q(next_attempt_at=None) | Q(next_attempt_at__lte=now),
+        Q(code='REMOTE_VERIFICATION_PENDING') | (Q(verified_at=None) & Exists(submitted)),
+    ).order_by('next_attempt_at', 'pk')
+    for key in list(waiting.values_list('pk', flat=True)[:limit]):
+        try:
+            account = BrokerEnrollment.objects.defer('protected_secret').select_related('account__owner').get(pk=key).account
+            sub = Subscription.objects.filter(owner_id=account.owner_id).first()
+            if not package_covers_setup(account, sub, now):
+                continue
+            with verification_slot(key):
+                if native_target(key) and waiting.filter(pk=key).exists():
+                    enrollment.connect_once(connection_template(account).actor, key)
+        except (OSError, ValidationError, ObjectDoesNotExist, ImproperlyConfigured):
+            PendingAccountSetup.objects.filter(pk=key, state='verifying').update(
+                retry_at=now + timedelta(minutes=1), attempts=F('attempts') + 1)
 
 
 @transaction.atomic

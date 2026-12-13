@@ -1130,8 +1130,10 @@ def host_setup(request, section='limits'):
     titles = {'limits': 'Windows terminal limits', 'terminals': 'Windows terminal slots', 'register': 'Register a Windows machine', 'pairing': 'Worker pairing', 'gateway': 'Gateway certificate', 'recovery': 'Trading service recovery'}
     context = {'title': titles[section], 'hosting_template': f'portal/hosting/{section}.html'}
     if section == 'gateway':
+        context['compose_gateway'] = settings.LOCAL_COMPOSE_CONTAINER
         try:
-            context['tls'] = gateway_tls.status(allow_expired=True)
+            context['tls'] = (gateway_tls.compose_status() if settings.LOCAL_COMPOSE_CONTAINER
+                              else gateway_tls.status(allow_expired=True))
         except ValidationError:
             context['tls'] = None
     elif section == 'terminals':

@@ -94,5 +94,8 @@ class Command(BaseCommand):
             return
         from worker_gateway.api import app, configure_private_server
         configure_private_server()
-        renewing_server(app,folder,port=url.port or 443,host=str(address),
+        # The certificate always identifies the advertised LAN IP. In Docker
+        # only the published host endpoint is reachable by Windows agents.
+        bind = ('0.0.0.0', 8001) if settings.LOCAL_COMPOSE_CONTAINER else (str(address), url.port or 443)
+        renewing_server(app,folder,port=bind[1],host=bind[0],
                         renew=partial(certificate,address=address)).run()

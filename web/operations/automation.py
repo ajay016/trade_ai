@@ -7,6 +7,7 @@ import hashlib
 import re
 from uuid import uuid4
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -265,6 +266,26 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
     enrollment.require_verified_enrollment(account)
     from trading.partner_verification import require_verified
     require_verified(account)
+    if settings.LOCAL_COMPOSE_CONTAINER:
+        from .pending_setup import native_target
+        if native_target(account_id):
+            # Only an explicit activation with verified credentials can
+            # reach this branch. Windows must inspect its own MT5 files.
+            # Reuse the same cancellable, generation-checked handoff as
+            # paid activation. The host repeats all checks before starting.
+            from billing.models import PackageAccountChoice
+            from .deletion_check import require_not_deleting
+            require_not_deleting(account_id)
+            require_execution_services()
+            preset = preset_for(account)
+            if preset.template.host.name != settings.LOCAL_MT5_NODE:
+                raise ValidationError("The assigned machine changed. Refresh the account first.")
+            if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
+                ensure_host(preset.template.host,preset.actor)
+                return
+            PackageAccountChoice.objects.update_or_create(
+                account=account, defaults=dict(selected=True, retry_at=timezone.now(), generation=uuid4()))
+            return
     from .terminal_capacity import reclaim
     reclaim(account_id)
     # Recheck an observed broker restriction before starting services or preparing

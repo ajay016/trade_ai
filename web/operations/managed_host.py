@@ -86,6 +86,10 @@ def ensure_host(host,actor):
         if not host.heartbeat_at or host.heartbeat_at<timezone.now()-timedelta(seconds=90):
             raise ValidationError('The assigned Windows worker is offline.')
         return
+    if settings.LOCAL_COMPOSE_CONTAINER:
+        if host.name == settings.LOCAL_MT5_NODE and observed(host.pk).get('state') in ('STARTING', 'SERVING'):
+            return
+        raise ValidationError('The assigned Windows service is offline. Start it on the Windows computer.')
     # Startup owns renewal, including when the machine was off past expiry.
     gateway_tls.status(allow_expired=True)
     previous=observed(host.pk)

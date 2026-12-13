@@ -222,6 +222,68 @@ class EnrollmentTests(PreparationFixtures,TestCase):
         self.assertEqual(checked['partner_status'],'verified')
         self.assertFalse(status(self.user,self.a.pk)['trading_enabled'])
 
+    @override_settings(LOCAL_COMPOSE=True, LOCAL_COMPOSE_CONTAINER=True)
+    def test_linux_delegates_only_verified_local_activation_to_windows(self):
+        from .automation import set_automation
+        from billing.models import PackageAccountChoice
+        from billing.account_choices import release, process_due
+        from .models import AccountRuntimeControl
+        self.save()
+        with self.assertRaises(ValidationError):
+            set_automation(self.user, self.a.pk, True)
+        self.assertFalse(PackageAccountChoice.objects.exists())
+        with self.settings(LOCAL_COMPOSE_CONTAINER=False):
+            connect_once(self.root, self.a.pk, runner=Mock(return_value=READY))
+        with patch('operations.automation.subscription_access', return_value={'eligible': True, 'code':'OK'}), \
+             patch('operations.automation.require_execution_services'), \
+             patch('operations.automation.preset_for', return_value=SimpleNamespace(template=self.template)):
+            set_automation(self.user, self.a.pk, True)
+        self.assertTrue(PackageAccountChoice.objects.filter(account=self.a, selected=True, retry_at__isnull=False).exists())
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a, desired='running').exists())
+        release(self.a.pk)
+        with self.settings(LOCAL_COMPOSE_CONTAINER=False):
+            self.assertEqual(process_due(self.h), 0)
+
+    @override_settings(LOCAL_COMPOSE=True)
+    def test_compose_recheck_waits_for_windows_and_deduplicates_clicks(self):
+        from .pending_setup import verify_native_setups
+        self.save()
+        connect_once(self.root, self.a.pk, runner=Mock(return_value=READY))
+        with self.settings(LOCAL_COMPOSE_CONTAINER=True):
+            self.assertEqual(connect_once(self.root, self.a.pk)['status'], 'NOT_DUE_OR_BLOCKED')
+            BrokerEnrollment.objects.filter(pk=self.a.pk).update(next_attempt_at=None)
+            with patch('operations.enrollment.run_connection') as probe:
+                for _ in range(2):
+                    self.assertEqual(connect_once(self.root, self.a.pk)['status'], 'REMOTE_VERIFICATION_PENDING')
+                verify_native_setups()
+                probe.assert_not_called()
+            row = BrokerEnrollment.objects.get(pk=self.a.pk)
+            self.assertEqual(row.events.filter(code='REMOTE_VERIFICATION_PENDING').count(), 1)
+        with patch('operations.pending_setup.package_covers_setup', return_value=True), \
+             patch('operations.pending_setup.connection_template', return_value=self.template), \
+             patch('operations.enrollment.run_connection', return_value=READY) as probe:
+            verify_native_setups()
+            verify_native_setups()
+            probe.assert_called_once()
+            self.assertEqual(status(self.user, self.a.pk)['code'], 'DEMO_LOGIN_VERIFIED')
+
+    @override_settings(LOCAL_COMPOSE=True)
+    def test_native_pending_verification_is_limited_to_assigned_machine(self):
+        from .models import PendingAccountSetup
+        from .pending_setup import verify_native_setups
+        self.save()
+        PendingAccountSetup.objects.create(account=self.a, state='verifying', protected_details=b'',
+            retry_at=timezone.now(), expires_at=timezone.now()+timedelta(hours=1))
+        with patch('operations.pending_setup.package_covers_setup', return_value=True), \
+             patch('operations.pending_setup.connection_template', return_value=self.template), \
+             patch('operations.enrollment.run_connection', return_value=READY) as probe:
+            with self.settings(LOCAL_MT5_NODE='other-host'):
+                verify_native_setups()
+            probe.assert_not_called()
+            verify_native_setups()
+            verify_native_setups()
+            probe.assert_called_once()
+
     def test_activation_rechecks_broker_restriction_before_starting_services(self):
         from .automation import set_automation
         self.save()

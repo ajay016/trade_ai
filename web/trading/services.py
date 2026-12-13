@@ -133,10 +133,13 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
     # per-send checks remain separate from this identity/capacity transaction.
     from operations.fleet import enqueue
     enqueue(account)
-    if deferred:
+    needs_windows = (settings.LOCAL_COMPOSE_CONTAINER and setup_password and seat
+                     and seat.host.name == settings.LOCAL_MT5_NODE and not hasattr(seat.host, 'hostconnection'))
+    if deferred or needs_windows:
         from operations.pending_setup import save_details
-        from operations.capacity import notice
         from django.utils import timezone
         save_details(account, data['login'], setup_password, at or timezone.now())
+    if deferred:
+        from operations.capacity import notice
         notice(owner.pk, 'account', 1, at or timezone.now())
     return account,True

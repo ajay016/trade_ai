@@ -1,3 +1,11 @@
+## 13 December · Main PC Linux startup
+
+**Local PC** · The main site and LAN gateway run in Linux Compose with RabbitMQ and Celery. The isolated startup check covered the web pages, gateway TLS, installer and all seven scheduled jobs. Windows retains PostgreSQL and native MT5. Use [startup and diagnostics](project_commands.md#13-december--start-the-main-site-or-the-docker-lab). Deployment Phase 3 still needs the physical PC2 reinstall and an account lifecycle test.
+
+**Live server** · No production deployment or broker orders in this change. Production acceptance and load measurement remain separate.
+
+**Payment + email** · The maintenance jobs ran against a disposable database. Real payment and delivery evidence remain separate. Research gates are unchanged.
+
 ## 13 December · Windows account placement
 
 ### Local PC · FIX-4.1a–c, FIX-4.2 and FIX-5.1–5.3

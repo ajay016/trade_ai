@@ -13,6 +13,8 @@ Payment callbacks validate receipts in the web process. Login and verification e
 
 ## Local PC
 
+The main project now starts Django under Linux Uvicorn behind Nginx, alongside the Linux HTTPS worker gateway, RabbitMQ, Beat and the four queue workers. Windows PostgreSQL holds the same job records. The native Windows task prepares local terminals, protects credentials and runs queued read-only login checks. Its separate supervisor processes explicit activation requests. Leave the MT5 processes running when restarting the website. See [main startup and rollback](project_commands.md#13-december--start-the-main-site-or-the-docker-lab).
+
 For the **main Windows project**, follow [Start the main site](project_commands.md#13-december--start-the-main-site-or-the-docker-lab). Plain `docker compose up` runs RabbitMQ, Beat and all four workers by default. The existing Windows scheduled task still handles pending native MT5 setup. On this development setup, a worker poll within the last 55 seconds gives Celery responsibility for that job unless an owner explicitly selected the legacy scheduler. When polling stops, the Windows task can run those previously unconfigured jobs again. A job explicitly configured for Celery stays on Celery. The shared database locks remain in force.
 
 ### Separate Phase 1 lab

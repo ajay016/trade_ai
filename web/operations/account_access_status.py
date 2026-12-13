@@ -1,5 +1,6 @@
 """Customer-facing access explanations; never grants permission or starts a worker."""
 from datetime import datetime, timedelta, timezone as utc_timezone
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 from django.db.models import Q
@@ -137,7 +138,7 @@ def access_status(account, *, at=None, viewer=None):
         result.update(can_resume=True, resume_label='Renew permission & resume')
         return result
     pending = None
-    if access['state'] == 'paid':
+    if access['state'] == 'paid' or settings.LOCAL_COMPOSE_CONTAINER:
         from billing.models import PackageAccountChoice
         pending = PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).first()
     facts = saved_permissions(account)

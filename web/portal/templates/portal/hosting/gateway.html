@@ -1,4 +1,17 @@
 {% load presentation static %}
+{% if compose_gateway %}
+<section class="panel">
+  <h2 id="section-worker-connection">Windows worker gateway</h2>
+  {% if tls %}
+  <p>The Linux gateway is serving <code>{{ tls.origin }}</code> over HTTPS.</p>
+  <p class="notice">Certificate verified until {{ tls.expires_at }}. Automatic renewal begins seven days before expiry.</p>
+  {% else %}
+  <p class="notice">TradeHum could not verify the Linux gateway. Check the gateway container and its certificate.</p>
+  {% endif %}
+  <details><summary>Gateway commands</summary><pre>docker compose ps gateway
+docker compose logs --tail 50 gateway</pre></details>
+</section>
+{% else %}
 <section class="panel"><h2 id="section-worker-connection">Private local worker connection</h2>
 <p>The local HTTPS gateway provides a secure connection for account workers.</p>
 {% if tls %}
@@ -15,3 +28,4 @@
 <details><summary>Gateway commands</summary><pre>.\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls init
 .\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls status
 .\web\.venv\Scripts\python.exe web/manage.py product_gateway_tls serve</pre><p>Run init once. Serve stays in its own terminal; Ctrl+C stops only the gateway. This local gateway listens on 127.0.0.1:8443. Live servers need their own transport configuration.</p></details></section>
+{% endif %}

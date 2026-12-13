@@ -91,7 +91,7 @@ def verification_hold(account, row, now):
     remote = getattr(row.host, 'hostconnection', None)
     # A first local check can run synchronously inside activation. A remote
     # host can only return a queued request, never a synchronous login proof.
-    if not remote and row.code == 'CREDENTIALS_ENROLLED' and not row.token:
+    if not remote and not settings.LOCAL_COMPOSE_CONTAINER and row.code == 'CREDENTIALS_ENROLLED' and not row.token:
         return None
     if _host_unavailable(row.host, now):
         return ('Waiting for a connection', 'Verification is paused until the verification service reconnects.')
@@ -111,6 +111,10 @@ def verification_hold(account, row, now):
 
 
 def require_verified_enrollment(account):
+    if settings.LOCAL_COMPOSE:
+        from .models import PendingAccountSetup
+        if PendingAccountSetup.objects.filter(pk=account.pk, state='waiting').exists():
+            raise ValidationError('Wait for the saved MT5 connection details to be verified.')
     row = BrokerEnrollment.objects.select_related('host__hostconnection').defer('protected_secret').filter(pk=account.pk).first()
     hold = verification_hold(account, row, timezone.now())
     if hold:
@@ -358,6 +362,31 @@ def finish(job, result):
     return True
 
 
+@transaction.atomic
+def _request_native_check(actor, account_id):
+    """Queue a read-only login check without claiming the terminal on Linux."""
+    from .deletion_check import require_not_deleting
+    from .models import PendingAccountSetup
+    _root(actor)
+    require_not_deleting(account_id)
+    row = BrokerEnrollment.objects.select_for_update(of=('self',)).select_related('host').defer(
+        'protected_secret').get(pk=account_id)
+    now = timezone.now()
+    if (row.host.name != settings.LOCAL_MT5_NODE or hasattr(row.host, 'hostconnection')
+            or not row.enabled or not row.host.enabled or row.code in PERMANENT
+            or execution_busy(account_id) or PendingAccountSetup.objects.filter(pk=account_id, state='waiting').exists()):
+        return {'status':'NOT_DUE_OR_BLOCKED', 'reason':'Review the account and connection status first.', 'orders_sent':0}
+    if row.lease_until and row.lease_until > now:
+        return {'status':'REMOTE_VERIFICATION_PENDING', 'reason':'MT5 login verification is in progress.', 'orders_sent':0}
+    if row.next_attempt_at and row.next_attempt_at > now:
+        return {'status':'NOT_DUE_OR_BLOCKED', 'reason':f'Try again after {row.next_attempt_at:%H:%M:%S UTC}.', 'orders_sent':0}
+    if row.code != 'REMOTE_VERIFICATION_PENDING':
+        row.code, row.next_attempt_at = 'REMOTE_VERIFICATION_PENDING', now
+        row.save(update_fields=['code', 'next_attempt_at'])
+        EnrollmentEvent.objects.create(enrollment=row, actor=actor, code=row.code)
+    return {'status':row.code, 'reason':'Your MT5 login is queued for verification.', 'orders_sent':0}
+
+
 def connect_once(actor, account_id, *, runner=None, activation=False):
     from worker_gateway.models import HostConnection
     if HostConnection.objects.filter(host__brokerenrollment__account_id=account_id).exists():
@@ -379,6 +408,8 @@ def connect_once(actor, account_id, *, runner=None, activation=False):
             BrokerEnrollment.objects.filter(pk=account_id,version=row.version,token__isnull=True,
                 code=row.code,enabled=True).update(next_attempt_at=now)
         return {'status':'REMOTE_VERIFICATION_PENDING','reason':'MT5 login verification is queued. Trading remains off.','orders_sent':0}
+    if settings.LOCAL_COMPOSE_CONTAINER:
+        return _request_native_check(actor, account_id)
     job, reason = _claim_with_reason(actor, account_id, activation=activation)
     if job is None:
         return {'status':'NOT_DUE_OR_BLOCKED','reason':reason,'orders_sent':0}
