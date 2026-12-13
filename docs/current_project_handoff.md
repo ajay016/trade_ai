@@ -1,3 +1,7 @@
+## 14 December · Add account dialog
+
+The account form used to open as a one-line dialog during the fetch. The clicked link now shows a spinner until the form or a recovery message is ready. Escape cancels loading. [Three targeted Chromium tests](project_commands.md#14-december--add-account-dialog) passed in isolated PostgreSQL, including a held request at 1440 and 390 pixels, repeated clicks, failed loading, fresh form IDs, empty directory registration and capacity errors. Node syntax and both local Docker asset comparisons passed. No production deployment, external MT5 connection or account changes.
+
 ## 14 December · Customer access spacing
 
 In `web/billing/static/billing/customer-access.css` the divider now follows the email invitation only. Checked the rendered Customer access template with local Docker styles in Chromium at 1884 and 390 pixels. The tester list had no top border and the complimentary list retained its divider. No billing logic changed.

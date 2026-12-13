@@ -255,6 +255,15 @@
 .setup-feedback.notice,.setup-feedback.error { margin-block:10px; }
 @media(max-width:1000px) { .connection-layout { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:599px) { .app .workspace main.connect-desk { padding:10px 0; } .connection-task,.connection-identity { padding:16px; } }
+.app a[href="/accounts/new/"][aria-busy="true"] { cursor:wait; }
+.app a[href="/accounts/new/"][aria-busy="true"] > span[aria-hidden] { display:none; }
+.app a[href="/accounts/new/"][aria-busy="true"]::before {
+  content:""; display:inline-block; width:1em; height:1em; vertical-align:middle;
+  border:2px solid currentColor; border-right-color:transparent; border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .app a[href="/accounts/new/"][aria-busy="true"]::before { animation:account-recovery-spin .8s linear infinite; }
+}
 .app .account-modal {
   width:min(520px,calc(100% - 24px)); max-height:calc(100dvh - 32px); padding:0;
   color:var(--desk-ink); background:var(--desk-surface); border:1px solid var(--desk-line);

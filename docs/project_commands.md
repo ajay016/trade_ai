@@ -1,3 +1,13 @@
+## 14 December · Add account dialog
+
+Open [Accounts](http://127.0.0.1:8000/accounts/) and click **Add account**. With a slow connection the spinner stays on the link until the dialog has content. Press Escape to cancel a pending request. If the request fails, use **Open registration page** or close and retry.
+
+From the `trade_ai` directory in VS Code PowerShell, the following focused Chromium tests hold the request open, exercise error recovery and check registration and capacity with isolated test accounts. Expect three passes and `OK`.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_add_account_waits_for_form_without_empty_dialog portal.test_browser.TemplateBrowserTests.test_empty_accounts_first_registration_and_filter_reset portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure --keepdb --parallel 1 -v 2
+```
+
 ## 14 December · Checkout and owner queues
 
 Open the `trade_ai` repository in VS Code. In PowerShell, start the local services with `docker compose up` if needed. In another terminal, check `docker compose exec web python web/manage.py migrate --check`. An unapplied migration requires `docker compose exec web python web/manage.py migrate` before testing. Use [Customer access](http://127.0.0.1:8000/billing/customer-access/) and the [sandbox walkthrough](billing_customer_access_pilot.md#run-the-pilot). Only a registered customer can be enrolled. A new signup with the same email needs a new selection.

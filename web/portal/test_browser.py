@@ -743,6 +743,47 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('.success')).to_contain_text('added successfully')
         self.assertTrue(self.db(lambda:get_user_model().objects.filter(email='browsercreated@example.test',is_superuser=False).exists()))
 
+    def test_add_account_waits_for_form_without_empty_dialog(self):
+        from billing.commercial import configure_policy
+        self.db(lambda: configure_policy(self.owner, trial_account_limit=2))
+        self.login()
+        self.go('/accounts/')
+        page = self.page
+        add = page.locator('.account-add')
+        modal = page.locator('dialog.account-modal[open]')
+        pending = []
+        page.route('**/accounts/new/', lambda route: pending.append(route))
+        keys = []
+        for width in (1440, 390):
+            page.set_viewport_size({'width':width, 'height':900})
+            with page.expect_request('**/accounts/new/'):
+                add.click()
+            expect(add).to_have_attribute('aria-busy', 'true')
+            expect(modal).to_have_count(0)
+            self.assertEqual(add.evaluate("a => getComputedStyle(a,'::before').borderTopStyle"), 'solid')
+            add.evaluate('a => a.click()')
+            self.assertEqual(len(pending), 1)
+            pending.pop().continue_()
+            expect(modal.get_by_label('MT5 login', exact=True)).to_be_visible()
+            keys.append(modal.locator('[name=request_id]').input_value())
+            self.assertIsNone(add.get_attribute('aria-busy'))
+            page.keyboard.press('Escape')
+            expect(modal).to_have_count(0)
+            expect(add).to_be_focused()
+        self.assertNotEqual(*keys)
+        with page.expect_request('**/accounts/new/'):
+            add.click()
+        pending.pop().fulfill(status=503)
+        expect(modal.get_by_role('link', name='Open registration page')).to_be_visible()
+        modal.get_by_role('button', name='Close', exact=True).click()
+        expect(add).to_be_focused()
+        with page.expect_request('**/accounts/new/'):
+            add.click()
+        page.keyboard.press('Escape')
+        expect(page.locator('.account-add[aria-busy]')).to_have_count(0)
+        pending.pop().abort()
+        expect(modal).to_have_count(0)
+
     def test_empty_accounts_first_registration_and_filter_reset(self):
         from unittest.mock import patch
         folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/accounts-empty'

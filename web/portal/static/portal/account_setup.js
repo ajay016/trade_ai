@@ -81,18 +81,61 @@
   // Fetch a fresh form on each open so every registration gets a distinct idempotency key.
   const app = document.querySelector('.app');
   let dialog;
+  let opening;
   document.addEventListener('click', async event => {
     const link = event.target.closest('a[href="/accounts/new/"]');
     if (!app || !link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (dialog?.open) return;
+    if (opening || dialog?.open) return;
+
+    // Keep the page interactive until there is content for the dialog.
+    opening = new AbortController();
+    const cancel = event => { if (event.key === 'Escape') opening.abort(); };
+    document.addEventListener('keydown', cancel);
+    const timeout = setTimeout(() => opening.abort(new DOMException('Timed out', 'TimeoutError')), 30000);
+    link.setAttribute('aria-busy', 'true');
+    link.setAttribute('aria-disabled', 'true');
+    let content;
+    try {
+      const response = await fetch(link.href, {
+        headers:{'X-Requested-With':'XMLHttpRequest'}, cache:'no-store', signal:opening.signal
+      });
+      if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
+        location.assign(response.url);
+        return;
+      }
+      if (!response.ok) throw new Error();
+      content = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('[data-registration]');
+      if (!content) throw new Error();
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      content = document.createElement('section');
+      content.className = 'register-room';
+      content.innerHTML = `
+        <header><h2>Couldn’t open the account form</h2>
+          <button type="button" class="dismiss-register" data-close-registration aria-label="Close">×</button>
+        </header>
+        <div class="mt5-register-form">
+          <p>Try again or open the form on a separate page.</p>
+          <a class="button primary">Open registration page</a>
+        </div>`;
+      const retry = content.querySelector('a');
+      retry.href = link.href;
+      retry.addEventListener('click', event => event.stopPropagation());
+    } finally {
+      clearTimeout(timeout);
+      document.removeEventListener('keydown', cancel);
+      opening = null;
+      link.removeAttribute('aria-busy');
+      link.removeAttribute('aria-disabled');
+    }
+    if (!link.isConnected || app.querySelector('dialog[open]')) return;
     const modal = document.createElement('dialog');
     dialog = modal;
     modal.className = 'account-modal';
     modal.setAttribute('aria-label', 'Add an MT5 account');
+    modal.append(content);
     app.append(modal);
-    modal.textContent = 'Loading account form…';
-    modal.showModal();
     modal.addEventListener('cancel', event => { if (modal.querySelector('[data-busy]')) event.preventDefault(); });
     modal.addEventListener('close', () => {
       const widgets = window.jQuery?.(modal).find('select.select2-hidden-accessible');
@@ -100,32 +143,9 @@
       modal.remove();
       (link.isConnected ? link : app.querySelector('.account-add'))?.focus();
     }, {once:true});
-    try {
-      const response = await fetch(link.href, {headers:{'X-Requested-With':'XMLHttpRequest'}, cache:'no-store'});
-    if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
-      location.assign(response.url);
-      return;
-    }
-      const form = new DOMParser().parseFromString(await response.text(), 'text/html').querySelector('[data-registration]');
-      if (!response.ok || !form) throw new Error();
-      if (!modal.open) return;
-      modal.replaceChildren(form);
-      window.initializePanelSelects?.(form);
-      form.querySelector('input:checked')?.focus();
-    } catch {
-      if (!modal.open) return;
-      modal.textContent = 'The account form could not be loaded. ';
-      const retry = document.createElement('a');
-      retry.href = link.href;
-      retry.textContent = 'Open registration page';
-      retry.addEventListener('click', event => event.stopPropagation());
-      const close = document.createElement('button');
-      close.type = 'button';
-      close.textContent = 'Close';
-      close.onclick = () => modal.close();
-      modal.append(retry, close);
-      close.focus();
-    }
+    window.initializePanelSelects?.(content);
+    modal.showModal();
+    content.querySelector('input:checked')?.focus();
   });
 
   function checkServerType(form) {
