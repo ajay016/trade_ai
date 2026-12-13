@@ -2,6 +2,15 @@
 
 This register tracks the Windows fleet fixes and their acceptance tests. The newest entry comes first. FIX numbers identify engineering work. Deployment Phase 3 covers the two-PC test, and Phases 4–5 cover staging and production verification.
 
+## 13 December · Owner panel follow-up
+
+### Local PC
+
+- [ ] **FIX-1.4 · Windows terminal limits table — OPEN.** Give **Your machines** the full available content width and use a data table with separate limit, in-use, reserved, awaiting cleanup and available columns. Keep the heartbeat, concurrent checks, configuration actions and cleanup link easy to find. Retain server-side pagination, stable ordering and continuous row numbers. Make page size, range and navigation clear. Verify desktop and narrow layouts, including a second page starting at 11 for ten rows per page. Confirm that one overdue cleanup on a one-slot machine shows zero in use and zero available even with a current heartbeat.
+- [ ] **FIX-1.5 · Notification settings page — OPEN.** Give owners a dedicated **Notification settings** sidebar page linked from **Capacity alerts & reservations**. Use the workspace design for email recipients, Telegram enablement, chat ID and bot readiness. Preserve existing recipients, permissions and delivery rules. Use accessible in-page modals for save success and errors, with clear next actions and field-level validation. Avoid browser alert dialogs. Verify keyboard focus, persistence after reopening, invalid input, missing bot configuration, failed saves and owner-only access.
+
+Both items are planned only. Track PC2 cleanup separately under Deployment Phase 3.
+
 ## 13 December · Single-server placement and explicit distribution
 
 ### Local PC

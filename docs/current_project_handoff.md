@@ -1,3 +1,7 @@
+## 13 December · Open owner panel requests
+
+[FIX-1.4 and FIX-1.5](windows_fleet_fix_register.md#13-december--owner-panel-follow-up) remain open for a wider paginated terminal limits table and a dedicated notification settings page with modal feedback. No UI or allocation change was requested for this check. At 17:46 Dhaka time the limits page query returned zero in use, zero reserved, one overdue cleanup and zero available for PC2. The main PC had three of three in use. One paid shortage remained open. A current PC2 heartbeat does not confirm cleanup.
+
 ## 13 December · Windows account interruptions
 
 The earlier recovery change distinguished an expired MT5 observation from a network failure. It did not prevent a slow local read from causing an expiry. The main PC's subsequent events at 15:19, 15:22 and 15:31 Dhaka time included worker timeouts and lost lease renewals. The two broker journals had no matching disconnect. Windows PowerShell start/stop records for terminal discovery included 44.1 and 15.1 second lifetimes. The entire independent check had a 15-second timeout. Host and account processes had below-normal CPU and low I/O priority. Four gateway retry delays used to consume 29 seconds of a 30-second authorization. No prior per-stage trace proves what blocked every individual request.
