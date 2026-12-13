@@ -6,6 +6,8 @@ For the Main PC LAN snapshot on 14 December, open the untracked guide from the l
 Invoke-Item -LiteralPath '.\data\product_platform\pc2-ready\PC2-Reinstall-14-Dec.html'
 ```
 
+In step 4 open 64-bit Windows PowerShell as administrator on PC2. Run `$env:COMPUTERNAME` to identify the PC. The Main PC is AJAY. The corrected guide reads the registered Python 3.13 path and reuses it in step 6. Keep the same window open. On a fresh Windows VPS, install Python 3.13 x64 for all users once and use `Start TradeHum.cmd` from the approved installer. That launcher looks up the path automatically.
+
 The existing worker needs re-enrollment with a private invitation. Keep the submitted account in the queue. Recheck server state, release and LAN address before using the snapshot. The previous guide's signup and payment steps do not apply to this customer.
 
 ## 14 December · Add account dialog

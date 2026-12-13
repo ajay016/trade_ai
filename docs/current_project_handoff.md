@@ -1,3 +1,7 @@
+## 14 December · PC2 Python path correction
+
+PC2 was paused for new assignments and still sending heartbeats. The original gateway release was still selected. Resume with step 3 of the [local guide](project_commands.md#14-december--pc2-reinstallation) after checking the counts. Steps 4 and 6 now use the registered all-users interpreter. PowerShell 5.1 parsed all 19 blocks. The Main PC guard, real registry lookup on a different drive and missing-registration path were checked locally. The path on PC2 and its replacement remain unverified. A fresh VPS uses the launcher's built-in lookup and unused-machine pairing.
+
 ## 14 December · PC2 reinstall preflight
 
 Local read-only inspection found a test-settled Solo subscription with one queued real account. Initial partner admission passed, with zero MT5 attempts and no active automation. Main capacity was full and the remote machine's sole slot was still awaiting cleanup. Both heartbeats were current. The allocator returned no booking. A read-only projection of one additional usable place on PC2 selected this request. No stored capacity changed.
