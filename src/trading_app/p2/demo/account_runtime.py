@@ -75,11 +75,25 @@ class AccountRuntime:
         self.waiting_for_observation = False
         self.monotonic = monotonic
         self.last_maintenance_ms = self.last_sleep_ms = None
+        self.last_slow_phase = None
+
+    def measured(self, phase, started):
+        # Retain only a stage and duration, never a request or broker response.
+        end = self.monotonic()
+        elapsed = round(1000 * (end - started))
+        if elapsed >= 2000:
+            self.last_slow_phase = dict(phase=phase, duration_ms=elapsed,
+                                        at=self.session.controller.clock().isoformat())
+        return end
 
     def report(self,state,**details):
+        if self.last_slow_phase:
+            details['last_slow_phase'] = self.last_slow_phase
+        started = self.monotonic()
         status_json(self.status_path,dict(account_id=self.session.binding.account_id,
             state=state,heartbeat_at=self.session.controller.clock().isoformat(),
             epoch=self.client.epoch,**details))
+        self.measured('status_write', started)
 
     def step(self):
         controller=self.session.controller
@@ -87,9 +101,11 @@ class AccountRuntime:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         started = self.monotonic()
+        account_key = controller.broker.account_key()
+        request_at = self.measured('account_check', started)
         try:
             lease=self.client.lease(self.session.binding,controller.settings.digest,
-                                    controller.broker.account_key(),self.client.epoch)
+                                    account_key,self.client.epoch)
         except LeaseUnavailable as exc:
             if str(exc) == 'PRODUCT_OBSERVATION_UNAVAILABLE':
                 # Retry the same epoch only. The gateway keeps the original
@@ -100,6 +116,8 @@ class AccountRuntime:
             if self.waiting_for_observation and str(exc) == 'PRODUCT_LEASE_EXPIRED':
                 raise LeaseUnavailable('PRODUCT_OBSERVATION_EXPIRED') from None
             raise
+        finally:
+            self.measured('lease_request', request_at)
         if lease.get('status')=='RUNTIME_STOP_REQUESTED' and lease.get('account_id')==self.session.binding.account_id:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
@@ -140,9 +158,11 @@ class AccountRuntime:
         controller.poll_timings = dict(lease_ms=round(1000*(lease_done-started)),
             close_check_ms=round(1000*(self.monotonic()-lease_done)),
             previous_maintenance_ms=self.last_maintenance_ms, previous_sleep_ms=self.last_sleep_ms)
+        claimed_at = self.measured('close_check', lease_done)
         result=process_once(self.session,self.client)
-        maintenance = self.monotonic()
+        maintenance = self.measured('signal_check', claimed_at)
         controller.status('CONNECTED_IDLE')
+        self.measured('account_maintenance', maintenance)
         if controller.broker_error and not controller.execution_error and controller.broker_unavailable_since:
             from trading_app.p2.shadow.inputs import timestamp
             if (controller.clock()-timestamp(controller.broker_unavailable_since)).total_seconds()>=30:
@@ -179,7 +199,10 @@ class AccountRuntime:
                 # consumed the interval. A 0.8s idle cycle stays within the per-scope request budget.
                 delay = max(0, 0.8 - (self.monotonic()-started))
                 if self.failures:
-                    delay = min(2**self.failures, 15)
+                    # The previous 2+4+8+15s sleeps used 29 of the 30s lease
+                    # before counting any network time. Keep the same five
+                    # attempts and require fresh authorization on every retry.
+                    delay = min(2**self.failures, 4)
                 elif outcome == 'WAITING_FOR_MT5':
                     delay = 1
                 elif outcome == 'PROCESSING_RECORDED':

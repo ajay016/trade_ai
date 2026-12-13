@@ -11,10 +11,11 @@ from django.core.exceptions import ValidationError, ImproperlyConfigured
 from django.db import transaction
 from django.utils import timezone
 from trading.models import TradingAccount
-from .models import BrokerSnapshot
+from .models import BrokerSnapshot, Deal
 from .mt5_source import ACCOUNT_FIELDS, POSITION_FIELDS, DEAL_FIELDS
 from .history_clock import utc_stamp, CLOCKS
-from .deal_clock import record_captured_deal
+from .deal_clock import captured_history, verify_captured_deal
+from .services import deal_evidence, lock_report_target, serialize_report
 
 
 def exact(data, keys):
@@ -146,7 +147,7 @@ def validate(data):
 @transaction.atomic
 def import_capture(account, data):
     source, at, start, end, balances, positions, deals = validate(data)
-    account = TradingAccount.objects.select_for_update().get(pk=account.pk)
+    serialize_report(account)
     raw = data['account']
     expected = fingerprint(account.broker,raw['server'],raw['login'])
     if account.environment != raw['environment'] or account.server.strip().casefold() != raw['server'].strip().casefold() or not account.identity_fingerprint or not hmac.compare_digest(account.identity_fingerprint,expected):
@@ -156,12 +157,29 @@ def import_capture(account, data):
     if previous:
         if previous.digest != digest:
             raise ValidationError('Capture identifier reused with changed data')
+        lock_report_target(account)
         return previous, 0, False
-    created = 0
+    pending = []
     raw_rows={r['ticket']:r for r in data['deals']}
+    history = captured_history(account, deals)
     for payload in deals:
-        _, added = record_captured_deal(account,payload,raw_rows[int(payload['source_id'].split(':')[1])],data.get('source_clock','utc'),digest)
-        created += added
+        existing = history.get(payload['source_id'])
+        if existing is not None:
+            verify_captured_deal(account,payload,raw_rows[int(payload['source_id'].split(':')[1])],
+                                 data.get('source_clock','utc'),digest,existing=existing)
+            continue
+        values, evidence_digest = deal_evidence(payload)
+        row = Deal(account=account, digest=evidence_digest, **values)
+        # Validate fields before taking the runtime lock. validate() already
+        # rejected duplicate tickets. Recheck the FK once for the entire batch.
+        # The UUID is generated locally. PostgreSQL enforces its uniqueness
+        # on INSERT without a separate SELECT per generated primary key.
+        row.full_clean(exclude=['account', 'id'])
+        pending.append(row)
+    lock_report_target(account)
+    if pending:
+        # Append only. A conflicting source must roll back the entire capture.
+        Deal.objects.bulk_create(pending, batch_size=250)
     snapshot = BrokerSnapshot(account=account,source_id=source,digest=digest,occurred_at=at,
         window_start=start,window_end=end,source_clock=data.get('source_clock','utc'),currency=raw['currency'],balance=balances['balance'],equity=balances['equity'],
         floating_profit=balances['profit'],margin=balances['margin'],free_margin=balances['margin_free'],credit=balances['credit'],
@@ -169,7 +187,7 @@ def import_capture(account, data):
         trading_net=sum((sum((d.get(k,Decimal(0)) for k in ('profit','commission','swap','fee')),Decimal(0)) for d in deals),Decimal(0)),
         cashflow=sum((d.get('cashflow',Decimal(0)) for d in deals),Decimal(0)))
     snapshot.save()
-    return snapshot, created, True
+    return snapshot, len(pending), True
 
 
 @transaction.atomic

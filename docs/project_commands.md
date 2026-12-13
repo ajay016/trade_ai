@@ -1,3 +1,44 @@
+## 13 December · Windows account interruptions
+
+Open [Accounts](http://127.0.0.1:8000/accounts/) on the main PC. Check **Listening for signals** on each active account. A verified login alone says nothing about the current connection. Use **Windows hosting → Trading service recovery** for a specific incident. A brief recovery immediately after a planned service reload is expected. Keep gateway failures separate from expired sessions and failed MT5 observations.
+
+In VS Code select the repository folder `trade_ai`. Select `web\.venv\Scripts\python.exe` for Django. Run the following in PowerShell at the repository root. The native tests use the separate MT5 environment and simulated broker data. The temporary import path includes their test fixtures. The Windows subprocess runs below normal priority. The last line checks the exit status without exiting your VS Code terminal.
+
+```powershell
+$env:PYTHONPATH='tests;src;web/scripts'
+.\venv\Scripts\python.exe -c "import subprocess,sys;sys.exit(subprocess.call([sys.executable,'-m','unittest',*sys.argv[1:]],creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS))" test_p2_diagnostics test_product_task_hidden test_p2_account_authorization_client test_p2_account_runtime test_p2_account_modes test_p2_account_messages test_p2_account_close_all test_p2_account_emergency
+$testResult=$LASTEXITCODE
+Remove-Item Env:PYTHONPATH
+if ($testResult -ne 0) { throw 'Native tests failed' }
+```
+
+The application tests use the isolated PostgreSQL test cluster on port 55438. They cover Windows checks, reporting, authorization, expiry, remote setup, recovery and two owner/customer browser scenarios. The launcher also lowers test priority on Windows. Run separately from the native tests for ordinary development. Expect `OK` from each suite. Never point tests at a running account database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting.test_terminal_discovery reporting.test_broker_import reporting.test_history_clock `
+  operations.test_fleet operations.test_remote_hosts operations.test_managed_host_recovery operations.test_host_reload `
+  operations.test_worker_release operations.test_enrollment operations.test_account_supervisor operations.test_account_auto_recovery operations.test_entry_access operations.test_runtime_lease `
+  worker_gateway.test_runtime_lease operations.test_native_authorization operations.test_activity_clock operations.test_account_messages `
+  portal.test_browser.TemplateBrowserTests.test_setup_to_listening_without_reloading_accounts `
+  portal.test_browser.TemplateBrowserTests.test_customer_connection_and_details_follow_login_without_reload --parallel 1 --keepdb -v 1
+```
+
+During the local acceptance run, the same native command also ran with just `test_p2_account_runtime test_p2_account_messages` alongside the application suite. The replay verified renewal in the same session after four failed checks, expiry after a 31-second pause and no duplicate submissions. Never induce a real network outage or CPU overload on an active trading machine.
+
+Run the reporting and lease tests against the same disposable cluster. The large history test measures SQL query count while refreshing 330 attempts and 165 signal summaries. The overlap test checks 48 broker deals and rejects a changed amount. Both require fewer than 36 queries on the repeat capture. The second PostgreSQL connection must be able to lock the trading account immediately during projection. A changed account must reject all staged evidence. Expect the Django runner to finish with `OK`. A lock wait can delay renewals even when the gateway is reachable. Compare the recovery time with the local reporting task. `CAUGHT_UP` and `VERIFIED` mean coverage and attribution succeeded.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting operations.test_runtime_lease worker_gateway.test_runtime_lease --parallel 1 --keepdb -v 1
+Get-Content .\data\product_platform\reporting-task-hidden.log -Tail 4 | ForEach-Object { ($_ | ConvertFrom-Json).result | Select-Object status,attribution_status,covered_until }
+```
+
+Check only the scheduling and heartbeat evidence for the local Windows installation. These commands do not start or stop anything. Priority 4 is the configured task setting. Check the age and account epoch before interpreting old status files. A recent `last_slow_phase` records only the last step taking two seconds or more. It is not evidence that a request was executed.
+
+```powershell
+Get-ScheduledTask -TaskName 'SignalDesk-ManagedHost-*','TradeAI-ReadOnly-Fleet-local-pc','TradeAI-Product-Reporting' | Select-Object TaskName,State,@{Name='Priority';Expression={$_.Settings.Priority}}
+Get-Content .\data\product_platform\account_runtime\workspaces\*\runtime.json | ConvertFrom-Json | Where-Object { $_.state -eq 'RUNNING' } | Select-Object epoch,heartbeat_at,last_slow_phase
+```
+
 ## 13 December · Live account status checks
 
 On the main PC, open `trade_ai` in VS Code. Start the local project with `docker compose up` if it is stopped. When the site is already running, open [Accounts](http://127.0.0.1:8000/accounts/) once to load the new assets. No configuration change, database migration or account restart is needed. Keep any existing trading settings unchanged. Use a test account to check the following behavior.

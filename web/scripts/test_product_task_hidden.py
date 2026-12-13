@@ -7,6 +7,16 @@ import product_task_hidden as launcher
 
 
 class HiddenTaskTests(unittest.TestCase):
+    def test_time_sensitive_windows_tasks_use_normal_scheduling(self):
+        root = Path(__file__).resolve().parents[2]
+        for name in ('web/scripts/product_host_recovery.ps1', 'web/scripts/product_fleet_task.ps1',
+                     'web/scripts/product_reporting_task.ps1', 'deploy/phase2/install.ps1'):
+            with self.subTest(script=name):
+                source = (root / name).read_text(encoding='utf-8')
+                self.assertIn('New-ScheduledTaskSettingsSet -Priority 4 ', source)
+                if name.endswith('product_host_recovery.ps1'):
+                    self.assertIn('$existing.Settings.Priority -eq 4', source)
+
     def test_fleet_reporting_uses_bound_host_not_arbitrary_terminal(self):
         with patch.object(Path,'read_text',return_value='{"mode":"fleet","owner":"owner","host":"local-pc"}'):
             args=launcher.command('reporting','ignored')

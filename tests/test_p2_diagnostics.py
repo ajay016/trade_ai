@@ -11,6 +11,19 @@ from trading_app.p2.storage.journal import atomic_json, status_json
 
 
 class DiagnosticTests(TestCase):
+    def test_heartbeat_skips_device_flush_but_final_status_and_ledger_are_durable(self):
+        with TemporaryDirectory() as temp, patch('trading_app.p2.storage.journal.os.fsync') as sync:
+            target = Path(temp) / 'status.json'
+            for state in ('CONNECTED_IDLE', 'RECORDING', 'RUNNING'):
+                self.assertTrue(status_json(target, {'state': state}))
+                self.assertEqual(json.loads(target.read_text()), {'state': state})
+            sync.assert_not_called()
+            for state in ('STOPPED', 'FAILED', 'WAITING_FOR_MT5'):
+                self.assertTrue(status_json(target, {'state': state}))
+            self.assertEqual(sync.call_count, 3)
+            atomic_json(Path(temp) / 'ledger.json', {'state': 'RUNNING'})
+            self.assertEqual(sync.call_count, 4)
+
     def test_atomic_error_has_target_operation_and_independent_saved_history(self):
         with TemporaryDirectory() as temp:
             target = Path(temp)/'data/p2/reports/demo_controller.json'

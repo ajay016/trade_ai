@@ -12,7 +12,7 @@ if ($Action -in @('Install','Start')) {
     if (!(Test-Path -LiteralPath $pythonw) -or !(Test-Path -LiteralPath $runner)) { throw 'Product environment unavailable' }
     $arguments = '"' + $runner + '" host --host ' + $Node + ' --owner-id ' + $OwnerId
     $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-    $current = $existing -and $existing.Actions.Execute -eq $pythonw -and $existing.Actions.Arguments -eq $arguments -and $existing.Settings.ExecutionTimeLimit -eq 'PT0S'
+    $current = $existing -and $existing.Actions.Execute -eq $pythonw -and $existing.Actions.Arguments -eq $arguments -and $existing.Settings.ExecutionTimeLimit -eq 'PT0S' -and $existing.Settings.Priority -eq 4
     if ($Action -eq 'Install' -or -not $current) {
         $command = New-ScheduledTaskAction -Execute $pythonw -Argument $arguments -WorkingDirectory $root
         $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -21,7 +21,8 @@ if ($Action -in @('Install','Start')) {
         $principal = New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
         # The task owns the long-lived host, not a short checker that spawns it.
         # No web-server parent/job and no two-minute lifetime limit.
-        $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+        # The gateway, observers and per-account sessions inherit this task's scheduling class.
+        $settings = New-ScheduledTaskSettingsSet -Priority 4 -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
         Register-ScheduledTask -TaskName $taskName -Action $command -Trigger @($minute,$logon) -Settings $settings -Principal $principal -Force | Out-Null
     }
     if ($Action -eq 'Start') {

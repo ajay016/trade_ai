@@ -42,15 +42,20 @@ def replace_with_retry(temporary: Path, path: Path):
 
 
 def atomic_json(path: Path, value):
+    _replace_json(path, value, durable=True)
+
+
+def _replace_json(path: Path, value, *, durable):
     operation = 'create_directory'
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix(path.suffix + ".tmp")
-        operation = 'write_flush_fsync_temporary'
+        operation = 'write_flush_fsync_temporary' if durable else 'write_status_temporary'
         with temporary.open("wb") as stream:
             stream.write(encode(value))
-            stream.flush()
-            os.fsync(stream.fileno())
+            if durable:
+                stream.flush()
+                os.fsync(stream.fileno())
         operation = 'atomic_replace'
         replace_with_retry(temporary, path)
     except OSError as error:
@@ -67,7 +72,11 @@ def status_json(path: Path, value):
     persistently stale controller report still trips the parent's watchdog.
     """
     try:
-        atomic_json(path, value)
+        # Regular display heartbeats are replaced on the next poll. Keep the
+        # atomic rename, but do not wait for three physical disk flushes per
+        # idle account cycle. Failure/exit evidence and ledgers stay durable.
+        heartbeat = isinstance(value, dict) and value.get('state') in ('RUNNING', 'CONNECTED_IDLE', 'RECORDING')
+        _replace_json(path, value, durable=not heartbeat)
         return True
     except PermissionError:
         return False

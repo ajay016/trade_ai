@@ -9,7 +9,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
-from .models import AllocationOutcome, SignalOutcome
+from .models import AllocationOutcome, DealAttribution, SignalOutcome
+from .services import lock_report_target, serialize_report
 from .execution_proof import verified_history
 from .deal_clock import effective_deals, report_at
 
@@ -148,10 +149,38 @@ def verified_unsent_targets(signal, ledger, engine, expected):
     return unsent
 
 
-def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
-    """Caller has verified provenance inside a transaction and locks account."""
+def _write_outcomes(model, account, key, changes):
+    # The caller holds the same account lock as lease renewal. A new capture
+    # normally just advances the observation time on every historical row.
+    # Refresh those rows together, and upsert new or revised evidence in batches.
+    if not changes:
+        return
+    refresh = defaultdict(list)
+    revised = []
+    for identity, old, values in changes:
+        if old and all(name in ('observed_at', 'ledger_digest') or getattr(old, name) == value
+                       for name, value in values.items()):
+            refresh[values['observed_at'], values.get('ledger_digest')].append(old.pk)
+        else:
+            revised.append(model(account=account, **{key: identity}, **values))
+    for (at, digest), ids in refresh.items():
+        fields = {'observed_at': at}
+        if digest is not None:
+            fields['ledger_digest'] = digest
+        for start in range(0, len(ids), 1000):
+            model.objects.filter(account=account, pk__in=ids[start:start+1000]).update(**fields)
+    if revised:
+        model.objects.bulk_create(revised, batch_size=250, update_conflicts=True,
+                                  unique_fields=['account', key], update_fields=list(changes[0][2]))
+
+
+def project_verified_ledger(account, capture, ledger, digest, *, links=None, engine=None):
+    """Use staged provenance from attribution or rebuild from committed links."""
+    if links is None:
+        serialize_report(account)
+        links = {}
     at = stamp(capture['observed_at'])
-    previous = {o.attempt_key:o for o in AllocationOutcome.objects.filter(account=account)}
+    previous = {o.attempt_key:o for o in AllocationOutcome.objects.filter(account=account).order_by('pk')}
     # One bounded account query supplies cross-page history. A missing opening
     # deal is not invented from a later closing deal or an account balance.
     sources = set()
@@ -166,7 +195,11 @@ def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
     sources = sorted(sources)
     for offset in range(0, len(sources), 2000):
         deals.update((d.source_id,d) for d in effective_deals().filter(account=account,source_id__in=sources[offset:offset+2000]).select_related('attribution'))
-    changed = 0
+    for source, link in links.items():
+        if source in deals:
+            deals[source].attribution = link
+    allocations = []
+    projected = previous.copy()
     for key,attempt in ledger['attempts'].items():
         hashed = hashlib.sha256(key.encode()).hexdigest()
         old = previous.get(hashed)
@@ -180,8 +213,8 @@ def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
             raise ValidationError('Execution attempt identity changed')
         if old and all(getattr(old,k) == v for k,v in values.items()):
             continue
-        AllocationOutcome.objects.update_or_create(account=account,attempt_key=hashed,defaults=values)
-        changed += 1
+        allocations.append((hashed, old, values))
+        projected[hashed] = AllocationOutcome(**values)
     groups = defaultdict(list)
     # A legacy import and a product import cover different signal sets. Do not
     # downgrade another ledger's verified summary while rebuilding this ledger.
@@ -192,10 +225,12 @@ def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
         ids = request.get('group_layout', {}).get('allocations', [1, 2])
         if ids not in ([1, 2], [1, 3], [1, 2, 3]) or layouts.setdefault(group, ids) != ids:
             raise ValidationError('Conflicting trade group layout')
-    signals = layouts.keys()
-    for row in AllocationOutcome.objects.filter(account=account,signal_key__in=signals).order_by('pk'):
-        groups[row.signal_key].append(row)
+    # Existing rows keep PK order. New rows follow in ledger insertion order.
+    for row in projected.values():
+        if row.signal_key in layouts:
+            groups[row.signal_key].append(row)
     old_signals = {s.signal_key:s for s in SignalOutcome.objects.filter(account=account)}
+    summaries = []
     for signal,rows in groups.items():
         expected = layouts[signal]
         recorded = (engine or {}).get('signals', {}).get(signal, {}).get('allocations', expected)
@@ -214,12 +249,18 @@ def project_verified_ledger(account, capture, ledger, digest, *, engine=None):
         totals = defaultdict(Decimal)
         if complete or partial:
             for row in rows:
-                totals[row.currency] += row.net
+                totals[row.currency] += row.net.quantize(Decimal('.00000001'))
         values = dict(state=state,
             reason='PARTIAL_PAIR_CLOSED_OTHER_TARGET_NOT_SENT' if partial else ('ALL_TARGETS_RESOLVED' if len(expected)==3 else 'BOTH_TARGETS_RESOLVED') if complete else 'POSITIONS_OPEN_AT_CAPTURE' if state=='OPEN' else 'TARGET_MISSING_OR_UNRESOLVED', allocations=targets,
             totals={k:str(v) for k,v in totals.items()}, activity_at=max(r.activity_at for r in rows),
             observed_at=max(r.observed_at for r in rows))
         old = old_signals.get(signal)
         if not old or any(getattr(old,k) != v for k,v in values.items()):
-            SignalOutcome.objects.update_or_create(account=account,signal_key=signal,defaults=values)
-    return {'updated_allocations':changed, 'known_signals':len(groups)}
+            summaries.append((signal, old, values))
+    # Only take the row needed by the runtime after validating the entire projection.
+    lock_report_target(account)
+    if links:
+        DealAttribution.objects.bulk_create(list(links.values()), batch_size=250)
+    _write_outcomes(AllocationOutcome, account, 'attempt_key', allocations)
+    _write_outcomes(SignalOutcome, account, 'signal_key', summaries)
+    return {'updated_allocations':len(allocations), 'known_signals':len(groups)}

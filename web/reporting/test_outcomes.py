@@ -3,12 +3,16 @@ import hashlib
 import hmac
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.db import connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from trading.models import TradingAccount
 from .attribution import attribute_product_capture
@@ -41,6 +45,36 @@ def outcome_fixture(user, *, mode='demo', signal='channel-001', label='Outcome a
     return account,capture,ledger,binding
 
 
+@override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40)
+class ReportLockTests(TransactionTestCase):
+    def test_another_session_can_lock_account_during_history_projection(self):
+        if connection.vendor != 'postgresql':
+            self.skipTest('Requires PostgreSQL row locks')
+        from .outcomes import projection
+        owner = get_user_model().objects.create_superuser('collector', 'collector@example.test')
+        account, capture, ledger, binding = outcome_fixture(owner)
+        import_capture(account, capture)
+
+        def renewal_lock():
+            try:
+                with transaction.atomic():
+                    return TradingAccount.objects.select_for_update(nowait=True).get(pk=account.pk).pk
+            finally:
+                connection.close()
+
+        def calculate(*args):
+            if not checks:
+                checks.append(pool.submit(renewal_lock).result(timeout=10))
+            return projection(*args)
+
+        checks = []
+        with ThreadPoolExecutor(max_workers=1) as pool, patch('reporting.outcomes.projection', side_effect=calculate):
+            result = attribute_product_capture(account,owner,capture,ledger,binding,b'f'*40)
+        self.assertEqual(checks, [account.pk])
+        self.assertEqual(result['new_bot_links'], 4)
+        self.assertEqual(SignalOutcome.objects.get().state, 'COMPLETED')
+
+
 @override_settings(ACCOUNT_FINGERPRINT_KEY='f'*40,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
 class OutcomeTests(TestCase):
     def setUp(self):
@@ -53,6 +87,57 @@ class OutcomeTests(TestCase):
     def apply(self):
         import_capture(self.account,self.capture)
         return attribute_product_capture(self.account,self.owner,self.capture,self.ledger,self.binding,b'f'*40)
+
+    def test_changed_account_invalidates_staged_links_and_outcomes(self):
+        from .models import DealAttribution
+        import_capture(self.account, self.capture)
+        TradingAccount.objects.filter(pk=self.account.pk).update(server='changed')
+        with self.assertRaisesMessage(ValidationError, 'account changed'):
+            attribute_product_capture(self.account,self.owner,self.capture,self.ledger,self.binding,b'f'*40)
+        self.assertFalse(DealAttribution.objects.exists())
+        self.assertFalse(AllocationOutcome.objects.exists())
+        self.assertFalse(SignalOutcome.objects.exists())
+
+    def test_refresh_large_history_batches_writes_while_lease_needs_account_lock(self):
+        # Historical attempts do not require new deals in each overlapping capture.
+        attempts = self.ledger['attempts']
+        for n in range(164):
+            for leg in (1, 2):
+                attempt = copy.deepcopy(attempts[f'target-{leg}'])
+                attempt.update(status='UNKNOWN', evidence={})
+                attempt['request']['signal_key'] = f'historical-{n}'
+                attempts[f'{n}-{leg}'] = attempt
+        with CaptureQueriesContext(connection) as first:
+            self.assertEqual(self.apply()['outcomes']['updated_allocations'], 330)
+        self.assertLessEqual(sum('INSERT INTO "reporting_allocationoutcome"' in q['sql'] for q in first), 3)
+        self.assertEqual(SignalOutcome.objects.count(), 165)
+        ids = set(AllocationOutcome.objects.values_list('pk', flat=True))
+        at = timezone.now() - timedelta(seconds=1)
+        self.capture.update(collection_id=str(uuid.uuid4()), observed_at=at.isoformat(), window_end=at.isoformat())
+        with CaptureQueriesContext(connection) as queries:
+            result = self.apply()
+        self.assertLess(len(queries), 36)
+        self.assertEqual(result['outcomes'], {'updated_allocations':330, 'known_signals':165})
+        self.assertEqual(set(AllocationOutcome.objects.filter(observed_at=at).values_list('pk', flat=True)), ids)
+        self.assertEqual(SignalOutcome.objects.filter(observed_at=at).count(), 165)
+        self.assertEqual(Decimal(SignalOutcome.objects.get(signal_key='channel-001').totals['USD']), 17)
+        self.assertEqual(self.apply()['outcomes']['updated_allocations'], 0)
+
+    def test_overlapping_capture_checks_all_deals_without_per_deal_queries(self):
+        for n in range(1, 12):
+            for original in self.capture['deals'][:4]:
+                self.capture['deals'].append(dict(original, ticket=original['ticket'] + 100*n))
+        with CaptureQueriesContext(connection) as first:
+            self.assertEqual(self.apply()['unmatched_trade_rows'], 44)
+        self.assertLess(len(first), 36)
+        self.capture['collection_id'] = str(uuid.uuid4())
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.apply()['unmatched_trade_rows'], 44)
+        self.assertLess(len(queries), 36)
+        self.assertEqual(Deal.objects.count(), 48)
+        self.capture['deals'][-1]['profit'] += 1
+        with self.assertRaisesMessage(ValidationError, 'changed evidence'):
+            attribute_product_capture(self.account,self.owner,self.capture,self.ledger,self.binding,b'f'*40)
 
     def test_small_group_projects_tp1_and_tp3_without_a_missing_middle_trade(self):
         for attempt in self.ledger['attempts'].values():

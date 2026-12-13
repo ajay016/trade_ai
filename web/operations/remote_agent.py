@@ -26,6 +26,7 @@ TERMINALS = ROOT.parent / 'terminals'
 
 def health_snapshot(template):
     import platform
+    from reporting.mt5_source import CaptureError, terminal_paths
     digest = None
     try:
         with Path(template).open('rb') as stream:
@@ -34,19 +35,16 @@ def health_snapshot(template):
         pass
     opened = None
     try:
-        process = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',
-            "$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process -Filter \"Name='terminal64.exe'\" | "
-            "ForEach-Object { if (-not $_.ExecutablePath) { throw 'Incomplete process evidence' }; $_.ExecutablePath }"],
-            capture_output=True, text=True, check=True, timeout=8, creationflags=subprocess.CREATE_NO_WINDOW)
+        paths, complete = terminal_paths()
         found = set()
-        for name in process.stdout.splitlines():
+        for name in paths:
             path = Path(name.strip())
             if path.parent.parent == TERMINALS and path.name.lower() == 'terminal64.exe':
                 key = UUID(path.parent.name)
                 if path == assigned_path(str(key), str(path)):
                     found.add(str(key))
-        opened = sorted(found) if len(found)<=300 else None
-    except (OSError, ValueError, subprocess.SubprocessError):
+        opened = sorted(found) if complete and len(found)<=300 else None
+    except (OSError, ValueError, CaptureError):
         pass
     return {'agent':'1.1', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 

@@ -18,7 +18,7 @@ if ($Action -eq 'Install') {
     $identity=[System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     $logon=New-ScheduledTaskTrigger -AtLogOn -User $identity
     $principal=New-ScheduledTaskPrincipal -UserId $identity -LogonType Interactive -RunLevel Limited
-    $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $settings=New-ScheduledTaskSettingsSet -Priority 4 -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     Register-ScheduledTask -TaskName $taskName -Action $taskAction -Trigger @($trigger,$logon) -Principal $principal -Settings $settings -Force | Out-Null
     Write-Output 'READ_ONLY_FLEET_TASK_INSTALLED: bounded observer tick every minute while signed in; no trading.'
 } elseif ($Action -eq 'Run') {

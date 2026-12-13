@@ -52,7 +52,7 @@ try {
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
 }
 $action=New-ScheduledTaskAction -Execute $exe -Argument '-E -s -m operations.remote_agent serve' -WorkingDirectory $root
-$settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
+$settings=New-ScheduledTaskSettingsSet -Priority 4 -MultipleInstances IgnoreNew -StartWhenAvailable -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
 $task=@{TaskName='TradeHum Remote Worker';Action=$action;Trigger=(New-ScheduledTaskTrigger -AtStartup);Settings=$settings}
 if ($UseLocalService) {
     $principal=New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited

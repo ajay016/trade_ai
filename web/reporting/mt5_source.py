@@ -4,7 +4,6 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
-import subprocess
 import uuid
 try:
     from .history_clock import CLOCKS, query_window, utc_stamp
@@ -20,18 +19,74 @@ class CaptureError(Exception):
     pass
 
 
+def terminal_paths():
+    """Read only matching image paths. A nested PowerShell/WMI query could outlive the probe."""
+    if os.name != 'nt':
+        raise CaptureError('TERMINAL_CHECK_FAILED')
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    class ProcessEntry(c.Structure):
+        _fields_ = [
+            ('size', w.DWORD), ('usage', w.DWORD), ('pid', w.DWORD),
+            ('heap', c.c_size_t), ('module', w.DWORD), ('threads', w.DWORD),
+            ('parent', w.DWORD), ('priority', w.LONG), ('flags', w.DWORD),
+            ('name', w.WCHAR * 260),
+        ]
+
+    api = c.WinDLL('kernel32', use_last_error=True)
+    api.CreateToolhelp32Snapshot.argtypes = [w.DWORD, w.DWORD]
+    api.CreateToolhelp32Snapshot.restype = w.HANDLE
+    for read in (api.Process32FirstW, api.Process32NextW):
+        read.argtypes = [w.HANDLE, c.POINTER(ProcessEntry)]
+        read.restype = w.BOOL
+    api.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+    api.OpenProcess.restype = w.HANDLE
+    api.QueryFullProcessImageNameW.argtypes = [w.HANDLE, w.DWORD, w.LPWSTR, c.POINTER(w.DWORD)]
+    api.QueryFullProcessImageNameW.restype = w.BOOL
+    api.CloseHandle.argtypes = [w.HANDLE]
+    snapshot = api.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot == w.HANDLE(-1).value:
+        raise CaptureError('TERMINAL_CHECK_FAILED')
+    paths, complete = [], True
+    try:
+        entry = ProcessEntry(size=c.sizeof(ProcessEntry))
+        more = api.Process32FirstW(snapshot, c.byref(entry))
+        while more:
+            if entry.name.casefold() == 'terminal64.exe':
+                handle = api.OpenProcess(0x1000, False, entry.pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+                if handle:
+                    try:
+                        image = c.create_unicode_buffer(32768)
+                        size = w.DWORD(len(image))
+                        if api.QueryFullProcessImageNameW(handle, 0, image, c.byref(size)):
+                            paths.append(image.value)
+                        else:
+                            complete = False
+                    finally:
+                        api.CloseHandle(handle)
+                else:
+                    complete = False
+            more = api.Process32NextW(snapshot, c.byref(entry))
+        if c.get_last_error() != 18:  # ERROR_NO_MORE_FILES
+            raise CaptureError('TERMINAL_CHECK_FAILED')
+    finally:
+        api.CloseHandle(snapshot)
+    return paths, complete
+
+
 def running_terminal(path):
-    """Query only terminal executable paths; never inspect command-line credentials."""
+    """Require the exact assigned executable, even when other MT5 instances are running."""
     if os.name != 'nt':
         return False
-    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
-        "@(Get-CimInstance Win32_Process -Filter \"name='terminal64.exe'\" | Select-Object -ExpandProperty ExecutablePath) | ConvertTo-Json -Compress"],
-        capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
-    if result.returncode:
+    target = os.path.normcase(os.path.abspath(path))
+    paths, complete = terminal_paths()
+    if any(os.path.normcase(os.path.abspath(image)) == target for image in paths):
+        return True
+    # An inaccessible terminal cannot be treated as proof it is safe to start a second copy.
+    if not complete:
         raise CaptureError('TERMINAL_CHECK_FAILED')
-    values = json.loads(result.stdout.decode('utf-8-sig').strip() or '[]')
-    values = [values] if isinstance(values, str) else values
-    return any(p and os.path.normcase(os.path.abspath(p)) == os.path.normcase(str(path)) for p in values)
+    return False
 
 
 def identity(account):
@@ -121,7 +176,7 @@ def main():
             stream.write(encoded)
         print(json.dumps({'status': 'READ_ONLY_CAPTURED', 'file': str(path), 'deals': len(data['deals']),
                           'positions': len(data['positions']), 'orders_sent': 0}))
-    except (CaptureError, ImportError, OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (CaptureError, ImportError, OSError, ValueError) as exc:
         code = str(exc) if isinstance(exc, CaptureError) else 'CAPTURE_UNAVAILABLE'
         print(json.dumps({'status': code, 'orders_sent': 0}))
         return 2

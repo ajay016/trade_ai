@@ -10,7 +10,8 @@ from django.db import transaction
 from .broker_import import validate, fingerprint
 from .models import Deal, DealAttribution
 from .execution_proof import verified_history
-from .deal_clock import record_captured_deal
+from .deal_clock import captured_history, verify_captured_deal
+from .services import serialize_report
 
 
 def engine_binding(ledger):
@@ -123,8 +124,6 @@ def attribute_verified_ledger(account,capture,ledger,payloads,*,engine=None):
     attempts=ledger.get('attempts')
     if not isinstance(attempts,dict) or len(attempts)>100000:
         raise ValidationError('Invalid execution ledger')
-    from trading.models import TradingAccount
-    TradingAccount.objects.select_for_update().get(pk=account.pk)
     if any(not isinstance(k,str) or not isinstance(v,dict) or
            not isinstance(v.get('request',{}),dict) or not isinstance(v.get('evidence') or {},dict)
            for k,v in attempts.items()):
@@ -148,18 +147,19 @@ def attribute_verified_ledger(account,capture,ledger,payloads,*,engine=None):
             tickets[ticket]=(position,req,evidence)
     # Verify existing stored amounts before adding provenance. record_deal checks
     # the complete normalized digest; any mismatch rolls back the entire batch.
-    new=0;unknown=0
+    links={};unknown=0
     raw_rows={r['ticket']:r for r in capture['deals']}
+    capture_digest=hashlib.sha256(json.dumps(capture,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
+    serialize_report(account)
+    history = captured_history(account, payloads, with_links=True)
     for payload in payloads:
         source=payload['source_id']
         row=raw_rows[int(source.split(':')[1])]
         if payload['kind']!='trade':continue
-        existing=Deal.objects.filter(account=account,source_id=source).first()
+        existing=history.get(source)
         if existing is None:
             raise ValidationError('Import broker evidence before attribution')
-        capture_digest=hashlib.sha256(json.dumps(capture,sort_keys=True,separators=(',',':'),allow_nan=False).encode()).hexdigest()
-        _,created=record_captured_deal(account,payload,row,capture.get('source_clock','utc'),capture_digest)
-        assert not created
+        verify_captured_deal(account,payload,row,capture.get('source_clock','utc'),capture_digest,existing=existing)
         match=tickets.get(row['ticket'])
         if match is None:
             unknown+=1;continue
@@ -176,16 +176,15 @@ def attribute_verified_ledger(account,capture,ledger,payloads,*,engine=None):
                 row['type']!=expected_side or Decimal(str(row['volume']))>requested_volume:
             raise ValidationError('Broker deal conflicts with execution ownership')
         values=dict(signal_key=req['signal_key'],allocation=req['allocation'],position_id=position)
-        attributed=DealAttribution.objects.filter(deal=existing).first()
-        from .models import DealTestEvidence
-        if DealTestEvidence.objects.filter(deal=existing).exists():
+        attributed=getattr(existing,'attribution',None)
+        if getattr(existing,'test_evidence',None) is not None:
             raise ValidationError('Channel attribution conflicts with verified test provenance')
         if attributed:
             if any(getattr(attributed,k)!=v for k,v in values.items()):
                 raise ValidationError('Existing attribution conflicts with execution evidence')
         else:
-            DealAttribution.objects.create(deal=existing,ledger_digest=digest,**values);new+=1
+            links[source] = DealAttribution(deal=existing,ledger_digest=digest,**values)
     from .outcomes import project_verified_ledger
-    outcomes=project_verified_ledger(account,capture,ledger,digest,engine=engine)
-    return {'status':'ATTRIBUTION_VERIFIED','new_bot_links':new,'unmatched_trade_rows':unknown,'outcomes':outcomes,
+    outcomes=project_verified_ledger(account,capture,ledger,digest,links=links,engine=engine)
+    return {'status':'ATTRIBUTION_VERIFIED','new_bot_links':len(links),'unmatched_trade_rows':unknown,'outcomes':outcomes,
             'manual_inference':False,'orders_sent':0}

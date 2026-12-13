@@ -135,6 +135,52 @@ class RuntimeTests(TestCase):
             self.assertEqual(executor.return_value.step.call_count,2)
         self.client.claim.assert_not_called();self.client.close_ack.assert_not_called()
 
+    def test_four_slow_network_failures_leave_time_for_same_epoch_renewal(self):
+        original = self.client.lease.side_effect
+        elapsed = [0.]
+        delays = []
+        self.runtime.monotonic = lambda: elapsed[0]
+        def renew(*args):
+            if len(delays) < 4:
+                elapsed[0] += 2
+                raise ValueError('PRODUCT_GRANT_UNAVAILABLE')
+            self.assertLess(elapsed[0], 30)
+            return original()
+        def sleep(delay):
+            if not self.client.claim.called:
+                delays.append(delay)
+                elapsed[0] += delay
+                self.client.close_claim.assert_not_called()
+        self.runtime.sleep = sleep
+        self.client.lease.side_effect = renew
+        self.runtime.run(max_steps=5)
+        self.assertEqual(delays, [2,4,4,4])
+        self.assertEqual(elapsed[0], 22)
+        self.assertEqual([c.args[-1] for c in self.client.lease.call_args_list], [3]*5)
+        self.client.claim.assert_called_once()
+        self.assertFalse(self.f.f.n.sends)
+        slow = json.loads(self.runtime.status_path.read_text())['last_slow_phase']
+        self.assertEqual(slow['phase'], 'lease_request')
+        self.assertEqual(slow['duration_ms'], 2000)
+        self.assertEqual(set(slow), {'phase','duration_ms','at'})
+
+    def test_stalled_maintenance_cannot_keep_expired_epoch_alive(self):
+        from trading_app.p2.demo.account_authorization_client import LeaseUnavailable
+        elapsed = [0.]
+        self.runtime.monotonic = lambda: elapsed[0]
+        self.client.lease.side_effect = [self.client.lease.side_effect(), LeaseUnavailable('PRODUCT_LEASE_EXPIRED')]
+        def stall(*args):
+            elapsed[0] += 31
+        with patch.object(self.c, 'status', side_effect=stall):
+            with self.assertRaisesRegex(LeaseUnavailable,'PRODUCT_LEASE_EXPIRED'):
+                self.runtime.run(max_steps=2)
+        self.client.claim.assert_called_once()
+        data = json.loads(self.runtime.status_path.read_text())
+        self.assertEqual(data['state'], 'FAILED')
+        self.assertEqual(data['last_slow_phase']['phase'], 'account_maintenance')
+        self.assertEqual(data['last_slow_phase']['duration_ms'], 31000)
+        self.assertFalse(self.f.f.n.sends)
+
     def test_transport_failure_recovers_without_controller_halt(self):
         original=self.client.lease.side_effect
         self.client.lease.side_effect=[ValueError('PRODUCT_GRANT_UNAVAILABLE'),original()]

@@ -27,4 +27,7 @@ env.update(OPENAI_API_KEY='', WEB_SIGNAL_FALLBACK_MODE='off')
 # never reuse or destroy the clones retained by a developer's --keepdb run.
 if '--parallel' in args and '--keepdb' not in args:
     env['WEB_TEST_DB_NAME'] = 'test_tradehum_' + uuid.uuid4().hex
-raise SystemExit(subprocess.call([sys.executable, str(root/"web/manage.py"), "test", *args, "--noinput"], cwd=root, env=env))
+# Keep local regression work below the normal-priority Windows account services.
+flags = subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == 'nt' else 0
+raise SystemExit(subprocess.call([sys.executable, str(root/"web/manage.py"), "test", *args, "--noinput"],
+                                  cwd=root, env=env, creationflags=flags))

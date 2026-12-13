@@ -1,3 +1,7 @@
+## 13 December · Windows account continuity
+
+Main PC work covers native terminal discovery, Windows scheduling, diagnostic timings, heartbeat writes, bounded retries and shorter report transactions during lease renewal. Validate on the sandbox customer next. Deployment Phase 3 still needs the updated Windows release on a second physical machine. Confirm normal startup, stable observations, recovery after a real connection loss and signal timing in a separately authorized session. Do not infer order latency from authentication traffic. [Local measurements](current_project_handoff.md#13-december--windows-account-interruptions).
+
 ## 13 December · Account verification and automation display
 
 The local Accounts directory, detail and connection screens now track verification and activation independently. See [the change map](project_file_map.md) and [verification commands](project_commands.md#13-december--live-account-status-checks). This is a display change. Broker execution and live-server acceptance remain separate, including the planned PC2 retest.
