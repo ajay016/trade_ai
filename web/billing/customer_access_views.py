@@ -1,17 +1,17 @@
 from uuid import UUID
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse, HttpResponseBadRequest
 from portal.tables import paginate_ordered
-from django.db.models import F, Q
+from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.shortcuts import redirect
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from django.contrib import messages
-from .customer_access import choose_free_account, end_test_period, set_membership, settle_test_checkout
+from .customer_access import (choose_free_account, end_test_period, sandbox_checkouts, sandbox_controls_enabled,
+                              set_membership, settle_test_checkout, simulation_candidates)
 from .models import CustomerAccessGrant, CryptoCheckout, Subscription
 from .portal import access, response
 
@@ -61,15 +61,19 @@ def manage(request):
             action = data.get('action')
             if action in ('add', 'invite', 'remove'):
                 email = (data.get('email') or '').strip()
+                customer_id = None
+                if action == 'invite' and data.get('kind') == CustomerAccessGrant.SANDBOX:
+                    raise ValidationError('Only registered customers can be selected as sandbox testers.')
                 if action == 'add':
                     try:
                         customer = registered_customers().get(public_id=UUID(data.get('customer_id', '')))
                     except (ValueError, get_user_model().DoesNotExist):
                         raise ValidationError('Select a registered customer from the search results.')
                     email = customer.email
+                    customer_id = customer.pk
                 elif action == 'invite' and get_user_model().objects.filter(email__iexact=email).exists():
                     raise ValidationError('This email already has a profile. Select an active customer using the search above.')
-                set_membership(request.user, data.get('kind'), email, add=action != 'remove')
+                set_membership(request.user, data.get('kind'), email, add=action != 'remove', customer_id=customer_id)
                 notice = f'{email} removed.' if action == 'remove' else f'{email} added.'
             elif action == 'simulate':
                 settle_test_checkout(UUID(data['checkout']), actor=request.user)
@@ -91,19 +95,14 @@ def manage(request):
         except ValueError:
             return HttpResponseBadRequest('Invalid membership page.')
         sections.append((kind,title,members,paging))
-    sandbox = settings.NOWPAYMENTS_ENVIRONMENT == 'sandbox'
+    sandbox = sandbox_controls_enabled()
     testers = active.filter(kind='sandbox')
-    pending = CryptoCheckout.objects.filter(tester_grant__in=testers, environment='sandbox',
-        invoice__paid_at=None, invoice__review_required=False, provider_invoice_id__isnull=False,
-        tester_grant__email__iexact=F('invoice__subscription__owner__email')).select_related('invoice__subscription__owner')
-    unenrolled = CryptoCheckout.objects.filter(
-        environment='sandbox', provider='nowpayments', invoice__paid_at=None, invoice__review_required=False,
-        provider_invoice_id__isnull=False,
-    ).filter(Q(tester_grant__isnull=True) | Q(tester_grant__ended_at__isnull=False)).select_related(
-        'invoice__subscription__owner', 'invoice__billed_package').order_by('-created_at','pk')
+    related = ('invoice__subscription__owner', 'invoice__billed_package')
+    pending = simulation_candidates().select_related(*related)
+    unenrolled = sandbox_checkouts().filter(current_grant=None).select_related(*related).order_by('-created_at','pk')
     now = timezone.now()
-    periods = Subscription.objects.select_related('owner','package').annotate(email_key=Lower('owner__email')).filter(
-        email_key__in=testers.values('email'), owner__email_verified_at__isnull=False, payment_hold=False
+    periods = Subscription.objects.select_related('owner','package').filter(
+        owner_id__in=testers.values('tester_id'), owner__email_verified_at__isnull=False, payment_hold=False
     ).filter(Q(trial_end__gt=now) | Q(paid_through__gt=now,invoices__payment_reference__startswith='sandbox:')
     ).exclude(package_changes__state__in=('payment','waiting','scheduled')).distinct()
     controls = {}

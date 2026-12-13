@@ -1,3 +1,23 @@
+## 14 December · Checkout and owner queues
+
+Open the `trade_ai` repository in VS Code. In PowerShell, start the local services with `docker compose up` if needed. In another terminal, check `docker compose exec web python web/manage.py migrate --check`. An unapplied migration requires `docker compose exec web python web/manage.py migrate` before testing. Use [Customer access](http://127.0.0.1:8000/billing/customer-access/) and the [sandbox walkthrough](billing_customer_access_pilot.md#run-the-pilot). Only a registered customer can be enrolled. A new signup with the same email needs a new selection.
+
+For automated checks from `trade_ai` with the local test cluster available, run the following in PowerShell.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot billing.test_nowpayments billing.test_crypto_browser portal.test_queue_badges --parallel 1 -v 2
+```
+
+The billing checks use simulated provider responses and isolated accounts. The browser checks exercise checkout, pending counts, responsive navigation and owner-only simulation. Expect `OK`. On the owner panel, pending trials and customers waiting after an account request show up in the sidebar. Counts refresh every 30 seconds while the tab is visible. Signup and payment shortages alone do not count as account requests.
+
+The optional owner CLI equivalent of **Add tester** runs the same registered-customer check. Replace `registered@example.test` with the chosen profile's email before running this in local PowerShell. To remove that membership, change `add=True` to `add=False`. This changes only tester enrollment. It cannot pay a bill by itself.
+
+```powershell
+docker compose exec web python web/manage.py shell -c "from django.contrib.auth import get_user_model; from billing.customer_access import set_membership; set_membership(get_user_model().objects.get(username='ajay'), 'sandbox', 'registered@example.test', add=True)"
+```
+
+From the same local PowerShell terminal, the optional owner CLI equivalent of **Simulate full payment** is `docker compose exec web python web/manage.py product_billing_operations --owner ajay simulate-sandbox --invoice INVOICE_UUID --confirmed`. Replace `INVOICE_UUID` with one unpaid sandbox invoice ID from the panel. This applies test access, can start eligible accounts and cannot take money. Use an isolated profile. Expect `test_settled` and zero cash. For a blocked request check current tester status, verification, payment evidence, holds and the sandbox configuration.
+
 ## 13 December · Windows account interruptions
 
 Open [Accounts](http://127.0.0.1:8000/accounts/) on the main PC. Check **Listening for signals** on each active account. A verified login alone says nothing about the current connection. Use **Windows hosting → Trading service recovery** for a specific incident. A brief recovery immediately after a planned service reload is expected. Keep gateway failures separate from expired sessions and failed MT5 observations.
@@ -725,7 +745,7 @@ Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_com
 
 Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot billing.test_customer_access_cycle --keepdb` from the TradeHum repository to check the owner picker, list permissions and sandbox subscription lifecycle against the isolated PostgreSQL cluster.
 
-For the [email-based pilot](billing_customer_access_pilot.md), run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot accounts.test_identity --keepdb` from `trade_ai`. This uses isolated PostgreSQL and synthetic customers. On deployment apply billing migration 0027 with `.\web\.venv\Scripts\python.exe web/manage.py migrate` before serving the new page.
+For the [registered customer pilot](billing_customer_access_pilot.md), run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot accounts.test_identity --keepdb` from `trade_ai`. This uses isolated PostgreSQL and synthetic customers. On deployment apply billing migrations through 0040 with `.\web\.venv\Scripts\python.exe web/manage.py migrate` before serving the new page.
 
 From `trade_ai`, run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_nowpayments billing.test_account_choices --keepdb` for the gateway and post-payment account tests. The signed notification test checks expired and paid access, the customer-facing receipt and duplicate delivery with a simulated provider. The [handoff](current_project_handoff.md) records the separate external ngrok run.
 

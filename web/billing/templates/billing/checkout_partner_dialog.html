@@ -1,5 +1,6 @@
 {% load static %}
-<link rel="stylesheet" href="{% static 'billing/checkout_partner.css' %}">
+<link rel="stylesheet" href="{% static 'billing/checkout_partner.css' %}?v=payment2">
+{% if not request.user.is_superuser %}
 <dialog id="checkout-partner" aria-labelledby="checkout-partner-title" aria-describedby="checkout-partner-info">
   <form method="dialog"><button aria-label="Close" autofocus>×</button></form>
   <h2 id="checkout-partner-title">Verify your Exness partner link</h2>
@@ -10,5 +11,6 @@
     <button type="button" data-continue-payment>Skip for now and continue to payment</button>
   </div>
 </dialog>
+{% endif %}
 {# Bind before the browser exposes the first payment control, including immediately after login. #}
-<script src="{% static 'billing/checkout_partner.js' %}"></script>
+<script src="{% static 'billing/checkout_partner.js' %}?v=payment2"></script>

@@ -23,3 +23,17 @@
 #checkout-partner [data-continue-payment]:hover { background: #ff7848; }
 #checkout-partner :focus-visible { outline: 2px solid #cdf22b; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #checkout-partner[open] { animation: none; } }
+
+.app .checkout-pending[aria-busy="true"] {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  cursor: progress; max-width: 100%; white-space: normal;
+}
+.app .checkout-pending[aria-busy="true"]::before {
+  content: ""; flex: none; width: .95em; height: .95em;
+  border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%;
+  animation: checkout-spin .75s linear infinite;
+}
+@keyframes checkout-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .app .checkout-pending[aria-busy="true"]::before { animation: none; }
+}

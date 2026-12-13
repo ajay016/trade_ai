@@ -1,3 +1,7 @@
+## 14 December · Sandbox retesting
+
+Local work covers registered tester identity, late enrollment, checkout feedback and owner queue counts. Re-register the removed test profile, enroll it from Customer access and test one unpaid sandbox checkout. PC2 deployment acceptance and production payment testing remain separate. No trading strategy or broker configuration changes.
+
 ## 13 December · Windows account continuity
 
 Main PC work covers native terminal discovery, Windows scheduling, diagnostic timings, heartbeat writes, bounded retries and shorter report transactions during lease renewal. Validate on the sandbox customer next. Deployment Phase 3 still needs the updated Windows release on a second physical machine. Confirm normal startup, stable observations, recovery after a real connection loss and signal timing in a separately authorized session. Do not infer order latency from authentication traffic. [Local measurements](current_project_handoff.md#13-december--windows-account-interruptions).

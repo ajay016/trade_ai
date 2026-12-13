@@ -103,7 +103,7 @@
       if (!response.headers.get('content-type')?.includes('application/json')) throw Error('The request could not be confirmed. Check that you are signed in and reopen the review.');
       const data = await response.json();
       if (!response.ok) throw Error(data.error || 'The request could not be updated.');
-      document.querySelectorAll('[data-trial-count]').forEach(el => el.textContent = data.pending);
+      document.dispatchEvent(new CustomEvent('trial-queue-updated', {detail: data.pending}));
       if (sequence === review) { form.hidden = true; feedback(data.message); }
       const updated = await fetch(location.href);
       if (!updated.ok) throw Error(data.message + ' Refresh the list to see the latest requests.');

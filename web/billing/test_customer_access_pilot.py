@@ -65,7 +65,34 @@ class CustomerAccessPilotTests(TestCase):
         self.assertContains(self.client.post(self.url,{'action':'remove','kind':'sandbox','email':self.user.email}),self.user.email+' removed.')
         self.assertEqual(len(self.client.get(options).json()['results']),1)
         self.assertEqual(self.client.post(self.url,{'action':'invite','kind':'sandbox','email':self.user.email}).status_code,400)
-        self.assertContains(self.client.post(self.url,{'action':'invite','kind':'sandbox','email':'future@example.test'}),'future@example.test added.')
+        self.assertEqual(self.client.post(self.url,{'action':'invite','kind':'sandbox','email':'future@example.test'}).status_code,400)
+        self.assertNotContains(self.client.get(self.url), 'id="invite-sandbox"')
+        self.assertContains(self.client.post(self.url,{'action':'invite','kind':'free','email':'future@example.test'}),'future@example.test added.')
+        with self.assertRaises(ValidationError):
+            set_membership(self.admin, 'sandbox', 'future@example.test', add=True)
+
+    def test_customer_deletion_drops_tester_and_does_not_transfer_to_new_signup(self):
+        email = self.user.email
+        self.join()
+        set_membership(self.admin, 'sandbox', email, add=False)
+        self.join()
+        self.assertEqual(self.user.sandbox_memberships.count(), 2)
+        self.user.delete()
+        self.assertFalse(CustomerAccessGrant.objects.filter(email=email).exists())
+        self.user = get_user_model().objects.create_user('replacement', email, email_verified_at=timezone.now())
+        item = self.open_checkout(choose_plan(self.user, self.plan.pk).invoices.get())
+        self.assertIsNone(item.tester_grant_id)
+        with self.assertRaises(ValidationError):
+            settle_test_checkout(item.pk, actor=self.admin)
+        self.join()
+        self.assertEqual(settle_test_checkout(item.pk, actor=self.admin).state, 'test_settled')
+
+    def test_tester_selection_between_invoice_and_checkout(self):
+        invoice = choose_plan(self.user, self.plan.pk).invoices.get()
+        self.join()
+        item = self.open_checkout(invoice)
+        self.assertEqual(item.tester_grant.tester_id, self.user.pk)
+        self.assertEqual(self.receipt(item, '25').state, 'test_settled')
 
     def test_owner_simulation_expiry_and_new_subscription(self):
         self.join()
@@ -181,13 +208,107 @@ class CustomerAccessPilotTests(TestCase):
         settle_test_checkout(self.open_checkout(due).pk,actor=self.admin)
         self.assertEqual(entitlement(sub)['state'],'paid')
 
-    def test_existing_unlisted_and_revoked_checkouts_never_settle(self):
-        sub=choose_plan(self.user,self.plan.pk)
-        item=self.open_checkout(sub.invoices.get())
+    def test_late_enrollment_only_allows_explicit_owner_simulation(self):
+        from .models import BillingAudit
+        item = self.open_checkout(choose_plan(self.user, self.plan.pk).invoices.get())
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(self.url), 'Add this customer to Sandbox subscription testers')
+        action = {'action': 'simulate', 'checkout': item.pk}
+        self.assertEqual(self.client.post(self.url, action).status_code, 400)
         self.join()
+        self.assertEqual(self.receipt(item, '0').state, 'review')
         with self.assertRaises(ValidationError):
-            settle_test_checkout(item.pk,actor=self.admin)
-        self.assertEqual(self.receipt(item,'25').state,'sandbox_verified')
+            settle_test_checkout(item.pk)
+        item.refresh_from_db()
+        self.assertIsNone(item.tester_grant_id)
+        self.assertIsNone(item.invoice.paid_at)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.post(self.url, action).status_code, 403)
+        self.client.force_login(self.admin)
+        page = self.client.get(self.url)
+        self.assertContains(page, 'Simulate full payment', count=1)
+        self.assertNotContains(page, 'blocked by tester enrollment')
+        for _ in range(2):
+            self.assertEqual(self.client.post(self.url, action).status_code, 200)
+        item.refresh_from_db()
+        self.assertTrue(item.invoice.test_settlement)
+        self.assertEqual(item.tester_grant.email, self.user.email)
+        self.assertTrue(BillingAudit.objects.get(action='sandbox_settlement').after['late_enrollment'])
+        self.assertFalse(CryptoPayment.objects.filter(credited=True).exists())
+
+    def test_verified_receipt_cannot_be_simulated_after_enrollment(self):
+        item = self.open_checkout(choose_plan(self.user, self.plan.pk).invoices.get())
+        self.assertEqual(self.receipt(item, '25').state, 'sandbox_verified')
+        self.join()
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(self.url), 'Simulate full payment')
+        with self.assertRaises(ValidationError):
+            settle_test_checkout(item.pk, actor=self.admin)
+
+    def test_unbound_checkout_rechecks_identity_provider_and_hold(self):
+        sub = choose_plan(self.user, self.plan.pk)
+        item = self.open_checkout(sub.invoices.get())
+        self.join()
+        self.client.force_login(self.admin)
+        def blocked():
+            self.assertNotContains(self.client.get(self.url), 'Simulate full payment')
+            with self.assertRaises(ValidationError):
+                settle_test_checkout(item.pk, actor=self.admin)
+        with self.settings(NOWPAYMENTS_ENABLED=False):
+            blocked()
+        for record, field, value in ((self.user, 'email_verified_at', None), (self.user, 'email', 'other@example.test'),
+                                     (sub, 'payment_hold', True), (item, 'environment', 'production'),
+                                     (item, 'provider', 'other'), (item.invoice, 'review_required', True)):
+            previous = getattr(record, field)
+            type(record).objects.filter(pk=record.pk).update(**{field: value})
+            blocked()
+            type(record).objects.filter(pk=record.pk).update(**{field: previous})
+        self.assertContains(self.client.get(self.url), 'Simulate full payment')
+        set_membership(self.admin, 'sandbox', self.user.email, add=False)
+        blocked()
+        item.refresh_from_db()
+        self.assertIsNone(item.tester_grant_id)
+        self.assertIsNone(item.invoice.paid_at)
+
+    def test_tester_queue_excludes_cash_evidence_before_pagination(self):
+        from .models import ManualPayment
+        users = get_user_model().objects
+        items = []
+        for i in range(12):
+            self.user = users.create_user(f'member-{i}', f'pilot-{i}@example.test', email_verified_at=timezone.now())
+            invoice = choose_plan(self.user, self.plan.pk).invoices.get()
+            items.append(self.open_checkout(invoice))
+            self.join()
+        receipt = ManualPayment.objects.create(invoice=items[0].invoice, actor=self.admin, amount=1,
+            reference='manual-pilot', currency='USD', method='bank', paid_at=timezone.now())
+        self.client.force_login(self.admin)
+        with self.assertRaises(ValidationError):
+            settle_test_checkout(items[0].pk, actor=self.admin)
+        first = self.client.get(self.url)
+        self.assertNotContains(first, str(items[0].invoice_id))
+        self.assertEqual(first.context['pending_page']['count'], 11)
+        second = self.client.get(self.url + '?pending_page=2')
+        self.assertContains(second, str(items[-1].invoice_id))
+        self.assertEqual(second.context['pending_page']['start'], 11)
+        self.assertContains(second, 'Simulate full payment', count=1)
+        receipt.voided_at = timezone.now()
+        receipt.save(update_fields=['voided_at'])
+        self.assertEqual(self.client.get(self.url).context['pending_page']['count'], 12)
+
+    def test_sandbox_cli_requires_confirmation_for_late_enrollment(self):
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+        item = self.open_checkout(choose_plan(self.user, self.plan.pk).invoices.get())
+        self.join()
+        args = ['product_billing_operations', '--owner', self.admin.username, 'simulate-sandbox',
+                '--invoice', str(item.invoice_id)]
+        with self.assertRaises(CommandError):
+            call_command(*args)
+        out = StringIO()
+        call_command(*args, '--confirmed', stdout=out)
+        self.assertIn('test_settled', out.getvalue())
+        item.refresh_from_db()
+        self.assertTrue(item.invoice.test_settlement)
 
     def test_switch_or_revocation_blocks_owner_simulation(self):
         self.join()
@@ -196,9 +317,10 @@ class CustomerAccessPilotTests(TestCase):
         with override_settings(NOWPAYMENTS_ENVIRONMENT='production'), self.assertRaises(ValidationError):
             settle_test_checkout(item.pk,actor=self.admin)
         set_membership(self.admin,'sandbox',self.user.email,add=False)
-        self.join()
         with self.assertRaises(ValidationError):
             settle_test_checkout(item.pk,actor=self.admin)
+        self.join()
+        self.assertEqual(settle_test_checkout(item.pk,actor=self.admin).state, 'test_settled')
 
     def test_free_selection_paid_precedence_and_debt(self):
         self.join('free')
@@ -246,7 +368,7 @@ class CustomerAccessPilotTests(TestCase):
 
     @override_settings(DEBUG=True, IDENTITY_EMAIL_ENABLED=True,
                        PUBLIC_WEB_URL='http://127.0.0.1:8000', REQUIRE_VERIFIED_EMAIL=True)
-    def test_invited_email_signs_up_verifies_and_buys_first_package(self):
+    def test_registered_customer_verifies_then_joins_and_buys_first_package(self):
         import re
         from urllib.parse import parse_qs, urlsplit
         from django.core import mail
@@ -255,7 +377,6 @@ class CustomerAccessPilotTests(TestCase):
         email='new-pilot@example.test'
         password='fixture-Pilot-signup-password-5723'
         Country.objects.get_or_create(code='BD',defaults={'name':'Bangladesh'})
-        set_membership(self.admin,'sandbox',email,add=True)
         signup=self.client.post('/api/v1/register/',{'email':email,'username':'new-pilot','password':password,
             'first_name':'Pilot','country':'BD'},content_type='application/json')
         self.assertEqual(signup.status_code,202)
@@ -266,6 +387,7 @@ class CustomerAccessPilotTests(TestCase):
                                   content_type='application/json')
         self.assertEqual(verified.status_code,200)
         self.user.refresh_from_db()
+        self.join()
         sub=choose_plan(self.user,self.plan.pk)
         self.assertEqual(self.receipt(self.open_checkout(sub.invoices.get()),'25').state,'test_settled')
 

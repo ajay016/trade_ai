@@ -8,5 +8,5 @@
   {% elif sub.package_id|stringformat:'s' == align.pk and not sub.cancelled_at and sub.profit_started_at %}
     {% if panel_billing.invoice_count and not sub.payment_hold %}{% include "billing/pay_button.html" with pay_target=panel_billing.pay_url pay_label=panel_billing.payment_label pay_class=payment_button_class|default:"primary profit-offer__button" %}{% else %}<a class="{% if price.discount %}th-btn{% else %}button primary profit-offer__button{% endif %}" href="/billing/">Manage current package</a>{% endif %}
   {% else %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="accounts" value="{{ count }}"><button class="{% if price.discount %}th-btn{% else %}primary profit-offer__button{% endif %}" name="package" value="{{ align.pk }}">Choose package</button></form>
+    <form method="post" data-package-submit>{% csrf_token %}<input type="hidden" name="accounts" value="{{ count }}"><button class="{% if price.discount %}th-btn{% else %}primary profit-offer__button{% endif %}" name="package" value="{{ align.pk }}">Choose package</button></form>
   {% endif %}

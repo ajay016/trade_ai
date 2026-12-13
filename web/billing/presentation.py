@@ -295,10 +295,7 @@ def billing_summary(owner, *, viewer=None, at=None):
         message = checkout.explanation or 'Open the payment status for details.'
         if progress == 'Sandbox payment unfunded':
             message = 'NOWPayments sandbox reported zero received. This invoice is still unpaid.'
-            if not checkout.tester_grant_id:
-                message += ' For a subscription test, the owner must enroll the customer before the next invoice is issued.'
-            else:
-                message += ' The owner can check eligibility for a simulated payment in Customer access.'
+            message += ' The owner can check eligibility for a simulated payment in Customer access.'
     scheduled = next_change is not None and next_change.state in ('scheduled','prepaid_switch')
     result.update(visible=blocked or first is not None or scheduled or bool(sub.cancelled_at) or monthly_window or access['state']=='grace',title=title,message=message,
                   tone='danger' if blocked else 'warning' if first or monthly_window else 'success')

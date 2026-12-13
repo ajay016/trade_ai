@@ -1,5 +1,9 @@
 """Role-specific destinations shared by the sidebar, mobile menu and page finder."""
+from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 
 PRIMARY = (
@@ -85,6 +89,29 @@ def destinations(owner, path):
     return items
 
 
+def owner_counts():
+    from billing.trials import pending
+    from operations.models import CapacityNotice
+    # Package shortfalls also raise alerts. The badge is specifically for customers
+    # who attempted to add accounts, independent of how many slots they need.
+    counts = CapacityNotice.objects.filter(resolved_at=None).aggregate(
+        alerts=Count('pk'),
+        hosting=Count('owner_id', distinct=True, filter=Q(stage='account', owner__is_superuser=False)))
+    counts['trials'] = pending().count()
+    return counts
+
+
+@never_cache
+@require_GET
+def queue_counts(request):
+    from billing.portal import access
+    denied = access(request, root=True)
+    if denied:
+        return denied
+    counts = owner_counts()
+    return JsonResponse({'trials': counts['trials'], 'hosting': counts['hosting']})
+
+
 def panel_navigation(request):
     if not request.user.is_authenticated:
         return {}
@@ -95,16 +122,18 @@ def panel_navigation(request):
     if request.path.startswith(reverse('manage-policies')):
         section = 'policies'
     from billing.presentation import billing_summary
-    from operations.models import CapacityNotice, PlatformControl
-    pending = CapacityNotice.objects.filter(resolved_at=None)
+    from operations.models import PlatformControl
     items = destinations(owner, request.path)
+    counts = owner_counts() if owner else {}
     if owner:
-        from billing.trials import pending as pending_trials
+        queues = {reverse('trial-queue'): ('trials', 'pending trial requests'),
+                  reverse('hosting-overview'): ('hosting', 'customers waiting for account setup')}
         for item in items:
-            if item['url'] == reverse('trial-queue'):
-                item['trial_count'] = pending_trials().count()
+            if item['url'] in queues:
+                queue, description = queues[item['url']]
+                item['badge'] = {'queue': queue, 'count': counts[queue], 'description': description}
     active_group = next((item['group'] for item in items if item['active']), '')
     entry_pause = (section in ('accounts','overview','controllers','trades') and request.path != reverse('owner-close-all')
                    and PlatformControl.objects.filter(pk=1,entries_blocked=True).exists())
     return dict(panel_nav=items, panel_active_group=active_group, panel_owner=owner, panel_section=section, panel_entry_pause=entry_pause,
-                panel_billing=billing_summary(request.user, viewer=request.user), hosting_alert=owner and pending.exists())
+                panel_billing=billing_summary(request.user, viewer=request.user), hosting_alert=bool(counts.get('alerts')))

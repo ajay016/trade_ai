@@ -1,3 +1,15 @@
+## 14 December · Registered testers, checkout progress and owner badges
+
+**Local PC.** The blocked checkout was created before tester enrollment. Its sandbox receipt reported zero received. The owner can now simulate an eligible unpaid sandbox checkout after adding the registered customer, regardless of enrollment time. The button and server check current membership and payment evidence. A confirmed owner action grants test access once. Automatic callbacks still need the original tester and verified funding. Migration 0040 binds tester records to customer IDs. Deleting a customer removes their tester memberships. No tester invitations before signup. Complimentary access is unchanged.
+
+Applied 0040 on local Docker. One registered membership was linked and one unmatched invitation was retired. Removed the requested local test customer, their sandbox invoice, checkout, tester access and related local records. A final read found zero matching profiles, tester records, invoice and checkout. The local sandbox is enabled. Re-register and verify the email. In **Customer management → Customer access → Sandbox subscription testers**, select the new profile. Checkout may come before or after that step. See the [walkthrough](billing_customer_access_pilot.md#run-the-pilot).
+
+Checkout shows progress and guards repeated submits. The owner sidebar highlights pending trial requests and distinct customers waiting after an account request. Check both groups collapsed and expanded. [Test commands](project_commands.md#14-december--checkout-and-owner-queues).
+
+**Verification.** 58 distinct focused tests passed across the final runs with isolated PostgreSQL and simulated gateway responses. Chromium covered delayed checkout, late enrollment, settlement, expiry, renewal and responsive sidebar counts. The initial expiry assertion timed out. The rerun awaited and checked the POST response and verified the controls and customer entitlement. An earlier 101-test regression run had one failure from sandbox help text when disabled, corrected and retested. Earlier stale test data and navigation timing failures were rerun successfully with clean data and deterministic browser checks. Docker checks, migration consistency, served asset comparisons and JS syntax checks passed. The entire project suite was not run.
+
+**Live server and payments.** No production deployment, external settlement, PC2 test or trading action. Run normal migrations before serving this release. Live provider and PC2 acceptance remain open.
+
 ## 13 December · FIX-1.4 terminal usage display
 
 The Windows terminal limits table shows used/limit above each meter and retains the sortable Limit column. Read-only rendering in local Docker returned 3/3 on local-pc and 0/1 on PC2 with one cleanup and zero available. The served script matched the edited file. Three Chromium tests passed on a fresh isolated database, covering desktop and mobile, pagination, cleanup refresh and rejected and successful inline saves. See [test commands](project_commands.md#windows-terminal-usage-display). No allocation, payment, worker or production changes.

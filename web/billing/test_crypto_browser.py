@@ -71,13 +71,11 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
     @override_settings(NOWPAYMENTS_ENVIRONMENT='sandbox', NOWPAYMENTS_PUBLIC_URL='https://sandbox.example.test')
     def test_unfunded_sandbox_checkout_owner_simulation_expiry_and_renewal(self):
         from billing.crypto import checkout, verify_payment
-        from billing.customer_access import set_membership
         from billing.services import entitlement
         from django.utils import timezone
         users = get_user_model().objects
         owner = users.create_superuser('sandbox-owner', 'owner@example.test')
         customer = users.create_user('sandbox-member', 'member@example.test', email_verified_at=timezone.now())
-        set_membership(owner, 'sandbox', customer.email, add=True)
         plan = PackageVersion.objects.create(name='Portfolio', mode='fixed', bundle_size=8, price=150)
         sub = choose_plan(customer, plan.pk)
         invoice = sub.invoices.get()
@@ -112,6 +110,15 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
             customer_page.goto(self.live_server_url + f'/billing/invoices/{invoice.pk}/result/')
             expect(customer_page.get_by_role('heading', name='Sandbox payment unfunded')).to_be_visible()
             owner_page.goto(self.live_server_url + '/billing/customer-access/')
+            # Reproduce a finished zero-fund receipt followed by late enrollment.
+            controls = owner_page.locator('#access-controls')
+            expect(controls).to_contain_text('Add this customer to Sandbox subscription testers')
+            owner_page.locator('#access-sandbox .select2-container').get_by_role('combobox').click()
+            owner_page.get_by_role('searchbox').fill(customer.email)
+            owner_page.get_by_role('option', name=customer.email).click()
+            owner_page.get_by_role('button', name='Add tester', exact=True).click()
+            expect(controls).to_contain_text('Tester added after checkout')
+            expect(controls).not_to_contain_text('blocked by tester enrollment')
             owner_page.on('dialog', lambda dialog: dialog.accept())
             owner_page.get_by_role('button', name='Simulate full payment').click()
             expire = owner_page.get_by_role('button', name='End test period now')
@@ -134,7 +141,13 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
             for path in ('/pricing/', '/billing/offers/'):
                 customer_page.goto(self.live_server_url + path)
                 expect(customer_page.get_by_role('button', name='Current package')).to_be_disabled()
-            expire.click()
+            with owner_page.expect_response(
+                lambda response: response.request.method == 'POST' and '/billing/customer-access/' in response.url
+            ) as expired:
+                expire.click()
+            result = expired.value
+            self.assertEqual(result.status, 200, result.text()[:200])
+            self.assertIn('Test period ended', result.json()['message'])
             expect(expire).to_have_count(0)
             self.assertEqual(self.db(lambda: entitlement(type(sub).objects.get(pk=sub.pk))['state']), 'expired')
             customer_page.goto(self.live_server_url + '/billing/offers/')
@@ -144,6 +157,57 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
             customer_page.get_by_role('button', name='Renew package', exact=True).first.click()
             customer_page.wait_for_url('**/crypto/')
             self.assertNotIn(str(invoice.pk), customer_page.url)
+            browser.close()
+
+    def test_checkout_feedback_only_after_consent_and_one_post_while_waiting(self):
+        from threading import Event
+        customer = get_user_model().objects.create_user('progress', 'progress@example.test')
+        plan = PackageVersion.objects.create(name='Solo', mode='fixed', bundle_size=1, price=55)
+        invoice = choose_plan(customer, plan.pk).invoices.get()
+        self.client.force_login(customer)
+        started, release = Event(), Event()
+
+        def slow_minimum(*args, **kwargs):
+            started.set()
+            release.wait(20)
+            return 100
+
+        with sync_playwright() as pw, patch('billing.nowpayments.minimum_payment', side_effect=slow_minimum) as minimum:
+            browser = pw.chromium.launch()
+            page = browser.new_page(viewport={'width':390, 'height':860})
+            page.context.add_cookies([{'name':'sessionid', 'value':self.client.cookies['sessionid'].value,
+                                       'url':self.live_server_url}])
+            page.goto(self.live_server_url + f'/billing/invoices/{invoice.pk}/crypto/')
+            button = page.locator('form[data-partner-payment] button')
+            button.click()
+            page.keyboard.press('Escape')
+            expect(button).to_be_enabled()
+            expect(button).to_have_text('Continue to crypto payment')
+            button.click()
+            posts = []
+            page.on('request', lambda r: posts.append(r) if r.method == 'POST' else None)
+            # Capture the submitting document on its next animation frame. Locator
+            # assertions wait for navigation, which would inspect the error page instead.
+            try:
+                frame = page.evaluate("""() => new Promise(resolve => {
+                    const btn = document.querySelector('form[data-partner-payment] button');
+                    document.querySelector('[data-continue-payment]').click();
+                    requestAnimationFrame(() => {
+                        btn.form.requestSubmit(btn);
+                        resolve([btn.innerText.trim(), btn.getAttribute('aria-disabled'),
+                                 btn.getAttribute('aria-busy'), getComputedStyle(btn, '::before').animationName,
+                                 document.documentElement.scrollWidth <= innerWidth]);
+                    });
+                })""")
+                self.assertEqual(frame, ['Initiating payment…', 'true', 'true', 'checkout-spin', True])
+                self.assertTrue(started.wait(15))
+            finally:
+                release.set()
+            expect(page.get_by_role('alert').filter(has_text='at least USD 100')).to_be_visible(timeout=15000)
+            self.assertEqual(len(posts), 1)
+            self.assertIn('action=create', posts[0].post_data)
+            expect(button).to_be_enabled()
+            self.assertEqual(minimum.call_count, 1)
             browser.close()
 
     def test_billing_layout_with_first_payment_under_review(self):

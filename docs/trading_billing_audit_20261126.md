@@ -213,6 +213,8 @@ First-payment display was checked in the register, summary, invoice document and
 
 Checkout review visibility was verified on a local enrolled tester invoice. Status, action, positive remaining balance and tester eligibility were checked together. No settlement or activation was requested.
 
+14 December · Rechecked the three sandbox settlement callers, including the new owner CLI. For manual test credit, use current customer membership and an unresolved sandbox checkout, regardless of enrollment order. The provider callback retains its original checkout binding. Verify the owner list and customer summary, invoice and checkout together. See [impact and verification](billing_change_impact.md#14-december--checkout-and-owner-queues).
+
 Checked both billing views for an initial payment under review, including an invoice list filtered to paid items. A prior paid period that expired keeps package-change controls. An active trial can request a first invoice until one exists.
 
 Rechecked the boundary between a billing label and trading permission. Initial payment review now uses the same invoice in the subscription information API, owner directory and public and panel package cards. A read-only query verified the customer’s displayed status, remaining balance and invoice target.

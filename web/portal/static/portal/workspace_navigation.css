@@ -147,6 +147,18 @@
   transform: rotate(-45deg); transition: transform 240ms ease;
 }
 .app .sidebar-group[open] > summary::after { transform: rotate(45deg); }
+.app .side-nav .queue-badge {
+  display: inline-grid; place-items: center; flex: none; margin-inline-start: auto;
+  min-width: 22px; height: 22px; padding-inline: 6px; border-radius: 999px;
+  background: #d4f52b; color: #141809; font-size: 12px; font-weight: 750;
+  line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px #13151630;
+}
+.app .side-nav .queue-badge[hidden],
+.app .sidebar-group[open] > summary .queue-badge { display: none; }
+.app .sidebar-group:not([open]) > summary:has(.queue-badge:not([hidden])) { gap: 8px; }
+.app .sidebar-group > summary:has(.queue-badge:not([hidden]))::after { flex-shrink: 0; }
+.app .sidebar-children a:has(.queue-badge:not([hidden])) { gap: 8px; }
+@media (forced-colors: active) { .app .side-nav .queue-badge { border: 1px solid; } }
 .app .sidebar-group[open] > summary,
 .app .sidebar-group > summary:hover { background: var(--desk-sidebar-hover); color: var(--desk-on-sidebar); }
 .app .sidebar-children {

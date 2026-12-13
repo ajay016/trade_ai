@@ -2,10 +2,12 @@
 from datetime import timedelta
 from django import forms
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
+from django.db.models.functions import Lower
 from django.utils import timezone
-from .models import BillingAudit, CustomerAccessGrant, CryptoCheckout, Invoice, Subscription
+from .models import BillingAudit, CustomerAccessGrant, CryptoCheckout, Invoice, ManualPayment, Subscription
 from .services import root_required
 
 
@@ -15,18 +17,30 @@ REGISTRATION_ACCESS_STATES = ('trial', 'paid', 'grace', 'complimentary')
 def grant_for(owner, kind):
     if not owner.is_active or owner.is_superuser or not owner.email_verified_at:
         return None
-    return CustomerAccessGrant.objects.filter(email=owner.email.lower(), kind=kind, ended_at=None).first()
+    grants = CustomerAccessGrant.objects.filter(email=owner.email.lower(), kind=kind, ended_at=None)
+    if kind == CustomerAccessGrant.SANDBOX:
+        grants = grants.filter(tester=owner)
+    return grants.first()
 
 
 @transaction.atomic
-def set_membership(actor, kind, email, *, add):
+def set_membership(actor, kind, email, *, add, customer_id=None):
     root_required(actor)
     if kind not in dict(CustomerAccessGrant.KINDS):
         raise ValidationError('Choose an existing access list.')
     email = forms.EmailField(max_length=254).clean(email).lower()
     current = CustomerAccessGrant.objects.filter(kind=kind, email=email, ended_at=None)
     if add:
-        current.get_or_create(defaults={'kind':kind, 'email':email, 'created_by':actor})
+        tester = None
+        if kind == CustomerAccessGrant.SANDBOX:
+            registered = get_user_model().objects.select_for_update().filter(
+                email__iexact=email, is_active=True, is_superuser=False, signup_pending=False)
+            if customer_id is not None:
+                registered = registered.filter(pk=customer_id)
+            tester = registered.first()
+            if not tester:
+                raise ValidationError('Select a registered customer to add as a sandbox tester.')
+        current.get_or_create(tester=tester, defaults={'kind':kind, 'email':email, 'created_by':actor})
     else:
         current.update(ended_at=timezone.now(), ended_by=actor)
 
@@ -36,12 +50,43 @@ def tester_for_invoice(invoice, env):
         return None
     sub = invoice.subscription
     grant = grant_for(sub.owner, CustomerAccessGrant.SANDBOX)
-    if not grant or max(sub.created_at, invoice.issued_at or invoice.period_start) < grant.created_at:
+    if not grant:
         return None
     # A pilot cannot convert an existing cash customer's invoices into test access.
     if sub.invoices.filter(paid_at__isnull=False).exclude(payment_reference__startswith='sandbox:').exists():
         return None
     return grant
+
+
+def sandbox_controls_enabled():
+    return settings.NOWPAYMENTS_ENABLED and settings.NOWPAYMENTS_ENVIRONMENT == 'sandbox'
+
+
+def sandbox_checkouts():
+    """Owner queue and simulation share the same current enrollment and cash exclusions."""
+    grants = CustomerAccessGrant.objects.filter(
+        kind=CustomerAccessGrant.SANDBOX, ended_at=None,
+        tester_id=models.OuterRef('invoice__subscription__owner_id'),
+        email=Lower(models.OuterRef('invoice__subscription__owner__email')))
+    cash = Invoice.objects.filter(subscription_id=models.OuterRef('invoice__subscription_id'),
+                                   paid_at__isnull=False).exclude(payment_reference__startswith='sandbox:')
+    return (CryptoCheckout.objects.filter(
+        provider='nowpayments', environment='sandbox', provider_invoice_id__isnull=False,
+        invoice__paid_at=None, invoice__review_required=False, invoice__subscription__payment_hold=False,
+        invoice__subscription__owner__is_active=True, invoice__subscription__owner__is_superuser=False,
+        invoice__subscription__owner__email_verified_at__isnull=False,
+        amount=models.F('invoice__amount'), currency=models.F('invoice__currency'),
+    ).exclude(provider_invoice_id='').exclude(state__in=('paid', 'sandbox_verified', 'test_settled'))
+        .filter(~models.Exists(cash))
+        .exclude(invoice__payment_quotes__claims__isnull=False)
+        .exclude(payments__credited=True)
+        .filter(~models.Exists(ManualPayment.objects.filter(invoice_id=models.OuterRef('invoice_id'), voided_at=None)))
+        .annotate(current_grant=models.Subquery(grants.values('pk')[:1])))
+
+
+def simulation_candidates():
+    # Manual simulation depends on current membership, independent of the checkout snapshot.
+    return sandbox_checkouts().filter(current_grant__isnull=False)
 
 
 def trading_access(owner, sub, at=None):
@@ -119,18 +164,27 @@ def settle_test_checkout(checkout_id, *, actor=None, paid_at=None):
     if actor is not None:
         root_required(actor)
     sub_id = CryptoCheckout.objects.values_list('invoice__subscription_id', flat=True).get(pk=checkout_id)
-    sub = Subscription.objects.select_for_update().get(pk=sub_id)
+    sub = Subscription.objects.select_for_update().select_related('owner').get(pk=sub_id)
     item = CryptoCheckout.objects.select_for_update().get(pk=checkout_id)
     invoice = Invoice.objects.select_for_update().get(pk=item.invoice_id)
-    if (settings.NOWPAYMENTS_ENVIRONMENT != 'sandbox' or item.provider != 'nowpayments'
-            or item.environment != 'sandbox' or not item.tester_grant_id or not item.provider_invoice_id):
-        raise ValidationError('This action requires a sandbox checkout created for an enrolled tester.')
-    grant = CustomerAccessGrant.objects.select_for_update().get(pk=item.tester_grant_id)
-    if grant.ended_at or tester_for_invoice(invoice, item.environment) != grant:
-        raise ValidationError('This customer is no longer eligible for this test checkout.')
+    if (not sandbox_controls_enabled() or item.provider != 'nowpayments'
+            or item.environment != 'sandbox' or not item.provider_invoice_id):
+        raise ValidationError('This action requires an enabled NOWPayments sandbox checkout.')
     ref = 'sandbox:' + str(item.pk)
     if invoice.payment_reference == ref:
         return item
+    if actor is None:
+        # A callback still needs the same tester identity that opened checkout.
+        grant = tester_for_invoice(invoice, item.environment)
+        grant_id = grant.pk if grant and grant.pk == item.tester_grant_id else None
+    else:
+        grant_id = simulation_candidates().filter(pk=item.pk).values_list('current_grant', flat=True).first()
+    # Recheck under lock in case the owner removed enrollment after the page was opened.
+    grant = CustomerAccessGrant.objects.select_for_update().filter(
+        pk=grant_id, tester=sub.owner, email=sub.owner.email.lower(), kind=CustomerAccessGrant.SANDBOX, ended_at=None).first()
+    if not grant:
+        raise ValidationError('This checkout is ineligible. Check tester enrollment and invoice status in Customer access.')
+    original_grant = item.tester_grant_id
     if (invoice.paid_at or invoice.review_required or sub.payment_hold or invoice.amount != item.amount
             or invoice.currency != item.currency or payment_balance(invoice) != item.amount
             or invoice.manual_payments.filter(voided_at__isnull=True).exists()
@@ -151,8 +205,10 @@ def settle_test_checkout(checkout_id, *, actor=None, paid_at=None):
     settle_verified_invoice(invoice.pk, ref, invoice.amount, invoice.currency, now)
     item.state = 'test_settled'
     item.explanation = 'Sandbox payment applied to this test subscription. No money was collected.'
-    item.save(update_fields=['state','explanation'])
+    item.tester_grant = grant
+    item.save(update_fields=['state','explanation','tester_grant'])
     BillingAudit.objects.create(subscription=sub, actor=actor or sub.owner, action='sandbox_settlement',
         reason='Owner simulated payment' if actor else 'Verified sandbox receipt',
-        after={'invoice':str(invoice.pk), 'checkout':str(item.pk), 'cash_received':'0'})
+        after={'invoice':str(invoice.pk), 'checkout':str(item.pk), 'cash_received':'0',
+               'tester_grant':grant.pk, 'checkout_grant':original_grant, 'late_enrollment':original_grant != grant.pk})
     return item

@@ -112,7 +112,7 @@ class BillingNavigationTests(TestCase):
             self.assertContains(response, '4 accounts after activation')
             self.assertContains(response, 'Withdrawn')
             self.assertContains(response, 'sandbox reported zero received')
-            self.assertContains(response, 'enroll the customer before the next invoice is issued')
+            self.assertContains(response, 'check eligibility for a simulated payment in Customer access')
             self.assertNotContains(response, '>Expired<')
             self.assertContains(response, f'href="{url}"')
         self.assertRedirects(self.client.get('/accounts/new/'), url, fetch_redirect_response=False)

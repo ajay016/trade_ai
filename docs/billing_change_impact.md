@@ -1,3 +1,11 @@
+## 14 December · Checkout and owner queues
+
+The owner chooses a registered profile under **Customer management → Customer access**. `CustomerAccessGrant.tester` follows the customer ID. Migration 0040 binds matches and marks unmatched sandbox invitations inactive. Deleting the customer through Django deletes the associated tester memberships. The separate complimentary list still allows invitations. Enrollment alone never pays a bill.
+
+Three callers enter `settle_test_checkout`. The Customer access POST and `product_billing_operations simulate-sandbox` share `simulation_candidates`, a locked membership check, invoice validation and one audit record. Either can act after late enrollment or re-enrollment. The provider callback in `crypto.py` still requires its original tester grant and a verified fully funded sandbox receipt. Already verified, simulated, real, held and conflicting receipts are excluded from manual simulation. Test credit can grant package access and queue account activation. It never counts as cash.
+
+Check the owner list, the customer billing summary, the invoice and hosted checkout. The customer feedback reuses native form submission and partner confirmation. Owner-only queue counts share pending trials and open account additions with the existing queues. No change to payment provider credentials, job scheduling or placement. Run the [local checks](project_commands.md#14-december--checkout-and-owner-queues).
+
 ## 13 December · Main PC background processing
 
 Four account actions cross the Linux and native Windows boundary on this PC. Add account and Update connection stage encrypted details. Verify again requests a read-only Windows check. Activate trading uses a generation-checked request after the verification and access checks. The assigned host rechecks eligibility. The three screens are Accounts, Add account and View connection. The native billing task handles local setup, the assigned supervisor handles activation, and Celery handles remote setup and result notifications. Staging an already assigned account creates no capacity-shortage notice. No data migration or payment settlement change. See `operations.test_enrollment`, `operations.test_group_placement`, `billing.test_account_choices` and [handoff](current_project_handoff.md#13-december--main-pc-compose-startup).
@@ -153,7 +161,7 @@ When a customer switches before paying for the first package, use the open payme
 
 The checkout verifier records provider evidence. The invoice projection in `web/billing/presentation.py` reads that evidence for six surfaces: billing overview, invoice register, invoice document, hosted checkout screen, panel header, and account-registration gate. The customer and owner views share the projection. The overview and register link to status while a transfer is in progress. The checkout POST also checks progress before redirecting to the provider. A failed or expired unfunded attempt can reopen the hosted checkout. A refund report preserves the original credited receipt and requires billing reconciliation.
 
-The local sandbox can return a finished receipt with zero received. Check the checkout's original enrollment and the current tester eligibility in Customer access before simulating a payment. An unenrolled checkout remains unpaid. No existing invoice or checkout needs a migration.
+The local sandbox can return a finished receipt with zero received. Check current tester eligibility in Customer access before simulating a payment. The owner can now select a registered tester after checkout. Migration 0040 leaves invoices and checkout records intact.
 
 For multiple provider references on one invoice, `CryptoPayment.IN_FLIGHT` is shared by receipt reconciliation and the status projection. A failed or expired attempt cannot reopen payment during another transfer or mask a credited refund. Check both the hosted-link GET and direct Pay POST with historical ready-state checkouts when changing this rule.
 

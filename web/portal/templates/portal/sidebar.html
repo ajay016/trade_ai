@@ -7,13 +7,13 @@
     {% for group in groups %}
       {% if group.grouper %}
       <details class="sidebar-group" name="workspace-submenus"{% if group.grouper == panel_active_group %} open{% endif %}>
-        <summary><span class="nav-glyph" aria-hidden="true"><svg class="desk-icon"><use href="#desk-{{ group.list.0.key }}"></use></svg></span>{{ group.grouper }}</summary>
+        <summary><span class="nav-glyph" aria-hidden="true"><svg class="desk-icon"><use href="#desk-{{ group.list.0.key }}"></use></svg></span>{{ group.grouper }}{% for item in group.list %}{% if item.badge %}{% include 'portal/queue_badge.html' with badge=item.badge only %}{% endif %}{% endfor %}</summary>
         <div class="sidebar-children">
       {% endif %}
       {% for item in group.list %}
         <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
           {% if not group.grouper %}<span class="nav-glyph" aria-hidden="true"><svg class="desk-icon"><use href="#desk-{{ item.key }}"></use></svg></span>{% endif %}
-          <span>{{ item.label }}</span>{% if item.trial_count != None %}<strong data-trial-count aria-label="pending trial requests">{{ item.trial_count }}</strong>{% endif %}
+          <span>{{ item.label }}</span>{% if item.badge %}{% include 'portal/queue_badge.html' with badge=item.badge only %}{% endif %}
         </a>
       {% endfor %}
       {% if group.grouper %}</div></details>{% endif %}
@@ -21,3 +21,4 @@
   </nav>
   <div class="sidebar-foot"><span class="avatar">{{ request.user.workspace_name|first|upper }}</span><div><strong>{{ request.user.workspace_name }}</strong><small>{% if panel_owner %}Owner{% else %}Customer{% endif %}</small></div></div>
 </aside>
+{% if panel_owner %}<script defer src="{% static 'portal/queue_badges.js' %}" data-counts-url="{% url 'owner-queue-counts' %}"></script>{% endif %}

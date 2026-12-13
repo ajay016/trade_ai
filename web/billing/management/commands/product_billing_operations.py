@@ -26,6 +26,9 @@ class Command(BaseCommand):
         create=actions.add_parser('crypto-checkout');create.add_argument('--invoice',required=True)
         create.add_argument('--network', default='', help='Configured USDT network code')
         check=actions.add_parser('crypto-check');check.add_argument('--checkout',required=True);check.add_argument('--payment-id',required=True)
+        simulate = actions.add_parser('simulate-sandbox')
+        simulate.add_argument('--invoice', required=True)
+        simulate.add_argument('--confirmed', action='store_true')
         retain=actions.add_parser('retain-accounts');retain.add_argument('--subscription',required=True);retain.add_argument('--change',type=int,required=True);retain.add_argument('--account',action='append',required=True)
         change=actions.add_parser('change-package');change.add_argument('--subscription',required=True);change.add_argument('--package',required=True);change.add_argument('--slots',type=int,default=1)
         prepare=actions.add_parser('prepare-change');prepare.add_argument('--change',type=int,required=True)
@@ -69,6 +72,14 @@ class Command(BaseCommand):
             elif action=='crypto-checkout':
                 from billing.crypto import checkout
                 item=checkout(actor,options['invoice'],network=options['network']);result={'checkout':str(item.pk),'status':item.state,'message':item.explanation}
+            elif action == 'simulate-sandbox':
+                from billing.customer_access import settle_test_checkout
+                from billing.models import CryptoCheckout
+                if not options['confirmed']:
+                    raise ValidationError('Simulation grants test access and may start eligible accounts. Use --confirmed.')
+                checkout_id = CryptoCheckout.objects.values_list('pk', flat=True).get(invoice_id=options['invoice'])
+                item = settle_test_checkout(checkout_id, actor=actor)
+                result = {'invoice': str(item.invoice_id), 'status': item.state, 'cash_received': '0'}
             elif action=='crypto-check':
                 from billing.crypto import verify_payment
                 item=verify_payment(options['checkout'],options['payment_id']);result={'status':item.state,'message':item.explanation}

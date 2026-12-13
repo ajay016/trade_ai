@@ -161,6 +161,8 @@ class CustomerAccessGrant(models.Model):
     KINDS = ((SANDBOX, 'Sandbox subscription testers'), (FREE, 'One free account'))
     email = models.EmailField()
     kind = models.CharField(max_length=12, choices=KINDS)
+    tester = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, editable=False,
+                               on_delete=models.CASCADE, related_name='sandbox_memberships')
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
@@ -168,8 +170,14 @@ class CustomerAccessGrant(models.Model):
     selected_account = models.ForeignKey('trading.TradingAccount', null=True, on_delete=models.SET_NULL, related_name='+')
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['email','kind'], condition=Q(ended_at__isnull=True),
-                                               name='one_active_customer_email_grant')]
+        constraints = [
+            models.UniqueConstraint(fields=['email','kind'], condition=Q(ended_at__isnull=True),
+                                    name='one_active_customer_email_grant'),
+            models.CheckConstraint(condition=~Q(kind='sandbox') | Q(tester__isnull=False) | Q(ended_at__isnull=False),
+                                   name='active_sandbox_requires_customer'),
+            models.UniqueConstraint(fields=['tester'], condition=Q(kind='sandbox', ended_at=None),
+                                    name='one_active_sandbox_per_customer'),
+        ]
 
 
 class Subscription(models.Model):
