@@ -5,6 +5,7 @@
 <p>Workspace database <strong>{{ database_name }}</strong> · Checked {{ checked|date:"d M Y H:i:s T" }}</p></div>
 <div><a class="button" href="{{ request.get_full_path }}">Refresh status</a>
 <a class="button primary" href="{% url 'host-pairing' %}">Connect a Windows server</a></div></header>
+{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 <section class="capacity-summary" aria-label="Hosting totals"><div class="capacity-metrics">
 <div><span>Servers online</span><strong>{{ totals.online }} / {{ totals.registered }}</strong><small>Reported within 90 seconds.</small></div>
 <div><span>Customers waiting</span><strong>{{ counts.waiting }}</strong><small>Customers with an open hosting request.</small></div>
@@ -19,13 +20,15 @@
 <td data-label="Last settled package invoice">{% if row.receipt %}<strong>{{ row.receipt.currency }} {{ row.receipt.amount }}</strong>
 <small>{% if row.receipt.test_settlement %}Sandbox simulation{% else %}Settled{% endif %} · {{ row.receipt.paid_at|date:"d M Y H:i T" }}</small>{% else %}No settled package charge{% endif %}</td>
 <td data-label="Hosting request">{{ row.request_label }}<small>Waiting since {{ row.waiting_since|date:"d M Y H:i T" }}</small></td>
-<td data-label="Slot allocation">{% if row.needed != None %}<strong>{{ row.needed }} more slot{{ row.needed|pluralize }} needed</strong><br>{% endif %}{{ row.in_use }} in use · {{ row.reserved }} reserved</td></tr>
+<td data-label="Slot allocation">{% if row.needed != None %}<strong>{{ row.needed }} more slot{{ row.needed|pluralize }} needed</strong><br>{% endif %}{{ row.in_use }} in use · {{ row.reserved }} reserved
+{% if row.placement_notice %}<div><a class="button" href="{% url 'hosting-placement' row.placement_notice %}">Review allocation</a></div>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="5">No waiting customers match this view.</td></tr>{% endfor %}</tbody></table></div>
 {% include 'portal/pagination.html' with paging=customer_page page_anchor='waiting-customers' %}</section>
 <section class="panel" id="servers"><h2>Windows servers</h2>
+<p>New packages go to the earliest registered eligible server with room for the whole package. Splitting a package requires owner approval.</p>
 <form method="get" class="table-filters"><label>Server name<input type="search" name="server" maxlength="80" value="{{ server_search }}"></label><button class="button">Find server</button></form>
 <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col" aria-label="Serial number">#</th><th>Server</th><th>Connection</th><th>Latest heartbeat</th><th>Customer slots</th><th>Controls</th></tr></thead><tbody>
-{% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><a href="{% url 'hosting-server' server.pk %}"><strong>{{ server.label }}</strong></a><small>{{ server.name }}</small></td>
+{% for server in servers %}<tr><td class="serial-cell" data-label="#">{% row_number server_page forloop.counter0 %}</td><td data-label="Server"><a href="{% url 'hosting-server' server.pk %}"><strong>{{ server.label }}</strong></a><small>{{ server.name }} · Registration #{{ server.registration_order }}</small></td>
 <td data-label="Connection"><span class="badge">{{ server.connection_status }}</span>{% if server.workerreleasereport %}<small>{% if server.workerreleasereport.outcome == 'rollback' %}Rolled back{% else %}Running release{% endif %} · {{ server.workerreleasereport.active|truncatechars:13|default:"Legacy" }}</small>{% endif %}</td>
 <td data-label="Latest heartbeat">{{ server.heartbeat_at|date:"d M Y H:i:s T"|default:"Never reported" }}</td>
 <td data-label="Customer slots">{{ server.counts.in_use }} in use · {{ server.counts.reserved }} reserved · {{ server.counts.available }} available

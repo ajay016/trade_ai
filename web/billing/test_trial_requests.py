@@ -67,6 +67,63 @@ class TrialApprovals(TransactionTestCase):
         self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
         self.assertEqual(requests().get(pk=item.pk).status,'expired')
 
+    def test_fragmented_trial_requires_explicit_approval_and_keeps_its_layout(self):
+        from .models import BillingPolicy, BillingAudit
+        from operations.test_group_placement import add_host
+        from operations.models import WorkerHost
+        BillingPolicy.objects.update_or_create(pk=1, defaults={'trial_account_limit':2})
+        second = add_host(self.root, 'second', 1)
+        item = self.request(self.user)
+        self.client.force_login(self.root)
+        url = reverse('trial-decision',args=[item.pk])
+        choices = self.client.get(reverse('trial-servers',args=[item.pk])).json()
+        self.assertEqual(choices['servers'], [])
+        token = choices['split']['token']
+        self.assertEqual(self.client.post(url, {'action':'approve'}).status_code, 409)
+        WorkerHost.objects.filter(pk=second.pk).update(capacity=2)
+        approval = {'action':'approve','split_token':token}
+        self.assertEqual(self.client.post(url, approval).status_code, 409)
+        self.assertFalse(WindowsSeat.objects.exists())
+        WorkerHost.objects.filter(pk=second.pk).update(capacity=1)
+        self.assertEqual(self.client.post(url, approval).status_code, 200)
+        self.assertEqual(self.client.post(url, approval).status_code, 200)
+        item.refresh_from_db()
+        self.assertEqual(item.host_layout, {str(self.host.pk):1,str(second.pk):1})
+        self.assertEqual(BillingAudit.objects.filter(action='allocate_across_servers').count(), 1)
+        self.assertEqual(TrialNotification.objects.filter(kind='approved').count(), 1)
+        WindowsSeat.objects.filter(host=second).delete()
+        reconcile()
+        self.assertCountEqual(WindowsSeat.objects.values_list('host_id',flat=True), [self.host.pk,second.pk])
+        Subscription.objects.filter(owner=self.user).update(trial_end=timezone.now()-timedelta(seconds=1))
+        reconcile()
+        self.assertFalse(WindowsSeat.objects.exists())
+
+    def test_distribution_over_one_page_and_cli_approval(self):
+        import json
+        from io import StringIO
+        from django.core.management import call_command, CommandError
+        from .models import BillingPolicy
+        from operations.test_group_placement import add_host
+        BillingPolicy.objects.update_or_create(pk=1, defaults={'trial_account_limit':26})
+        for i in range(25):
+            add_host(self.root, f'node-{i}', 1)
+        item = self.request(self.user)
+        self.client.force_login(self.root)
+        url = reverse('trial-servers',args=[item.pk])
+        first = self.client.get(url).json()['split']
+        last = self.client.get(url, {'page':2}).json()['split']
+        self.assertEqual((len(first['servers']),first['next'],first['count']), (25,2,26))
+        self.assertEqual((last['start'],last['servers'][0]['name'],last['next']), (26,'node-24',None))
+        out = StringIO()
+        with self.assertRaises(CommandError):
+            call_command('product_trial_review','review-placement',owner=self.user.username,request=item.pk)
+        call_command('product_trial_review','review-placement',owner=self.root.username,request=item.pk,stdout=out)
+        preview = json.loads(out.getvalue())['split']
+        self.assertEqual(preview['token'], last['token'])
+        call_command('product_trial_review','approve',owner=self.root.username,request=item.pk,
+                     approval=preview['token'],stdout=StringIO())
+        self.assertEqual(WindowsSeat.objects.filter(owner=self.user).count(), 26)
+
     def test_auto_assignment_manual_choice_and_paged_host_search(self):
         from operations.models import BrokerTerminalTemplate, WorkerHost
         from worker_gateway.models import Worker, HostConnection
@@ -85,7 +142,7 @@ class TrialApprovals(TransactionTestCase):
         self.assertEqual(len(self.client.get(url, {'page':2}).json()['servers']), 3)
         match = self.client.get(url, {'q':'server-07'}).json()['servers']
         self.assertEqual(len(match), 1)
-        self.assertEqual(decide(self.root, first.pk, 'approve').host.name, 'server-26')
+        self.assertEqual(decide(self.root, first.pk, 'approve').host_id, self.host.pk)
         manual = decide(self.root, second.pk, 'approve', match[0]['id'])
         self.assertEqual(manual.host.name, 'server-07')
         WindowsSeat.objects.filter(owner=self.other).delete()

@@ -1,3 +1,23 @@
+## 13 December · Single-server assignment and reviewed distribution
+
+### Local PC · FIX-4.1, FIX-4.2 and FIX-5
+
+- **Rule and persistence**. `web/operations/placement.py` selects whole packages, identifies transfers and computes the smallest feasible set of additional servers in registration order. `web/operations/models.py` and `web/operations/migrations/0044_fleet_registration_order.py` add a sequence-backed registration number, stored trial layout and durable distribution details. Pre-existing host ordering is reconstructed from the earliest available host audit, worker connection or approved template time. Missing and tied records use the configured host name. Existing seats and installations stay in place during migration.
+- **Admission**. `web/operations/capacity.py` owns pool locking, reconciliation, shared-capacity calculations and registration. `booking_plan` has five production call sites in reconciliation, placement review, trial options, the capacity dashboard and owner registration preview. `fits` has four checks in reservation consumption, queued preparation, login template selection and automation preset selection. `web/operations/automation.py` uses registration order. `web/trading/services.py` is the sole registration seat consumer. `web/accounts/views.py`, `web/portal/views.py` and `web/portal/templates/portal/account_register_fields.html` carry the owner-only one-registration approval through the guarded form submission. The service verifies it again. Standard customer requests cannot authorize distribution. The owner dashboard template `web/portal/templates/portal/capacity.html` links each recorded distribution and distinguishes pending review from immediately available capacity.
+- **Approval and delivery**. `web/operations/distribution.py` owns authenticated package preview, approval, the unmetered owner decision and the shared audit. `web/operations/capacity_alerts.py` feeds the existing per-recipient outbox. `web/billing/trials.py` records the approved trial machines and uses the same server policy. `web/operations/management/commands/product_host_setup.py` and `product_trial_review.py` expose operator equivalents for paid and trial requests.
+- **Screens**. Reviewed six distinct surfaces including the shared Add account form, Servers & waiting customers, Review allocation, Free trials, Capacity alerts & reservations, and the existing server detail/transfer entry point. `web/portal/hosting_overview.py`, `urls.py`, `capacity.py`, `trials.py`, `static/portal/trials.js` and templates under `web/portal/templates/portal/` named `hosting_overview.html`, `placement_review.html` and `trials.html` expose paged, owner-only choices. The same existing transfer controls protect installation moves. No new trading controls.
+- **Regression tests**. `web/operations/test_group_placement.py`, `web/operations/test_capacity_reservations.py`, `web/billing/test_trial_requests.py` and `web/portal/test_browser.py` cover eligibility, concurrent commitments, paged review, account dispatch and owner actions. See the [billing impact](billing_change_impact.md), [commands](project_commands.md) and [verified results](current_project_handoff.md).
+
+- **Customer access browser test**. In `web/billing/test_customer_access_pilot.py` the browser now waits for the Select2 combobox when the page opens and after a removal refreshes the list. The full run exposed a race clicking the native dropdown during enhancement. This is a test-only change.
+
+### Live server · Deployment Phases 3–5
+
+This is a central Django change. No production worker was upgraded. Rehearse the migration and use physical machines to verify assignment, disconnect, transfer and cleanup separately.
+
+### Payment + email · P1–P3
+
+Checkout remains available. The existing capacity and capacity_mail jobs process committed changes and durable deliveries. No provider setting, billing amount or customer trading authorization changes here.
+
 ## 13 December · Slot counts during account deletion
 
 - **Owner of the rule** · `web/operations/host_setup.py` reports usage, pending removals, customer reservations and available slots. Physical installations still count toward the resize floor and transfer limits until their host confirms deletion. Parked terminals are excluded. An unclaimed request overdue by 90 seconds raises a diagnostic. The diagnostic cannot release a slot.

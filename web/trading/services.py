@@ -13,11 +13,11 @@ from .models import TradingAccount
 
 
 @sensitive_variables("setup_password")
-def create_draft_account(owner, data, at=None, *, setup_password=None):
+def create_draft_account(owner, data, at=None, *, setup_password=None, placement_approval=None):
     from operations.capacity import notice
     from django.utils import timezone
     try:
-        return _create_draft_account(owner, data, at, setup_password)
+        return _create_draft_account(owner, data, at, setup_password, placement_approval)
     except ValidationError as exc:
         if getattr(exc, 'code', '') == 'windows_capacity_full':
             # Keep the incident after the rejected registration transaction rolls back.
@@ -28,7 +28,7 @@ def create_draft_account(owner, data, at=None, *, setup_password=None):
 
 @sensitive_variables("setup_password")
 @transaction.atomic
-def _create_draft_account(owner, data, at, setup_password):
+def _create_draft_account(owner, data, at, setup_password, placement_approval=None):
     """Register an identified account and reserve or queue its Windows capacity."""
     expected={"label","broker","server","login","environment","request_id"}
     if not isinstance(data,dict) or set(data)!=expected:
@@ -75,11 +75,13 @@ def _create_draft_account(owner, data, at, setup_password):
     if not re.fullmatch(r'exness-[a-z0-9-]+', canonical['server'], re.ASCII):
         raise ValidationError('Enter the exact Exness MT5 server from your broker account.')
     paid_subscription = None
+    grouped = False
     if not owner_plan_exempt(owner):
         sub=Subscription.objects.select_for_update().filter(owner=owner).first()
         from billing.customer_access import REGISTRATION_ACCESS_STATES, trading_access
         access = trading_access(owner, sub, at)
         state = access.get("state")
+        grouped = state in ('paid', 'grace')
         if state == 'paid':
             paid_subscription = sub
         if access.get('reason') == 'overdue_profit':
@@ -107,7 +109,8 @@ def _create_draft_account(owner, data, at, setup_password):
     from operations.capacity import seat_for_registration
     deferred = False
     try:
-        seat = seat_for_registration(owner, at, paid_subscription=paid_subscription)
+        seat = seat_for_registration(owner, at, paid_subscription=paid_subscription,
+                                     request_id=request_id, approval=placement_approval, grouped=grouped)
     except ValidationError as exc:
         if getattr(exc, 'code', None) != 'windows_capacity_full' or not setup_password or not paid_subscription:
             raise

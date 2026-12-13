@@ -1,0 +1,51 @@
+{% extends 'portal/panel_base.html' %}{% load presentation static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}">{% endblock %}
+{% block panel_body %}
+<main id="content" class="capacity-page">
+  <header class="page-heading"><div>
+    <a href="{% url 'hosting-overview' %}#waiting-customers">← Servers &amp; waiting customers</a>
+    <h1>Review allocation</h1>
+  </div></header>
+  {% if error %}<p class="notice error" role="alert">{{ error }}</p>
+  {% else %}
+  <section class="capacity-summary">
+    <header><h2>{{ placement.customer }}</h2><p>{{ placement.package }} · {{ placement.target }} slots</p></header>
+    <small>Request #{{ placement.request }}</small>
+  </section>
+  <section class="panel">
+    {% if placement.state == 'approved' %}
+    <h2>Approved distribution</h2>
+    <p>This record shows the allocation at {{ placement.approved_at|date:"d M Y, H:i" }} UTC. See <a href="{% url 'hosting-overview' %}#servers">Windows servers</a> for current occupancy.</p>
+    {% elif placement.state == 'transfer' %}
+    <h2>One server can fit the full package</h2>
+    <p>Existing terminals need a controlled transfer. Open the source server under <a href="{% url 'hosting-overview' %}#servers">Windows servers</a> to review each move. Existing terminals stay in place until you authorize a transfer.</p>
+    {% elif placement.state == 'split' %}
+    <h2>Proposed distribution</h2>
+    <p>No single server has room for the full package. This plan includes existing terminals and keeps them on their current servers. Approving it reserves the remaining slots together and notifies the hosting team.</p>
+    {% else %}
+    <h2>Waiting for capacity</h2>
+    <p>There isn’t enough eligible capacity to complete this request. TradeHum will check again automatically. Existing accounts can keep running.</p>
+    <a class="button" href="{% url 'host-register' %}">Register a Windows machine</a>
+    {% endif %}
+    {% if servers %}
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th scope="col">#</th><th scope="col">Server</th><th scope="col">Package slots</th></tr></thead>
+      <tbody>{% for host in servers %}<tr>
+        <td data-label="#">{% row_number paging forloop.counter0 %}</td>
+        <td data-label="Server">{% if placement.state == 'approved' %}{{ host.label }}{% else %}<a href="{% url 'hosting-server' host.id %}">{{ host.label }}</a>{% endif %}<small>{{ host.name }}</small></td>
+        <td data-label="Package slots">{{ host.slots }}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% include 'portal/pagination.html' %}
+    {% endif %}
+    {% if placement.token %}
+    <form method="post" class="actions">{% csrf_token %}
+      <input type="hidden" name="approval" value="{{ placement.token }}">
+      <button type="submit" class="primary">Allocate across multiple servers</button>
+      <a class="button" href="{% url 'hosting-overview' %}#waiting-customers">Keep pending</a>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

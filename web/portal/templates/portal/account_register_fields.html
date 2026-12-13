@@ -16,6 +16,16 @@
 <a class="partner-guide-button" href="{% url 'website-exness-partner' %}" target="_blank" rel="noopener">How to link your Exness account <span aria-hidden="true">↗</span></a>
 </aside>{% endif %}
 {% if request.user.is_superuser %}<p>Admin account · No subscription required.</p>{% endif %}
+{% if placement.state == 'split' %}
+<aside class="notice">
+  <strong>No single server has room for all your accounts.</strong>
+  <p>Your existing accounts stay where they are. You can wait for capacity or approve this allocation for this account only.</p>
+  <label><input type="checkbox" name="placement_approval" value="{{ placement.token }}" required>
+    I approve using {{ placement.destination.label }} ({{ placement.destination.name }}) for this account only.</label>
+</aside>
+{% elif placement.state == 'transfer' %}
+<p class="notice">Your accounts can fit together on {{ placement.destination.label }}. Review the existing terminals in <a href="{% url 'hosting-overview' %}#servers">Windows hosting</a> before adding this account.</p>
+{% endif %}
 {% if not form.has_brokers %}<p role="status" class="notice">No brokers are available yet. {% if request.user.is_superuser %}<a class="panel-action" href="{% url 'broker-catalogue' %}">Add a broker</a> before connecting an account.{% else %}Contact your administrator to add your broker.{% endif %}</p>{% endif %}
 {% if form.has_brokers %}<input type="hidden" name="broker_id" value="{{ form.brokers.0.pk }}">{% endif %}
 <div class="register-fields">
@@ -28,7 +38,7 @@
 <p class="mode-note demo-note">We'll prepare a separate terminal and verify your login. Trading stays off until you activate the account.</p>
 {% if request.user.is_superuser %}<p class="mode-note real-note">Use the server and login issued by Exness. You can activate trading after verification.</p>{% endif %}
 <div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
-<div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers %}disabled{% endif %}>Connect account</button></div>
+<div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers or placement.state == 'transfer' %}disabled{% endif %}>Connect account</button></div>
 {% if not request.user.is_superuser %}<p><a href="{% url 'customer-offers' %}?upgrade=1">Compare account upgrades</a></p>{% endif %}
 </form>{% endif %}
 </section>

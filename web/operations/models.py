@@ -85,6 +85,8 @@ class CloseAllGrant(models.Model):
 class WorkerHost(models.Model):
     """Registered capacity; this release hosts observation workers only."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    registration_order = models.BigIntegerField(unique=True, editable=False, db_default=models.Func(
+        models.Value('operations_host_fifo_seq'), function='nextval', output_field=models.BigIntegerField()))
     name = models.SlugField(unique=True)
     display_name = models.CharField(max_length=80,blank=True)
     draining = models.BooleanField(default=False)
@@ -207,6 +209,7 @@ class TransferPart(models.Model):
 
 
 class TrialRequest(models.Model):
+    host_layout = models.JSONField(default=dict, db_default={})
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='trial_request')
     package = models.ForeignKey('billing.PackageVersion', on_delete=models.PROTECT)
     slots = models.PositiveIntegerField()
@@ -246,6 +249,7 @@ class TrialTerminalRelease(models.Model):
 
 
 class CapacityNotice(models.Model):
+    allocation = models.JSONField(default=dict, db_default={})
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     stage = models.CharField(max_length=20)
     required = models.PositiveIntegerField(default=1)

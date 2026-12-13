@@ -292,7 +292,10 @@ class CustomerAccessPilotBrowserTests(StaticLiveServerTestCase):
                 expect(page).to_have_url(self.live_server_url+'/billing/customer-access/')
                 expect(link).to_have_attribute('aria-current','page')
                 section=page.locator('section').filter(has=page.get_by_role('heading',name=title,exact=True))
-                section.get_by_role('combobox').click()
+                # The initial native select also has role=combobox. Wait for the
+                # searchable control, including after the list is refreshed.
+                picker = section.locator('.select2-container').get_by_role('combobox')
+                picker.click()
                 page.get_by_role('searchbox').fill('Morgan Young' if width==1440 else 'qa@')
                 page.get_by_role('option',name='Morgan Young · qa@example.test').click()
                 section.get_by_role('button',name=button,exact=True).click()
@@ -301,7 +304,7 @@ class CustomerAccessPilotBrowserTests(StaticLiveServerTestCase):
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),width+1)
                 remove.click()
                 expect(section.get_by_text('qa@example.test removed.')).to_be_visible()
-                section.get_by_role('combobox').click()
+                picker.click()
                 expect(page.get_by_role('option',name='Morgan Young · qa@example.test')).to_be_visible()
                 page.keyboard.press('Escape')
             browser.close()

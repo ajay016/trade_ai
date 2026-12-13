@@ -14,7 +14,8 @@ from .models import BrokerTerminalTemplate, CapacityNotice, TerminalSlot, Window
 
 FULL = 'Please wait while we prepare access for your MT5 account. Thank you for your patience.'
 PAID_ACCOUNT_WAIT = 'We’ll email you as soon as you can add your MT5 account. There’s nothing you need to do in the meantime.'
-STAGES = {'signup': 'Signup', 'checkout': 'Package checkout', 'payment': 'Paid package', 'account': 'Add trading account'}
+STAGES = {'signup': 'Signup', 'checkout': 'Package checkout', 'payment': 'Paid package',
+          'account': 'Add trading account', 'distribution': 'Approved multi-server allocation'}
 
 
 def eligible_hosts():
@@ -51,6 +52,8 @@ def fits(host, account):
     from .models import PendingAccountSetup
     if PendingAccountSetup.objects.filter(account=account, state__in=('waiting','cancelled','attention')).exists():
         return False
+    if CapacityNotice.objects.filter(owner_id=account.owner_id, stage='payment', resolved_at=None).exists():
+        return False
     return occupied(host) < host.capacity
 
 
@@ -83,10 +86,14 @@ def reconcile(at=None):
     """Keep existing promises, then allocate actual requests before unused allowances."""
     now = at or timezone.now()
     lock_pool()
-    hosts = list(eligible_hosts().order_by('pk').select_for_update())
+    hosts = list(eligible_hosts().order_by('registration_order').select_for_update())
     if not hosts and getattr(settings, 'CAPACITY_HOSTLESS_FIXTURE', False):
         return None
-    plan = booking_plan(hosts, now)
+    return apply_plan(booking_plan(hosts, now), now)
+
+
+def apply_plan(plan, now):
+    """Caller holds the pool and host locks for the whole decision."""
     if plan.removed:
         WindowsSeat.objects.filter(pk__in=plan.removed).delete()
     WindowsSeat.objects.bulk_create(plan.additions, batch_size=500)
@@ -158,17 +165,20 @@ class BookingPlan:
     removed: list
     additions: list
     accepting: set
+    installed: dict
+    review: object = None
 
 
-def booking_plan(hosts, now):
+def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
     """Calculate allocation in registration order without writing seats or sending alerts."""
     removed, additions = [], []
-    limits = {h.pk: h.capacity for h in hosts}
+    limits = {h.pk: h.capacity for h in sorted(hosts, key=lambda h: h.registration_order)}
     accepting = set(accepting_hosts(now).filter(pk__in=limits).values_list('pk', flat=True))
     physical = Counter()
     active = defaultdict(set)
     pinned = {}
-    rows = TerminalSlot.objects.filter(host_id__in=limits).values_list(
+    # A paused or disabled host still owns its installations.
+    rows = TerminalSlot.objects.values_list(
         'host_id', 'parked__pk', 'terminalpreparation__account_id', 'assignment__account_id',
         'terminalpreparation__account__owner_id', 'assignment__account__owner_id')
     for host_id, parked, prep, assigned, prep_owner, assigned_owner in rows:
@@ -181,7 +191,9 @@ def booking_plan(hosts, now):
                 active[owner_id].add(account_id)
     targets = {}
     from .models import TrialRequest
-    trial_hosts = dict(TrialRequest.objects.filter(state='approved').values_list('owner_id', 'host_id'))
+    trials = list(TrialRequest.objects.filter(state='approved').values_list('owner_id', 'host_id','host_layout'))
+    trial_hosts = {owner:host for owner,host,_ in trials}
+    trial_layouts = {owner:layout for owner,_,layout in trials}
     limits_by_owner = {}
     from billing.customer_access import trading_access
     subs = Subscription.objects.filter(owner__is_active=True, owner__is_superuser=False).select_related(
@@ -214,94 +226,138 @@ def booking_plan(hosts, now):
         bookings[owner].append(seat)
         used[seat.host_id] += 1
 
-    # Honor committed promises first. Offer uncommitted space to actual paid requests
-    # before creating additional unbound plan reservations.
+    # A pending submission gives its whole customer group priority over unused
+    # entitlements. Never grant only the next account of an unplaced package.
     from .models import PendingAccountSetup
-    queued = PendingAccountSetup.objects.filter(state='waiting', expires_at__gt=now).exclude(
+    from .placement import choose
+    waiting = defaultdict(list)
+    # A future downgrade selection cannot take effect before the retained
+    # hosting decision. Match pending_setup.package_covers_setup.
+    queued = PendingAccountSetup.objects.filter(state='waiting', expires_at__gt=now,
+        account__accountdeletion__isnull=True).exclude(
         Q(account__packageaccountchoice__hosting_retained=False) |
-        Q(account__packageaccountchoice__hosting_retained__isnull=True, account__packageaccountchoice__selected=False)).order_by('submitted_at', 'pk')
-    def replace_promise(seat):
-        bookings[seat.owner_id].remove(seat)
-        if seat.pk is None:
-            additions.remove(seat)
-        else:
-            removed.append(seat.pk)
-
+        Q(account__packageaccountchoice__hosting_retained__isnull=True,
+          account__packageaccountchoice__selected=False)).order_by('submitted_at', 'pk')
     for account, owner in queued.values_list('account_id', 'account__owner_id'):
-        if owner not in targets or account in active[owner] or account in pinned:
-            continue
-        bound = next((b for b in bookings[owner] if b.account_id == account), None)
-        if bound and bound.host_id in accepting:
-            continue
-        # Bind the customer's existing promise first. An unbound promise on an
-        # offline machine can move without touching any installed terminal.
-        unbound = [b for b in bookings[owner] if b.account_id is None]
-        prior = next((b for b in unbound if b.host_id in accepting), None)
-        if bound and prior:
-            replace_promise(bound)
-            replace_promise(prior)
-            swapped = [WindowsSeat(owner_id=owner, host_id=prior.host_id, account_id=account),
-                       WindowsSeat(owner_id=owner, host_id=bound.host_id)]
-            additions.extend(swapped)
-            bookings[owner].extend(swapped)
-            continue
-        host = prior.host_id if prior else next((k for k in limits if k in accepting and used[k] < limits[k]), None)
-        if host is not None and (bound or unbound):
-            prior = bound or prior or unbound[0]
-            replace_promise(prior)
-            used[prior.host_id] -= 1
-        if len(active[owner]) + len(bookings[owner]) >= targets[owner]:
-            continue
-        if host is None:
-            continue
-        booking = WindowsSeat(host_id=host, owner_id=owner, account_id=account)
-        additions.append(booking)
-        bookings[owner].append(booking)
-        used[host] += 1
+        if owner in targets and account not in active[owner]:
+            waiting[owner].append(account)
 
-    open_owners = [owner for owner, target in targets.items() if target > len(active[owner]) + len(bookings[owner])]
-    candidates_by_owner = defaultdict(list)
-    candidates = (TradingAccount.objects.filter(owner_id__in=open_owners)
-                  .exclude(pendingaccountsetup__state__in=('attention','cancelled'))
-                  .exclude(packageaccountchoice__selected=False).order_by('owner_id', 'created_at', 'pk'))
-    for owner_id, account_id in candidates.values_list('owner_id', 'pk').iterator():
-        candidates_by_owner[owner_id].append(account_id)
-    for owner in open_owners:
-        target = targets[owner]
-        assigned = active[owner] | {b.account_id for b in bookings[owner] if b.account_id}
-        remaining = target - len(active[owner]) - len(bookings[owner])
-        if remaining <= 0:
-            continue
-        # A parked installation must reclaim its own machine.
-        accounts = [pk for pk in candidates_by_owner[owner] if pk not in assigned][:remaining]
-        for index in range(remaining):
-            account = accounts[index] if index < len(accounts) else None
-            candidates = [pinned[account]] if account in pinned else limits
-            host = next((key for key in candidates if key in accepting and used[key] < limits[key]), None)
-            if host is None:
-                if account in pinned:
+    candidates = defaultdict(list)
+    needs = [owner for owner, target in targets.items() if owner in waiting or
+             len(active[owner]) + len(bookings[owner]) < target]
+    drafts = (TradingAccount.objects.filter(owner_id__in=needs, accountdeletion__isnull=True)
+              .exclude(pendingaccountsetup__state__in=('attention','cancelled'))
+              .exclude(Q(packageaccountchoice__hosting_retained=False) |
+                       Q(packageaccountchoice__hosting_retained__isnull=True,packageaccountchoice__selected=False))
+              .order_by('owner_id','created_at','pk'))
+    for owner, account in drafts.values_list('owner_id','pk').iterator():
+        if account not in active[owner]:
+            candidates[owner].append(account)
+
+    def replace(owner, desired):
+        # Diff by account and host so an unchanged reconciliation preserves seat IDs
+        # and never records a second placement for a customer submission.
+        previous = defaultdict(list)
+        for seat in bookings[owner]:
+            previous[seat.host_id,seat.account_id].append(seat)
+        keep = []
+        for key in desired:
+            if previous[key]:
+                keep.append(previous[key].pop())
+            else:
+                host, account = key
+                new = WindowsSeat(owner_id=owner, host_id=host, account_id=account)
+                additions.append(new)
+                keep.append(new)
+                used[host] += 1
+        for seats in previous.values():
+            for seat in seats:
+                removed.append(seat.pk)
+                used[seat.host_id] -= 1
+        bookings[owner] = keep
+
+    review = None
+    def allocate(owner, *, reviewing=False):
+        nonlocal review
+        existing = bookings[owner]
+        occupied_accounts = active[owner]
+        needed = targets[owner] - len(occupied_accounts)
+        bound = [s.account_id for s in existing if s.account_id]
+        accounts = list(dict.fromkeys(bound + waiting.get(owner, []) + candidates[owner]))[:needed]
+        fixed = Counter(pinned[a] for a in occupied_accounts)
+        parked = {a: pinned[a] for a in accounts if a in pinned}
+        parked_counts = Counter(parked.values())
+        promises = Counter(s.host_id for s in existing)
+        # Parked accounts pin a destination but need a real place again.
+        free = {key: limit-used[key]-parked_counts[key] for key,limit in limits.items() if key in accepting}
+        if any(free.get(key, 0) + promises[key] < 0 for key in parked_counts):
+            return
+        decision = choose(targets[owner], free, fixed+parked_counts, promises, review=reviewing)
+        if reviewing:
+            review = decision
+            if decision.state != 'split' or not allow_split:
+                return
+        elif decision.state != 'single':
+            # Existing promises survive a shortage. Bind the customer's waiting
+            # requests only to previously promised capacity, never to spare fragments.
+            if owner == review_owner and allow_split:
+                return
+            desired = [(s.host_id,s.account_id) for s in existing]
+            for account in waiting.get(owner, []):
+                if account in bound:
                     continue
-                break
-            seat = WindowsSeat(host_id=host, owner_id=owner, account_id=account)
-            additions.append(seat)
-            bookings[owner].append(seat)
-            used[host] += 1
+                for i,(host, key) in enumerate(desired):
+                    if key is None and host in accepting and parked.get(account,host)==host:
+                        desired[i] = (host,account)
+                        break
+            if desired != [(s.host_id,s.account_id) for s in existing]:
+                replace(owner, desired)
+            return
 
-    # A trial account can be removed and added again during its approved period.
-    for owner, host in trial_hosts.items():
-        if owner in targets or host not in accepting:
+        unpinned = [a for a in accounts if a not in parked]
+        desired = [(host,account) for account,host in parked.items()]
+        for host, count in decision.layout.items():
+            for _ in range(count - fixed[host] - parked_counts[host]):
+                desired.append((host, unpinned.pop(0) if unpinned else None))
+        replace(owner,desired)
+
+    for owner in dict.fromkeys([*waiting, *needs]):
+        if len(active[owner]) >= targets[owner]:
             continue
-        missing = limits_by_owner.get(owner, 0) - len(active[owner]) - len(bookings[owner])
-        for _ in range(min(missing, limits[host] - used[host])):
-            seat = WindowsSeat(host_id=host, owner_id=owner)
-            additions.append(seat)
-            bookings[owner].append(seat)
-            used[host] += 1
+        if len(bookings[owner]) + len(active[owner]) == targets[owner]:
+            # A fulfilled group may already span approved hosts. Avoid rearranging
+            # it just because another heartbeat arrived.
+            ready = {s.account_id for s in bookings[owner] if s.host_id in accepting}
+            if all(a in ready for a in waiting.get(owner, [])):
+                continue
+        allocate(owner)
+    if review_owner in targets and len(bookings[review_owner]) + len(active[review_owner]) < targets[review_owner]:
+        allocate(review_owner, reviewing=True)
+
+    # Recreate an approved trial's allowance only on the reviewed server(s).
+    for owner, host in trial_hosts.items():
+        if owner in targets or not limits_by_owner.get(owner):
+            continue
+        layout = trial_layouts[owner] or {str(host): limits_by_owner[owner]}
+        current = Counter(pinned[a] for a in active[owner])
+        current.update(s.host_id for s in bookings[owner])
+        missing = limits_by_owner[owner] - sum(current.values())
+        for key in limits:
+            if key not in accepting or missing <= 0:
+                continue
+            count = min(layout.get(str(key),0)-current[key], limits[key]-used[key], missing)
+            for _ in range(count):
+                seat = WindowsSeat(host_id=key, owner_id=owner)
+                additions.append(seat)
+                bookings[owner].append(seat)
+                used[key] += 1
+                missing -= 1
 
     free = {host: max(0, limits[host] - used[host]) if host in accepting else 0 for host in limits}
     coverage = Counter({owner: len(accounts) for owner, accounts in active.items()})
     coverage.update({owner: len(items) for owner, items in bookings.items()})
-    return BookingPlan(free, coverage, bookings, targets, removed, additions, accepting)
+    installed = {owner: Counter(pinned[a] for a in accounts) for owner, accounts in active.items() if accounts}
+    return BookingPlan(free, coverage, bookings, targets, removed, additions, accepting, installed, review)
 
 
 @transaction.atomic
@@ -311,17 +367,28 @@ def check_signup(owner):
         notice(owner.pk, 'signup', 1, timezone.now())
 
 
-def seat_for_registration(owner, at=None, *, paid_subscription=None):
+def seat_for_registration(owner, at=None, *, paid_subscription=None, request_id=None, approval=None,
+                          grouped=False):
     state = reconcile(at)
     if state is None:
         return None
-    seat = WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts(at)).order_by('pk').first()
+    seat = WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts(at)).order_by(
+        'host__registration_order', 'pk').first()
     if seat:
         return seat
     from .models import TrialRequest
     if not owner.ever_paid_at and TrialRequest.objects.filter(owner=owner, state='approved').exists():
         raise ValidationError(FULL, code='windows_capacity_full')
-    host = next((key for key, free in state[0].items() if free > 0), None)
+    # A paid or approved trial registration can only consume its group decision.
+    # Falling back to the first free slot here used to split waiting packages.
+    packaged = grouped or paid_subscription is not None or CapacityNotice.objects.filter(
+        owner=owner, stage='payment', resolved_at=None).exists()
+    host = None
+    if owner.is_superuser:
+        from .distribution import approve_owner_addition
+        host = approve_owner_addition(owner, state[0], request_id, approval, at or timezone.now())
+    elif not packaged:
+        host = next((key for key, count in state[0].items() if count > 0), None)
     if host:
         held = WindowsSeat.objects.filter(owner=owner, account=None).order_by('pk').first()
         if held:

@@ -1,3 +1,11 @@
+## 13 December · Single-server admission
+
+The placement rule belongs to `operations.placement`. Three paths use it for new paid reservations, trial decisions and the owner's next registration. Five consumers of `booking_plan` cover automatic reconciliation, the dashboard, approved distribution, the owner's registration preview and trial choices. Two entry points each for paid distribution and trial approval share the same validated services through the owner panel and management commands. The Add account form also submits a registration-specific choice for owners without a subscription.
+
+**P1** preserves signup, checkout and confirmed payment, including a customer whose entire package must wait. Existing running terminals require controlled transfer. Prior paid commitments are retained if an upgrade must wait. Future account selections take effect under the existing retention policy. Trial expiry and paid conversion remain lifecycle decisions.
+
+**P2** queues owner email and configured Telegram messages for a distribution, including a link to its frozen server quantities. Existing customer readiness, trial approval and verification delivery rules remain separate. Queued setup does not grant trading authority. **P3** needs staging, actual message delivery and physical worker confirmation. See the [impact map](project_file_map.md) and [test results](current_project_handoff.md).
+
 ## 12 December · Central scheduler rollout
 
 All seven job groups use the same domain services under a database-backed choice of scheduler. Checkout validation, invoice amounts, discount snapshots and subscription access are still decided by the billing transaction. Paid seat shortages and host arrivals can wake the capacity job in that transaction. Trial, capacity and setup email claims are committed before contacting the provider. The processing panel and CLI expose interrupted deliveries for an audited retry. See [job ownership, recovery and tests](celery_operations.md).

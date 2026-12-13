@@ -10,7 +10,9 @@ from operations.services import _root
 class Command(BaseCommand):
     help='Owner hosting catalogue; does not install services or start any worker.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['transfer','rollback-transfer','update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        p.add_argument('action',choices=['review-placement','allocate-across-servers','transfer','rollback-transfer','update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        p.add_argument('--notice', type=int)
+        p.add_argument('--approval')
         from uuid import UUID
         p.add_argument('--account',type=UUID)
         p.add_argument('--move',type=UUID)
@@ -24,6 +26,12 @@ class Command(BaseCommand):
     def handle(self,*args,**o):
         try:
             actor=get_user_model().objects.get(username=o['owner']);_root(actor)
+            if o['action'] in ('review-placement','allocate-across-servers'):
+                from operations.distribution import review, distribute
+                result = (review(actor,o['notice']) if o['action']=='review-placement' else
+                          distribute(actor,o['notice'],o['approval']))
+                self.stdout.write(json.dumps(result))
+                return
             if o['action'] in ('transfer','rollback-transfer'):
                 from operations.host_transfer import start,cancel
                 from operations.models import TerminalTransfer
@@ -103,10 +111,10 @@ class Command(BaseCommand):
             else:
                 from worker_gateway.models import HostConnection
                 enrolled=set(HostConnection.objects.filter(worker__active=True).values_list('host_id',flat=True))
-                result={'hosts':[{'name':h.name,'label':h.label,'capacity':h.capacity,'concurrency':h.concurrency,
+                result={'hosts':[{'name':h.name,'label':h.label,'order':h.registration_order,'capacity':h.capacity,'concurrency':h.concurrency,
                                   'draining':h.draining,'occupied':h.used_slots(),'reserved':h.bookings.count(),'enrolled':h.pk in enrolled,
                                   'last_heartbeat':h.heartbeat_at.isoformat() if h.heartbeat_at else None}
-                                 for h in WorkerHost.objects.all()]}
+                                 for h in WorkerHost.objects.order_by('registration_order')]}
         except (WorkerHost.DoesNotExist,ValidationError,PermissionDenied,get_user_model().DoesNotExist,TypeError) as exc:
             raise CommandError('; '.join(exc.messages) if isinstance(exc,ValidationError) else 'Check owner and host fields') from None
         self.stdout.write(json.dumps(result))

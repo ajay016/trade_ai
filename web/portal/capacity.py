@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from django.conf import settings
 from django.contrib import messages
@@ -27,8 +27,9 @@ def customer_capacity(hosts, owner_ids):
     now = timezone.now()
     plan = booking_plan(hosts, now)
     shared = sum(plan.free.values())
+    room = {key:count for key,count in plan.free.items() if key in plan.accepting}
     free_members = CustomerAccessGrant.objects.filter(kind=CustomerAccessGrant.FREE, ended_at=None)
-    users = (get_user_model().objects.select_related('subscription__package')
+    users = (get_user_model().objects.select_related('subscription__package', 'trial_request')
              .annotate(registered=Count('tradingaccount', distinct=True), email_key=Lower('email'))
              .filter(Q(subscription__isnull=False) | Q(registered__gt=0) | Q(pk__in=owner_ids)
                      | Q(email_key__in=free_members.values('email'))).order_by('email','pk'))
@@ -41,19 +42,32 @@ def customer_capacity(hosts, owner_ids):
         limit = None if owner else access['slots'] if active else 0
         reserved = sum(seat.account_id is None and seat.host_id in plan.accepting for seat in plan.bookings.get(user.pk, ()))
         remaining = max(0,limit-user.registered) if limit is not None else None
-        can_add = shared + reserved if owner else min(remaining, shared + reserved)
+        # Fragmented free space cannot be used by a waiting package.
+        grouped = user.pk in plan.targets or access.get('state') == 'trial' and hasattr(user, 'trial_request')
+        placement = ''
+        if owner:
+            from operations.placement import next_owner_placement
+            held = Counter(s.host_id for s in plan.bookings.get(user.pk, ()))
+            decision = next_owner_placement(room, plan.installed.get(user.pk, Counter()), held)
+            placement = decision.state
+            can_add = 0
+            if placement == 'single':
+                destination = next(iter(decision.layout))
+                can_add = room[destination] + held[destination] - sum(held.values())
+        else:
+            can_add = min(remaining, reserved if grouped else shared + reserved)
         blocked = active and original_payment_due(user.pk, now)
         waiting = max(0,remaining-can_add) if remaining is not None and not blocked else None
         package = {'trial':'Free trial','complimentary':'Complimentary access'}.get(access.get('state'))
         rows.append(dict(user=user, package='Workspace owner' if owner else package or (sub.package.name if sub else 'No package'),
                          limit=limit, registered=user.registered, can_add=0 if blocked else can_add,
                          waiting=waiting, blocked=blocked, inactive=not active and not owner,
-                         shared=0 if blocked else max(0,can_add-reserved)))
+                         placement=placement, shared=0 if blocked else max(0,can_add-reserved)))
     return rows
 
 
 def capacity_overview():
-    hosts = list(eligible_hosts().order_by('pk'))
+    hosts = list(eligible_hosts().order_by('registration_order'))
     eligible = {host.pk for host in hosts}
     limits = {host.name: host.capacity for host in hosts}
     used = {name: 0 for name in limits}

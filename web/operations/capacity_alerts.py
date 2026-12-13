@@ -92,13 +92,29 @@ def send_account_ready(row):
 
 def transmit(row):
     from .capacity import STAGES
+    if row.notice.stage == 'distribution':
+        item = row.notice
+        layout = item.allocation['servers']
+        servers = ', '.join(f"{s['name']} ({s['slots']})" for s in layout[:20])
+        if len(layout) > 20:
+            servers += f" and {len(layout)-20} more servers"
+        subject = 'TradeHum · Multi-server allocation approved'
+        origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
+        link = origin + reverse('hosting-placement', args=[item.pk])
+        body = (f"An owner approved {item.required} slots across {servers}. "
+                f"MT5 verification is separate. View allocation #{item.pk} at {link}")
+        if row.channel == 'telegram':
+            send_telegram(body)
+        elif send_mail(subject, f'{item.owner.email}\n\n{body}', settings.DEFAULT_FROM_EMAIL, [row.destination]) != 1:
+            raise ValueError('Email not accepted')
+        return
     if row.channel == 'email':
         item = row.notice
         stage = STAGES[item.stage]
         summary = {
             'signup': 'A customer signed up while all available MT5 capacity was committed.',
-            'payment': 'There was insufficient MT5 capacity to cover a customer’s paid account allowance.',
-            'account': 'A customer tried to add an MT5 account while all available capacity was committed.',
+            'payment': 'The customer’s package is waiting for a server that can accommodate all their accounts.',
+            'account': 'An MT5 account is waiting for a suitable server allocation.',
             'checkout': 'A capacity alert was recorded during checkout.',
         }[item.stage]
         status = 'Capacity restored' if item.resolved_at else 'Waiting for capacity'

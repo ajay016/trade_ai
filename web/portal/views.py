@@ -714,7 +714,8 @@ def account_register(request):
             handler, _, payload, kwargs = forms.decode('account', request.POST)
             if payload['environment'] != request.POST.get('environment', payload['environment']):
                 raise ValidationError('Choose an MT5 server for the selected account type.')
-            response = invoke(request, handler, payload, setup_password=password, **kwargs)
+            response = invoke(request, handler, payload, setup_password=password,
+                              placement_approval=request.POST.get('placement_approval'), **kwargs)
             result = json.loads(response.content)
             if response.status_code < 400:
                 account_id = UUID(result['account']['id'])
@@ -786,6 +787,9 @@ def account_register(request):
     sub = None if request.user.is_superuser else Subscription.objects.select_related('package').filter(owner=request.user).first()
     context = {'form':forms.account_form(), 'error':error, 'title':'Add account',
                'real_only':bool(sub and (sub.paid_through or sub.profit_started_at))}
+    if request.user.is_superuser:
+        from operations.distribution import owner_addition
+        context['placement'] = owner_addition(request.user, context['form']['request_id'])
     if not request.user.is_superuser:
         from billing.customer_access import trading_access
         if trading_access(request.user, sub)['state'] == 'complimentary':

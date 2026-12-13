@@ -114,26 +114,59 @@ def waiting_customers():
 def add_queue_details(rows):
     ids = [user.pk for user in rows]
     requests = defaultdict(dict)
-    for owner, stage, required in CapacityNotice.objects.filter(
-            owner_id__in=ids, resolved_at=None).values_list('owner_id','stage','required'):
+    payments = {}
+    for owner, stage, required, pk in CapacityNotice.objects.filter(
+            owner_id__in=ids, resolved_at=None).values_list('owner_id','stage','required','pk'):
         requests[owner][stage] = required
+        if stage == 'payment':
+            payments[owner] = pk
     receipts = Invoice.objects.in_bulk([row.invoice_id for row in rows if row.invoice_id])
     pool = eligible_hosts().values('pk')
     seats = dict(WindowsSeat.objects.filter(owner_id__in=ids, host_id__in=pool).values('owner_id')
                  .annotate(total=Count('pk')).values_list('owner_id','total'))
-    installed = (TerminalSlot.objects.filter(parked__isnull=True,host_id__in=pool)
+    installed = (TerminalSlot.objects.filter(parked__isnull=True)
                  .annotate(customer=Coalesce('terminalpreparation__account__owner_id','assignment__account__owner_id'),
                            mt5_account=Coalesce('terminalpreparation__account_id','assignment__account_id'))
                  .filter(customer__in=ids).values('customer').annotate(total=Count('mt5_account',distinct=True)))
     occupied = {row['customer']:row['total'] for row in installed}
     for row in rows:
         stages = requests[row.pk]
+        row.placement_notice = payments.get(row.pk)
         row.receipt = receipts.get(row.invoice_id)
         row.reserved = seats.get(row.pk,0)
         row.in_use = occupied.get(row.pk,0)
         row.needed = max(0, stages['payment'] - row.reserved - row.in_use) if 'payment' in stages else None
         row.request_label = ('Account addition' if 'account' in stages else 'Package capacity'
                              if 'payment' in stages else 'Checkout' if 'checkout' in stages else 'Signup')
+
+
+@never_cache
+@require_http_methods(['GET','POST'])
+def placement_review(request, notice_id):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    from operations.distribution import review, distribute
+    try:
+        if request.method == 'POST':
+            result = distribute(request.user, notice_id, request.POST.get('approval'))
+            summary = ', '.join(f"{s['label']} ({s['slots']})" for s in result['servers'][:5])
+            if len(result['servers']) > 5:
+                summary += f" and {len(result['servers'])-5} more servers"
+            messages.success(request, f"Reserved {result['target']} slots for {result['customer']} across {summary}.")
+            return redirect('hosting-overview')
+        result = review(request.user, notice_id)
+    except ValidationError as exc:
+        return render(request, 'portal/placement_review.html', dict(
+            title='Review allocation', error=' '.join(exc.messages)),status=409)
+    from .tables import paginate_ordered
+    try:
+        servers, paging = paginate_ordered(request, result['servers'])
+    except ValueError:
+        return HttpResponse('Invalid page.',status=400)
+    return render(request, 'portal/placement_review.html', dict(
+        title='Review allocation', placement=result, servers=servers, paging=paging))
 
 
 @never_cache
@@ -312,7 +345,7 @@ def overview(request):
         waiting=waiting.filter(email__icontains=search)
     try:
         customers, customer_page, _ = paginate(request,waiting,{'since':'waiting_since'},'since',prefix='queue_')
-        servers, server_page, _ = paginate(request,hosts,{'name':'name'},'name',prefix='server_')
+        servers, server_page, _ = paginate(request,hosts,{'name':'name','order':'registration_order'},'order',prefix='server_')
     except ValueError:
         return HttpResponse('Invalid page.',status=400)
     add_queue_details(customers)

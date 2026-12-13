@@ -93,7 +93,7 @@ def connection_template(account):
     if not (reviewed or provisioning.directory_server(account)):
         raise ValidationError('Choose a broker directory server name. Network addresses and unrelated server names cannot be used.')
     choices=BrokerTerminalTemplate.objects.filter(broker__in=(broker,provisioning.SHARED_BASE),host__enabled=True,host__mode='mt5_readonly',
-        actor__is_active=True,actor__is_superuser=True).select_related('host','actor').order_by('host_id')
+        actor__is_active=True,actor__is_superuser=True).select_related('host','actor').order_by('host__registration_order')
     preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
     if preparation:choices=choices.filter(pk=preparation.template_id)
     from .capacity import fits
@@ -108,7 +108,7 @@ def preset_for(account):
     broker=account.broker.casefold()
     choices=BrokerAutomationPreset.objects.filter(template__broker__in=(broker,provisioning.SHARED_BASE),
         template__host__enabled=True,actor__is_active=True,actor__is_superuser=True
-    ).select_related('actor','template__host').order_by('template__host_id','pk')
+    ).select_related('actor','template__host').order_by('template__host__registration_order','pk')
     preparation=TerminalPreparation.objects.filter(pk=account.pk).first()
     if preparation:
         choices=choices.filter(template_id=preparation.template_id)

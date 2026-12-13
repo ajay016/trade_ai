@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from billing.portal import access
-from billing.trials import FILTERS, available_hosts, decide, pending, requests
+from billing.trials import FILTERS, trial_options, decide, pending, requests
 from operations.models import TrialRequest
 from .tables import paginate
 
@@ -34,6 +34,7 @@ def queue(request):
                   'filters':FILTERS, 'status':status, 'query':query})
 
 
+@never_cache
 @require_GET
 def servers(request, pk):
     denied = access(request, root=True)
@@ -41,11 +42,17 @@ def servers(request, pk):
         return denied
     item = get_object_or_404(pending(), pk=pk)
     query = request.GET.get('q', '').strip().casefold()
-    matches = [(host, free) for host, free in available_hosts(item.slots)
+    choices, split = trial_options(item.slots, request=item)
+    matches = [(host, free) for host, free in choices
                if query in (host.display_name or host.name).casefold() or query in host.name.casefold()]
     page = Paginator(matches, 25).get_page(request.GET.get('page', 1))
+    if split:
+        layout = Paginator(split['servers'], 25).get_page(request.GET.get('page', 1))
+        split.update(servers=list(layout), start=layout.start_index(), count=layout.paginator.count,
+                     next=layout.next_page_number() if layout.has_next() else None)
     return JsonResponse({'servers':[{'id':str(host.pk), 'name':host.display_name or host.name, 'free':free}
-                                    for host, free in page], 'next':page.next_page_number() if page.has_next() else None})
+                                    for host, free in page], 'next':page.next_page_number() if page.has_next() else None,
+                         'split': split})
 
 
 @require_POST
@@ -54,7 +61,8 @@ def decision(request, pk):
     if denied:
         return denied
     try:
-        item = decide(request.user, pk, request.POST.get('action'), request.POST.get('server') or None)
+        item = decide(request.user, pk, request.POST.get('action'), request.POST.get('server') or None,
+                      split_token=request.POST.get('split_token'))
     except TrialRequest.DoesNotExist:
         return JsonResponse({'error':'Trial request no longer exists.'}, status=404)
     except ValidationError as exc:

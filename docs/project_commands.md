@@ -1,3 +1,76 @@
+## 13 December · Assign all accounts together
+
+### Local PC · FIX-4.1 and FIX-4.2
+
+Open the repository folder `trade_ai` in VS Code. Choose **Python → Select Interpreter → web\.venv\Scripts\python.exe** for local scripts. Run the PowerShell commands below from that folder. These commands target the main project on port 8000 using the web virtual environment and local PostgreSQL. The separate Docker lab on 18080 has its own state. Never copy the local .env to a live server.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py showmigrations operations
+```
+
+Look for `[X] 0044_fleet_registration_order`. The local project database on this PC already has it. On a different development copy, run `.\web\.venv\Scripts\python.exe web/manage.py migrate` once before loading the new code. If the local site is stopped, run `.\web\.venv\Scripts\python.exe web/manage.py runserver 127.0.0.1:8000` and leave that terminal open. An old worker or a stale heartbeat can keep a server ineligible even when the raw slot counter is positive.
+
+1. [Sign in locally](http://127.0.0.1:8000/login/) as an owner. Visit [Windows hosting → Servers & waiting customers](http://127.0.0.1:8000/controllers/hosting/#servers). Read the registration number under each server. The first eligible number with enough free slots gets a new package. A reconnect or a rename leaves that number intact.
+2. In an isolated test workspace use a paid two-slot test subscription. With one free slot on each of two servers, expect zero new reservations. Open [Customers waiting for hosting](http://127.0.0.1:8000/controllers/hosting/#waiting-customers). Filter by email and choose **Review allocation** on that specific row. Check email, package, request number, server names and slot quantities. **Keep pending** changes nothing. If a single host becomes eligible, the capacity job places the package there automatically. Insufficient combined capacity leaves it pending.
+3. To authorize a split, choose **Allocate across multiple servers** on a current proposal. Check the confirmation and the [capacity history](http://127.0.0.1:8000/controllers/capacity/). A conflict means the request or layout changed, or billing is being updated. Return to the list and reopen the request. Never replay a stale confirmation. The decision only covers this allowance. The Windows worker installs and verifies each submitted account separately. No order or trading activation follows from the reservation.
+4. In [Free trials](http://127.0.0.1:8000/users/free-trials/) choose **Review** for a specific pending request. Use automatic FIFO, select a whole eligible server, or review the available split if no single server fits. Use **More servers** for any remaining rows, then **Approve across multiple servers**. A successful decision starts the trial. Without approval it stays pending.
+5. In [Accounts → Add account](http://127.0.0.1:8000/accounts/new/), an owner has no package. The system checks existing placements plus one account. If another server is needed, review its name and explicitly check the approval box for that single registration. Close the form to wait. Reopen it after capacity changes. If one destination could hold the whole group but an existing installation would have to move, inspect the source in Windows hosting and follow the separate controlled transfer procedure. No approval here can force-move a running installation.
+
+### Main PC before the physical PC2 test
+
+On the **main PC**, open **Windows PowerShell**. The first two commands check when the existing main-project gateway task last started and whether it accepts connections. Run the third on **PC2** as well. A successful connection prints `True`.
+
+```powershell
+Get-ScheduledTask -TaskName 'TradeHum Main LAN Worker Gateway' | Select-Object TaskName, State
+Get-ScheduledTaskInfo -TaskName 'TradeHum Main LAN Worker Gateway' | Select-Object LastRunTime, LastTaskResult
+Test-NetConnection 192.168.1.102 -Port 18445 -InformationLevel Quiet
+```
+
+After the 13 December reboot the LAN gateway was already listening again. If the gateway is running from before a later code update, schedule a maintenance window so restarting it will not interrupt working terminals. In **Task Scheduler → Task Scheduler Library**, select **TradeHum Main LAN Worker Gateway**, use **End** once, wait for the listener to stop, then choose **Run**. If the port stays open, investigate the existing listener instead of starting a second gateway. Recheck the port and [server heartbeat](http://127.0.0.1:8000/controllers/hosting/#servers). The main site's web server on port 8000 starts separately using the command above.
+
+Follow the [PC2 update and cleanup procedure](#13-december--a-deleted-account-still-holds-a-windows-slot) before the allocation test. Wait for a fresh PC2 heartbeat and confirmation that its cleanup hold has cleared. If either check fails, keep the request pending. Never mark cleanup complete by hand just to create space. A new two-slot package with two free slots on the first machine should stay together there. To exercise distribution in an isolated test, arrange one eligible slot on each server. Confirm that both remain free until the owner approves.
+
+### Optional operator commands
+
+The panel is the normal route. From the same local VS Code PowerShell terminal, replace OWNER with the active owner username, NOTICE with the waiting package request number and TRIAL with the trial request number. Use only the matching preview's token in place of TOKEN. The two approval commands change reservations. Review the customer and each server first. These commands use the main project settings. On the Linux server, from the activated environment in `/opt/tradehum/web`, replace `.\web\.venv\Scripts\python.exe web/manage.py` with `python manage.py`.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup list --owner OWNER
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup review-placement --owner OWNER --notice NOTICE
+.\web\.venv\Scripts\python.exe web/manage.py product_host_setup allocate-across-servers --owner OWNER --notice NOTICE --approval TOKEN
+.\web\.venv\Scripts\python.exe web/manage.py product_trial_review review-placement --owner OWNER --request TRIAL
+.\web\.venv\Scripts\python.exe web/manage.py product_trial_review approve --owner OWNER --request TRIAL --approval TOKEN
+```
+
+Review is read-only. A split token binds the current proposal to a particular request. A waiting or transfer response has no usable token. For ordinary trial approval omit `--approval TOKEN` and optionally specify `--server SERVER_UUID`. No command above submits broker passwords, starts a terminal or closes a trade.
+
+### Automated verification on the main PC · FIX-5
+
+Use the existing isolated product test cluster. The temporary PowerShell variable selects the test PostgreSQL port only in this terminal. The runner disables live signals, payments and the external interpreter. The focused command tests placement, lifecycle, explicit approval, concurrency, transfers and browser behavior. The second uses fresh databases for all product apps.
+
+```powershell
+$env:TRADEHUM_TEST_CLUSTER_PORT='55438'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_group_placement billing.test_trial_requests operations.test_capacity_reservations operations.test_fleet_scale operations.test_host_setup operations.test_host_transfer trading.tests.CapacityTests portal.test_browser.TemplateBrowserTests.test_owner_reviews_distribution_desktop_and_mobile portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure portal.test_browser.TemplateBrowserTests.test_registration_recovers_saved_account_after_lost_response --parallel 1 --keepdb -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 4 -v 2
+```
+
+Expect the test runner to end with **OK**. Check any skips explicitly. A missing bootstrap password requires the isolated cluster setup. If the existing development cluster is stopped after a reboot, follow the [test cluster instructions](product_platform_commands.md) and wait for PostgreSQL recovery before testing. Never point the runner at the project or production database.
+
+To check the selector on its own or reproduce the Customer access test, use the same test port and PowerShell terminal. The first command compares placement against an exhaustive reference. The second opens Chromium at desktop and mobile widths and uses the searchable customer picker.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_group_placement.LayoutTests --parallel 1 -v 2
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py billing.test_customer_access_pilot.CustomerAccessPilotBrowserTests --parallel 1 -v 2
+```
+
+### Live server · Deployment Phases 3–5
+
+PC2 remains a separate physical acceptance step. Before rollout, back up PostgreSQL and check the migration on a staging copy. Run migrations before restarting the web and Celery services. Refresh collected static assets. Check registration numbers and legacy assignments. Hosts with no creation evidence use deterministic name order after hosts with evidence. Exercise the two-machine scenarios with test accounts before authorizing live use.
+
+### Payment + email · P1–P3
+
+Payment can succeed while placement waits. Approved splits queue one owner event with email and configured Telegram deliveries. A customer waiting to enter credentials may receive the existing ready email. A submitted login follows verification and its own result notification. Test real inboxes and Telegram separately. Server names belong only in the owner workspace and its configured alerts.
+
 ## 13 December · A deleted account still holds a Windows slot
 
 1. On the main PC sign in to the [local owner panel](http://127.0.0.1:8000/controllers/hosts/). Open **Windows hosting → Windows terminal limits**. The fraction counts slots in use. Reservations and cleanup holds appear separately. A one-slot host can show **0 / 1 in use**, **0 reserved**, **1 awaiting cleanup** and **0 available** at the same time.

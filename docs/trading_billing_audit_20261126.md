@@ -1,3 +1,9 @@
+## 13 December · Whole-package placement and explicit distribution
+
+| Rule | Enforcement | Remaining acceptance |
+| --- | --- | --- |
+| One eligible server first, then registration FIFO, then pending for owner review | The capacity plan accounts for installed terminals, cleanup holds, unbound promises, pending submissions and plan limits. A request-specific approval is validated under the same admission lock. Confirmed distribution writes all reservations, the actor's billing audit and the notification records in one transaction. An unused approval cannot be used to authorize another package or owner registration. | Rehearse the historic order backfill on staging, repeat on physical hosts and verify actual inbox and Telegram delivery. |
+
 ## 12 December · Require remote login proof before activation
 
 | Rule | Enforcement | Remaining acceptance |
@@ -16,7 +22,7 @@ The owner processing screen, management command and scheduled workers share one 
 
 ## 11 December · Owner-approved free trials
 
-Catalogue and signup create a pending request. An owner decision atomically starts the trial, reserves the selected host and queues the customer's approval email. The billing tick handles deliveries and expiry. Verified paid settlement takes precedence in the queue. Paid checkout, existing active trials, and retained grants remain covered by lifecycle tests. See the [fleet register](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) for assignment and physical acceptance.
+Catalogue and signup create a pending request. An owner decision atomically starts the trial, reserves the approved layout and queues the customer's approval email. Automatic approval placement takes the first whole fit. A multi-server approval requires a reviewed proposal. Verified paid settlement takes precedence. The existing jobs handle delivery and expiry. See the [fleet register](windows_fleet_fix_register.md#free-trial-requests-and-owner-approval) for assignment and physical acceptance.
 
 ## 11 December · Paid capacity during server changes
 

@@ -8,9 +8,15 @@
 <td>{% if item.status == 'pending' %}<button type="button" data-review="{{ item.owner.email }}" data-decision="{% url 'trial-decision' item.pk %}" data-servers="{% url 'trial-servers' item.pk %}">Review</button>{% else %}—{% endif %}</td></tr>
 {% empty %}<tr><td colspan="9">No requests match these filters.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' %}</div>
 <dialog id="trial-review" class="panel-edit-dialog" aria-labelledby="trial-title"><header><h2 id="trial-title">Review free trial</h2><button type="button" class="edit-close" data-close aria-label="Close">×</button></header><div class="panel-edit-body"><p class="edit-subject" data-customer></p><form>{% csrf_token %}
-<label>Find a server <input type="search" data-host-search placeholder="Server name"></label>
-<label>Assign server <select name="server"><option value="">Automatic · most available slots</option></select></label>
+<div data-single><label>Find a server <input type="search" data-host-search placeholder="Server name"></label>
+<label>Assign server <select name="server"><option value="">Automatic · earliest eligible server</option></select></label></div>
 <button type="button" data-more hidden>More servers</button>
+<div data-distribution hidden>
+  <p>No single server fits this trial. You can approve all slots together across these servers.</p>
+  <ol data-layout></ol>
+  <p data-progress></p>
+  <button type="submit" name="action" value="split" class="primary">Approve across multiple servers</button>
+</div>
 <div class="actions"><button name="action" value="approve" class="primary">Approve &amp; auto-assign</button><button name="action" value="decline">Decline trial</button></div></form>
 <p role="status" aria-live="polite" data-result></p></div></dialog></main>
-<script defer src="{% static 'portal/trials.js' %}"></script>{% endblock %}
+<script defer src="{% static 'portal/trials.js' %}?v=placement2"></script>{% endblock %}

@@ -127,7 +127,7 @@ def sign_out(request):
 @require_http_methods(["GET","POST"])
 @authenticated
 @sensitive_variables("setup_password")
-def accounts(request, *, setup_password=None):
+def accounts(request, *, setup_password=None, placement_approval=None):
     if request.method == "POST":
         from trading.services import create_draft_account
         try:
@@ -137,7 +137,8 @@ def accounts(request, *, setup_password=None):
                 raise ValidationError('Select an available broker')
             if not Broker.objects.filter(name__iexact=data['broker'].strip(),active=True).exists():
                 raise ValidationError('Select an available broker added by your administrator')
-            obj,created=create_draft_account(request.user,data,setup_password=setup_password)
+            obj,created=create_draft_account(request.user,data,setup_password=setup_password,
+                                             placement_approval=placement_approval)
         except (ValueError,TypeError,ValidationError) as exc:
             detail="; ".join(exc.messages) if isinstance(exc,ValidationError) else "Invalid JSON account metadata"
             if getattr(exc, 'code', '') == 'registration_request_used':

@@ -1,3 +1,17 @@
+## 13 December · Windows account placement
+
+### Local PC · FIX-4.1a–c, FIX-4.2 and FIX-5.1–5.3
+
+The [fleet register](windows_fleet_fix_register.md) records the plan and [operator instructions](project_commands.md) cover the two reviews and registration. Existing capacity is protected. New groups wait for a single eligible server in registration order. An owner may approve one specific multi-server layout when no single machine fits. Active installations stay in place until an authorized transfer. The 93-test local run passed, including the CLI, Chromium, a 26-machine synthetic trial and database contention. See the [handoff](current_project_handoff.md) for wider test and rollout status.
+
+### Live server · Deployment Phases 3–5
+
+Next verify the worker software and cleanup on PC2. Then check real two-machine placement, transfer and release in a controlled test, first with one full-fit server and then with one spare place on each. Review historic host order on a staging copy before production migration. The database benchmark provides no MT5 startup or signal-to-order timing. Production rollout and target VPS load testing remain separate.
+
+### Payment + email · P1–P3
+
+Recheck actual email and Telegram receipt after a test approval. Use test subscriptions for waiting, expiry and upgrade, with replay of a payment notification. Real provider checkout and delivery remain open. No change to the broker execution or research gates. MetaApi, Android and ML remain separate.
+
 ## 13 December · Deployment Phase 3, remote account deletion
 
 **Local PC** · The local gateway was refreshed. Cleanup holds, reservations and usage are shown separately. The host-specific package was exported and validated. The physical PC2 acceptance remains open. Confirm the updated worker reports its release, removes the deleted account’s private runtime, acknowledges the held slot and leaves the shared worker running. Verify admission afterward without assuming an unused slot stays free if a queue exists.

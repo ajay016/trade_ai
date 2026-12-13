@@ -1,4 +1,5 @@
 """Customer trial requests, owner decisions and atomic fleet reservations."""
+from collections import Counter
 from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -6,9 +7,11 @@ from django.core.exceptions import ValidationError
 from django.db import OperationalError, transaction
 from django.db.models import Case, CharField, F, Value, When
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 
 from operations.capacity import accepting_hosts, booking_plan, eligible_hosts, lock_pool, reconcile
 from operations.models import CapacitySettings, TrialNotification, TrialRequest, WindowsSeat
+from operations.placement import choose
 from .models import BillingAudit, BillingPolicy, PackageVersion, Subscription
 from .services import root_required
 
@@ -71,16 +74,26 @@ def request_trial(owner, package_id, at=None, *, requested_slots=None):
     return item
 
 
-def available_hosts(slots, at=None):
+def trial_options(slots, at=None, *, request=None):
     now = at or timezone.now()
-    hosts = list(eligible_hosts().order_by('pk'))
+    hosts = list(eligible_hosts().order_by('registration_order'))
     plan = booking_plan(hosts, now)
-    return sorted(((h, plan.free[h.pk]) for h in hosts if plan.free.get(h.pk, 0) >= slots),
-                  key=lambda pair: (-pair[1], pair[0].pk))
+    choices = [(h, plan.free[h.pk]) for h in hosts if plan.free.get(h.pk, 0) >= slots]
+    split = None
+    if not choices and request:
+        proposed = choose(slots, plan.free, Counter(), Counter(), review=True)
+        if proposed.state == 'split':
+            split = {'servers': proposed.snapshot(hosts), 'token': proposed.token(
+                ['trial',request.pk,request.owner_id,request.package_id])}
+    return choices, split
+
+
+def available_hosts(slots, at=None):
+    return trial_options(slots, at)[0]
 
 
 @transaction.atomic
-def decide(actor, pk, action, host_id=None, *, days=None, at=None):
+def decide(actor, pk, action, host_id=None, *, days=None, at=None, split_token=None):
     root_required(actor)
     if action not in ('approve', 'decline'):
         raise ValidationError('Choose approve or decline.')
@@ -115,19 +128,36 @@ def decide(actor, pk, action, host_id=None, *, days=None, at=None):
         # First satisfy existing paid demand under the same admission lock.
         state = reconcile(now)
         free = state[0] if state else {}
-        hosts = [h for h in accepting_hosts(now) if free.get(h.pk, 0) >= item.slots
-                 and (host_id is None or str(h.pk) == str(host_id))]
-        if not hosts:
-            raise ValidationError('No eligible server has enough free slots. This trial request is still pending.')
-        host = min(hosts, key=lambda h: (-free[h.pk], h.pk))
+        eligible = list(accepting_hosts(now).order_by('registration_order'))
+        if split_token is not None:
+            proposed = choose(item.slots, {h.pk:free.get(h.pk,0) for h in eligible}, Counter(), Counter(), review=True)
+            if (host_id or proposed.state != 'split' or not constant_time_compare(
+                    proposed.token(['trial',item.pk,item.owner_id,item.package_id]), split_token)):
+                raise ValidationError('The proposed distribution changed. Review this trial again.')
+            layout = proposed.layout
+            host = next(h for h in eligible if h.pk in layout)
+        else:
+            host = next((h for h in eligible if free.get(h.pk, 0) >= item.slots
+                         and (host_id is None or str(h.pk) == str(host_id))), None)
+            if not host:
+                raise ValidationError('No eligible server has enough free slots. This trial request is still pending.')
+            layout = {host.pk:item.slots}
         sub = sub or Subscription(owner=owner, package=item.package, slots=item.slots)
         sub.approved_trial_slots = item.slots
         sub.trial_start, sub.trial_end = now, now + timedelta(days=duration)
         sub.save()
         item.host, item.host_label = host, host.display_name or host.name
-        WindowsSeat.objects.bulk_create([WindowsSeat(owner=owner, host=host) for _ in range(item.slots)])
+        item.host_layout = {str(key):n for key,n in layout.items()}
+        WindowsSeat.objects.bulk_create([WindowsSeat(owner=owner,host_id=key)
+                                         for key,n in layout.items() for _ in range(n)])
+        if split_token is not None:
+            from operations.distribution import record_distribution
+            rows = proposed.snapshot(eligible)
+            labels = ', '.join(row['label'] for row in rows)
+            item.host_label = labels if len(labels) <= 100 else f'{len(layout)} servers'
+            record_distribution(actor, sub, rows, now, request_id=item.pk, kind='trial')
         BillingAudit.objects.create(actor=actor, subscription=sub, action='trial_granted',
-                                    after={'host':str(host.pk),'slots':item.slots,'trial_end':sub.trial_end.isoformat()})
+                                    after={'host':str(host.pk),'layout':item.host_layout,'slots':item.slots,'trial_end':sub.trial_end.isoformat()})
         TrialNotification.objects.get_or_create(request=item, kind='approved', destination=owner.email,
                                                 defaults={'retry_at':now})
         from .background import request_work

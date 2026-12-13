@@ -111,15 +111,17 @@ class ReservationTests(TransactionTestCase):
         self.sub.slots=4
         self.sub.save(update_fields=['slots','package'])
         self.pay()
-        account,_=create_draft_account(self.user,paid_payload())
-        reserve(self.root,account.pk,self.template.pk)
         self.client.force_login(self.root)
         def summary():
             page=self.client.get('/controllers/capacity/')
             row=next(r for r in page.context['customer_rows'] if r['user']==self.user)
             return (row['limit'],row['registered'],row['can_add'],row['waiting'])
-        self.assertEqual(summary(),(4,1,2,1))
+        self.assertEqual(summary(),(4,0,0,4))
+        with self.assertRaises(ValidationError):
+            create_draft_account(self.user,paid_payload())
         resize_host(self.root,self.host.name,6,5)
+        account,_=create_draft_account(self.user,paid_payload())
+        reserve(self.root,account.pk,self.template.pk)
         self.assertEqual(summary(),(4,1,3,0))
         self.assertEqual(WindowsSeat.objects.count(),3)  # Capacity increase wakes the allocator after commit.
         self.host.enabled=False
@@ -130,7 +132,7 @@ class ReservationTests(TransactionTestCase):
         resize_host(self.root, self.host.name, 1, 2)
         inv = self.pay()
         self.assertTrue(inv.paid_at)
-        self.assertEqual(WindowsSeat.objects.count(), 1)
+        self.assertEqual(WindowsSeat.objects.count(), 0)
         self.assertTrue(CapacityNotice.objects.filter(stage='payment', resolved_at=None).exists())
         resize_host(self.root, self.host.name, 2, 1)
         reconcile()
@@ -150,7 +152,7 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(result.context['counts'],{'waiting':2,'paid':1})
         customer,=result.context['customers']
         self.assertEqual((customer.email,customer.needed,customer.reserved,customer.in_use),
-                         (self.user.email,1,1,0))
+                         (self.user.email,2,0,0))
         self.assertIsNotNone(customer.receipt.paid_at)
         self.assertContains(result,'Account addition')
         result=self.client.get(url,{'email':self.other.email})
@@ -184,7 +186,10 @@ class ReservationTests(TransactionTestCase):
         BrokerTerminalTemplate.objects.create(host=extra, broker='*', actor=self.root, size=100)
         sync(extra.pk, agent.pk, b'{"action":"list"}')
         self.assertEqual(WindowsSeat.objects.filter(host=self.host,owner=self.user).count(), 2)
-        self.assertEqual(WindowsSeat.objects.filter(host=extra,owner=self.other).count(), 3)
+        self.assertFalse(WindowsSeat.objects.filter(host=extra,owner=self.other).exists())
+        self.assertFalse(CapacityDelivery.objects.filter(channel='ready_email').exists())
+        resize_host(self.root,extra.name,10,3)
+        self.assertEqual(WindowsSeat.objects.filter(host=extra,owner=self.other).count(), 10)
         reconcile()
         with patch('operations.capacity_alerts.send_mail', side_effect=ConnectionRefusedError('offline')):
             deliver()
@@ -199,9 +204,10 @@ class ReservationTests(TransactionTestCase):
         self.assertIn('/accounts/new/', ready[0].alternatives[0].content)
         account, _ = create_draft_account(self.other, paid_payload())
         self.assertTrue(WindowsSeat.objects.filter(host=extra, account=account).exists())
-        self.assertTrue(CapacityNotice.objects.filter(owner=self.other,stage='payment',resolved_at=None).exists())
+        self.assertFalse(CapacityNotice.objects.filter(owner=self.other,stage='payment',resolved_at=None).exists())
 
     def split_paid_reservations(self):
+        from .distribution import review, distribute
         from worker_gateway.models import HostConnection, Worker
         resize_host(self.root,self.host.name,1,2)
         host = register_host('second-node','mt5_readonly',1,1)
@@ -209,6 +215,10 @@ class ReservationTests(TransactionTestCase):
         BrokerTerminalTemplate.objects.create(host=host,broker='*',actor=self.root,size=100)
         host.heartbeat_at=self.now
         host.save(update_fields=['heartbeat_at'])
+        self.pay()
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
+        item = CapacityNotice.objects.get(owner=self.user, stage='payment',resolved_at=None)
+        distribute(self.root, item.pk, review(self.root, item.pk)['token'])
         return host
 
     def test_refund_with_access_revoked_removes_both_bookings_and_suppresses_wait_email(self):
@@ -216,7 +226,6 @@ class ReservationTests(TransactionTestCase):
         from .capacity import notice
         from decimal import Decimal
         host = self.split_paid_reservations()
-        self.pay()
         invoice=self.sub.invoices.get()
         self.assertEqual(set(WindowsSeat.objects.values_list('host_id',flat=True)),{self.host.pk,host.pk})
         notice(self.user.pk,'account',1,self.now)
@@ -241,7 +250,6 @@ class ReservationTests(TransactionTestCase):
         from billing.commercial import cancel_subscription
         from .capacity import notice
         self.split_paid_reservations()
-        self.pay()
         self.sub.refresh_from_db()
         cancel_subscription(self.user,self.sub.pk)
         reconcile()
@@ -269,7 +277,6 @@ class ReservationTests(TransactionTestCase):
     def test_two_host_grace_retains_existing_places_until_interval_ends(self):
         from billing.models import BillingPolicy
         self.split_paid_reservations()
-        self.pay()
         before=set(WindowsSeat.objects.values_list('id','host_id'))
         self.sub.refresh_from_db()
         BillingPolicy.objects.update_or_create(pk=1,defaults={'automatic_grace_days':1})
@@ -408,7 +415,7 @@ class ReservationTests(TransactionTestCase):
             self.assertNotContains(page, 'updated-password')
             job = PendingAccountSetup.objects.get(account=account)
             self.assertNotIn(b'synthetic-password', bytes(job.protected_details))
-            host = register_host('new-worker', 'mt5_readonly', 1, 1)
+            host = register_host('new-worker', 'mt5_readonly', 2, 1)
             BrokerTerminalTemplate.objects.create(host=host, broker='*', actor=self.root, size=100)
             reconcile()
             self.assertFalse(WindowsSeat.objects.filter(host=host).exists())
@@ -677,8 +684,12 @@ class ReservationTests(TransactionTestCase):
         host.heartbeat_at = timezone.now()
         host.save(update_fields=['heartbeat_at'])
         reconcile()
+        self.assertFalse(WindowsSeat.objects.filter(account=account).exists())
+        self.assertEqual(WindowsSeat.objects.filter(host=self.host, owner=self.user).count(), 2)
+        resize_host(self.root,host.name,2,1)
+        reconcile()
         self.assertEqual(WindowsSeat.objects.get(account=account).host, host)
-        self.assertEqual(WindowsSeat.objects.filter(host=self.host, owner=self.user).count(), 1)
+        self.assertEqual(WindowsSeat.objects.filter(host=host, owner=self.user).count(), 2)
         self.assertFalse(TerminalPreparation.objects.filter(account=account).exists())
 
     def test_unassigned_paid_request_drops_staged_secret_on_payment_hold(self):
@@ -726,7 +737,7 @@ class ReservationTests(TransactionTestCase):
         self.assertContains(self.client.post(url, {'action':'resume-admission'}, follow=True), 'Ready for assignments')
         self.assertTrue(accepting_hosts().filter(pk=self.host.pk).exists())
 
-    def test_concurrent_reconciliation_allocates_one_new_place_to_oldest_submitted_account(self):
+    def test_concurrent_reconciliation_defers_both_submissions_until_package_fits(self):
         from cryptography.fernet import Fernet
         from .models import PendingAccountSetup
         from .pending_setup import process_pending
@@ -752,6 +763,12 @@ class ReservationTests(TransactionTestCase):
             with ThreadPoolExecutor(max_workers=3) as pool:
                 list(pool.map(run, [reconcile]*3))
                 list(pool.map(run, [process_pending]*3))
-            self.assertEqual((occupied(host), occupied(self.host)), (1, 2))
-            self.assertEqual(PendingAccountSetup.objects.get(pk=a.pk).state, 'verifying')
+            self.assertEqual((occupied(host), occupied(self.host)), (0, 2))
+            self.assertEqual(PendingAccountSetup.objects.get(pk=a.pk).state, 'waiting')
             self.assertEqual(PendingAccountSetup.objects.get(pk=b.pk).state, 'waiting')
+            resize_host(self.root,host.name,2,1)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                list(pool.map(run, [reconcile]*3))
+                list(pool.map(run, [process_pending]*3))
+            self.assertEqual((occupied(host), occupied(self.host)), (2, 2))
+            self.assertEqual(PendingAccountSetup.objects.filter(pk__in=[a.pk,b.pk],state='verifying').count(),2)

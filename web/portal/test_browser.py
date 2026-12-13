@@ -22,6 +22,45 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
+    def test_owner_reviews_distribution_desktop_and_mobile(self):
+        from billing.models import BillingPolicy
+        from billing.trials import request_trial
+        from billing.services import issue_invoice, settle_verified_invoice
+        from operations.models import WindowsSeat
+        from operations.test_group_placement import add_host
+        def seed():
+            for i in range(4):
+                add_host(self.owner, f'group-{i}', 1)
+            buyer = get_user_model().objects.create_user('buyer', 'buyer@example.test')
+            sub = Subscription.objects.create(owner=buyer, package=self.package, slots=2)
+            invoice = issue_invoice(sub.pk)
+            settle_verified_invoice(invoice.pk, 'fixture-group', invoice.amount, invoice.currency, timezone.now())
+            BillingPolicy.objects.update_or_create(pk=1,defaults={'trial_account_limit':2})
+            trial = get_user_model().objects.create_user('trialist', 'trialist@example.test')
+            request_trial(trial, self.package.pk)
+        self.db(seed)
+        self.login('owner')
+        self.go('/controllers/hosting/')
+        self.page.get_by_role('link', name='Review allocation').click()
+        action = self.page.get_by_role('button', name='Allocate across multiple servers')
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width, 'height':850})
+            expect(action).to_be_visible()
+            expect(self.page.locator('main tbody')).to_contain_text('group-0')
+            expect(self.page.locator('main tbody')).to_contain_text('group-1')
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'))
+        action.click()
+        expect(self.page.locator('#waiting-customers')).to_contain_text('No waiting customers')
+        self.go('/users/free-trials/')
+        self.page.locator('button[data-review]').click()
+        modal = self.page.locator('#trial-review')
+        expect(modal.locator('[data-layout]')).to_contain_text('group-2')
+        expect(modal.locator('[data-layout]')).to_contain_text('group-3')
+        modal.get_by_role('button',name='Approve across multiple servers').click()
+        expect(modal.locator('[data-result]')).to_contain_text('Trial approved')
+        self.assertEqual(self.db(lambda: WindowsSeat.objects.count()), 4)
+
     def test_remote_lookup_failure_and_success_refresh_without_activation(self):
         from operations.fleet import register_host
         from operations.models import BrokerEnrollment
