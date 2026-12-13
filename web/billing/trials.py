@@ -34,8 +34,8 @@ def pending():
 
 def queue_alerts(item, now):
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
-    addresses = get_user_model().objects.filter(is_superuser=True, is_active=True).values_list('email', flat=True)
-    destinations = {('owner_email', email.strip().lower()) for email in [*addresses, *config.extra_emails.split()] if email.strip()}
+    from operations.capacity_alerts import recipients
+    destinations = {('owner_email', email) for email in recipients(config)}
     if config.telegram_enabled:
         destinations.add(('telegram', 'configured chat'))
     TrialNotification.objects.bulk_create([TrialNotification(request=item, kind=kind, destination=dest, retry_at=now)

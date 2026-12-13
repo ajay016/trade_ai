@@ -115,6 +115,13 @@ class TradingAccount(models.Model):
         return cls.objects.all() if user.is_superuser else cls.objects.filter(owner=user)
 
 
+class PartnerAdmission(models.Model):
+    """Preflight evidence only. It must never authorize trading or bind a client."""
+    account = models.OneToOneField(TradingAccount, primary_key=True, on_delete=models.CASCADE)
+    client_uid = models.UUIDField(db_index=True)
+    checked_at = models.DateTimeField()
+
+
 class ExnessClientClaim(models.Model):
     # Persists when a trading account is removed so re-registration cannot reset attribution.
     client_uid = models.UUIDField(primary_key=True)

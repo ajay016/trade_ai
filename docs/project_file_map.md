@@ -10320,3 +10320,13 @@ Rule owners: portal/tables.py (stable database paging and independent page URL p
 ## Native Linux service names · 12 December
 
 The five named units in `deploy/linux/` own native process identity and launch configuration; `deploy/central.py` selects each role. The Linux service contract documents installation, legacy instance conflicts and the routine update command. Coverage: `deploy/linux/test_service_units.py`. Application data and API routes have no migration for this change.
+
+## 13 December · Partner admission and owner hosting controls
+
+| Rule owner | Callers, UI and persistence | Regression coverage |
+| --- | --- | --- |
+| `web/trading/admission.py`, `exness_report.py`, `partner_verification.py` | Three paths into screening via registration service, type correction and legacy deferred dispatch. Two ingress surfaces for registration, the API and Add account. Connection details suppress duplicate waiting notices. `PartnerAdmission` is provisional only. A fresh response and verified broker login still drive the permanent claim. | `trading.test_admission`, partner verification, identity, deferred capacity and registration browser checks |
+| `web/portal/hosting_overview.py`, `views.host_setup` | Windows terminal limits and Servers & waiting customers. Three independently paged tables. Hosting partials, `hosting_tables.css` and `host_reload.js`. No changes to FIFO eligibility. | 37-server browser fixture, release after cleanup, capacity reservations |
+| `web/operations/notifications.py` | Notification settings, legacy capacity dashboard and CLI share validation and audit. Owner sidebar, dedicated form, dialog styles and script. Two producers and two delivery paths for capacity and free trial alerts. | `operations.test_notifications`, reservation and trial delivery suites, desktop/mobile settings and rejection dialogs |
+
+See [billing effects](billing_change_impact.md#13-december--customer-admission-and-owner-alerts).

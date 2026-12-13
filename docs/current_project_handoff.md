@@ -1,6 +1,26 @@
-## 13 December · Open owner panel requests
+## 13 December · Exness registration and local retest
 
-[FIX-1.4 and FIX-1.5](windows_fleet_fix_register.md#13-december--owner-panel-follow-up) remain open for a wider paginated terminal limits table and a dedicated notification settings page with modal feedback. No UI or allocation change was requested for this check. At 17:46 Dhaka time the limits page query returned zero in use, zero reserved, one overdue cleanup and zero available for PC2. The main PC had three of three in use. One paid shortage remained open. A current PC2 heartbeat does not confirm cleanup.
+### Local PC
+
+**FIX-1.6.** The reported real MT5 login was on the partner report, but its Exness client profile already had a proven owner on another TradeHum login. Previously the capacity wait took precedence over verification. Now the first-level report and existing client claims are checked before a real customer registration can create a draft, store credentials or consume a reservation. Report failures are retryable. A matching preliminary report cannot grant trading or establish permanent ownership. The provisional exclusion is 15 minutes. MT5 login proof and the second report check remain required. Unverified waiting customers are checked against proven claims again before provisioning. A failed untouched draft returns its seat to the subscriber. Owner and demo rules are unchanged.
+
+**FIX-1.4 and FIX-1.5.** [Windows terminal limits](http://127.0.0.1:8000/controllers/hosts/) and [Servers & waiting customers](http://127.0.0.1:8000/controllers/hosting/) use full-width tables with stable paging, filters and separate slot counts. [Notification settings](http://127.0.0.1:8000/controllers/notifications/) under Connections & delivery handles owner alerts for hosting and free trials. Confirmation, validation and delivery feedback use in-page dialogs. CLI equivalents are in [project commands](project_commands.md).
+
+**Local operator work.** Applied operations 0045 and trading 0011 to the local development database. Removed 35 records belonging to the requested sandbox customer including the tester grants, session, settlement, pending setup and unverified claim. No installed terminal or assigned seat existed for that draft. Rechecked the customer identity and references after the transaction. Unrelated profiles, subscriptions and the original Exness ownership claim remain. Reloaded the four local Celery workers. The local gateway and terminals were left running. All seven modified static assets served on port 8000 matched their source hashes.
+
+**Verification.** The native suite passed 3,576 tests. The full Django run with five processes ran 1,503 tests in 4,461.734 seconds with 11 failures, 6 errors and 2 skips. The original run overlapped development. Fixed offline eligibility fixtures and filtering. Timeouts under load affected login navigation, replay, setup and other tests. All 17 failed cases were included in a fresh serial run of 29 tests, which passed 28 and caught mobile overflow with a long database name. After fixing it, both hosting browser cases and the opt-in disposable Windows MT5 cleanup test passed (3/3). The Linux-only collector check passed separately in Docker. All original failures and skips have passing reruns. No single clean rerun of the whole suite. Additional focused checks covered the ownership change during a capacity wait, repeat submission, alert permissions and mobile rejection dialogs. Windows PowerShell parsed all 18 guide blocks. The release, local web health, migrations, JS syntax and Git whitespace checks were inspected. No broker login or trade was performed for these checks.
+
+To repeat from PowerShell at the repository root with the local test cluster running, use `.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 1 -v 2`. This uses a fresh isolated database and avoids parallel load. For the Linux-only offline check use `docker compose exec -T web python web/manage.py test operations.test_linux_collector -v 2`. The Windows cleanup acceptance needs a separately verified, signed, blank terminal template in `SIGNALDESK_TEST_MT5_BASE`. For native tests use `$env:PYTHONPATH='src;web/scripts'` in a fresh PowerShell to expose project imports for that window, then `.\venv\Scripts\python.exe -m unittest discover -s tests -q`.
+
+**Deployment Phase 3 remains open.** Use the local, ignored `data/product_platform/pc2-ready/PC2-Setup.md` on the main PC. The staged installer checksum and all 602 Python files matched. This change does not publish it or reinstall PC2. At inspection the main PC was full, and PC2 had zero accounts in use and one cleanup blocking its only slot. Re-enroll the existing machine, verify the cleanup and approved template, then check reservation and MT5 login with a distinct eligible profile. Keep automation disabled for that test.
+
+### Live server
+
+No deployment or live broker acceptance performed. Apply both migrations with the updated code and refresh static assets and long-running processes on the next authorized deployment.
+
+### Payment + email
+
+Re-enroll the local test email under Customer management → Customer access → Sandbox subscription testers before checkout. Use a new sandbox invoice. Delivery tests used local email capture and a simulated Telegram provider. No external test messages were sent. The local web service lacked the Telegram bot token at inspection. No provider records or backups were erased.
 
 ## 13 December · Windows account interruptions
 

@@ -1,0 +1,25 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/notifications.css' %}">{% endblock %}
+{% block panel_body %}<main id="content" class="delivery-settings">
+<header class="page-heading"><div><h1>Notification settings</h1><p>Choose who receives alerts for hosting requests and free trials.</p></div></header>
+{% for message in messages %}<p role="alert" class="notice">{{ message }}</p>{% endfor %}
+<form method="post" data-alert-settings>{% csrf_token %}<input type="hidden" name="revision" value="{{ revision }}">
+<section class="panel">
+<header><h2>Email</h2><label>{{ form.email_enabled }} Send email alerts</label></header>
+<p>Active owners receive alerts automatically when email is on.</p>
+<div class="owner-addresses">{% for address in owners %}<span class="badge">{{ address }}</span>{% empty %}No owner email configured.{% endfor %}</div>
+<label for="id_extra_emails">Additional email recipients</label>
+{{ form.extra_emails }}
+<small>Enter one address per line, up to 20. Commas and semicolons also work.</small>
+<button type="button" data-test-channel="email">Send test email</button>
+</section>
+<section class="panel">
+<header><h2>Telegram</h2><label>{{ form.telegram_enabled }} Send Telegram alerts</label></header>
+<p>{% if token_ready %}Bot token configured. Add the bot to your destination chat and allow it to post messages.{% else %}Configure <code>WEB_CAPACITY_TELEGRAM_BOT_TOKEN</code> before turning on Telegram alerts.{% endif %}</p>
+<label for="id_telegram_chat">Telegram chat ID</label>{{ form.telegram_chat }}
+<small>Use the numeric chat ID. Include the leading minus sign for a group.</small>
+<button type="button" data-test-channel="telegram">Send Telegram test</button>
+</section>
+<div class="panel delivery-actions"><p>Tests use saved settings. These choices do not change emails sent to customers.</p>
+<button type="submit" class="primary">Save settings</button></div>
+</form></main><script src="{% static 'portal/notifications.js' %}" defer></script>{% endblock %}

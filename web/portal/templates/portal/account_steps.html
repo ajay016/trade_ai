@@ -1,7 +1,7 @@
 {% load presentation %}
 <div data-account-fields data-connection-stamp="{{ connection_stamp }}">
 {% if pending_setup %}<section class="notice" role="status"><strong>{{ pending_setup.display_state }}</strong><p>{{ pending_message }}</p></section>{% endif %}
-  {% if account.effective_partner_status %}
+  {% if account.effective_partner_status and pending_setup.state != 'waiting' %}
   <section id="partner-check" aria-labelledby="partner-heading">
     {% with proof=account.partner_feedback %}
     <div class="affiliation-panel" data-partner-result="{{ account.pk }}" data-state="{{ proof.state }}">

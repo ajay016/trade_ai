@@ -1,0 +1,17 @@
+.delivery-settings {width:min(100%,72rem);margin-inline:auto}
+.delivery-settings form {display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))}
+.delivery-settings .panel {min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1rem;padding:clamp(1rem,2vw,1.65rem);overflow-wrap:anywhere}
+.delivery-settings header,.delivery-settings .delivery-actions {display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;width:100%}
+.delivery-settings .delivery-actions {grid-column:1/-1;background:#131519;color:#f1eedb}
+.delivery-settings .delivery-actions p {color:inherit;max-width:62ch}
+.delivery-settings .delivery-actions .primary {background:#cdf22b;color:#111}
+.delivery-settings form :is(h2,p) {margin:0}
+.delivery-settings form :is(textarea,input[type=text]) {display:block;width:100%;max-width:100%;margin:0}
+.delivery-settings textarea {resize:vertical;min-height:7.5rem}
+.delivery-settings .owner-addresses {display:flex;gap:.35rem;flex-wrap:wrap;max-width:100%}
+.delivery-settings .badge {white-space:normal;overflow-wrap:anywhere}
+.delivery-settings label {display:flex;align-items:center;gap:.55rem;font-weight:650}
+.delivery-settings button[data-test-channel] {margin-top:auto}
+.delivery-settings small,.delivery-settings p {line-height:1.55}
+.delivery-settings [data-field-error] {font-weight:700;color:var(--desk-danger)}
+.delivery-settings [aria-invalid] {outline:2px solid var(--desk-danger)}

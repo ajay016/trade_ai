@@ -1,4 +1,5 @@
 import hashlib
+from uuid import uuid4
 import hmac
 import json
 from datetime import timedelta
@@ -63,7 +64,8 @@ class CryptoTests(TestCase):
         self.assertIsNotNone(self.invoice.paid_at)
         self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
         self.assertTrue(CapacityNotice.objects.filter(owner=self.user, stage='payment').exists())
-        with self.settings(ACCOUNT_FINGERPRINT_KEY=KEY), self.assertRaises(ValidationError) as wait:
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid4()), \
+                self.settings(ACCOUNT_FINGERPRINT_KEY=KEY), self.assertRaises(ValidationError) as wait:
             create_draft_account(self.user, paid_payload())
         self.assertEqual(wait.exception.message, 'We’ll email you as soon as you can add your MT5 account. There’s nothing you need to do in the meantime.')
         self.assertTrue(CapacityNotice.objects.filter(owner=self.user, stage='account').exists())
@@ -403,7 +405,8 @@ class CryptoTests(TestCase):
         self.assertIsNotNone(other_sub.profit_started_at)
         from trading.services import create_draft_account
         from trading.tests import KEY, paid_payload
-        with self.settings(ACCOUNT_FINGERPRINT_KEY=KEY, CAPACITY_HOSTLESS_FIXTURE=False), self.assertRaisesMessage(
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid4()), \
+                self.settings(ACCOUNT_FINGERPRINT_KEY=KEY, CAPACITY_HOSTLESS_FIXTURE=False), self.assertRaisesMessage(
             ValidationError, 'We’ll email you as soon as you can add your MT5 account.'
         ):
             create_draft_account(self.other, paid_payload())

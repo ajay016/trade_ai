@@ -1,4 +1,5 @@
 import uuid
+from unittest.mock import patch
 from datetime import timedelta
 from django.test import TestCase, Client, override_settings
 from django.contrib.auth import get_user_model
@@ -76,7 +77,10 @@ class WorkspaceTests(TestCase):
         broker,_=Broker.objects.get_or_create(name='Exness')
         self.client.force_login(self.a)
         body=dict(label='New account',broker_id=str(broker.pk),server='Exness-MT5Real8',login='123456',environment='live',request_id=str(uuid.uuid4()))
-        for _ in range(2):self.client.post('/actions/account/',body)
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid.uuid4()) as report:
+            for _ in range(2):
+                self.client.post('/actions/account/',body)
+        report.assert_called_once()
         self.assertEqual(TradingAccount.objects.filter(label='New account').count(),1)
         self.assertContains(self.client.get('/accounts/'),'New account')
 

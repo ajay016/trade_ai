@@ -16,8 +16,15 @@ from .models import TradingAccount
 def create_draft_account(owner, data, at=None, *, setup_password=None, placement_approval=None):
     from operations.capacity import notice
     from django.utils import timezone
+    from .admission import NeedsReport, screen
     try:
-        return _create_draft_account(owner, data, at, setup_password, placement_approval)
+        try:
+            return _create_draft_account(owner, data, at, setup_password, placement_approval)
+        except NeedsReport as request:
+            # The validation transaction has ended. Do not hold the fleet lock
+            # while fetching the report. Replay every local check on return.
+            proof = screen(*request.identity)
+            return _create_draft_account(owner, data, at, setup_password, placement_approval, proof=proof)
     except ValidationError as exc:
         if getattr(exc, 'code', '') == 'windows_capacity_full':
             # Keep the incident after the rejected registration transaction rolls back.
@@ -28,7 +35,7 @@ def create_draft_account(owner, data, at=None, *, setup_password=None, placement
 
 @sensitive_variables("setup_password")
 @transaction.atomic
-def _create_draft_account(owner, data, at, setup_password, placement_approval=None):
+def _create_draft_account(owner, data, at, setup_password, placement_approval=None, *, proof=None):
     """Register an identified account and reserve or queue its Windows capacity."""
     expected={"label","broker","server","login","environment","request_id"}
     if not isinstance(data,dict) or set(data)!=expected:
@@ -107,6 +114,16 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
         raise ValidationError("Account identity is already registered")
     from .identity_claims import reserve_key, assign
     from operations.capacity import seat_for_registration
+    claim_key=reserve_key(canonical['server'],canonical['login'],now=at)
+    candidate = None
+    if canonical['environment'] == 'live' and not owner.is_superuser:
+        from .admission import NeedsReport, check_owner
+        if not proof:
+            raise NeedsReport(canonical['broker'], canonical['server'], fingerprint)
+        if not hmac.compare_digest(proof[0], fingerprint):
+            raise ValidationError('Account details changed. Please submit again.')
+        candidate = proof[1]
+        check_owner(candidate, owner.pk)
     deferred = False
     try:
         seat = seat_for_registration(owner, at, paid_subscription=paid_subscription,
@@ -116,7 +133,6 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
             raise
         deferred = True
         seat = None
-    claim_key=reserve_key(canonical['server'],canonical['login'],now=at)
     try:
         with transaction.atomic():
             account=TradingAccount.objects.create(owner=owner,label=canonical["label"],broker=data["broker"].strip(),
@@ -124,6 +140,10 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
                 partner_status='pending' if data['environment']=='live' and not owner.is_superuser else '',
                 pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest,identity_claim_key=claim_key)
             assign(claim_key,account,now=at)
+            if candidate:
+                from django.utils import timezone
+                from .models import PartnerAdmission
+                PartnerAdmission.objects.create(account=account, client_uid=candidate, checked_at=timezone.now())
             if seat:
                 seat.account = account
                 seat.save(update_fields=['account'])

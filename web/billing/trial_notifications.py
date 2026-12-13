@@ -3,11 +3,13 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
 from operations.models import TrialNotification
-from operations.capacity_alerts import send_telegram
+from operations.capacity_alerts import send_telegram, allowed_destination
 
 
 def transmit(row):
     from .trials import requests
+    if row.kind != 'approved' and not allowed_destination(row.kind, row.destination):
+        return False
     item = requests().get(pk=row.request_id)
     origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
     if row.kind == 'approved':

@@ -4,22 +4,37 @@
 <a class="button" href="{% url 'host-pairing' %}{% if request.GET.machine %}?machine={{ request.GET.machine|urlencode }}{% endif %}">Connect a Windows worker</a></div>
 <script src="{% static 'portal/hosting_bookmarks.js' %}" defer></script>
 <p data-machine-feedback role="status" tabindex="-1" hidden></p>
-<section class="panel"><h2 id="section-machines">Your machines</h2>
+<section class="panel fleet-list"><h2 id="section-machines">Your machines <span class="badge">{{ paging.count }}</span></h2>
+<form method="get" class="table-filters" action="#section-machines">
+{% if request.GET.machine %}<input type="hidden" name="machine" value="{{ request.GET.machine }}">{% endif %}
+{% include 'portal/hosting/search.html' with page=paging %}
+<button class="primary">Apply filters</button><a class="button" href="{% url 'host-setup' %}">Reset</a></form>
 <div class="table-scroll"><table class="data-table">
-<thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th><th>Machine</th><th>Terminal slots</th><th>Concurrent checks</th><th>Latest heartbeat</th><th>Configuration</th></tr></thead>
+<thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th>{% include 'portal/hosting/sort.html' with column=headers.name label="Machine" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.limit label="Limit" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.used label="In use" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.reserved label="Reserved" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.available label="Available" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.cleanup label="Cleanup" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.checks label="Concurrent checks" anchor="#section-machines" %}
+{% include 'portal/hosting/sort.html' with column=headers.heartbeat label="Latest heartbeat" anchor="#section-machines" %}<th>Configuration</th></tr></thead>
 <tbody>{% for host in hosts %}
 <tr data-machine="{{ host.name }}">
 <td class="serial-cell">{% row_number paging forloop.counter0 %}</td>
-<td data-label="Machine"><a href="{% url 'hosting-server' host.pk %}"><strong data-machine-label>{{ host.label }}</strong></a><small>{{ host.name }}</small></td>
-<td data-label="Terminal slots">
-  <span class="machine-capacity"><span data-slot-count="in_use">{{ host.counts.in_use }}</span> / <span data-machine-limit>{{ host.capacity }}</span> in use</span>
+<td data-label="Machine"><a href="{% url 'hosting-server' host.pk %}"><strong data-machine-label>{{ host.label }}</strong></a><small>{{ host.name }}</small><span class="badge">{% if host.online %}Online{% else %}Offline{% endif %}</span></td>
+<td data-label="Limit"><strong data-machine-limit>{{ host.capacity }}</strong></td>
+<td data-label="In use">
+  <span class="machine-capacity" data-slot-count="in_use">{{ host.counts.in_use }}</span>
   <meter class="slot-meter" aria-label="Terminal slots in use" value="{{ host.counts.in_use }}" min="0" max="{{ host.capacity }}"></meter>
-  <small><b data-slot-count="reserved">{{ host.counts.reserved }}</b> reserved for users · <b data-slot-count="available">{{ host.counts.available }}</b> available to anyone</small>
+</td>
+<td data-label="Reserved"><b data-slot-count="reserved">{{ host.counts.reserved }}</b></td>
+<td data-label="Available"><b data-slot-count="available">{{ host.counts.available }}</b>
+  <small data-bookings-unavailable {% if host.counts.accepts_bookings %}hidden{% endif %}>Machine unavailable for bookings</small></td>
+<td data-label="Cleanup"><span data-cleanup-zero {% if host.counts.cleaning %}hidden{% endif %}>0</span>
   <small data-cleanup-hold role="status" {% if not host.counts.cleaning %}hidden{% endif %}>
     <a href="{% url 'hosting-server' host.pk %}#terminal-cleanup"><b data-slot-count="cleaning">{{ host.counts.cleaning }}</b> awaiting cleanup</a>
     <span data-cleanup-overdue {% if not host.counts.cleanup_overdue %}hidden{% endif %}> · Worker hasn’t started cleanup</span>
   </small>
-  <small data-bookings-unavailable {% if host.counts.accepts_bookings %}hidden{% endif %}>Machine unavailable for bookings</small>
 </td>
 <td data-label="Concurrent checks">{{ host.concurrency }}</td>
 <td data-label="Latest heartbeat" data-machine-heartbeat>{% if host.heartbeat_at %}{{ host.heartbeat_at|utcstamp }} UTC{% else %}No heartbeat received{% endif %}</td>
@@ -39,7 +54,7 @@
     <label>Machine display name<input name="label" value="{{ host.label }}" maxlength="80" required></label><button>Save machine name</button></form>
   </details>
 </div></td></tr>
-{% empty %}<tr><td colspan="6">No machines registered.</td></tr>{% endfor %}
-</tbody></table></div>{% include 'portal/pagination.html' %}
+{% empty %}<tr><td colspan="10">{% if request.GET %}No machines match your filters.{% else %}No machines registered.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% if paging.total == 1 %}<p class="table-range">{{ paging.start }}–{{ paging.end }} of {{ paging.count }} machines</p>{% endif %}{% include 'portal/pagination.html' with page_anchor='section-machines' %}
 <p><a class="panel-action" href="/controllers/resources/">View resource measurements</a></p></section>
-<script src="{% static 'portal/host_reload.js' %}?v=20261213-cleanup" defer></script>
+<script src="{% static 'portal/host_reload.js' %}?v=20261213-grid" defer></script>

@@ -163,3 +163,9 @@ Regression coverage is in `test_crypto_browser.py`, `test_commercial_browser.py`
 ### Payment when Windows hosting is full
 
 Accept payment for any package size. Subscription terms and the verified-receipt rules still apply. Allocate available seats on settlement, keep existing reservations, and track the missing allowance per customer. The customer sees the capacity message on an account registration attempt. Account admission, capacity reconciliation, the owner capacity panel, hosted checkout, manual quotes and the verification inbox are the relevant change surfaces. Fleet expansion adds host capacity to the same database. Remote terminal provisioning requires a separately deployed Windows worker and host-specific credential handling.
+
+## 13 December · Customer admission and owner alerts
+
+- A paid package can wait for a server before a customer enters an MT5 login. Rejection of that login leaves the package, payment and package-level reservation unchanged. The account API and the panel both call `trading.services.create_draft_account`. Two older paths, changing a mismatched demo draft to real and dispatch of unproven queued submissions, also check affiliation. Existing verified accounts retain their claims. An unsigned assertion cannot add someone to another profile's overdue-payment history.
+- Both owner notification producers (capacity incidents and trial requests) use the same recipients. Both outboxes recheck them. Customer activation, setup and accounting mail keep their own gates. The operation log stores only counts and switches. Changing settings can queue an existing open shortage for a newly added address. Sending a test deliberately contacts all saved recipients for that channel.
+- Local migrations are `operations.0045` and `trading.0011`. Existing email delivery defaults to enabled. There is no customer deletion migration. The requested local sandbox reset was a separate one-time operation.

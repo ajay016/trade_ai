@@ -1,3 +1,4 @@
+from tests.partner_fixtures import eligible_partner_report
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from io import StringIO
@@ -66,6 +67,7 @@ def add_host(root, name, size, **kwargs):
 
 @override_settings(LOCAL_MT5_NODE='host-a', CAPACITY_HOSTLESS_FIXTURE=False, REQUIRE_ROOT_MFA=False,
                    REQUIRE_VERIFIED_EMAIL=False, ACCOUNT_FINGERPRINT_KEY=KEY)
+@eligible_partner_report
 class GroupPlacementTests(TransactionTestCase):
     setUp = reservations.ReservationTests.setUp
     pay = reservations.ReservationTests.pay

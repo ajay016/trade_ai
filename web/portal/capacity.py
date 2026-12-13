@@ -2,7 +2,9 @@ from collections import Counter, defaultdict
 
 from django.conf import settings
 from django.contrib import messages
-from django.db import transaction
+from django.http import JsonResponse
+from django.core.exceptions import ValidationError
+from operations import notifications
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -16,8 +18,8 @@ from billing.models import CustomerAccessGrant
 from billing.services import owner_plan_exempt
 from trading.partner_verification import original_payment_due
 from operations.capacity import STAGES, accepting_hosts, booking_plan, eligible_hosts
-from operations.capacity_alerts import CapacitySettingsForm, queue
-from operations.models import CapacityDelivery, CapacityNotice, CapacitySettings, TerminalSlot, WindowsSeat
+from operations.capacity_alerts import CapacitySettingsForm
+from operations.models import CapacityNotice, TerminalSlot, WindowsSeat
 from .views import allowed
 from .tables import paginate_ordered
 from operations.host_setup import local_terminal_paths
@@ -147,18 +149,16 @@ def dashboard(request):
         return redirect('/login/')
     if not request.user.is_superuser:
         return HttpResponseForbidden('Owner access required.')
-    config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings(pk=1)
-    form = CapacitySettingsForm(request.POST if request.method == 'POST' else None, instance=config)
-    if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            form.save()
-            now = timezone.now()
-            for incident in CapacityNotice.objects.filter(resolved_at=None):
-                queue(incident, now)
-            if form.cleaned_data['telegram_enabled']:
-                CapacityDelivery.objects.filter(channel='telegram', sent_at=None).update(retry_at=now)
-            else:
-                CapacityDelivery.objects.filter(channel='telegram', sent_at=None).delete()
+    if request.method == 'POST':
+        # Backward compatibility for the old settings form, which always sent email.
+        data = request.POST.copy()
+        data['email_enabled'] = 'on'
+        try:
+            config = notifications.current(request.user)
+            notifications.save(request.user, data, notifications.revision(config), confirmed=data.get('confirm') == 'yes')
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+            return redirect('notification-settings')
         messages.success(request, 'Capacity notification settings saved.')
         return redirect('capacity-alerts')
     incidents = CapacityNotice.objects.select_related('owner').prefetch_related('deliveries')
@@ -186,5 +186,36 @@ def dashboard(request):
         return HttpResponse('Invalid table query',status=400)
     for item in incidents:
         item.stage_label = STAGES[item.stage]
-    return render(request, 'portal/capacity.html', dict(title='Windows capacity', form=form, **overview,
+    return render(request, 'portal/capacity.html', dict(title='Windows capacity', **overview,
         incidents=incidents, incident_page=incident_page, token_ready=bool(settings.CAPACITY_TELEGRAM_BOT_TOKEN)))
+
+
+@never_cache
+@require_http_methods(['GET', 'POST'])
+def notification_settings(request):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    config = notifications.current(request.user)
+    token_ready = bool(settings.CAPACITY_TELEGRAM_BOT_TOKEN)
+    if request.method == 'POST':
+        action = request.POST.get('action', 'save')
+        expected = request.POST.get('revision')
+        try:
+            if action == 'save':
+                config = notifications.save(request.user, request.POST, expected,
+                                            confirmed=request.POST.get('confirm') == 'yes')
+                message = 'Notification settings saved.'
+            else:
+                message = notifications.test_channel(request.user, action, expected)
+        except ValidationError as exc:
+            return JsonResponse({'error':' '.join(exc.messages), 'fields':getattr(exc,'message_dict',{}),
+                                 'confirm':getattr(exc,'code',None)=='confirm'}, status=400)
+        return JsonResponse({'message':message, 'revision':notifications.revision(config)})
+    return render(request, 'portal/notification_settings.html', {
+        'title':'Notification settings', 'revision':notifications.revision(config),
+        'token_ready':token_ready, 'form':CapacitySettingsForm(instance=config, initial={
+            'telegram_enabled':bool(config.telegram_enabled and config.telegram_chat)}),
+        'owners':get_user_model().objects.filter(is_active=True, is_superuser=True).exclude(email='').values_list('email',flat=True),
+    })

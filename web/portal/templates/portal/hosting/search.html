@@ -1,0 +1,10 @@
+<label>Server name<input type="search" name="server" maxlength="80" value="{{ request.GET.server }}" placeholder="Name or machine ID"></label>
+<label>Server status<select name="state">
+<option value="">All servers</option>
+<option value="online" {% if request.GET.state == 'online' %}selected{% endif %}>Online</option>
+<option value="offline" {% if request.GET.state == 'offline' %}selected{% endif %}>Offline or unpaired</option>
+<option value="available" {% if request.GET.state == 'available' %}selected{% endif %}>Slots available</option>
+<option value="cleanup" {% if request.GET.state == 'cleanup' %}selected{% endif %}>Awaiting cleanup</option>
+<option value="paused" {% if request.GET.state == 'paused' %}selected{% endif %}>Unavailable for bookings</option>
+</select></label>
+{% include 'portal/hosting/rows.html' %}

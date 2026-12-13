@@ -12723,3 +12723,35 @@ From trade_ai run `web\.venv\Scripts\python.exe web/manage.py test operations.te
 ## Native Linux service names · 12 December
 
 From a root SSH login, use `systemctl status tradehum_web tradehum_billing` for the website and billing scheduler. After a reviewed release and successful Django migrations and static collection, use `systemctl restart tradehum_web tradehum_billing`. Follow the [native installation and upgrade steps](linux_central_phase1.md#native-linux-deployment-contract) when installing new unit files.
+
+## 13 December · Partner admission, server tables and owner notifications
+
+Sign in at [the local panel](http://127.0.0.1:8000/login/). Use **Accounts → Add account** for a registration. For a real customer, an unavailable report, missing login or conflicting Exness client prevents registration even when all servers are full. The operator should never ask for the broker password via chat. See **Windows hosting → Windows terminal limits** for machine status, capacity and cleanup. **Servers & waiting customers** groups the paid queue separately. **Connections & delivery → Notification settings** is also linked from **Capacity alerts & reservations**.
+
+Run from the repository root in PowerShell. Commands below use a local owner named `ajay`. Use the authenticated owner's actual username on another installation. In the Linux web directory with the virtual environment active, replace `docker compose exec -T web python web/manage.py` with `python manage.py`. The site, capacity, reporting and communications processes must load the new code after applying migrations.
+
+```powershell
+docker compose exec -T web python web/manage.py migrate
+docker compose exec -T web python web/manage.py check
+docker compose exec -T web python web/manage.py product_host_setup list --owner ajay
+docker compose exec -T web python web/manage.py product_notification_settings show --owner ajay
+```
+
+The last command displays private owner destinations and a revision. The following examples replace settings or send real messages only on an owner's explicit instruction. Copy the newest revision from `show`. Include every desired additional email using a separate `--recipient`. Include `--enable-telegram --chat=-123456` with the actual chat ID for Telegram, which requires the server token. Omitted channels are disabled and omitted recipients are removed. Review first and append `--confirm-removal` only if that is the intended result. Save queues alerts for open shortages. Tests use the saved version and report the number accepted by the provider. Check inboxes separately.
+
+```powershell
+docker compose exec -T web python web/manage.py product_notification_settings save --owner ajay --revision REVISION --enable-email --recipient ops@example.test
+docker compose exec -T web python web/manage.py product_notification_settings email --owner ajay --revision REVISION
+docker compose exec -T web python web/manage.py product_notification_settings telegram --owner ajay --revision REVISION
+```
+
+The two test runners below target disposable fixtures and the local test cluster on 55438. The PostgreSQL runner must use its own bootstrap credentials, never production credentials. The browser cases use Chromium.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_notifications trading.test_admission operations.test_capacity_reservations.ReservationTests.test_per_recipient_retry_and_owner_access billing.test_nowpayments.CryptoTests.test_can_pay_with_no_windows_hosts_and_add_account_waits billing.test_nowpayments.CryptoTests.test_joining_and_daily_profit_use_same_verified_payment_path portal.test_browser.TemplateBrowserTests.test_owner_can_configure_capacity_alerts_on_desktop_and_mobile portal.test_browser.TemplateBrowserTests.test_machine_table_filters_pages_and_independent_overview portal.test_browser.TemplateBrowserTests.test_registration_modal_explains_missing_partner_on_submit portal.test_browser.TemplateBrowserTests.test_duplicate_debt_is_visible_on_first_registration_submit portal.test_browser.TemplateBrowserTests.test_saved_wrong_type_registration_can_be_corrected_from_card --keepdb -v 2
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 5 -v 2
+$env:PYTHONPATH='src;web/scripts'
+.\venv\Scripts\python.exe -m unittest discover -s tests -q
+```
+
+The first command checks partner screening, permissions, notifications, payment and form behavior. The second runs the Django regression suite. The last two lines run the separate native tests.

@@ -143,7 +143,9 @@ def accounts(request, *, setup_password=None, placement_approval=None):
             detail="; ".join(exc.messages) if isinstance(exc,ValidationError) else "Invalid JSON account metadata"
             if getattr(exc, 'code', '') == 'registration_request_used':
                 return JsonResponse({"error":"account_not_added","detail":detail,"check_registration":True},status=400)
-            return JsonResponse({"error":"account_not_added","detail":detail},status=400)
+            code = getattr(exc, 'code', '')
+            return JsonResponse({"error":"account_not_added","detail":detail, "reason":code},
+                                status=503 if code == 'partner_unavailable' else 400)
         except ImproperlyConfigured:
             return JsonResponse({"error":"account_setup_unavailable"},status=503)
         return JsonResponse({"account":account_data(obj),"execution_connected":False},status=201 if created else 200)

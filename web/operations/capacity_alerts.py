@@ -15,13 +15,15 @@ from .models import CapacityDelivery, CapacityNotice, CapacitySettings, WindowsS
 class CapacitySettingsForm(forms.ModelForm):
     class Meta:
         model = CapacitySettings
-        fields = ['extra_emails', 'telegram_enabled', 'telegram_chat']
-        labels = {'extra_emails': 'Additional email recipients', 'telegram_chat': 'Telegram chat ID',
+        fields = ['email_enabled', 'extra_emails', 'telegram_enabled', 'telegram_chat']
+        labels = {'email_enabled': 'Send email alerts', 'extra_emails': 'Additional email recipients', 'telegram_chat': 'Telegram chat ID',
                   'telegram_enabled': 'Send Telegram alerts'}
         widgets = {'extra_emails': forms.Textarea(attrs={'rows': 3, 'maxlength': 3000})}
 
     def clean_extra_emails(self):
-        values = dict.fromkeys(x.lower() for x in re.split(r'[,;\s]+', self.cleaned_data['extra_emails']) if x)
+        values = [x.lower() for x in re.split(r'[,;\s]+', self.cleaned_data['extra_emails']) if x]
+        if len(values) != len(set(values)):
+            raise ValidationError('Each email address should appear only once.')
         if len(values) > 20:
             raise ValidationError('Enter up to 20 recipients.')
         for value in values:
@@ -34,6 +36,27 @@ class CapacitySettingsForm(forms.ModelForm):
             raise ValidationError('Enter the numeric chat ID, including the minus sign for a group.')
         return chat
 
+    def clean(self):
+        data = super().clean()
+        if data.get('telegram_enabled'):
+            if not data.get('telegram_chat'):
+                self.add_error('telegram_chat', 'Enter a Telegram chat ID before enabling Telegram alerts.')
+            if not settings.CAPACITY_TELEGRAM_BOT_TOKEN:
+                self.add_error('telegram_enabled', 'Configure the Telegram bot token before enabling alerts.')
+        return data
+
+
+def recipients(config):
+    if not config.email_enabled:
+        return []
+    emails = get_user_model().objects.filter(is_superuser=True, is_active=True).values_list('email', flat=True)
+    return sorted({s.strip().lower() for s in [*emails, *config.extra_emails.split()] if s.strip()})
+
+
+def allowed_destination(channel, destination):
+    config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
+    return config.telegram_enabled if channel == 'telegram' else destination.lower() in recipients(config)
+
 
 def queue(item, now):
     queue_many([item], now)
@@ -43,8 +66,7 @@ def queue_many(items, now):
     if not items:
         return
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
-    emails = get_user_model().objects.filter(is_superuser=True, is_active=True).exclude(email='').values_list('email', flat=True)
-    destinations = [('email', email) for email in sorted({s.strip().lower() for s in [*emails, *config.extra_emails.split()] if s.strip()})]
+    destinations = [('email', email) for email in recipients(config)]
     if config.telegram_enabled:
         destinations.append(('telegram', 'configured chat'))
     CapacityDelivery.objects.bulk_create([CapacityDelivery(notice=item, channel=channel, destination=destination,
@@ -166,8 +188,10 @@ def send_delivery(row):
     if row.channel == 'ready_email':
         if not send_account_ready(row):
             return False
-    else:
+    elif allowed_destination(row.channel, row.destination):
         transmit(row)
+    else:
+        return False
 
 
 def deliver(limit=20):

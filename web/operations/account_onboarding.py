@@ -18,6 +18,15 @@ def correct_unverified_type(actor, account_id, target):
     from .models import (AccountConfiguration, AccountRuntimeControl, AccountWorker,
                          BrokerEnrollment, EnrollmentEvent)
 
+    # A saved demo draft can be corrected to Real. Check its immutable login
+    # before allowing an existing enrollment to start real-account checks.
+    from trading.admission import screen, check_owner
+    from trading.models import PartnerAdmission
+    before = enrollment.account_access(actor, account_id)
+    proof = None
+    if (target == 'live' and before.environment == 'demo' and before.saved_type_error
+            and not before.owner.is_superuser and before.enrollment_fingerprint):
+        proof = screen(before.broker, before.server, before.enrollment_fingerprint)
     with account_change(account_id), transaction.atomic():
         enrollment.account_access(actor, account_id)
         account = TradingAccount.objects.select_for_update().get(pk=account_id)
@@ -42,6 +51,13 @@ def correct_unverified_type(actor, account_id, target):
                 or EnrollmentEvent.objects.filter(enrollment_id=account.pk,
                     code__in=('LIVE_LOGIN_VERIFIED','DEMO_LOGIN_VERIFIED')).exists()):
             raise ValidationError('This account is in use or has already been verified. Its type cannot be changed.')
+        if target == 'live' and not account.owner.is_superuser:
+            if not proof or proof[0] != account.enrollment_fingerprint:
+                raise ValidationError('We cannot verify this saved login. Remove this incomplete account and register it again.')
+            check_owner(proof[1], account.owner_id)
+            PartnerAdmission.objects.update_or_create(account=account, defaults={'client_uid':proof[1], 'checked_at':now})
+        else:
+            PartnerAdmission.objects.filter(account=account).delete()
         account.environment = target
         account.partner_status = 'pending' if target == 'live' and not account.owner.is_superuser else ''
         account.save(update_fields=['environment','partner_status'])

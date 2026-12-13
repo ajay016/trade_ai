@@ -106,10 +106,15 @@ def check(account_id, *, retry_before=None):
                     code='LIVE_LOGIN_VERIFIED', verified_at__isnull=False).exists()):
             return current.effective_partner_status
         if uid is not None:
+            from .admission import lock_client
+            lock_client(uid)
             claim, _ = ExnessClientClaim.objects.get_or_create(client_uid=uid, defaults={'owner_id': current.owner_id})
             state = 'verified' if claim.owner_id == current.owner_id else 'conflict'
             if state == 'conflict':
                 claim.conflicting_profiles.add(current.owner_id)
+        if state == 'verified':
+            from .models import PartnerAdmission
+            PartnerAdmission.objects.filter(account=current).delete()
         current.partner_status = state
         current.save(update_fields=['partner_status'])
         return state

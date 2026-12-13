@@ -234,6 +234,13 @@ class PartnerVerificationTests(TransactionTestCase):
             password='fixture-only', environment='live', request_id=uuid4())
         with patch('operations.account_onboarding.connect_registered', side_effect=confirm), patch.object(
                 exness_report, 'read_page', return_value=self.report()):
+            rejected = self.client.post('/accounts/new/', payload, secure=True, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(rejected.json()['reason'], 'partner_missing')
+        self.assertFalse(TradingAccount.objects.exists())
+        # The provider can change between admission and final authenticated proof.
+        with patch('operations.account_onboarding.connect_registered', side_effect=confirm), patch.object(
+                exness_report, 'read_page', side_effect=[self.report(419), self.report()]):
             response = self.client.post('/accounts/new/', payload, secure=True, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertContains(response, 'Exness partner link required')
         self.assertFalse(response.json()['verified'])
@@ -271,6 +278,7 @@ class PartnerVerificationTests(TransactionTestCase):
         payload = dict(label='Second account', broker_id=broker.pk, server='Exness-Real',
                        login='419', password='fixture', environment='live', request_id=uuid4())
         with patch('operations.account_onboarding.connect_registered',side_effect=authenticated), \
+                patch.object(exness_report,'lookup_fingerprint',return_value=uuid4()), \
                 patch.object(exness_report,'lookup',return_value=self.uid):
             response = self.client.post('/accounts/new/',payload,secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(response.status_code,400)
@@ -292,7 +300,8 @@ class PartnerVerificationTests(TransactionTestCase):
         from billing.commercial import record_payment
         record_payment(root, invoice.pk, amount=Decimal('150.00'), currency='USD', paid_at=timezone.now(),
                        method='bank', reference='test-original-customer-debt')
-        self.assertTrue(create_draft_account(self.one,dict(metadata,broker='Exness'))[1])
+        with patch.object(exness_report, 'read_page', return_value=self.report(419)):
+            self.assertTrue(create_draft_account(self.one,dict(metadata,broker='Exness'))[1])
 
     def test_pages_match_full_login_and_platform_and_reject_ambiguous_mapping(self):
         a = self.account(self.one, 654321)

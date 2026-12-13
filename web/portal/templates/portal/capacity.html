@@ -42,8 +42,5 @@
 <div><b>{% if item.stage == 'distribution' %}<a href="{% url 'hosting-placement' item.pk %}">View approved allocation</a>{% elif item.resolved_at %}Capacity restored{% else %}Waiting for capacity{% endif %}</b>
 {% for row in item.deliveries.all %}<small>{% if row.channel == 'ready_email' %}Customer email{% else %}{{ row.channel|capfirst }}{% endif %} · {{ row.destination }} · {% if row.sent_at %}Sent{% elif row.issue %}{{ row.issue }}{% else %}Queued{% endif %}</small>{% endfor %}</div></article>
 {% empty %}<p>No capacity shortages have been reported.</p>{% endfor %}{% include 'portal/pagination.html' with paging=incident_page page_anchor='hosting-requests' %}</section>
-<section class="panel"><h2>Notification settings</h2><p>Active owners receive email for every new shortage. Add recipients or connect a Telegram group below.</p>
-<details {% if form.errors %}open{% endif %} data-edit-modal data-heading="Notification settings" data-subject="Windows hosting"><summary class="panel-action">Edit notification settings</summary>
-<form method="post" class="capacity-settings">{% csrf_token %}{{ form.as_p }}
-<small>{% if token_ready %}Bot token configured.{% else %}Set WEB_CAPACITY_TELEGRAM_BOT_TOKEN on the server to enable delivery.{% endif %} Add the bot to the destination chat.</small>
-<button class="primary">Save settings</button></form></details>{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}</section></main>{% endblock %}
+<section class="panel"><h2>Notification settings</h2><p>Manage email and Telegram alerts for capacity and free trials.</p>
+<a href="{% url 'notification-settings' %}" class="button">Edit notification settings</a></section></main>{% endblock %}

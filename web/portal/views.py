@@ -702,6 +702,7 @@ def account_register(request):
     if plan_required:
         return plan_required
     error = None
+    reason = ""
     if request.method == 'POST':
         inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
         try:
@@ -757,9 +758,10 @@ def account_register(request):
                         from trading.partner_verification import RECOVER_PROFILE, original_payment_due
                         if response.status_code == 201:
                             discard_registration(request.user, account_id)
-                        reason = ('This Exness client is already linked to another profile. ' + RECOVER_PROFILE
+                        reason = 'partner_conflict'
+                        explanation = ('This Exness client is already linked to another profile. ' + RECOVER_PROFILE
                                   if original_payment_due(request.user.pk) else MESSAGES[state][1])
-                        raise ValidationError('Account registration blocked. ' + reason)
+                        raise ValidationError('Account registration blocked. ' + explanation)
                     if state:
                         partner_title, partner_detail = MESSAGES[state]
                         if state == 'not_listed':
@@ -771,6 +773,7 @@ def account_register(request):
                                          'partner_guide_url': partner_guide_url, 'partner_title': partner_title, 'partner_detail': partner_detail})
                 (messages.info if verified or code == 'REMOTE_VERIFICATION_PENDING' else messages.error)(request, message)
                 return redirect(url)
+            reason = result.get('reason', '')
             error = account_message(result.get('detail') or 'Account registration could not be completed.')
             if inline and result.get('check_registration'):
                 return JsonResponse({'error':error, 'check_registration':True}, status=409)
@@ -779,7 +782,7 @@ def account_register(request):
         except (KeyError, ValueError, TypeError):
             error = 'Check the account details and try again.'
         if inline:
-            return JsonResponse({'error': error}, status=400)
+            return JsonResponse({'error': error, 'reason': reason}, status=400)
     template = 'portal/account_register_fields.html' if request.headers.get('X-Requested-With') == 'XMLHttpRequest' else 'portal/account_register.html'
     from billing.models import PackageVersion, Subscription
     from billing.services import entitlement
@@ -1188,7 +1191,19 @@ def host_setup(request, section='limits'):
         if request.GET.get('machine'):
             rows = rows.filter(name=request.GET['machine'])
         try:
-            hosts, paging, headers = paginate(request, rows, {'name': 'name'}, 'name')
+            sorts = {'name':'name'}
+            if section == 'limits':
+                from django.db.models import Q as match
+                from django.utils.timezone import now as clock
+                from .hosting_overview import fleet_rows, FLEET_SORTS
+                search = request.GET.get('server','').strip()
+                if len(search) > 80:
+                    raise ValueError
+                if search:
+                    rows = rows.filter(match(name__icontains=search) | match(display_name__icontains=search))
+                rows = fleet_rows(rows, clock(), request.GET.get('state',''))
+                sorts = FLEET_SORTS
+            hosts, paging, headers = paginate(request, rows, sorts, 'name')
         except ValueError:
             return HttpResponse('Invalid table query', status=400)
         context.update(hosts=hosts, paging=paging, headers=headers)

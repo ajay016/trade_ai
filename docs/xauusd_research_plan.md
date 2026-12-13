@@ -8930,3 +8930,7 @@ Deployment Phase 3 PC2 acceptance: the retired-worker archive retry passed local
 ## Native Linux service names · 12 December
 
 Deployment-only update: native systemd service names and the [Linux service contract](linux_central_phase1.md#native-linux-deployment-contract) changed. Signal research and fleet acceptance retain their existing milestones.
+
+## 13 December · Admission and hosting follow-up
+
+Local PC work covers screening real accounts before saving credentials, terminal inventory, and owner alert delivery. These changes add no market data or trading decisions. Phase 3 still requires physical PC2 cleanup and re-enrollment and an independent eligible Exness client. Live server migration and external payment and mail acceptance remain open. No backtest or execution approval follows from these checks.

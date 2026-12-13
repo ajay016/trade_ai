@@ -60,9 +60,16 @@ def read_page(offset, timeout, *, limit=100):
 
 
 def lookup(account):
-    # Match against the fingerprint MT5 already proved. No plaintext login or password lookup.
+    # A permanent claim can only use the fingerprint already proved by MT5.
+    return lookup_fingerprint(account.broker, account.server, account.identity_fingerprint)
+
+
+def lookup_fingerprint(broker, server, fingerprint):
+    """Compare locally against the full signed report. Never send a customer login."""
+    if not fingerprint:
+        raise ReportUnavailable('missing_identity')
     secret = settings.ACCOUNT_FINGERPRINT_KEY.encode()
-    prefix = [account.broker.strip().casefold(), account.server.strip().casefold()]
+    prefix = [broker.strip().casefold(), server.strip().casefold()]
     offset = 0
     total = None
     found = set()
@@ -89,7 +96,7 @@ def lookup(account):
             if not login.isascii() or not login.isdigit() or len(login) > 20:
                 raise ReportUnavailable
             identity = json.dumps([*prefix, str(int(login))]).encode()
-            if hmac.compare_digest(hmac.new(secret, identity, hashlib.sha256).hexdigest(), account.identity_fingerprint):
+            if hmac.compare_digest(hmac.new(secret, identity, hashlib.sha256).hexdigest(), fingerprint):
                 try:
                     found.add(UUID(str(row['client_uid'])))
                 except (KeyError, ValueError):

@@ -398,19 +398,66 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             toggle.press('Enter')
             expect(nav.locator('details[open]')).to_have_count(0)
 
+    def test_machine_table_filters_pages_and_independent_overview(self):
+        from operations.models import WorkerHost
+
+        self.db(lambda: WorkerHost.objects.bulk_create([
+            WorkerHost(name=f'west-{i:03}', mode='mt5_readonly', capacity=4) for i in range(37)]))
+        self.login('owner')
+        for width in (1440, 390):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.go('/controllers/hosts/?server=west&state=offline&sort=-name&page=2')
+            table = self.page.locator('.fleet-list')
+            expect(table.locator('tbody tr')).to_have_count(10)
+            expect(table.locator('.serial-cell').first).to_have_text('11')
+            expect(table.locator('[data-machine-label]').first).to_contain_text('West 026')
+            expect(table.locator('.page-size-control .select2-container')).to_have_count(0)
+            self.page.screenshot(path=str(Path(__file__).resolve().parents[2] /
+                f'data/product_platform/browser/limits-{width}.png'), animations='disabled')
+            table.get_by_role('button', name='25 rows per page').click()
+            expect(table.locator('tbody tr')).to_have_count(25)
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width+1)
+            self.go('/controllers/hosting/?server=west&server_page=2&server_page_size=25&queue_page_size=50')
+            expect(self.page.locator('#servers tbody tr')).to_have_count(12)
+            expect(self.page.locator('#servers .serial-cell').first).to_have_text('26')
+            # A short developer database name can hide overflow on a fresh installation.
+            self.page.locator('main.fleet-overview .page-heading strong').evaluate(
+                "el => el.textContent = 'test_' + 'w'.repeat(58)")
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),width+1)
+            self.page.screenshot(path=str(Path(__file__).resolve().parents[2] /
+                f'data/product_platform/browser/overview-{width}.png'), animations='disabled')
+
     def test_owner_can_configure_capacity_alerts_on_desktop_and_mobile(self):
         self.login('owner')
         for width in (1440, 390):
             self.page.set_viewport_size({'width': width, 'height': 900})
             self.go('/controllers/capacity/')
             expect(self.page.get_by_role('heading', name='Terminal capacity')).to_be_visible()
-            self.page.get_by_role('button', name='Edit notification settings').click()
-            editor = self.page.get_by_role('dialog', name='Edit notification settings')
+            self.page.locator('main').get_by_role('link', name='Edit notification settings').click()
+            editor = self.page.locator('[data-alert-settings]')
             expect(editor).to_be_visible()
-            editor.get_by_label('Additional email recipients').fill('hosting@example.test')
+            self.page.screenshot(path=str(Path(__file__).resolve().parents[2] /
+                f'data/product_platform/browser/notifications-{width}.png'), animations='disabled')
+            self.page.evaluate('window.noReload = 1')
+            recipient_box = editor.get_by_label('Additional email recipients')
+            if width == 390:
+                expect(recipient_box).to_have_value('hosting@example.test')
+            recipient_box.fill('bad@')
+            editor.get_by_role('button', name='Save settings').click()
+            expect(self.page.get_by_role('dialog', name='Could not confirm changes')).to_be_visible()
+            self.page.keyboard.press('Escape')
+            expect(recipient_box).to_be_focused()
+            expect(recipient_box).to_have_attribute('aria-invalid','true')
+            recipient_box.fill('hosting@example.test')
             editor.get_by_label('Telegram chat ID').fill('-123456')
             editor.get_by_role('button', name='Save settings').click()
-            expect(self.page.get_by_text('Capacity notification settings saved.')).to_be_visible()
+            dialog = self.page.get_by_role('dialog', name='Settings updated')
+            expect(dialog).to_contain_text('Notification settings saved.')
+            dialog.get_by_role('button', name='Close').click()
+            editor.get_by_label('Additional email recipients').fill('')
+            editor.get_by_role('button', name='Save settings').click()
+            self.page.get_by_role('dialog', name='Change alert delivery?').get_by_role('button', name='Cancel').click()
+            self.assertEqual(self.page.evaluate('window.noReload'), 1)
             self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width + 1)
 
     def test_owner_account_has_no_permission_countdown_on_load_or_poll(self):
@@ -1887,7 +1934,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         modal.get_by_label('MT5 login',exact=True).fill('123456')
         modal.get_by_label('MT5 password',exact=True).fill('browser-fixture-password')
         url=self.page.url
-        with patch('operations.account_onboarding.connect_registered',return_value={'status':'LIVE_LOGIN_VERIFIED'}) as connect, patch('trading.partner_verification.check',return_value='verified'):
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid.uuid4()), \
+                patch('operations.account_onboarding.connect_registered',return_value={'status':'LIVE_LOGIN_VERIFIED'}) as connect, \
+                patch('trading.partner_verification.check',return_value='verified'):
             modal.get_by_role('button',name='Connect account',exact=True).click()
             expect(modal.get_by_role('link',name='View connected account')).to_be_visible()
             self.assertEqual(connect.call_count,1)
@@ -1950,10 +1999,36 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                                 ('MT5 login','123456'),('MT5 password','fixture')]:
                 modal.get_by_label(label,exact=True).fill(value)
             self.page.evaluate('window.registrationPageMarker = 1')
+            if width == 390:
+                from trading.exness_report import ReportUnavailable
+                # Before MT5 proves ownership, a conflict must not disclose another
+                # customer's debts. Closing the dialog allows a corrected retry.
+                for report, title in ((claim.client_uid, 'Exness profile already registered'),
+                                      (ReportUnavailable(), 'Verification could not be completed')):
+                    with patch('trading.exness_report.lookup_fingerprint', side_effect=[report]), \
+                            patch('operations.account_onboarding.connect_registered') as connect:
+                        with self.page.expect_response('**/accounts/new/', timeout=30000):
+                            modal.get_by_role('button', name='Connect account').click()
+                        refusal = self.page.get_by_role('dialog', name=title)
+                        expect(refusal).to_contain_text('No account was added')
+                        expect(refusal).not_to_contain_text('outstanding payment')
+                        if report == claim.client_uid:
+                            expect(refusal.locator('strong')).to_contain_text('already linked')
+                            expect(refusal.get_by_role('link', name='Recover access')).to_have_attribute('href', '/forgot-password/')
+                            self.page.screenshot(path=str(folder/'registration-profile.png'), animations='disabled')
+                        connect.assert_not_called()
+                        refusal.get_by_role('button', name='Close').click()
+                        expect(modal.get_by_label('MT5 password',exact=True)).to_have_value('')
+                        self.assertEqual(self.db(lambda: TradingAccount.objects.filter(owner=self.a).count()), 1)
+                        modal.get_by_label('MT5 password',exact=True).fill('fixture')
             with patch('operations.account_onboarding.connect_registered',side_effect=authenticate), \
+                    patch('trading.exness_report.lookup_fingerprint',return_value=uuid.uuid4()), \
                     patch('trading.exness_report.lookup',return_value=claim.client_uid):
                 modal.get_by_role('button',name='Connect account').click()
                 alert = modal.get_by_role('alert')
+                feedback = self.page.locator('dialog.th-feedback')
+                expect(feedback).to_contain_text('outstanding payment')
+                feedback.get_by_role('button', name='Close').click()
                 expect(alert).to_contain_text('Account registration blocked.')
                 expect(alert).to_contain_text('outstanding payment')
                 self.page.screenshot(path=str(folder/f'debt-block-{width}.png'),animations='disabled')
@@ -1999,9 +2074,24 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         for label, value in [('Account label','Partner report test'), ('MT5 server','Exness-Real'),
                              ('MT5 login','223',), ('MT5 password','fixture')]:
             modal.get_by_label(label, exact=True).fill(value)
-        with patch('operations.account_onboarding.connect_registered', side_effect=login_succeeded), \
-                patch('trading.exness_report.lookup', return_value=None) as lookup:
+        with patch('trading.exness_report.lookup_fingerprint', return_value=None), \
+                patch('operations.account_onboarding.connect_registered') as connect:
             modal.get_by_role('button', name='Connect account').click()
+            rejection = self.page.get_by_role('dialog', name='Exness partner affiliation required')
+            expect(rejection.locator('strong')).to_contain_text('does not appear')
+            self.page.screenshot(path=str(Path(__file__).resolve().parents[2] /
+                'data/product_platform/browser/registration-refused.png'), animations='disabled')
+            expect(rejection.get_by_role('link')).to_have_attribute('href', '/exness-partner/')
+            connect.assert_not_called()
+            rejection.get_by_role('button', name='Close').click()
+            expect(modal.get_by_label('MT5 password', exact=True)).to_have_value('')
+            modal.get_by_label('MT5 password', exact=True).fill('fixture')
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid.uuid4()), \
+                patch('operations.account_onboarding.connect_registered', side_effect=login_succeeded), \
+                patch('trading.exness_report.lookup', return_value=None) as lookup:
+            with self.page.expect_response('**/accounts/new/', timeout=30000) as registration:
+                modal.get_by_role('button', name='Connect account').click()
+            self.assertTrue(registration.value.ok)
             alert = modal.get_by_role('alert')
             expect(alert).to_contain_text('Exness partner link required')
             expect(alert).to_contain_text('Trading is blocked')
@@ -2204,8 +2294,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         row = self.page.locator('tr[data-machine="pc2"]')
         for width in (1440,390):
             self.page.set_viewport_size({'width':width,'height':900})
-            expect(row.locator('.machine-capacity')).to_have_text('0 / 1 in use')
-            expect(row.locator('[data-label="Terminal slots"]')).to_contain_text('0 reserved for users · 0 available')
+            expect(row.locator('.machine-capacity')).to_have_text('0')
+            expect(row.locator('[data-machine-limit]')).to_have_text('1')
+            expect(row.locator('[data-label="Reserved"]')).to_have_text('0')
+            expect(row.locator('[data-slot-count="available"]')).to_have_text('0')
             expect(row.locator('[data-bookings-unavailable]')).to_be_hidden()
             expect(row.locator('[data-cleanup-overdue]')).to_be_visible()
             expect(row.locator('.slot-meter')).to_have_attribute('value','0')
@@ -2808,16 +2900,25 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         record_deal(self.account,dict(source_id='fixture-deal',occurred_at=timezone.now(),kind='trade',origin='bot',currency='USD',symbol='XAUUSD',side='SELL',entry='out',volume='0.02',profit='10',commission='-1'))
         record_observation(self.account,dict(source_id='fixture-event',occurred_at=timezone.now()-timedelta(minutes=5),status='halted',code='BROKER_UNCONFIRMED',operation='modify',attempt=2,retryable=True))
         request_simulation(self.owner,uuid.uuid4(),'close_all','Synthetic template browser fixture')
-        self.p=sync_playwright().start();self.browser=self.p.chromium.launch()
-        self.context=self.browser.new_context();self.page=self.context.new_page()
+        # Always leave the synchronous Playwright event loop, even when a
+        # diagnostic screenshot times out. Otherwise the next ORM call fails.
+        self.p=sync_playwright().start()
+        self.addCleanup(self.p.stop)
+        self.browser=self.p.chromium.launch()
+        self.addCleanup(self.browser.close)
+        self.context=self.browser.new_context()
+        self.addCleanup(self.context.close)
+        self.page=self.context.new_page()
         self.page.set_default_timeout(8000)
+        # Cold static-file requests under parallel Windows test runs can exceed
+        # the interaction timeout. Keep assertions and clicks on the short limit.
+        self.page.set_default_navigation_timeout(30000)
         self.errors=[];self.page.on('pageerror',lambda e:self.errors.append(str(e)))
 
     def tearDown(self):
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
         folder.mkdir(parents=True,exist_ok=True)
-        self.page.screenshot(path=str(folder/(self._testMethodName+'.png')),full_page=True)
-        self.context.close();self.browser.close();self.p.stop()
+        self.page.screenshot(path=str(folder/(self._testMethodName+'.png')),full_page=True, timeout=30000)
         self.assertEqual(self.errors,[])
 
     def db(self, fn):
@@ -3062,7 +3163,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
     def test_saved_wrong_type_registration_can_be_corrected_from_card(self):
         def failed_draft():
             return TradingAccount.objects.create(owner=self.a,label='Failed registration',
-                broker='Exness', server='Exness-MT5Real7', environment='demo', masked_login='***0001')
+                broker='Exness', server='Exness-MT5Real7', environment='demo', masked_login='***0001', pending_fingerprint='a'*64)
         draft = self.db(failed_draft)
         self.login()
         self.go('/accounts/')
@@ -3072,8 +3173,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(card.get_by_role('button',name='Activate trading')).to_be_disabled()
         self.go(f'/accounts/{draft.pk}/connection/')
         expect(self.page.get_by_role('alert').first).to_contain_text('Choose Real')
-        self.page.get_by_role('button',name='Change to Real').click()
-        expect(self.page.locator('[data-setup-feedback]')).to_contain_text('Account type corrected')
+        from unittest.mock import patch
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid.uuid4()):
+            self.page.get_by_role('button',name='Change to Real').click()
+            expect(self.page.locator('[data-setup-feedback]')).to_contain_text('Account type corrected')
         latest = self.db(lambda: TradingAccount.objects.get(pk=draft.pk))
         self.assertEqual((latest.environment,latest.partner_status,latest.identity_fingerprint),('live','pending',None))
         self.assertTrue(self.db(lambda:Subscription.objects.filter(pk=self.sub.pk).exists()))
@@ -3127,11 +3230,13 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         f.get_by_role('button',name='Connect account').click()
         expect(f.locator('[data-registration-feedback]:has(+ .register-actions)')).to_have_text('Please wait while we prepare access for your MT5 account. Thank you for your patience.')
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),1)
+        self.page.locator('dialog.th-feedback').get_by_role('button', name='Close').click()
         self.db(lambda:resize_host(self.owner,'full-node',2,1))
         typed_password = ' Fixture+&=Password! '
         f.get_by_label('MT5 password', exact=True).fill(typed_password)
         with patch('operations.account_onboarding.connect_registered',return_value={'status':'BROKER_LOGIN_REJECTED'}) as connect:
             f.get_by_role('button',name='Connect account').click()
+            self.page.locator('dialog.th-feedback').get_by_role('button', name='Close').click()
             expect(self.page.get_by_role('alert')).to_contain_text('No account was added')
             expect(self.page.get_by_role('alert')).to_contain_text('password field was cleared after the attempt')
             self.assertEqual(connect.call_args.args[-1], typed_password)
@@ -3148,7 +3253,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.get_by_role('link',name='Add account').click()
         f=fill_registration('Over capacity','123457')
         f.get_by_role('button',name='Connect account').click()
-        expect(self.page.get_by_role('alert')).to_contain_text('Free trial covers 2 trading accounts')
+        expect(self.page.locator('dialog.th-feedback strong')).to_contain_text('Free trial covers 2 trading accounts')
         self.assertEqual(self.db(lambda:TradingAccount.objects.filter(owner=self.a).count()),2)
 
     def test_registration_recovers_saved_account_after_lost_response(self):

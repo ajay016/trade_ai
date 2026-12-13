@@ -276,6 +276,7 @@ class CapacityDelivery(models.Model):
 
 
 class CapacitySettings(models.Model):
+    email_enabled = models.BooleanField(default=True, db_default=True)
     extra_emails = models.TextField(blank=True)
     telegram_enabled = models.BooleanField(default=True)
     telegram_chat = models.CharField(max_length=32, blank=True)

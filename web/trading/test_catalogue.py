@@ -1,3 +1,4 @@
+from tests.partner_fixtures import eligible_partner_report
 import uuid
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
@@ -10,6 +11,7 @@ from .catalogue import save_broker
 
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    ACCOUNT_FINGERPRINT_KEY='catalogue-test-fingerprint-key-12345678')
+@eligible_partner_report
 class CatalogueTests(TestCase):
     def setUp(self):
         self.root=get_user_model().objects.create_superuser('catalogue-root','root@example.test')
@@ -156,7 +158,8 @@ class CatalogueTests(TestCase):
         response=self.client.post('/accounts/new/',data,secure=True,HTTP_X_REQUESTED_WITH='XMLHttpRequest')
         self.assertEqual(response.status_code,200)
         self.assertFalse(response.json()['verified'])
-        self.assertIn('No host capacity',response.json()['message'])
+        self.assertIn('Connection incomplete',response.json()['message'])
+        self.assertNotIn('No host capacity',response.json()['message'])
         self.assertIn('/connection/',response.json()['url'])
         self.assertNotIn(data['password'],response.content.decode())
 

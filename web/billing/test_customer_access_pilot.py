@@ -1,3 +1,4 @@
+from tests.partner_fixtures import eligible_partner_report
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -21,6 +22,7 @@ from trading.models import TradingAccount
     NOWPAYMENTS_ENABLED=True,NOWPAYMENTS_ENVIRONMENT='sandbox',NOWPAYMENTS_API_KEY='fixture',
     NOWPAYMENTS_IPN_SECRET='fixture',NOWPAYMENTS_PUBLIC_URL='https://sandbox.example.test',
     NOWPAYMENTS_USDT_NETWORKS='usdtbsc')
+@eligible_partner_report
 class CustomerAccessPilotTests(TestCase):
     def setUp(self):
         users = get_user_model().objects

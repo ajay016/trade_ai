@@ -44,6 +44,7 @@ OWNER_GROUPS = (
         ('controllers', 'Trade controls', 'owner-close-all'),
     )),
     ('Connections & delivery', (
+        ('notifications', 'Notification settings', 'notification-settings'),
         ('notifications', 'Telegram connection', 'telegram-connection'),
         ('incidents', 'Message delivery rehearsal', 'signal-inbox'),
         ('profile', 'Email connection check', 'email-check'),

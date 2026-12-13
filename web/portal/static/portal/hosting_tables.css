@@ -1,0 +1,37 @@
+.capacity-page.fleet-overview, .hosting-page:has(.fleet-list) {
+  width:100%; max-width:none; min-width:0; grid-template-columns:minmax(0,1fr);
+}
+.fleet-overview .page-heading > div {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.fleet-overview .page-heading > div:last-child {display:flex;flex-wrap:wrap;gap:.6rem}
+.fleet-overview .capacity-metrics > div {min-width:0;overflow-wrap:anywhere}
+.fleet-list, .fleet-list .table-scroll {min-width:0;max-width:100%}
+.fleet-list .table-scroll {overflow-x:auto; overscroll-behavior-x:contain}
+.fleet-list h2 .badge {vertical-align:middle; margin-left:.45rem}
+.fleet-list .table-filters {display:flex;flex-wrap:wrap;gap:.85rem;align-items:end;margin:1rem 0}
+.fleet-list .table-filters label:has(input[type=search]) {flex:1 1 16rem;min-width:0}
+.fleet-list .table-filters label:has([data-page-size]) {order:1;margin-left:auto}
+.fleet-list .data-table {width:100%;font-variant-numeric:tabular-nums}
+.fleet-list .data-table th a {color:inherit;display:inline-flex;align-items:center;gap:.35rem;text-decoration:none}
+.fleet-list .data-table th a:hover {text-decoration:underline}
+.fleet-list .data-table th[aria-sort=none] span {opacity:.6}
+.fleet-list .data-table td {vertical-align:middle;overflow-wrap:anywhere}
+.fleet-list .data-table small {display:block;line-height:1.45;margin-top:.2rem}
+.fleet-list .data-table [hidden] {display:none!important}
+.fleet-list .machine-actions {display:flex;gap:.4rem;flex-wrap:wrap}
+.fleet-list .machine-actions summary {white-space:nowrap}
+@media(min-width:901px){
+  .fleet-list .data-table {min-width:60rem;table-layout:auto}
+  .fleet-list .data-table :is(td,th) {padding:.9rem .7rem;word-break:normal}
+  .fleet-list .data-table td[data-label="Cleanup"] {min-width:6rem}
+  .fleet-list .data-table td[data-label="In use"] {min-width:6rem}
+  .fleet-list .data-table td[data-label="In use"] .slot-meter {width:100%;max-width:6rem}
+  .fleet-list .table-range {font-size:.85rem;margin-top:.75rem}
+  .fleet-list .data-table td[data-label=Machine] {min-width:9rem}
+  .fleet-list .data-table td[data-label="Latest heartbeat"] {min-width:9rem}
+}
+@media(max-width:700px){
+  .app .fleet-overview .page-heading {flex-direction:column;align-items:stretch}
+  .fleet-overview .capacity-metrics {grid-template-columns:1fr}
+  .fleet-list .table-filters label {width:100%;flex-basis:100%}
+  .fleet-list .table-filters label:has([data-page-size]) {order:0;margin:0}
+}

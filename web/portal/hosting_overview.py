@@ -98,6 +98,29 @@ def setup_requests(request):
                   paging=paging, search=search, state=state, states=states))
 
 
+def fleet_rows(rows, now, state):
+    from django.db.models import Case, CharField, F, IntegerField, Value, When
+    from django.db.models.functions import Greatest, Lower, Coalesce, NullIf
+    online = (Q(enabled=True, heartbeat_at__range=(now - timedelta(seconds=90), now)) &
+              (Q(name=settings.LOCAL_MT5_NODE, hostconnection__isnull=True) | Q(hostconnection__worker__active=True)))
+    rows = rows.annotate(
+        sort_label=Lower(Coalesce(NullIf('display_name', Value('')), 'name', output_field=CharField())),
+        # Missing heartbeat and missing worker produce SQL NULL. These servers
+        # must remain discoverable under the offline filter.
+        online=Case(When(online, then=True), default=False), occupied=F('installed') - F('cleaning'),
+        free=Case(When(accepts_bookings=True, then=Greatest(F('capacity') - F('reserved') - F('installed'), 0)),
+                  default=0, output_field=IntegerField()))
+    filters = {'': Q(), 'online': Q(online=True), 'offline': Q(online=False),
+               'available': Q(free__gt=0), 'cleanup': Q(cleaning__gt=0), 'paused': Q(accepts_bookings=False)}
+    if state not in filters:
+        raise ValueError('Invalid server filter.')
+    return rows.filter(filters[state])
+
+
+FLEET_SORTS = dict(name='sort_label', order='registration_order', heartbeat='heartbeat_at',
+                   limit='capacity', used='occupied', reserved='reserved', available='free', cleanup='cleaning', checks='concurrency')
+
+
 def waiting_customers():
     notices = CapacityNotice.objects.filter(owner_id=OuterRef('pk'), resolved_at=None)
     settlements = Invoice.objects.filter(
@@ -327,7 +350,7 @@ def overview(request):
                  (Q(name=settings.LOCAL_MT5_NODE,hostconnection__isnull=True) | Q(hostconnection__worker__active=True)))
     fleet = WorkerHost.objects.filter(mode='mt5_readonly')
     totals = fleet.aggregate(registered=Count('pk'), online=Count('pk',filter=connected))
-    hosts = machines_with_counts().filter(mode='mt5_readonly').select_related('workerreleasereport').annotate(online=connected)
+    hosts = machines_with_counts().filter(mode='mt5_readonly').select_related('workerreleasereport')
     server_search = request.GET.get('server','').strip()
     if len(server_search)>80:
         return HttpResponse('Invalid server search.', status=400)
@@ -344,8 +367,9 @@ def overview(request):
     if search:
         waiting=waiting.filter(email__icontains=search)
     try:
-        customers, customer_page, _ = paginate(request,waiting,{'since':'waiting_since'},'since',prefix='queue_')
-        servers, server_page, _ = paginate(request,hosts,{'name':'name','order':'registration_order'},'order',prefix='server_')
+        hosts = fleet_rows(hosts, now, request.GET.get('state',''))
+        customers, customer_page, queue_headers = paginate(request,waiting,{'since':'waiting_since','email':'email','package':'subscription__package__name'},'since',prefix='queue_')
+        servers, server_page, server_headers = paginate(request,hosts,FLEET_SORTS,'order',prefix='server_')
     except ValueError:
         return HttpResponse('Invalid page.',status=400)
     add_queue_details(customers)
@@ -362,6 +386,6 @@ def overview(request):
         else:
             host.connection_status = 'No heartbeat yet'
     return render(request,'portal/hosting_overview.html',dict(title='Servers & waiting customers',
-        customer_page=customer_page,server_page=server_page,customers=customers,servers=servers,
+        queue_headers=queue_headers,server_headers=server_headers,customer_page=customer_page,server_page=server_page,customers=customers,servers=servers,
         totals=totals,counts=counts,checked=now,email=search,scope=scope,server_search=server_search,
         database_name=settings.DATABASES['default']['NAME']))

@@ -152,6 +152,47 @@
   });
   class RegistrationUnconfirmed extends Error {}
 
+  function showRejection(message, code) {
+    let title = 'Account not added';
+    let detail = 'Review the details and try again. Your password has been cleared.';
+    let links = [];
+    if (code === 'partner_conflict') {
+      title = 'Exness profile already registered';
+      detail = 'All MT5 accounts under one Exness profile must use the same TradeHum account, even if their login numbers differ. No account was added. Sign out and sign in to your original TradeHum account. If you cannot sign in, recover access or contact support.';
+      links = [['Recover access', '/forgot-password/']];
+    } else if (code === 'partner_missing') {
+      title = 'Exness partner affiliation required';
+      detail = 'Only accounts listed under TradeHum’s Exness partnership can be added. If you recently linked your profile, wait for the new account to appear in the report and try again. No account was added.';
+      links = [['How to link your account', '/exness-partner/']];
+    } else if (code === 'partner_unavailable' || code === 'partner_busy') {
+      title = 'Verification could not be completed';
+      detail = 'No account was added. Your subscription is unchanged. You do not need to pay again.';
+    } else if (/already registered|identity is already/i.test(message)) {
+      title = 'MT5 account already registered';
+      detail = 'The same MT5 login and server can only be registered once. Check your existing accounts or recover your original profile.';
+    } else if (/covers|subscription|package|account limit/i.test(message)) {
+      title = 'Check your subscription';
+      detail = 'Review your current plan and account allowance before adding another account.';
+      links = [['Review packages', '/billing/offers/']];
+    } else if (/server/i.test(message)) {
+      title = 'Check the MT5 server';
+      detail = 'Copy the exact server name from your Exness account details and check that the account type matches.';
+    } else if (/password|login|credentials/i.test(message)) {
+      title = 'Check your MT5 login';
+      detail = 'Use your numeric MT5 login and trading password, not your Exness website password. The password field has been cleared.';
+    } else if (/prepare access|hosting|space|capacity/i.test(message)) {
+      title = 'Waiting for account setup';
+      detail = 'We will email you when you can add your account. You do not need to purchase another package.';
+    }
+    window.tradeHumFeedback({title, reason:message, detail, links});
+  }
+  document.addEventListener('invalid', event => {
+    if (event.target.matches('[data-registration] [data-typed-server]') && event.target.validity.customError) {
+      event.preventDefault();
+      showRejection(event.target.validationMessage);
+    }
+  }, true);
+
   async function registrationResult(form, body, feedback, checkOnly) {
     const options = {credentials:'same-origin', cache:'no-store', headers:{'X-Requested-With':'XMLHttpRequest'}};
     if (!checkOnly) {
@@ -169,7 +210,7 @@
       if (response && response.status < 500 && response.headers.get('content-type')?.includes('application/json')) {
         const result = await response.json().catch(() => null);
         if (result?.url && response.ok) return result;
-        if (result?.error && !result.check_registration) throw new Error(result.error);
+        if (result?.error && !result.check_registration) throw Object.assign(new Error(result.error), {reason:result.reason});
       }
     }
     feedback.textContent = 'Checking whether your account was saved…';
@@ -301,6 +342,7 @@
       feedback.setAttribute('role','alert');
       feedback.textContent = error instanceof TypeError || error instanceof SyntaxError
         ? 'The website could not confirm the result. Check the account status before retrying.' : error.message;
+      if (registration && !(error instanceof RegistrationUnconfirmed)) showRejection(feedback.textContent, error.reason);
       if (registration && error instanceof RegistrationUnconfirmed) {
         const check = document.createElement('button');
         check.type = 'button';

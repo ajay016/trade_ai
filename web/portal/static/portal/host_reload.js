@@ -40,6 +40,7 @@ function updateCounts(row, counts) {
     total.textContent = counts[total.dataset.slotCount];
   }
   row.querySelector('[data-bookings-unavailable]').hidden = counts.accepts_bookings;
+  row.querySelector('[data-cleanup-zero]').hidden = Boolean(counts.cleaning);
   row.querySelector('[data-cleanup-hold]').hidden = !counts.cleaning;
   row.querySelector('[data-cleanup-overdue]').hidden = !counts.cleanup_overdue;
   row.querySelector('input[name=capacity][min]').min = counts.minimum;

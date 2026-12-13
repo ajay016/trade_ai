@@ -108,9 +108,34 @@ def correct_pending(account, login, password):
     return True
 
 
+def dispatch(account_id, now, *, native_only=False):
+    # Only old, unproven registrations can lack a preflight receipt. Recheck
+    # before touching credentials or provisioning, outside all allocator locks.
+    from trading.admission import screen
+    from trading.models import TradingAccount
+    old = TradingAccount.objects.filter(
+        pk=account_id, environment='live', owner__is_superuser=False,
+        identity_fingerprint__isnull=True, partneradmission__isnull=True,
+        pendingaccountsetup__state='waiting', pendingaccountsetup__expires_at__gt=now,
+        pendingaccountsetup__retry_at__lte=now).first()
+    proof = None
+    if old:
+        try:
+            proof = screen(old.broker, old.server, old.enrollment_fingerprint)
+        except ValidationError as exc:
+            if exc.code != 'partner_missing':
+                raise
+            proof = (old.enrollment_fingerprint, None)
+    return _dispatch(account_id, now, native_only=native_only, proof=proof)
+
+
 @sensitive_variables()
 @transaction.atomic
-def dispatch(account_id, now, *, native_only=False):
+def _dispatch(account_id, now, *, native_only, proof):
+    from .capacity import lock_pool
+    from trading.models import PartnerAdmission
+    from trading.admission import check_owner
+    lock_pool()
     # Match settlement's subscription-before-request order when both race at the boundary.
     sub = Subscription.objects.select_for_update(of=('self',)).filter(owner__tradingaccount__pk=account_id).first()
     job = PendingAccountSetup.objects.select_for_update(of=('self',), skip_locked=True).select_related(
@@ -124,6 +149,34 @@ def dispatch(account_id, now, *, native_only=False):
     if job.expires_at <= now:
         set_state(job, 'attention')
         return
+    if account.environment == 'live' and not account.owner.is_superuser and not account.identity_fingerprint:
+        # A different customer may have proved ownership while this package waited.
+        receipt = PartnerAdmission.objects.filter(account=account).first()
+        if receipt:
+            uid = receipt.client_uid
+        elif proof and proof[0] == account.enrollment_fingerprint:
+            uid = proof[1]
+        else:
+            raise ValidationError('Partner check must be repeated.')
+        if uid:
+            try:
+                check_owner(uid, account.owner_id)
+            except ValidationError as exc:
+                if exc.code != 'partner_conflict':
+                    raise
+                uid = None
+        if not uid:
+            # Only discard an untouched draft. Never remove an installed account.
+            if not (TerminalPreparation.objects.filter(pk=account.pk).exists()
+                    or BrokerEnrollment.objects.filter(pk=account.pk).exists()):
+                from trading.account_removal import _remove
+                WindowsSeat.objects.filter(account=account).update(account=None)
+                _remove(account.owner, account.pk, account.label)
+            else:
+                set_state(job, 'attention')
+            return
+        if not receipt:
+            PartnerAdmission.objects.create(account=account, client_uid=uid, checked_at=now)
     seat = WindowsSeat.objects.filter(account=account).first()
     prep = TerminalPreparation.objects.filter(pk=account.pk).first()
     if not seat and not prep:
@@ -200,7 +253,12 @@ def claim_result(account_id, now):
     row = BrokerEnrollment.objects.filter(pk=account_id).first()
     if job.state == 'verifying' and row:
         if row.code == verified_code(job.account) and row.verified_at:
-            set_state(job, 'connected')
+            partner = job.account.effective_partner_status
+            if partner in ('pending', 'unavailable'):
+                job.retry_at = now + timedelta(minutes=1)
+                job.save(update_fields=['retry_at'])
+                return
+            set_state(job, 'connected' if partner in ('', 'verified') else 'attention')
         elif row.code in enrollment.PERMANENT:
             set_state(job, 'attention')
     if job.state not in ('connected', 'attention') or not job.account.owner.is_active:
@@ -212,6 +270,14 @@ def claim_result(account_id, now):
 
 def notify_result(account_id, now):
     from .delivery import ambiguous
+    rejected = PendingAccountSetup.objects.filter(
+        pk=account_id, state='verifying', account__partner_status='conflict',
+        account__creation_request_id__isnull=False, account__partneradmission__isnull=False
+    ).select_related('account__owner').first()
+    if rejected:
+        from trading.account_removal import discard_registration
+        discard_registration(rejected.account.owner, account_id)
+        return
     job = claim_result(account_id, now)
     if job is None:
         return

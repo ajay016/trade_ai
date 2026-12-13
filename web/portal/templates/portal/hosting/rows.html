@@ -1,0 +1,6 @@
+<label class="page-size-control">Rows per page<select name="{{ page.prefix }}page_size" data-native data-page-size aria-label="Rows per page">
+<option value="10" {% if page.size == 10 %}selected{% endif %}>10</option>
+<option value="25" {% if page.size == 25 %}selected{% endif %}>25</option>
+<option value="50" {% if page.size == 50 %}selected{% endif %}>50</option>
+<option value="100" {% if page.size == 100 %}selected{% endif %}>100</option>
+</select></label><input type="hidden" name="{{ page.prefix }}sort" value="{{ page.sort }}">

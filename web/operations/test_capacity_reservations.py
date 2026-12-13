@@ -1,3 +1,4 @@
+from tests.partner_fixtures import eligible_partner_report
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from unittest.mock import patch
@@ -23,6 +24,7 @@ from .provisioning import reserve
 
 @override_settings(LOCAL_MT5_NODE='host-a', CAPACITY_HOSTLESS_FIXTURE=False, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    ACCOUNT_FINGERPRINT_KEY=KEY)
+@eligible_partner_report
 class ReservationTests(TransactionTestCase):
     def setUp(self):
         User = get_user_model()
@@ -336,7 +338,7 @@ class ReservationTests(TransactionTestCase):
         self.assertContains(self.client.get('/controllers/capacity/'), 'ops@example.test')
         self.assertFalse(CapacitySettingsForm({'extra_emails':'bad@', 'telegram_chat':'https://example.test'}).is_valid())
         self.client.post('/controllers/capacity/', {'extra_emails':'ops@example.test, backup@example.test',
-                                                    'telegram_chat':'-12345'})
+                                                    'telegram_chat':'-12345', 'confirm':'yes'})
         self.assertEqual(CapacityDelivery.objects.filter(channel='telegram', sent_at=None).count(), 0)
         deliver()
         self.assertEqual([message.to for message in mail.outbox[2:]], [['backup@example.test']])
@@ -386,6 +388,48 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(sorted(results), [False, True])
         self.assertEqual(occupied(self.host), 2)
         self.assertEqual(CapacityNotice.objects.filter(stage='account').count(), 1)
+
+    def test_new_permanent_claim_blocks_earlier_waiting_draft_without_consuming_the_paid_seat(self):
+        from cryptography.fernet import Fernet
+        from trading.models import ExnessClientClaim, PartnerAdmission, TradingAccount
+        from .pending_setup import dispatch
+        self.pay()
+        sub = Subscription.objects.create(owner=self.other, package=self.plan, slots=2)
+        invoice = issue_invoice(sub.pk)
+        settle_verified_invoice(invoice.pk, 'overlap-payment', invoice.amount, invoice.currency, self.now)
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            account, _ = create_draft_account(self.other, paid_payload('999222'), setup_password='test-only')
+        receipt = PartnerAdmission.objects.get(account=account)
+        ExnessClientClaim.objects.create(owner=self.user, client_uid=receipt.client_uid)
+        host = register_host('extra-host', 'mt5_readonly', 2, 1)
+        WindowsSeat.objects.create(owner=self.other, host=host, account=account)
+        dispatch(account.pk, timezone.now())
+        self.assertFalse(TradingAccount.objects.filter(pk=account.pk).exists())
+        self.assertTrue(WindowsSeat.objects.filter(owner=self.other, host=host, account=None).exists())
+        self.assertTrue(ExnessClientClaim.objects.filter(owner=self.user, client_uid=receipt.client_uid).exists())
+
+    def test_legacy_unverified_setup_is_screened_before_using_a_new_slot(self):
+        from cryptography.fernet import Fernet
+        from trading.models import PartnerAdmission, TradingAccount
+        from trading.exness_report import ReportUnavailable
+        from .models import PendingAccountSetup
+        from .pending_setup import dispatch
+        self.pay()
+        sub = Subscription.objects.create(owner=self.other, package=self.plan, slots=2)
+        invoice = issue_invoice(sub.pk)
+        settle_verified_invoice(invoice.pk, 'legacy-payment', invoice.amount, invoice.currency, self.now)
+        with self.settings(WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            account, _ = create_draft_account(self.other, paid_payload('888222'), setup_password='test-only')
+        PartnerAdmission.objects.filter(account=account).delete()
+        with patch('trading.exness_report.lookup_fingerprint', side_effect=ReportUnavailable):
+            with self.assertRaises(ValidationError):
+                dispatch(account.pk, timezone.now())
+        self.assertTrue(PendingAccountSetup.objects.filter(pk=account.pk,state='waiting').exists())
+        with patch('trading.exness_report.lookup_fingerprint',return_value=None):
+            dispatch(account.pk, timezone.now())
+        self.assertFalse(TradingAccount.objects.filter(pk=account.pk).exists())
+        self.assertFalse(PendingAccountSetup.objects.filter(pk=account.pk).exists())
+        self.assertTrue(Subscription.objects.filter(pk=sub.pk).exists())
 
     def test_complete_submission_waits_and_enrolls_on_new_worker_without_resubmission(self):
         from cryptography.fernet import Fernet
@@ -437,6 +481,10 @@ class ReservationTests(TransactionTestCase):
             process_pending()
             self.assertFalse(mail.outbox)
             BrokerEnrollment.objects.filter(pk=account.pk).update(code='LIVE_LOGIN_VERIFIED',verified_at=self.now)
+            process_pending()
+            self.assertFalse(mail.outbox)
+            type(account).objects.filter(pk=account.pk).update(partner_status='verified')
+            PendingAccountSetup.objects.filter(pk=job.pk).update(retry_at=timezone.now())
             with patch('operations.pending_setup.send_mail', side_effect=ConnectionRefusedError('offline')):
                 process_pending()
             job.refresh_from_db()

@@ -3,7 +3,7 @@ from . import views, trials
 from .legacy_console import console as legacy_console
 from .options import options
 from .telegram_login import connection as telegram_connection
-from .capacity import dashboard as capacity_dashboard
+from .capacity import dashboard as capacity_dashboard, notification_settings
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
 urlpatterns += [path('users/free-trials/', trials.queue, name='trial-queue'),
@@ -65,6 +65,7 @@ urlpatterns += [path('controllers/hosts/windows-installer/', windows_installer, 
 from .hosting_overview import overview as hosting_overview, placement_review
 urlpatterns += [path('controllers/hosting/placement/<int:notice_id>/', placement_review, name='hosting-placement')]
 urlpatterns += [path('controllers/hosting/', hosting_overview, name='hosting-overview')]
+urlpatterns += [path('controllers/notifications/', notification_settings, name='notification-settings')]
 urlpatterns += [path('controllers/capacity/', capacity_dashboard, name='capacity-alerts')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
 urlpatterns += [path('accounts/<uuid:account_id>/partner-check/', views.account_partner_recheck, name='account-partner-recheck')]
