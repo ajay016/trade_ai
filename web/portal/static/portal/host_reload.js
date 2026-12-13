@@ -104,7 +104,9 @@ document.addEventListener('submit', async event => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not save the change.');
     row.querySelector('[data-machine-label]').textContent = data.label;
-    row.querySelector('[data-machine-limit]').textContent = data.capacity;
+    for (const limit of row.querySelectorAll('[data-machine-limit], [data-usage-limit]')) {
+      limit.textContent = data.capacity;
+    }
     row.querySelector('.slot-meter').max = data.capacity;
     updateCounts(row, data.counts);
     scheduleRefresh();

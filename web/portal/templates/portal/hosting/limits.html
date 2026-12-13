@@ -24,7 +24,7 @@
 <td data-label="Machine"><a href="{% url 'hosting-server' host.pk %}"><strong data-machine-label>{{ host.label }}</strong></a><small>{{ host.name }}</small><span class="badge">{% if host.online %}Online{% else %}Offline{% endif %}</span></td>
 <td data-label="Limit"><strong data-machine-limit>{{ host.capacity }}</strong></td>
 <td data-label="In use">
-  <span class="machine-capacity" data-slot-count="in_use">{{ host.counts.in_use }}</span>
+  <span class="machine-capacity"><span data-slot-count="in_use">{{ host.counts.in_use }}</span>/<span data-usage-limit>{{ host.capacity }}</span></span>
   <meter class="slot-meter" aria-label="Terminal slots in use" value="{{ host.counts.in_use }}" min="0" max="{{ host.capacity }}"></meter>
 </td>
 <td data-label="Reserved"><b data-slot-count="reserved">{{ host.counts.reserved }}</b></td>
@@ -57,4 +57,4 @@
 {% empty %}<tr><td colspan="10">{% if request.GET %}No machines match your filters.{% else %}No machines registered.{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% if paging.total == 1 %}<p class="table-range">{{ paging.start }}–{{ paging.end }} of {{ paging.count }} machines</p>{% endif %}{% include 'portal/pagination.html' with page_anchor='section-machines' %}
 <p><a class="panel-action" href="/controllers/resources/">View resource measurements</a></p></section>
-<script src="{% static 'portal/host_reload.js' %}?v=20261213-grid" defer></script>
+<script src="{% static 'portal/host_reload.js' %}?v=20261213-ratio" defer></script>

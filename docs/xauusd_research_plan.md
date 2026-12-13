@@ -8934,3 +8934,5 @@ Deployment-only update: native systemd service names and the [Linux service cont
 ## 13 December · Admission and hosting follow-up
 
 Local PC work covers screening real accounts before saving credentials, terminal inventory, and owner alert delivery. These changes add no market data or trading decisions. Phase 3 still requires physical PC2 cleanup and re-enrollment and an independent eligible Exness client. Live server migration and external payment and mail acceptance remain open. No backtest or execution approval follows from these checks.
+
+FIX-1.4 retains the separate Limit column and displays used/limit above the usage bar. Phase 3 capacity acceptance still depends on the Available and Cleanup columns.

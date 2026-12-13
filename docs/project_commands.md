@@ -12755,3 +12755,13 @@ $env:PYTHONPATH='src;web/scripts'
 ```
 
 The first command checks partner screening, permissions, notifications, payment and form behavior. The second runs the Django regression suite. The last two lines run the separate native tests.
+
+### Windows terminal usage display
+
+From PowerShell in the repository root, run the Chromium tests on a disposable local database.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_machine_table_filters_pages_and_independent_overview portal.test_browser.TemplateBrowserTests.test_cleanup_hold_and_automatic_release_on_terminal_limits portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits --parallel 1 -v 2
+```
+
+These verify the separate Limit column and In use ratio on a full server, during cleanup and after rejected and successful limit edits. The denominator must follow the saved limit even while the editor contains unsaved changes.

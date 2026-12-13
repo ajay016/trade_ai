@@ -1,3 +1,7 @@
+## 13 December · FIX-1.4 terminal usage display
+
+The Windows terminal limits table shows used/limit above each meter and retains the sortable Limit column. Read-only rendering in local Docker returned 3/3 on local-pc and 0/1 on PC2 with one cleanup and zero available. The served script matched the edited file. Three Chromium tests passed on a fresh isolated database, covering desktop and mobile, pagination, cleanup refresh and rejected and successful inline saves. See [test commands](project_commands.md#windows-terminal-usage-display). No allocation, payment, worker or production changes.
+
 ## 13 December · Exness registration and local retest
 
 ### Local PC

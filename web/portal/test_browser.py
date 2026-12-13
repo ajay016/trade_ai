@@ -399,10 +399,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(nav.locator('details[open]')).to_have_count(0)
 
     def test_machine_table_filters_pages_and_independent_overview(self):
-        from operations.models import WorkerHost
+        from operations.models import TerminalSlot, WorkerHost
 
-        self.db(lambda: WorkerHost.objects.bulk_create([
-            WorkerHost(name=f'west-{i:03}', mode='mt5_readonly', capacity=4) for i in range(37)]))
+        def seed():
+            hosts = WorkerHost.objects.bulk_create([
+                WorkerHost(name=f'west-{i:03}', mode='mt5_readonly', capacity=3) for i in range(37)])
+            for i in range(3):
+                TerminalSlot.objects.create(host=hosts[26], name=f'used-{i}',
+                                            terminal_path=f'C:/fixture/{i}/terminal64.exe')
+        self.db(seed)
         self.login('owner')
         for width in (1440, 390):
             self.page.set_viewport_size({'width':width,'height':900})
@@ -411,6 +416,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(table.locator('tbody tr')).to_have_count(10)
             expect(table.locator('.serial-cell').first).to_have_text('11')
             expect(table.locator('[data-machine-label]').first).to_contain_text('West 026')
+            expect(table.locator('[data-machine-limit]').first).to_have_text('3')
+            expect(table.locator('.machine-capacity').first).to_have_text('3/3')
             expect(table.locator('.page-size-control .select2-container')).to_have_count(0)
             self.page.screenshot(path=str(Path(__file__).resolve().parents[2] /
                 f'data/product_platform/browser/limits-{width}.png'), animations='disabled')
@@ -2294,7 +2301,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         row = self.page.locator('tr[data-machine="pc2"]')
         for width in (1440,390):
             self.page.set_viewport_size({'width':width,'height':900})
-            expect(row.locator('.machine-capacity')).to_have_text('0')
+            expect(row.locator('.machine-capacity')).to_have_text('0/1')
             expect(row.locator('[data-machine-limit]')).to_have_text('1')
             expect(row.locator('[data-label="Reserved"]')).to_have_text('0')
             expect(row.locator('[data-slot-count="available"]')).to_have_text('0')
@@ -2319,6 +2326,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(post('confirm_cleanup',claim=claim)['status'], 'REMOVED')
         expect(row.locator('[data-cleanup-hold]')).to_be_hidden(timeout=12000)
         expect(row.locator('[data-slot-count="available"]')).to_have_text('1')
+        expect(row.locator('.machine-capacity')).to_have_text('0/1')
         expect(editor.get_by_label('Maximum terminal slots')).to_have_value('4')
         self.assertTrue(self.page.evaluate('window.sameDocument'))
 
@@ -2373,10 +2381,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         editor.get_by_label('Maximum terminal slots').fill('6')
         editor.get_by_role('button',name='Save terminal limit').click()
         expect(editor.get_by_role('alert')).to_contain_text('Refresh before saving')
+        expect(machines.locator('.machine-capacity')).to_have_text('0/1')
         self.assertEqual(self.db(lambda:WorkerHost.objects.get(name='test-node').capacity),1)
         previous.evaluate("field => field.value='1'")
         editor.get_by_role('button',name='Save terminal limit').click()
         expect(self.page.get_by_role('status').filter(has_text='6 terminal slots')).to_be_visible()
+        expect(machines.locator('[data-machine-limit]')).to_have_text('6')
+        expect(machines.locator('.machine-capacity')).to_have_text('0/6')
+        expect(machines.locator('.slot-meter')).to_have_attribute('max', '6')
+        self.assertTrue(self.page.evaluate('window.machineEditorMarker'))
         self.assertEqual(self.db(lambda:WorkerHost.objects.get(name='test-node').capacity),6)
         from operations.models import ParkedTerminal, TerminalSlot
         def add_released_slot():
