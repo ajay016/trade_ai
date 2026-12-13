@@ -21,6 +21,36 @@ class RuntimeTests(TestCase):
             expires_at=(self.c.clock()+timedelta(seconds=30)).isoformat())
         self.runtime=AccountRuntime(self.s,self.client,sleep=lambda t:None)
 
+    def test_transient_mt5_disconnect_retries_only_renewal_in_same_epoch(self):
+        from trading_app.p2.demo.account_authorization_client import LeaseUnavailable
+        lease = self.client.lease.side_effect()
+        self.client.lease.side_effect = [LeaseUnavailable('PRODUCT_OBSERVATION_UNAVAILABLE') for _ in range(18)] + [lease]
+        pauses = []
+        def record(delay):
+            if not self.client.claim.called:
+                pauses.append(delay)
+                self.client.close_claim.assert_not_called()
+                runtime = json.loads(self.runtime.status_path.read_text())
+                self.assertEqual(runtime['state'], 'WAITING_FOR_MT5')
+                self.assertFalse(runtime['orders_enabled'])
+        self.runtime.sleep = record
+        self.runtime.run(max_steps=19)
+        self.assertEqual(pauses, [1]*18)
+        self.assertEqual([call.args[-1] for call in self.client.lease.call_args_list], [3]*19)
+        self.client.claim.assert_called_once()
+        self.assertFalse(self.f.f.n.sends)
+
+    def test_expired_observer_wait_cannot_acquire_another_epoch(self):
+        from trading_app.p2.demo.account_authorization_client import LeaseUnavailable
+        self.client.lease.side_effect = [LeaseUnavailable('PRODUCT_OBSERVATION_UNAVAILABLE'),
+                                         LeaseUnavailable('PRODUCT_LEASE_EXPIRED')]
+        with self.assertRaisesRegex(LeaseUnavailable, 'PRODUCT_OBSERVATION_EXPIRED'):
+            self.runtime.run(max_steps=5)
+        self.assertEqual(self.client.lease.call_count, 2)
+        self.client.claim.assert_not_called()
+        self.client.close_claim.assert_not_called()
+        self.assertFalse(self.f.f.n.sends)
+
     def test_quiet_channel_still_monitors_and_renews(self):
         with patch.object(self.c,'status',wraps=self.c.status) as status:
             self.runtime.run(max_steps=2)

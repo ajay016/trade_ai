@@ -34,6 +34,21 @@ On first setup the gateway defaults to loopback port 18446. This PC already uses
 
 **Developer verification.** From `trade_ai`, run `.\web\.venv\Scripts\python.exe deploy/local/acceptance.py` with the existing local lab role and the shared image built. It creates a disposable database and broker, runs foreground Compose from `web` on temporary ports, checks Linux Uvicorn, HTTP, CSS, TLS, installer download and seven job completions, then tears down that test project. Run `.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_group_placement operations.test_capacity_reservations operations.test_gateway_tls operations.test_terminal_cleanup billing.test_account_choices billing.test_background --parallel 1 -v 1` against the disposable PostgreSQL cluster on 55438. Use one test process and avoid load testing while MT5 is active.
 
+## 13 December · MT5 recovery checks
+
+On the main PC open [Accounts](http://127.0.0.1:8000/accounts/) after signing in. **Waiting for MT5** means the account requires a fresh broker check. **Waiting for gateway** indicates a failed gateway request. During recovery the worker must confirm the assigned terminal and existing trade effects. Only **Listening for signals** confirms listener readiness. A pending recovery needs no second activation. If it stays blocked, inspect **View connection** and **Windows hosting → Trading service recovery** before attempting to resume.
+
+Run from the repository root in a new VS Code PowerShell terminal. The temporary Python import path includes the native source and fixtures. Remove it before the Django run. These suites use simulated broker responses and an isolated PostgreSQL test database.
+
+```powershell
+$env:PYTHONPATH='tests;src'
+.\venv\Scripts\python.exe -m unittest test_p2_account_authorization_client test_p2_account_runtime test_p2_account_modes test_p2_account_messages test_p2_account_close_all test_p2_account_emergency
+Remove-Item Env:PYTHONPATH
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py worker_gateway.test_runtime_lease operations.test_runtime_lease operations.test_fleet operations.test_account_supervisor operations.test_account_auto_recovery operations.test_entry_access operations.test_native_authorization operations.test_activity_clock operations.test_account_messages --parallel 1 -v 1
+```
+
+Expect `OK` from each suite. The native tests cover the signed client, idle wait, duplicate prevention and expiry. The Django tests check HTTP refusals, lease rollback, independent observations, stop requests and mandatory reconciliation. To check the Linux services separately use `docker compose ps -a` and `docker compose exec -T web python web/manage.py check`. A healthy website alone cannot prove broker connectivity.
+
 ## 13 December · Assign all accounts together
 
 ### Local PC · FIX-4.1 and FIX-4.2

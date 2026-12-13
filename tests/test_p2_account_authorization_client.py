@@ -39,6 +39,21 @@ class GrantClientTests(TestCase):
         self.response.read.return_value=b'{"error":"COMMAND_NOT_READY"}'
         with self.assertRaisesRegex(ValueError,'PRODUCT_GRANT_UNAVAILABLE'):self.call()
 
+    def test_only_exact_runtime_refusals_identify_mt5_and_expiry(self):
+        from trading_app.p2.demo.account_authorization_client import LeaseUnavailable
+        self.response.status = 409
+        with patch('trading_app.p2.demo.account_authorization_client.connect_gateway',return_value=self.connection):
+            for code, error in [('BROKER_OBSERVATION_STALE','PRODUCT_OBSERVATION_UNAVAILABLE'),
+                                ('RUNTIME_LEASE_EXPIRED','PRODUCT_LEASE_EXPIRED')]:
+                self.response.read.return_value = json.dumps({'error':code}).encode()
+                with self.assertRaisesRegex(LeaseUnavailable, error):
+                    self.client.post('/fixture/runtime-lease/', {'epoch':3})
+                with self.assertRaisesRegex(ValueError, 'PRODUCT_GRANT_UNAVAILABLE'):
+                    self.client.post('/fixture/native-grant/', {'epoch':3})
+            self.response.read.return_value = b'{"error":"OTHER","error":"RUNTIME_LEASE_EXPIRED"}'
+            with self.assertRaisesRegex(ValueError, 'PRODUCT_GRANT_UNAVAILABLE'):
+                self.client.post('/fixture/runtime-lease/', {'epoch':3})
+
     def test_exact_signed_request_no_secret_or_clock_in_payload(self):
         self.assertIsInstance(self.call(),SendGrant)
         args=self.connection.request.call_args

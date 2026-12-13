@@ -61,7 +61,15 @@ def renew(account_id,worker,epoch,settings_digest,account_key,identity,terminal_
         lease.save(update_fields=['expires_at'])
     # Expired subscriptions must not stop management of already-owned positions.
     # Entries still undergo their own subscription check immediately before send.
-    require_dispatch_checks(account_id,worker,lease.epoch,'management',at=at)
+    try:
+        require_dispatch_checks(account_id,worker,lease.epoch,'management',at=at)
+    except ValidationError as exc:
+        # A failed independent read is not an HTTP outage. Still roll back
+        # the entire renewal. Never turn a binding or identity block into a retry.
+        if (not close_command and exc.messages == ['BROKER_OBSERVATION_STALE']
+                and reader.state in ('observing','checking','retry_wait')):
+            raise ValidationError('BROKER_OBSERVATION_STALE', code='BROKER_OBSERVATION_STALE') from exc
+        raise
     replacement = None
     if credential_id is not None:
         from .credential_rollover import rollover

@@ -139,6 +139,23 @@ class FleetTests(TestCase):
         self.assertEqual(list(saved.events.values_list('code',flat=True)),
             ['ASSIGNED_READ_ONLY','READ_ONLY_CHECK','MT5_DISCONNECTED','READ_ONLY_CHECK','READ_ONLY_READY'])
 
+    def test_short_retries_only_for_running_mt5_observer_and_never_identity_errors(self):
+        from .models import AccountRuntimeControl
+        place(self.h.pk)
+        AccountWorker.objects.filter(pk=self.a.pk).update(mode='mt5_readonly')
+        AccountRuntimeControl.objects.create(account=self.a, desired='running')
+        now=timezone.now()
+        for i in range(19):
+            job=claim(self.a.pk,self.h.pk,at=now)
+            self.assertTrue(finish(job,{'status':'MT5_CONNECTION_FAILED','orders_sent':0},at=now))
+            row=AccountWorker.objects.get(pk=self.a.pk)
+            self.assertEqual(row.state,'retry_wait')
+            self.assertEqual((row.next_attempt_at-now).total_seconds(),2 if i<6 else 5 if i<18 else 30)
+            now=row.next_attempt_at
+        job=claim(self.a.pk,self.h.pk,at=now)
+        self.assertTrue(finish(job,{'status':'IDENTITY_MISMATCH','orders_sent':0},at=now))
+        self.assertIsNone(claim(self.a.pk,self.h.pk,at=now+timedelta(hours=1)))
+
     def test_retry_delay_caps_and_does_not_globally_halt(self):
         place(self.h.pk); now=timezone.now()
         for _ in range(12):

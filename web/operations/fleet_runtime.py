@@ -13,7 +13,7 @@ from .fleet import place, claim, finish
 from .models import WorkerHost, AccountWorker
 
 
-def run_probe(job, *, timeout=35):
+def run_probe(job, *, timeout=15):
     python = Path(sys.executable) if job['mode'] == 'simulation' else settings.BASE_DIR.parent/'venv/Scripts/python.exe'
     # Child processes receive no DB password, web signing keys or broker secrets
     # through environment/argv. Only an identity HMAC key is passed on stdin.

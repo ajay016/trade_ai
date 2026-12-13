@@ -1,3 +1,11 @@
+## 13 December · MT5 observation recovery
+
+**Local PC** · The [diagnosis and test results](current_project_handoff.md#13-december--mt5-recovery-on-the-main-computer) cover short observation failures and lease expiry. Check recovery time at the next genuine broker reconnect. Physical PC2 acceptance remains open under Deployment Phase 3.
+
+**Live server** · No deployment. Verify the matched gateway and Windows worker release with a demo before live acceptance.
+
+**Payment + email** · No change. Research and risk gates remain unchanged.
+
 ## 13 December · Main PC Linux startup
 
 **Local PC** · The main site and LAN gateway run in Linux Compose with RabbitMQ and Celery. The isolated startup check covered the web pages, gateway TLS, installer and all seven scheduled jobs. Windows retains PostgreSQL and native MT5. Use [startup and diagnostics](project_commands.md#13-december--start-the-main-site-or-the-docker-lab). Deployment Phase 3 still needs the physical PC2 reinstall and an account lifecycle test.

@@ -5,6 +5,7 @@ from dataclasses import replace
 from uuid import UUID
 
 from .account_messages import MessageClient, process_once
+from .account_authorization_client import LeaseUnavailable
 from trading_app.p2.storage.journal import status_json
 
 
@@ -71,6 +72,7 @@ class AccountRuntime:
         self.session=session;self.client=client;self.sleep=sleep
         self.status_path=session.controller.broker.workspace/'runtime.json'
         self.failures=0
+        self.waiting_for_observation = False
         self.monotonic = monotonic
         self.last_maintenance_ms = self.last_sleep_ms = None
 
@@ -85,12 +87,24 @@ class AccountRuntime:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         started = self.monotonic()
-        lease=self.client.lease(self.session.binding,controller.settings.digest,
-                                controller.broker.account_key(),self.client.epoch)
+        try:
+            lease=self.client.lease(self.session.binding,controller.settings.digest,
+                                    controller.broker.account_key(),self.client.epoch)
+        except LeaseUnavailable as exc:
+            if str(exc) == 'PRODUCT_OBSERVATION_UNAVAILABLE':
+                # Retry the same epoch only. The gateway keeps the original
+                # expiry and rechecks all conditions. Never claim a message here.
+                self.waiting_for_observation = True
+                self.report('WAITING_FOR_MT5', orders_enabled=False, last_error=str(exc))
+                return 'WAITING_FOR_MT5'
+            if self.waiting_for_observation and str(exc) == 'PRODUCT_LEASE_EXPIRED':
+                raise LeaseUnavailable('PRODUCT_OBSERVATION_EXPIRED') from None
+            raise
         if lease.get('status')=='RUNTIME_STOP_REQUESTED' and lease.get('account_id')==self.session.binding.account_id:
             self.report('STOPPED',orders_enabled=False)
             return 'STOPPED'
         validate_lease(lease,self.session.binding.account_id,self.client.epoch,controller.clock())
+        self.waiting_for_observation = False
         if lease.get('credential_rollover'):
             self.client=self.client.with_rollover(lease,self.session.binding,controller.clock())
             controller.broker.authorize_product=self.client
@@ -166,6 +180,8 @@ class AccountRuntime:
                 delay = max(0, 0.8 - (self.monotonic()-started))
                 if self.failures:
                     delay = min(2**self.failures, 15)
+                elif outcome == 'WAITING_FOR_MT5':
+                    delay = 1
                 elif outcome == 'PROCESSING_RECORDED':
                     delay = 0
                 sleep_started = self.monotonic()

@@ -34,6 +34,9 @@ def health_message(state, worker_code, last_error, fresh):
         return MESSAGES[worker_code]
     if state=='Waiting for gateway':
         return MESSAGES['WAITING_FOR_GATEWAY_RECOVERY']
+    if state=='Waiting for MT5' and (worker_code=='WAITING_FOR_MT5_OBSERVATION' or
+                                    code in ('PRODUCT_OBSERVATION_UNAVAILABLE','PRODUCT_OBSERVATION_EXPIRED')):
+        return 'Waiting for a fresh MT5 account check. Trading is paused. TradeHum will check again automatically.'
     if state in ('Recovering connection','Waiting for recovery'):
         return 'Automatic recovery is checking the connection and existing trades. Wait for the result; new entries are paused.'
     if code in MESSAGES:

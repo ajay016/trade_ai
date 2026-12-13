@@ -381,6 +381,45 @@ class AccountSupervisorTests(NativeAuthorizationFixtures,TestCase):
         self.request('stop');self.supervisor.step()
         self.assertEqual(len(self.launched),1)
 
+    def test_new_mt5_read_wakes_expired_observation_without_waiting_a_minute(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        from .models import AccountWorker
+        self.supervisor.recovery = Mock()
+        self.supervisor.step()
+        self.child.result = 1
+        self.child.signaldesk_diagnostic = BytesIO(b'PRODUCT_OBSERVATION_EXPIRED\n')
+        observer = AccountWorker.objects.filter(pk=self.a.pk)
+        observer.update(state='retry_wait', code='MT5_CONNECTION_FAILED')
+        self.supervisor.step()
+        self.assertEqual(AccountProcess.objects.get().code,'WAITING_FOR_MT5_OBSERVATION')
+        self.supervisor.step()
+        self.supervisor.recovery.assert_not_called()
+        self.assertEqual(len(self.launched), 1)
+        observer.update(state='observing', code='READ_ONLY_READY', last_success_at=timezone.now())
+        self.child.result = None
+        self.supervisor.step()
+        self.supervisor.recovery.assert_called_once()
+        self.assertEqual(len(self.launched), 2)
+        self.assertEqual(AccountProcess.objects.get().recovery_attempts,0)
+
+    def test_expired_lease_must_reconcile_and_respect_unknown_effects(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        self.supervisor.recovery = Mock(side_effect=ValidationError('P2_MANAGEMENT_UNCONFIRMED'))
+        self.supervisor.step()
+        self.child.result = 1
+        self.child.signaldesk_diagnostic = BytesIO(b'PRODUCT_LEASE_EXPIRED\n')
+        self.supervisor.step()
+        row = AccountProcess.objects.get()
+        self.assertEqual(row.code,'WAITING_FOR_LEASE_RECOVERY')
+        self.assertLessEqual(row.next_recovery_at,timezone.now()+timedelta(seconds=2))
+        AccountProcess.objects.update(next_recovery_at=timezone.now()-timedelta(seconds=1))
+        self.supervisor.step()
+        self.supervisor.recovery.assert_called_once()
+        self.assertEqual(AccountProcess.objects.get().state,'BLOCKED')
+        self.assertEqual(len(self.launched),1)
+
     def test_broker_connection_failure_requires_readonly_terminal_recovery(self):
         from io import BytesIO
         from unittest.mock import Mock

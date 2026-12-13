@@ -102,8 +102,9 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
     elif proc and proc.state=='RECOVERING':state='Recovering connection'
     elif proc and proc.state=='RECOVER_WAIT':
         state=('Waiting for gateway' if proc.code=='WAITING_FOR_GATEWAY_RECOVERY' else
-               'Waiting for MT5' if proc.code=='WAITING_FOR_BROKER_RECOVERY' else 'Waiting for recovery')
-    elif fresh and report.get('mode')=='WAITING_FOR_MT5':state='Waiting for MT5'
+               'Waiting for MT5' if proc.code in ('WAITING_FOR_BROKER_RECOVERY','WAITING_FOR_MT5_OBSERVATION') else 'Waiting for recovery')
+    elif fresh and runtime.get('state')=='WAITING_FOR_GATEWAY':state='Waiting for gateway'
+    elif fresh and (runtime.get('state')=='WAITING_FOR_MT5' or report.get('mode')=='WAITING_FOR_MT5'):state='Waiting for MT5'
     elif fresh and lease and runtime.get('state')=='RUNNING':
         state=('No signal route' if not routes else 'Listening for signals' if routes<=published
                else 'Waiting for Telegram publisher')

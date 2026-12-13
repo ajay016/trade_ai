@@ -2,6 +2,7 @@
 
 | Rule | Enforcement | Remaining acceptance |
 | --- | --- | --- |
+| A failed MT5 observation pauses account work | The gateway rolls back renewal. The client cannot claim messages or request sends while waiting. Only the current epoch may retry. On expiry a verified independent observation and read-only reconciliation are still required before a replacement starts. [Tests and timing](current_project_handoff.md#13-december--mt5-recovery-on-the-main-computer). | Measure a natural MT5 disconnect on the updated worker, then repeat with the replacement PC2 installation. |
 | Local Docker web requests for native accounts | Four actions across three account screens use encrypted registration and correction, a read-only login request or explicit activation. Windows checks the assigned machine again. Existing access, verified login and deletion checks govern activation. Tested duplicate verification, detached credentials, wrong-host exclusion and cancellation. | Fresh physical Windows login, activation and cleanup after the PC2 reinstall. |
 | One scheduler per job while using Compose on the main PC | The existing PostgreSQL fence checks current worker polls and preserves explicit controls. Both the owner screen and CLI use the same decision. Native setup is filtered before batching and checked again under lock. Seven jobs passed the disposable Compose run. See [impact](billing_change_impact.md). | Physical PC2 setup with the main database. No production scheduler changes. |
 

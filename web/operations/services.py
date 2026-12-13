@@ -72,9 +72,12 @@ def transition(command, state, code):
 
 def checked_lease(account_id, worker, epoch, now, *, purpose='runtime', close_command=None):
     lease = AccountLease.objects.select_for_update().filter(account_id=account_id).first()
-    if (not lease or str(lease.worker) != str(worker) or lease.epoch != epoch or lease.expires_at <= now
+    if (not lease or str(lease.worker) != str(worker) or lease.epoch != epoch
         or lease.purpose!=purpose or lease.close_command_id!=close_command):
         raise ValidationError("Worker lease is stale or belongs to another account")
+    if lease.expires_at <= now:
+        # Only the exact current holder can distinguish expiry from a foreign lease.
+        raise ValidationError("Worker lease is stale or belongs to another account", code="RUNTIME_LEASE_EXPIRED")
     return lease
 
 

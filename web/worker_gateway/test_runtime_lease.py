@@ -59,6 +59,26 @@ class RuntimeGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
         self.assertEqual(self.send(account=self.b.pk).status_code,403)
         self.assertEqual(self.send(changes={'worker':str(uuid4())}).status_code,400)
 
+    def test_mt5_wait_does_not_renew_or_disclose_other_denials(self):
+        from operations.models import AccountWorker, AccountLease
+        from django.utils import timezone
+        previous = AccountLease.objects.get(pk=self.a.pk).expires_at
+        observer = AccountWorker.objects.filter(pk=self.a.pk)
+        observer.update(state='retry_wait', code='MT5_CONNECTION_FAILED')
+        response = self.send()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json(), {'error':'BROKER_OBSERVATION_STALE'})
+        self.assertEqual(AccountLease.objects.get(pk=self.a.pk).expires_at, previous)
+        self.assertEqual(self.send(changes={'identity':'f'*64}).json(), {'error':'COMMAND_NOT_READY'})
+        observer.update(state='blocked', code='IDENTITY_MISMATCH')
+        self.assertEqual(self.send().json(), {'error':'COMMAND_NOT_READY'})
+        observer.update(state='observing', code='READ_ONLY_READY', last_success_at=timezone.now())
+        self.assertEqual(self.send().json()['epoch'], 3)
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=timezone.now())
+        self.assertEqual(self.send().json(), {'error':'RUNTIME_LEASE_EXPIRED'})
+        self.assertEqual(self.send(changes={'epoch':2}).json(), {'error':'COMMAND_NOT_READY'})
+        self.assertLessEqual(AccountLease.objects.get(pk=self.a.pk).expires_at, timezone.now())
+
     def test_disabled_scope_transport_and_expired_approval(self):
         self.assertEqual(self.send(base='http://testserver').status_code,400)
         with override_settings(NATIVE_GRANTS_ENABLED=False):self.assertEqual(self.send().status_code,503)

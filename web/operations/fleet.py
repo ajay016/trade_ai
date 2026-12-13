@@ -152,7 +152,16 @@ def finish(job, result, *, at=None):
         # Finite backoff caps restart pressure; transient errors do not globally
         # latch other accounts or delete proof about prior observations.
         worker.state = 'retry_wait'
-        worker.next_attempt_at = now+timedelta(seconds=min(300, 5*2**min(worker.failures-1, 6)))
+        delay = min(300, 5*2**min(worker.failures-1, 6))
+        if worker.mode == 'mt5_readonly' and code in {
+                'MT5_CONNECTION_FAILED', 'MT5_DISCONNECTED', 'MT5_READ_FAILED', 'WORKER_TIMEOUT'}:
+            from .models import AccountRuntimeControl
+            if AccountRuntimeControl.objects.filter(pk=worker.pk, desired='running').exists():
+                # An active session has only 30s to get a fresh observation.
+                # Check promptly, then pace prolonged outages. Keep failed
+                # evidence invalid and never retry an identity mismatch.
+                delay = 2 if worker.failures <= 6 else (5 if worker.failures <= 18 else 30)
+        worker.next_attempt_at = now+timedelta(seconds=delay)
     else:
         worker.state, worker.next_attempt_at = 'blocked', None
     worker.save()

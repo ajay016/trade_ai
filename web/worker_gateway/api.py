@@ -129,7 +129,13 @@ def runtime_lease(account_id,worker_id,body,*,credential_id=None):
     data=json_object(body)
     if set(data)!={'epoch','settings_digest','account_key','identity','terminal_path'}:
         raise Rejected('INVALID_RUNTIME_LEASE',400)
-    return renew(account_id,worker_id,**data,credential_id=credential_id)
+    try:
+        return renew(account_id,worker_id,**data,credential_id=credential_id)
+    except ValidationError as exc:
+        # Only return bounded wait reasons after authentication and binding checks.
+        if getattr(exc, 'code', None) in ('BROKER_OBSERVATION_STALE', 'RUNTIME_LEASE_EXPIRED'):
+            raise Rejected(exc.code, 409) from None
+        raise
 
 
 async def handle(request,account_id,scope,operation):

@@ -14,6 +14,10 @@ from .quote_guard import OwnerEntriesStopped
 from trading_app.p2.shadow.inputs import fingerprint
 
 
+class LeaseUnavailable(ValueError):
+    """An authenticated lease refusal. No trade or message may be processed."""
+
+
 @dataclass(frozen=True)
 class GrantClient:
     origin: str
@@ -70,7 +74,7 @@ class GrantClient:
             if (response.status==409 and len(raw)<=limit and target.endswith('/native-grant/')
                     and payload.get('operation')=='entry' and json.loads(raw)=={'error':'OWNER_ENTRIES_STOPPED'}):
                 raise OwnerEntriesStopped()
-            if response.status!=200 or len(raw)>limit:raise ValueError
+            if len(raw)>limit or response.status not in (200,409):raise ValueError
             def unique(pairs):
                 result={}
                 for key,value in pairs:
@@ -79,8 +83,15 @@ class GrantClient:
                 return result
             data=json.loads(raw,object_pairs_hook=unique)
             if not isinstance(data,dict):raise ValueError
+            if response.status == 409:
+                if target.endswith('/runtime-lease/'):
+                    if data == {'error':'BROKER_OBSERVATION_STALE'}:
+                        raise LeaseUnavailable('PRODUCT_OBSERVATION_UNAVAILABLE')
+                    if data == {'error':'RUNTIME_LEASE_EXPIRED'}:
+                        raise LeaseUnavailable('PRODUCT_LEASE_EXPIRED')
+                raise ValueError
             return data
-        except OwnerEntriesStopped:
+        except (OwnerEntriesStopped, LeaseUnavailable):
             raise
         except (OSError,ValueError,TypeError,http.client.HTTPException):
             raise ValueError('PRODUCT_GRANT_UNAVAILABLE') from None
