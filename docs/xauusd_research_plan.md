@@ -1,3 +1,7 @@
+## 14 December · Deployment Phase 3 preflight
+
+The local sandbox registration and queued-account check reached the capacity boundary. Next verify the existing PC2 worker replacement, cleanup, automatic assignment, login and final partner check. [Operator guide](project_commands.md#14-december--pc2-reinstallation). No trading acceptance or production rollout is implied.
+
 ## 14 December · Sandbox retesting
 
 Local work covers registered tester identity, late enrollment, checkout feedback and owner queue counts. Re-register the removed test profile, enroll it from Customer access and test one unpaid sandbox checkout. PC2 deployment acceptance and production payment testing remain separate. No trading strategy or broker configuration changes.

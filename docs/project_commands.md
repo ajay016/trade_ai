@@ -1,3 +1,13 @@
+## 14 December · PC2 reinstallation
+
+For the Main PC LAN snapshot on 14 December, open the untracked guide from the local repository in PowerShell.
+
+```powershell
+Invoke-Item -LiteralPath '.\data\product_platform\pc2-ready\PC2-Reinstall-14-Dec.html'
+```
+
+The existing worker needs re-enrollment with a private invitation. Keep the submitted account in the queue. Recheck server state, release and LAN address before using the snapshot. The previous guide's signup and payment steps do not apply to this customer.
+
 ## 14 December · Add account dialog
 
 Open [Accounts](http://127.0.0.1:8000/accounts/) and click **Add account**. With a slow connection the spinner stays on the link until the dialog has content. Press Escape to cancel a pending request. If the request fails, use **Open registration page** or close and retry.

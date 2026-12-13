@@ -1,3 +1,9 @@
+## 14 December · PC2 reinstall preflight
+
+Local read-only inspection found a test-settled Solo subscription with one queued real account. Initial partner admission passed, with zero MT5 attempts and no active automation. Main capacity was full and the remote machine's sole slot was still awaiting cleanup. Both heartbeats were current. The allocator returned no booking. A read-only projection of one additional usable place on PC2 selected this request. No stored capacity changed.
+
+Use [the local replacement checklist](project_commands.md#14-december--pc2-reinstallation) for the existing registration. The gateway still served the previous release. The staged archive matched worker source. A scratch publish, repeat and backup passed with Windows PowerShell 5.1 after clearing an inherited PowerShell 7 module path in the test subprocess. All 19 blocks parsed. Chromium checked the copy actions with a simulated clipboard. No deployment, worker replacement, slot release, customer reassignment, broker login or trading took place.
+
 ## 14 December · Add account dialog
 
 The account form used to open as a one-line dialog during the fetch. The clicked link now shows a spinner until the form or a recovery message is ready. Escape cancels loading. [Three targeted Chromium tests](project_commands.md#14-december--add-account-dialog) passed in isolated PostgreSQL, including a held request at 1440 and 390 pixels, repeated clicks, failed loading, fresh form IDs, empty directory registration and capacity errors. Node syntax and both local Docker asset comparisons passed. No production deployment, external MT5 connection or account changes.
